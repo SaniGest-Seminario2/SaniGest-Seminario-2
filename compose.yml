@@ -1,4 +1,29 @@
 services:
+  gateway-service:
+    build: ./services/gateway-service
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8082}:8082"
+    environment:
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      CONFIG_SERVER_URL: http://config-service:8081
+    depends_on:
+      - eureka-service
+      - config-service
+    restart: unless-stopped
+
+  config-service:
+    build: ./services/config-service
+    ports:
+      - "127.0.0.1:${CONFIG_PORT:-8081}:8081"
+    environment:
+      CONFIG_DATA_LOCATION: file:/config-data/
+      SPRING_PROFILES_ACTIVE: ${CONFIG_PROFILE:-native}
+      CONFIG_GIT_URI: ${CONFIG_GIT_URI:-https://github.com/SaniGest-Seminario2/SaniGest-Seminario-2.git}
+      CONFIG_GIT_LABEL: ${CONFIG_GIT_LABEL:-main}
+    volumes:
+      - ./config-data:/config-data:ro
+    restart: unless-stopped
+
   eureka-service:
     build: ./services/eureka-service
     ports:
