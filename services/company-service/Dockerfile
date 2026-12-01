@@ -2,6 +2,8 @@ FROM maven:3.9.11-eclipse-temurin-21-alpine AS build
 WORKDIR /workspace
 COPY libraries/http-response ./libraries/http-response
 RUN mvn -B -ntp -f libraries/http-response/pom.xml install -DskipTests
+COPY libraries/security ./libraries/security
+RUN mvn -B -ntp -f libraries/security/pom.xml install -DskipTests
 WORKDIR /workspace/services/company-service
 COPY services/company-service/pom.xml ./
 RUN mvn -B -ntp dependency:go-offline

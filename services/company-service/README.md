@@ -6,7 +6,7 @@ La configuración se encuentra en `config-data/company-service.yml`. Para ejecuc
 
 Con Docker Compose, agregue `COMPANY_DB_PASSWORD` al archivo `.env` y ejecute `docker compose up --build`. Compose crea una base PostgreSQL independiente con almacenamiento persistente y publica el servicio en `localhost:8083` (configurable mediante `COMPANY_PORT`). El issuer debe coincidir con el `iss` del token; las claves públicas se consultan por separado mediante `KEYCLOAK_JWK_SET_URI` en la red interna de Compose. Si cambia el puerto o la URL pública de Keycloak, ajuste `KEYCLOAK_ISSUER_URI` para que coincida con los tokens emitidos.
 
-Para ejecutarlo localmente, instale primero la librería compartida desde `libraries/http-response` con `mvn install`. Después ejecute `mvn spring-boot:run` en este directorio. El endpoint requiere `Authorization: Bearer <token>`:
+Para ejecutarlo localmente, instale primero las librerías compartidas con `mvn install`, en este orden: `libraries/http-response` y `libraries/security`. Después ejecute `mvn spring-boot:run` en este directorio. El endpoint requiere `Authorization: Bearer <token>`:
 
 * `POST /companies`: crea una empresa y toma el dueño del `sub` del token.
 
