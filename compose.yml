@@ -1,0 +1,6 @@
+services:
+  eureka-service:
+    build: ./services/eureka-service
+    ports:
+      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
+    restart: unless-stopped
