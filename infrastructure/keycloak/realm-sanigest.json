@@ -8,6 +8,17 @@
   "internationalizationEnabled": true,
   "supportedLocales": ["es"],
   "defaultLocale": "es",
+  "clients": [
+    {
+      "clientId": "sanigest-local",
+      "name": "SaniGest local",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false
+    }
+  ],
   "roles": {
     "realm": [
       { "name": "OWNER", "description": "Propietario de la aplicación" },

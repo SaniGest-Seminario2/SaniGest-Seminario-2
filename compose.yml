@@ -30,6 +30,46 @@ services:
       - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
     restart: unless-stopped
 
+  company-service:
+    build:
+      context: .
+      dockerfile: services/company-service/Dockerfile
+    ports:
+      - "127.0.0.1:${COMPANY_PORT:-8083}:8083"
+    environment:
+      CONFIG_SERVER_URL: http://config-service:8081
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      COMPANY_DB_URL: jdbc:postgresql://company-db:5432/sanigest_company
+      COMPANY_DB_USERNAME: company
+      COMPANY_DB_PASSWORD: ${COMPANY_DB_PASSWORD:?Define COMPANY_DB_PASSWORD en .env}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+    depends_on:
+      company-db:
+        condition: service_healthy
+      config-service:
+        condition: service_started
+      eureka-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
+  company-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_company
+      POSTGRES_USER: company
+      POSTGRES_PASSWORD: ${COMPANY_DB_PASSWORD:?Define COMPANY_DB_PASSWORD en .env}
+    volumes:
+      - company-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U company -d sanigest_company"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   keycloak-db:
     image: postgres:17
     environment:
@@ -67,3 +107,4 @@ services:
 
 volumes:
   keycloak-db-data:
+  company-db-data:

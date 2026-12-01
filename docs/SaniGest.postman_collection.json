@@ -1,0 +1,384 @@
+{
+  "info": {
+    "name": "SaniGest - Company Service",
+    "description": "Pruebas locales del registro de empresas. Consulte docs/postman.md antes de ejecutar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "company_base_url",
+      "value": "http://localhost:8083"
+    },
+    {
+      "key": "keycloak_base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "realm",
+      "value": "sanigest"
+    },
+    {
+      "key": "admin_username",
+      "value": ""
+    },
+    {
+      "key": "admin_password",
+      "value": ""
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "client_id",
+      "value": "sanigest-local"
+    },
+    {
+      "key": "username",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "company_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Iniciar sesion como administrador",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "client_id",
+              "value": "admin-cli"
+            },
+            {
+              "key": "username",
+              "value": "{{admin_username}}"
+            },
+            {
+              "key": "password",
+              "value": "{{admin_password}}"
+            }
+          ]
+        },
+        "url": "{{keycloak_base_url}}/realms/master/protocol/openid-connect/token"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "['admin_token', 'access_token', 'user_id', 'company_id'].forEach(k => pm.collectionVariables.unset(k));",
+              "const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
+              "pm.collectionVariables.set('username', 'postman-' + suffix + '@example.com');",
+              "pm.collectionVariables.set('password', 'Aa1!' + pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Administrador autenticado: verifica admin_username y admin_password', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200 && pm.response.json().access_token) {",
+              "  pm.collectionVariables.set('admin_token', pm.response.json().access_token);",
+              "} else { pm.collectionVariables.unset('admin_token'); pm.execution.setNextRequest(null); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Crear usuario de prueba",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{username}}\", \"email\": \"{{username}}\", \"emailVerified\": true, \"enabled\": true, \"firstName\": \"Postman\", \"lastName\": \"Prueba\", \"credentials\": [{\"type\": \"password\", \"value\": \"{{password}}\", \"temporary\": false}]}"
+        },
+        "url": "{{keycloak_base_url}}/admin/realms/{{realm}}/users",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get('username') || !pm.collectionVariables.get('password')) {",
+              "  const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
+              "  pm.collectionVariables.set('username', 'postman-' + suffix + '@example.com');",
+              "  pm.collectionVariables.set('password', 'Aa1!' + pm.variables.replaceIn('{{$guid}}'));",
+              "}",
+              "pm.sendRequest({",
+              "  url: pm.variables.replaceIn('{{keycloak_base_url}}/realms/master/protocol/openid-connect/token'),",
+              "  method: 'POST',",
+              "  header: {'Content-Type': 'application/x-www-form-urlencoded'},",
+              "  body: {mode: 'urlencoded', urlencoded: [",
+              "    {key: 'grant_type', value: 'password'}, {key: 'client_id', value: 'admin-cli'},",
+              "    {key: 'username', value: pm.collectionVariables.get('admin_username')},",
+              "    {key: 'password', value: pm.collectionVariables.get('admin_password')}",
+              "  ]}",
+              "}, (error, response) => {",
+              "  if (!error && response.code === 200 && response.json().access_token) {",
+              "    pm.collectionVariables.set('admin_token', response.json().access_token);",
+              "  } else {",
+              "    pm.collectionVariables.unset('admin_token');",
+              "    throw new Error('No fue posible autenticar al administrador en Keycloak');",
+              "  }",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Usuario creado', () => pm.response.to.have.status(201));",
+              "const location = pm.response.headers.get('Location');",
+              "if (pm.response.code === 201 && location) {",
+              "  pm.collectionVariables.set('user_id', location.split('/').pop());",
+              "} else { pm.execution.setNextRequest(null); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Login de usuario",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "client_id",
+              "value": "{{client_id}}"
+            },
+            {
+              "key": "username",
+              "value": "{{username}}"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}"
+            }
+          ]
+        },
+        "url": "{{keycloak_base_url}}/realms/{{realm}}/protocol/openid-connect/token",
+        "description": "Usa la configuracion OIDC local de SaniGest para obtener el token del usuario."
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset('access_token');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login exitoso y token con identificador de usuario', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const token = pm.response.json().access_token;",
+              "  pm.expect(token).to.be.a('string').and.not.empty;",
+              "  const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+              "  const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));",
+              "  pm.expect(claims.sub, 'El token debe incluir sub').to.be.a('string').and.not.empty;",
+              "  pm.collectionVariables.set('access_token', token);",
+              "});",
+              "if (pm.response.code !== 200 || !pm.collectionVariables.get('access_token')) pm.execution.setNextRequest(null);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Crear empresa",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Mi empresa\",\n  \"legalName\": \"Mi empresa SRL\",\n  \"taxId\": \"123456789\",\n  \"companyType\": \"PERSONA_JURIDICA\",\n  \"economicActivity\": \"SERVICIOS\",\n  \"email\": \"contacto@ejemplo.com\",\n  \"province\": \"Santo Domingo\",\n  \"municipality\": \"Santo Domingo Este\",\n  \"currency\": \"DOP\",\n  \"address\": \"Calle principal 1\"\n}"
+        },
+        "url": "{{company_base_url}}/companies",
+        "description": "Crea y guarda una empresa real en la base de datos configurada."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Empresa creada con la estructura esperada', function () {",
+              "    pm.response.to.have.status(201);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.eql(true);",
+              "    pm.expect(body.message).to.be.a('string');",
+              "    pm.expect(body.data.id).to.exist;",
+              "    pm.expect(body.data.ownerId).to.be.a('string').and.not.empty;",
+              "    pm.expect(body.data.ownerId).to.eql(pm.collectionVariables.get('user_id'));",
+              "});",
+              "if (pm.response.code === 201) pm.collectionVariables.set('company_id', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Validar solicitud incorrecta",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": "{{company_base_url}}/companies"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('La validación responde 400 con detalles', function () {",
+              "    pm.response.to.have.status(400);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.eql(false);",
+              "    pm.expect(body.message).to.be.a('string');",
+              "    pm.expect(body.data).to.have.property('name');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Rechazar solicitud sin token",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": "{{company_base_url}}/companies"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('La autenticación responde 401', function () {",
+              "    pm.response.to.have.status(401);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.eql(false);",
+              "    pm.expect(body.message).to.be.a('string');",
+              "    pm.expect(body).to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
