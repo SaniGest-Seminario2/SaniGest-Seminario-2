@@ -1,0 +1,19 @@
+{
+  "realm": "sanigest",
+  "displayName": "SaniGest",
+  "enabled": true,
+  "loginTheme": "sanigest",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["es"],
+  "defaultLocale": "es",
+  "roles": {
+    "realm": [
+      { "name": "OWNER", "description": "Propietario de la aplicación" },
+      { "name": "ADMIN", "description": "Administrador de la aplicación" },
+      { "name": "OPERATOR", "description": "Operador de la aplicación" },
+      { "name": "VIEWER", "description": "Usuario de consulta" }
+    ]
+  }
+}
