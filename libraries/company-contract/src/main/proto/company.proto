@@ -1,0 +1,16 @@
+syntax = "proto3";
+package sanigest.company.v1;
+option java_package = "com.sanigest.contract.company.v1";
+option java_multiple_files = true;
+service CompanyService { rpc CreateCompany(CreateCompanyRequest) returns (CompanyResponse); }
+message CreateCompanyRequest {
+  string name = 1; string legal_name = 2; string tax_id = 3; string company_type = 4;
+  string economic_activity = 5; string email = 6; string province = 7;
+  string municipality = 8; string currency = 9; string address = 10;
+}
+message CompanyResponse {
+  int64 id = 1; string name = 2; string legal_name = 3; string tax_id = 4;
+  string company_type = 5; string economic_activity = 6; string email = 7;
+  string province = 8; string municipality = 9; string currency = 10;
+  string address = 11; string owner_id = 12;
+}

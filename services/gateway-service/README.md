@@ -11,4 +11,12 @@ El gateway escucha en `http://localhost:8082`; su estado está disponible en `/a
 
 El gateway requiere Config Server al arrancar y carga su configuración desde `config-data/gateway-service.yml`. `CONFIG_SERVER_URL` cambia la dirección del servidor (por defecto `http://localhost:8081`). Consulta `services/config-service/README.md` para configurar el origen de los datos.
 
-Todavía no hay servicios de negocio ni rutas configuradas. Al incorporarlos, define rutas explícitas con el predicado y la URI `lb://nombre-del-servicio` correspondientes en `config-data/gateway-service.yml`. El descubrimiento automático de rutas permanece desactivado para no publicar todos los servicios registrados sin revisión. El gateway no implementa autenticación; las futuras rutas deberán definir su política de seguridad antes de exponerse.
+El descubrimiento automático de rutas permanece desactivado para no publicar todos los servicios registrados sin revisión. Las nuevas rutas deben definir explícitamente su política de seguridad.
+
+## Empresas por gRPC
+
+`POST /companies` recibe el mismo JSON documentado en `services/company-service/README.md` y reenv?a el token `Authorization: Bearer <token>` a company-service mediante gRPC. El servicio valida el JWT y utiliza su `sub` como propietario. El gateway responde con `ApiResponse`; errores de autenticaci?n, validaci?n, indisponibilidad y plazo se traducen a HTTP.
+
+Configure `COMPANY_GRPC_TARGET` (por defecto `localhost:50051`; Compose usa `company-service:50051`) y `COMPANY_GRPC_TIMEOUT` (por defecto `10s`). La direcci?n se resuelve directamente y no mediante Eureka. El enlace gRPC usa texto plano, apropiado ?nicamente para una red de desarrollo confiable; use TLS antes de transmitir tokens en una red no confiable.
+
+Para ejecuci?n local instale con `mvn install` las bibliotecas `http-response`, `grpc-communication` y `company-contract`, y despu?s compile el gateway. En Compose las im?genes instalan estas dependencias autom?ticamente.

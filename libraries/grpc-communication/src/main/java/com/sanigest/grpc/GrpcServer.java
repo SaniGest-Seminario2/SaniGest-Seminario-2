@@ -4,6 +4,7 @@ import io.grpc.BindableService;
 import io.grpc.Grpc;
 import io.grpc.Server;
 import io.grpc.ServerCredentials;
+import io.grpc.ServerServiceDefinition;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -13,6 +14,13 @@ public final class GrpcServer implements AutoCloseable {
     private final Server server;
 
     public GrpcServer(int port, ServerCredentials credentials, BindableService... services) {
+        if (port < 0 || port > 65535) throw new IllegalArgumentException("invalid port");
+        var builder = Grpc.newServerBuilderForPort(port, Objects.requireNonNull(credentials, "credentials"));
+        for (var service : Objects.requireNonNull(services, "services")) builder.addService(Objects.requireNonNull(service, "service"));
+        server = builder.build();
+    }
+
+    public GrpcServer(int port, ServerCredentials credentials, ServerServiceDefinition... services) {
         if (port < 0 || port > 65535) throw new IllegalArgumentException("invalid port");
         var builder = Grpc.newServerBuilderForPort(port, Objects.requireNonNull(credentials, "credentials"));
         for (var service : Objects.requireNonNull(services, "services")) builder.addService(Objects.requireNonNull(service, "service"));

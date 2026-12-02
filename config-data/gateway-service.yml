@@ -11,3 +11,7 @@ management:
     web:
       exposure:
         include: health,info
+company:
+  grpc:
+    target: ${COMPANY_GRPC_TARGET:localhost:50051}
+    timeout: ${COMPANY_GRPC_TIMEOUT:10s}

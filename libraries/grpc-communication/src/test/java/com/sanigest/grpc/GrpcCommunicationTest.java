@@ -1,4 +1,4 @@
-﻿package com.sanigest.grpc;
+package com.sanigest.grpc;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class GrpcCommunicationTest {
     @Test void serverAndClientCanStartAndClose() throws Exception {
-        try (var server = new GrpcServer(0, InsecureServerCredentials.create()).start();
+        try (var server = new GrpcServer(0, InsecureServerCredentials.create(), new io.grpc.BindableService[0]).start();
              var client = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create())) {
             assertTrue(server.port() > 0);
             assertFalse(client.channel().isShutdown());
@@ -28,7 +28,7 @@ class GrpcCommunicationTest {
     }
 
     @Test void validatesConfiguration() {
-        assertThrows(IllegalArgumentException.class, () -> new GrpcServer(-1, InsecureServerCredentials.create()));
+        assertThrows(IllegalArgumentException.class, () -> new GrpcServer(-1, InsecureServerCredentials.create(), new io.grpc.BindableService[0]));
         assertThrows(IllegalArgumentException.class, () -> new GrpcClient(" ", InsecureChannelCredentials.create()));
     }
 }

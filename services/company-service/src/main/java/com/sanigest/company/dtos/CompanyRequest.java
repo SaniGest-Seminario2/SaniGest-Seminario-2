@@ -1,7 +1,5 @@
-package com.sanigest.company.controller;
+package com.sanigest.company.dtos;
 
-import com.sanigest.company.dtos.CompanyType;
-import com.sanigest.company.dtos.EconomicActivity;
 import jakarta.validation.constraints.*;
 
 public record CompanyRequest(
