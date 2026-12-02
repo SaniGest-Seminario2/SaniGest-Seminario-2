@@ -1,8 +1,8 @@
 package com.sanigest.company.grpc;
 
 import com.sanigest.company.dtos.CompanyRequest;
-import com.sanigest.company.dtos.CompanyType;
-import com.sanigest.company.dtos.EconomicActivity;
+import com.sanigest.company.enums.CompanyType;
+import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.service.CompanyService;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;

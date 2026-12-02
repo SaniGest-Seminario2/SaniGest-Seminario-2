@@ -1,8 +1,10 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.dtos.CompanyType;
-import com.sanigest.company.dtos.EconomicActivity;
+import com.sanigest.company.enums.CompanyType;
+import com.sanigest.company.enums.EconomicActivity;
+
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "companies")
@@ -20,6 +22,22 @@ public class Company {
     @Column(nullable = false, length = 3) private String currency;
     @Column(nullable = false, length = 255) private String address;
     @Column(nullable = false, updatable = false) private String ownerId;
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
 
     protected Company() {}
     public Company(String name, String legalName, String taxId, CompanyType companyType, EconomicActivity economicActivity, String email, String province, String municipality, String currency, String address, String ownerId) {
@@ -37,4 +55,6 @@ public class Company {
     public String getCurrency() { return currency; }
     public String getAddress() { return address; }
     public String getOwnerId() { return ownerId; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

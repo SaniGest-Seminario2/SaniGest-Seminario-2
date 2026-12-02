@@ -94,12 +94,50 @@ services:
       retries: 10
     restart: unless-stopped
 
+  user-service:
+    build:
+      context: .
+      dockerfile: services/user-service/Dockerfile
+    environment:
+      CONFIG_SERVER_URL: http://config-service:8081
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      USER_DB_URL: jdbc:postgresql://user-db:5432/sanigest_user
+      USER_DB_USERNAME: user_service
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD en .env}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+    depends_on:
+      user-db:
+        condition: service_healthy
+      config-service:
+        condition: service_started
+      eureka-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
+  user-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_user
+      POSTGRES_USER: user_service
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD en .env}
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user_service -d sanigest_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   keycloak-db:
     image: postgres:17
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Define KEYCLOAK_DB_PASSWORD en .env}
     volumes:
       - keycloak-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -116,9 +154,9 @@ services:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Define KEYCLOAK_DB_PASSWORD en .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Define KEYCLOAK_ADMIN_USERNAME en .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD en .env}
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8080}:8080"
     volumes:
@@ -127,9 +165,23 @@ services:
     depends_on:
       keycloak-db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:${MAILPIT_VERSION:-latest}
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit-data:/data
     restart: unless-stopped
 
 volumes:
   kafka-data:
   keycloak-db-data:
   company-db-data:
+  mailpit-data:
+  user-db-data:

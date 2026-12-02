@@ -5,26 +5,75 @@
   "loginTheme": "sanigest",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "rememberMe": true,
+  "bruteForceProtected": true,
+  "passwordPolicy": "length(12)",
   "internationalizationEnabled": true,
-  "supportedLocales": ["es"],
+  "supportedLocales": [
+    "es"
+  ],
   "defaultLocale": "es",
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@sanigest.local",
+    "fromDisplayName": "SaniGest",
+    "replyTo": "no-reply@sanigest.local",
+    "replyToDisplayName": "SaniGest",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
   "clients": [
     {
       "clientId": "sanigest-local",
-      "name": "SaniGest local",
+      "name": "SaniGest Local",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
-      "directAccessGrantsEnabled": true,
-      "standardFlowEnabled": false
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles"
+      ]
     }
   ],
   "roles": {
     "realm": [
-      { "name": "OWNER", "description": "Propietario de la aplicación" },
-      { "name": "ADMIN", "description": "Administrador de la aplicación" },
-      { "name": "OPERATOR", "description": "Operador de la aplicación" },
-      { "name": "VIEWER", "description": "Usuario de consulta" }
+      {
+        "name": "USER",
+        "description": "Usuario regular de SaniGest"
+      },
+      {
+        "name": "PLATFORM_ADMIN",
+        "description": "Administrador global de SaniGest"
+      }
     ]
+  },
+  "defaultRole": {
+    "name": "default-roles-sanigest",
+    "description": "Roles predeterminados de SaniGest",
+    "composite": true,
+    "clientRole": false
   }
 }

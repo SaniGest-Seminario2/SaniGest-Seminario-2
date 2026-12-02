@@ -2,6 +2,8 @@ package com.sanigest.company.dtos;
 
 import jakarta.validation.constraints.*;
 import com.sanigest.validation.ValidEmail;
+import com.sanigest.company.enums.CompanyType;
+import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.validation.ValidCurrency;
 
 public record CompanyRequest(

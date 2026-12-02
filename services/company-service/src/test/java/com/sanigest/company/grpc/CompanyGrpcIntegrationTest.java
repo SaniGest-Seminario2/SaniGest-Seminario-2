@@ -5,6 +5,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.sanigest.company.entity.Company;
+import com.sanigest.company.enums.CompanyType;
+import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.dtos.*;
 import com.sanigest.company.service.CompanyService;
 import com.sanigest.contract.company.v1.*;
