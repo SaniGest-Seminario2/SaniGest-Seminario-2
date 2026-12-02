@@ -10,7 +10,7 @@ Para ejecutarlo localmente, instale primero las librerías compartidas con `mvn 
 
 * `POST /companies`: crea una empresa y toma el dueño del `sub` del token.
 
-Una creación exitosa responde con HTTP 201 y el formato `{"success":true,"message":"Company created","data":{...}}`.
+Una creación exitosa responde con HTTP 201 y el formato `{"success":true,"message":"Empresa creada","data":{...}}`.
 
 Ejemplo de cuerpo para crear:
 
@@ -29,10 +29,12 @@ Ejemplo de cuerpo para crear:
 }
 ```
 
-El RNC o cédula se recibe como 9 u 11 dígitos sin guiones. Se valida su formato, no su dígito verificador. La moneda se recibe como código de tres letras mayúsculas; no se verifica contra un catálogo. Provincia y municipio son texto: un catálogo geográfico relacionado sería preferible a enums si se necesita validar que un municipio pertenezca a una provincia.
+Los campos `legalName` y `address` son opcionales. Si `legalName` no se envía o está vacío, se utiliza `name`; si se omite `address`, se guarda como texto vacío. `economicActivity` y `municipality` siguen siendo obligatorios.
+
+El RNC o cédula se recibe como 9 u 11 dígitos sin guiones. Se valida su formato, no su dígito verificador. El correo debe tener un formato válido y un dominio con punto. La moneda debe ser un código ISO 4217 de tres letras mayúsculas reconocido por Java, por ejemplo `DOP` o `USD`. Provincia y municipio son texto: un catálogo geográfico relacionado sería preferible a enums si se necesita validar que un municipio pertenezca a una provincia.
 
 ## gRPC
 
-El contrato compartido se encuentra en `libraries/company-contract/src/main/proto/company.proto`. El servidor inicia en `COMPANY_GRPC_PORT` (por defecto `50051`) y valida el token JWT enviado en los metadatos `authorization`; el propietario proviene exclusivamente del `sub`. El puerto gRPC solo est? disponible en la red interna de Compose. Localmente instale tambi?n `libraries/grpc-communication` y `libraries/company-contract` con `mvn install` antes de compilar este servicio. El servicio no expone un endpoint HTTP de empresas; el frontend debe usar `http://localhost:8082/companies` a trav?s del gateway.
+El contrato compartido se encuentra en `libraries/company-contract/src/main/proto/company.proto`. El servidor inicia en `COMPANY_GRPC_PORT` (por defecto `50051`) y valida el token JWT enviado en los metadatos `authorization`; el propietario proviene exclusivamente del `sub`. El puerto gRPC solo est? disponible en la red interna de Compose. Localmente instale tambi?n `libraries/validation`, `libraries/grpc-communication` y `libraries/company-contract` con `mvn install` antes de compilar este servicio. El servicio no expone un endpoint HTTP de empresas; el frontend debe usar `http://localhost:8082/companies` a trav?s del gateway.
 
 La configuraci?n actual usa gRPC sin TLS para desarrollo. Antes de usar una red no confiable configure credenciales TLS en ambos extremos para proteger los tokens.

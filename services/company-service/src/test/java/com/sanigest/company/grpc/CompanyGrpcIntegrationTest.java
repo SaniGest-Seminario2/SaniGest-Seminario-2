@@ -44,8 +44,34 @@ class CompanyGrpcIntegrationTest {
             var validMetadata = new Metadata(); validMetadata.put(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER), "Bearer valid");
             var validStub = stub.withInterceptors(MetadataUtils.newAttachHeadersInterceptor(validMetadata));
             assertEquals(Status.Code.INVALID_ARGUMENT, assertThrows(StatusRuntimeException.class, () -> validStub.createCompany(request.toBuilder().setTaxId("bad").build())).getStatus().getCode());
-            assertEquals("owner-123", validStub.createCompany(request).getOwnerId());
-            verify(service).create(any(), eq("owner-123"));
+            var empty = assertThrows(StatusRuntimeException.class, () -> validStub.createCompany(CreateCompanyRequest.getDefaultInstance()));
+            var details = empty.getStatus().getDescription();
+            for (var field : new String[] {"name", "taxId", "companyType", "economicActivity", "email", "province", "municipality", "currency"}) {
+                assertTrue(details.contains(field + ": Es obligatorio"), details);
+            }
+            assertFalse(details.contains("legalName:"));
+            assertFalse(details.contains("address:"));
+            var severalInvalid = assertThrows(StatusRuntimeException.class, () -> validStub.createCompany(request.toBuilder()
+                .setCompanyType("INVALIDO").setEconomicActivity("INVALIDO").setName("").build()));
+            assertTrue(severalInvalid.getStatus().getDescription().contains("companyType: valor inv\u00e1lido"));
+            assertTrue(severalInvalid.getStatus().getDescription().contains("economicActivity: valor inv\u00e1lido"));
+            assertTrue(severalInvalid.getStatus().getDescription().contains("name: Es obligatorio"));
+            var invalidContact = assertThrows(StatusRuntimeException.class, () -> validStub.createCompany(request.toBuilder()
+                .setEmail("correo-invalido").setCurrency("ZZZ").build()));
+            assertTrue(invalidContact.getStatus().getDescription().contains("email:"));
+            assertTrue(invalidContact.getStatus().getDescription().contains("currency:"));
+            var invalidType = assertThrows(StatusRuntimeException.class, () -> validStub.createCompany(request.toBuilder().setCompanyType("INVALIDO").build()));
+            assertTrue(invalidType.getStatus().getDescription().contains("companyType: valor inválido"));
+            assertTrue(invalidType.getStatus().getDescription().contains("PERSONA_JURIDICA"));
+            var invalidActivity = assertThrows(StatusRuntimeException.class, () -> validStub.createCompany(request.toBuilder().setEconomicActivity("INVALIDO").build()));
+            assertTrue(invalidActivity.getStatus().getDescription().contains("economicActivity: valor inválido"));
+            var missingName = assertThrows(StatusRuntimeException.class, () -> validStub.createCompany(request.toBuilder().setName("").build()));
+            assertTrue(missingName.getStatus().getDescription().contains("name: Es obligatorio"));
+            assertEquals("owner-123", validStub.createCompany(request.toBuilder().clearLegalName().clearAddress().build()).getOwnerId());
+            var captured = org.mockito.ArgumentCaptor.forClass(CompanyRequest.class);
+            verify(service).create(captured.capture(), eq("owner-123"));
+            assertEquals("Acme", captured.getValue().legalName());
+            assertEquals("", captured.getValue().address());
         }
     }
 }

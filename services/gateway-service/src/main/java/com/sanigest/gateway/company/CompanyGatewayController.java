@@ -28,7 +28,7 @@ public class CompanyGatewayController {
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@RequestBody CreateBody body,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (authorization == null || authorization.isBlank()) return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Authentication required", null)));
+        if (authorization == null || authorization.isBlank()) return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Se requiere autenticación", null)));
         var request = CreateCompanyRequest.newBuilder().setName(value(body.name())).setLegalName(value(body.legalName()))
             .setTaxId(value(body.taxId())).setCompanyType(value(body.companyType())).setEconomicActivity(value(body.economicActivity()))
             .setEmail(value(body.email())).setProvince(value(body.province())).setMunicipality(value(body.municipality()))
@@ -41,7 +41,7 @@ public class CompanyGatewayController {
                 @Override public void onError(Throwable error) { sink.error(error); }
                 @Override public void onCompleted() { }
             }));
-        }).<ResponseEntity<ApiResponse<?>>>map(c -> ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Company created",
+        }).<ResponseEntity<ApiResponse<?>>>map(c -> ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Empresa creada",
             new CompanyBody(c.getId(), c.getName(), c.getLegalName(), c.getTaxId(), c.getCompanyType(), c.getEconomicActivity(),
                 c.getEmail(), c.getProvince(), c.getMunicipality(), c.getCurrency(), c.getAddress(), c.getOwnerId()))))
           .onErrorResume(StatusRuntimeException.class, error -> {

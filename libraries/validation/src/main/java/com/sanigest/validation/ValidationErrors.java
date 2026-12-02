@@ -1,0 +1,51 @@
+package com.sanigest.validation;
+
+import jakarta.validation.Validator;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
+/** Collects validation problems without depending on a transport or application framework. */
+public final class ValidationErrors {
+    private final Map<String, String> errors = new TreeMap<>();
+    private final Set<String> invalidEnums = new java.util.HashSet<>();
+    private final Set<String> requiredFields = new java.util.HashSet<>();
+
+    public <T extends Enum<T>> T parseEnum(Class<T> type, String value, String field) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return Enum.valueOf(type, value);
+        } catch (IllegalArgumentException e) {
+            errors.put(field, "valor inv\u00e1lido. Valores permitidos: " + Arrays.toString(type.getEnumConstants()));
+            invalidEnums.add(field);
+            return null;
+        }
+    }
+
+    public <T> void validate(Validator validator, T value, String... ignoredFields) {
+        Set<String> ignored = Set.of(ignoredFields);
+        for (var violation : validator.validate(value)) {
+            String field = violation.getPropertyPath().toString();
+            if (ignored.contains(field) || invalidEnums.contains(field)) continue;
+            var annotation = violation.getConstraintDescriptor().getAnnotation();
+            boolean required = annotation instanceof NotNull || annotation instanceof NotBlank || annotation instanceof NotEmpty;
+            if (required) {
+                errors.put(field, violation.getMessage());
+                requiredFields.add(field);
+            } else if (!requiredFields.contains(field)) {
+                errors.merge(field, violation.getMessage(), (a, b) -> a.compareTo(b) <= 0 ? a : b);
+            }
+        }
+    }
+
+    public boolean hasErrors() { return !errors.isEmpty(); }
+
+    public String details() {
+        return errors.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(Collectors.joining("; "));
+    }
+}

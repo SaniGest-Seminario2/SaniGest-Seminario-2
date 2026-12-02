@@ -8,6 +8,7 @@ import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ErrorMapper;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.ValidationErrors;
 import io.grpc.stub.StreamObserver;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
@@ -23,13 +24,20 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
 
     @Override public void createCompany(CreateCompanyRequest request, StreamObserver<CompanyResponse> observer) {
         try {
-            var dto = new CompanyRequest(request.getName(), request.getLegalName(), request.getTaxId(),
-                CompanyType.valueOf(request.getCompanyType()), EconomicActivity.valueOf(request.getEconomicActivity()),
+            var errors = new ValidationErrors();
+            var companyType = errors.parseEnum(CompanyType.class, request.getCompanyType(), "companyType");
+            var economicActivity = errors.parseEnum(EconomicActivity.class, request.getEconomicActivity(), "economicActivity");
+            var legalName = request.getLegalName().isBlank() ? request.getName() : request.getLegalName();
+            var dto = new CompanyRequest(request.getName(), legalName, request.getTaxId(),
+                companyType, economicActivity,
                 request.getEmail(), request.getProvince(), request.getMunicipality(), request.getCurrency(), request.getAddress());
-            var violations = validator.validate(dto);
-            if (!violations.isEmpty()) {
-                String details = violations.stream().map(v -> v.getPropertyPath() + ": " + v.getMessage()).sorted().reduce((a,b) -> a + "; " + b).orElse("Invalid request");
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, details);
+            if (request.getLegalName().isBlank() && request.getName().isBlank()) {
+                errors.validate(validator, dto, "legalName");
+            } else {
+                errors.validate(validator, dto);
+            }
+            if (errors.hasErrors()) {
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
             }
             var company = service.create(dto, GrpcAuthenticationInterceptor.SUBJECT.get());
             observer.onNext(CompanyResponse.newBuilder().setId(company.getId()).setName(company.getName())
@@ -38,12 +46,10 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 .setMunicipality(company.getMunicipality()).setCurrency(company.getCurrency()).setAddress(company.getAddress())
                 .setOwnerId(company.getOwnerId()).build());
             observer.onCompleted();
-        } catch (IllegalArgumentException e) {
-            observer.onError(ErrorMapper.toGrpc(new ServiceException(ErrorCode.INVALID_ARGUMENT, "Invalid company type or economic activity")));
         } catch (ServiceException e) {
             observer.onError(ErrorMapper.toGrpc(e));
         } catch (Exception e) {
-            log.error("Error creating company", e);
+            log.error("Error al crear la empresa", e);
             observer.onError(ErrorMapper.toGrpc(e));
         }
     }

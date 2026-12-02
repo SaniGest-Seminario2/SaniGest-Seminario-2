@@ -22,12 +22,12 @@ public class SecurityConfig {
                 .authenticationEntryPoint((request, response, exception) -> {
                     authenticationEntryPoint.commence(request, response, exception);
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    jsonMapper.writeValue(response.getWriter(), ApiResponse.error("Authentication required", null));
+                    jsonMapper.writeValue(response.getWriter(), ApiResponse.error("Se requiere autenticación", null));
                 })
                 .accessDeniedHandler((request, response, exception) -> {
                     accessDeniedHandler.handle(request, response, exception);
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    jsonMapper.writeValue(response.getWriter(), ApiResponse.error("Access denied", null));
+                    jsonMapper.writeValue(response.getWriter(), ApiResponse.error("Acceso denegado", null));
                 })).build();
     }
 }

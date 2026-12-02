@@ -15,8 +15,8 @@ class ErrorMapperTest {
     }
 
     @Test void hidesUnexpectedAndInternalDetails() {
-        assertEquals("Internal server error", ErrorMapper.toGrpc(new RuntimeException("secret")).getStatus().getDescription());
-        assertEquals("Internal server error", ErrorMapper.toGrpc(new ServiceException(ErrorCode.INTERNAL, "secret")).getStatus().getDescription());
+        assertEquals("Error interno del servidor", ErrorMapper.toGrpc(new RuntimeException("secret")).getStatus().getDescription());
+        assertEquals("Error interno del servidor", ErrorMapper.toGrpc(new ServiceException(ErrorCode.INTERNAL, "secret")).getStatus().getDescription());
         assertNull(ErrorMapper.toHttp(Status.INTERNAL.withDescription("secret")).details());
     }
 }

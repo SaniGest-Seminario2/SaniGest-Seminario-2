@@ -5,6 +5,7 @@
     <modules>
         <module>libraries/http-response</module>
         <module>libraries/errors</module>
+        <module>libraries/validation</module>
         <module>libraries/security</module>
         <module>libraries/grpc-communication</module>
         <module>libraries/company-contract</module>

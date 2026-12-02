@@ -25,7 +25,7 @@ public class GrpcAuthenticationInterceptor implements ServerInterceptor {
         } catch (JwtException | IllegalArgumentException e) { return reject(call); }
     }
     private static <ReqT, RespT> ServerCall.Listener<ReqT> reject(ServerCall<ReqT, RespT> call) {
-        call.close(ErrorMapper.toGrpc(new ServiceException(ErrorCode.UNAUTHENTICATED, "Authentication required")).getStatus(), new Metadata());
+        call.close(ErrorMapper.toGrpc(new ServiceException(ErrorCode.UNAUTHENTICATED, "Se requiere autenticación")).getStatus(), new Metadata());
         return new ServerCall.Listener<>() {};
     }
 }
