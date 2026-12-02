@@ -1,0 +1,35 @@
+package com.sanigest.grpc;
+
+import io.grpc.BindableService;
+import io.grpc.Grpc;
+import io.grpc.Server;
+import io.grpc.ServerCredentials;
+import java.io.IOException;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+
+/** Owns the server and its lifecycle; port 0 selects an available port. */
+public final class GrpcServer implements AutoCloseable {
+    private final Server server;
+
+    public GrpcServer(int port, ServerCredentials credentials, BindableService... services) {
+        if (port < 0 || port > 65535) throw new IllegalArgumentException("invalid port");
+        var builder = Grpc.newServerBuilderForPort(port, Objects.requireNonNull(credentials, "credentials"));
+        for (var service : Objects.requireNonNull(services, "services")) builder.addService(Objects.requireNonNull(service, "service"));
+        server = builder.build();
+    }
+
+    public GrpcServer start() throws IOException { server.start(); return this; }
+    public int port() { return server.getPort(); }
+    public void awaitTermination() throws InterruptedException { server.awaitTermination(); }
+
+    @Override public void close() {
+        server.shutdown();
+        try {
+            if (!server.awaitTermination(5, TimeUnit.SECONDS)) server.shutdownNow();
+        } catch (InterruptedException e) {
+            server.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+}
