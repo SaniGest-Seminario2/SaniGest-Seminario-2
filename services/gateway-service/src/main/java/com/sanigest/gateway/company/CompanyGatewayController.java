@@ -1,6 +1,7 @@
 package com.sanigest.gateway.company;
 
 import com.sanigest.contract.company.v1.*;
+import com.sanigest.errors.ErrorMapper;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import io.grpc.Context;
@@ -44,18 +45,8 @@ public class CompanyGatewayController {
             new CompanyBody(c.getId(), c.getName(), c.getLegalName(), c.getTaxId(), c.getCompanyType(), c.getEconomicActivity(),
                 c.getEmail(), c.getProvince(), c.getMunicipality(), c.getCurrency(), c.getAddress(), c.getOwnerId()))))
           .onErrorResume(StatusRuntimeException.class, error -> {
-              var status = switch (error.getStatus().getCode()) {
-                  case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
-                  case PERMISSION_DENIED -> HttpStatus.FORBIDDEN;
-                  case INVALID_ARGUMENT -> HttpStatus.BAD_REQUEST;
-                  case ALREADY_EXISTS -> HttpStatus.CONFLICT;
-                  case DEADLINE_EXCEEDED -> HttpStatus.GATEWAY_TIMEOUT;
-                  case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
-                  default -> HttpStatus.INTERNAL_SERVER_ERROR;
-              };
-              String message = status == HttpStatus.BAD_REQUEST ? "Validation failed" : status == HttpStatus.UNAUTHORIZED ? "Authentication required" : "Request could not be processed";
-              Object details = status == HttpStatus.BAD_REQUEST ? error.getStatus().getDescription() : null;
-              return Mono.just(ResponseEntity.status(status).body(ApiResponse.error(message, details)));
+              var mapped = ErrorMapper.toHttp(error.getStatus());
+              return Mono.just(ResponseEntity.status(mapped.status()).body(ApiResponse.error(mapped.message(), mapped.details())));
           });
     }
 }

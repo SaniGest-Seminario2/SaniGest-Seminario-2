@@ -4,6 +4,7 @@
     <groupId>com.sanigest</groupId><artifactId>sanigest-workspace</artifactId><version>0.1.0-SNAPSHOT</version><packaging>pom</packaging>
     <modules>
         <module>libraries/http-response</module>
+        <module>libraries/errors</module>
         <module>libraries/security</module>
         <module>libraries/grpc-communication</module>
         <module>libraries/company-contract</module>

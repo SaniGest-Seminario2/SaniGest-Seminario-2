@@ -6,6 +6,8 @@ COPY libraries/security ./libraries/security
 RUN mvn -B -ntp -f libraries/security/pom.xml install -DskipTests
 COPY libraries/company-contract ./libraries/company-contract
 RUN mvn -B -ntp -f libraries/company-contract/pom.xml install -DskipTests
+COPY libraries/errors ./libraries/errors
+RUN mvn -B -ntp -f libraries/errors/pom.xml install -DskipTests
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
 WORKDIR /workspace/services/company-service

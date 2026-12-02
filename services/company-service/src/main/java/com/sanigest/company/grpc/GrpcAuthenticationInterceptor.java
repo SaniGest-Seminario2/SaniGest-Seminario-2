@@ -1,6 +1,9 @@
 package com.sanigest.company.grpc;
 
 import io.grpc.*;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ErrorMapper;
+import com.sanigest.errors.ServiceException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
@@ -22,7 +25,7 @@ public class GrpcAuthenticationInterceptor implements ServerInterceptor {
         } catch (JwtException | IllegalArgumentException e) { return reject(call); }
     }
     private static <ReqT, RespT> ServerCall.Listener<ReqT> reject(ServerCall<ReqT, RespT> call) {
-        call.close(Status.UNAUTHENTICATED.withDescription("Authentication required"), new Metadata());
+        call.close(ErrorMapper.toGrpc(new ServiceException(ErrorCode.UNAUTHENTICATED, "Authentication required")).getStatus(), new Metadata());
         return new ServerCall.Listener<>() {};
     }
 }

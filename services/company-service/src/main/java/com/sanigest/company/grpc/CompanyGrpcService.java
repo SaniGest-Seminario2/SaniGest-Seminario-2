@@ -5,7 +5,9 @@ import com.sanigest.company.dtos.CompanyType;
 import com.sanigest.company.dtos.EconomicActivity;
 import com.sanigest.company.service.CompanyService;
 import com.sanigest.contract.company.v1.*;
-import io.grpc.Status;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ErrorMapper;
+import com.sanigest.errors.ServiceException;
 import io.grpc.stub.StreamObserver;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
@@ -27,7 +29,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             var violations = validator.validate(dto);
             if (!violations.isEmpty()) {
                 String details = violations.stream().map(v -> v.getPropertyPath() + ": " + v.getMessage()).sorted().reduce((a,b) -> a + "; " + b).orElse("Invalid request");
-                observer.onError(Status.INVALID_ARGUMENT.withDescription(details).asRuntimeException()); return;
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, details);
             }
             var company = service.create(dto, GrpcAuthenticationInterceptor.SUBJECT.get());
             observer.onNext(CompanyResponse.newBuilder().setId(company.getId()).setName(company.getName())
@@ -37,10 +39,12 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 .setOwnerId(company.getOwnerId()).build());
             observer.onCompleted();
         } catch (IllegalArgumentException e) {
-            observer.onError(Status.INVALID_ARGUMENT.withDescription("Invalid company type or economic activity").asRuntimeException());
+            observer.onError(ErrorMapper.toGrpc(new ServiceException(ErrorCode.INVALID_ARGUMENT, "Invalid company type or economic activity")));
+        } catch (ServiceException e) {
+            observer.onError(ErrorMapper.toGrpc(e));
         } catch (Exception e) {
             log.error("Error creating company", e);
-            observer.onError(com.sanigest.grpc.GrpcErrors.toStatus(e));
+            observer.onError(ErrorMapper.toGrpc(e));
         }
     }
 }
