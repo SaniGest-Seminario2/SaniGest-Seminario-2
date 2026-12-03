@@ -1,4 +1,4 @@
-package com.sanigest.user.dtos;
+package com.sanigest.user.enums;
 
 public enum UserStatus {
     PENDING_VERIFICATION,

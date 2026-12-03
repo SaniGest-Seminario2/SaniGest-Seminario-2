@@ -14,5 +14,6 @@
         <module>services/eureka-service</module>
         <module>services/gateway-service</module>
         <module>services/company-service</module>
+        <module>services/user-service</module>
     </modules>
 </project>

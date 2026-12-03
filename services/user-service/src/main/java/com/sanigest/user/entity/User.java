@@ -1,10 +1,11 @@
 package com.sanigest.user.entity;
 
-import com.sanigest.user.dtos.UserStatus;
 import jakarta.persistence.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
+
+import com.sanigest.user.enums.UserStatus;
 
 @Entity
 @Table(
@@ -88,14 +89,14 @@ public class User {
 
     @PrePersist
     protected void onCreate() {
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
     }
 
     @PreUpdate
     protected void onUpdate() {
-        updatedAt = LocalDateTime.now();
+        updatedAt = Instant.now();
     }
 
     public UUID getId() { return id; }
@@ -106,6 +107,6 @@ public class User {
     public String getAvatarUrl() { return avatarUrl; }
     public Boolean getEmailVerified() { return emailVerified; }
     public UserStatus getStatus() { return status; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
 }
