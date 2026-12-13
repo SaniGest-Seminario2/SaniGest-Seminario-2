@@ -1,13 +1,94 @@
 {
   "info": {
-    "name": "SaniGest - Company Service",
-    "description": "Pruebas locales del registro de empresas. Consulte docs/postman.md antes de ejecutar.",
+    "name": "SaniGest API",
+    "description": "Pruebas end-to-end a través del Gateway con Keycloak (Authorization Code + PKCE). Consulte docs/postman.md antes de ejecutar.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "tokenName",
+        "value": "SaniGest Local",
+        "type": "string"
+      },
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": true,
+        "type": "boolean"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "https://oauth.pstmn.io/v1/callback",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloak_base_url}}/realms/{{realm}}/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloak_base_url}}/realms/{{realm}}/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "{{client_id}}",
+        "type": "string"
+      },
+      {
+        "key": "clientSecret",
+        "value": "",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid profile email",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Guarda el access token usado por la autenticación OAuth 2.0 de la colección (lo usan TC-06 y TC-07).",
+          "const auth = pm.request.headers.get('Authorization');",
+          "const own = pm.request.auth && pm.request.auth.type;",
+          "if (own !== 'bearer' && own !== 'noauth' && auth && auth.startsWith('Bearer ')) {",
+          "  pm.collectionVariables.set('access_token', auth.substring(7));",
+          "}"
+        ]
+      }
+    }
+  ],
   "variable": [
     {
-      "key": "company_base_url",
-      "value": "http://localhost:8083"
+      "key": "base_url",
+      "value": "http://localhost:8082"
     },
     {
       "key": "keycloak_base_url",
@@ -18,27 +99,23 @@
       "value": "sanigest"
     },
     {
-      "key": "admin_username",
-      "value": ""
-    },
-    {
-      "key": "admin_password",
-      "value": ""
-    },
-    {
-      "key": "admin_token",
-      "value": ""
-    },
-    {
       "key": "client_id",
-      "value": "sanigest-local"
+      "value": "sanigest-postman"
     },
     {
-      "key": "username",
+      "key": "access_token",
       "value": ""
     },
     {
-      "key": "password",
+      "key": "tampered_token",
+      "value": ""
+    },
+    {
+      "key": "expired_token",
+      "value": ""
+    },
+    {
+      "key": "unverified_token",
       "value": ""
     },
     {
@@ -46,337 +123,592 @@
       "value": ""
     },
     {
-      "key": "access_token",
+      "key": "company_id",
       "value": ""
     },
     {
-      "key": "company_id",
+      "key": "tax_id",
       "value": ""
     }
   ],
   "item": [
     {
-      "name": "1. Iniciar sesion como administrador",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/x-www-form-urlencoded"
-          }
-        ],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [
+      "name": "1. Usuario actual (User Service)",
+      "description": "Flujo del paso 9: TC-01 a TC-07. Requiere un token obtenido con Get New Access Token en la colección.",
+      "item": [
+        {
+          "name": "TC-01 GET /users/me antes del bootstrap (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "description": "Solo responde 404 la primera vez, con un usuario que aún no tiene perfil local. Si ya existe, el test se marca como omitido."
+          },
+          "event": [
             {
-              "key": "grant_type",
-              "value": "password"
-            },
-            {
-              "key": "client_id",
-              "value": "admin-cli"
-            },
-            {
-              "key": "username",
-              "value": "{{admin_username}}"
-            },
-            {
-              "key": "password",
-              "value": "{{admin_password}}"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.test.skip('TC-01 omitido: el usuario ya tiene perfil. Registra un usuario nuevo en Keycloak para probarlo.', () => {});",
+                  "  pm.collectionVariables.set('user_id', pm.response.json().data.id);",
+                  "} else {",
+                  "  pm.test('TC-01 Perfil no aprovisionado responde 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(false);",
+                  "    pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "  });",
+                  "}"
+                ]
+              }
             }
           ]
         },
-        "url": "{{keycloak_base_url}}/realms/master/protocol/openid-connect/token"
-      },
-      "event": [
         {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "['admin_token', 'access_token', 'user_id', 'company_id'].forEach(k => pm.collectionVariables.unset(k));",
-              "const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
-              "pm.collectionVariables.set('username', 'postman-' + suffix + '@example.com');",
-              "pm.collectionVariables.set('password', 'Aa1!' + pm.variables.replaceIn('{{$guid}}'));"
-            ]
-          }
+          "name": "TC-02 POST /users/me/bootstrap (200)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/users/me/bootstrap"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-02 Bootstrap con JWT válido responde 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "  const u = body.data;",
+                  "  pm.expect(u.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                  "  pm.expect(u.firstName, 'firstName (given_name)').to.be.a('string').and.not.empty;",
+                  "  pm.expect(u.lastName, 'lastName (family_name)').to.be.a('string').and.not.empty;",
+                  "  pm.expect(u.email).to.be.a('string').and.include('@');",
+                  "  pm.expect(u.emailVerified).to.eql(true);",
+                  "  pm.expect(u.status).to.eql('ACTIVE');",
+                  "  pm.expect(u.createdAt).to.be.a('string');",
+                  "  pm.expect(u.updatedAt).to.be.a('string');",
+                  "  const previous = pm.collectionVariables.get('user_id');",
+                  "  if (previous) pm.expect(u.id, 'Mismo UUID que el perfil existente').to.eql(previous);",
+                  "  pm.collectionVariables.set('user_id', u.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Administrador autenticado: verifica admin_username y admin_password', () => pm.response.to.have.status(200));",
-              "if (pm.response.code === 200 && pm.response.json().access_token) {",
-              "  pm.collectionVariables.set('admin_token', pm.response.json().access_token);",
-              "} else { pm.collectionVariables.unset('admin_token'); pm.execution.setNextRequest(null); }"
-            ]
-          }
+          "name": "TC-03 POST /users/me/bootstrap repetido (mismo UUID)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/users/me/bootstrap"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-03 Bootstrap idempotente devuelve el mismo UUID', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('user_id'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-04 GET /users/me con perfil existente (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-04 Perfil existente responde 200 con el mismo UUID', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "  const u = body.data;",
+                  "  pm.expect(u.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                  "  pm.expect(u.firstName, 'firstName (given_name)').to.be.a('string').and.not.empty;",
+                  "  pm.expect(u.lastName, 'lastName (family_name)').to.be.a('string').and.not.empty;",
+                  "  pm.expect(u.email).to.be.a('string').and.include('@');",
+                  "  pm.expect(u.emailVerified).to.eql(true);",
+                  "  pm.expect(u.status).to.eql('ACTIVE');",
+                  "  pm.expect(u.createdAt).to.be.a('string');",
+                  "  pm.expect(u.updatedAt).to.be.a('string');",
+                  "  pm.expect(u.id).to.eql(pm.collectionVariables.get('user_id'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-05a GET /users/me sin JWT (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-05 Petición sin JWT responde 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-05b POST /users/me/bootstrap sin JWT (401)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/users/me/bootstrap",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-05 Bootstrap sin JWT responde 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-06 JWT manipulado (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tampered_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Altera el payload del token real (cambia el sub) conservando la firma original.",
+                  "const token = pm.collectionVariables.get('access_token');",
+                  "const b64 = s => btoa(s).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "if (token && token.split('.').length === 3) {",
+                  "  const [h, p, s] = token.split('.');",
+                  "  const json = JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(p.length / 4) * 4, '=')));",
+                  "  json.sub = '00000000-0000-0000-0000-000000000000';",
+                  "  pm.collectionVariables.set('tampered_token', h + '.' + b64(JSON.stringify(json)) + '.' + s);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tampered_token', b64('{\"alg\":\"RS256\"}') + '.' + b64('{\"sub\":\"x\"}') + '.firma-invalida');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-06 JWT con firma alterada responde 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-07 JWT expirado (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{expired_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Copia un access token en la variable expired_token y espera a que venza (por defecto, 5 minutos en Keycloak). Si la variable está vacía, la petición se omite."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('expired_token')) {",
+                  "  console.warn('TC-07 omitido: pega un access token vencido en la variable expired_token.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-07 JWT expirado responde 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "2. Crear usuario de prueba",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"username\": \"{{username}}\", \"email\": \"{{username}}\", \"emailVerified\": true, \"enabled\": true, \"firstName\": \"Postman\", \"lastName\": \"Prueba\", \"credentials\": [{\"type\": \"password\", \"value\": \"{{password}}\", \"temporary\": false}]}"
-        },
-        "url": "{{keycloak_base_url}}/admin/realms/{{realm}}/users",
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{admin_token}}",
-              "type": "string"
+      "name": "2. Empresas (Company Service)",
+      "item": [
+        {
+          "name": "Crear empresa (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mi empresa\",\n  \"legalName\": \"Mi empresa SRL\",\n  \"taxId\": \"{{tax_id}}\",\n  \"companyType\": \"PERSONA_JURIDICA\",\n  \"economicActivity\": \"SERVICIOS\",\n  \"email\": \"contacto@ejemplo.com\",\n  \"province\": \"Santo Domingo\",\n  \"municipality\": \"Santo Domingo Este\",\n  \"currency\": \"DOP\",\n  \"address\": \"Calle principal 1\"\n}"
             }
-          ]
-        }
-      },
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "if (!pm.collectionVariables.get('username') || !pm.collectionVariables.get('password')) {",
-              "  const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
-              "  pm.collectionVariables.set('username', 'postman-' + suffix + '@example.com');",
-              "  pm.collectionVariables.set('password', 'Aa1!' + pm.variables.replaceIn('{{$guid}}'));",
-              "}",
-              "pm.sendRequest({",
-              "  url: pm.variables.replaceIn('{{keycloak_base_url}}/realms/master/protocol/openid-connect/token'),",
-              "  method: 'POST',",
-              "  header: {'Content-Type': 'application/x-www-form-urlencoded'},",
-              "  body: {mode: 'urlencoded', urlencoded: [",
-              "    {key: 'grant_type', value: 'password'}, {key: 'client_id', value: 'admin-cli'},",
-              "    {key: 'username', value: pm.collectionVariables.get('admin_username')},",
-              "    {key: 'password', value: pm.collectionVariables.get('admin_password')}",
-              "  ]}",
-              "}, (error, response) => {",
-              "  if (!error && response.code === 200 && response.json().access_token) {",
-              "    pm.collectionVariables.set('admin_token', response.json().access_token);",
-              "  } else {",
-              "    pm.collectionVariables.unset('admin_token');",
-              "    throw new Error('No fue posible autenticar al administrador en Keycloak');",
-              "  }",
-              "});"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Usuario creado', () => pm.response.to.have.status(201));",
-              "const location = pm.response.headers.get('Location');",
-              "if (pm.response.code === 201 && location) {",
-              "  pm.collectionVariables.set('user_id', location.split('/').pop());",
-              "} else { pm.execution.setNextRequest(null); }"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "3. Login de usuario",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/x-www-form-urlencoded"
-          }
-        ],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [
+          },
+          "event": [
             {
-              "key": "grant_type",
-              "value": "password"
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('tax_id', String(Math.floor(100000000 + Math.random() * 900000000)));"
+                ]
+              }
             },
             {
-              "key": "client_id",
-              "value": "{{client_id}}"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Empresa creada con la estructura esperada', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.message).to.be.a('string');",
+                  "  pm.expect(body.data.id).to.exist;",
+                  "  pm.expect(body.data.ownerId).to.be.a('string').and.not.empty;",
+                  "});",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('company_id', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validar solicitud incorrecta (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La validación responde 400 con detalles', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('Incluye el detalle del campo name', () => pm.expect(pm.response.json().data).to.have.property('name'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar solicitud sin token (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La autenticación responde 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Pruebas manuales (ejecutar una por una)",
+      "description": "Requieren preparar el entorno antes de enviarlas. No las incluyas en Run collection.",
+      "item": [
+        {
+          "name": "TC-08 Correo no verificado (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{unverified_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Keycloak normalmente no emite tokens hasta verificar el correo. Si consigues uno con email_verified=false, pégalo en la variable unverified_token. Si no, cubre este caso con un test de integración."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('unverified_token')) {",
+                  "  console.warn('TC-08 omitido: pega en unverified_token un token con email_verified=false.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
             },
             {
-              "key": "username",
-              "value": "{{username}}"
-            },
-            {
-              "key": "password",
-              "value": "{{password}}"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-08 Correo no verificado responde 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
             }
           ]
         },
-        "url": "{{keycloak_base_url}}/realms/{{realm}}/protocol/openid-connect/token",
-        "description": "Usa la configuracion OIDC local de SaniGest para obtener el token del usuario."
-      },
-      "event": [
         {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.collectionVariables.unset('access_token');"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Login exitoso y token con identificador de usuario', function () {",
-              "  pm.response.to.have.status(200);",
-              "  const token = pm.response.json().access_token;",
-              "  pm.expect(token).to.be.a('string').and.not.empty;",
-              "  const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
-              "  const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));",
-              "  pm.expect(claims.sub, 'El token debe incluir sub').to.be.a('string').and.not.empty;",
-              "  pm.collectionVariables.set('access_token', token);",
-              "});",
-              "if (pm.response.code !== 200 || !pm.collectionVariables.get('access_token')) pm.execution.setNextRequest(null);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "4. Crear empresa",
-      "request": {
-        "method": "POST",
-        "auth": {
-          "type": "bearer",
-          "bearer": [
+          "name": "TC-09 Perfil suspendido: GET /users/me (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "description": "Antes:\ndocker compose exec user-db psql -U user_service -d sanigest_user -c \"UPDATE users SET status = 'SUSPENDED' WHERE id = '<user_id>';\"\n\nDespués, restaura:\ndocker compose exec user-db psql -U user_service -d sanigest_user -c \"UPDATE users SET status = 'ACTIVE' WHERE id = '<user_id>';\""
+          },
+          "event": [
             {
-              "key": "token",
-              "value": "{{access_token}}",
-              "type": "string"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-09 Perfil suspendido responde 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
             }
           ]
         },
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Mi empresa\",\n  \"legalName\": \"Mi empresa SRL\",\n  \"taxId\": \"123456789\",\n  \"companyType\": \"PERSONA_JURIDICA\",\n  \"economicActivity\": \"SERVICIOS\",\n  \"email\": \"contacto@ejemplo.com\",\n  \"province\": \"Santo Domingo\",\n  \"municipality\": \"Santo Domingo Este\",\n  \"currency\": \"DOP\",\n  \"address\": \"Calle principal 1\"\n}"
-        },
-        "url": "{{company_base_url}}/companies",
-        "description": "Crea y guarda una empresa real en la base de datos configurada."
-      },
-      "event": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Empresa creada con la estructura esperada', function () {",
-              "    pm.response.to.have.status(201);",
-              "    const body = pm.response.json();",
-              "    pm.expect(body.success).to.eql(true);",
-              "    pm.expect(body.message).to.be.a('string');",
-              "    pm.expect(body.data.id).to.exist;",
-              "    pm.expect(body.data.ownerId).to.be.a('string').and.not.empty;",
-              "    pm.expect(body.data.ownerId).to.eql(pm.collectionVariables.get('user_id'));",
-              "});",
-              "if (pm.response.code === 201) pm.collectionVariables.set('company_id', pm.response.json().data.id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "5. Validar solicitud incorrecta",
-      "request": {
-        "method": "POST",
-        "auth": {
-          "type": "bearer",
-          "bearer": [
+          "name": "TC-09 Perfil suspendido: POST bootstrap (403)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/users/me/bootstrap",
+            "description": "Mismo preparativo que la petición anterior."
+          },
+          "event": [
             {
-              "key": "token",
-              "value": "{{access_token}}",
-              "type": "string"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-09 Bootstrap con perfil suspendido responde 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
             }
           ]
         },
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{}"
-        },
-        "url": "{{company_base_url}}/companies"
-      },
-      "event": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('La validación responde 400 con detalles', function () {",
-              "    pm.response.to.have.status(400);",
-              "    const body = pm.response.json();",
-              "    pm.expect(body.success).to.eql(false);",
-              "    pm.expect(body.message).to.be.a('string');",
-              "    pm.expect(body.data).to.have.property('name');",
-              "});"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "6. Rechazar solicitud sin token",
-      "request": {
-        "method": "POST",
-        "auth": {
-          "type": "noauth"
+          "name": "TC-10 Perfil desactivado: GET /users/me (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "description": "Antes:\ndocker compose exec user-db psql -U user_service -d sanigest_user -c \"UPDATE users SET status = 'DEACTIVATED' WHERE id = '<user_id>';\"\n\nDespués, restaura:\ndocker compose exec user-db psql -U user_service -d sanigest_user -c \"UPDATE users SET status = 'ACTIVE' WHERE id = '<user_id>';\""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-10 Perfil desactivado responde 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{}"
-        },
-        "url": "{{company_base_url}}/companies"
-      },
-      "event": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('La autenticación responde 401', function () {",
-              "    pm.response.to.have.status(401);",
-              "    const body = pm.response.json();",
-              "    pm.expect(body.success).to.eql(false);",
-              "    pm.expect(body.message).to.be.a('string');",
-              "    pm.expect(body).to.have.property('data');",
-              "});"
-            ]
-          }
+          "name": "TC-10 Perfil desactivado: POST bootstrap (403)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/users/me/bootstrap",
+            "description": "Mismo preparativo que la petición anterior."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-10 Bootstrap con perfil desactivado responde 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-11 User Service detenido (503)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "description": "Antes: docker compose stop user-service\nDespués: docker compose start user-service"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TC-11 User Service no disponible responde 503', function () {",
+                  "  pm.response.to.have.status(503);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
