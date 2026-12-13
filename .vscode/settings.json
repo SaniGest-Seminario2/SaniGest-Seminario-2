@@ -1,4 +1,12 @@
 {
     "java.compile.nullAnalysis.mode": "automatic",
-    "java.configuration.updateBuildConfiguration": "automatic"
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "java.configuration.maven.userSettings": "C:/Users/devjo/Projects/SaniGest-Seminario-2/.maven-settings.xml",
+    "maven.settingsFile": "C:/Users/devjo/Projects/SaniGest-Seminario-2/.maven-settings.xml",
+    "java.import.maven.enabled": true,
+    "java.import.maven.offline.enabled": false,
+    "python.terminal.useEnvFile": true,
+    "java.settings.url": ".vscode/java-compiler.prefs",
+    "spring-boot.ls.problem.version-validation.UPDATE_LATEST_PATCH_VERSION": "IGNORE",
+    "spring-boot.ls.problem.version-validation.UPDATE_LATEST_MINOR_VERSION": "IGNORE"
 }

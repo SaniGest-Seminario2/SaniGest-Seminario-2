@@ -4,11 +4,14 @@ server:
 spring:
   datasource:
     url: ${USER_DB_URL:jdbc:postgresql://localhost:5432/sanigest_user}
-    username: ${USER_DB_USERNAME:user}
+    username: ${USER_DB_USERNAME:user_service}
     password: ${USER_DB_PASSWORD}
+
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: ${USER_DDL_AUTO:update}
+
   security:
     oauth2:
       resourceserver:
@@ -20,3 +23,13 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+user:
+  grpc:
+    port: ${USER_GRPC_PORT:50052}

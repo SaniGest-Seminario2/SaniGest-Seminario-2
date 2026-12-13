@@ -9,6 +9,7 @@
         <module>libraries/security</module>
         <module>libraries/grpc-communication</module>
         <module>libraries/company-contract</module>
+        <module>libraries/user-contract</module>
         <module>libraries/kafka-messaging</module>
         <module>services/config-service</module>
         <module>services/eureka-service</module>

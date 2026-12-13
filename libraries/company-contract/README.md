@@ -11,3 +11,5 @@ mvn -pl services/company-service -am test
 Para el gateway use `mvn -pl services/gateway-service -am test`. El proyecto ra?z permite a Maven resolver los m?dulos locales en orden. Si el IDE ya estaba abierto, actualice los proyectos Maven; en VS Code ejecute **Java: Clean Java Language Server Workspace** si persisten los diagn?sticos antiguos y vuelva a importar el proyecto. La generaci?n requiere Java 21 y acceso a los artefactos Maven de protoc y gRPC.
 
 Si se compila un servicio aislado con `mvn -f services/company-service/pom.xml`, instale primero sus bibliotecas en el mismo repositorio local de Maven que utilice el IDE. Si se utiliza `-Dmaven.repo.local`, configure esa misma ubicaci?n en el IDE; una cach? distinta no comparte los artefactos instalados.
+
+El IDE no ejecuta protoc. Después de cambiar un `.proto`, o si el IDE no encuentra las clases generadas, ejecute `mvn -pl libraries/company-contract,libraries/user-contract install -DskipTests` y luego **Java: Rebuild Projects**.

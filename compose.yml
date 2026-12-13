@@ -26,15 +26,26 @@ services:
     build:
       context: .
       dockerfile: services/gateway-service/Dockerfile
+
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8082}:8082"
+
     environment:
       EUREKA_URL: http://eureka-service:8761/eureka/
       CONFIG_SERVER_URL: http://config-service:8081
+
       COMPANY_GRPC_TARGET: company-service:50051
+      COMPANY_GRPC_TIMEOUT: ${COMPANY_GRPC_TIMEOUT:-10s}
+
+      USER_GRPC_TARGET: user-service:50052
+      USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
+
     depends_on:
       - eureka-service
       - config-service
+      - company-service
+      - user-service
+
     restart: unless-stopped
 
   config-service:

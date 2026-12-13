@@ -5,6 +5,7 @@ import com.sanigest.company.enums.CompanyType;
 import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.service.CompanyService;
 import com.sanigest.contract.company.v1.*;
+import com.sanigest.security.grpc.GrpcSecurityContext;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ErrorMapper;
 import com.sanigest.errors.ServiceException;
@@ -20,17 +21,24 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     private static final Logger log = LoggerFactory.getLogger(CompanyGrpcService.class);
     private final CompanyService service;
     private final Validator validator;
-    public CompanyGrpcService(CompanyService service, Validator validator) { this.service = service; this.validator = validator; }
 
-    @Override public void createCompany(CreateCompanyRequest request, StreamObserver<CompanyResponse> observer) {
+    public CompanyGrpcService(CompanyService service, Validator validator) {
+        this.service = service;
+        this.validator = validator;
+    }
+
+    @Override
+    public void createCompany(CreateCompanyRequest request, StreamObserver<CompanyResponse> observer) {
         try {
             var errors = new ValidationErrors();
             var companyType = errors.parseEnum(CompanyType.class, request.getCompanyType(), "companyType");
-            var economicActivity = errors.parseEnum(EconomicActivity.class, request.getEconomicActivity(), "economicActivity");
+            var economicActivity = errors.parseEnum(EconomicActivity.class, request.getEconomicActivity(),
+                    "economicActivity");
             var legalName = request.getLegalName().isBlank() ? request.getName() : request.getLegalName();
             var dto = new CompanyRequest(request.getName(), legalName, request.getTaxId(),
-                companyType, economicActivity,
-                request.getEmail(), request.getProvince(), request.getMunicipality(), request.getCurrency(), request.getAddress());
+                    companyType, economicActivity,
+                    request.getEmail(), request.getProvince(), request.getMunicipality(), request.getCurrency(),
+                    request.getAddress());
             if (request.getLegalName().isBlank() && request.getName().isBlank()) {
                 errors.validate(validator, dto, "legalName");
             } else {
@@ -39,12 +47,17 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             if (errors.hasErrors()) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
             }
-            var company = service.create(dto, GrpcAuthenticationInterceptor.SUBJECT.get());
+            var company = service.create(
+                    dto,
+                    GrpcSecurityContext.getSubject());
             observer.onNext(CompanyResponse.newBuilder().setId(company.getId()).setName(company.getName())
-                .setLegalName(company.getLegalName()).setTaxId(company.getTaxId()).setCompanyType(company.getCompanyType().name())
-                .setEconomicActivity(company.getEconomicActivity().name()).setEmail(company.getEmail()).setProvince(company.getProvince())
-                .setMunicipality(company.getMunicipality()).setCurrency(company.getCurrency()).setAddress(company.getAddress())
-                .setOwnerId(company.getOwnerId()).build());
+                    .setLegalName(company.getLegalName()).setTaxId(company.getTaxId())
+                    .setCompanyType(company.getCompanyType().name())
+                    .setEconomicActivity(company.getEconomicActivity().name()).setEmail(company.getEmail())
+                    .setProvince(company.getProvince())
+                    .setMunicipality(company.getMunicipality()).setCurrency(company.getCurrency())
+                    .setAddress(company.getAddress())
+                    .setOwnerId(company.getOwnerId()).build());
             observer.onCompleted();
         } catch (ServiceException e) {
             observer.onError(ErrorMapper.toGrpc(e));

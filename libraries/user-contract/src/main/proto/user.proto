@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package sanigest.user.v1;
+
+option java_package = "com.sanigest.contract.user.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+
+service UserService {
+  rpc BootstrapUser(BootstrapUserRequest) returns (UserResponse);
+  rpc GetCurrentUser(GetCurrentUserRequest) returns (UserResponse);
+}
+
+message BootstrapUserRequest {}
+
+message GetCurrentUserRequest {}
+
+message UserResponse {
+  string id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string email = 4;
+  optional string phone = 5;
+  optional string avatar_url = 6;
+  bool email_verified = 7;
+  string locale = 8;
+  string timezone = 9;
+  UserStatus status = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+enum UserStatus {
+  USER_STATUS_UNSPECIFIED = 0;
+  PENDING_VERIFICATION = 1;
+  ACTIVE = 2;
+  SUSPENDED = 3;
+  DEACTIVATED = 4;
+}

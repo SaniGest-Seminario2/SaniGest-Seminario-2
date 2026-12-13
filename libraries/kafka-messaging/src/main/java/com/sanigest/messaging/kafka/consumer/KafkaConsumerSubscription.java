@@ -52,8 +52,10 @@ public final class KafkaConsumerSubscription<T extends DomainEvent> implements S
                         } catch (Exception error) {
                             LOG.log(Level.WARNING, "Failed to process " + partition + " at offset " + record.offset() + "; retrying", error);
                             // Rewind all uncommitted records from this poll, including other partitions.
-                            for (TopicPartition assigned : consumer.assignment()) {
-                                OffsetAndMetadata committed = consumer.committed(assigned);
+                            Set<TopicPartition> assignment = consumer.assignment();
+                            Map<TopicPartition, OffsetAndMetadata> committedOffsets = consumer.committed(assignment);
+                            for (TopicPartition assigned : assignment) {
+                                OffsetAndMetadata committed = committedOffsets.get(assigned);
                                 if (committed != null) consumer.seek(assigned, committed.offset());
                                 else if (!records.records(assigned).isEmpty()) consumer.seek(assigned, records.records(assigned).getFirst().offset());
                             }
