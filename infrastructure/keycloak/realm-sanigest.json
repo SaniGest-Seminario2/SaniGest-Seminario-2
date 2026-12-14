@@ -52,6 +52,7 @@
         "post.logout.redirect.uris": "http://localhost:3000/"
       },
       "defaultClientScopes": [
+        "basic",
         "profile",
         "email",
         "roles"
@@ -75,6 +76,7 @@
         "pkce.code.challenge.method": "S256"
       },
       "defaultClientScopes": [
+        "basic",
         "profile",
         "email",
         "roles"

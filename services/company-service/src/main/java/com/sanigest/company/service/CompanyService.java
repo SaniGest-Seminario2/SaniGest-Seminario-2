@@ -2,14 +2,37 @@ package com.sanigest.company.service;
 
 import com.sanigest.company.dtos.CompanyRequest;
 import com.sanigest.company.entity.Company;
+import com.sanigest.company.entity.CompanyMembership;
+import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
+
+import java.util.Objects;
+import java.util.UUID;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CompanyService {
     private final CompanyRepository repository;
-    public CompanyService(CompanyRepository repository) { this.repository = repository; }
-    public Company create(CompanyRequest request, String ownerId) {
-        return repository.save(new Company(request.name(), request.legalName(), request.taxId(), request.companyType(), request.economicActivity(), request.email(), request.province(), request.municipality(), request.currency(), request.address(), ownerId));
+    private final CompanyMembershipRepository memberships;
+
+    public CompanyService(CompanyRepository repository, CompanyMembershipRepository memberships) {
+        this.repository = repository;
+        this.memberships = memberships;
+    }
+
+    /**
+     * Crea la empresa y la membresía OWNER (ACTIVE) de su creador en una única transacción local.
+     * {@code ownerId} es el UUID interno resuelto por User Service antes de invocar este método:
+     * aquí no se realizan llamadas remotas.
+     */
+    @Transactional
+    public Company create(CompanyRequest request, UUID ownerId) {
+        Objects.requireNonNull(ownerId, "ownerId");
+        var company = repository.save(new Company(request.name(), request.legalName(), request.taxId(), request.companyType(), request.economicActivity(), request.email(), request.province(), request.municipality(), request.currency(), request.address(), ownerId));
+        memberships.save(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
+        return company;
     }
 }

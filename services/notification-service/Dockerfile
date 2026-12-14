@@ -1,0 +1,23 @@
+FROM maven:3.9.11-eclipse-temurin-21 AS build
+WORKDIR /workspace
+# Librerias internas que consume Notification Service, en orden de dependencias.
+COPY libraries/validation ./libraries/validation
+RUN mvn -B -ntp -f libraries/validation/pom.xml install -DskipTests
+COPY libraries/kafka-messaging ./libraries/kafka-messaging
+RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests
+COPY libraries/company-event-contract ./libraries/company-event-contract
+RUN mvn -B -ntp -f libraries/company-event-contract/pom.xml install -DskipTests
+WORKDIR /workspace/services/notification-service
+COPY services/notification-service/pom.xml ./
+RUN mvn -B -ntp dependency:go-offline
+COPY services/notification-service/src ./src
+RUN mvn -B -ntp package -DskipTests
+
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S sanigest && adduser -S -G sanigest -u 10001 sanigest
+WORKDIR /app
+COPY --from=build --chown=sanigest:sanigest /workspace/services/notification-service/target/notification-service-0.1.0-SNAPSHOT.jar application.jar
+USER 10001:10001
+# Solo HTTP interno (Actuator). No se publica hacia el host en compose.yml.
+EXPOSE 8085
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/application.jar"]

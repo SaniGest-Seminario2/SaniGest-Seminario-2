@@ -2,7 +2,15 @@ syntax = "proto3";
 package sanigest.company.v1;
 option java_package = "com.sanigest.contract.company.v1";
 option java_multiple_files = true;
-service CompanyService { rpc CreateCompany(CreateCompanyRequest) returns (CompanyResponse); }
+
+import "google/protobuf/timestamp.proto";
+
+service CompanyService {
+  rpc CreateCompany(CreateCompanyRequest) returns (CompanyResponse);
+  // Registra una invitación PENDING y su evento de outbox. No envía el correo: la entrega es asíncrona.
+  // Operación de escritura: el cliente no debe reintentarla automáticamente.
+  rpc CreateInvitation(CreateInvitationRequest) returns (CompanyInvitationResponse);
+}
 message CreateCompanyRequest {
   string name = 1; string legal_name = 2; string tax_id = 3; string company_type = 4;
   string economic_activity = 5; string email = 6; string province = 7;
@@ -13,4 +21,45 @@ message CompanyResponse {
   string company_type = 5; string economic_activity = 6; string email = 7;
   string province = 8; string municipality = 9; string currency = 10;
   string address = 11; string owner_id = 12;
+}
+
+// Rol empresarial. Los valores llevan prefijo porque en proto3 comparten ámbito con los demás enums del paquete.
+// OWNER existe para representar membresías; no es asignable mediante CreateInvitation.
+enum CompanyRole {
+  COMPANY_ROLE_UNSPECIFIED = 0;
+  COMPANY_ROLE_OWNER = 1;
+  COMPANY_ROLE_ADMIN = 2;
+  COMPANY_ROLE_BILLER = 3;
+  COMPANY_ROLE_CASHIER = 4;
+  COMPANY_ROLE_PURCHASING_MANAGER = 5;
+  COMPANY_ROLE_ACCOUNTANT = 6;
+  COMPANY_ROLE_VIEWER = 7;
+}
+
+// Estado de la invitación (no de la entrega del correo).
+enum InvitationStatus {
+  INVITATION_STATUS_UNSPECIFIED = 0;
+  INVITATION_STATUS_PENDING = 1;
+  INVITATION_STATUS_ACCEPTED = 2;
+  INVITATION_STATUS_EXPIRED = 3;
+  INVITATION_STATUS_REVOKED = 4;
+}
+
+// El invitador se obtiene del JWT validado; nunca del mensaje.
+message CreateInvitationRequest {
+  int64 company_id = 1;
+  string email = 2;
+  CompanyRole role = 3;
+}
+
+// Solo metadatos: nunca contiene el token, su hash ni material cifrado.
+message CompanyInvitationResponse {
+  string id = 1;                              // UUID de la invitación
+  int64 company_id = 2;
+  string email = 3;                           // normalizado
+  CompanyRole role = 4;
+  InvitationStatus status = 5;
+  string invited_by = 6;                      // UUID interno del invitador (User Service)
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp expires_at = 8;
 }

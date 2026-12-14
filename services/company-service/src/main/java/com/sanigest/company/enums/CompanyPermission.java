@@ -1,0 +1,94 @@
+package com.sanigest.company.enums;
+
+/**
+ * Catálogo de permisos que se evalúan dentro de una empresa concreta. Declarar permisos de módulos futuros
+ * no implica que sus operaciones existan. Crear una empresa no es un permiso empresarial: es una operación
+ * de plataforma que no requiere membresía previa.
+ * <p>
+ * Al agregar un permiso, asignarlo explícitamente en {@code CompanyRolePermissions}: ningún rol lo recibe
+ * de forma implícita.
+ */
+public enum CompanyPermission {
+
+    // Empresa
+    COMPANY_READ,
+    COMPANY_UPDATE,
+    COMPANY_DELETE,
+
+    // Miembros
+    MEMBERS_READ,
+    MEMBERS_INVITE,
+    MEMBERS_UPDATE_ROLE,
+    MEMBERS_UPDATE_STATUS,
+
+    // Invitaciones
+    INVITATIONS_READ,
+    INVITATIONS_RESEND,
+    INVITATIONS_REVOKE,
+
+    // Clientes
+    CUSTOMERS_READ,
+    CUSTOMERS_CREATE,
+    CUSTOMERS_UPDATE,
+    CUSTOMERS_DELETE,
+
+    // Productos
+    PRODUCTS_READ,
+    PRODUCTS_CREATE,
+    PRODUCTS_UPDATE,
+    PRODUCTS_DELETE,
+
+    // Proveedores
+    SUPPLIERS_READ,
+    SUPPLIERS_CREATE,
+    SUPPLIERS_UPDATE,
+    SUPPLIERS_DELETE,
+
+    // Ventas
+    SALES_READ,
+    SALES_CREATE,
+    SALES_UPDATE,
+    SALES_CANCEL,
+
+    // Facturación
+    INVOICES_READ,
+    INVOICES_CREATE,
+    INVOICES_CANCEL,
+
+    // Pagos
+    PAYMENTS_READ,
+    PAYMENTS_CREATE,
+    PAYMENTS_CANCEL,
+
+    // Compras
+    PURCHASES_READ,
+    PURCHASES_CREATE,
+    PURCHASES_UPDATE,
+    PURCHASES_CANCEL,
+
+    // Gastos
+    EXPENSES_READ,
+    EXPENSES_CREATE,
+    EXPENSES_UPDATE,
+    EXPENSES_CANCEL,
+
+    // Inventario
+    INVENTORY_READ,
+    INVENTORY_MANAGE,
+
+    // Finanzas
+    FINANCE_READ,
+    FINANCE_MANAGE,
+
+    // Cuentas por cobrar
+    RECEIVABLES_READ,
+    RECEIVABLES_MANAGE,
+
+    // Cuentas por pagar
+    PAYABLES_READ,
+    PAYABLES_MANAGE,
+
+    // Reportes
+    REPORTS_READ,
+    REPORTS_EXPORT
+}

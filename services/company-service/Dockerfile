@@ -14,6 +14,10 @@ COPY libraries/user-contract ./libraries/user-contract
 RUN mvn -B -ntp -f libraries/user-contract/pom.xml install -DskipTests
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
+COPY libraries/kafka-messaging ./libraries/kafka-messaging
+RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests
+COPY libraries/company-event-contract ./libraries/company-event-contract
+RUN mvn -B -ntp -f libraries/company-event-contract/pom.xml install -DskipTests
 WORKDIR /workspace/services/company-service
 COPY services/company-service/pom.xml ./
 RUN mvn -B -ntp dependency:go-offline

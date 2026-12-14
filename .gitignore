@@ -4,4 +4,3 @@
 .mvn-cache/
 .maven-cache/
 target/
-docs/*.local.postman_collection.json

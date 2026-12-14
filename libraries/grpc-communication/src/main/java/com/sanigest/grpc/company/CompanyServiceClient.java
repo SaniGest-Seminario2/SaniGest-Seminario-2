@@ -1,15 +1,24 @@
 package com.sanigest.grpc.company;
 
+import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CompanyResponse;
 import com.sanigest.contract.company.v1.CompanyServiceGrpc;
 import com.sanigest.contract.company.v1.CreateCompanyRequest;
+import com.sanigest.contract.company.v1.CreateInvitationRequest;
 import com.sanigest.grpc.GrpcClient;
 import io.grpc.Metadata;
 import io.grpc.stub.MetadataUtils;
 import io.grpc.stub.StreamObserver;
 import java.time.Duration;
+import java.util.Objects;
 
-/** Cliente reutilizable del contrato gRPC de empresas. El canal pertenece al llamador. */
+/**
+ * Cliente reutilizable del contrato gRPC de empresas. El canal pertenece al llamador y se reutiliza en cada
+ * llamada; cada llamada lleva el deadline configurado y el header {@code authorization} del usuario.
+ * <p>
+ * No reintenta: las operaciones son escrituras. Un {@code DEADLINE_EXCEEDED} o {@code UNAVAILABLE} no garantiza
+ * que el servidor no haya confirmado la operación.
+ */
 public class CompanyServiceClient {
     private static final Metadata.Key<String> AUTHORIZATION = Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
     private final GrpcClient client;
@@ -21,10 +30,21 @@ public class CompanyServiceClient {
     }
 
     public void createCompany(CreateCompanyRequest request, String authorization, StreamObserver<CompanyResponse> observer) {
+        authenticatedStub(authorization).createCompany(request, observer);
+    }
+
+    /**
+     * Invoca {@code CreateInvitation} de forma asíncrona. El resultado (o el error gRPC) llega por {@code observer}.
+     */
+    public void createInvitation(CreateInvitationRequest request, String authorization,
+            StreamObserver<CompanyInvitationResponse> observer) {
+        authenticatedStub(authorization).createInvitation(request, observer);
+    }
+
+    private CompanyServiceGrpc.CompanyServiceStub authenticatedStub(String authorization) {
         var metadata = new Metadata();
-        metadata.put(AUTHORIZATION, authorization);
-        GrpcClient.withTimeout(CompanyServiceGrpc.newStub(client.channel()), timeout)
-            .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(metadata))
-            .createCompany(request, observer);
+        metadata.put(AUTHORIZATION, Objects.requireNonNull(authorization, "authorization"));
+        return GrpcClient.withTimeout(CompanyServiceGrpc.newStub(client.channel()), timeout)
+            .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(metadata));
     }
 }

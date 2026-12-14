@@ -11,10 +11,12 @@
         <module>libraries/company-contract</module>
         <module>libraries/user-contract</module>
         <module>libraries/kafka-messaging</module>
+        <module>libraries/company-event-contract</module>
         <module>services/config-service</module>
         <module>services/eureka-service</module>
         <module>services/gateway-service</module>
         <module>services/company-service</module>
         <module>services/user-service</module>
+        <module>services/notification-service</module>
     </modules>
 </project>

@@ -9,6 +9,8 @@ import com.sanigest.company.enums.CompanyType;
 import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.dtos.*;
 import com.sanigest.company.service.CompanyService;
+import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.client.CurrentUserResolver;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 import com.sanigest.grpc.*;
@@ -16,14 +18,20 @@ import io.grpc.*;
 import io.grpc.stub.MetadataUtils;
 import jakarta.validation.Validation;
 import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.*;
+import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 class CompanyGrpcIntegrationTest {
+    private static final UUID INTERNAL_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+
     @Test
-    void authenticatesValidatesAndUsesJwtSubject() throws Exception {
+    void authenticatesValidatesAndUsesInternalUserId() throws Exception {
         var decoder = mock(JwtDecoder.class);
         var service = mock(CompanyService.class);
+        var resolver = mock(CurrentUserResolver.class);
+        when(resolver.resolve()).thenReturn(new CurrentUserIdentity(INTERNAL_ID, "test@example.com", true));
         var jwt = Jwt.withTokenValue("valid")
                 .header("alg", "none")
                 .issuer("http://localhost:8080/realms/sanigest")
@@ -45,11 +53,12 @@ class CompanyGrpcIntegrationTest {
         when(company.getMunicipality()).thenReturn("Santo Domingo");
         when(company.getCurrency()).thenReturn("DOP");
         when(company.getAddress()).thenReturn("Street");
-        when(company.getOwnerId()).thenReturn("owner-123");
-        when(service.create(any(), eq("owner-123"))).thenReturn(company);
+        when(company.getOwnerId()).thenReturn(INTERNAL_ID.toString());
+        when(service.create(any(), eq(INTERNAL_ID))).thenReturn(company);
         try (var validator = Validation.buildDefaultValidatorFactory();
                 var server = new GrpcServer(0, InsecureServerCredentials.create(),
-                        ServerInterceptors.intercept(new CompanyGrpcService(service, validator.getValidator()),
+                        ServerInterceptors.intercept(new CompanyGrpcService(service, validator.getValidator(), resolver,
+                                mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper()),
                                 new GrpcAuthenticationInterceptor(decoder)))) {
             server.start();
             try (var client = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create())) {
@@ -105,10 +114,13 @@ class CompanyGrpcIntegrationTest {
                 var missingName = assertThrows(StatusRuntimeException.class,
                         () -> validStub.createCompany(request.toBuilder().setName("").build()));
                 assertTrue(description(missingName).contains("name: Es obligatorio"));
-                assertEquals("owner-123",
-                        validStub.createCompany(request.toBuilder().clearLegalName().clearAddress().build()).getOwnerId());
+                var created = validStub.createCompany(request.toBuilder().clearLegalName().clearAddress().build());
+                assertEquals(INTERNAL_ID.toString(), created.getOwnerId());
+                assertNotEquals("owner-123", created.getOwnerId(), "No debe usar el subject de Keycloak");
                 var captured = org.mockito.ArgumentCaptor.forClass(CompanyRequest.class);
-                verify(service).create(captured.capture(), eq("owner-123"));
+                verify(service).create(captured.capture(), eq(INTERNAL_ID));
+                // Las solicitudes inválidas se rechazan antes de consultar User Service.
+                verify(resolver, times(1)).resolve();
                 assertEquals("Acme", captured.getValue().legalName());
                 assertEquals("", captured.getValue().address());
             }

@@ -1,0 +1,172 @@
+server:
+  port: ${PORT:8085}
+  shutdown: graceful
+
+spring:
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/sanigest_notification}
+    username: ${NOTIFICATION_DB_USERNAME:notification_service}
+    password: ${NOTIFICATION_DB_PASSWORD}
+    # Fallo rapido si PostgreSQL no responde: el consumidor no confirma el offset y reintenta con backoff, sin
+    # bloquear el hilo de Kafka hasta rebasar max.poll.interval.
+    hikari:
+      connection-timeout: ${NOTIFICATION_DB_CONNECTION_TIMEOUT:5000}
+      data-source-properties:
+        socketTimeout: ${NOTIFICATION_DB_SOCKET_TIMEOUT_SECONDS:30}
+        # Sin el "Detail" del servidor en las excepciones: en violaciones de unicidad incluiria valores
+        # (p. ej. el destinatario) y Hibernate registra esos mensajes en WARN.
+        logServerErrorDetail: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${NOTIFICATION_DDL_AUTO:update}
+    # Ejecuta db/notifications.sql despues de que Hibernate actualice el esquema (mismo patron que Company Service).
+    defer-datasource-initialization: true
+  sql:
+    init:
+      # Restricciones CHECK, unicidad de la entrega e indices parciales (idempotente).
+      mode: always
+      schema-locations: classpath:db/notifications.sql,classpath:db/inbox.sql
+  lifecycle:
+    timeout-per-shutdown-phase: ${NOTIFICATION_SHUTDOWN_TIMEOUT:20s}
+  # SMTP de desarrollo (modo CAPTURE): Mailpit sin autenticacion ni TLS. El JavaMailSender lo autoconfigura
+  # Spring Boot; SmtpEmailSender lo usa. Host fuera de notification.mail.allowed-smtp-hosts, credenciales, TLS,
+  # proxy o protocolo smtps => el servicio NO arranca (y SmtpEmailSender vuelve a comprobarlo antes de cada envio).
+  # No hay perfil de produccion en esta etapa: un proveedor real exigira un modo nuevo y explicito, con
+  # credenciales por secreto, STARTTLS obligatorio y remitente con SPF/DKIM/DMARC.
+  mail:
+    host: ${NOTIFICATION_SMTP_HOST:localhost}
+    port: ${NOTIFICATION_SMTP_PORT:1025}
+    protocol: smtp
+    default-encoding: UTF-8
+    # Sin conexion SMTP al arrancar: una caida de Mailpit no impide arrancar ni consumir de Kafka.
+    test-connection: false
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+            required: false
+          ssl:
+            enable: false
+          # Milisegundos (Jakarta Mail). Nunca infinitos.
+          connectiontimeout: ${NOTIFICATION_SMTP_CONNECT_TIMEOUT_MS:5000}
+          timeout: ${NOTIFICATION_SMTP_READ_TIMEOUT_MS:10000}
+          writetimeout: ${NOTIFICATION_SMTP_WRITE_TIMEOUT_MS:10000}
+        # Nunca true: el debug de Jakarta Mail vuelca cabeceras, destinatarios y el cuerpo (con el enlace de invitacion).
+        debug: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      # /actuator/health/liveness (solo estado interno) y /actuator/health/readiness (incluye PostgreSQL).
+      probes:
+        enabled: true
+      group:
+        readiness:
+          # invitationDecryption: UP con claves validas, DOWN si esta habilitado y mal configurado (sin reinicios:
+          # la liveness no lo incluye), UNKNOWN si esta deshabilitado (no afecta al resultado agregado).
+          include: readinessState,db,invitationDecryption
+      show-details: never
+  health:
+    # El indicador de Spring Mail abriria una conexion SMTP en cada consulta de salud. Una caida de SMTP no debe marcar
+    # el servicio como no disponible ni provocar reinicios: se observa en las metricas del Delivery Worker. El
+    # componente notificationDelivery (fuera de liveness/readiness) solo indica si el worker acepta trabajo.
+    mail:
+      enabled: false
+
+notification:
+  # Descifrado de tokens de invitacion (uso interno; sin endpoints). Algoritmo, nonce y tag los fija el contrato
+  # compartido (InvitationTokenCipher), no esta configuracion. Las claves llegan SOLO por variables de entorno o
+  # secretos: aqui no hay material criptografico. Mismos nombres que Company Service para la clave actual.
+  invitation:
+    decryption:
+      enabled: ${NOTIFICATION_INVITATION_DECRYPTION_ENABLED:false}
+      key-id: ${INVITATION_ENCRYPTION_KEY_ID:}
+      key: ${INVITATION_ENCRYPTION_KEY:}
+      # Rotacion: claves anteriores aun autorizadas, "keyId:base64[,keyId:base64]". Vacio si no hay.
+      previous-keys: ${INVITATION_DECRYPTION_PREVIOUS_KEYS:}
+  # URL publica del frontend a la que apuntan los enlaces de los correos. La fija solo la infraestructura (nunca el
+  # evento). Debe ser accesible desde el navegador del destinatario (no un nombre interno de Docker). https obligatorio
+  # salvo localhost; sin credenciales, consulta ni fragmento. Se valida al arrancar.
+  frontend:
+    base-url: ${SANIGEST_FRONTEND_BASE_URL:http://localhost:3000}
+    invitation-accept-path: /invitations/accept
+  # Renderizado de correos (Thymeleaf, plantillas del classpath). Solo prepara el contenido: no envia nada.
+  templates:
+    default-locale: es-DO
+    default-time-zone: America/Santo_Domingo
+    # true en produccion; false en desarrollo para recargar plantillas sin reiniciar (ejecucion desde el IDE).
+    cache-enabled: ${NOTIFICATION_TEMPLATE_CACHE_ENABLED:true}
+  # Envio de correos (SmtpEmailSender). Deshabilitado por defecto; compose.yml lo habilita contra Mailpit.
+  # El remitente sale solo de aqui (nunca del evento ni del invitador). En CAPTURE debe usar un dominio local o
+  # reservado (.local, .test, example.com...). Keycloak usa su propio remitente (no-reply@sanigest.local).
+  mail:
+    enabled: ${NOTIFICATION_MAIL_ENABLED:false}
+    # Unico modo admitido en esta etapa; cualquier otro valor impide arrancar.
+    mode: ${NOTIFICATION_MAIL_MODE:CAPTURE}
+    from-address: ${NOTIFICATION_MAIL_FROM:notifications@sanigest.local}
+    from-name: ${NOTIFICATION_MAIL_FROM_NAME:SaniGest}
+    # Destinos SMTP autorizados en CAPTURE. Sin variable de entorno a proposito; solo admite localhost, loopback
+    # o nombres de servicio sin dominio (Docker Compose).
+    allowed-smtp-hosts:
+      - localhost
+      - 127.0.0.1
+      - mailpit
+  # Delivery Worker: reclama notificaciones PENDING (FOR UPDATE SKIP LOCKED, lease + claimId), descifra, renderiza y
+  # envia con SmtpEmailSender. Deshabilitado por defecto: solo se activa con delivery.enabled=true Y mail.enabled=true
+  # (compose.yml lo hace en desarrollo). Kafka e Inbox no dependen de el: con Mailpit caido se siguen registrando
+  # notificaciones. SENT = el servidor SMTP acepto el mensaje (en desarrollo: Mailpit lo capturo).
+  delivery:
+    enabled: ${NOTIFICATION_DELIVERY_ENABLED:false}
+    poll-interval: ${NOTIFICATION_DELIVERY_POLL_INTERVAL:2s}
+    # Nunca se reclama mas que la capacidad libre (max-concurrency menos entregas en curso).
+    batch-size: ${NOTIFICATION_DELIVERY_BATCH_SIZE:20}
+    max-concurrency: ${NOTIFICATION_DELIVERY_MAX_CONCURRENCY:3}
+    # Debe ser al menos el doble de la suma de los timeouts SMTP (connection + read + write); se valida al arrancar.
+    lease-duration: ${NOTIFICATION_DELIVERY_LEASE_DURATION:2m}
+    # Cuenta reclamaciones (no conexiones SMTP). Backoff exponencial con jitter: ~5s, 10s, 20s, 40s; el quinto fallo => FAILED.
+    max-attempts: ${NOTIFICATION_DELIVERY_MAX_ATTEMPTS:5}
+    initial-backoff: ${NOTIFICATION_DELIVERY_INITIAL_BACKOFF:5s}
+    max-backoff: ${NOTIFICATION_DELIVERY_MAX_BACKOFF:5m}
+    # false: un resultado SMTP ambiguo queda DELIVERY_UNKNOWN sin reenvio (prioriza no duplicar invitaciones). Sin
+    # variable de entorno a proposito: cambiarlo es una decision explicita de politica.
+    retry-ambiguous-delivery: false
+    # Menor que spring.lifecycle.timeout-per-shutdown-phase y que lease-duration.
+    shutdown-timeout: ${NOTIFICATION_DELIVERY_SHUTDOWN_TIMEOUT:15s}
+    # Limpieza periodica del material cifrado retirado (SENT/EXPIRED/CANCELLED o invitacion vencida). Independiente del
+    # worker; nunca borra notificaciones ni inbox_events.
+    cleanup-enabled: ${NOTIFICATION_PAYLOAD_CLEANUP_ENABLED:true}
+    cleanup-interval: ${NOTIFICATION_PAYLOAD_CLEANUP_INTERVAL:5m}
+    cleanup-batch-size: 100
+  # Consumidor Kafka (kafka-messaging, subscribeRecords). enable.auto.commit=false y commit manual tras el
+  # commit de PostgreSQL. Desarrollo: PLAINTEXT. Produccion: TLS/SASL via notification.kafka.properties.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    client-id: ${NOTIFICATION_KAFKA_CLIENT_ID:notification-service}
+    consumer:
+      enabled: ${NOTIFICATION_KAFKA_ENABLED:true}
+      group-id: ${NOTIFICATION_KAFKA_GROUP_ID:sanigest-notification-service-v1}
+      invitation-topic: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
+      auto-offset-reset: ${NOTIFICATION_KAFKA_AUTO_OFFSET_RESET:earliest}
+      max-poll-records: ${NOTIFICATION_KAFKA_MAX_POLL_RECORDS:20}
+      poll-timeout: 500ms
+      max-poll-interval: 5m
+      session-timeout: 45s
+      default-api-timeout: 15s
+      close-timeout: 15s
+      max-message-bytes: 16384
+    retry:
+      max-immediate-attempts: ${NOTIFICATION_KAFKA_MAX_IMMEDIATE_ATTEMPTS:3}
+      initial-backoff: ${NOTIFICATION_KAFKA_INITIAL_BACKOFF:1s}
+      max-backoff: ${NOTIFICATION_KAFKA_MAX_BACKOFF:30s}

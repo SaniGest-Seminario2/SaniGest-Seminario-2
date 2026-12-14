@@ -5,6 +5,8 @@ import com.sanigest.company.enums.EconomicActivity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.UUID;
 
 @Entity
 @Table(name = "companies")
@@ -21,6 +23,11 @@ public class Company {
     @Column(nullable = false, length = 100) private String municipality;
     @Column(nullable = false, length = 3) private String currency;
     @Column(nullable = false, length = 255) private String address;
+    /**
+     * UUID interno (User Service) del propietario, en texto. Empresas anteriores a las membresías pueden conservar
+     * el {@code sub} de Keycloak: no se reinterpreta como identificador interno. Los roles se rigen por
+     * CompanyMembership, no por este campo.
+     */
     @Column(nullable = false, updatable = false) private String ownerId;
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -40,8 +47,9 @@ public class Company {
     }
 
     protected Company() {}
-    public Company(String name, String legalName, String taxId, CompanyType companyType, EconomicActivity economicActivity, String email, String province, String municipality, String currency, String address, String ownerId) {
-        this.name = name; this.legalName = legalName; this.taxId = taxId; this.companyType = companyType; this.economicActivity = economicActivity; this.email = email; this.province = province; this.municipality = municipality; this.currency = currency; this.address = address; this.ownerId = ownerId;
+    public Company(String name, String legalName, String taxId, CompanyType companyType, EconomicActivity economicActivity, String email, String province, String municipality, String currency, String address, UUID ownerId) {
+        this.name = name; this.legalName = legalName; this.taxId = taxId; this.companyType = companyType; this.economicActivity = economicActivity; this.email = email; this.province = province; this.municipality = municipality; this.currency = currency; this.address = address;
+        this.ownerId = Objects.requireNonNull(ownerId, "ownerId").toString();
     }
     public Long getId() { return id; }
     public String getName() { return name; }
