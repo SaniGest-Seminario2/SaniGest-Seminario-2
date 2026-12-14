@@ -56,7 +56,9 @@ class CompanyGrpcServiceCreateInvitationTest {
     CompanyGrpcServiceCreateInvitationTest() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             grpc = new CompanyGrpcService(companyService, factory.getValidator(), resolver,
-                new CompanyInvitationFacade(resolver, invitationService), new CompanyInvitationGrpcMapper());
+                new CompanyInvitationFacade(resolver, invitationService,
+                    mock(com.sanigest.company.service.AcceptInvitationService.class),
+                    new com.sanigest.company.metrics.InvitationAcceptanceMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry())), new CompanyInvitationGrpcMapper());
         }
     }
 

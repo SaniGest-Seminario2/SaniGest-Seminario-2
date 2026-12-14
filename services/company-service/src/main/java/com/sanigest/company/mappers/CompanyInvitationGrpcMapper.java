@@ -1,11 +1,17 @@
 package com.sanigest.company.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
+import com.sanigest.company.dtos.AcceptedCompanyInvitation;
 import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
 import com.sanigest.company.dtos.CreatedCompanyInvitation;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.security.InvitationTokenGenerator;
 import com.sanigest.company.utils.EmailNormalizer;
+import com.sanigest.contract.company.v1.AcceptInvitationRequest;
+import com.sanigest.contract.company.v1.AcceptInvitationResponse;
 import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CreateInvitationRequest;
 import com.sanigest.errors.ErrorCode;
@@ -15,6 +21,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
@@ -78,6 +85,68 @@ public class CompanyInvitationGrpcMapper {
             .build();
     }
 
+    /**
+     * Valida la forma de {@code AcceptInvitation}: {@code invitationId} UUID canónico y {@code token} con el formato
+     * de {@link InvitationTokenGenerator}. El token se copia tal cual (sin recortar ni cambiar mayúsculas). Los
+     * mensajes nunca incluyen los valores recibidos. No comprueba el token contra su hash: eso es del servicio.
+     *
+     * @throws ServiceException INVALID_ARGUMENT con el detalle {@code campo: mensaje; ...}
+     */
+    public AcceptCompanyInvitationCommand toCommand(AcceptInvitationRequest request) {
+        if (request == null) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "La solicitud de aceptación es obligatoria");
+        }
+        Map<String, String> errors = new TreeMap<>();
+        UUID invitationId = null;
+        if (request.getInvitationId().isEmpty()) {
+            errors.put("invitationId", "Es obligatorio");
+        } else {
+            invitationId = parseCanonicalUuid(request.getInvitationId());
+            if (invitationId == null) {
+                errors.put("invitationId", "Debe ser un UUID válido");
+            }
+        }
+        String token = request.getToken();
+        if (token.isEmpty()) {
+            errors.put("token", "Es obligatorio");
+        } else if (!InvitationTokenGenerator.isWellFormedToken(token)) {
+            errors.put("token", "formato inválido");
+        }
+        if (!errors.isEmpty()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.entrySet().stream()
+                .map(e -> e.getKey() + ": " + e.getValue()).collect(Collectors.joining("; ")));
+        }
+        return new AcceptCompanyInvitationCommand(invitationId, token);
+    }
+
+    /** Solo metadatos: el resultado interno no contiene el token y la respuesta tampoco. */
+    public AcceptInvitationResponse toResponse(AcceptedCompanyInvitation accepted) {
+        Objects.requireNonNull(accepted, "accepted");
+        return AcceptInvitationResponse.newBuilder()
+            .setInvitationId(accepted.invitationId().toString())
+            .setMembershipId(accepted.membershipId().toString())
+            .setCompanyId(accepted.companyId())
+            .setUserId(accepted.userId().toString())
+            .setRole(toProto(accepted.role()))
+            .setMembershipStatus(toProto(accepted.membershipStatus()))
+            .setInvitationStatus(toProto(accepted.invitationStatus()))
+            .setAcceptedAt(toTimestamp(accepted.acceptedAt()))
+            .build();
+    }
+
+    /** {@code UUID.fromString} acepta formas abreviadas; se exige la forma canónica de 36 caracteres. */
+    private static UUID parseCanonicalUuid(String value) {
+        if (value.length() != 36) {
+            return null;
+        }
+        try {
+            UUID uuid = UUID.fromString(value);
+            return uuid.toString().equalsIgnoreCase(value) ? uuid : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** @throws IllegalArgumentException para UNSPECIFIED o UNRECOGNIZED, que no tienen equivalente de dominio */
     public static CompanyRole toDomain(com.sanigest.contract.company.v1.CompanyRole role) {
         return switch (role) {
@@ -110,6 +179,14 @@ public class CompanyInvitationGrpcMapper {
             case ACCEPTED -> com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_ACCEPTED;
             case EXPIRED -> com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_EXPIRED;
             case REVOKED -> com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_REVOKED;
+        };
+    }
+
+    public static com.sanigest.contract.company.v1.MembershipStatus toProto(MembershipStatus status) {
+        return switch (Objects.requireNonNull(status, "status")) {
+            case ACTIVE -> com.sanigest.contract.company.v1.MembershipStatus.MEMBERSHIP_STATUS_ACTIVE;
+            case SUSPENDED -> com.sanigest.contract.company.v1.MembershipStatus.MEMBERSHIP_STATUS_SUSPENDED;
+            case INACTIVE -> com.sanigest.contract.company.v1.MembershipStatus.MEMBERSHIP_STATUS_INACTIVE;
         };
     }
 

@@ -1,6 +1,6 @@
 # Invitaciones empresariales
 
-Este documento describe el modelo `CompanyInvitation` de Company Service y el caso de uso interno que crea invitaciones. Al crearse, cada invitación registra de forma atómica el evento `company.invitation.created.v1` en el Transactional Outbox (ver [company-outbox.md](company-outbox.md)). El Outbox Publisher lo publica en Kafka ([company-outbox-publisher.md](company-outbox-publisher.md)). Siguen pendientes la aceptación, la revocación, el reenvío, los endpoints, Notification Service y el envío de correos.
+Este documento describe el modelo `CompanyInvitation` de Company Service y el caso de uso interno que crea invitaciones. Al crearse, cada invitación registra de forma atómica el evento `company.invitation.created.v1` en el Transactional Outbox (ver [company-outbox.md](company-outbox.md)). El Outbox Publisher lo publica en Kafka ([company-outbox-publisher.md](company-outbox-publisher.md)). La aceptación está en [company-invitation-accept-api.md](company-invitation-accept-api.md). Siguen pendientes la revocación y el reenvío.
 
 > **Las invitaciones creadas todavía no se envían por correo.** El evento se publica en Kafka con el token cifrado (AES-256-GCM), pero Notification Service todavía no lo consume: por ahora solo existe su infraestructura ([notification-service.md](notification-service.md)). Ni `PENDING` ni `PUBLISHED` significan que el correo se haya enviado. No hay que habilitar el flujo para usuarios reales hasta que la entrega esté completa.
 
@@ -36,7 +36,7 @@ companies (Company DB)
 ··>  referencia lógica por UUID interno: sin relación JPA ni foreign key entre bases de datos
 ```
 
-Una invitación **no es una membresía**. Crearla o guardarla no crea usuarios en Keycloak, ni perfiles en User Service, ni filas en `company_memberships`. La membresía se creará solo cuando el futuro caso de uso de aceptación valide la invitación. El destinatario no tiene que existir todavía en SaniGest.
+Una invitación **no es una membresía**. Crearla o guardarla no crea usuarios en Keycloak, ni perfiles en User Service, ni filas en `company_memberships`. La membresía se crea solo cuando `AcceptInvitationService` valida la invitación (ver [company-invitation-accept-api.md](company-invitation-accept-api.md)). El destinatario no tiene que existir todavía en SaniGest.
 
 ## Ciclo de vida
 
@@ -259,13 +259,13 @@ Las membresías guardan UUID internos y la invitación guarda un correo. Hoy no 
 
 Crear una invitación no da acceso a la empresa. No se crean membresías, usuarios de Keycloak ni perfiles de User Service, y no se publican eventos. El destinatario puede no tener cuenta todavía.
 
-En la futura aceptación, el destinatario deberá:
+En la aceptación (`AcceptInvitationService`), el destinatario debe:
 
 - Estar autenticado.
 - Tener un **correo verificado** que coincida, ya normalizado, con el de la invitación.
 - Presentar un token que coincida mediante `matches()`.
 
-La membresía se creará en la misma transacción que la transición a ACCEPTED. Revocar exigirá `INVITATIONS_REVOKE` y listar exigirá `INVITATIONS_READ`. Los métodos del repositorio no autorizan nada.
+La membresía se crea en la misma transacción que la transición a ACCEPTED. Revocar exigirá `INVITATIONS_REVOKE` y listar exigirá `INVITATIONS_READ`. Los métodos del repositorio no autorizan nada.
 
 ### Resultado interno y Transactional Outbox
 

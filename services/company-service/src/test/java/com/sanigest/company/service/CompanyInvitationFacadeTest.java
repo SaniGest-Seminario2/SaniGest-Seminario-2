@@ -23,7 +23,8 @@ class CompanyInvitationFacadeTest {
 
     private final CurrentUserResolver resolver = mock(CurrentUserResolver.class);
     private final CompanyInvitationService service = mock(CompanyInvitationService.class);
-    private final CompanyInvitationFacade facade = new CompanyInvitationFacade(resolver, service);
+    private final CompanyInvitationFacade facade = new CompanyInvitationFacade(resolver, service,
+        mock(AcceptInvitationService.class), new com.sanigest.company.metrics.InvitationAcceptanceMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
     private final CreateCompanyInvitationCommand command =
         new CreateCompanyInvitationCommand(1L, "x@example.com", CompanyRole.VIEWER);
 

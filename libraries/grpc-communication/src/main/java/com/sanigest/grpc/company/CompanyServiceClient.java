@@ -1,5 +1,7 @@
 package com.sanigest.grpc.company;
 
+import com.sanigest.contract.company.v1.AcceptInvitationRequest;
+import com.sanigest.contract.company.v1.AcceptInvitationResponse;
 import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CompanyResponse;
 import com.sanigest.contract.company.v1.CompanyServiceGrpc;
@@ -39,6 +41,19 @@ public class CompanyServiceClient {
     public void createInvitation(CreateInvitationRequest request, String authorization,
             StreamObserver<CompanyInvitationResponse> observer) {
         authenticatedStub(authorization).createInvitation(request, observer);
+    }
+
+    /**
+     * Invoca {@code AcceptInvitation} de forma asíncrona con el JWT del <b>destinatario</b>.
+     * <p>
+     * {@code request} contiene el token de invitación: este cliente no lo registra ni lo transforma. No reintenta:
+     * un {@code DEADLINE_EXCEEDED}, {@code UNAVAILABLE} o una cancelación no garantizan que la transacción se haya
+     * revertido; repetir la misma solicitud es seguro porque Company Service la trata de forma idempotente para el
+     * mismo destinatario.
+     */
+    public void acceptInvitation(AcceptInvitationRequest request, String authorization,
+            StreamObserver<AcceptInvitationResponse> observer) {
+        authenticatedStub(authorization).acceptInvitation(request, observer);
     }
 
     private CompanyServiceGrpc.CompanyServiceStub authenticatedStub(String authorization) {

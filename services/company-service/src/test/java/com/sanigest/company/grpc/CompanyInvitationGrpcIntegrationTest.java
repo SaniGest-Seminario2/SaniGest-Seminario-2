@@ -136,7 +136,9 @@ class CompanyInvitationGrpcIntegrationTest {
 
         validation = Validation.buildDefaultValidatorFactory();
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
-            new CompanyInvitationFacade(resolver, invitationService), new CompanyInvitationGrpcMapper());
+            new CompanyInvitationFacade(resolver, invitationService,
+                mock(com.sanigest.company.service.AcceptInvitationService.class),
+                new com.sanigest.company.metrics.InvitationAcceptanceMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry())), new CompanyInvitationGrpcMapper());
         var companyServer = new GrpcServer(0, InsecureServerCredentials.create(),
             ServerInterceptors.intercept(grpc, new GrpcAuthenticationInterceptor(decoder()))).start();
         resources.add(companyServer);

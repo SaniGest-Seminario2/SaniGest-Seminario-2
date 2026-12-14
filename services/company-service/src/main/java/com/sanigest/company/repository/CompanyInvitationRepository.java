@@ -11,6 +11,11 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 /**
  * Acceso a invitaciones. Estos métodos no autorizan nada: los casos de uso deben exigir antes la membresía
@@ -22,6 +27,15 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface CompanyInvitationRepository extends JpaRepository<CompanyInvitation, UUID> {
 
     Optional<CompanyInvitation> findByTokenHash(String tokenHash);
+
+    /**
+     * Lee la invitación con {@code SELECT ... FOR UPDATE}: serializa las aceptaciones (y futuras revocaciones) de
+     * una misma invitación hasta el fin de la transacción. Usar solo dentro de una transacción y sin llamadas
+     * remotas mientras el bloqueo está tomado.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM CompanyInvitation i WHERE i.id = :id")
+    Optional<CompanyInvitation> findByIdForUpdate(@Param("id") UUID id);
 
     /** Busca una invitación dentro de una empresa: impide leer invitaciones de otra por su id. */
     Optional<CompanyInvitation> findByCompanyIdAndId(Long companyId, UUID id);

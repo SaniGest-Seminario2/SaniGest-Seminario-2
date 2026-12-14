@@ -88,7 +88,11 @@ public class InvitationTokenGenerator {
         return value != null && HASH_FORMAT.matcher(value).matches();
     }
 
-    private static boolean isWellFormedToken(String rawToken) {
+    /**
+     * {@code true} si el valor tiene exactamente el formato generado (43 caracteres Base64 URL-safe sin relleno).
+     * No transforma el valor: no recorta espacios ni cambia mayúsculas.
+     */
+    public static boolean isWellFormedToken(String rawToken) {
         return rawToken != null && TOKEN_FORMAT.matcher(rawToken).matches();
     }
 

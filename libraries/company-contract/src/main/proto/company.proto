@@ -10,6 +10,11 @@ service CompanyService {
   // Registra una invitación PENDING y su evento de outbox. No envía el correo: la entrega es asíncrona.
   // Operación de escritura: el cliente no debe reintentarla automáticamente.
   rpc CreateInvitation(CreateInvitationRequest) returns (CompanyInvitationResponse);
+  // El destinatario autenticado acepta una invitación PENDING presentando su token. Crea la membresía en la
+  // misma transacción que la transición a ACCEPTED. No requiere membresía previa en la empresa.
+  // Idempotente para el mismo destinatario: repetirla tras un éxito devuelve el estado actual sin nuevos efectos.
+  // Operación de escritura: el cliente no debe reintentarla automáticamente.
+  rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse);
 }
 message CreateCompanyRequest {
   string name = 1; string legal_name = 2; string tax_id = 3; string company_type = 4;
@@ -62,4 +67,31 @@ message CompanyInvitationResponse {
   string invited_by = 6;                      // UUID interno del invitador (User Service)
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp expires_at = 8;
+}
+
+// Estado de una membresía dentro de una empresa (no el estado global de la cuenta).
+enum MembershipStatus {
+  MEMBERSHIP_STATUS_UNSPECIFIED = 0;
+  MEMBERSHIP_STATUS_ACTIVE = 1;
+  MEMBERSHIP_STATUS_SUSPENDED = 2;
+  MEMBERSHIP_STATUS_INACTIVE = 3;
+}
+
+// SENSIBLE: `token` es el secreto de la invitación. No registrar este mensaje (ni su toString()).
+// El destinatario se obtiene del JWT validado; la empresa y el rol, de la invitación almacenada.
+message AcceptInvitationRequest {
+  string invitation_id = 1;                   // UUID de la invitación
+  string token = 2;                           // token original, sin transformar
+}
+
+// Solo metadatos: nunca contiene el token, su hash, material cifrado ni el enlace.
+message AcceptInvitationResponse {
+  string invitation_id = 1;
+  string membership_id = 2;
+  int64 company_id = 3;
+  string user_id = 4;                         // UUID interno del destinatario (User Service)
+  CompanyRole role = 5;
+  MembershipStatus membership_status = 6;     // estado actual de la membresía
+  InvitationStatus invitation_status = 7;
+  google.protobuf.Timestamp accepted_at = 8;
 }

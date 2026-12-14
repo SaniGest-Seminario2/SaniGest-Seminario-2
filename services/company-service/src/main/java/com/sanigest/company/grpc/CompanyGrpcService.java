@@ -106,6 +106,38 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
         observer.onCompleted();
     }
 
+    /**
+     * Expone la aceptación. El mapper valida la forma (sin consultar nada); {@link CompanyInvitationFacade} resuelve
+     * al destinatario con el JWT validado por {@code GrpcAuthenticationInterceptor} (fuera de la transacción) y
+     * {@code AcceptInvitationService} aplica todas las reglas. La respuesta se emite después del commit.
+     * <p>
+     * La solicitud contiene el token: nunca se registra ni la solicitud ni su {@code toString()}, y el
+     * {@code invitationId} recibido tampoco (es texto arbitrario del cliente hasta validarse).
+     */
+    @Override
+    public void acceptInvitation(AcceptInvitationRequest request, StreamObserver<AcceptInvitationResponse> observer) {
+        long started = System.nanoTime();
+        AcceptInvitationResponse response;
+        try {
+            var command = invitationMapper.toCommand(request);
+            var accepted = invitations.acceptInvitation(command);
+            response = invitationMapper.toResponse(accepted);
+        } catch (ServiceException e) {
+            log.info("AcceptInvitation rechazada: code={}, durationMs={}", e.getCode(), elapsedMillis(started));
+            observer.onError(ErrorMapper.toGrpc(e));
+            return;
+        } catch (Exception e) {
+            // Solo el tipo: el mensaje o la causa de una excepción de persistencia no deben llegar al cliente.
+            log.error("Error inesperado en AcceptInvitation: type={}", e.getClass().getName(), e);
+            observer.onError(ErrorMapper.toGrpc(e));
+            return;
+        }
+        log.info("AcceptInvitation completada: invitationId={}, companyId={}, membershipId={}, durationMs={}",
+            response.getInvitationId(), response.getCompanyId(), response.getMembershipId(), elapsedMillis(started));
+        observer.onNext(response);
+        observer.onCompleted();
+    }
+
     private static long elapsedMillis(long started) {
         return (System.nanoTime() - started) / 1_000_000;
     }

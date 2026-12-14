@@ -9,7 +9,7 @@ No se añadió lógica de negocio nueva. La autorización, la política de deleg
 
 > **HTTP 201 significa que la invitación quedó registrada, no que el correo se haya enviado.** La invitación y su evento se confirman juntos en PostgreSQL. El correo se entrega después, de forma asíncrona, en este orden: Outbox Publisher → Kafka → Notification Service → SMTP. En desarrollo, el destino SMTP es siempre Mailpit.
 
-Todavía **no existe** el endpoint de aceptación. El destinatario no obtiene acceso a la empresa hasta aceptar válidamente la invitación, y esa funcionalidad se implementará más adelante.
+El destinatario no obtiene acceso a la empresa hasta aceptar válidamente la invitación con su propia cuenta: ver [company-invitation-accept-api.md](company-invitation-accept-api.md) (`POST /invitations/{invitationId}/accept`).
 
 ## Contrato REST
 
@@ -202,7 +202,7 @@ La exposición no cambia las garantías:
 Estados tras una entrega completa:
 
 ```text
-CompanyInvitation: PENDING      (sigue pendiente hasta la futura aceptación)
+CompanyInvitation: PENDING      (sigue pendiente hasta que el destinatario la acepte)
 OutboxEvent:       PUBLISHED
 InboxEvent:        PROCESSED
 Notification:      SENT         (= aceptado por el servidor SMTP; en desarrollo, por Mailpit)
@@ -308,7 +308,7 @@ Use solo direcciones ficticias. Ejemplo: actor `owner@example.com`, destinatario
    - el botón de aceptación;
    - que existe una versión de texto plano.
 
-   **No copie el enlace ni el token en evidencias ni en documentación.** El enlace todavía no lleva a un flujo de aceptación, que es una funcionalidad pendiente. No se creó una página temporal y no se acepta nada mediante GET.
+   **No copie el enlace ni el token en evidencias ni en documentación.** El enlace apunta al futuro frontend, que todavía no existe; la aceptación se prueba con Postman (`POST /invitations/{invitationId}/accept`, ver [company-invitation-accept-api.md](company-invitation-accept-api.md)). No se creó una página temporal y no se acepta nada mediante GET.
 7. Compruebe que el destinatario no tiene membresía (`SELECT count(*) FROM company_memberships WHERE company_id = <id>` sigue en 1) y que no se creó ningún usuario.
 
 ## Escenarios de resiliencia

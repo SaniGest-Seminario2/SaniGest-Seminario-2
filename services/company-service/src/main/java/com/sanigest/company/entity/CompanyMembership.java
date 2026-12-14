@@ -29,6 +29,9 @@ import java.util.UUID;
 )
 public class CompanyMembership {
 
+    /** Restricción única: un usuario tiene como máximo una membresía por empresa. */
+    public static final String COMPANY_USER_UNIQUE_CONSTRAINT = "uk_company_memberships_company_user";
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

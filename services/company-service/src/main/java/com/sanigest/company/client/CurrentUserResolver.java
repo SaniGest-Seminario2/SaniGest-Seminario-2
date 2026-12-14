@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.security.oauth2.jwt.Jwt;
 import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.utils.EmailNormalizer;
 
 /**
  * Resuelve la identidad interna (UUID de User Service) del usuario autenticado en la llamada gRPC actual.
@@ -33,6 +34,9 @@ import com.sanigest.company.dtos.CurrentUserIdentity;
 public class CurrentUserResolver {
 
     private static final Logger log = LoggerFactory.getLogger(CurrentUserResolver.class);
+
+    static final String EMAIL_MISMATCH =
+        "El correo de su sesión no coincide con su perfil. Cierre sesión e inicie sesión nuevamente";
 
     private final UserServiceClient client;
     private final Supplier<Jwt> authenticatedJwt;
@@ -48,16 +52,44 @@ public class CurrentUserResolver {
     }
 
     public CurrentUserIdentity resolve() {
+        return resolve(authenticatedJwt());
+    }
+
+    /**
+     * Como {@link #resolve()}, pero además exige que el correo del JWT validado (claims {@code email} y
+     * {@code email_verified}) coincida, normalizado, con el correo de la proyección de User Service. Es para
+     * operaciones cuya autorización depende del correo (aceptar una invitación): si la proyección quedó
+     * desactualizada respecto de la identidad autenticada, se rechaza en lugar de confiar en ella.
+     * <p>
+     * No actualiza User Service. Un JWT sin claim {@code email} se rechaza.
+     *
+     * @throws ServiceException PERMISSION_DENIED si los correos no coinciden o el JWT no declara un correo verificado
+     */
+    public CurrentUserIdentity resolveWithTokenEmail() {
+        Jwt jwt = authenticatedJwt();
+        CurrentUserIdentity identity = resolve(jwt);
+        String tokenEmail = jwt.getClaimAsString("email");
+        boolean tokenEmailVerified = Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"));
+        if (tokenEmail == null || tokenEmail.isBlank() || !tokenEmailVerified
+            || !EmailNormalizer.canonical(tokenEmail).equals(EmailNormalizer.canonical(identity.email()))) {
+            // Sin los correos en el log: solo el hecho.
+            log.warn("El correo del JWT no coincide con el perfil de User Service: userId={}", identity.userId());
+            throw new ServiceException(ErrorCode.PERMISSION_DENIED, EMAIL_MISMATCH);
+        }
+        return identity;
+    }
+
+    private CurrentUserIdentity resolve(Jwt jwt) {
         UserResponse user;
         try {
-            user = client.getCurrentUser("Bearer " + accessToken());
+            user = client.getCurrentUser("Bearer " + jwt.getTokenValue());
         } catch (StatusRuntimeException e) {
             throw translate(e.getStatus());
         }
         return toIdentity(user);
     }
 
-    private String accessToken() {
+    private Jwt authenticatedJwt() {
         Jwt jwt;
         try {
             jwt = authenticatedJwt.get();
@@ -67,7 +99,7 @@ public class CurrentUserResolver {
         if (jwt == null || jwt.getTokenValue() == null || jwt.getTokenValue().isBlank()) {
             throw unauthenticated();
         }
-        return jwt.getTokenValue();
+        return jwt;
     }
 
     private static CurrentUserIdentity toIdentity(UserResponse user) {
