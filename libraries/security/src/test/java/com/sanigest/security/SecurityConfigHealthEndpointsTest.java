@@ -29,7 +29,11 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.security.oauth2.jwt.JwtValidators;
+import com.sanigest.security.jwt.JwtValidationConfig;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import java.util.List;
+import java.util.function.Consumer;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -55,6 +59,7 @@ import org.springframework.web.bind.annotation.RestController;
 class SecurityConfigHealthEndpointsTest {
 
     private static final String ISSUER = "https://issuer.test/realms/sanigest";
+    private static final String AUDIENCE = "sanigest-api";
     private static final KeyPair TRUSTED_KEYS = rsaKeyPair();
     private static final KeyPair FOREIGN_KEYS = rsaKeyPair();
 
@@ -132,11 +137,33 @@ class SecurityConfigHealthEndpointsTest {
         assertEquals(401, send(withToken("/actuator/env", "no-es-un-jwt")).statusCode());
     }
 
+    /** Reglas de SaniGest (audiencia, tipo y sujeto) además de firma, issuer y vigencia. */
+    @Test
+    void tokensThatAreNotSaniGestAccessTokensAreRejected() throws Exception {
+        Instant exp = Instant.now().plusSeconds(300);
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
+            c -> c.audience(List.of("account")).claim("azp", "sanigest-postman")))).statusCode(),
+            "aud=account aunque azp sea un cliente de SaniGest");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
+            c -> c.claims(m -> m.remove("aud"))))).statusCode(), "sin audiencia");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
+            c -> c.claim("typ", "ID")))).statusCode(), "ID token usado como access token");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
+            c -> c.claim("typ", "Refresh")))).statusCode(), "refresh token usado como access token");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
+            c -> c.claims(m -> m.remove("sub"))))).statusCode(), "sin sujeto");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
+            c -> c.notBefore(Instant.now().plusSeconds(600))))).statusCode(), "nbf en el futuro");
+        assertEquals(401, send(withToken("/business", hmacToken(exp))).statusCode(), "algoritmo HS256 no permitido");
+    }
+
     @Test
     void validJwtStillAuthenticatesBusinessEndpoints() throws Exception {
         var response = send(withToken("/business", token(TRUSTED_KEYS, ISSUER, Instant.now().plusSeconds(300))));
         assertEquals(200, response.statusCode());
         assertEquals("ok", response.body());
+        // Stateless: ninguna respuesta crea sesión HTTP.
+        assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "no debe crear sesión");
     }
 
     private HttpRequest get(String path) {
@@ -156,6 +183,10 @@ class SecurityConfigHealthEndpointsTest {
     }
 
     private static String token(KeyPair keys, String issuer, Instant expiresAt) {
+        return token(keys, issuer, expiresAt, c -> {});
+    }
+
+    private static String token(KeyPair keys, String issuer, Instant expiresAt, Consumer<JwtClaimsSet.Builder> custom) {
         var jwk = new RSAKey.Builder((RSAPublicKey) keys.getPublic())
             .privateKey((RSAPrivateKey) keys.getPrivate())
             .keyID("test-key")
@@ -166,8 +197,22 @@ class SecurityConfigHealthEndpointsTest {
             .subject("4f1c2b8e-0000-4000-8000-000000000001")
             .issuedAt(expiresAt.minusSeconds(900))
             .expiresAt(expiresAt)
-            .build();
-        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(), claims))
+            .audience(List.of(AUDIENCE))
+            .claim("typ", "Bearer");
+        custom.accept(claims);
+        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(),
+            claims.build())).getTokenValue();
+    }
+
+    /** Access token válido en todo salvo el algoritmo: HMAC con una clave compartida (como un refresh de Keycloak). */
+    private static String hmacToken(Instant expiresAt) {
+        byte[] secret = "0123456789abcdef0123456789abcdef".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var jwk = new com.nimbusds.jose.jwk.OctetSequenceKey.Builder(secret).keyID("hmac").build();
+        JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)));
+        var claims = JwtClaimsSet.builder().issuer(ISSUER).subject("4f1c2b8e-0000-4000-8000-000000000001")
+            .issuedAt(expiresAt.minusSeconds(900)).expiresAt(expiresAt).audience(List.of(AUDIENCE))
+            .claim("typ", "Bearer").build();
+        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
             .getTokenValue();
     }
 
@@ -186,11 +231,11 @@ class SecurityConfigHealthEndpointsTest {
     @Import({SecurityConfig.class, BusinessController.class})
     static class TestApplication {
 
-        /** Igual que en los servicios: firma RSA y validación de issuer y vigencia. Sin red ni Keycloak. */
+        /** Igual que en los servicios: firma RSA (solo RS256), issuer, vigencia y reglas SaniGest. Sin red ni Keycloak. */
         @Bean
         JwtDecoder jwtDecoder() {
             var decoder = NimbusJwtDecoder.withPublicKey((RSAPublicKey) TRUSTED_KEYS.getPublic()).build();
-            decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(ISSUER));
+            decoder.setJwtValidator(JwtValidationConfig.accessTokenValidator(ISSUER, AUDIENCE));
             return decoder;
         }
     }

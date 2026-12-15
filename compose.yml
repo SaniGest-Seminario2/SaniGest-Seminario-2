@@ -67,6 +67,22 @@ services:
 
       USER_GRPC_TARGET: user-service:50052
       USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
+      # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
+      # keycloak-provisioner lo registra en Keycloak con el mismo valor.
+      GATEWAY_SERVICE_CLIENT_ID: sanigest-gateway-service
+      GATEWAY_SERVICE_CLIENT_SECRET: ${GATEWAY_SERVICE_CLIENT_SECRET:?Define GATEWAY_SERVICE_CLIENT_SECRET en .env}
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      # Transporte gRPC (OBS-SEC-001, docs/grpc-tls.md). PLAINTEXT solo en esta red local; TLS/MUTUAL_TLS montando
+      # los PEM como secretos de solo lectura. Con el perfil prod el servicio rechaza PLAINTEXT al arrancar.
+      GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
+      GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
+      GRPC_TLS_PRIVATE_KEY: ${GRPC_TLS_PRIVATE_KEY:-}
+      GRPC_TLS_TRUST_CERTIFICATES: ${GRPC_TLS_TRUST_CERTIFICATES:-}
+
+      # Primera barrera JWT: mismo issuer publico que ven los navegadores y JWKS por la red interna.
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      GATEWAY_CORS_ALLOWED_ORIGINS: ${GATEWAY_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
 
     # Config Server es obligatorio para arrancar (spring.config.import sin optional: => fallo inmediato y reinicio).
     # User/Company Service solo se ordenan (service_started): los canales gRPC conectan bajo demanda y su caida no
@@ -80,6 +96,10 @@ services:
         condition: service_started
       user-service:
         condition: service_started
+      keycloak:
+        condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
 
     healthcheck:
       test:
@@ -154,6 +174,17 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
       OUTBOX_PUBLISHER_ENABLED: ${OUTBOX_PUBLISHER_ENABLED:-true}
+      # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
+      # keycloak-provisioner lo registra en Keycloak con el mismo valor.
+      COMPANY_SERVICE_CLIENT_ID: sanigest-company-service
+      COMPANY_SERVICE_CLIENT_SECRET: ${COMPANY_SERVICE_CLIENT_SECRET:?Define COMPANY_SERVICE_CLIENT_SECRET en .env}
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      # Transporte gRPC (OBS-SEC-001, docs/grpc-tls.md). PLAINTEXT solo en esta red local; TLS/MUTUAL_TLS montando
+      # los PEM como secretos de solo lectura. Con el perfil prod el servicio rechaza PLAINTEXT al arrancar.
+      GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
+      GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
+      GRPC_TLS_PRIVATE_KEY: ${GRPC_TLS_PRIVATE_KEY:-}
+      GRPC_TLS_TRUST_CERTIFICATES: ${GRPC_TLS_TRUST_CERTIFICATES:-}
     # Keycloak y Kafka solo se usan bajo demanda (JWKS al validar el primer token; el Outbox publica cuando el broker
     # este disponible): no bloquean el arranque.
     depends_on:
@@ -165,6 +196,8 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
     # Readiness = PostgreSQL. Kafka no forma parte: el Transactional Outbox permite seguir operando sin broker.
     healthcheck:
       test:
@@ -205,6 +238,12 @@ services:
       USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD en .env}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      # Transporte gRPC (OBS-SEC-001, docs/grpc-tls.md). PLAINTEXT solo en esta red local; TLS/MUTUAL_TLS montando
+      # los PEM como secretos de solo lectura. Con el perfil prod el servicio rechaza PLAINTEXT al arrancar.
+      GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
+      GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
+      GRPC_TLS_PRIVATE_KEY: ${GRPC_TLS_PRIVATE_KEY:-}
+      GRPC_TLS_TRUST_CERTIFICATES: ${GRPC_TLS_TRUST_CERTIFICATES:-}
     depends_on:
       user-db:
         condition: service_healthy
@@ -342,6 +381,13 @@ services:
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Define KEYCLOAK_DB_PASSWORD en .env}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Define KEYCLOAK_ADMIN_USERNAME en .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD en .env}
+      # Issuer canonico y estable (OBS-CONFIG-004 / OBS-SEC-002): los tokens llevan siempre esta URL publica aunque
+      # los servicios lleguen a Keycloak por la red interna (keycloak:8080, backchannel dinamico). Debe coincidir
+      # con KEYCLOAK_ISSUER_URI. En produccion: URL https y sin start-dev.
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8080}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Health en el puerto de gestion 9000 (no publicado al host).
+      KC_HEALTH_ENABLED: "true"
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8080}:8080"
     volumes:
@@ -352,14 +398,47 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+    # OBS-INFRA-006: la imagen no trae curl ni wget; se consulta /health/ready del puerto de gestion con /dev/tcp.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": *"UP"' <&3
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
     restart: unless-stopped
+
+  # Migracion idempotente del realm (infrastructure/keycloak/provision-realm.sh): client scopes y clientes
+  # confidenciales de servicio, PKCE y audiencias. Se ejecuta en cada "up" y termina; no borra nada ni imprime
+  # secretos. Plan sin aplicar: docker compose run --rm -e DRY_RUN=true keycloak-provisioner
+  keycloak-provisioner:
+    image: quay.io/keycloak/keycloak:26.8.2
+    entrypoint: ["/bin/bash", "/opt/sanigest/provision-realm.sh"]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Define KEYCLOAK_ADMIN_USERNAME en .env}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD en .env}
+      GATEWAY_SERVICE_CLIENT_SECRET: ${GATEWAY_SERVICE_CLIENT_SECRET:?Define GATEWAY_SERVICE_CLIENT_SECRET en .env}
+      COMPANY_SERVICE_CLIENT_SECRET: ${COMPANY_SERVICE_CLIENT_SECRET:?Define COMPANY_SERVICE_CLIENT_SECRET en .env}
+      DRY_RUN: ${KEYCLOAK_PROVISION_DRY_RUN:-false}
+    volumes:
+      - ./infrastructure/keycloak/provision-realm.sh:/opt/sanigest/provision-realm.sh:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    restart: "no"
 
   # SMTP de captura compartido por Keycloak (verificacion de correo, recuperacion de contrasena) y Notification
   # Service (invitaciones). Solo captura: NO configurar MP_SMTP_RELAY_* ni MP_SMTP_FORWARD_* (reenviarian a un
   # servidor real). SMTP (1025) solo en la red interna; la interfaz web/API (8025) solo en 127.0.0.1.
   # Los mensajes capturados contienen enlaces de invitacion vigentes: retencion acotada.
   mailpit:
-    image: axllent/mailpit:${MAILPIT_VERSION:-latest}
+    # OBS-INFRA-007: version fijada (reproducible); actualizar de forma explicita.
+    image: axllent/mailpit:${MAILPIT_VERSION:-v1.35.1}
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
     environment:

@@ -42,12 +42,14 @@ class GatewayHealthEndpointsTest {
                                    "/actuator/threaddump", "/actuator/loggers", "/actuator/mappings",
                                    "/actuator/gateway", "/actuator/gateway/routes",
                                    "/company-service/actuator/env", "/user-service/actuator/health")) {
+            // Sin token, la seguridad del gateway responde 401 antes de resolver la ruta: ni siquiera se revela si
+            // existe. Con token siguen sin exponerse (404; ver GatewaySecurityTest).
             var response = get(path);
-            assertEquals(404, response.statusCode(), path);
+            assertEquals(401, response.statusCode(), path);
             assertFalse(contentType(response).startsWith(ACTUATOR_MEDIA_TYPE), path);
         }
-        // show-components=never: los componentes individuales no se pueden consultar.
-        assertEquals(404, get("/actuator/health/livenessState").statusCode());
+        // show-components=never y fuera de las rutas públicas: los componentes individuales no se pueden consultar.
+        assertEquals(401, get("/actuator/health/livenessState").statusCode());
         var post = send(HttpRequest.newBuilder(uri("/actuator/health")).POST(HttpRequest.BodyPublishers.noBody()).build());
         assertTrue(post.statusCode() >= 400, "POST /actuator/health -> " + post.statusCode());
     }

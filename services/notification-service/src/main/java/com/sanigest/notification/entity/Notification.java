@@ -237,9 +237,18 @@ public class Notification {
 
     /** PENDING → CANCELLED. Una notificación reclamada por un worker (PROCESSING) no se cancela aquí. */
     public void cancel(Instant now) {
+        cancel(now, null);
+    }
+
+    /**
+     * PENDING → CANCELLED con el motivo en {@code lastErrorCode} (p. ej. la invitación se cerró o fue reemplazada
+     * antes de registrarse este correo).
+     */
+    public void cancel(Instant now, String reasonCode) {
         requirePending("cancelar");
         Instant at = validTransitionTime(now);
         this.status = NotificationStatus.CANCELLED;
+        this.lastErrorCode = reasonCode;
         this.updatedAt = at;
     }
 

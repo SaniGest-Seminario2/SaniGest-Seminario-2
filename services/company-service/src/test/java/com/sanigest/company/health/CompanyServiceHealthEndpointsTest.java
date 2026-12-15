@@ -12,6 +12,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.junit.jupiter.Container;
@@ -40,6 +41,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     "management.endpoint.health.show-details=never",
     "management.endpoint.health.show-components=never"
 })
+// El contenedor es de clase (@Container estático): Testcontainers lo detiene al terminar la clase. Sin @DirtiesContext
+// el contexto quedaba en la caché y se cerraba en el hook de salida de la JVM; con create-drop, Hibernate intentaba
+// borrar el esquema contra un PostgreSQL ya detenido y Hikari esperaba su connectionTimeout (30 s), de modo que
+// Surefire mataba el fork (BUG-TEST-004). Cerrar el contexto al final de la clase lo hace con la base aún viva.
+@DirtiesContext
 class CompanyServiceHealthEndpointsTest {
 
     @Container

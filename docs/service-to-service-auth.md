@@ -1,0 +1,100 @@
+# Autenticación de servicio a servicio (OBS-SEC-009)
+
+Toda llamada gRPC entre servicios lleva **dos identidades**:
+
+| Header | Contenido | Lo valida |
+|---|---|---|
+| `authorization` | JWT del usuario final (el mismo que recibió el gateway) | `GrpcAuthenticationInterceptor`: issuer, firma, `typ=Bearer`, `aud` contiene `sanigest-api`, `sub` |
+| `x-service-authorization` | Access token *client credentials* del servicio llamante | `ServiceAuthenticationInterceptor`: issuer, firma, `typ=Bearer`, `aud` = audiencia del servicio destino, `azp`, scope requerido, matriz llamante→método |
+
+Ninguna de las dos sustituye a la otra: un token de usuario no tiene la audiencia de un servicio y un token de servicio no
+tiene `sanigest-api`, así que ninguno es aceptado en el header del otro (tests `aUserTokenCannotBeUsedAsServiceCredentials`
+y `aServiceTokenCannotBeUsedAsUserCredentials`). El usuario efectivo siempre sale del JWT de usuario, nunca de un campo
+del mensaje ni de metadata arbitraria (`arbitraryIdentityMetadataIsIgnoredAndCannotImpersonate`).
+
+## Clientes de Keycloak
+
+Un cliente confidencial **por servicio llamante**; ninguno se comparte. Solo `client_credentials` (sin standard flow, direct
+grants ni implicit), `fullScopeAllowed=false`, sin el rol `USER` en su service account y sin refresh token.
+
+| Cliente | Default scopes | Audiencias en su token |
+|---|---|---|
+| `sanigest-gateway-service` | `basic`, `sanigest.user.delegated`, `sanigest.company.delegated` | `sanigest-user-service`, `sanigest-company-service` |
+| `sanigest-company-service` | `basic`, `sanigest.user.delegated` | `sanigest-user-service` |
+
+Cada client scope `sanigest.<servicio>.delegated` lleva un mapper de audiencia hacia su servicio e `include.in.token.scope=true`.
+user-service y notification-service no llaman a nadie por gRPC: no tienen cliente.
+
+Los secretos solo existen en variables de entorno (`GATEWAY_SERVICE_CLIENT_SECRET`, `COMPANY_SERVICE_CLIENT_SECRET`): sin
+valor por defecto en `config-data/` ni en `compose.yml`, mínimo 32 caracteres. `keycloak-provisioner` los registra en
+Keycloak; para rotarlos se cambia `.env` y se repite `docker compose up` (el provisioner actualiza el secreto y los servicios
+lo leen al reiniciar). Keycloak invalida el secreto anterior en el acto: rotar en una ventana en la que se reinicien los
+llamantes.
+
+## Matriz de autorización
+
+Todas las RPC actuales son **delegadas**: actúan en nombre del usuario del JWT y exigen ambas identidades. No existe ninguna
+operación solo-servicio; los endpoints de usuario no son invocables con un token de servicio sin usuario.
+
+| Llamante (`azp`) | Destino | RPC | Audiencia | Scope | Tipo |
+|---|---|---|---|---|---|
+| `sanigest-gateway-service` | user-service | `UserService/BootstrapUser`, `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
+| `sanigest-company-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
+| `sanigest-gateway-service` | company-service | `CompanyService/*` (todas) | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
+
+La matriz está en `sanigest.security.service-auth.callers` de cada servicio destino (`config-data/user-service.yml`,
+`config-data/company-service.yml`). El comodín `Servicio/*` cubre solo los métodos de ese servicio. Un método nuevo de
+user-service no queda accesible hasta añadirlo a la matriz. company-service **no** puede llamar a `BootstrapUser`: el
+alta de identidad solo ocurre desde el gateway.
+
+Resultado de la validación (fail-closed, mensaje genérico, log con `reason` y método, nunca el token):
+
+| Situación | Status gRPC |
+|---|---|
+| Falta `x-service-authorization`, token inválido, caducado, firma o issuer ajenos, otra audiencia, sin `azp` | `UNAUTHENTICATED` |
+| Falta el scope requerido, o el `azp` no tiene ese método en la matriz | `PERMISSION_DENIED` |
+| Falta el JWT de usuario (operación delegada) | `UNAUTHENTICATED` |
+
+## Componentes (library `security`)
+
+- `ServiceTokenProvider`: obtiene el token con `client_secret_basic`, lo cachea y lo renueva `refresh-skew` (60 s) antes
+  de expirar. Una sola petición concurrente (las demás esperan el resultado). Si la renovación falla conserva el token
+  vigente mientras le queden ≥ 5 s; después falla cerrado. Timeout propio (`timeout`, 5 s). Nunca incluye el secreto en
+  excepciones ni en `toString()`.
+- `ServiceCredentialsInterceptor` (saliente): añade `x-service-authorization`, sustituyendo cualquier valor previo; sin
+  token la llamada termina en `UNAVAILABLE` sin llegar a la red.
+- `ServiceAuthenticationInterceptor` (entrante) + `ServiceJwtDecoders`/`ServiceTokenValidator`: valida y deja la
+  identidad en `GrpcSecurityContext.getServiceIdentity()`.
+- `ServiceAuthenticationProperties` / `ServiceClientProperties`: configuración validada al arrancar.
+
+Disponibilidad: si Keycloak no responde, las llamadas entre servicios fallan (`UNAVAILABLE`) una vez caducado el token
+cacheado (≤ 15 min). No hay modo degradado ni bypass.
+
+## Autorización distribuida (`CheckPermissions`)
+
+`CompanyService/CheckPermissions` es la API para que los servicios futuros (catalog, billing…) autoricen. La decisión
+combina, en cada llamada y sin caché:
+
+1. **Servicio llamante**: token de servicio válido y presente en la matriz (hoy solo el gateway; cada servicio nuevo se
+   añade como fila explícita con su propio cliente).
+2. **Usuario delegado**: JWT de usuario válido; su UUID se resuelve en user-service (`GetCurrentUser`), que exige correo
+   verificado y estado `ACTIVE` (un usuario suspendido queda denegado).
+3. **Empresa y membresía**: membresía `ACTIVE` del usuario en `companyId`; `SUSPENDED`/`REMOVED` deniegan.
+4. **Rol → permiso**: `CompanyRolePermissions` (denegación por defecto).
+
+Las revocaciones (suspensión, expulsión, cambio de rol, usuario suspendido) son efectivas en la llamada siguiente porque
+nada se cachea. Cualquier error de dependencia (user-service caído, BD) produce un error gRPC, nunca `allowed=true`.
+No hay dependencia circular: company-service → user-service y nunca al revés.
+
+La empresa no tiene hoy un estado propio (activa/suspendida): no existe ese ciclo de vida en el dominio. Cuando se defina,
+debe añadirse como condición 3 bis en `CompanyAuthorizationService`.
+
+## Despliegue local
+
+```bash
+# .env: GATEWAY_SERVICE_CLIENT_SECRET y COMPANY_SERVICE_CLIENT_SECRET (openssl rand -hex 32)
+docker compose up -d     # keycloak-provisioner aprovisiona antes de arrancar gateway y company-service
+docker compose run --rm -e DRY_RUN=true keycloak-provisioner   # plan sin aplicar
+```
+
+Ver [infrastructure/keycloak/README.md](../infrastructure/keycloak/README.md) para la migración del realm.

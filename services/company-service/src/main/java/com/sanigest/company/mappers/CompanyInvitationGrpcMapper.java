@@ -179,6 +179,7 @@ public class CompanyInvitationGrpcMapper {
             case ACCEPTED -> com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_ACCEPTED;
             case EXPIRED -> com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_EXPIRED;
             case REVOKED -> com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_REVOKED;
+            case DECLINED -> com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_DECLINED;
         };
     }
 

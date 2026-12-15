@@ -1,0 +1,6 @@
+# Las plantillas de correo se renderizan tal cual: su fin de línea forma parte del contenido probado (texto plano con
+# LF). Sin esta regla, core.autocrlf=true en Windows las convierte a CRLF y las pruebas de renderizado fallan.
+services/notification-service/src/main/resources/templates/** text eol=lf
+
+# Scripts ejecutados dentro de contenedores Linux: siempre LF.
+*.sh text eol=lf

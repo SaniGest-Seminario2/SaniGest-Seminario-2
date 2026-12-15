@@ -1,0 +1,111 @@
+package com.sanigest.company.policy;
+
+import static com.sanigest.company.enums.CompanyRole.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.company.dtos.CompanyAccess;
+import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.util.EnumSet;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/**
+ * Matriz de administración de miembros: nadie se administra a sí mismo, el OWNER está protegido y solo se administra
+ * a quien se podría haber asignado ese rol (sin escalada).
+ */
+class MembershipManagementPolicyTest {
+
+    private static final UUID ACTOR = UUID.fromString("a1a1a1a1-0000-4000-8000-000000000001");
+    private static final UUID TARGET = UUID.fromString("b2b2b2b2-0000-4000-8000-000000000002");
+    private static final EnumSet<CompanyRole> OPERATIONAL = EnumSet.of(BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
+
+    private final MembershipManagementPolicy policy = new MembershipManagementPolicy(new CompanyRoleDelegationPolicy());
+
+    @Test
+    void ownerManagesEveryoneExceptAnotherOwner() {
+        for (CompanyRole target : CompanyRole.values()) {
+            assertEquals(target != OWNER, policy.canManageMember(access(OWNER), TARGET, target), target.name());
+        }
+    }
+
+    @Test
+    void adminManagesOnlyOperationalRoles() {
+        for (CompanyRole target : CompanyRole.values()) {
+            assertEquals(OPERATIONAL.contains(target), policy.canManageMember(access(ADMIN), TARGET, target), target.name());
+        }
+        assertDenied(() -> policy.requireManageableMember(access(ADMIN), TARGET, ADMIN),
+            MembershipManagementPolicy.NOT_MANAGEABLE);
+        assertDenied(() -> policy.requireManageableMember(access(ADMIN), TARGET, OWNER),
+            MembershipManagementPolicy.OWNER_PROTECTED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
+    void operationalRolesManageNobody(CompanyRole actor) {
+        for (CompanyRole target : CompanyRole.values()) {
+            assertFalse(policy.canManageMember(access(actor), TARGET, target), actor + "→" + target);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(CompanyRole.class)
+    void nobodyManagesTheirOwnMembership(CompanyRole role) {
+        assertFalse(policy.canManageMember(access(role), ACTOR, VIEWER));
+        assertDenied(() -> policy.requireManageableMember(access(role), ACTOR, VIEWER),
+            MembershipManagementPolicy.SELF_MANAGEMENT);
+    }
+
+    @Test
+    void roleChangeNeedsAManageableMemberAndADelegableNewRole() {
+        policy.requireRoleChange(access(OWNER), TARGET, VIEWER, ADMIN);
+        policy.requireRoleChange(access(ADMIN), TARGET, VIEWER, CASHIER);
+
+        // Sin escalada: un ADMIN no asciende a ADMIN ni degrada a otro ADMIN.
+        assertDenied(() -> policy.requireRoleChange(access(ADMIN), TARGET, VIEWER, ADMIN), null);
+        assertDenied(() -> policy.requireRoleChange(access(ADMIN), TARGET, ADMIN, VIEWER),
+            MembershipManagementPolicy.NOT_MANAGEABLE);
+        // OWNER nunca se asigna por cambio de rol: es una transferencia.
+        var e = assertThrows(ServiceException.class, () -> policy.requireRoleChange(access(OWNER), TARGET, ADMIN, OWNER));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertDenied(() -> policy.requireRoleChange(access(OWNER), TARGET, OWNER, ADMIN),
+            MembershipManagementPolicy.OWNER_PROTECTED);
+    }
+
+    @Test
+    void invitationsAreManagedOnlyByWhoCouldHaveCreatedThem() {
+        policy.requireManageableInvitation(access(OWNER), ADMIN);
+        policy.requireManageableInvitation(access(ADMIN), CASHIER);
+        assertDenied(() -> policy.requireManageableInvitation(access(ADMIN), ADMIN),
+            MembershipManagementPolicy.INVITATION_NOT_MANAGEABLE);
+        assertDenied(() -> policy.requireManageableInvitation(access(VIEWER), VIEWER),
+            MembershipManagementPolicy.INVITATION_NOT_MANAGEABLE);
+        assertDenied(() -> policy.requireManageableInvitation(access(OWNER), null),
+            MembershipManagementPolicy.INVITATION_NOT_MANAGEABLE);
+    }
+
+    @Test
+    void missingInputsAreNeverAllowed() {
+        assertFalse(policy.canManageMember(null, TARGET, VIEWER));
+        assertFalse(policy.canManageMember(access(OWNER), null, VIEWER));
+        assertFalse(policy.canManageMember(access(OWNER), TARGET, null));
+    }
+
+    private static CompanyAccess access(CompanyRole role) {
+        return new CompanyAccess(UUID.randomUUID(), 1L, ACTOR, role);
+    }
+
+    private static void assertDenied(Executable call, String message) {
+        var e = assertThrows(ServiceException.class, call);
+        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        if (message != null) {
+            assertEquals(message, e.getMessage());
+        }
+    }
+}

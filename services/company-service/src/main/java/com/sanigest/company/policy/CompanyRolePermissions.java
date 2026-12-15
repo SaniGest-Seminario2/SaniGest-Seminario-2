@@ -27,7 +27,7 @@ public final class CompanyRolePermissions {
 
     private static final Set<CompanyPermission> ADMIN_PERMISSIONS = EnumSet.of(
         COMPANY_READ, COMPANY_UPDATE,
-        MEMBERS_READ, MEMBERS_INVITE, MEMBERS_UPDATE_ROLE, MEMBERS_UPDATE_STATUS,
+        MEMBERS_READ, MEMBERS_INVITE, MEMBERS_UPDATE_ROLE, MEMBERS_UPDATE_STATUS, MEMBERS_REMOVE,
         INVITATIONS_READ, INVITATIONS_RESEND, INVITATIONS_REVOKE,
         CUSTOMERS_READ, CUSTOMERS_CREATE, CUSTOMERS_UPDATE, CUSTOMERS_DELETE,
         PRODUCTS_READ, PRODUCTS_CREATE, PRODUCTS_UPDATE, PRODUCTS_DELETE,
@@ -50,9 +50,10 @@ public final class CompanyRolePermissions {
     private static Map<CompanyRole, Set<CompanyPermission>> build() {
         var policy = new EnumMap<CompanyRole, Set<CompanyPermission>>(CompanyRole.class);
 
-        // OWNER: todo lo de ADMIN más COMPANY_DELETE, que es exclusivo del propietario.
+        // OWNER: todo lo de ADMIN más COMPANY_DELETE y COMPANY_OWNERSHIP_TRANSFER, exclusivos del propietario.
         var owner = EnumSet.copyOf(ADMIN_PERMISSIONS);
         owner.add(COMPANY_DELETE);
+        owner.add(COMPANY_OWNERSHIP_TRANSFER);
         policy.put(CompanyRole.OWNER, owner);
 
         policy.put(CompanyRole.ADMIN, ADMIN_PERMISSIONS);

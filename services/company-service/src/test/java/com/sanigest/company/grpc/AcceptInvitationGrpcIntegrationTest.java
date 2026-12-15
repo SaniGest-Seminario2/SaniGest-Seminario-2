@@ -92,13 +92,24 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * {@link CompanyGrpcService} → {@link CompanyInvitationFacade} → {@link CurrentUserResolver} real (gRPC a un User
  * Service simulado con el JWT original) → {@link AcceptInvitationService}.
  * <p>
- * No hay Kafka, Notification Service ni SMTP en esta prueba: la aceptación no depende de ellos. Los tokens son
+ * No hay Kafka, Notification Service ni SMTP en esta prueba: la aceptación no depende de ellos (solo registra el
+ * evento de cierre en el outbox, en su misma transacción). Los tokens son
  * sintéticos y solo existen en memoria durante la prueba.
  */
 @Testcontainers
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@DataJpaTest(properties = {
+    "spring.jpa.hibernate.ddl-auto=create-drop",
+    com.sanigest.company.service.InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
+    com.sanigest.company.service.InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
+})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({AcceptInvitationService.class, CompanyAuthorizationService.class, InvitationTokenGenerator.class, ClockConfig.class})
+// La aceptación registra en el outbox (misma transacción) el cierre de la invitación: company.invitation.closed.
+@Import({AcceptInvitationService.class, com.sanigest.company.service.AuditTrail.class, CompanyAuthorizationService.class,
+    InvitationTokenGenerator.class, ClockConfig.class, com.sanigest.company.config.InvitationConfig.class,
+    com.sanigest.company.service.InvitationDeliveryOutbox.class,
+    com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider.class,
+    com.sanigest.company.security.InvitationTokenEncryptionService.class,
+    com.sanigest.company.service.OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
 class AcceptInvitationGrpcIntegrationTest {
@@ -142,7 +153,7 @@ class AcceptInvitationGrpcIntegrationTest {
         var facade = new CompanyInvitationFacade(resolver, mock(CompanyInvitationService.class), acceptService,
             new InvitationAcceptanceMetrics(new SimpleMeterRegistry()));
         var grpc = new CompanyGrpcService(mock(CompanyService.class), validation.getValidator(), resolver, facade,
-            new CompanyInvitationGrpcMapper());
+            new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
         var companyServer = new GrpcServer(0, InsecureServerCredentials.create(),
             ServerInterceptors.intercept(grpc, new GrpcAuthenticationInterceptor(decoder()))).start();
         resources.add(companyServer);
@@ -199,7 +210,12 @@ class AcceptInvitationGrpcIntegrationTest {
 
         // La membresía OWNER no cambia y no se publica nada.
         assertEquals("OWNER", roleOf(company, owner));
-        assertEquals(eventsBefore, outboxCount(), "Aceptar no registra eventos");
+        assertEquals(eventsBefore + 1, outboxCount(), "Aceptar registra solo el cierre de la invitación");
+        assertEquals("company.invitation.closed", jdbc.queryForObject(
+            "SELECT event_type FROM outbox_events ORDER BY created_at DESC LIMIT 1", String.class));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE event_type = "
+            + "'company.invitation.closed' AND (payload::text LIKE '%@%' OR payload::text LIKE '%protectedToken%')",
+            Integer.class), "El cierre no lleva correo ni token");
     }
 
     // --- TC-02 / TC-03 / inexistente: mismo error, sin efectos ---

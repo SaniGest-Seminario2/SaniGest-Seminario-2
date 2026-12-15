@@ -100,7 +100,7 @@ import org.testcontainers.utility.MountableFile;
 @Import({
     CompanyInvitationService.class, CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
+    InvitationTokenEncryptionService.class, OutboxEventService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, com.sanigest.company.service.AuditTrail.class, OutboxPayloadSerializer.class,
     OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class, OutboxRetryPolicy.class,
     OutboxPublisher.class, KafkaConfiguration.class, CompanyToNotificationE2ETest.Beans.class
 })

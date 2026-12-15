@@ -128,6 +128,14 @@
     {
       "key": "membership_id",
       "value": ""
+    },
+    {
+      "key": "member_user_id",
+      "value": ""
+    },
+    {
+      "key": "decline_invitation_id",
+      "value": ""
     }
   ],
   "item": [
@@ -1084,6 +1092,794 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rechazo · propietario",
+      "description": "Parte del PROPIETARIO (token de la colección).",
+      "item": [
+        {
+          "name": "Crear invitación para rechazar → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{recipient_email}}\",\n  \"role\": \"ACCOUNTANT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Con el token del PROPIETARIO. Requiere que no haya otra invitación PENDING para recipient_email en la empresa (acepte o revoque la anterior); si no, 409."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Invitación PENDING para el destinatario', () => {",
+                  "  const i = pm.response.json().data;",
+                  "  pm.expect(i.status).to.eql('PENDING');",
+                  "  pm.collectionVariables.set('decline_invitation_id', i.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rechazo · destinatario",
+      "description": "Parte del DESTINATARIO, con el mismo token OAuth2 que «Aceptación · destinatario» (*SaniGest Destinatario*, prompt=login). Nunca use aquí el token del propietario.",
+      "auth": {
+        "type": "oauth2",
+        "oauth2": [
+          {
+            "key": "tokenName",
+            "value": "SaniGest Destinatario",
+            "type": "string"
+          },
+          {
+            "key": "grant_type",
+            "value": "authorization_code_with_pkce",
+            "type": "string"
+          },
+          {
+            "key": "challengeAlgorithm",
+            "value": "S256",
+            "type": "string"
+          },
+          {
+            "key": "useBrowser",
+            "value": true,
+            "type": "boolean"
+          },
+          {
+            "key": "redirect_uri",
+            "value": "https://oauth.pstmn.io/v1/callback",
+            "type": "string"
+          },
+          {
+            "key": "authUrl",
+            "value": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/auth",
+            "type": "string"
+          },
+          {
+            "key": "accessTokenUrl",
+            "value": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+            "type": "string"
+          },
+          {
+            "key": "clientId",
+            "value": "{{client_id}}",
+            "type": "string"
+          },
+          {
+            "key": "scope",
+            "value": "openid profile email",
+            "type": "string"
+          },
+          {
+            "key": "client_authentication",
+            "value": "body",
+            "type": "string"
+          },
+          {
+            "key": "addTokenTo",
+            "value": "header",
+            "type": "string"
+          },
+          {
+            "key": "authRequestParams",
+            "value": [
+              {
+                "key": "prompt",
+                "value": "login",
+                "enabled": true,
+                "send_as": "request_url"
+              }
+            ],
+            "type": "any"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Rechazar invitación → 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/invitations/{{decline_invitation_id}}/decline",
+            "description": "Con el token del DESTINATARIO, sin cuerpo: la autorización es su correo verificado vigente (JWT + User Service)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('decline_invitation_id')) {",
+                  "  throw new Error('Ejecute antes «Rechazo · propietario» (decline_invitation_id). Ver docs/postman.md');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('DECLINED sin membresía ni secretos', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.invitationId).to.eql(pm.collectionVariables.get('decline_invitation_id'));",
+                  "  pm.expect(d.status).to.eql('DECLINED');",
+                  "  pm.expect(new Date(d.declinedAt).toString()).to.not.eql('Invalid Date');",
+                  "  pm.expect(pm.response.text().toLowerCase()).to.not.include('token');",
+                  "  pm.expect(pm.response.text()).to.not.include('@');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar otra vez → 200 (idempotente)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/invitations/{{decline_invitation_id}}/decline",
+            "description": "Repetir el rechazo del mismo destinatario devuelve el resultado sin escribir ni auditar."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('decline_invitation_id')) {",
+                  "  throw new Error('Ejecute antes «Rechazo · propietario» (decline_invitation_id). Ver docs/postman.md');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Mismo resultado', () => pm.expect(pm.response.json().data.status).to.eql('DECLINED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aceptar una invitación rechazada sin su token → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/invitations/{{decline_invitation_id}}/accept",
+            "description": "Denegación genérica: el token se comprueba antes que el estado para no revelar si la invitación existe o en qué estado está. Con el token real del correo, la respuesta es 400 «La invitación fue rechazada».",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('decline_invitation_id')) {",
+                  "  throw new Error('Ejecute antes «Rechazo · propietario» (decline_invitation_id). Ver docs/postman.md');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));",
+                  "pm.test('Sin detalles del estado', () => pm.expect(pm.response.text()).to.not.include('DECLINED'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Miembros, permisos e invitaciones",
+      "description": "Consultas de la empresa activa, administración de miembros y ciclo de vida de invitaciones. Ver docs/company-membership-management.md.",
+      "item": [
+        {
+          "name": "Mis empresas → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me/companies"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve X-Correlation-Id', () => pm.expect(pm.response.headers.get('X-Correlation-Id')).to.match(/^[A-Za-z0-9._-]{8,64}$/));",
+                  "pm.test('Incluye la empresa creada', () => {",
+                  "  const list = pm.response.json().data;",
+                  "  pm.expect(list.map(c => String(c.companyId))).to.include(String(pm.collectionVariables.get('company_id')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Empresa activa → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mi membresía → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/members/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Membresía del usuario autenticado', () => {",
+                  "  const m = pm.response.json().data;",
+                  "  pm.expect(m.status).to.be.oneOf(['ACTIVE', 'SUSPENDED']);",
+                  "  pm.collectionVariables.set('membership_id', m.membershipId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mis permisos → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/permissions/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Lista de permisos', () => pm.expect(pm.response.json().data.permissions).to.be.an('array').that.is.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobar permisos → 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/permissions/check",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": [\"COMPANY_READ\", \"MEMBERS_REMOVE\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Decisión por permiso', () => pm.expect(pm.response.json().data.decisions).to.have.property('COMPANY_READ', true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Empresa ajena → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/companies/999999999",
+            "description": "No revela si la empresa existe: el mismo 403 para una empresa ajena o inexistente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+                  "pm.test('Mensaje genérico', () => pm.expect(pm.response.json().success).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Miembros (paginado) → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/members?page=0&size=20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Página con metadatos', () => {",
+                  "  const p = pm.response.json().data;",
+                  "  pm.expect(p.items).to.be.an('array');",
+                  "  pm.expect(p.size).to.eql(20);",
+                  "  const other = p.items.find(m => m.role !== 'OWNER');",
+                  "  if (other) pm.collectionVariables.set('member_user_id', other.userId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tamaño de página excesivo → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/members?size=500"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambiar rol del miembro → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/members/{{member_user_id}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"VIEWER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requiere un segundo miembro (por ejemplo, el destinatario que aceptó la invitación). member_user_id lo fija la petición de miembros."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Rol nuevo', () => pm.expect(pm.response.json().data.role).to.eql('VIEWER'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Asignar OWNER por cambio de rol → 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/members/{{member_user_id}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"OWNER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suspender miembro → 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/members/{{member_user_id}}/suspend"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('SUSPENDED', () => pm.expect(pm.response.json().data.status).to.eql('SUSPENDED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reactivar miembro → 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/members/{{member_user_id}}/reactivate"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('ACTIVE', () => pm.expect(pm.response.json().data.status).to.eql('ACTIVE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suspenderse a sí mismo → 403",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/members/{{user_id}}/suspend"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invitaciones de la empresa → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations?status=PENDING&sort=createdAt,desc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Sin secretos en la respuesta', () => {",
+                  "  const text = pm.response.text().toLowerCase();",
+                  "  ['token', 'hash', 'cipher', 'nonce'].forEach(f => pm.expect(text).to.not.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear invitación para reenviar → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{invited_email}}\",\n  \"role\": \"CASHIER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('invited_email', 'cashier+' + Date.now() + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('invitation_id', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reenviar de inmediato → 429",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations/{{invitation_id}}/resend",
+            "description": "Espera mínima entre envíos (company.invitation.resend-cooldown, 60 s). Pasado ese tiempo, el reenvío responde 202 y el enlace anterior deja de servir."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('429 Too Many Requests', () => pm.response.to.have.status(429));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle de invitación → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations/{{invitation_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Sin secretos en la respuesta', () => {",
+                  "  const text = pm.response.text().toLowerCase();",
+                  "  ['token', 'hash', 'cipher', 'nonce'].forEach(f => pm.expect(text).to.not.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revocar invitación → 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations/{{invitation_id}}/revoke"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('REVOKED', () => pm.expect(pm.response.json().data.status).to.eql('REVOKED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revocar otra vez → 200 (idempotente)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations/{{invitation_id}}/revoke"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mis invitaciones pendientes → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me/invitations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Sin secretos en la respuesta', () => {",
+                  "  const text = pm.response.text().toLowerCase();",
+                  "  ['token', 'hash', 'cipher', 'nonce'].forEach(f => pm.expect(text).to.not.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transferir a sí mismo → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/transfer-ownership",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newOwnerUserId\": \"{{user_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "La transferencia real (a member_user_id) deja al usuario actual como ADMIN: ejecutarla solo de forma manual."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/companies/{{company_id}}/members",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('Devuelve X-Correlation-Id', () => pm.expect(pm.response.headers.get('X-Correlation-Id')).to.match(/^[A-Za-z0-9._-]{8,64}$/));"
                 ]
               }
             }

@@ -2,20 +2,17 @@ package com.sanigest.company.service;
 
 import com.sanigest.company.dtos.CompanyAccess;
 import com.sanigest.company.config.InvitationProperties;
-import com.sanigest.company.config.OutboxProperties;
 import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
 import com.sanigest.company.dtos.CreatedCompanyInvitation;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.InvitationStatus;
 import com.sanigest.company.repository.CompanyInvitationRepository;
-import com.sanigest.company.dtos.OutboxMessage;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
-import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -31,7 +28,6 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
-import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
 import com.sanigest.company.utils.EmailNormalizer;
 
@@ -64,9 +60,8 @@ public class CompanyInvitationService {
     private final CompanyRoleDelegationPolicy delegationPolicy;
     private final InvitationTokenGenerator tokenGenerator;
     private final InvitationProperties properties;
-    private final InvitationTokenEncryptionService encryption;
-    private final OutboxEventService outbox;
-    private final OutboxProperties outboxProperties;
+    private final InvitationDeliveryOutbox deliveryOutbox;
+    private final AuditTrail audit;
     private final Clock clock;
 
     public CompanyInvitationService(
@@ -76,9 +71,8 @@ public class CompanyInvitationService {
         CompanyRoleDelegationPolicy delegationPolicy,
         InvitationTokenGenerator tokenGenerator,
         InvitationProperties properties,
-        InvitationTokenEncryptionService encryption,
-        OutboxEventService outbox,
-        OutboxProperties outboxProperties,
+        InvitationDeliveryOutbox deliveryOutbox,
+        AuditTrail audit,
         Clock clock
     ) {
         this.companies = companies;
@@ -87,9 +81,8 @@ public class CompanyInvitationService {
         this.delegationPolicy = delegationPolicy;
         this.tokenGenerator = tokenGenerator;
         this.properties = properties;
-        this.encryption = encryption;
-        this.outbox = outbox;
-        this.outboxProperties = outboxProperties;
+        this.deliveryOutbox = deliveryOutbox;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -127,26 +120,12 @@ public class CompanyInvitationService {
             properties.expirationFrom(now));
         CompanyInvitation saved = insert(invitation);
 
-        UUID eventId = appendCreatedEvent(saved, company, token.rawToken(), now);
+        UUID eventId = deliveryOutbox.append(saved, company, token.rawToken(), now);
+        audit.record(AuditAction.INVITATION_CREATED, currentUser.userId(), company.getId(), null, "INVITATION",
+            saved.getId(), "role=" + role + ",eventId=" + eventId);
         log.info("Invitación creada: invitationId={}, companyId={}, role={}, eventId={}",
             saved.getId(), company.getId(), role, eventId);
         return result(saved, company.getId());
-    }
-
-    /**
-     * Registra {@code company.invitation.created.v1} con el token cifrado y vinculado (AAD) a los metadatos del
-     * evento. El token original no sale de esta transacción salvo cifrado.
-     */
-    private UUID appendCreatedEvent(CompanyInvitation invitation, Company company, String rawToken, Instant now) {
-        UUID eventId = UUID.randomUUID();
-        var data = new CompanyInvitationCreatedEvent.Data(invitation.getId(), company.getId(), company.getName(),
-            invitation.getEmail(), invitation.getRole().name(), invitation.getInvitedBy(), invitation.getExpiresAt());
-        var protectedToken = encryption.encrypt(rawToken, InvitationEncryptionContext.forCreatedEvent(eventId, data));
-        var event = CompanyInvitationCreatedEvent.of(eventId, now, data, protectedToken);
-        String invitationId = invitation.getId().toString();
-        outbox.append(new OutboxMessage(eventId, event.eventType(), event.eventVersion(), event.aggregateType(),
-            invitationId, outboxProperties.topics().invitationDelivery(), invitationId, event));
-        return eventId;
     }
 
     /** Pendiente vigente → conflicto. Pendiente vencida → EXPIRED, escrita antes del INSERT nuevo. */

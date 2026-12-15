@@ -92,13 +92,23 @@ class OutboxEventRepositoryTest {
     }
 
     @Test
-    void onlyOneCreationEventPerInvitationButOtherEventsAreAllowed() {
+    void onlyOneDeliveryEventPerInvitationAndValidityWindowButOtherEventsAreAllowed() {
         String invitationId = UUID.randomUUID().toString();
         repository.saveAndFlush(event(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.created", now));
 
+        // Un payload sin data.expiresAt no evade la restricción (NULLS NOT DISTINCT).
         var e = assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(
             event(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.created", now)));
-        assertViolates(e, "uk_outbox_invitation_created");
+        assertViolates(e, "uk_outbox_invitation_delivery");
+
+        // Reenvío: misma invitación, vigencia nueva ⇒ se permite; repetir esa misma vigencia no.
+        String renewed = "{\"data\":{\"expiresAt\":\"2026-03-03T10:00:00Z\"}}";
+        repository.saveAndFlush(new OutboxEvent(UUID.randomUUID(), "COMPANY_INVITATION", invitationId,
+            "company.invitation.created", 1, "test.topic", invitationId, renewed, now));
+        var again = assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(
+            new OutboxEvent(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.created", 1,
+                "test.topic", invitationId, renewed, now)));
+        assertViolates(again, "uk_outbox_invitation_delivery");
 
         // Otro tipo de evento del mismo agregado sí se permite.
         repository.saveAndFlush(event(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.revoked", now));
@@ -157,7 +167,9 @@ class OutboxEventRepositoryTest {
         assertIndex(indexes, "idx_outbox_pending_events", "(next_attempt_at, created_at, id) WHERE ((status)::text = 'PENDING'::text)");
         assertIndex(indexes, "idx_outbox_processing_lease", "(locked_until) WHERE ((status)::text = 'PROCESSING'::text)");
         assertIndex(indexes, "idx_outbox_aggregate", "(aggregate_type, aggregate_id)");
-        assertIndex(indexes, "uk_outbox_invitation_created", "UNIQUE INDEX");
+        assertIndex(indexes, "uk_outbox_invitation_delivery", "UNIQUE INDEX");
+        assertTrue(indexes.stream().noneMatch(i -> i.startsWith("uk_outbox_invitation_created ")),
+            "El índice anterior (uno por invitación) se elimina: impedía el reenvío");
         assertEquals("jsonb", jdbc.queryForObject(
             "SELECT data_type FROM information_schema.columns WHERE table_name = 'outbox_events' AND column_name = 'payload'", String.class));
     }

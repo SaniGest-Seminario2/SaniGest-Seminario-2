@@ -109,7 +109,7 @@ Hibernate (`ddl-auto: update`) crea la tabla. Después, el script idempotente a�
 | `ck_outbox_events_payload_object` | `jsonb_typeof(payload) = 'object'` | El payload es un objeto JSON. |
 | `ck_outbox_events_published` | `PUBLISHED` ⇔ `published_at IS NOT NULL` | Coherencia de la publicación. |
 | `ck_outbox_events_lease` | `PROCESSING` ⇔ `locked_by` y `locked_until` no nulos | Coherencia del lease. |
-| `uk_outbox_invitation_created` | `UNIQUE (aggregate_id) WHERE aggregate_type='COMPANY_INVITATION' AND event_type='company.invitation.created'` | Un solo evento de creación por invitación. |
+| `uk_outbox_invitation_delivery` | `UNIQUE (aggregate_id, payload #>> '{data,expiresAt}') NULLS NOT DISTINCT WHERE aggregate_type='COMPANY_INVITATION' AND event_type='company.invitation.created'` | Un solo evento de entrega por invitación y vigencia. La creación y cada reenvío (token rotado, vigencia renovada) usan `company.invitation.created` v1 con su propio `eventId`; Notification deduplica por `eventId`, así que un mismo evento nunca genera dos notificaciones; el número de correos que llegan **no** está garantizado (ver «Garantías»). Sustituye a `uk_outbox_invitation_created` (un evento por invitación), que el script elimina. |
 | `idx_outbox_pending_events` | `(next_attempt_at, created_at, id) WHERE status='PENDING'` | Lectura futura de los pendientes vencidos en orden. |
 | `idx_outbox_processing_lease` | `(locked_until) WHERE status='PROCESSING'` | Recuperar los leases expirados. |
 | `idx_outbox_aggregate` | `(aggregate_type, aggregate_id)` | Trazabilidad por agregado. |
@@ -161,6 +161,49 @@ Notas sobre el contrato:
 - La serialización usa un `JsonMapper` de Jackson 3 propio del outbox, independiente del mapper web.
 - Las pruebas verifican que un consumidor con Jackson 2 (`ObjectMapper` + `JavaTimeModule`, como `kafka-messaging`) lee el payload y descifra el token.
 - `toString()` del evento y de sus partes nunca muestra el correo, el nonce ni el ciphertext.
+
+## Contrato `company.invitation.closed.v1`
+
+Se registra en el outbox, en la misma transacción, cada vez que una invitación pasa a un estado terminal: `REVOKED`, `ACCEPTED` o `DECLINED`. Un reintento idempotente que no cambia el estado (revocar o rechazar dos veces, o repetir la aceptación del mismo usuario) no registra un segundo evento. La expiración no emite evento: Notification Service la resuelve con el `expiresAt` del evento de entrega.
+
+```json
+{
+  "eventId": "…", "eventType": "company.invitation.closed", "eventVersion": 1,
+  "occurredAt": "2026-12-15T10:00:00Z", "aggregateType": "COMPANY_INVITATION", "aggregateId": "<invitationId>",
+  "data": { "invitationId": "<invitationId>", "companyId": 10, "reason": "REVOKED" }
+}
+```
+
+- Mismo topic (`company.invitation.delivery.v1`) y misma clave de partición (`invitationId`) que los eventos de entrega.
+- No lleva correo, token ni material cifrado.
+- Despliegue: Notification Service debe actualizarse **antes** que Company Service. Una versión anterior no reconoce el tipo y manda el evento a cuarentena (`UNSUPPORTED_EVENT_TYPE`) sin bloquear la partición.
+
+## Versión de entrega y obsolescencia
+
+`data.expiresAt` funciona como versión de entrega de una invitación:
+
+- `uk_outbox_invitation_delivery` impide dos eventos con la misma vigencia.
+- Cada reenvío fija una vigencia **estrictamente mayor** que la anterior, aunque el TTL configurado se haya acortado entretanto (`InvitationManagementService.resend`).
+
+Notification Service ([notification-inbox.md](notification-inbox.md#9-bis-obsolescencia-de-correos-de-invitación)) usa ambas señales:
+
+- **Supersesión:** un evento de entrega con vigencia mayor cancela los correos aún no iniciados de vigencias anteriores. Uno con vigencia menor que llegue tarde nace `CANCELLED`.
+- **Cierre:** `company.invitation.closed` cancela los correos aún no iniciados. Un evento de entrega de una invitación cerrada nace `CANCELLED`. El cierre es definitivo, porque reincorporarse exige una invitación nueva con otro id, así que el orden de llegada no importa.
+
+Ninguna de las dos señales consulta la base de Company Service.
+
+## Garantías
+
+| Garantía | Nivel |
+|---|---|
+| Un cambio de negocio y su evento se confirman o se descartan juntos | Atómico (misma transacción) |
+| Publicación en Kafka | At-least-once (reintentos con backoff; el mismo `eventId`) |
+| Un `eventId` genera como máximo una notificación | Exactamente una vez en Notification DB (inbox idempotente) |
+| Un correo obsoleto (cerrado o reemplazado) no se envía si la cancelación llega antes del inicio de SMTP | Garantizado; cancelar y empezar el envío se serializan sobre la fila |
+| Un correo cuyo SMTP ya empezó | No se puede retirar; su enlace deja de servir porque Company Service rechaza aceptar una invitación terminal o con token rotado |
+| Número de correos recibidos por el destinatario | **Sin garantía de «exactamente uno»**: un fallo entre la aceptación SMTP y el registro deja `DELIVERY_UNKNOWN` sin reenvío automático, y un correo ya iniciado no se cancela |
+
+La autorización nunca depende del correo: aceptar exige el token vigente y el correo verificado actual del usuario.
 
 ## Protección del token
 

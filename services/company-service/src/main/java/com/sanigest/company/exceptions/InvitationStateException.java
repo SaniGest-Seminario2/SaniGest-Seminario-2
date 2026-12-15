@@ -17,6 +17,7 @@ public class InvitationStateException extends ServiceException {
         ALREADY_ACCEPTED("La invitación ya fue aceptada"),
         REVOKED("La invitación fue revocada"),
         EXPIRED("La invitación expiró"),
+        DECLINED("La invitación fue rechazada"),
         NOT_EXPIRED("La invitación todavía está vigente");
 
         private final String message;

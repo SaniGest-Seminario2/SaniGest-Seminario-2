@@ -1,0 +1,165 @@
+package com.sanigest.company.service;
+
+import com.sanigest.company.dtos.DeclinedInvitation;
+
+import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.dtos.EffectivePermissions;
+import com.sanigest.company.dtos.InvitationQuery;
+import com.sanigest.company.dtos.InvitationView;
+import com.sanigest.company.dtos.MemberQuery;
+import com.sanigest.company.dtos.MembershipView;
+import com.sanigest.company.dtos.MyCompanyView;
+import com.sanigest.company.dtos.MyInvitationView;
+import com.sanigest.company.dtos.OwnershipTransfer;
+import com.sanigest.company.dtos.PageResult;
+import com.sanigest.company.dtos.PermissionCheck;
+import com.sanigest.company.entity.Company;
+import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.metrics.CompanyOperationMetrics;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
+
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+/**
+ * Punto de entrada de aplicación de las operaciones de gestión. Igual que {@link CompanyInvitationFacade}:
+ * <ol>
+ *   <li>resuelve la identidad del actor con {@link CurrentUserResolver} (gRPC a User Service) <b>sin</b> transacción
+ *       abierta: un usuario no ACTIVE o sin correo verificado se rechaza aquí;</li>
+ *   <li>delega en el servicio transaccional (otro bean, para que su {@code @Transactional} aplique).</li>
+ * </ol>
+ * Un interbloqueo o tiempo de espera de bloqueo detectado por PostgreSQL se traduce a un conflicto reintentable por
+ * el usuario (nunca se reintenta solo: las escrituras no se reintentan automáticamente). Registra métricas por
+ * operación sin datos de alta cardinalidad.
+ */
+@Component
+public class CompanyManagementFacade {
+
+    static final String CONCURRENT_CHANGE = "La operación coincidió con otro cambio; intente nuevamente";
+
+    private final CurrentUserResolver currentUser;
+    private final CompanyQueryService queries;
+    private final InvitationManagementService invitations;
+    private final MembershipManagementService members;
+    private final CompanyOperationMetrics metrics;
+
+    public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
+            InvitationManagementService invitations, MembershipManagementService members,
+            CompanyOperationMetrics metrics) {
+        this.currentUser = currentUser;
+        this.queries = queries;
+        this.invitations = invitations;
+        this.members = members;
+        this.metrics = metrics;
+    }
+
+    public Company getCompany(Long companyId) {
+        return run("get_company", actor -> queries.getCompany(companyId, actor.userId()));
+    }
+
+    public List<MyCompanyView> listMyCompanies() {
+        return run("list_my_companies", actor -> queries.listMyCompanies(actor.userId()));
+    }
+
+    public MembershipView getMyMembership(Long companyId) {
+        return run("get_my_membership", actor -> queries.getMyMembership(companyId, actor.userId()));
+    }
+
+    public EffectivePermissions getMyPermissions(Long companyId) {
+        return run("get_my_permissions", actor -> queries.getMyPermissions(companyId, actor.userId()));
+    }
+
+    public PermissionCheck checkPermissions(Long companyId, List<CompanyPermission> permissions) {
+        return run("check_permissions", actor -> queries.checkPermissions(companyId, actor.userId(), permissions));
+    }
+
+    public PageResult<InvitationView> listInvitations(Long companyId, InvitationQuery query) {
+        return run("list_invitations", actor -> invitations.list(companyId, actor.userId(), query));
+    }
+
+    public InvitationView getInvitation(Long companyId, UUID invitationId) {
+        return run("get_invitation", actor -> invitations.get(companyId, actor.userId(), invitationId));
+    }
+
+    public InvitationView revokeInvitation(Long companyId, UUID invitationId) {
+        return run("revoke_invitation", actor -> invitations.revoke(companyId, actor.userId(), invitationId));
+    }
+
+    public InvitationView resendInvitation(Long companyId, UUID invitationId) {
+        return run("resend_invitation", actor -> invitations.resend(companyId, actor.userId(), invitationId));
+    }
+
+    /** El correo del JWT debe coincidir con el del perfil: la bandeja depende de ese correo. */
+    public List<MyInvitationView> listMyInvitations() {
+        return run("list_my_invitations", true, invitations::listForRecipient);
+    }
+
+    /** El destinatario rechaza su invitación; exige que el correo del JWT coincida con el del perfil. */
+    public DeclinedInvitation declineInvitation(UUID invitationId) {
+        return run("decline_invitation", true, actor -> invitations.decline(invitationId, actor));
+    }
+
+    public PageResult<MembershipView> listMembers(Long companyId, MemberQuery query) {
+        return run("list_members", actor -> members.list(companyId, actor.userId(), query));
+    }
+
+    public MembershipView getMember(Long companyId, UUID userId) {
+        return run("get_member", actor -> members.get(companyId, actor.userId(), userId));
+    }
+
+    public MembershipView updateMemberRole(Long companyId, UUID userId, CompanyRole role) {
+        return run("update_member_role", actor -> members.updateRole(companyId, actor.userId(), userId, role));
+    }
+
+    public MembershipView suspendMember(Long companyId, UUID userId) {
+        return run("suspend_member", actor -> members.suspend(companyId, actor.userId(), userId));
+    }
+
+    public MembershipView reactivateMember(Long companyId, UUID userId) {
+        return run("reactivate_member", actor -> members.reactivate(companyId, actor.userId(), userId));
+    }
+
+    public MembershipView removeMember(Long companyId, UUID userId) {
+        return run("remove_member", actor -> members.remove(companyId, actor.userId(), userId));
+    }
+
+    public OwnershipTransfer transferOwnership(Long companyId, UUID newOwnerId) {
+        return run("transfer_ownership", actor -> members.transferOwnership(companyId, actor.userId(), newOwnerId));
+    }
+
+    private <T> T run(String operation, Function<CurrentUserIdentity, T> action) {
+        return run(operation, false, action);
+    }
+
+    private <T> T run(String operation, boolean requireTokenEmail, Function<CurrentUserIdentity, T> action) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("CompanyManagementFacade no debe invocarse dentro de una transacción");
+        }
+        long started = System.nanoTime();
+        try {
+            CurrentUserIdentity actor = requireTokenEmail ? currentUser.resolveWithTokenEmail() : currentUser.resolve();
+            T result = action.apply(actor);
+            metrics.succeeded(operation, Duration.ofNanos(System.nanoTime() - started));
+            return result;
+        } catch (ServiceException e) {
+            metrics.failed(operation, e.getCode(), Duration.ofNanos(System.nanoTime() - started));
+            throw e;
+        } catch (PessimisticLockingFailureException e) {
+            // Incluye CannotAcquireLockException (interbloqueo o lock_timeout de PostgreSQL).
+            metrics.failed(operation, ErrorCode.ALREADY_EXISTS, Duration.ofNanos(System.nanoTime() - started));
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
+        } catch (RuntimeException e) {
+            metrics.failed(operation, ErrorCode.INTERNAL, Duration.ofNanos(System.nanoTime() - started));
+            throw e;
+        }
+    }
+}

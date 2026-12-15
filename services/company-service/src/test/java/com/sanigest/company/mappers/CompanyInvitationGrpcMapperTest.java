@@ -139,7 +139,9 @@ class CompanyInvitationGrpcMapperTest {
     void responseContractHasNoSecretFields() {
         var fields = CompanyInvitationResponse.getDescriptor().getFields().stream()
             .map(f -> f.getName().toLowerCase()).toList();
-        assertEquals(8, fields.size());
+        // 8 campos originales + 9 de ciclo de vida (updated_at, resend_count, last_sent_at, accepted_*, revoked_*,
+        // declined_*).
+        assertEquals(17, fields.size());
         for (String forbidden : new String[] {"token", "hash", "cipher", "nonce", "aad", "key", "link", "url"}) {
             assertTrue(fields.stream().noneMatch(f -> f.contains(forbidden)), forbidden);
         }

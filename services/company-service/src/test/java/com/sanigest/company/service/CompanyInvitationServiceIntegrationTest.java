@@ -66,7 +66,7 @@ import com.sanigest.company.security.InvitationTokenGenerator;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
-    CompanyInvitationService.class, CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
     ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class,
     OutboxEventService.class, OutboxPayloadSerializer.class
@@ -265,8 +265,12 @@ class CompanyInvitationServiceIntegrationTest {
         assertEquals(1, invitationCount(company));
         assertEquals(membershipsBefore, jdbc.queryForObject("SELECT count(*) FROM company_memberships", Integer.class));
         // Company DB no tiene tablas de usuarios: los perfiles viven en User Service y las identidades en Keycloak.
-        assertEquals(List.of("companies", "company_invitations", "company_memberships", "outbox_events"), jdbc.queryForList(
+        // audit_events solo guarda IDs internos y códigos (ver AuditTrail), nunca el correo del invitado.
+        assertEquals(List.of("audit_events", "companies", "company_invitations", "company_memberships", "outbox_events"),
+            jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1", String.class));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM audit_events a WHERE a::text LIKE ?", Integer.class,
+            "%persona-sin-cuenta%"));
     }
 
     // --- TC-08 ---

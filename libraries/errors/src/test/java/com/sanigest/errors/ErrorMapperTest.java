@@ -19,4 +19,14 @@ class ErrorMapperTest {
         assertEquals("Error interno del servidor", ErrorMapper.toGrpc(new ServiceException(ErrorCode.INTERNAL, "secret")).getStatus().getDescription());
         assertNull(ErrorMapper.toHttp(Status.INTERNAL.withDescription("secret")).details());
     }
+
+    @Test void everyErrorCodeHasAGrpcStatusAndRateLimitsAre429() {
+        for (ErrorCode code : ErrorCode.values()) {
+            assertEquals(code.name(), ErrorMapper.toGrpc(new ServiceException(code, "m")).getStatus().getCode().name());
+        }
+        var limited = ErrorMapper.toGrpc(new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, "Espere 60 segundos"));
+        var http = ErrorMapper.toHttp(limited.getStatus());
+        assertEquals(429, http.status());
+        assertEquals("Espere 60 segundos", http.details());
+    }
 }

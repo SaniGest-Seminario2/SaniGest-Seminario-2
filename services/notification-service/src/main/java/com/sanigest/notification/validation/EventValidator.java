@@ -1,5 +1,6 @@
 package com.sanigest.notification.validation;
 
+import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
 import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
 import com.sanigest.contract.company.event.EncryptedInvitationToken;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
@@ -33,7 +34,8 @@ import com.sanigest.notification.security.EventFingerprint;
 
 /**
  * Interpreta y valida {@code company.invitation.created} v1 tal como lo publica Company Service (contrato
- * {@link CompanyInvitationCreatedEvent}, con {@code protectedToken} en la raíz).
+ * {@link CompanyInvitationCreatedEvent}, con {@code protectedToken} en la raíz) y {@code company.invitation.closed} v1
+ * ({@link CompanyInvitationClosedEvent}), que comparten topic y clave de partición.
  * <p>
  * <b>Deserialización segura:</b> se lee un árbol JSON y cada campo se extrae explícitamente con su tipo; nunca se
  * instancian clases indicadas por el mensaje (sin tipado polimórfico). Límites: tamaño del mensaje, profundidad,
@@ -63,6 +65,12 @@ public class EventValidator {
      * protectedToken.keyId, protectedToken.nonce, protectedToken.ciphertext.
      */
     public static final String FINGERPRINT_LABEL = "sanigest:inbox:company.invitation.created.v1:fingerprint:v1";
+
+    /**
+     * Canonicalización v1 del fingerprint de {@code company.invitation.closed} v1. Campos, en orden: eventId,
+     * eventType, eventVersion, occurredAt, aggregateType, aggregateId, data.invitationId, data.companyId, data.reason.
+     */
+    public static final String CLOSED_FINGERPRINT_LABEL = "sanigest:inbox:company.invitation.closed.v1:fingerprint:v1";
 
     public static final int DEFAULT_MAX_MESSAGE_BYTES = 16 * 1024;
     static final int COMPANY_NAME_MAX = 150;
@@ -112,6 +120,9 @@ public class EventValidator {
             throw new InvalidEventException("EVENT_ID_HEADER_MISMATCH", eventId);
         }
         String eventType = string(root, "eventType", 150, eventId);
+        if (CompanyInvitationClosedEvent.EVENT_TYPE.equals(eventType)) {
+            return validateClosed(root, eventId, eventType);
+        }
         if (!CompanyInvitationCreatedEvent.EVENT_TYPE.equals(eventType)) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_TYPE", eventId);
         }
@@ -186,6 +197,50 @@ public class EventValidator {
             new CompanyInvitationCreatedEvent.Data(invitationId, companyId, companyName, recipientEmail, role,
                 invitedBy, expiresAt),
             new EncryptedInvitationToken(algorithm, keyId, nonce, ciphertext));
+        return new ValidatedEvent(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE, aggregateType,
+            aggregateId, fingerprint, event);
+    }
+
+    /**
+     * {@code company.invitation.closed} v1: identificadores y motivo, sin datos personales. Fingerprint propio
+     * ({@link #CLOSED_FINGERPRINT_LABEL}).
+     */
+    private ValidatedEvent validateClosed(JsonNode root, UUID eventId, String eventType) {
+        int eventVersion = integer(root, "eventVersion", eventId);
+        if (eventVersion != CompanyInvitationClosedEvent.EVENT_VERSION) {
+            throw new InvalidEventException("UNSUPPORTED_EVENT_VERSION", eventId);
+        }
+        Instant occurredAt = instant(root, "occurredAt", "occurredAt", eventId);
+        String aggregateType = string(root, "aggregateType", 100, eventId);
+        String aggregateId = string(root, "aggregateId", 100, eventId);
+        JsonNode data = object(root, "data", "data", eventId);
+        UUID invitationId = uuid(data, "invitationId", "data.invitationId", eventId);
+        long companyId = longValue(data, "companyId", "data.companyId", eventId);
+        String reasonText = string(data, "reason", "data.reason", 50, eventId);
+
+        String fingerprint = EventFingerprint.of(CLOSED_FINGERPRINT_LABEL, List.of(
+            eventId.toString(), eventType, Integer.toString(eventVersion), iso(occurredAt), aggregateType, aggregateId,
+            invitationId.toString(), Long.toString(companyId), reasonText));
+        var identified = new InvalidEventException.Identified(eventId, eventType, eventVersion, occurredAt,
+            SOURCE_SERVICE, aggregateType, aggregateId, fingerprint);
+
+        if (!CompanyInvitationCreatedEvent.AGGREGATE_TYPE.equals(aggregateType)) {
+            throw new InvalidEventException("INVALID_AGGREGATE_TYPE", identified);
+        }
+        if (!aggregateId.equalsIgnoreCase(invitationId.toString())) {
+            throw new InvalidEventException("AGGREGATE_ID_MISMATCH", identified);
+        }
+        if (companyId <= 0) {
+            throw new InvalidEventException("INVALID_COMPANY_ID", identified);
+        }
+        CompanyInvitationClosedEvent.Reason reason;
+        try {
+            reason = CompanyInvitationClosedEvent.Reason.valueOf(reasonText);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidEventException("INVALID_CLOSE_REASON", identified);
+        }
+        var event = new CompanyInvitationClosedEvent(eventId, eventType, eventVersion, occurredAt, aggregateType,
+            aggregateId, new CompanyInvitationClosedEvent.Data(invitationId, companyId, reason));
         return new ValidatedEvent(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE, aggregateType,
             aggregateId, fingerprint, event);
     }

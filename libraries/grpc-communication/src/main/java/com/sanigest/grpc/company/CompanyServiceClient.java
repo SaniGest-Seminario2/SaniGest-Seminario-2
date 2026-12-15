@@ -1,12 +1,7 @@
 package com.sanigest.grpc.company;
 
-import com.sanigest.contract.company.v1.AcceptInvitationRequest;
-import com.sanigest.contract.company.v1.AcceptInvitationResponse;
-import com.sanigest.contract.company.v1.CompanyInvitationResponse;
-import com.sanigest.contract.company.v1.CompanyResponse;
-import com.sanigest.contract.company.v1.CompanyServiceGrpc;
-import com.sanigest.contract.company.v1.CreateCompanyRequest;
-import com.sanigest.contract.company.v1.CreateInvitationRequest;
+import com.sanigest.contract.company.v1.*;
+import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 import io.grpc.Metadata;
 import io.grpc.stub.MetadataUtils;
@@ -56,10 +51,120 @@ public class CompanyServiceClient {
         authenticatedStub(authorization).acceptInvitation(request, observer);
     }
 
+    // ---- Consultas (lectura): idempotentes, pero tampoco se reintentan aquí; el llamador decide. ----
+
+    public void getCompany(GetCompanyRequest request, String authorization, StreamObserver<CompanyResponse> observer) {
+        authenticatedStub(authorization).getCompany(request, observer);
+    }
+
+    public void listMyCompanies(ListMyCompaniesRequest request, String authorization,
+            StreamObserver<ListMyCompaniesResponse> observer) {
+        authenticatedStub(authorization).listMyCompanies(request, observer);
+    }
+
+    public void getMyMembership(GetMyMembershipRequest request, String authorization,
+            StreamObserver<MembershipResponse> observer) {
+        authenticatedStub(authorization).getMyMembership(request, observer);
+    }
+
+    public void getMyPermissions(GetMyPermissionsRequest request, String authorization,
+            StreamObserver<EffectivePermissionsResponse> observer) {
+        authenticatedStub(authorization).getMyPermissions(request, observer);
+    }
+
+    /**
+     * Autorización distribuida, variante bloqueante para servicios con modelo de hilos bloqueante. Fail-closed: un
+     * error ({@code UNAVAILABLE}, {@code DEADLINE_EXCEEDED}...) se propaga como excepción y el llamador debe tratarlo
+     * como denegación, nunca como permiso concedido.
+     *
+     * @throws io.grpc.StatusRuntimeException con el código devuelto o generado por gRPC
+     */
+    public CheckPermissionsResponse checkPermissions(CheckPermissionsRequest request, String authorization) {
+        return GrpcClient.withTimeout(CompanyServiceGrpc.newBlockingStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
+            .checkPermissions(request);
+    }
+
+    public void checkPermissions(CheckPermissionsRequest request, String authorization,
+            StreamObserver<CheckPermissionsResponse> observer) {
+        authenticatedStub(authorization).checkPermissions(request, observer);
+    }
+
+    public void listInvitations(ListInvitationsRequest request, String authorization,
+            StreamObserver<ListInvitationsResponse> observer) {
+        authenticatedStub(authorization).listInvitations(request, observer);
+    }
+
+    public void getInvitation(GetInvitationRequest request, String authorization,
+            StreamObserver<CompanyInvitationResponse> observer) {
+        authenticatedStub(authorization).getInvitation(request, observer);
+    }
+
+    public void listMyInvitations(ListMyInvitationsRequest request, String authorization,
+            StreamObserver<ListMyInvitationsResponse> observer) {
+        authenticatedStub(authorization).listMyInvitations(request, observer);
+    }
+
+    public void listMembers(ListMembersRequest request, String authorization,
+            StreamObserver<ListMembersResponse> observer) {
+        authenticatedStub(authorization).listMembers(request, observer);
+    }
+
+    public void getMember(GetMemberRequest request, String authorization, StreamObserver<MembershipResponse> observer) {
+        authenticatedStub(authorization).getMember(request, observer);
+    }
+
+    // ---- Escrituras: nunca se reintentan automáticamente (un deadline no garantiza que no se confirmaran). ----
+
+    public void revokeInvitation(RevokeInvitationRequest request, String authorization,
+            StreamObserver<CompanyInvitationResponse> observer) {
+        authenticatedStub(authorization).revokeInvitation(request, observer);
+    }
+
+    public void declineInvitation(DeclineInvitationRequest request, String authorization,
+            StreamObserver<DeclineInvitationResponse> observer) {
+        authenticatedStub(authorization).declineInvitation(request, observer);
+    }
+
+    public void resendInvitation(ResendInvitationRequest request, String authorization,
+            StreamObserver<CompanyInvitationResponse> observer) {
+        authenticatedStub(authorization).resendInvitation(request, observer);
+    }
+
+    public void updateMemberRole(UpdateMemberRoleRequest request, String authorization,
+            StreamObserver<MembershipResponse> observer) {
+        authenticatedStub(authorization).updateMemberRole(request, observer);
+    }
+
+    public void suspendMember(MemberActionRequest request, String authorization,
+            StreamObserver<MembershipResponse> observer) {
+        authenticatedStub(authorization).suspendMember(request, observer);
+    }
+
+    public void reactivateMember(MemberActionRequest request, String authorization,
+            StreamObserver<MembershipResponse> observer) {
+        authenticatedStub(authorization).reactivateMember(request, observer);
+    }
+
+    public void removeMember(MemberActionRequest request, String authorization,
+            StreamObserver<MembershipResponse> observer) {
+        authenticatedStub(authorization).removeMember(request, observer);
+    }
+
+    public void transferOwnership(TransferOwnershipRequest request, String authorization,
+            StreamObserver<TransferOwnershipResponse> observer) {
+        authenticatedStub(authorization).transferOwnership(request, observer);
+    }
+
+    /** Cada llamada lleva el deadline, el {@code authorization} del usuario y la correlación del {@code Context}. */
     private CompanyServiceGrpc.CompanyServiceStub authenticatedStub(String authorization) {
+        return GrpcClient.withTimeout(CompanyServiceGrpc.newStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor());
+    }
+
+    private static io.grpc.ClientInterceptor authorizationInterceptor(String authorization) {
         var metadata = new Metadata();
         metadata.put(AUTHORIZATION, Objects.requireNonNull(authorization, "authorization"));
-        return GrpcClient.withTimeout(CompanyServiceGrpc.newStub(client.channel()), timeout)
-            .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(metadata));
+        return MetadataUtils.newAttachHeadersInterceptor(metadata);
     }
 }

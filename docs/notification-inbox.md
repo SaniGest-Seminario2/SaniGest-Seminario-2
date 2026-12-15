@@ -187,6 +187,27 @@ Si `now >= expiresAt` al procesar:
 
 Un evento que llega a tiempo pero vence antes del envío lo marca `EXPIRED` el worker, que comprueba la expiración justo antes de SMTP ([notification-delivery-worker.md §10](notification-delivery-worker.md#10-expiración)).
 
+## 9 bis. Obsolescencia de correos de invitación
+
+El consumidor procesa dos tipos del mismo topic y la misma clave de partición: `company.invitation.created` v1 (entrega) y `company.invitation.closed` v1 (cierre: `REVOKED`, `ACCEPTED`, `DECLINED`). Cada uno tiene su handler y su fingerprint (`EventValidator.CLOSED_FINGERPRINT_LABEL`). Ambos toman `pg_advisory_xact_lock` sobre la invitación, así que dos eventos de la misma invitación nunca se deciden a la vez, ni siquiera durante un rebalanceo.
+
+| Evento recibido | Efecto |
+|---|---|
+| Cierre | Inserta `invitation_closures` (definitivo, solo ids y motivo) y cancela (`INVITATION_CLOSED`) las notificaciones `PENDING` y las `PROCESSING` sin `delivery_started_at`. |
+| Entrega ya vencida | Nace `EXPIRED` (sin cambios). |
+| Entrega de una invitación cerrada | Nace `CANCELLED` (`INVITATION_CLOSED`) sin guardar el token cifrado. |
+| Entrega con vigencia menor que otra ya registrada | Nace `CANCELLED` (`INVITATION_SUPERSEDED`) sin guardar el token. |
+| Entrega con la vigencia mayor | Se crea `PENDING` y cancela (`INVITATION_SUPERSEDED`) las anteriores aún no iniciadas. |
+
+**Carrera con el worker.** Cancelar exige `delivery_started_at IS NULL`, y `markDeliveryStarted` exige que la reclamación siga vigente. PostgreSQL serializa ambas actualizaciones sobre la fila, así que exactamente una gana:
+
+- Si gana la cancelación, el worker descarta la reclamación sin hablar con SMTP.
+- Si gana el worker, el correo sigue su curso. Un envío SMTP no se puede deshacer, pero el enlace ya no sirve en Company Service.
+
+Lo prueba `InvitationObsolescenceIntegrationTest` (10 repeticiones concurrentes).
+
+No hay acceso a la base de Company Service ni llamadas síncronas. Las filas de `invitation_closures` son pequeñas y no contienen datos personales; su retención sigue la de `notifications`.
+
 ## 10. `NotificationPayload` y protección del token
 
 | Columna | Contenido |

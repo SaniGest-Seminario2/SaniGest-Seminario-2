@@ -112,12 +112,13 @@ import org.testcontainers.utility.MountableFile;
 @Import({
     CompanyInvitationService.class, CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
+    InvitationTokenEncryptionService.class, OutboxEventService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, com.sanigest.company.service.AuditTrail.class, OutboxPayloadSerializer.class,
     OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class, OutboxRetryPolicy.class,
     OutboxPublisher.class, KafkaConfiguration.class, CompanyInvitationDeliveryE2ETest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
+@org.junit.jupiter.api.TestMethodOrder(org.junit.jupiter.api.MethodOrderer.OrderAnnotation.class)
 class CompanyInvitationDeliveryE2ETest {
 
     static final String TOPIC = "company.invitation.delivery.v1";
@@ -224,8 +225,13 @@ class CompanyInvitationDeliveryE2ETest {
     @Autowired private InvitationTokenGenerator tokens;
     @Autowired private OutboxPublisher publisher;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.sanigest.company.repository.CompanyInvitationRepository invitationRows;
+    @Autowired private com.sanigest.company.service.InvitationDeliveryOutbox deliveryOutbox;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate tx;
 
+    // Primero: comprueba offsets absolutos del topic.
     @Test
+    @org.junit.jupiter.api.Order(1)
     void invitationIsDeliveredFromCompanyServiceToMailpitExactlyOnce() throws Exception {
         UUID ownerId = UUID.randomUUID();
         var owner = new CurrentUserIdentity(ownerId, "owner-" + ownerId + "@example.com", true);
@@ -335,6 +341,53 @@ class CompanyInvitationDeliveryE2ETest {
             producer.send(new ProducerRecord<>(TOPIC, original.partition(), original.key(), original.value(),
                 original.headers())).get(30, TimeUnit.SECONDS);
         }
+    }
+
+    /**
+     * Obsolescencia de punta a punta y fuera de orden: la invitación se revoca (estado terminal + cierre en el outbox,
+     * como InvitationManagementService.revoke) y el cierre llega a Notification Service ANTES que el evento de entrega.
+     * La entrega nace CANCELLED, sin guardar el token, y ningún correo llega a Mailpit.
+     */
+    @Test
+    @org.junit.jupiter.api.Order(2)
+    void aDeliveryArrivingAfterItsInvitationWasClosedIsNeverSent() throws Exception {
+        String recipient = "revocada.delivery.e2e@example.com";
+        UUID ownerId = UUID.randomUUID();
+        var owner = new CurrentUserIdentity(ownerId, "owner-" + ownerId + "@example.com", true);
+        Company company = companies.saveAndFlush(new Company("Empresa Cierre", "Empresa Cierre SRL", "123456781",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "cierre@example.com", "Santo Domingo",
+            "Santo Domingo Este", "DOP", "Calle principal 2", UUID.randomUUID()));
+        memberships.saveAndFlush(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
+        UUID invitationId = invitations.createInvitation(
+            new CreateCompanyInvitationCommand(company.getId(), recipient, CompanyRole.CASHIER), owner).invitationId();
+        tx.executeWithoutResult(status -> {
+            var invitation = invitationRows.findByIdForUpdate(invitationId).orElseThrow();
+            java.time.Instant now = java.time.Instant.now();
+            invitation.markRevoked(ownerId, now);
+            invitationRows.saveAndFlush(invitation);
+            deliveryOutbox.appendClosed(invitation,
+                com.sanigest.contract.company.event.CompanyInvitationClosedEvent.Reason.REVOKED, now);
+        });
+
+        // Orden inverso forzado: se retiene la entrega y se publica primero el cierre.
+        String delivery = "WHERE aggregate_id = ? AND event_type = 'company.invitation.created'";
+        jdbc.update("UPDATE outbox_events SET next_attempt_at = now() + interval '1 hour' " + delivery,
+            invitationId.toString());
+        publisher.publishAvailableEvents();
+        await("cierre registrado en Notification Service", () -> "1".equals(notificationQuery(
+            "SELECT count(*) FROM invitation_closures WHERE invitation_id = '" + invitationId + "'")));
+
+        jdbc.update("UPDATE outbox_events SET next_attempt_at = now() " + delivery, invitationId.toString());
+        publisher.publishAvailableEvents();
+        String byInvitation = " FROM notifications WHERE reference_id = '" + invitationId + "'";
+        await("entrega registrada", () -> notificationQuery("SELECT status" + byInvitation) != null);
+
+        assertEquals("CANCELLED", notificationQuery("SELECT status" + byInvitation));
+        assertEquals("INVITATION_CLOSED", notificationQuery("SELECT last_error_code" + byInvitation));
+        assertEquals("0", notificationQuery("SELECT count(*) FROM notification_payloads p JOIN notifications n "
+            + "ON n.id = p.notification_id WHERE n.reference_id = '" + invitationId + "'"), "sin token guardado");
+        Thread.sleep(3_000); // varios ciclos del worker (poll 500 ms)
+        assertTrue(messagesTo(recipient).isEmpty(), "ningún correo para una invitación cerrada");
     }
 
     /** Suma de offsets confirmados por el grupo de Notification Service (el topic solo recibe los 2 registros). */

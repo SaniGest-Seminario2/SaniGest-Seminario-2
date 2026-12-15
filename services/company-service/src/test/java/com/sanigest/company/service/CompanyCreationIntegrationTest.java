@@ -52,7 +52,7 @@ import com.sanigest.company.client.CurrentUserResolver;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CompanyService.class, LocalValidatorFactoryBean.class})
+@Import({CompanyService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
 @DirtiesContext
 class CompanyCreationIntegrationTest {
 
@@ -82,7 +82,7 @@ class CompanyCreationIntegrationTest {
         when(resolver.resolve()).thenReturn(new CurrentUserIdentity(USER, "carlos@example.com", true));
         grpc = new CompanyGrpcService(companyService, validator, resolver,
             org.mockito.Mockito.mock(com.sanigest.company.service.CompanyInvitationFacade.class),
-            new com.sanigest.company.mappers.CompanyInvitationGrpcMapper());
+            new com.sanigest.company.mappers.CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
     }
 
     @Test

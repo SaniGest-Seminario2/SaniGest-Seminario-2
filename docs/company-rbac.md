@@ -52,10 +52,12 @@ Generada a partir de `CompanyRolePermissions`.
 | `COMPANY_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `COMPANY_UPDATE` | ✔ | ✔ |  |  |  |  |  |
 | `COMPANY_DELETE` | ✔ |  |  |  |  |  |  |
+| `COMPANY_OWNERSHIP_TRANSFER` | ✔ |  |  |  |  |  |  |
 | `MEMBERS_READ` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_INVITE` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_UPDATE_ROLE` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_UPDATE_STATUS` | ✔ | ✔ |  |  |  |  |  |
+| `MEMBERS_REMOVE` | ✔ | ✔ |  |  |  |  |  |
 | `INVITATIONS_READ` | ✔ | ✔ |  |  |  |  |  |
 | `INVITATIONS_RESEND` | ✔ | ✔ |  |  |  |  |  |
 | `INVITATIONS_REVOKE` | ✔ | ✔ |  |  |  |  |  |
@@ -100,18 +102,18 @@ Generada a partir de `CompanyRolePermissions`.
 | `REPORTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
 | `REPORTS_EXPORT` | ✔ | ✔ |  |  |  | ✔ |  |
 
-Totales: OWNER 50, ADMIN 49, BILLER 13, CASHIER 10, PURCHASING_MANAGER 14, ACCOUNTANT 20, VIEWER 14.
+Totales: OWNER 52, ADMIN 50, BILLER 13, CASHIER 10, PURCHASING_MANAGER 14, ACCOUNTANT 20, VIEWER 14.
 
 Notas sobre la política:
 
-- **OWNER** = ADMIN + `COMPANY_DELETE`, asignados explícitamente. `COMPANY_DELETE` es exclusivo de OWNER.
+- **OWNER** = ADMIN + `COMPANY_DELETE` + `COMPANY_OWNERSHIP_TRANSFER`, asignados explícitamente. Ambos son exclusivos de OWNER (una prueba lo exige).
 - **ADMIN** incluye borrar y cancelar en los dominios operativos ("gestión" completa de clientes, productos, proveedores, ventas, facturas, pagos, compras y gastos). Si se prefiere reservar `*_DELETE` o `*_CANCEL` a OWNER, se ajusta en un único lugar.
 - **VIEWER** no ve la información de otros miembros (`MEMBERS_READ`) ni exporta reportes.
 - Solo OWNER y ADMIN administran miembros e invitaciones.
 
 ## Protección del propietario (invariantes de dominio)
 
-La matriz responde "¿este rol puede hacer esta acción?", pero **no** "¿puede hacerla sobre este objetivo?". Tener `MEMBERS_UPDATE_ROLE` no autoriza a asignar cualquier rol. Cuando se implementen esos casos de uso, deberán aplicar además:
+La matriz responde "¿este rol puede hacer esta acción?", pero **no** "¿puede hacerla sobre este objetivo?". Tener `MEMBERS_UPDATE_ROLE` no autoriza a asignar cualquier rol. Por eso los casos de uso aplican además:
 
 1. OWNER no se asigna mediante invitaciones.
 2. ADMIN no puede convertir a nadie en OWNER.
@@ -123,7 +125,16 @@ La matriz responde "¿este rol puede hacer esta acción?", pero **no** "¿puede 
 
 Se distingue siempre el **actor** (usuario autenticado, resuelto con `CurrentUserResolver`) del **objetivo** (miembro o recurso afectado).
 
-Las invariantes 1, 2 y 7 ya se aplican al crear invitaciones mediante `CompanyRoleDelegationPolicy`: solo OWNER asigna ADMIN y nadie asigna OWNER. Ver [company-invitations.md](company-invitations.md#política-de-delegación). Las demás operaciones (cambio de rol, suspensión, transferencia) todavía no existen.
+Todas se aplican hoy:
+
+| Invariante | Dónde |
+|---|---|
+| 1, 2 | `CompanyRoleDelegationPolicy` (crear invitación, cambiar rol): solo OWNER asigna ADMIN y nadie asigna OWNER. |
+| 3, 4, 7 | `MembershipManagementPolicy`: nadie se administra a sí mismo; el OWNER no se suspende, no se da de baja ni cambia de rol; solo se administra a quien se podría haber asignado ese rol. Revocar o reenviar una invitación exige poder asignar su rol. |
+| 5 | Modelo de **un único OWNER**: índice único parcial `uk_company_memberships_single_owner` y `CHECK (role <> 'OWNER' OR status = 'ACTIVE')`; la entidad rechaza suspender o dar de baja al OWNER. |
+| 6 | `TransferOwnership`: solo el OWNER; el destino debe ser un miembro ACTIVE; el anterior queda como ADMIN. |
+
+Detalles, máquina de estados y concurrencia en [company-membership-management.md](company-membership-management.md).
 
 ## Uso
 
@@ -164,24 +175,32 @@ Errores:
 
 ## Limitaciones actuales
 
-- Ningún caso de uso usa todavía el servicio: solo existe `POST /companies`, que no requiere permisos.
 - Una comprobación aislada no es atómica con la modificación posterior. Las operaciones sensibles deben autorizar y modificar dentro de la misma transacción (y, si aplica, con control de concurrencia).
 - Sin caché: cada evaluación consulta la base. Una suspensión se aplica en la siguiente consulta.
 - Las 3 empresas creadas antes de las membresías no tienen miembros, así que nadie tiene permisos sobre ellas.
-- Sigue pendiente validar la audiencia (`aud`) del JWT en todos los servicios.
+- La audiencia (`aud = sanigest-api`) y el tipo de token (`typ = Bearer`) del JWT se validan en el Gateway y en cada servicio (ver [auth-architecture.md](auth-architecture.md)).
 
-## Estrategia futura: autorización entre microservicios
+## Autorización entre microservicios
 
-No implementado. Cuando existan Sales, Catalog, Finance, etc., Company Service seguirá siendo la autoridad de membresías y expondrá una operación interna:
+Company Service es la autoridad de membresías y ya expone la operación que usarán Sales, Catalog, Finance, etc.:
 
 ```protobuf
-rpc CheckPermission(CheckPermissionRequest) returns (CheckPermissionResponse);
+rpc CheckPermissions(CheckPermissionsRequest) returns (CheckPermissionsResponse);
+// company_id + 1..50 nombres de permiso → allowed (todos), decisión por permiso y rol.
 ```
 
-Requisitos para esa integración:
+Se evalúa para el **usuario del JWT reenviado** (delegación de identidad): sin membresía ACTIVE todas las decisiones son `false` y no se indica el motivo. Sin caché: una suspensión o un cambio de rol aplican a la siguiente comprobación. El cliente (`CompanyServiceClient.checkPermissions`) tiene deadline obligatorio; ante indisponibilidad el servicio llamante debe **denegar** (nunca fail-open).
 
-- Autenticación entre servicios (además de la identidad del usuario).
-- Propagación segura de la identidad del usuario y validación de audiencia.
-- Deadlines y manejo de indisponibilidad con **denegación segura** (nunca fail-open).
+Garantías actuales:
+
+- **Autenticación entre servicios.** Cada llamada lleva, además del JWT del usuario, el token *client credentials* del servicio llamante, con audiencia `sanigest-company-service`, scope `sanigest.company.delegated` y presencia en la matriz llamante→método ([service-to-service-auth.md](service-to-service-auth.md)). Hoy solo el gateway figura en la matriz. Cada servicio nuevo necesita su propio cliente confidencial y una fila explícita.
+- **Usuario activo.** El UUID lo resuelve User Service, que exige correo verificado y estado `ACTIVE`; un usuario suspendido en SaniGest queda denegado aunque su JWT siga vigente.
+- **Fail-closed.** Si User Service o la base no responden, la llamada termina en error gRPC y nunca en `allowed=true`.
+- **Sin dependencias circulares.** Company Service llama a User Service y nunca al revés.
+- **Estado de la empresa.** Hoy la empresa no tiene ciclo de vida propio (activa/suspendida). Cuando exista, debe ser una condición más en `CompanyAuthorizationService`.
+
+Pendiente para cuando exista el primer servicio consumidor:
+
+- Su cliente confidencial en Keycloak (en `provision-realm.sh`) y su fila en `sanigest.security.service-auth.callers`.
 - Evaluación siempre por empresa y prevención de escalamiento de privilegios.
 - Sin replicar `company_memberships` en otras bases ni acceso directo a Company DB.

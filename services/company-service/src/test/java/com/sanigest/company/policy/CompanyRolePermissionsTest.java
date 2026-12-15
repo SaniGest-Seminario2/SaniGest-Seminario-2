@@ -38,8 +38,16 @@ class CompanyRolePermissionsTest {
     }
 
     @Test
-    void adminHasEverythingExceptCompanyDelete() {
-        var expected = EnumSet.complementOf(EnumSet.of(COMPANY_DELETE));
+    void ownershipTransferIsExclusiveToOwner() {
+        for (var role : CompanyRole.values()) {
+            assertEquals(role == CompanyRole.OWNER,
+                CompanyRolePermissions.hasPermission(role, COMPANY_OWNERSHIP_TRANSFER), role.name());
+        }
+    }
+
+    @Test
+    void adminHasEverythingExceptOwnerExclusivePermissions() {
+        var expected = EnumSet.complementOf(EnumSet.of(COMPANY_DELETE, COMPANY_OWNERSHIP_TRANSFER));
         assertEquals(expected, CompanyRolePermissions.getPermissions(CompanyRole.ADMIN));
     }
 
@@ -54,7 +62,7 @@ class CompanyRolePermissionsTest {
     @Test
     void viewerCannotModifyAnything() {
         var writeSuffixes = Set.of("CREATE", "UPDATE", "DELETE", "CANCEL", "MANAGE", "INVITE", "EXPORT", "RESEND",
-            "REVOKE", "ROLE", "STATUS");
+            "REVOKE", "ROLE", "STATUS", "REMOVE", "TRANSFER");
         for (var permission : CompanyRolePermissions.getPermissions(CompanyRole.VIEWER)) {
             var suffix = permission.name().substring(permission.name().lastIndexOf('_') + 1);
             assertFalse(writeSuffixes.contains(suffix), permission.name());
@@ -114,7 +122,7 @@ class CompanyRolePermissionsTest {
     @Test
     void onlyOwnerAndAdminManageMembersAndInvitations() {
         var memberAdministration = EnumSet.of(MEMBERS_READ, MEMBERS_INVITE, MEMBERS_UPDATE_ROLE, MEMBERS_UPDATE_STATUS,
-            INVITATIONS_READ, INVITATIONS_RESEND, INVITATIONS_REVOKE);
+            MEMBERS_REMOVE, INVITATIONS_READ, INVITATIONS_RESEND, INVITATIONS_REVOKE);
         for (var role : CompanyRole.values()) {
             var expected = role == CompanyRole.OWNER || role == CompanyRole.ADMIN;
             for (var permission : memberAdministration) {

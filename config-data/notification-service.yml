@@ -26,7 +26,7 @@ spring:
     init:
       # Restricciones CHECK, unicidad de la entrega e indices parciales (idempotente).
       mode: always
-      schema-locations: classpath:db/notifications.sql,classpath:db/inbox.sql
+      schema-locations: classpath:db/notifications.sql,classpath:db/inbox.sql,classpath:db/invitation-closures.sql
   lifecycle:
     timeout-per-shutdown-phase: ${NOTIFICATION_SHUTDOWN_TIMEOUT:20s}
   # SMTP de desarrollo (modo CAPTURE): Mailpit sin autenticacion ni TLS. El JavaMailSender lo autoconfigura

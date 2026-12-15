@@ -12,9 +12,14 @@ CREATE INDEX IF NOT EXISTS idx_outbox_processing_lease
     ON outbox_events (locked_until)
     WHERE status = 'PROCESSING';
 
--- Un unico evento de creacion por invitacion. No limita otros eventos del mismo agregado.
-CREATE UNIQUE INDEX IF NOT EXISTS uk_outbox_invitation_created
-    ON outbox_events (aggregate_id)
+-- Un unico evento de entrega por invitacion y ventana de vigencia (data.expiresAt). La creacion y cada reenvio
+-- (que rota el token y renueva la vigencia) usan el mismo contrato company.invitation.created v1 con eventId propio;
+-- un segundo evento para la misma vigencia (doble alta de la misma creacion o del mismo reenvio) se rechaza.
+-- NULLS NOT DISTINCT: un payload sin expiresAt no evade la restriccion. No limita otros eventos del agregado.
+-- Sustituye a uk_outbox_invitation_created (un solo evento por invitacion), incompatible con el reenvio.
+DROP INDEX IF EXISTS uk_outbox_invitation_created;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_outbox_invitation_delivery
+    ON outbox_events (aggregate_id, (payload #>> '{data,expiresAt}')) NULLS NOT DISTINCT
     WHERE aggregate_type = 'COMPANY_INVITATION' AND event_type = 'company.invitation.created';
 
 ALTER TABLE outbox_events
