@@ -29,6 +29,21 @@ config-service (:8081) · eureka-service (:8761) · Keycloak (:8080) · PostgreS
 - **gRPC** entre gateway y servicios; **Kafka** para eventos, con outbox (productor) e inbox idempotente (consumidor).
 - Las rutas de negocio cuelgan de `/companies/{companyId}/...`.
 
+## Stack tecnológico
+
+| Categoría | Tecnologías |
+|---|---|
+| Backend | Java 21, Spring Boot, Spring Cloud, Maven |
+| Frontend | React, TypeScript, Vite, Redux Toolkit, RTK Query |
+| Persistencia | PostgreSQL 17, Spring Data JPA, Hibernate |
+| Seguridad | Keycloak, OAuth 2.0, OpenID Connect, JWT, JWKS |
+| Comunicación | REST API, gRPC, Apache Kafka |
+| Infraestructura | Docker, Docker Compose, Eureka, Config Server |
+| Notificaciones | SMTP, Mailpit |
+| Pruebas | JUnit, Testcontainers, Vitest, Testing Library |
+| Integración continua | GitHub Actions |
+| Gestión del proyecto | Jira, Git, GitHub, Figma |
+
 ## Puesta en marcha rápida
 
 Requisitos: Docker, Java 21, Maven 3.9+, Node.js 20+.
@@ -59,6 +74,25 @@ npm run dev          # http://localhost:3000
 - [Índice de documentación del backend](SaniGest-Seminario-2/docs/README.md): autenticación, RBAC, invitaciones, outbox/inbox, notificaciones, API de clientes y ADR.
 - Colección Postman: [docs/SaniGest.postman_collection.json](SaniGest-Seminario-2/docs/SaniGest.postman_collection.json) ([guía](SaniGest-Seminario-2/docs/postman.md)).
 - Convenciones de código y del proyecto: `CLAUDE.md`.
+
+## Equipo de desarrollo
+
+**Equipo:** Code4
+
+**Universidad:** Universidad Abierta para Adultos (UAPA)
+
+**Carrera:** Ingeniería en Software
+
+**Asignatura:** Seminario de Proyecto II – ISW-411
+
+| Integrante | Rol |
+|---|---|
+| José Ángel Graciano Hernández | Líder del proyecto y apoyo frontend |
+| Joan Manuel Vásquez Rodríguez | Analista funcional y desarrollador backend |
+| Saraí Rodríguez Santos | Diseño UI/UX y desarrollo frontend |
+| Ángel Manuel Francis Santana | Calidad, documentación y apoyo backend |
+
+**Facilitador:** Joan Manuel Gregorio Pérez
 
 ## Contribuir
 
