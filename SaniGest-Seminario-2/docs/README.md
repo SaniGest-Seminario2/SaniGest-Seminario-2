@@ -2,6 +2,9 @@
 
 Leer el documento del área antes de modificarla.
 
+## Entorno local
+- [docker.md](docker.md) — Docker Compose: variables, contenedores, comandos y problemas frecuentes.
+
 ## Arquitectura y seguridad
 - [auth-architecture.md](auth-architecture.md) — Keycloak, JWT e identidad interna.
 - [auth-workflows-status.md](auth-workflows-status.md) — Estado de los flujos de autenticación.

@@ -69,6 +69,8 @@ npm run dev          # http://localhost:3000
 | Mailpit (correos de desarrollo) | http://localhost:8025 |
 | Eureka | http://localhost:8761 |
 
+Antes del primer `docker compose up` hay que rellenar los secretos obligatorios de `.env`. Detalles, contenedores y comandos en la [guía de Docker](SaniGest-Seminario-2/docs/docker.md).
+
 ## Documentación
 
 - [Índice de documentación del backend](SaniGest-Seminario-2/docs/README.md): autenticación, RBAC, invitaciones, outbox/inbox, notificaciones, API de clientes y ADR.
