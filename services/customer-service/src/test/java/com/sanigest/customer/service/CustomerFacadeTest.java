@@ -1,0 +1,56 @@
+package com.sanigest.customer.service;
+
+import static com.sanigest.customer.support.CustomerCommands.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import com.sanigest.customer.client.CompanyPermissionClient;
+import com.sanigest.customer.client.CurrentUserResolver;
+import com.sanigest.customer.dtos.CurrentUserIdentity;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+
+class CustomerFacadeTest {
+
+    private static final String TOKEN = "Bearer t";
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+
+    private final CurrentUserResolver users = mock(CurrentUserResolver.class);
+    private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
+    private final CustomerService service = mock(CustomerService.class);
+    private final CustomerFacade facade = new CustomerFacade(users, permissions, service);
+
+    @Test
+    void authorizesCustomersCreateBeforePersistingWithTheResolvedActor() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+
+        facade.create(individual(10, "001-1391820-5"), TOKEN);
+
+        InOrder order = inOrder(users, permissions, service);
+        order.verify(users).resolve(TOKEN);
+        order.verify(permissions).requirePermission(10, "CUSTOMERS_CREATE", TOKEN);
+        order.verify(service).create(argThat(c -> CEDULA.equals(c.taxId())), eq(ACTOR));
+    }
+
+    @Test
+    void deniedActorNeverPersists() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
+            .when(permissions).requirePermission(10, "CUSTOMERS_CREATE", TOKEN);
+
+        var e = assertThrows(ServiceException.class, () -> facade.create(individual(10, null), TOKEN));
+        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void invalidBusinessRulesFailBeforeAnyRemoteCall() {
+        assertThrows(ServiceException.class, () -> facade.create(individual(10, "123"), TOKEN));
+        verifyNoInteractions(users, permissions, service);
+    }
+}

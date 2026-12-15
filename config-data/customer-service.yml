@@ -1,0 +1,98 @@
+server:
+  port: ${PORT:8086}
+
+spring:
+  datasource:
+    url: ${CUSTOMER_DB_URL:jdbc:postgresql://localhost:5432/sanigest_customer}
+    username: ${CUSTOMER_DB_USERNAME:customer}
+    password: ${CUSTOMER_DB_PASSWORD}
+
+  jpa:
+    open-in-view: false
+    # Los scripts de db/ dependen de las tablas que crea Hibernate.
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: ${CUSTOMER_DDL_AUTO:update}
+
+  # Indice unico parcial (company_id, tax_id) y CHECK que Hibernate no expresa. Scripts idempotentes.
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/customers.sql
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
+          # Solo RS256 (firma asimetrica de Keycloak). Un token HS256/none se rechaza antes de validar claims.
+          jws-algorithms: RS256
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+# Sin JWT solo GET /actuator/health, /health/liveness y /health/readiness (libraries/security).
+# Readiness: PostgreSQL. User/Company Service y Keycloak quedan fuera: su caida deniega las operaciones (fail-closed)
+# pero no debe sacar de servicio a este (fallo en cascada).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+      show-details: never
+      show-components: never
+
+customer:
+  grpc:
+    port: ${CUSTOMER_GRPC_PORT:50053}
+
+# Dependencias gRPC (fuera de la transaccion): identidad del actor y autorizacion (CheckPermissions).
+user:
+  grpc:
+    target: ${USER_GRPC_TARGET:localhost:50052}
+    timeout: ${USER_GRPC_TIMEOUT:10s}
+
+company:
+  grpc:
+    target: ${COMPANY_GRPC_TARGET:localhost:50051}
+    timeout: ${COMPANY_GRPC_TIMEOUT:10s}
+
+# Audiencia obligatoria (claim aud) de los access tokens de usuario, en HTTP y en gRPC (libraries/security).
+sanigest:
+  security:
+    jwt:
+      audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
+    # Servicios que pueden llamar a este por gRPC y a qué métodos (docs/service-to-service-auth.md). Deniega por
+    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario).
+    service-auth:
+      audience: ${CUSTOMER_SERVICE_AUDIENCE:sanigest-customer-service}
+      required-scope: sanigest.customer.delegated
+      callers:
+        - client-id: sanigest-gateway-service
+          methods:
+            - sanigest.customer.v1.CustomerService/*
+    # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
+    # El secreto no tiene valor por defecto: sin CUSTOMER_SERVICE_CLIENT_SECRET el servicio no arranca.
+    service-client:
+      client-id: ${CUSTOMER_SERVICE_CLIENT_ID:sanigest-customer-service}
+      client-secret: ${CUSTOMER_SERVICE_CLIENT_SECRET}
+      token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
+
+# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
+# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+  grpc:
+    tls:
+      mode: ${GRPC_TLS_MODE:PLAINTEXT}
+      certificate-chain: ${GRPC_TLS_CERTIFICATE_CHAIN:}
+      private-key: ${GRPC_TLS_PRIVATE_KEY:}
+      trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}

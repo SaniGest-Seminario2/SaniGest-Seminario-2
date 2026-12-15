@@ -1,0 +1,95 @@
+syntax = "proto3";
+package sanigest.customer.v1;
+option java_package = "com.sanigest.contract.customer.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+
+// Clientes de una empresa. Toda operación es delegada: el actor sale del JWT reenviado y la autorización se evalúa
+// en Company Service (CheckPermissions) para company_id. Ver docs/customer-api.md.
+service CustomerService {
+  // Registra un cliente en la empresa. Exige CUSTOMERS_CREATE. El documento (cédula o RNC) es único por empresa:
+  // repetirlo devuelve ALREADY_EXISTS. Operación de escritura: el cliente no debe reintentarla automáticamente.
+  rpc CreateCustomer(CreateCustomerRequest) returns (CustomerResponse);
+}
+
+enum CustomerType {
+  CUSTOMER_TYPE_UNSPECIFIED = 0;
+  CUSTOMER_TYPE_INDIVIDUAL = 1;               // Persona física: cédula (11 dígitos) o RNC
+  CUSTOMER_TYPE_LEGAL_ENTITY = 2;             // Persona jurídica: RNC (9 dígitos)
+}
+
+// Comprobante fiscal (NCF) que se emite habitualmente al cliente. Es una preferencia: la factura decide el definitivo.
+enum FiscalReceiptType {
+  FISCAL_RECEIPT_TYPE_UNSPECIFIED = 0;        // El servicio asume FINAL_CONSUMER
+  FISCAL_RECEIPT_TYPE_FINAL_CONSUMER = 1;     // B02
+  FISCAL_RECEIPT_TYPE_TAX_CREDIT = 2;         // B01 (exige documento)
+  FISCAL_RECEIPT_TYPE_SPECIAL_REGIME = 3;     // B14 (exige documento)
+  FISCAL_RECEIPT_TYPE_GOVERNMENTAL = 4;       // B15 (exige documento)
+}
+
+enum PaymentTerm {
+  PAYMENT_TERM_UNSPECIFIED = 0;               // El servicio asume CASH
+  PAYMENT_TERM_CASH = 1;
+  PAYMENT_TERM_CREDIT = 2;
+  PAYMENT_TERM_BOTH = 3;
+}
+
+enum CustomerCategory {
+  CUSTOMER_CATEGORY_UNSPECIFIED = 0;          // El servicio asume REGULAR
+  CUSTOMER_CATEGORY_REGULAR = 1;
+  CUSTOMER_CATEGORY_FREQUENT = 2;
+  CUSTOMER_CATEGORY_WHOLESALE = 3;
+  CUSTOMER_CATEGORY_CORPORATE = 4;
+}
+
+enum CustomerStatus {
+  CUSTOMER_STATUS_UNSPECIFIED = 0;            // El servicio asume ACTIVE
+  CUSTOMER_STATUS_ACTIVE = 1;
+  CUSTOMER_STATUS_INACTIVE = 2;
+}
+
+// SENSIBLE: datos personales (documento, correo, teléfonos, dirección). No registrar ni usar su toString().
+// Los textos opcionales vacíos equivalen a "sin valor". El actor nunca viaja en el mensaje.
+message CreateCustomerRequest {
+  int64 company_id = 1;
+  CustomerType customer_type = 2;
+  string full_name = 3;
+  string tax_id = 4;                          // Cédula o RNC, con o sin guiones
+  string primary_phone = 5;
+  string email = 6;
+  string secondary_phone = 7;
+  string address = 8;
+  string province = 9;
+  string municipality = 10;
+  string country = 11;                        // Vacío => "República Dominicana"
+  FiscalReceiptType fiscal_receipt_type = 12;
+  PaymentTerm payment_term = 13;
+  CustomerCategory category = 14;
+  CustomerStatus status = 15;
+  string notes = 16;
+}
+
+// SENSIBLE: datos personales.
+message CustomerResponse {
+  string id = 1;                              // UUID
+  int64 company_id = 2;
+  CustomerType customer_type = 3;
+  string full_name = 4;
+  string tax_id = 5;                          // Solo dígitos; vacío si no tiene
+  string primary_phone = 6;
+  string email = 7;
+  string secondary_phone = 8;
+  string address = 9;
+  string province = 10;
+  string municipality = 11;
+  string country = 12;
+  FiscalReceiptType fiscal_receipt_type = 13;
+  PaymentTerm payment_term = 14;
+  CustomerCategory category = 15;
+  CustomerStatus status = 16;
+  string notes = 17;
+  string created_by = 18;                     // UUID interno del usuario (User Service)
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+}

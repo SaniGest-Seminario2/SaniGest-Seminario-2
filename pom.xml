@@ -10,6 +10,7 @@
         <module>libraries/grpc-communication</module>
         <module>libraries/company-contract</module>
         <module>libraries/user-contract</module>
+        <module>libraries/customer-contract</module>
         <module>libraries/kafka-messaging</module>
         <module>libraries/company-event-contract</module>
         <module>services/config-service</module>
@@ -18,5 +19,6 @@
         <module>services/company-service</module>
         <module>services/user-service</module>
         <module>services/notification-service</module>
+        <module>services/customer-service</module>
     </modules>
 </project>

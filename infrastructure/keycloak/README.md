@@ -8,6 +8,7 @@ Keycloak gestiona la identidad de SaniGest. Docker Compose inicia Keycloak y una
 | `sanigest-postman` | Público, Authorization Code + PKCE S256 | Colección Postman |
 | `sanigest-gateway-service` | Confidencial, solo client credentials | Llamadas gRPC del gateway ([service-to-service-auth.md](../../docs/service-to-service-auth.md)) |
 | `sanigest-company-service` | Confidencial, solo client credentials | Llamadas gRPC de company-service a user-service |
+| `sanigest-customer-service` | Confidencial, solo client credentials | Llamadas gRPC de customer-service a user-service y company-service (`CheckPermissions`) |
 
 Ningún cliente tiene Direct Access Grants habilitado.
 
@@ -30,7 +31,7 @@ Para detener los contenedores sin borrar datos, ejecuta `docker compose down`. E
 
 - Asegura los ajustes de tokens: access token de 15 min y rotación de refresh token sin reutilización.
 - Asegura PKCE S256, la ausencia de direct grants y el mapper de audiencia `sanigest-api` en los clientes públicos; si faltan, los crea con la definición del JSON.
-- Asegura los client scopes `sanigest.user.delegated` y `sanigest.company.delegated` con sus mappers de audiencia.
+- Asegura los client scopes `sanigest.user.delegated`, `sanigest.company.delegated` y `sanigest.customer.delegated` con sus mappers de audiencia.
 - Asegura los clientes confidenciales de servicio: los secretos salen de `.env` y se quita `default-roles-sanigest` de su service account.
 
 Garantías:

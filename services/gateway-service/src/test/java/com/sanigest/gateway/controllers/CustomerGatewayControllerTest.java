@@ -1,0 +1,182 @@
+package com.sanigest.gateway.controllers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.google.protobuf.Timestamp;
+import com.sanigest.contract.customer.v1.*;
+import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.customer.CustomerServiceClient;
+
+import io.grpc.*;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+/**
+ * {@code POST /companies/{companyId}/customers} contra un Customer Service gRPC simulado: forma de la solicitud,
+ * valores por defecto, reenvío del header Authorization, mapeo de la respuesta y de los errores.
+ */
+class CustomerGatewayControllerTest {
+
+    private static final String TOKEN = "Bearer test-token";
+    private static final Metadata.Key<String> AUTHORIZATION =
+        Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+    private static final String CUSTOMER_ID = "2c1f9a3e-5b7d-4e8f-9a0b-1c2d3e4f5a6b";
+    private static final String USER = "16e6b328-d953-4ebc-a277-c301a0ac182d";
+
+    private final List<CreateCustomerRequest> received = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<Status> failWith = new AtomicReference<>();
+
+    private GrpcServer server;
+    private GrpcClient channel;
+    private WebTestClient web;
+
+    @BeforeEach
+    void start() throws Exception {
+        ServerInterceptor capture = new ServerInterceptor() {
+            @Override
+            public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers,
+                    ServerCallHandler<Q, R> next) {
+                receivedAuthorization.add(headers.get(AUTHORIZATION));
+                return next.startCall(call, headers);
+            }
+        };
+        server = new GrpcServer(0, InsecureServerCredentials.create(),
+            ServerInterceptors.intercept(new Backend(), capture)).start();
+        channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
+        var client = new CustomerServiceClient(channel, Duration.ofSeconds(5));
+        web = WebTestClient.bindToController(new CustomerGatewayController(client))
+            .webFilter(new CorrelationIdWebFilter())
+            .build();
+    }
+
+    @AfterEach
+    void stop() {
+        channel.close();
+        server.close();
+    }
+
+    @Test
+    void requiresAuthorizationBeforeReadingTheBody() {
+        web.post().uri("/companies/10/customers").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json")
+            .exchange()
+            .expectStatus().isUnauthorized()
+            .expectBody().jsonPath("$.message").isEqualTo("Se requiere autenticación");
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void createsCustomerForwardingAuthorizationAndApplyingDefaults() {
+        post("/companies/10/customers", Map.of("customerType", "INDIVIDUAL", "fullName", "  Juan Pérez  ",
+                "taxId", "001-1391820-5", "email", "juan@example.com"))
+            .expectStatus().isCreated()
+            .expectBody()
+            .jsonPath("$.success").isEqualTo(true)
+            .jsonPath("$.message").isEqualTo("Cliente registrado correctamente")
+            .jsonPath("$.data.id").isEqualTo(CUSTOMER_ID)
+            .jsonPath("$.data.companyId").isEqualTo(10)
+            .jsonPath("$.data.customerType").isEqualTo("INDIVIDUAL")
+            .jsonPath("$.data.fiscalReceiptType").isEqualTo("FINAL_CONSUMER")
+            .jsonPath("$.data.paymentTerm").isEqualTo("CASH")
+            .jsonPath("$.data.category").isEqualTo("REGULAR")
+            .jsonPath("$.data.status").isEqualTo("ACTIVE")
+            .jsonPath("$.data.secondaryPhone").doesNotExist()
+            .jsonPath("$.data.createdAt").isEqualTo("2026-12-14T14:00:00Z");
+
+        assertEquals(List.of(TOKEN), receivedAuthorization);
+        var request = received.get(0);
+        assertEquals(10, request.getCompanyId());
+        assertEquals(CustomerType.CUSTOMER_TYPE_INDIVIDUAL, request.getCustomerType());
+        assertEquals("Juan Pérez", request.getFullName());
+        assertEquals(FiscalReceiptType.FISCAL_RECEIPT_TYPE_UNSPECIFIED, request.getFiscalReceiptType());
+        assertEquals(CustomerStatus.CUSTOMER_STATUS_UNSPECIFIED, request.getStatus());
+        assertEquals("", request.getCountry());
+    }
+
+    @Test
+    void mapsEveryDropdownValue() {
+        post("/companies/10/customers", Map.of("customerType", "LEGAL_ENTITY", "fullName", "Distribuidora SRL",
+                "fiscalReceiptType", "TAX_CREDIT", "paymentTerm", "BOTH", "category", "WHOLESALE",
+                "status", "INACTIVE"))
+            .expectStatus().isCreated();
+        var request = received.get(0);
+        assertEquals(CustomerType.CUSTOMER_TYPE_LEGAL_ENTITY, request.getCustomerType());
+        assertEquals(FiscalReceiptType.FISCAL_RECEIPT_TYPE_TAX_CREDIT, request.getFiscalReceiptType());
+        assertEquals(PaymentTerm.PAYMENT_TERM_BOTH, request.getPaymentTerm());
+        assertEquals(CustomerCategory.CUSTOMER_CATEGORY_WHOLESALE, request.getCategory());
+        assertEquals(CustomerStatus.CUSTOMER_STATUS_INACTIVE, request.getStatus());
+    }
+
+    @Test
+    void rejectsInvalidShapeWithoutCallingTheService() {
+        post("/companies/abc/customers", Map.of("customerType", "OTRO", "paymentTerm", "UNSPECIFIED",
+                "email", 5, "createdBy", USER))
+            .expectStatus().isBadRequest()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Error de validación")
+            .jsonPath("$.data").isEqualTo("companyId: Debe ser un identificador positivo; "
+                + "customerType: Valor no permitido. Valores: INDIVIDUAL, LEGAL_ENTITY; fullName: Es obligatorio; "
+                + "email: Debe ser texto; paymentTerm: Valor no permitido. Valores: CASH, CREDIT, BOTH; "
+                + "createdBy: campo no permitido");
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void mapsServiceErrors() {
+        failWith.set(Status.ALREADY_EXISTS.withDescription("Ya existe un cliente con ese documento en la empresa"));
+        post("/companies/10/customers", Map.of("customerType", "INDIVIDUAL", "fullName", "Juan"))
+            .expectStatus().isEqualTo(409);
+
+        failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permisos"));
+        post("/companies/10/customers", Map.of("customerType", "INDIVIDUAL", "fullName", "Juan"))
+            .expectStatus().isForbidden();
+
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("taxId: Debe ser un RNC válido (9 dígitos)"));
+        post("/companies/10/customers", Map.of("customerType", "LEGAL_ENTITY", "fullName", "X SRL"))
+            .expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("taxId: Debe ser un RNC válido (9 dígitos)");
+    }
+
+    private WebTestClient.ResponseSpec post(String uri, Map<String, Object> body) {
+        return web.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(body).exchange();
+    }
+
+    private final class Backend extends CustomerServiceGrpc.CustomerServiceImplBase {
+        @Override
+        public void createCustomer(CreateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
+            received.add(request);
+            Status failure = failWith.get();
+            if (failure != null) {
+                observer.onError(failure.asRuntimeException());
+                return;
+            }
+            var type = request.getFiscalReceiptType() == FiscalReceiptType.FISCAL_RECEIPT_TYPE_UNSPECIFIED
+                ? FiscalReceiptType.FISCAL_RECEIPT_TYPE_FINAL_CONSUMER : request.getFiscalReceiptType();
+            observer.onNext(CustomerResponse.newBuilder()
+                .setId(CUSTOMER_ID).setCompanyId(request.getCompanyId()).setCustomerType(request.getCustomerType())
+                .setFullName(request.getFullName()).setTaxId("00113918205").setEmail(request.getEmail())
+                .setCountry("República Dominicana").setFiscalReceiptType(type)
+                .setPaymentTerm(PaymentTerm.PAYMENT_TERM_CASH).setCategory(CustomerCategory.CUSTOMER_CATEGORY_REGULAR)
+                .setStatus(CustomerStatus.CUSTOMER_STATUS_ACTIVE).setCreatedBy(USER)
+                .setCreatedAt(Timestamp.newBuilder().setSeconds(1_797_256_800L))
+                .setUpdatedAt(Timestamp.newBuilder().setSeconds(1_797_256_800L))
+                .build());
+            observer.onCompleted();
+        }
+    }
+}

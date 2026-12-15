@@ -20,6 +20,9 @@ RUN mvn -B -ntp -f libraries/user-contract/pom.xml install -DskipTests
 COPY libraries/validation ./libraries/validation
 RUN mvn -B -ntp -f libraries/validation/pom.xml install -DskipTests
 
+COPY libraries/customer-contract ./libraries/customer-contract
+RUN mvn -B -ntp -f libraries/customer-contract/pom.xml install -DskipTests
+
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
 
