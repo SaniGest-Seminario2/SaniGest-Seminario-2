@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # La protección de la rama main exige estos nombres exactos de job: no renombrarlos.
+  syntax:
+    name: Syntax and compilation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configurar Java 21 y la caché de Maven
+        uses: ./.github/actions/setup-maven
+
+      - name: Compilar el código de producción y de pruebas
+        run: mvn -B -ntp test-compile
+
+  unit-tests:
+    name: Unit tests
+    needs: syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configurar Java 21 y la caché de Maven
+        uses: ./.github/actions/setup-maven
+        with:
+          cache-scope: reactor-test
+
+      # Incluye las pruebas con Testcontainers: el runner de GitHub ya trae Docker.
+      - name: Ejecutar las pruebas
+        run: mvn -B -ntp --fail-at-end verify
+
+      - name: Publicar los reportes de pruebas
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: "**/target/surefire-reports/"
+          if-no-files-found: ignore
