@@ -9,3 +9,20 @@ eureka:
   client:
     register-with-eureka: false
     fetch-registry: false
+
+# Solo health. La readiness es el estado de disponibilidad de la aplicacion (registro servido); no depende de
+# ningun otro servicio. Sin Spring Security: la proteccion de Actuator es no exponer nada mas.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState
+      show-details: never
+      show-components: never

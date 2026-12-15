@@ -20,6 +20,18 @@ services:
       CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
     volumes:
       - kafka-data:/var/lib/kafka/data
+    # Disponibilidad real del broker: debe responder a una peticion ApiVersions en el listener interno.
+    # Herramienta incluida en la imagen; heap acotado para no competir con el broker.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          KAFKA_HEAP_OPTS=-Xmx128m /opt/kafka/bin/kafka-broker-api-versions.sh
+          --bootstrap-server localhost:19092 >/dev/null 2>&1
+      interval: 20s
+      timeout: 15s
+      retries: 6
+      start_period: 30s
     restart: unless-stopped
 
   # Crea de forma explicita el topic de entrega de invitaciones (idempotente: --if-not-exists) y termina.
@@ -27,7 +39,8 @@ services:
   kafka-init:
     image: apache/kafka:4.1.1
     depends_on:
-      - kafka
+      kafka:
+        condition: service_healthy
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -55,11 +68,29 @@ services:
       USER_GRPC_TARGET: user-service:50052
       USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
 
+    # Config Server es obligatorio para arrancar (spring.config.import sin optional: => fallo inmediato y reinicio).
+    # User/Company Service solo se ordenan (service_started): los canales gRPC conectan bajo demanda y su caida no
+    # debe impedir que el gateway arranque.
     depends_on:
-      - eureka-service
-      - config-service
-      - company-service
-      - user-service
+      config-service:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      company-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8082/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
 
     restart: unless-stopped
 
@@ -74,12 +105,34 @@ services:
       CONFIG_GIT_LABEL: ${CONFIG_GIT_LABEL:-main}
     volumes:
       - ./config-data:/config-data:ro
+    # Readiness = Actuator UP + configuracion de los clientes legible (indicador configServer). Se valida el cuerpo
+    # JSON: un 200 del controlador de Config Server (falso positivo anterior) no contiene "status":"UP".
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8081/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
     restart: unless-stopped
 
   eureka-service:
     build: ./services/eureka-service
     ports:
       - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8761/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
     restart: unless-stopped
 
   company-service:
@@ -101,15 +154,28 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
       OUTBOX_PUBLISHER_ENABLED: ${OUTBOX_PUBLISHER_ENABLED:-true}
+    # Keycloak y Kafka solo se usan bajo demanda (JWKS al validar el primer token; el Outbox publica cuando el broker
+    # este disponible): no bloquean el arranque.
     depends_on:
       company-db:
         condition: service_healthy
       config-service:
-        condition: service_started
+        condition: service_healthy
       eureka-service:
-        condition: service_started
+        condition: service_healthy
       keycloak:
         condition: service_started
+    # Readiness = PostgreSQL. Kafka no forma parte: el Transactional Outbox permite seguir operando sin broker.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8083/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
     restart: unless-stopped
 
   company-db:
@@ -143,11 +209,22 @@ services:
       user-db:
         condition: service_healthy
       config-service:
-        condition: service_started
+        condition: service_healthy
       eureka-service:
-        condition: service_started
+        condition: service_healthy
       keycloak:
         condition: service_started
+    # Readiness = PostgreSQL.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8084/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
     restart: unless-stopped
 
   user-db:
@@ -213,9 +290,9 @@ services:
       notification-db:
         condition: service_healthy
       config-service:
-        condition: service_started
+        condition: service_healthy
       eureka-service:
-        condition: service_started
+        condition: service_healthy
     # Liveness no depende de PostgreSQL, Kafka ni SMTP: una caida temporal no provoca reinicios en bucle.
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8085/actuator/health/liveness || exit 1"]

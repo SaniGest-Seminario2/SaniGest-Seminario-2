@@ -223,7 +223,7 @@ El publicador es genérico: no lee ni modifica `company_invitations`, y nunca ca
 
 ## Observabilidad
 
-Métricas de Micrometer. Se añadió `spring-boot-starter-actuator`; la exposición web por defecto se limita a `health`, que además requiere autenticación.
+Métricas de Micrometer. Se añadió `spring-boot-starter-actuator`; la exposición web se limita a `health` (`config-data/company-service.yml`). Solo `GET /actuator/health`, `/actuator/health/liveness` y `/actuator/health/readiness` son accesibles sin JWT, sin detalles ni componentes; la readiness incluye PostgreSQL pero no Kafka, porque el Outbox permite seguir aceptando operaciones con el broker caído.
 
 | Métrica | Tipo | Etiquetas |
 |---|---|---|

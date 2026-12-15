@@ -2,6 +2,12 @@
   "realm": "sanigest",
   "displayName": "SaniGest",
   "enabled": true,
+  "accessTokenLifespan": 900,
+  "defaultSignatureAlgorithm": "RS256",
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
   "loginTheme": "sanigest",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
@@ -92,6 +98,25 @@
       {
         "name": "PLATFORM_ADMIN",
         "description": "Administrador global de SaniGest"
+      },
+      {
+        "name": "default-roles-sanigest",
+        "description": "Roles predeterminados de SaniGest",
+        "composite": true,
+        "clientRole": false,
+        "composites": {
+          "realm": [
+            "USER",
+            "offline_access",
+            "uma_authorization"
+          ],
+          "client": {
+            "account": [
+              "manage-account",
+              "view-profile"
+            ]
+          }
+        }
       }
     ]
   },
@@ -100,5 +125,12 @@
     "description": "Roles predeterminados de SaniGest",
     "composite": true,
     "clientRole": false
-  }
+  },
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "quickLoginCheckMilliSeconds": 1000,
+  "minimumQuickLoginWaitSeconds": 60
 }

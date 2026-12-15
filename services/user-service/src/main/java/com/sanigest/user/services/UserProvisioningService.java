@@ -15,84 +15,94 @@ import java.util.UUID;
 @Service
 public class UserProvisioningService {
 
-    private final UserRepository repository;
+        private final UserRepository repository;
 
-    public UserProvisioningService(
-            UserRepository repository) {
-        this.repository = repository;
-    }
-
-    @Transactional
-    public User provision(
-            AuthenticatedIdentity identity) {
-        validate(identity);
-
-        User user = repository
-                .findByIdentityIssuerAndIdentitySubject(
-                        identity.issuer(),
-                        identity.subject())
-                .orElseGet(() -> createIfAbsent(identity));
-
-        validateStatus(user);
-
-        return user;
-    }
-
-    private User createIfAbsent(
-            AuthenticatedIdentity identity) {
-        repository.insertIfAbsent(
-                UUID.randomUUID(),
-                identity.issuer(),
-                identity.subject(),
-                identity.firstName(),
-                identity.lastName(),
-                identity.email());
-
-        return repository
-                .findByIdentityIssuerAndIdentitySubject(
-                        identity.issuer(),
-                        identity.subject())
-                .orElseThrow(() -> new ServiceException(
-                        ErrorCode.INTERNAL,
-                        "No se pudo aprovisionar el usuario"));
-    }
-
-    private void validate(
-            AuthenticatedIdentity identity) {
-        if (identity == null
-                || isBlank(identity.issuer())
-                || isBlank(identity.subject())) {
-
-            throw new ServiceException(
-                    ErrorCode.UNAUTHENTICATED,
-                    "Identidad inválida");
+        public UserProvisioningService(
+                        UserRepository repository) {
+                this.repository = repository;
         }
 
-        if (!identity.emailVerified()) {
-            throw new ServiceException(
-                    ErrorCode.PERMISSION_DENIED,
-                    "Debe verificar su correo electrónico");
+        @Transactional
+        public User provision(
+                        AuthenticatedIdentity identity) {
+                validate(identity);
+
+                User user = repository
+                                .findByIdentityIssuerAndIdentitySubject(
+                                                identity.issuer(),
+                                                identity.subject())
+                                .orElseGet(() -> createIfAbsent(identity));
+
+                validateStatus(user);
+
+                return user;
         }
 
-        if (isBlank(identity.firstName())
-                || isBlank(identity.lastName())
-                || isBlank(identity.email())) {
+        private User createIfAbsent(
+                        AuthenticatedIdentity identity) {
+                int insertedRows = repository.insertIfAbsent(
+                                UUID.randomUUID(),
+                                identity.issuer(),
+                                identity.subject(),
+                                identity.firstName(),
+                                identity.lastName(),
+                                identity.email());
 
-            throw new ServiceException(
-                    ErrorCode.INVALID_ARGUMENT,
-                    "El perfil de identidad está incompleto");
+                return repository
+                                .findByIdentityIssuerAndIdentitySubject(
+                                                identity.issuer(),
+                                                identity.subject())
+                                .orElseThrow(() -> {
+                                        if (insertedRows == 0
+                                                        && repository.existsByEmail(identity.email())) {
+
+                                                return new ServiceException(
+                                                                ErrorCode.ALREADY_EXISTS,
+                                                                "No se pudo aprovisionar la identidad");
+                                        }
+
+                                        return new ServiceException(
+                                                        ErrorCode.INTERNAL,
+                                                        "No se pudo aprovisionar el usuario");
+                                });
         }
-    }
 
-    private void validateStatus(User user) {
-        if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new ServiceException(
-                    ErrorCode.PERMISSION_DENIED,
-                    "La cuenta no se encuentra activa");
+        private void validate(
+                        AuthenticatedIdentity identity) {
+                if (identity == null
+                                || isBlank(identity.issuer())
+                                || isBlank(identity.subject())) {
+
+                        throw new ServiceException(
+                                        ErrorCode.UNAUTHENTICATED,
+                                        "Identidad inválida");
+                }
+
+                if (!identity.emailVerified()) {
+                        throw new ServiceException(
+                                        ErrorCode.PERMISSION_DENIED,
+                                        "Debe verificar su correo electrónico");
+                }
+
+                if (isBlank(identity.firstName())
+                                || isBlank(identity.lastName())
+                                || isBlank(identity.email())) {
+
+                        throw new ServiceException(
+                                        ErrorCode.INVALID_ARGUMENT,
+                                        "El perfil de identidad está incompleto");
+                }
         }
-    }
 
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
-    }
+        private void validateStatus(User user) {
+                if (user.getStatus() != UserStatus.ACTIVE) {
+                        throw new ServiceException(
+                                        ErrorCode.PERMISSION_DENIED,
+                                        "La cuenta no se encuentra activa");
+                }
+        }
+
+        private boolean isBlank(String value) {
+                return value == null || value.isBlank();
+        }
 }

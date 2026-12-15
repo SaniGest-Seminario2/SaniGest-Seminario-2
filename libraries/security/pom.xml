@@ -12,5 +12,8 @@
             <artifactId>grpc-api</artifactId>
             <version>${grpc.version}</version>
         </dependency>
+        <!-- Solo pruebas: verifican la política HTTP efectiva sobre endpoints Actuator reales y JWT firmados. -->
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
     </dependencies>
 </project>

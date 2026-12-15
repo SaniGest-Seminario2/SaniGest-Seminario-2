@@ -24,11 +24,23 @@ eureka:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 
+# Sin JWT solo GET /actuator/health, /health/liveness y /health/readiness (libraries/security); info exige JWT.
+# Liveness: solo el estado interno (una caida de PostgreSQL no provoca reinicios). Readiness: PostgreSQL.
+# Keycloak, Eureka y Config Server quedan fuera: el JWKS se descarga bajo demanda y su caida no impide operar.
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+      show-details: never
+      show-components: never
 
 user:
   grpc:
