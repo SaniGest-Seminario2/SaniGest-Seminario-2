@@ -1,0 +1,35 @@
+# Documentación del backend
+
+Leer el documento del área antes de modificarla.
+
+## Arquitectura y seguridad
+- [auth-architecture.md](auth-architecture.md) — Keycloak, JWT e identidad interna.
+- [auth-workflows-status.md](auth-workflows-status.md) — Estado de los flujos de autenticación.
+- [service-to-service-auth.md](service-to-service-auth.md) — Autenticación entre servicios.
+- [grpc-tls.md](grpc-tls.md) — TLS en los canales gRPC.
+- [company-rbac.md](company-rbac.md) — Roles y permisos por empresa.
+- [adr/](adr/) — Decisiones de arquitectura ([0001: descubrimiento gRPC por DNS](adr/0001-grpc-service-discovery-dns.md)).
+
+## Empresas e invitaciones
+- [company-invitations.md](company-invitations.md) — Diseño de invitaciones.
+- [company-invitation-api.md](company-invitation-api.md) — API para crear invitaciones.
+- [company-invitation-accept-api.md](company-invitation-accept-api.md) — API para aceptarlas.
+- [company-membership-management.md](company-membership-management.md) — Gestión de membresías.
+
+## Eventos (Kafka)
+- [company-outbox.md](company-outbox.md) — Outbox transaccional.
+- [company-outbox-publisher.md](company-outbox-publisher.md) — Publicador del outbox.
+- [notification-inbox.md](notification-inbox.md) — Inbox idempotente.
+
+## Notificaciones
+- [notification-service.md](notification-service.md) — Visión general.
+- [notification-delivery-worker.md](notification-delivery-worker.md) — Worker de entrega.
+- [notification-email-delivery.md](notification-email-delivery.md) — Envío SMTP.
+- [notification-email-rendering.md](notification-email-rendering.md) — Plantillas de correo ([previews/](previews/)).
+- [notification-invitation-decryption.md](notification-invitation-decryption.md) — Descifrado del token de invitación.
+
+## Clientes
+- [customer-api.md](customer-api.md) — API de clientes.
+
+## Pruebas manuales
+- [postman.md](postman.md) y [SaniGest.postman_collection.json](SaniGest.postman_collection.json).
