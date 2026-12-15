@@ -1,0 +1,242 @@
+.app {
+  min-height: 100vh;
+  display: flex;
+}
+
+/* === Menú lateral === */
+.sidebar {
+  background: var(--color-sidebar);
+  color: #c9d7e4;
+  width: 244px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 13px 14px;
+  flex-shrink: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 10px 25px;
+  border-bottom: 1px solid #274159;
+  color: var(--color-white);
+  text-decoration: none;
+}
+.brandIcon {
+  background: var(--color-white);
+  color: var(--color-sidebar);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  font-weight: 800;
+}
+.brand strong {
+  display: block;
+  font-size: 20px;
+}
+.brand small {
+  display: block;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.5px;
+  color: #94aabd;
+  margin-top: 3px;
+}
+.nav {
+  display: grid;
+  gap: 4px;
+  margin-top: 23px;
+}
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 5px;
+  font-size: var(--font-size-sm);
+  color: inherit;
+  text-decoration: none;
+}
+.navLink:hover,
+.navLink[aria-current='page'],
+.active {
+  background: #2b4762;
+  color: var(--color-white);
+}
+.navIcon {
+  width: 20px;
+  text-align: center;
+}
+.navLink:focus-visible {
+  outline: 2px solid #a8cde5;
+}
+
+/* === Área principal === */
+.workspace {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  min-height: 73px;
+  background: var(--color-white);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 30px;
+  gap: var(--space-4);
+}
+.current small,
+.company small,
+.user small {
+  display: block;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-xs);
+}
+.current strong,
+.user strong {
+  display: block;
+  font-size: var(--font-size-sm);
+  margin-top: 4px;
+}
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.company {
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  padding: 7px 10px;
+}
+.company select {
+  border: 0;
+  background: var(--color-white);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  max-width: 220px;
+}
+.userMenu {
+  position: relative;
+}
+.user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  padding: 4px;
+  cursor: pointer;
+  text-align: left;
+  border-radius: var(--radius);
+}
+.avatar {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: #dcecf8;
+  color: #244968;
+  border-radius: 50%;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 240px;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-dialog);
+  padding: var(--space-2);
+  z-index: 20;
+}
+.menuInfo {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-bottom: 1px solid var(--color-border-soft);
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.menuInfo small {
+  color: var(--color-text-muted);
+}
+.menuItem {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  border-radius: 5px;
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+.menuItem:hover {
+  background: var(--color-bg);
+}
+.menuButton {
+  display: none;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.main {
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 31px 30px;
+}
+.scrim {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    z-index: 30;
+    transform: translateX(-100%);
+    transition: transform 0.2s;
+  }
+  .sidebarOpen {
+    transform: none;
+  }
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: #112b4470;
+    z-index: 25;
+    border: 0;
+  }
+  .menuButton {
+    display: inline-block;
+  }
+  .topbar {
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+  .current {
+    display: none;
+  }
+  .main {
+    padding: 24px 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}

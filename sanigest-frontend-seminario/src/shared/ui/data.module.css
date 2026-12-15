@@ -1,0 +1,100 @@
+.pageHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: 26px;
+  flex-wrap: wrap;
+}
+.pageHeading h1 {
+  font-size: var(--font-size-title);
+  margin: 0 0 7px;
+  font-weight: 750;
+}
+.pageHeading p {
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+.headingActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* === Tabla === */
+.wrapper {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+.scroll {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+}
+.table th {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-align: left;
+  padding: 15px 16px;
+}
+.table td {
+  border-top: 1px solid var(--color-border-soft);
+  padding: 16px;
+  font-size: var(--font-size-sm);
+  vertical-align: middle;
+}
+.table tbody tr:hover {
+  background: #fafcff;
+}
+.actionsCell {
+  text-align: right;
+  white-space: nowrap;
+}
+.skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--color-border-soft), var(--color-border), var(--color-border-soft));
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+.state {
+  padding: var(--space-4);
+}
+
+/* === Paginación === */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  padding: 13px 16px;
+  font-size: var(--font-size-sm);
+  flex-wrap: wrap;
+}
+.pageButtons {
+  display: flex;
+  gap: var(--space-2);
+}

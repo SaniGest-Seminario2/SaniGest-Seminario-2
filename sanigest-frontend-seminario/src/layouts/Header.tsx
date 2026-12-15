@@ -1,0 +1,123 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { logout } from '@/features/auth/keycloak'
+import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { selectCompany } from '@/features/company/lastCompany'
+import { useRole } from '@/features/company/usePermission'
+import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessionApi'
+import { ROLE_LABELS } from '@/shared/types/session'
+import type { AppModule } from './modules'
+import styles from './AppLayout.module.css'
+
+type HeaderProps = {
+  modules: readonly AppModule[]
+  sidebarId: string
+  menuOpen: boolean
+  onToggleMenu: () => void
+}
+
+export function Header({ modules, sidebarId, menuOpen, onToggleMenu }: HeaderProps) {
+  const { pathname } = useLocation()
+  const current = modules.find((m) => pathname === m.to || pathname.startsWith(`${m.to}/`))
+  return (
+    <header className={styles.topbar}>
+      <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls={sidebarId}
+        onClick={onToggleMenu}>
+        Menú
+      </button>
+      <div className={styles.current}>
+        <small>MÓDULO ACTUAL</small>
+        <strong>{current?.label ?? 'SaniGest'}</strong>
+      </div>
+      <div className={styles.topActions}>
+        <CompanySelector />
+        <UserMenu />
+      </div>
+    </header>
+  )
+}
+
+function CompanySelector() {
+  const { data } = useGetMyCompaniesQuery()
+  const companyId = useAppSelector(selectActiveCompanyId)
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const id = useId()
+  const companies = (data ?? []).filter((c) => c.membershipStatus === 'ACTIVE')
+  if (companies.length === 0) return null
+  return (
+    <div className={styles.company}>
+      <label htmlFor={id}><small>EMPRESA</small></label>
+      <select id={id} value={companyId ?? ''} onChange={(event) => {
+        const next = Number(event.target.value)
+        if (Number.isInteger(next) && next > 0 && next !== companyId) {
+          // Cambiar de empresa vacía la caché (resetApiState): se vuelve al inicio para no quedar en una pantalla
+          // de la empresa anterior.
+          selectCompany(dispatch, next)
+          navigate('/')
+        }
+      }}>
+        {companyId === null && <option value="" disabled>Elige una empresa</option>}
+        {companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.companyName}</option>)}
+      </select>
+    </div>
+  )
+}
+
+function initials(first: string | undefined, last: string | undefined): string {
+  const value = `${first?.trim()[0] ?? ''}${last?.trim()[0] ?? ''}`.toUpperCase()
+  return value || '?'
+}
+
+function UserMenu() {
+  const { data: me } = useGetMeQuery()
+  const role = useRole()
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const menuId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    function onPointerDown(event: PointerEvent) {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  const fullName = me ? `${me.firstName} ${me.lastName}`.trim() : ''
+  return (
+    <div className={styles.userMenu} ref={containerRef}>
+      <button ref={buttonRef} type="button" className={styles.user} aria-expanded={open} aria-controls={menuId}
+        aria-label={`Menú de usuario${fullName ? `: ${fullName}` : ''}`} onClick={() => setOpen((v) => !v)}>
+        <span className={styles.avatar} aria-hidden="true">{initials(me?.firstName, me?.lastName)}</span>
+        <span>
+          <strong>{fullName || 'Mi cuenta'}</strong>
+          {role && <small>{ROLE_LABELS[role]}</small>}
+        </span>
+      </button>
+      {open && (
+        <div id={menuId} className={styles.menu}>
+          <div className={styles.menuInfo}>
+            <strong>{fullName || 'Mi cuenta'}</strong>
+            {me?.email && <><br /><small>{me.email}</small></>}
+          </div>
+          <Link className={styles.menuItem} to="/profile" onClick={() => setOpen(false)}>Mi perfil</Link>
+          <button type="button" className={styles.menuItem} onClick={() => void logout()}>Cerrar sesión</button>
+        </div>
+      )}
+    </div>
+  )
+}

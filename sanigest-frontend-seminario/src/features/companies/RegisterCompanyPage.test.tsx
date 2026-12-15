@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { delay, http, HttpResponse } from 'msw'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { apiUrl, fail, ok, server } from '@/test/server'
+import { renderPage } from '@/test/renderPage'
+import { RegisterCompanyPage } from './RegisterCompanyPage'
+
+vi.mock('@/features/auth/keycloak', () => ({ initAuth: vi.fn(), login: vi.fn(), logout: vi.fn() }))
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => localStorage.clear())
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
+
+async function fillValid(taxId = '1-31-23456-7') {
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText(/Nombre comercial/), 'Ferretería Ejemplo')
+  await user.type(screen.getByLabelText(/RNC o cédula/), taxId)
+  await user.type(screen.getByLabelText(/Correo de empresa/), 'info@ejemplo.do')
+  await user.type(screen.getByLabelText(/Provincia/), 'Santo Domingo')
+  await user.type(screen.getByLabelText(/Municipio/), 'Santo Domingo Este')
+  return user
+}
+
+const submit = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Registrar empresa' }))
+
+describe('RegisterCompanyPage', () => {
+  it('valida en el cliente: taxId con dígitos de más', async () => {
+    let called = false
+    server.use(http.post(apiUrl('/companies'), () => { called = true; return ok({}) }))
+    renderPage('/companies/new', <RegisterCompanyPage />)
+    const user = await fillValid('1234-5678')
+    await submit(user)
+    const taxId = screen.getByLabelText(/RNC o cédula/)
+    expect(await screen.findByText('Debe contener 9 o 11 dígitos, sin guiones')).toBeTruthy()
+    expect(taxId.getAttribute('aria-invalid')).toBe('true')
+    expect(taxId.getAttribute('aria-describedby')).toContain('error')
+    expect(called).toBe(false)
+  })
+
+  it('envía el taxId sin guiones, activa la empresa y navega a /', async () => {
+    let body: Record<string, unknown> = {}
+    server.use(http.post(apiUrl('/companies'), async ({ request }) => {
+      body = (await request.json()) as Record<string, unknown>
+      return ok({ ...body, id: 42, ownerId: 'u1' }, 201)
+    }))
+    const { router, store } = renderPage('/companies/new', <RegisterCompanyPage />)
+    const user = await fillValid('1-31-23456-7')
+    await submit(user)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(body).toMatchObject({ taxId: '131234567', currency: 'DOP', companyType: 'PERSONA_JURIDICA', legalName: '' })
+    expect(store.getState().activeCompany.companyId).toBe(42)
+    expect(localStorage.getItem('sanigest.lastCompanyId')).toBe('42')
+  })
+
+  it('muestra los errores 400 del servidor en cada campo', async () => {
+    server.use(http.post(apiUrl('/companies'), () =>
+      fail(400, 'Error de validación', 'email: Debe ser un correo electrónico válido; body: Algo general')))
+    renderPage('/companies/new', <RegisterCompanyPage />)
+    const user = await fillValid()
+    await submit(user)
+    expect(await screen.findByText('Debe ser un correo electrónico válido')).toBeTruthy()
+    expect(screen.getByLabelText(/Correo de empresa/).getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByRole('alert').textContent).toContain('body: Algo general')
+  })
+
+  it('un 400 de Spring muestra el mensaje general sin romper', async () => {
+    server.use(http.post(apiUrl('/companies'), () =>
+      HttpResponse.json({ timestamp: 'x', status: 400, error: 'Bad Request', path: '/companies' }, { status: 400 })))
+    renderPage('/companies/new', <RegisterCompanyPage />)
+    await submit(await fillValid())
+    expect((await screen.findByRole('alert')).textContent).toBe('Los datos enviados no son válidos.')
+  })
+
+  it('403 muestra su mensaje', async () => {
+    server.use(http.post(apiUrl('/companies'), () => fail(403)))
+    renderPage('/companies/new', <RegisterCompanyPage />)
+    await submit(await fillValid())
+    expect((await screen.findByRole('alert')).textContent)
+      .toBe('Tu correo debe estar verificado y tu cuenta activa para crear una empresa.')
+  })
+
+  it('504 avisa que no se pudo confirmar y vuelve a pedir las empresas', async () => {
+    let posts = 0
+    server.use(http.post(apiUrl('/companies'), () => { posts++; return new HttpResponse(null, { status: 504 }) }))
+    renderPage('/companies/new', <RegisterCompanyPage />)
+    await submit(await fillValid())
+    expect((await screen.findByRole('alert')).textContent).toContain('No pudimos confirmar si la empresa se creó')
+    expect(posts).toBe(1)
+  })
+
+  it('dos envíos seguidos (doble clic, Enter repetido) hacen una sola petición', async () => {
+    let posts = 0
+    server.use(http.post(apiUrl('/companies'), async ({ request }) => {
+      posts++
+      const body = (await request.json()) as Record<string, unknown>
+      await delay(50)
+      return ok({ ...body, id: 7, ownerId: 'u1' }, 201)
+    }))
+    const { router } = renderPage('/companies/new', <RegisterCompanyPage />)
+    await fillValid()
+    const form = screen.getByRole('button', { name: 'Registrar empresa' }).closest('form') as HTMLFormElement
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(posts).toBe(1)
+  })
+})

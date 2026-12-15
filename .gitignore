@@ -1,6 +1,14 @@
+# Secretos y entornos locales (backend y frontend)
 .env
 .env.*
 !.env.example
-.mvn-cache/
-.maven-cache/
+
+# Artefactos de build
 target/
+.maven-cache/
+.mvn-cache/
+node_modules/
+dist/
+
+.idea/
+.DS_Store

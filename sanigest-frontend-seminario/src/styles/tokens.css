@@ -1,0 +1,62 @@
+/* Variables de diseño extraídas de la maqueta (sanigest-frontend: styles/main.css y styles/auth.css). */
+:root {
+  /* Marca */
+  --color-primary: #153c5d;
+  --color-primary-hover: #245a80;
+  --color-sidebar: #112b44;
+  --color-white: #ffffff;
+  --color-bg: #f3f6fa;
+  --color-bg-subtle: #f7f9fb;
+
+  /* Texto */
+  --color-text: #17324b;
+  --color-text-muted: #7b8998;
+  --color-text-soft: #8795a3;
+  --color-link: #2679b6;
+  --color-hero-text: #dce8f2;
+  --color-hero-muted: #c9d7e4;
+
+  /* Bordes */
+  --color-border: #e2eaf0;
+  --color-border-soft: #edf1f5;
+
+  /* Estados */
+  --color-success: #209968;
+  --color-success-text: #176743;
+  --color-success-bg: #e1f5ed;
+  --color-error: #d55b52;
+  --color-error-text: #a8372f;
+  --color-error-bg: #fdecea;
+  --color-warning: #ef965f;
+  --color-warning-text: #875319;
+  --color-warning-bg: #fff0db;
+  --color-info-text: #1f5f8f;
+  --color-info-bg: #e6f3ff;
+  --color-focus: #3e8ec6;
+
+  /* Tipografía */
+  --font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-size-base: 16px;
+  --font-size-sm: 14px;
+  --font-size-xs: 12px;
+  --font-size-title: 26px;
+  --font-size-subtitle: 18px;
+
+  /* Radios */
+  --radius-sm: 5px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 20px;
+
+  /* Espacios */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Sombras */
+  --shadow-card: 0 2px 5px #18314908;
+  --shadow-dialog: 0 18px 50px #112b4433;
+}
