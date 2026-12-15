@@ -1,0 +1,90 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { useNavigate } from 'react-router'
+import { useAppDispatch } from '@/app/hooks'
+import { selectCompany } from '@/features/company/lastCompany'
+import { sessionApi } from '@/features/session/sessionApi'
+import { isApiError, isUncertainWrite } from '@/shared/api'
+import { applyServerErrors } from '@/shared/forms/applyServerErrors'
+import { COMPANY_TYPE_LABELS, ECONOMIC_ACTIVITY_LABELS } from '@/shared/types/company'
+import {
+  Actions, Alert, Button, LinkButton, OnboardingLayout, onboardingStyles as s, Panel, SelectField, TextField,
+} from '@/shared/ui'
+import formStyles from './RegisterCompanyPage.module.css'
+import { useCreateCompanyMutation } from './companiesApi'
+import {
+  COMPANY_FORM_FIELDS, COMPANY_TYPES, companySchema, ECONOMIC_ACTIVITIES, type CompanyFormInput, type CompanyFormOutput,
+} from './companySchema'
+
+const FORBIDDEN = 'Tu correo debe estar verificado y tu cuenta activa para crear una empresa.'
+const UNCERTAIN = 'No pudimos confirmar si la empresa se creó. Revisa tus empresas antes de intentarlo otra vez.'
+
+const companyTypeOptions = COMPANY_TYPES.map((value) => ({ value, label: COMPANY_TYPE_LABELS[value] }))
+const activityOptions = ECONOMIC_ACTIVITIES.map((value) => ({ value, label: ECONOMIC_ACTIVITY_LABELS[value] }))
+
+export function RegisterCompanyPage() {
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const [createCompany, { isLoading }] = useCreateCompanyMutation()
+  const [formError, setFormError] = useState<string | null>(null)
+  // Candado síncrono contra el doble envío: `isLoading` solo cambia en el siguiente render, así que dos submits seguidos
+  // (doble clic, Enter repetido) pasarían ambos. POST /companies no es idempotente: crearía dos empresas.
+  const submitting = useRef(false)
+  const { register, handleSubmit, setError, formState: { errors } } = useForm<CompanyFormInput, unknown, CompanyFormOutput>({
+    resolver: zodResolver(companySchema),
+    defaultValues: {
+      name: '', legalName: '', taxId: '', companyType: 'PERSONA_JURIDICA', economicActivity: 'COMERCIO',
+      email: '', province: '', municipality: '', address: '',
+    },
+  })
+
+  async function submit(values: CompanyFormOutput) {
+    if (submitting.current) return
+    submitting.current = true
+    setFormError(null)
+    try {
+      // La moneda es fija por ahora (DOP); el backend la valida como código ISO.
+      const company = await createCompany({ ...values, currency: 'DOP' }).unwrap()
+      selectCompany(dispatch, company.id)
+      navigate('/', { replace: true })
+    } catch (error) {
+      if (isUncertainWrite(error)) {
+        setFormError(UNCERTAIN)
+        dispatch(sessionApi.util.invalidateTags(['MyCompanies']))
+      } else if (isApiError(error) && error.status === 403) {
+        setFormError(FORBIDDEN)
+      } else {
+        setFormError(applyServerErrors(error, setError, COMPANY_FORM_FIELDS))
+      }
+    } finally {
+      submitting.current = false
+    }
+  }
+
+  return (
+    <OnboardingLayout title="Registra tu empresa" subtitle="Completa los datos básicos de tu negocio.">
+      <Panel as="article">
+        {formError && <Alert variant="error">{formError}</Alert>}
+        <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate className={s.form}>
+          <div className={s.formGrid}>
+            <TextField label="Nombre comercial" required autoComplete="organization" {...register('name')} error={errors.name?.message} />
+            <TextField label="Razón social" hint="Si la dejas vacía se usa el nombre comercial." {...register('legalName')} error={errors.legalName?.message} />
+            <TextField label="RNC o cédula" required inputMode="numeric" hint="RNC de 9 dígitos o cédula de 11. Puedes escribir guiones." {...register('taxId')} error={errors.taxId?.message} />
+            <SelectField label="Tipo de empresa" required options={companyTypeOptions} {...register('companyType')} error={errors.companyType?.message} />
+            <SelectField label="Actividad económica" required options={activityOptions} {...register('economicActivity')} error={errors.economicActivity?.message} />
+            <TextField label="Correo de empresa" required type="email" autoComplete="email" {...register('email')} error={errors.email?.message} />
+            <TextField label="Provincia" required {...register('province')} error={errors.province?.message} />
+            <TextField label="Municipio" required {...register('municipality')} error={errors.municipality?.message} />
+          </div>
+          <TextField label="Dirección" autoComplete="street-address" {...register('address')} error={errors.address?.message} />
+          <p className={formStyles.note}>Moneda: DOP — Peso dominicano.</p>
+          <Actions>
+            <LinkButton to="/" className={s.link}>Cancelar</LinkButton>
+            <Button type="submit" loading={isLoading} loadingText="Registrando…">Registrar empresa</Button>
+          </Actions>
+        </form>
+      </Panel>
+    </OnboardingLayout>
+  )
+}

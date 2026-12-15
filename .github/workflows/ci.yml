@@ -14,6 +14,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Monorepo: el backend vive en SaniGest-Seminario-2/ y el frontend en sanigest-frontend-seminario/.
+defaults:
+  run:
+    working-directory: SaniGest-Seminario-2
+
 jobs:
   # La protección de la rama main exige estos nombres exactos de job: no renombrarlos.
   syntax:
@@ -59,3 +64,35 @@ jobs:
           name: test-reports-${{ github.run_id }}-${{ github.run_attempt }}
           path: "**/target/surefire-reports/"
           if-no-files-found: ignore
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sanigest-frontend-seminario
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sanigest-frontend-seminario/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Compilar
+        run: npm run build
+
+      - name: Pruebas
+        run: npx vitest run --passWithNoTests
