@@ -49,6 +49,8 @@ mvn -pl services/company-service -am test      # tests de un servicio (requiere 
 mvn -pl services/company-service test -Dtest=CompanyServiceTest
 ```
 
+Guía completa del entorno con Docker: [docs/docker.md](docs/docker.md).
+
 ## Documentación
 
 Ver el [índice de docs/](docs/README.md).

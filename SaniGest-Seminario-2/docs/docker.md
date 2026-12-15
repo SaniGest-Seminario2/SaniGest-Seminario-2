@@ -1,0 +1,91 @@
+# Entorno local con Docker
+
+Todo el backend y su infraestructura se levantan con Docker Compose desde [compose.yml](../compose.yml). El frontend se ejecuta aparte con `npm run dev`.
+
+## Requisitos
+
+- Docker Desktop (o Docker Engine) con Docker Compose v2.
+- Unos 8 GB de RAM libres para Docker: son 7 servicios Java, 5 PostgreSQL, Kafka y Keycloak.
+
+## Primer arranque
+
+```bash
+cd SaniGest-Seminario-2
+cp .env.example .env
+```
+
+Rellena en `.env` los valores obligatorios (no tienen default; Compose se niega a arrancar si faltan):
+
+| Variable | Cómo generarla |
+|---|---|
+| `KEYCLOAK_DB_PASSWORD`, `COMPANY_DB_PASSWORD`, `USER_DB_PASSWORD`, `CUSTOMER_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD` | Cualquier contraseña local |
+| `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD` | Credenciales de la consola de Keycloak |
+| `INVITATION_ENCRYPTION_KEY` | `openssl rand -base64 32` (no regenerarla si hay invitaciones pendientes) |
+| `GATEWAY_SERVICE_CLIENT_SECRET`, `COMPANY_SERVICE_CLIENT_SECRET`, `CUSTOMER_SERVICE_CLIENT_SECRET` | `openssl rand -hex 32` (mínimo 32 caracteres) |
+
+Después:
+
+```bash
+docker compose up -d --build
+docker compose ps          # esperar a que los servicios estén "healthy"
+```
+
+El primer arranque tarda varios minutos: Maven compila cada servicio dentro de su imagen.
+
+## Contenedores
+
+| Contenedor | Imagen / build | Puerto en el host | Función |
+|---|---|---|---|
+| `gateway-service` | `services/gateway-service/Dockerfile` | 8082 | API REST pública |
+| `config-service` | `services/config-service` | 8081 | Configuración (monta `config-data/` en solo lectura) |
+| `eureka-service` | `services/eureka-service` | 8761 | Descubrimiento de servicios |
+| `company-service` | `services/company-service/Dockerfile` | — (interno) | Empresas, RBAC, invitaciones, outbox |
+| `user-service` | `services/user-service/Dockerfile` | — (interno) | Usuarios |
+| `customer-service` | `services/customer-service/Dockerfile` | — (interno) | Clientes |
+| `notification-service` | `services/notification-service/Dockerfile` | — (interno) | Correos (consumidor Kafka) |
+| `company-db`, `user-db`, `customer-db`, `notification-db`, `keycloak-db` | `postgres:17` | — (interno) | Una base de datos por servicio |
+| `kafka` | `apache/kafka:4.1.1` (KRaft, sin ZooKeeper) | 9092 | Broker de eventos |
+| `kafka-init` | `apache/kafka:4.1.1` | — | Crea el topic `company.invitation.delivery.v1` y termina |
+| `keycloak` | `quay.io/keycloak/keycloak:26.8.2` | 8080 | Identidad; importa `infrastructure/keycloak/realm-sanigest.json` |
+| `keycloak-provisioner` | `quay.io/keycloak/keycloak:26.8.2` | — | Migra el realm (clientes de servicio, scopes) en cada `up` y termina |
+| `mailpit` | `axllent/mailpit` | 8025 | Captura los correos (no salen a Internet) |
+
+Los puertos se publican solo en `127.0.0.1`. Los servicios de negocio no exponen puertos: se usan a través del gateway. Los puertos se pueden cambiar en `.env` (`GATEWAY_PORT`, `KEYCLOAK_PORT`, `MAILPIT_PORT`…).
+
+## Orden de arranque
+
+Compose respeta las dependencias mediante healthchecks (readiness de Actuator):
+
+1. Bases de datos, Kafka, Mailpit.
+2. `config-service` y `eureka-service` (obligatorios para los demás).
+3. `keycloak` → `keycloak-provisioner`.
+4. `user-service`, `company-service`, `customer-service`, `notification-service`.
+5. `gateway-service`.
+
+Kafka y Mailpit no bloquean el arranque de los servicios: el outbox y el worker de entrega reintentan cuando estén disponibles.
+
+## Comandos útiles
+
+```bash
+docker compose logs -f gateway-service          # ver logs de un servicio
+docker compose up -d --build company-service    # reconstruir un servicio tras cambiar código
+docker compose restart notification-service     # reiniciar un servicio
+docker compose stop                             # detener sin borrar nada
+docker compose down                             # eliminar contenedores (conserva los datos)
+docker compose down -v                          # eliminar también los volúmenes (borra las BD)
+docker compose run --rm -e DRY_RUN=true keycloak-provisioner   # ver el plan de migración del realm
+```
+
+## Datos persistentes
+
+Volúmenes con nombre: `company-db-data`, `user-db-data`, `customer-db-data`, `notification-db-data`, `keycloak-db-data`, `kafka-data`, `mailpit-data`.
+
+Las contraseñas de PostgreSQL se aplican solo al crear el volumen: si cambias una en `.env`, borra el volumen (`docker compose down -v`) o ejecuta `ALTER USER` en la base de datos.
+
+## Problemas frecuentes
+
+- **`Define X en .env`**: falta una variable obligatoria en `.env`.
+- **Un servicio queda `unhealthy`**: revisar `docker compose logs <servicio>`; normalmente `config-service` o la BD aún no estaban listas y el servicio se reinicia solo.
+- **El login devuelve error de redirect**: el frontend debe correr en `http://localhost:3000`.
+- **No llegan correos**: abrir Mailpit en http://localhost:8025 y revisar los logs de `notification-service`.
+- **Puerto ocupado**: cambiarlo en `.env` (p. ej. `KEYCLOAK_PORT=8180`) y ajustar las URLs que dependen de él (`KEYCLOAK_ISSUER_URI`, `KEYCLOAK_PUBLIC_URL`, `VITE_KEYCLOAK_URL`).
