@@ -1,0 +1,33 @@
+FROM maven:3.9.11-eclipse-temurin-21 AS build
+WORKDIR /workspace
+COPY libraries/http-response ./libraries/http-response
+RUN mvn -B -ntp -f libraries/http-response/pom.xml install -DskipTests
+COPY libraries/security ./libraries/security
+RUN mvn -B -ntp -f libraries/security/pom.xml install -DskipTests
+COPY libraries/company-contract ./libraries/company-contract
+RUN mvn -B -ntp -f libraries/company-contract/pom.xml install -DskipTests
+COPY libraries/validation ./libraries/validation
+RUN mvn -B -ntp -f libraries/validation/pom.xml install -DskipTests
+COPY libraries/errors ./libraries/errors
+RUN mvn -B -ntp -f libraries/errors/pom.xml install -DskipTests
+COPY libraries/user-contract ./libraries/user-contract
+RUN mvn -B -ntp -f libraries/user-contract/pom.xml install -DskipTests
+COPY libraries/grpc-communication ./libraries/grpc-communication
+RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
+COPY libraries/kafka-messaging ./libraries/kafka-messaging
+RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests
+COPY libraries/company-event-contract ./libraries/company-event-contract
+RUN mvn -B -ntp -f libraries/company-event-contract/pom.xml install -DskipTests
+WORKDIR /workspace/services/company-service
+COPY services/company-service/pom.xml ./
+RUN mvn -B -ntp dependency:go-offline
+COPY services/company-service/src ./src
+RUN mvn -B -ntp package -DskipTests
+
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S sanigest && adduser -S -G sanigest -u 10001 sanigest
+WORKDIR /app
+COPY --from=build --chown=sanigest:sanigest /workspace/services/company-service/target/company-service-0.1.0-SNAPSHOT.jar application.jar
+USER 10001:10001
+EXPOSE 8083
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/application.jar"]

@@ -1,7 +1,6 @@
 .env
-**/target/
-.secrets/
-
-# Eclipse workspace metadata
-.project
-.settings/
+.env.*
+!.env.example
+.mvn-cache/
+.maven-cache/
+target/

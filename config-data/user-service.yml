@@ -1,0 +1,47 @@
+server:
+  port: ${PORT:8084}
+
+spring:
+  datasource:
+    url: ${USER_DB_URL:jdbc:postgresql://localhost:5432/sanigest_user}
+    username: ${USER_DB_USERNAME:user_service}
+    password: ${USER_DB_PASSWORD}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${USER_DDL_AUTO:update}
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+# Sin JWT solo GET /actuator/health, /health/liveness y /health/readiness (libraries/security); info exige JWT.
+# Liveness: solo el estado interno (una caida de PostgreSQL no provoca reinicios). Readiness: PostgreSQL.
+# Keycloak, Eureka y Config Server quedan fuera: el JWKS se descarga bajo demanda y su caida no impide operar.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+      show-details: never
+      show-components: never
+
+user:
+  grpc:
+    port: ${USER_GRPC_PORT:50052}

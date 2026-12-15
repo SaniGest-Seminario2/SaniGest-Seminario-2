@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: user-service
+
+  cloud:
+    config:
+      enabled: false
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+
+  sql:
+    init:
+      mode: never
+
+eureka:
+  client:
+    enabled: false

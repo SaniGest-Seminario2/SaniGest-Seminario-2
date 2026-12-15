@@ -1,0 +1,1191 @@
+{
+  "info": {
+    "name": "SaniGest API",
+    "description": "Pruebas end-to-end a través del Gateway con Keycloak (Authorization Code + PKCE). Ver docs/postman.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "tokenName",
+        "value": "SaniGest Local",
+        "type": "string"
+      },
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": true,
+        "type": "boolean"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "https://oauth.pstmn.io/v1/callback",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "{{client_id}}",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid profile email",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Común a todas las peticiones: el Gateway siempre responde con ApiResponse.",
+          "pm.test('Formato ApiResponse', () => {",
+          "  const body = pm.response.json();",
+          "  pm.expect(body.success).to.eql(pm.response.code < 400);",
+          "  pm.expect(body.message).to.be.a('string').and.not.empty;",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "keycloak_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "realm",
+      "value": "sanigest"
+    },
+    {
+      "key": "client_id",
+      "value": "sanigest-postman"
+    },
+    {
+      "key": "expired_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": ""
+    },
+    {
+      "key": "company_id",
+      "value": ""
+    },
+    {
+      "key": "invited_email",
+      "value": ""
+    },
+    {
+      "key": "invitation_id",
+      "value": ""
+    },
+    {
+      "key": "recipient_email",
+      "value": "accountant@example.com"
+    },
+    {
+      "key": "invitation_token",
+      "value": ""
+    },
+    {
+      "key": "membership_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Usuarios",
+      "description": "Perfil del usuario autenticado (User Service). Ejecutar en orden.",
+      "item": [
+        {
+          "name": "Perfil sin inicializar → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "description": "TC-01. Solo aplica a un usuario recién registrado; si ya tiene perfil, el test se omite."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.test.skip('El usuario ya tiene perfil: registra uno nuevo para probar este caso', () => {});",
+                  "} else {",
+                  "  pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inicializar perfil → 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/users/me/bootstrap",
+            "description": "TC-02. Crea el perfil local a partir del JWT."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Perfil válido', () => {",
+                  "  const u = pm.response.json().data;",
+                  "  pm.expect(u.id).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.expect(u.email).to.include('@');",
+                  "  pm.expect(u.emailVerified).to.eql(true);",
+                  "  pm.expect(u.status).to.eql('ACTIVE');",
+                  "});",
+                  "pm.collectionVariables.set('user_id', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inicializar perfil otra vez → mismo UUID",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/users/me/bootstrap",
+            "description": "TC-03. El bootstrap es idempotente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve el mismo UUID', () => pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('user_id')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener perfil → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "description": "TC-04."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Perfil válido', () => {",
+                  "  const u = pm.response.json().data;",
+                  "  pm.expect(u.id).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.expect(u.email).to.include('@');",
+                  "  pm.expect(u.emailVerified).to.eql(true);",
+                  "  pm.expect(u.status).to.eql('ACTIVE');",
+                  "});",
+                  "pm.test('Mismo UUID que el bootstrap', () => pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('user_id')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "TC-05."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token manipulado → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "TC-06."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// JWT con estructura válida pero firma falsa.",
+                  "const b64 = o => btoa(JSON.stringify(o)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "const now = Math.floor(Date.now() / 1000);",
+                  "const token = [",
+                  "  b64({ alg: 'RS256', typ: 'JWT' }),",
+                  "  b64({ iss: pm.variables.replaceIn('{{keycloak_url}}/realms/{{realm}}'), sub: pm.variables.replaceIn('{{$guid}}'), iat: now, exp: now + 300 }),",
+                  "  'firma-invalida'",
+                  "].join('.');",
+                  "pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Empresas",
+      "description": "Registro de empresas (Company Service).",
+      "item": [
+        {
+          "name": "Crear empresa → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mi empresa\",\n  \"legalName\": \"Mi empresa SRL\",\n  \"taxId\": \"{{tax_id}}\",\n  \"companyType\": \"PERSONA_JURIDICA\",\n  \"economicActivity\": \"SERVICIOS\",\n  \"email\": \"contacto@ejemplo.com\",\n  \"province\": \"Santo Domingo\",\n  \"municipality\": \"Santo Domingo Este\",\n  \"currency\": \"DOP\",\n  \"address\": \"Calle principal 1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Usa un RNC aleatorio de 9 dígitos en cada ejecución."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('tax_id', String(Math.floor(1e8 + Math.random() * 9e8)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Empresa con id y propietario', () => {",
+                  "  const c = pm.response.json().data;",
+                  "  pm.expect(c.id).to.exist;",
+                  "  pm.expect(c.ownerId).to.be.a('string').and.not.empty;",
+                  "  pm.collectionVariables.set('company_id', c.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Datos inválidos → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Detalla el campo name', () => pm.expect(pm.response.json().data).to.have.property('name'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Invitaciones",
+      "description": "Creación de invitaciones (POST /companies/{companyId}/invitations). Requiere haber ejecutado *Crear empresa → 201* (guarda company_id) con el mismo usuario, que queda como OWNER. 201 significa que la invitación quedó registrada; el correo se entrega después, de forma asíncrona, y se revisa en Mailpit (http://localhost:8025). Use solo direcciones ficticias (@example.com).",
+      "item": [
+        {
+          "name": "Crear invitación → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{invited_email}}\",\n  \"role\": \"ACCOUNTANT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Genera un destinatario ficticio nuevo (accountant+<marca>@example.com) en cada ejecución y lo guarda en invited_email."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('invited_email', 'accountant+' + Date.now() + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Invitación PENDING con los datos enviados', () => {",
+                  "  const i = pm.response.json().data;",
+                  "  pm.expect(i.id).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.expect(String(i.companyId)).to.eql(String(pm.collectionVariables.get('company_id')));",
+                  "  pm.expect(i.email).to.eql(pm.collectionVariables.get('invited_email'));",
+                  "  pm.expect(i.role).to.eql('ACCOUNTANT');",
+                  "  pm.expect(i.status).to.eql('PENDING');",
+                  "  pm.expect(i.invitedBy).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.expect(new Date(i.expiresAt) > new Date(i.createdAt)).to.be.true;",
+                  "  pm.collectionVariables.set('invitation_id', i.id);",
+                  "});",
+                  "pm.test('Sin secretos en la respuesta', () => {",
+                  "  const text = pm.response.text().toLowerCase();",
+                  "  ['token', 'hash', 'cipher', 'nonce', 'http'].forEach(f => pm.expect(text).to.not.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invitación pendiente duplicada → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{invited_email}}\",\n  \"role\": \"ACCOUNTANT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Repite el mismo destinatario: el índice único parcial de PostgreSQL impide una segunda invitación PENDING."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rol OWNER → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"owner2@example.com\",\n  \"role\": \"OWNER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rol desconocido → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"x@example.com\",\n  \"role\": \"SUPERADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Detalla el campo role', () => pm.expect(pm.response.json().data).to.include('role:'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Campos no permitidos → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"x@example.com\",\n  \"role\": \"VIEWER\",\n  \"invitedBy\": \"00000000-0000-0000-0000-000000000000\",\n  \"status\": \"ACCEPTED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Rechaza invitedBy y status', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d).to.include('invitedBy: campo no permitido');",
+                  "  pm.expect(d).to.include('status: campo no permitido');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{invited_email}}\",\n  \"role\": \"ACCOUNTANT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Aceptación · propietario",
+      "description": "POST /invitations/{invitationId}/accept — parte del PROPIETARIO (token de la colección). Crea la invitación para recipient_email y comprueba que el propietario no puede aceptarla con el token correcto. Ver docs/company-invitation-accept-api.md.",
+      "item": [
+        {
+          "name": "Crear invitación para el destinatario → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/invitations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{recipient_email}}\",\n  \"role\": \"ACCOUNTANT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Con el token del PROPIETARIO (autorización de la colección). Requiere *Crear empresa → 201*. Si ya existe una invitación pendiente para recipient_email responde 409: use otra dirección ficticia. Después, abra Mailpit, localice el correo y copie el token del enlace (fragmento #invitationId=…&token=…) al VALOR ACTUAL de invitation_token."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Invitación PENDING para el destinatario', () => {",
+                  "  const i = pm.response.json().data;",
+                  "  pm.expect(i.email).to.eql(pm.collectionVariables.get('recipient_email').toLowerCase());",
+                  "  pm.expect(i.role).to.eql('ACCOUNTANT');",
+                  "  pm.expect(i.status).to.eql('PENDING');",
+                  "  pm.collectionVariables.set('invitation_id', i.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aceptar con la cuenta del propietario → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/invitations/{{invitation_id}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invitation_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Token correcto, identidad incorrecta (el propietario). Debe rechazarse sin crear membresía ni revelar el destinatario, la empresa o el rol. Ejecútela ANTES de aceptar con el destinatario."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El token se toma del valor ACTUAL de invitation_token; nunca se imprime ni se guarda en el archivo.",
+                  "if (!pm.collectionVariables.get('invitation_token') || !pm.collectionVariables.get('invitation_id')) {",
+                  "  throw new Error('Defina invitation_id e invitation_token (valor actual) a partir del correo en Mailpit. Ver docs/postman.md');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403: el token no sustituye la identidad del destinatario', () => pm.response.to.have.status(403));",
+                  "pm.test('No revela datos de la invitación', () => {",
+                  "  const text = pm.response.text().toLowerCase();",
+                  "  pm.expect(text).to.not.include(pm.collectionVariables.get('recipient_email').toLowerCase());",
+                  "  pm.expect(text).to.not.include('accountant');",
+                  "});",
+                  "pm.test('Sin secretos en la respuesta', () => {",
+                  "  const text = pm.response.text();",
+                  "  pm.expect(text).to.not.include(pm.collectionVariables.get('invitation_token'));",
+                  "  ['token', 'hash', 'cipher', 'nonce', 'http'].forEach(f => pm.expect(text.toLowerCase()).to.not.include(f));",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Aceptación · destinatario",
+      "description": "Parte del DESTINATARIO. Esta carpeta tiene su propio token OAuth2 (*SaniGest Destinatario*, con prompt=login): en Authorization de la carpeta pulse Get New Access Token e inicie sesión con recipient_email. Nunca use aquí el token del propietario.",
+      "auth": {
+        "type": "oauth2",
+        "oauth2": [
+          {
+            "key": "tokenName",
+            "value": "SaniGest Destinatario",
+            "type": "string"
+          },
+          {
+            "key": "grant_type",
+            "value": "authorization_code_with_pkce",
+            "type": "string"
+          },
+          {
+            "key": "challengeAlgorithm",
+            "value": "S256",
+            "type": "string"
+          },
+          {
+            "key": "useBrowser",
+            "value": true,
+            "type": "boolean"
+          },
+          {
+            "key": "redirect_uri",
+            "value": "https://oauth.pstmn.io/v1/callback",
+            "type": "string"
+          },
+          {
+            "key": "authUrl",
+            "value": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/auth",
+            "type": "string"
+          },
+          {
+            "key": "accessTokenUrl",
+            "value": "{{keycloak_url}}/realms/{{realm}}/protocol/openid-connect/token",
+            "type": "string"
+          },
+          {
+            "key": "clientId",
+            "value": "{{client_id}}",
+            "type": "string"
+          },
+          {
+            "key": "scope",
+            "value": "openid profile email",
+            "type": "string"
+          },
+          {
+            "key": "client_authentication",
+            "value": "body",
+            "type": "string"
+          },
+          {
+            "key": "addTokenTo",
+            "value": "header",
+            "type": "string"
+          },
+          {
+            "key": "authRequestParams",
+            "value": [
+              {
+                "key": "prompt",
+                "value": "login",
+                "enabled": true,
+                "send_as": "request_url"
+              }
+            ],
+            "type": "any"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Inicializar perfil del destinatario → 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/users/me/bootstrap",
+            "description": "Con el token del DESTINATARIO (autorización de esta carpeta). Idempotente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Perfil del destinatario', () => pm.expect(pm.response.json().data.email).to.eql(pm.collectionVariables.get('recipient_email').toLowerCase()));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aceptar invitación → 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/invitations/{{invitation_id}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invitation_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Con el token del DESTINATARIO. invitationId va en la ruta y el token SOLO en el cuerpo."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El token se toma del valor ACTUAL de invitation_token; nunca se imprime ni se guarda en el archivo.",
+                  "if (!pm.collectionVariables.get('invitation_token') || !pm.collectionVariables.get('invitation_id')) {",
+                  "  throw new Error('Defina invitation_id e invitation_token (valor actual) a partir del correo en Mailpit. Ver docs/postman.md');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Membresía ACTIVE con el rol de la invitación', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.invitationId).to.eql(pm.collectionVariables.get('invitation_id'));",
+                  "  pm.expect(d.membershipId).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.expect(String(d.companyId)).to.eql(String(pm.collectionVariables.get('company_id')));",
+                  "  pm.expect(d.userId).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.expect(d.role).to.eql('ACCOUNTANT');",
+                  "  pm.expect(d.membershipStatus).to.eql('ACTIVE');",
+                  "  pm.expect(d.invitationStatus).to.eql('ACCEPTED');",
+                  "  pm.expect(new Date(d.acceptedAt).toString()).to.not.eql('Invalid Date');",
+                  "  pm.collectionVariables.set('membership_id', d.membershipId);",
+                  "});",
+                  "pm.test('Sin secretos en la respuesta', () => {",
+                  "  const text = pm.response.text();",
+                  "  pm.expect(text).to.not.include(pm.collectionVariables.get('invitation_token'));",
+                  "  ['token', 'hash', 'cipher', 'nonce', 'http'].forEach(f => pm.expect(text.toLowerCase()).to.not.include(f));",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Repetir aceptación → 200 (idempotente)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/invitations/{{invitation_id}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invitation_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Simula que la respuesta anterior se perdió. Devuelve la misma membresía y el mismo acceptedAt."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El token se toma del valor ACTUAL de invitation_token; nunca se imprime ni se guarda en el archivo.",
+                  "if (!pm.collectionVariables.get('invitation_token') || !pm.collectionVariables.get('invitation_id')) {",
+                  "  throw new Error('Defina invitation_id e invitation_token (valor actual) a partir del correo en Mailpit. Ver docs/postman.md');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Misma membresía, sin efectos nuevos', () => {",
+                  "  pm.expect(pm.response.json().data.membershipId).to.eql(pm.collectionVariables.get('membership_id'));",
+                  "});",
+                  "pm.test('Sin secretos en la respuesta', () => {",
+                  "  const text = pm.response.text();",
+                  "  pm.expect(text).to.not.include(pm.collectionVariables.get('invitation_token'));",
+                  "  ['token', 'hash', 'cipher', 'nonce', 'http'].forEach(f => pm.expect(text.toLowerCase()).to.not.include(f));",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token con formato inválido → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/invitations/{{invitation_id}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"no-es-un-token\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('No repite el valor recibido', () => pm.expect(pm.response.text()).to.not.include('no-es-un-token'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Campos no permitidos → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/invitations/{{invitation_id}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\n  \"companyId\": 99,\n  \"role\": \"OWNER\",\n  \"userId\": \"00000000-0000-0000-0000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Rechaza cada campo', () => ['companyId', 'role', 'userId'].forEach(f => pm.expect(pm.response.json().data).to.include(f + ': campo no permitido')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token de acceso → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/invitations/{{invitation_id}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Casos manuales",
+      "description": "Requieren preparar el entorno (ver la descripción de cada petición). No incluir en Run collection.",
+      "item": [
+        {
+          "name": "Token expirado → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{expired_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "TC-07. Pega en la variable `expired_token` un access token ya vencido (duran 5 minutos)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfil suspendido → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "description": "TC-09. Antes:\n\n    docker compose exec user-db psql -U user_service -d sanigest_user -c \"UPDATE users SET status = 'SUSPENDED' WHERE id = '<user_id>';\"\n\nDespués:\n\n    docker compose exec user-db psql -U user_service -d sanigest_user -c \"UPDATE users SET status = 'ACTIVE' WHERE id = '<user_id>';\""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfil desactivado → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "description": "TC-10. Antes:\n\n    docker compose exec user-db psql -U user_service -d sanigest_user -c \"UPDATE users SET status = 'DEACTIVATED' WHERE id = '<user_id>';\"\n\nDespués:\n\n    docker compose exec user-db psql -U user_service -d sanigest_user -c \"UPDATE users SET status = 'ACTIVE' WHERE id = '<user_id>';\""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "User Service detenido → 503",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users/me",
+            "description": "TC-11. Antes: `docker compose stop user-service`. Después: `docker compose start user-service`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('503 Service Unavailable', () => pm.response.to.have.status(503));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+SaniGest
+
+Has sido invitado a una empresa
+
+Hola,
+
+Has recibido una invitación para formar parte de
+Comercial del Caribe SRL en SaniGest.
+
+Rol asignado: Contador
+
+Para continuar, acepta la invitación e inicia sesión o crea tu cuenta
+utilizando esta dirección de correo electrónico: demo@example.com
+
+Para aceptar la invitación, abre el siguiente enlace:
+
+https://app.example.com/invitations/accept#demo
+
+Esta invitación estará disponible hasta el
+16 de diciembre de 2026 a las 10:30 a. m. (hora del Atlántico, GMT-4).
+
+Esta invitación es personal. No compartas el enlace con otras personas.
+
+Si no esperabas esta invitación, puedes ignorar este mensaje.
+
+--
+SaniGest · Gestión administrativa y financiera.
+Este es un mensaje automático; no respondas a este correo.

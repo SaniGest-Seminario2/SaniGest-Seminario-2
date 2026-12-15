@@ -1,0 +1,142 @@
+package com.sanigest.company.policy;
+
+import static com.sanigest.company.enums.CompanyPermission.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.enums.CompanyRole;
+
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class CompanyRolePermissionsTest {
+
+    @ParameterizedTest
+    @EnumSource(CompanyRole.class)
+    void everyRoleHasAnExplicitNonEmptyPolicy(CompanyRole role) {
+        assertFalse(CompanyRolePermissions.getPermissions(role).isEmpty(), role + " sin política");
+        assertTrue(CompanyRolePermissions.hasPermission(role, COMPANY_READ));
+    }
+
+    @Test
+    void ownerHasEveryDefinedPermission() {
+        // Si se agrega un permiso y no se asigna explícitamente, esta prueba obliga a revisarlo.
+        assertEquals(EnumSet.allOf(CompanyPermission.class), CompanyRolePermissions.getPermissions(CompanyRole.OWNER));
+    }
+
+    @Test
+    void companyDeleteIsExclusiveToOwner() {
+        for (var role : CompanyRole.values()) {
+            assertEquals(role == CompanyRole.OWNER, CompanyRolePermissions.hasPermission(role, COMPANY_DELETE), role.name());
+        }
+    }
+
+    @Test
+    void adminHasEverythingExceptCompanyDelete() {
+        var expected = EnumSet.complementOf(EnumSet.of(COMPANY_DELETE));
+        assertEquals(expected, CompanyRolePermissions.getPermissions(CompanyRole.ADMIN));
+    }
+
+    @Test
+    void viewerHasExactlyTheAuthorizedReadPermissions() {
+        assertEquals(Set.of(COMPANY_READ, CUSTOMERS_READ, PRODUCTS_READ, SUPPLIERS_READ, SALES_READ, INVOICES_READ,
+                PAYMENTS_READ, PURCHASES_READ, EXPENSES_READ, INVENTORY_READ, FINANCE_READ, RECEIVABLES_READ,
+                PAYABLES_READ, REPORTS_READ),
+            CompanyRolePermissions.getPermissions(CompanyRole.VIEWER));
+    }
+
+    @Test
+    void viewerCannotModifyAnything() {
+        var writeSuffixes = Set.of("CREATE", "UPDATE", "DELETE", "CANCEL", "MANAGE", "INVITE", "EXPORT", "RESEND",
+            "REVOKE", "ROLE", "STATUS");
+        for (var permission : CompanyRolePermissions.getPermissions(CompanyRole.VIEWER)) {
+            var suffix = permission.name().substring(permission.name().lastIndexOf('_') + 1);
+            assertFalse(writeSuffixes.contains(suffix), permission.name());
+        }
+        assertFalse(CompanyRolePermissions.hasPermission(CompanyRole.VIEWER, MEMBERS_READ));
+    }
+
+    @ParameterizedTest(name = "{0} puede {1}")
+    @CsvSource({
+        "ADMIN, MEMBERS_INVITE",
+        "ADMIN, MEMBERS_UPDATE_ROLE",
+        "BILLER, INVOICES_CREATE",
+        "BILLER, CUSTOMERS_CREATE",
+        "CASHIER, PAYMENTS_CREATE",
+        "CASHIER, SALES_CREATE",
+        "PURCHASING_MANAGER, PURCHASES_CREATE",
+        "PURCHASING_MANAGER, PURCHASES_CANCEL",
+        "PURCHASING_MANAGER, INVENTORY_MANAGE",
+        "ACCOUNTANT, FINANCE_MANAGE",
+        "ACCOUNTANT, PAYABLES_MANAGE",
+        "ACCOUNTANT, REPORTS_EXPORT",
+        // Permisos compartidos: no hace falta acumular roles para leer.
+        "CASHIER, PRODUCTS_READ",
+        "VIEWER, PRODUCTS_READ",
+        "BILLER, SALES_READ",
+        "VIEWER, SALES_READ",
+    })
+    void grants(CompanyRole role, CompanyPermission permission) {
+        assertTrue(CompanyRolePermissions.hasPermission(role, permission));
+    }
+
+    @ParameterizedTest(name = "{0} no puede {1}")
+    @CsvSource({
+        "ADMIN, COMPANY_DELETE",
+        "BILLER, MEMBERS_UPDATE_ROLE",
+        "BILLER, MEMBERS_INVITE",
+        "BILLER, INVOICES_CANCEL",
+        "BILLER, FINANCE_READ",
+        "CASHIER, MEMBERS_INVITE",
+        "CASHIER, PAYMENTS_CANCEL",
+        "CASHIER, SALES_CANCEL",
+        "CASHIER, COMPANY_UPDATE",
+        "PURCHASING_MANAGER, MEMBERS_READ",
+        "PURCHASING_MANAGER, FINANCE_MANAGE",
+        "PURCHASING_MANAGER, COMPANY_DELETE",
+        "ACCOUNTANT, COMPANY_DELETE",
+        "ACCOUNTANT, MEMBERS_UPDATE_ROLE",
+        "ACCOUNTANT, MEMBERS_INVITE",
+        "VIEWER, PRODUCTS_UPDATE",
+        "VIEWER, REPORTS_EXPORT",
+        "VIEWER, MEMBERS_INVITE",
+    })
+    void denies(CompanyRole role, CompanyPermission permission) {
+        assertFalse(CompanyRolePermissions.hasPermission(role, permission));
+    }
+
+    @Test
+    void onlyOwnerAndAdminManageMembersAndInvitations() {
+        var memberAdministration = EnumSet.of(MEMBERS_READ, MEMBERS_INVITE, MEMBERS_UPDATE_ROLE, MEMBERS_UPDATE_STATUS,
+            INVITATIONS_READ, INVITATIONS_RESEND, INVITATIONS_REVOKE);
+        for (var role : CompanyRole.values()) {
+            var expected = role == CompanyRole.OWNER || role == CompanyRole.ADMIN;
+            for (var permission : memberAdministration) {
+                assertEquals(expected, CompanyRolePermissions.hasPermission(role, permission), role + " " + permission);
+            }
+        }
+    }
+
+    @Test
+    void nullRoleOrPermissionNeverGrantsAccess() {
+        assertTrue(CompanyRolePermissions.getPermissions(null).isEmpty());
+        assertFalse(CompanyRolePermissions.hasPermission(null, COMPANY_READ));
+        Arrays.stream(CompanyRole.values())
+            .forEach(role -> assertFalse(CompanyRolePermissions.hasPermission(role, null)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CompanyRole.class)
+    void returnedPermissionSetsAreImmutable(CompanyRole role) {
+        var permissions = CompanyRolePermissions.getPermissions(role);
+        assertThrows(UnsupportedOperationException.class, () -> permissions.add(COMPANY_DELETE));
+        assertThrows(UnsupportedOperationException.class, () -> permissions.remove(COMPANY_READ));
+        assertThrows(UnsupportedOperationException.class, permissions::clear);
+    }
+}

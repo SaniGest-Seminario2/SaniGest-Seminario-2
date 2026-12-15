@@ -1,0 +1,519 @@
+package com.sanigest.notification.mail;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import com.sanigest.notification.enums.MailDeliveryMode;
+import com.sanigest.notification.config.NotificationMailProperties;
+import com.sanigest.notification.dtos.RenderedEmail;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
+import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
+import jakarta.mail.SendFailedException;
+import jakarta.mail.Session;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Modifier;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
+import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.mail.autoconfigure.MailProperties;
+import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailPreparationException;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.transaction.annotation.Transactional;
+import com.sanigest.notification.dtos.EmailDeliveryResult;
+import com.sanigest.notification.enums.MailDeliveryFailure;
+import com.sanigest.notification.exceptions.MailDeliveryException;
+import com.sanigest.notification.metrics.EmailDeliveryMetrics;
+
+/**
+ * §25: {@link SmtpEmailSender} con un {@link JavaMailSender} simulado (sin red). Los mensajes MIME se construyen con
+ * Jakarta Mail real y se serializan como lo haría {@code JavaMailSenderImpl} para inspeccionarlos. Datos SOLO
+ * ficticios (dominio reservado example.com); el token es sintético. Tiempo con {@code Clock.fixed}.
+ */
+class SmtpEmailSenderTest {
+
+    static final Instant NOW = Instant.parse("2026-12-14T15:00:00Z");
+    static final String TOKEN = "SYNTHETIC-TOKEN-7f3a9c2e5b1d";
+    static final String LINK = "https://app.sanigest.example/invitations/accept#invitationId="
+        + "00000000-0000-4000-8000-000000000001&token=" + TOKEN;
+    static final String RECIPIENT = "accountant@example.com";
+    static final String SUBJECT = "Has sido invitado a Comercial del Caribe SRL en SaniGest";
+    static final String HTML = "<!DOCTYPE html>\n<html lang=\"es\"><body><p>Únete a <b>Comercial del Caribe SRL</b></p>"
+        + "<a href=\"" + LINK.replace("&", "&amp;") + "\">Aceptar invitación</a></body></html>";
+    static final String TEXT = "Únete a Comercial del Caribe SRL\n\n" + LINK + "\n";
+    static final Pattern MESSAGE_ID = Pattern.compile(
+        "<[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@sanigest\\.local>");
+
+    final Session session = Session.getInstance(new Properties());
+    JavaMailSender mailSender;
+    MailProperties mailProperties;
+    SimpleMeterRegistry registry;
+    ListAppender<ILoggingEvent> logs;
+
+    @BeforeEach
+    void setUp() {
+        mailSender = mock(JavaMailSender.class);
+        when(mailSender.createMimeMessage()).thenAnswer(inv -> new MimeMessage(session));
+        mailProperties = new MailProperties();
+        mailProperties.setHost("mailpit");
+        mailProperties.setPort(1025);
+        registry = new SimpleMeterRegistry();
+        logs = new ListAppender<>();
+        logs.start();
+        var logger = (Logger) LoggerFactory.getLogger(SmtpEmailSender.class);
+        logger.setLevel(Level.DEBUG);
+        logger.addAppender(logs);
+    }
+
+    @AfterEach
+    void tearDown() {
+        var logger = (Logger) LoggerFactory.getLogger(SmtpEmailSender.class);
+        logger.detachAppender(logs);
+        logger.setLevel(null);
+    }
+
+    // ---------- 1-10: envío y construcción MIME ----------
+
+    @Test
+    void t01SuccessfulSendReturnsTheSmtpAcceptance() {
+        RenderedEmail email = email();
+        EmailDeliveryResult result = sender().send(email);
+
+        assertTrue(MESSAGE_ID.matcher(result.messageId()).matches(), result.messageId());
+        assertEquals(NOW, result.acceptedAt());
+        assertEquals(MailDeliveryMode.CAPTURE, result.mode());
+        verify(mailSender).createMimeMessage();
+        verify(mailSender, times(1)).send(any(MimeMessage.class));
+        assertEquals(1.0, registry.get("sanigest.notification.email.accepted").tag("mode", "CAPTURE").counter().count());
+        assertEquals(1L, registry.get("sanigest.notification.email.duration").tag("result", "ACCEPTED").timer().count());
+    }
+
+    @Test
+    void t02To10BuildsOneMultipartAlternativeMessageWithUtf8TextAndHtml() throws Exception {
+        EmailDeliveryResult result = sender().send(email());
+        MimeMessage sent = transmitted();
+
+        // From solo de configuración; un único To; sin CC, BCC ni Reply-To.
+        var from = (InternetAddress) sent.getFrom()[0];
+        assertEquals(1, sent.getFrom().length);
+        assertEquals("notifications@sanigest.local", from.getAddress());
+        assertEquals("SaniGest", from.getPersonal());
+        assertArrayEquals(new InternetAddress[] {new InternetAddress(RECIPIENT)}, sent.getRecipients(Message.RecipientType.TO));
+        assertNull(sent.getRecipients(Message.RecipientType.CC));
+        assertNull(sent.getRecipients(Message.RecipientType.BCC));
+        assertNull(sent.getHeader("Reply-To"));
+        assertNull(sent.getHeader("Return-Path"));
+        assertEquals(1, sent.getAllRecipients().length);
+
+        assertEquals(SUBJECT, sent.getSubject());
+        assertEquals(java.util.Date.from(NOW), sent.getSentDate());
+        assertEquals(result.messageId(), sent.getMessageID(), "Message-ID propio conservado");
+        assertEquals("1.0", sent.getHeader("MIME-Version")[0]);
+
+        assertTrue(sent.getContentType().startsWith("multipart/alternative"), sent.getContentType());
+        var multipart = (MimeMultipart) sent.getContent();
+        assertEquals(2, multipart.getCount(), "un solo mensaje con ambas representaciones");
+        var text = multipart.getBodyPart(0);
+        var html = multipart.getBodyPart(1);
+        assertTrue(text.isMimeType("text/plain"));
+        assertTrue(html.isMimeType("text/html"));
+        assertTrue(text.getContentType().toUpperCase(Locale.ROOT).contains("CHARSET=UTF-8"), text.getContentType());
+        assertTrue(html.getContentType().toUpperCase(Locale.ROOT).contains("CHARSET=UTF-8"), html.getContentType());
+        assertEquals(TEXT, normalize((String) text.getContent()), "texto intacto, enlace incluido");
+        assertEquals(HTML, normalize((String) html.getContent()), "HTML intacto, enlace sin modificar");
+        assertNull(sent.getHeader("Content-Disposition"), "sin adjuntos");
+    }
+
+    @Test
+    void t06Utf8SubjectAndSenderNameAreEncodedAndRoundTrip() throws Exception {
+        String subject = "Invitación a Ñandú & Cía — 東京 € RD$";
+        props = props(true, "SaniGest Notificación", List.of("mailpit"));
+        sender().send(email(RECIPIENT, subject));
+        MimeMessage sent = transmitted();
+        assertEquals(subject, sent.getSubject());
+        assertEquals("SaniGest Notificación", ((InternetAddress) sent.getFrom()[0]).getPersonal());
+        String rawSubject = sent.getHeader("Subject")[0];
+        assertTrue(rawSubject.startsWith("=?UTF-8?"), "codificado RFC 2047: " + rawSubject);
+        assertTrue(rawSubject.chars().allMatch(c -> c < 0x80), "cabecera solo ASCII");
+    }
+
+    @Test
+    void t10MessageIdIsUniquePerSendAndCarriesNoBusinessData() {
+        var a = sender().send(email());
+        var b = sender().send(email());
+        assertNotEquals(a.messageId(), b.messageId());
+        for (var r : List.of(a, b)) {
+            assertTrue(MESSAGE_ID.matcher(r.messageId()).matches());
+            assertFalse(r.messageId().contains("accountant") || r.messageId().contains(TOKEN));
+        }
+    }
+
+    // ---------- 11-16: validación ----------
+
+    @Test
+    void t11To13RejectsInvalidListsAndInjectedRecipientsBeforeBuildingAnything() {
+        List<String> invalid = List.of(
+            "no-es-un-correo", "accountant@", "@example.com", "accountant@example",
+            "admin@example.com,cashier@example.com", "admin@example.com;cashier@example.com",
+            "admin@example.com, cashier@example.com", "admin@example.com\r\nBcc: spy@example.com",
+            "admin@example.com\nBcc: spy@example.com", "admin@example.com\r", "admin@example.com\u0000",
+            "admin@example.com ", "Admin <admin@example.com>", "\"admin\"@example.com", "admin(x)@example.com",
+            "group: admin@example.com;", "Admin@Example.com", " admin@example.com", "admin@example.com ",
+            "ad min@example.com", "admin@ex@ample.com", "ñandú@example.com", "admin@exämple.com",
+            "a".repeat(250) + "@example.com");
+        for (String recipient : invalid) {
+            assertFailure(MailDeliveryFailure.INVALID_RECIPIENT, () -> sender().send(email(recipient, SUBJECT)), recipient);
+        }
+        verifyNoInteractions(mailSender);
+    }
+
+    @Test
+    void t14To15RejectsUnsafeOrEmptySubjects() {
+        List<String> invalid = List.of("Hola\r\nBcc: spy@example.com", "Hola\nX-Injected: 1", "Hola\rX", "Tab\taquí",
+            "Nulo\u0000", "Sep ", "‮evil", "x".repeat(201));
+        for (String subject : invalid) {
+            assertFailure(MailDeliveryFailure.INVALID_SUBJECT, () -> sender().send(email(RECIPIENT, subject)), subject);
+        }
+        // Vacío o en blanco ni siquiera llega a construirse un RenderedEmail.
+        assertThrows(IllegalArgumentException.class, () -> email(RECIPIENT, " "));
+        assertFailure(MailDeliveryFailure.INVALID_SUBJECT, () -> SmtpEmailSender.subject(" "), "blanco");
+        assertFailure(MailDeliveryFailure.INVALID_SUBJECT, () -> SmtpEmailSender.subject(null), "null");
+        verifyNoInteractions(mailSender);
+    }
+
+    @Test
+    void t16RejectsInvalidContent() {
+        String big = "x".repeat(SmtpEmailSender.MAX_BODY_LENGTH + 1);
+        List<String[]> invalid = List.of(
+            new String[] {"<p>sin documento</p>", TEXT},
+            new String[] {"texto plano como HTML", TEXT},
+            new String[] {"<html><body>nulo\u0000</body></html>", TEXT},
+            new String[] {HTML, "texto\u0000"},
+            new String[] {"<html><body>" + big + "</body></html>", TEXT},
+            new String[] {HTML, big});
+        for (String[] c : invalid) {
+            assertFailure(MailDeliveryFailure.INVALID_EMAIL_CONTENT,
+                () -> sender().send(new RenderedEmail(UUID.randomUUID(), template(), RECIPIENT, SUBJECT, c[0], c[1])), "contenido");
+        }
+        verifyNoInteractions(mailSender);
+        assertEquals(6.0, registry.get("sanigest.notification.email.failure")
+            .tag("errorCategory", "INVALID_EMAIL_CONTENT").tag("disposition", "PERMANENT").counter().count());
+    }
+
+    // ---------- 17-18: configuración ----------
+
+    @Test
+    void t17DisabledSendingOpensNothing() {
+        props = props(false, "SaniGest", List.of("mailpit"));
+        var e = assertFailure(MailDeliveryFailure.MAIL_DISABLED, () -> sender().send(email()), "deshabilitado");
+        assertEquals(MailDeliveryFailure.Disposition.CONFIGURATION, e.disposition());
+        assertFalse(e.retryable());
+        verifyNoInteractions(mailSender);
+    }
+
+    @Test
+    void t18RejectsExternalSmtpTargetsBeforeConnecting() {
+        for (String host : List.of("smtp.gmail.com", "smtp.office365.com", "email-smtp.us-east-1.amazonaws.com",
+                                   "smtp.sendgrid.net", "smtp.mailgun.org", "smtp.resend.com", "8.8.8.8")) {
+            mailProperties.setHost(host);
+            assertFailure(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, () -> sender().send(email()), host);
+        }
+        mailProperties.setHost("mailpit");
+        mailProperties.setUsername("apikey");
+        assertFailure(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, () -> sender().send(email()), "credenciales");
+        mailProperties.setUsername(null);
+        props = props(true, "SaniGest", List.of("mailpit", "smtp.gmail.com"));
+        assertFailure(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, () -> sender().send(email()), "lista ampliada");
+        verifyNoInteractions(mailSender);
+        assertTrue(logs.list.stream().noneMatch(l -> l.getFormattedMessage().contains("gmail")
+            || l.getFormattedMessage().contains("apikey")), "el log nombra la propiedad, no el valor");
+    }
+
+    @Test
+    void t18TheEffectiveSenderIsCheckedNotOnlyTheProperties() {
+        var impl = spy(new JavaMailSenderImpl());
+        impl.setHost("smtp.example.com");
+        impl.setPort(25);
+        var s = new SmtpEmailSender(impl, props, mailProperties, new EmailDeliveryMetrics(registry), clock());
+        assertFailure(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, () -> s.send(email()), "emisor efectivo");
+
+        impl.setHost("mailpit");
+        impl.setUsername("user");
+        impl.setPassword("pass");
+        assertFailure(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, () -> s.send(email()), "credenciales del emisor");
+
+        impl.setUsername(null);
+        impl.setPassword(null);
+        var javaMail = new Properties();
+        javaMail.setProperty("mail.smtp.starttls.enable", "true");
+        impl.setJavaMailProperties(javaMail);
+        assertFailure(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, () -> s.send(email()), "TLS");
+        verify(impl, never()).createMimeMessage();
+        verify(impl, never()).send(any(MimeMessage.class));
+    }
+
+    // ---------- 19-24: errores ----------
+
+    @Test
+    void t19PreparationFailuresAreNotSent() {
+        when(mailSender.createMimeMessage()).thenThrow(new MailPreparationException("sin sesión"));
+        var e = assertFailure(MailDeliveryFailure.MAIL_PREPARATION_FAILED, () -> sender().send(email()), "preparación");
+        assertEquals(MailDeliveryFailure.Disposition.PERMANENT, e.disposition());
+        verify(mailSender, never()).send(any(MimeMessage.class));
+        reset(mailSender);
+        doThrow(new MailPreparationException("x")).when(mailSender).send(any(MimeMessage.class));
+        when(mailSender.createMimeMessage()).thenAnswer(inv -> new MimeMessage(session));
+        assertFailure(MailDeliveryFailure.MAIL_PREPARATION_FAILED, () -> sender().send(email()), "preparación en send");
+    }
+
+    @Test
+    void t20ConnectionFailureIsTransientAndCounted() {
+        failWith(msg -> connectFailure(msg, new MessagingException("Couldn't connect to host",
+            new ConnectException("Connection refused"))));
+        var e = assertFailure(MailDeliveryFailure.MAIL_CONNECTION_FAILED, () -> sender().send(email()), "conexión");
+        assertTrue(e.retryable());
+        assertEquals("ConnectException", e.causeType());
+        assertEquals(1.0, registry.get("sanigest.notification.email.connection.failure")
+            .tag("errorCategory", "MAIL_CONNECTION_FAILED").counter().count());
+    }
+
+    @Test
+    void t21ConnectionTimeoutIsTransient() {
+        failWith(msg -> connectFailure(msg, new MessagingException("Exception reading response",
+            new SocketTimeoutException("Read timed out"))));
+        var e = assertFailure(MailDeliveryFailure.MAIL_CONNECTION_TIMEOUT, () -> sender().send(email()), "timeout");
+        assertTrue(e.retryable());
+        assertEquals("SocketTimeoutException", e.causeType());
+    }
+
+    @Test
+    void t22TemporaryRejection4xxIsRetryable() throws Exception {
+        var rcpt = new SMTPAddressFailedException(new InternetAddress(RECIPIENT), "RCPT TO", 451, "451 4.3.0 Try later");
+        failWith(msg -> new MailSendException(Map.of(msg, new SendFailedException("Invalid Addresses", rcpt))));
+        var e = assertFailure(MailDeliveryFailure.MAIL_TEMPORARY_REJECTION, () -> sender().send(email()), "4xx");
+        assertTrue(e.retryable());
+        assertEquals(451, e.smtpReplyCode().getAsInt());
+        assertFalse(e.getMessage().contains(RECIPIENT), "la respuesta SMTP cita el correo; no se copia");
+    }
+
+    @Test
+    void t23PermanentRejection5xxIsNotRetryable() throws Exception {
+        var data = new SMTPSendFailedException("DATA", 554, "554 5.7.1 Rejected", null, null, null, null);
+        failWith(msg -> new MailSendException(Map.of(msg, data)));
+        var e = assertFailure(MailDeliveryFailure.MAIL_PERMANENT_REJECTION, () -> sender().send(email()), "5xx");
+        assertFalse(e.retryable());
+        assertEquals(554, e.smtpReplyCode().getAsInt());
+
+        var rcpt = new SMTPAddressFailedException(new InternetAddress(RECIPIENT), "RCPT TO", 550, "550 5.1.1 Unknown");
+        failWith(msg -> new MailSendException(Map.of(msg, new SendFailedException("Invalid Addresses", rcpt))));
+        assertEquals(550, assertFailure(MailDeliveryFailure.MAIL_PERMANENT_REJECTION, () -> sender().send(email()), "550")
+            .smtpReplyCode().getAsInt());
+
+        failWith(msg -> new MailSendException(Map.of(msg, new SendFailedException("Invalid Addresses"))));
+        assertFailure(MailDeliveryFailure.MAIL_PERMANENT_REJECTION, () -> sender().send(email()), "sin código");
+    }
+
+    @Test
+    void t24AmbiguousOutcomesAreUnknownAndNeverReportedAsAccepted() {
+        // Timeout leyendo la respuesta final tras DATA: el servidor pudo aceptar el mensaje.
+        failWith(msg -> new MailSendException(Map.of(msg, new MessagingException("Exception reading response",
+            new SocketTimeoutException("Read timed out")))));
+        var e = assertFailure(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, () -> sender().send(email()), "timeout tras DATA");
+        assertEquals(MailDeliveryFailure.Disposition.UNKNOWN, e.disposition());
+        assertFalse(e.retryable(), "reintentar puede duplicar el correo: lo decide el worker");
+
+        // Cierre (QUIT) fallido después de enviar.
+        failWith(msg -> new MailSendException("Failed to close server connection after message sending",
+            new MessagingException("closed")));
+        assertFailure(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, () -> sender().send(email()), "cierre");
+
+        // Excepción inesperada del emisor.
+        failWith(msg -> new IllegalStateException("inesperado"));
+        assertFailure(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, () -> sender().send(email()), "inesperado");
+
+        assertEquals(3.0, registry.get("sanigest.notification.email.delivery.unknown").counter().count());
+        assertThrows(Exception.class, () -> registry.get("sanigest.notification.email.accepted").counter());
+    }
+
+    @Test
+    void authenticationFailureIsAConfigurationProblem() {
+        failWith(msg -> new MailAuthenticationException("bad credentials"));
+        var e = assertFailure(MailDeliveryFailure.MAIL_AUTHENTICATION_FAILED, () -> sender().send(email()), "auth");
+        assertEquals(MailDeliveryFailure.Disposition.CONFIGURATION, e.disposition());
+    }
+
+    // ---------- 25-28: seguridad y límites ----------
+
+    @Test
+    void t25NoSecretsInLogsExceptionsResultsOrMetrics() throws Exception {
+        var ok = sender().send(email());
+        var rejected = new SMTPAddressFailedException(new InternetAddress(RECIPIENT), "RCPT TO", 550,
+            "550 " + RECIPIENT + " " + TOKEN);
+        failWith(msg -> new MailSendException(Map.of(msg, new SendFailedException("Invalid Addresses", rejected))));
+        var e = assertThrows(MailDeliveryException.class, () -> sender().send(email()));
+        var invalid = assertThrows(MailDeliveryException.class,
+            () -> sender().send(email(RECIPIENT, "Hola\r\nBcc: " + TOKEN)));
+
+        assertFalse(logs.list.isEmpty());
+        for (String secret : List.of(TOKEN, RECIPIENT, "accountant", SUBJECT, "Comercial del Caribe", "invitations/accept",
+                                     "<html", "Únete")) {
+            for (var event : logs.list) {
+                assertFalse(event.getFormattedMessage().contains(secret), secret + " en log: " + event.getFormattedMessage());
+                assertNull(event.getThrowableProxy(), "sin trazas con mensajes de Jakarta Mail");
+            }
+            for (var ex : List.of(e, invalid)) {
+                assertFalse(String.valueOf(ex.getMessage()).contains(secret), secret);
+                assertNull(ex.getCause(), "la causa (con direcciones y respuestas SMTP) no se encadena");
+            }
+            assertFalse(ok.toString().contains(secret));
+            registry.getMeters().forEach(m -> m.getId().getTags().forEach(t ->
+                assertFalse(t.getValue().contains(secret), "etiqueta " + t)));
+        }
+        Set<String> tagKeys = new java.util.HashSet<>();
+        registry.getMeters().stream().filter(m -> m.getId().getName().startsWith("sanigest.notification.email"))
+            .forEach(m -> m.getId().getTags().forEach(t -> tagKeys.add(t.getKey())));
+        assertTrue(Set.of("mode", "errorCategory", "disposition", "result").containsAll(tagKeys), tagKeys.toString());
+    }
+
+    @Test
+    void t26NoPersistenceTransactionsOrUnrelatedDependencies() {
+        var ctor = SmtpEmailSender.class.getConstructors();
+        assertEquals(1, ctor.length);
+        assertEquals(List.of(JavaMailSender.class, NotificationMailProperties.class, MailProperties.class,
+            EmailDeliveryMetrics.class, Clock.class), Arrays.asList(ctor[0].getParameterTypes()));
+        for (var type : List.of(SmtpEmailSender.class, EmailSender.class, SmtpFailureClassifier.class)) {
+            assertNull(type.getAnnotation(Transactional.class));
+            assertNull(type.getAnnotation(jakarta.transaction.Transactional.class));
+            for (var m : type.getDeclaredMethods()) {
+                assertNull(m.getAnnotation(Transactional.class), m.toString());
+                assertNull(m.getAnnotation(jakarta.transaction.Transactional.class), m.toString());
+            }
+            for (var f : type.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers())) continue;
+                String name = f.getType().getName();
+                assertFalse(name.contains(".repository.") || name.contains(".entity.") || name.startsWith("jakarta.persistence")
+                    || name.startsWith("javax.sql") || name.contains("jdbc") || name.contains("kafka")
+                    || name.contains("keycloak") || name.contains("grpc"), f.toString());
+            }
+        }
+    }
+
+    @Test
+    void t27NoAutomaticRetries() {
+        failWith(msg -> connectFailure(msg, new MessagingException("x", new ConnectException("refused"))));
+        assertThrows(MailDeliveryException.class, () -> sender().send(email()));
+        verify(mailSender, times(1)).createMimeMessage();
+        verify(mailSender, times(1)).send(any(MimeMessage.class));
+        verifyNoMoreInteractions(mailSender);
+    }
+
+    @Test
+    void t28TheRenderedEmailIsNotModified() {
+        RenderedEmail email = email();
+        var before = List.of(email.notificationId(), email.template(), email.recipient(), email.subject(),
+            email.htmlBody(), email.textBody());
+        sender().send(email);
+        failWith(msg -> new IllegalStateException("x"));
+        assertThrows(MailDeliveryException.class, () -> sender().send(email));
+        assertEquals(before, List.of(email.notificationId(), email.template(), email.recipient(), email.subject(),
+            email.htmlBody(), email.textBody()));
+    }
+
+    // ---------- apoyo ----------
+
+    NotificationMailProperties props = props(true, "SaniGest", List.of("localhost", "127.0.0.1", "mailpit"));
+
+    static NotificationMailProperties props(boolean enabled, String fromName, List<String> allowed) {
+        return new NotificationMailProperties(enabled, MailDeliveryMode.CAPTURE, "notifications@sanigest.local", fromName,
+            allowed);
+    }
+
+    SmtpEmailSender sender() {
+        return new SmtpEmailSender(mailSender, props, mailProperties, new EmailDeliveryMetrics(registry), clock());
+    }
+
+    static Clock clock() {
+        return Clock.fixed(NOW, ZoneOffset.UTC);
+    }
+
+    static TemplateIdentifier template() {
+        return new TemplateIdentifier("company-invitation", 1, Locale.forLanguageTag("es-DO"));
+    }
+
+    static RenderedEmail email() {
+        return email(RECIPIENT, SUBJECT);
+    }
+
+    static RenderedEmail email(String recipient, String subject) {
+        return new RenderedEmail(UUID.randomUUID(), template(), recipient, subject, HTML, TEXT);
+    }
+
+    /** El mensaje entregado al emisor, tras {@code saveChanges} como hace {@code JavaMailSenderImpl}, serializado y releído. */
+    MimeMessage transmitted() throws Exception {
+        var captor = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender, atLeastOnce()).send(captor.capture());
+        MimeMessage message = captor.getValue();
+        String id = message.getMessageID();
+        message.saveChanges();
+        message.setHeader("Message-ID", id);
+        var out = new ByteArrayOutputStream();
+        message.writeTo(out);
+        return new MimeMessage(session, new ByteArrayInputStream(out.toByteArray()));
+    }
+
+    void failWith(java.util.function.Function<MimeMessage, RuntimeException> failure) {
+        doAnswer(inv -> { throw failure.apply(inv.getArgument(0)); }).when(mailSender).send(any(MimeMessage.class));
+    }
+
+    /** Forma de {@code JavaMailSenderImpl} cuando falla la conexión: misma causa para todos los mensajes. */
+    static MailSendException connectFailure(MimeMessage message, Exception cause) {
+        return new MailSendException("Mail server connection failed", cause, Map.of(message, cause));
+    }
+
+    static String normalize(String s) {
+        return s.replace("\r\n", "\n");
+    }
+
+    static MailDeliveryException assertFailure(MailDeliveryFailure expected, org.junit.jupiter.api.function.Executable call,
+                                               String label) {
+        var e = assertThrows(MailDeliveryException.class, call, label);
+        assertEquals(expected, e.failure(), label);
+        return e;
+    }
+
+}

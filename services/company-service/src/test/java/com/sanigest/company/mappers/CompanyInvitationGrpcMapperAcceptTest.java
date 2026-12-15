@@ -1,0 +1,163 @@
+package com.sanigest.company.mappers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.company.dtos.AcceptedCompanyInvitation;
+import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.contract.company.v1.AcceptInvitationRequest;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** Traducción de AcceptInvitation. Tokens sintéticos: nunca de invitaciones reales. */
+class CompanyInvitationGrpcMapperAcceptTest {
+
+    private static final String TOKEN = "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABC";
+    private static final UUID INVITATION = UUID.fromString("7b52d0d8-13dc-40a3-a227-784ce970de01");
+    private static final UUID MEMBERSHIP = UUID.fromString("c76aa160-a12f-40ec-a93c-b305fc93dd01");
+    private static final UUID USER = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final Instant ACCEPTED_AT = Instant.parse("2026-12-14T16:00:00.123456Z");
+
+    private final CompanyInvitationGrpcMapper mapper = new CompanyInvitationGrpcMapper();
+
+    @Test
+    void convertsRequestKeepingTheTokenExactly() {
+        var command = mapper.toCommand(request(INVITATION.toString(), TOKEN));
+
+        assertEquals(INVITATION, command.invitationId());
+        assertSame(TOKEN, command.token(), "Sin transformaciones");
+        assertFalse(command.toString().contains(TOKEN), "toString oculta el token");
+    }
+
+    @Test
+    void acceptsUppercaseUuid() {
+        assertEquals(INVITATION, mapper.toCommand(request(INVITATION.toString().toUpperCase(), TOKEN)).invitationId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"no-es-uuid", "1-2-3-4-5", "7b52d0d8-13dc-40a3-a227-784ce970de0", " 7b52d0d8-13dc-40a3-a227-784ce970de01",
+        "7b52d0d813dc40a3a227784ce970de01"})
+    void rejectsInvalidInvitationId(String id) {
+        assertInvalid(request(id, TOKEN), "invitationId: Debe ser un UUID válido");
+    }
+
+    @Test
+    void rejectsMissingFields() {
+        var e = assertInvalid(AcceptInvitationRequest.getDefaultInstance(), "invitationId: Es obligatorio");
+        assertTrue(e.getMessage().contains("token: Es obligatorio"), e.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",     // 42
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABCD",   // 44
+        " Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",    // espacio inicial
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB ",    // espacio final
+        "Ab+/0123456789abcdefghijklmnopqrstuvwxyzABC",    // Base64 estándar, no URL-safe
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB=",    // relleno
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAñ",     // no ASCII
+        "                                           "})
+    void rejectsMalformedTokenWithoutEchoingIt(String token) {
+        var e = assertInvalid(request(INVITATION.toString(), token), "token: formato inválido");
+        if (!token.isBlank()) {
+            assertFalse(e.getMessage().contains(token.strip()), "El mensaje no repite el valor");
+        }
+    }
+
+    @Test
+    void rejectsTooLongTokenWithoutEchoingIt() {
+        String token = "A".repeat(10_000);
+        var e = assertInvalid(request(INVITATION.toString(), token), "token: formato inválido");
+        assertTrue(e.getMessage().length() < 200);
+    }
+
+    @Test
+    void convertsTheResultWithExplicitEnumsAndExactTimestamp() {
+        var response = mapper.toResponse(accepted(CompanyRole.ACCOUNTANT, MembershipStatus.ACTIVE));
+
+        assertEquals(INVITATION.toString(), response.getInvitationId());
+        assertEquals(MEMBERSHIP.toString(), response.getMembershipId());
+        assertEquals(10L, response.getCompanyId());
+        assertEquals(USER.toString(), response.getUserId());
+        assertEquals(com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_ACCOUNTANT, response.getRole());
+        assertEquals(com.sanigest.contract.company.v1.MembershipStatus.MEMBERSHIP_STATUS_ACTIVE, response.getMembershipStatus());
+        assertEquals(com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_ACCEPTED, response.getInvitationStatus());
+        assertEquals(ACCEPTED_AT.getEpochSecond(), response.getAcceptedAt().getSeconds());
+        assertEquals(ACCEPTED_AT.getNano(), response.getAcceptedAt().getNanos());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ACTIVE,    MEMBERSHIP_STATUS_ACTIVE",
+        "SUSPENDED, MEMBERSHIP_STATUS_SUSPENDED",
+        "INACTIVE,  MEMBERSHIP_STATUS_INACTIVE",
+    })
+    void mapsEveryMembershipStatusExplicitly(MembershipStatus domain, com.sanigest.contract.company.v1.MembershipStatus proto) {
+        assertEquals(proto, CompanyInvitationGrpcMapper.toProto(domain));
+    }
+
+    @Test
+    void everyDomainMembershipStatusHasAProtoCounterpart() {
+        for (MembershipStatus status : MembershipStatus.values()) {
+            var proto = CompanyInvitationGrpcMapper.toProto(status);
+            assertNotEquals(com.sanigest.contract.company.v1.MembershipStatus.MEMBERSHIP_STATUS_UNSPECIFIED, proto);
+            assertNotEquals(com.sanigest.contract.company.v1.MembershipStatus.UNRECOGNIZED, proto);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(CompanyRole.class)
+    void mapsEveryRoleInTheResult(CompanyRole role) {
+        assertEquals(CompanyInvitationGrpcMapper.toProto(role), mapper.toResponse(accepted(role, MembershipStatus.ACTIVE)).getRole());
+    }
+
+    @Test
+    void protoRoleUnspecifiedOrUnrecognizedHasNoDomainValue() {
+        assertThrows(IllegalArgumentException.class,
+            () -> CompanyInvitationGrpcMapper.toDomain(com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_UNSPECIFIED));
+        assertThrows(IllegalArgumentException.class,
+            () -> CompanyInvitationGrpcMapper.toDomain(com.sanigest.contract.company.v1.CompanyRole.UNRECOGNIZED));
+    }
+
+    @Test
+    void responseHasNoSecretFields() {
+        var fields = AcceptInvitationRequest.getDescriptor().getFields().stream().map(f -> f.getName()).toList();
+        assertEquals(java.util.List.of("invitation_id", "token"), fields, "La solicitud solo lleva id y token");
+
+        var responseFields = com.sanigest.contract.company.v1.AcceptInvitationResponse.getDescriptor().getFields();
+        for (var field : responseFields) {
+            for (String forbidden : new String[] {"token", "hash", "cipher", "nonce", "aad", "key", "link", "email"}) {
+                assertFalse(field.getName().contains(forbidden), field.getName());
+            }
+        }
+        String text = mapper.toResponse(accepted(CompanyRole.VIEWER, MembershipStatus.ACTIVE)).toString().toLowerCase();
+        assertTrue(Arrays.stream(new String[] {"token", "hash"}).noneMatch(text::contains), text);
+    }
+
+    private static AcceptedCompanyInvitation accepted(CompanyRole role, MembershipStatus status) {
+        return new AcceptedCompanyInvitation(INVITATION, MEMBERSHIP, 10L, USER, role, status, InvitationStatus.ACCEPTED,
+            ACCEPTED_AT, false);
+    }
+
+    private static AcceptInvitationRequest request(String id, String token) {
+        return AcceptInvitationRequest.newBuilder().setInvitationId(id).setToken(token).build();
+    }
+
+    private ServiceException assertInvalid(AcceptInvitationRequest request, String fragment) {
+        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertTrue(e.getMessage().contains(fragment), e.getMessage());
+        return e;
+    }
+}

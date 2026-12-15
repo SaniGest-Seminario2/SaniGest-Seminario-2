@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: config-service
+  profiles:
+    default: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: ${CONFIG_DATA_LOCATION:file:./config-data/}
+        # Indicador "configServer" (readiness): lee la configuracion de los clientes. DOWN si el repositorio no se
+        # puede leer (YAML invalido, repositorio Git inaccesible) o si ninguna de estas aplicaciones tiene fuentes
+        # (p. ej. config-data vacio o mal montado). accept-empty aqui solo afecta al indicador, no a las respuestas
+        # HTTP del Config Server.
+        health:
+          accept-empty: false
+          repositories:
+            gateway-service:
+              name: gateway-service
+            user-service:
+              name: user-service
+            company-service:
+              name: company-service
+            notification-service:
+              name: notification-service
+
+server:
+  port: ${PORT:8081}
+
+# Configuracion local: Config Service no se configura a si mismo desde config-data.
+# Las rutas de Actuator se resuelven antes que las del Config Server (/{application}/{profile}).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,configServer
+      show-details: never
+      show-components: never
+---
+spring:
+  config:
+    activate:
+      on-profile: git
+  cloud:
+    config:
+      server:
+        git:
+          uri: ${CONFIG_GIT_URI:https://github.com/SaniGest-Seminario2/SaniGest-Seminario-2.git}
+          default-label: ${CONFIG_GIT_LABEL:main}
+          search-paths: config-data

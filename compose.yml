@@ -1,0 +1,379 @@
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    ports:
+      - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: CONTROLLER://:9093,INTERNAL://:19092,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    # Disponibilidad real del broker: debe responder a una peticion ApiVersions en el listener interno.
+    # Herramienta incluida en la imagen; heap acotado para no competir con el broker.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          KAFKA_HEAP_OPTS=-Xmx128m /opt/kafka/bin/kafka-broker-api-versions.sh
+          --bootstrap-server localhost:19092 >/dev/null 2>&1
+      interval: 20s
+      timeout: 15s
+      retries: 6
+      start_period: 30s
+    restart: unless-stopped
+
+  # Crea de forma explicita el topic de entrega de invitaciones (idempotente: --if-not-exists) y termina.
+  # Retencion limitada (7 dias) porque transporta tokens cifrados. Solo desarrollo: 1 replica.
+  kafka-init:
+    image: apache/kafka:4.1.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list >/dev/null 2>&1; do sleep 2; done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
+    restart: "no"
+
+  gateway-service:
+    build:
+      context: .
+      dockerfile: services/gateway-service/Dockerfile
+
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8082}:8082"
+
+    environment:
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      CONFIG_SERVER_URL: http://config-service:8081
+
+      COMPANY_GRPC_TARGET: company-service:50051
+      COMPANY_GRPC_TIMEOUT: ${COMPANY_GRPC_TIMEOUT:-10s}
+
+      USER_GRPC_TARGET: user-service:50052
+      USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
+
+    # Config Server es obligatorio para arrancar (spring.config.import sin optional: => fallo inmediato y reinicio).
+    # User/Company Service solo se ordenan (service_started): los canales gRPC conectan bajo demanda y su caida no
+    # debe impedir que el gateway arranque.
+    depends_on:
+      config-service:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      company-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8082/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+    restart: unless-stopped
+
+  config-service:
+    build: ./services/config-service
+    ports:
+      - "127.0.0.1:${CONFIG_PORT:-8081}:8081"
+    environment:
+      CONFIG_DATA_LOCATION: file:/config-data/
+      SPRING_PROFILES_ACTIVE: ${CONFIG_PROFILE:-native}
+      CONFIG_GIT_URI: ${CONFIG_GIT_URI:-https://github.com/SaniGest-Seminario2/SaniGest-Seminario-2.git}
+      CONFIG_GIT_LABEL: ${CONFIG_GIT_LABEL:-main}
+    volumes:
+      - ./config-data:/config-data:ro
+    # Readiness = Actuator UP + configuracion de los clientes legible (indicador configServer). Se valida el cuerpo
+    # JSON: un 200 del controlador de Config Server (falso positivo anterior) no contiene "status":"UP".
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8081/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    restart: unless-stopped
+
+  eureka-service:
+    build: ./services/eureka-service
+    ports:
+      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8761/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    restart: unless-stopped
+
+  company-service:
+    build:
+      context: .
+      dockerfile: services/company-service/Dockerfile
+    environment:
+      CONFIG_SERVER_URL: http://config-service:8081
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      COMPANY_DB_URL: jdbc:postgresql://company-db:5432/sanigest_company
+      COMPANY_DB_USERNAME: company
+      COMPANY_DB_PASSWORD: ${COMPANY_DB_PASSWORD:?Define COMPANY_DB_PASSWORD en .env}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      USER_GRPC_TARGET: user-service:50052
+      USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
+      INVITATION_ENCRYPTION_KEY: ${INVITATION_ENCRYPTION_KEY:?Define INVITATION_ENCRYPTION_KEY en .env (Base64 de 32 bytes)}
+      INVITATION_ENCRYPTION_KEY_ID: ${INVITATION_ENCRYPTION_KEY_ID:-invitation-key-v1}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
+      OUTBOX_PUBLISHER_ENABLED: ${OUTBOX_PUBLISHER_ENABLED:-true}
+    # Keycloak y Kafka solo se usan bajo demanda (JWKS al validar el primer token; el Outbox publica cuando el broker
+    # este disponible): no bloquean el arranque.
+    depends_on:
+      company-db:
+        condition: service_healthy
+      config-service:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    # Readiness = PostgreSQL. Kafka no forma parte: el Transactional Outbox permite seguir operando sin broker.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8083/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
+
+  company-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_company
+      POSTGRES_USER: company
+      POSTGRES_PASSWORD: ${COMPANY_DB_PASSWORD:?Define COMPANY_DB_PASSWORD en .env}
+    volumes:
+      - company-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U company -d sanigest_company"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  user-service:
+    build:
+      context: .
+      dockerfile: services/user-service/Dockerfile
+    environment:
+      CONFIG_SERVER_URL: http://config-service:8081
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      USER_DB_URL: jdbc:postgresql://user-db:5432/sanigest_user
+      USER_DB_USERNAME: user_service
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD en .env}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+    depends_on:
+      user-db:
+        condition: service_healthy
+      config-service:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    # Readiness = PostgreSQL.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8084/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
+
+  user-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_user
+      POSTGRES_USER: user_service
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD en .env}
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user_service -d sanigest_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Notification Service: interno, sin puertos publicados hacia el host. SMTP de desarrollo = Mailpit
+  # (mailpit:1025, sin autenticacion ni TLS, modo CAPTURE): ningun correo sale a Internet.
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    environment:
+      CONFIG_SERVER_URL: http://config-service:8081
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      NOTIFICATION_DB_URL: jdbc:postgresql://notification-db:5432/sanigest_notification
+      NOTIFICATION_DB_USERNAME: notification_service
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Define NOTIFICATION_DB_PASSWORD en .env}
+      # Envio de correos solo hacia Mailpit (CAPTURE). Un host fuera de la lista autorizada impide arrancar.
+      # Sin depends_on de mailpit: su caida no impide arrancar ni registrar notificaciones desde Kafka.
+      NOTIFICATION_MAIL_ENABLED: ${NOTIFICATION_MAIL_ENABLED:-true}
+      NOTIFICATION_MAIL_MODE: CAPTURE
+      NOTIFICATION_SMTP_HOST: mailpit
+      NOTIFICATION_SMTP_PORT: 1025
+      NOTIFICATION_MAIL_FROM: ${NOTIFICATION_MAIL_FROM:-notifications@sanigest.local}
+      NOTIFICATION_MAIL_FROM_NAME: ${NOTIFICATION_MAIL_FROM_NAME:-SaniGest}
+      # Delivery Worker (desarrollo): entrega automatica de notificaciones PENDING a Mailpit. Requiere tambien
+      # NOTIFICATION_MAIL_ENABLED=true. NOTIFICATION_DELIVERY_ENABLED=false lo detiene sin afectar a Kafka ni al Inbox.
+      NOTIFICATION_DELIVERY_ENABLED: ${NOTIFICATION_DELIVERY_ENABLED:-true}
+      NOTIFICATION_DELIVERY_POLL_INTERVAL: ${NOTIFICATION_DELIVERY_POLL_INTERVAL:-2s}
+      NOTIFICATION_DELIVERY_BATCH_SIZE: ${NOTIFICATION_DELIVERY_BATCH_SIZE:-20}
+      NOTIFICATION_DELIVERY_MAX_CONCURRENCY: ${NOTIFICATION_DELIVERY_MAX_CONCURRENCY:-3}
+      NOTIFICATION_DELIVERY_MAX_ATTEMPTS: ${NOTIFICATION_DELIVERY_MAX_ATTEMPTS:-5}
+      # Consumidor de invitaciones (listener interno; sin puertos nuevos). No depende de Kafka para arrancar:
+      # el consumidor reintenta la conexion en su propio hilo y la liveness no depende del broker.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
+      NOTIFICATION_KAFKA_ENABLED: ${NOTIFICATION_KAFKA_ENABLED:-true}
+      NOTIFICATION_KAFKA_GROUP_ID: ${NOTIFICATION_KAFKA_GROUP_ID:-sanigest-notification-service-v1}
+      # Descifrado de tokens de invitacion (uso interno, sin endpoints). Solo company-service (cifra) y este servicio
+      # (descifra) reciben la clave; gateway y user-service no. Mismas variables y valores que company-service.
+      # Clave mal formada: el servicio arranca con readiness DOWN (sin reinicios); no se genera ninguna clave.
+      NOTIFICATION_INVITATION_DECRYPTION_ENABLED: ${NOTIFICATION_INVITATION_DECRYPTION_ENABLED:-true}
+      INVITATION_ENCRYPTION_KEY: ${INVITATION_ENCRYPTION_KEY:?Define INVITATION_ENCRYPTION_KEY en .env (Base64 de 32 bytes)}
+      INVITATION_ENCRYPTION_KEY_ID: ${INVITATION_ENCRYPTION_KEY_ID:-invitation-key-v1}
+      # Rotacion: claves anteriores aun autorizadas, "keyId:base64[,keyId:base64]".
+      INVITATION_DECRYPTION_PREVIOUS_KEYS: ${INVITATION_DECRYPTION_PREVIOUS_KEYS:-}
+      # Enlaces de los correos: URL del frontend vista desde el navegador del destinatario (no un host interno).
+      SANIGEST_FRONTEND_BASE_URL: ${SANIGEST_FRONTEND_BASE_URL:-http://localhost:3000}
+      NOTIFICATION_TEMPLATE_CACHE_ENABLED: ${NOTIFICATION_TEMPLATE_CACHE_ENABLED:-true}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      config-service:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+    # Liveness no depende de PostgreSQL, Kafka ni SMTP: una caida temporal no provoca reinicios en bucle.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8085/actuator/health/liveness || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  notification-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_notification
+      POSTGRES_USER: notification_service
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Define NOTIFICATION_DB_PASSWORD en .env}
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notification_service -d sanigest_notification"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  keycloak-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Define KEYCLOAK_DB_PASSWORD en .env}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Define KEYCLOAK_DB_PASSWORD en .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Define KEYCLOAK_ADMIN_USERNAME en .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - ./infrastructure/keycloak/realm-sanigest.json:/opt/keycloak/data/import/sanigest-realm.json:ro
+      - ./infrastructure/keycloak/themes/sanigest:/opt/keycloak/themes/sanigest:ro
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+
+  # SMTP de captura compartido por Keycloak (verificacion de correo, recuperacion de contrasena) y Notification
+  # Service (invitaciones). Solo captura: NO configurar MP_SMTP_RELAY_* ni MP_SMTP_FORWARD_* (reenviarian a un
+  # servidor real). SMTP (1025) solo en la red interna; la interfaz web/API (8025) solo en 127.0.0.1.
+  # Los mensajes capturados contienen enlaces de invitacion vigentes: retencion acotada.
+  mailpit:
+    image: axllent/mailpit:${MAILPIT_VERSION:-latest}
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: ${MAILPIT_MAX_MESSAGES:-500}
+      MP_MAX_AGE: ${MAILPIT_MAX_AGE:-7d}
+    volumes:
+      - mailpit-data:/data
+    restart: unless-stopped
+
+volumes:
+  kafka-data:
+  keycloak-db-data:
+  company-db-data:
+  mailpit-data:
+  user-db-data:
+  notification-db-data:

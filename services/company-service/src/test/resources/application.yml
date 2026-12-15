@@ -1,0 +1,17 @@
+# Configuración de pruebas: reemplaza src/main/resources/application.yml para no depender de Config Server.
+spring:
+  application:
+    name: company-service
+  cloud:
+    config:
+      enabled: false
+  # Igual que config-data/company-service.yml: restricciones SQL tras la DDL de Hibernate.
+  jpa:
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/company-invitations.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql
+eureka:
+  client:
+    enabled: false

@@ -1,0 +1,4 @@
+# Eclipse JDT compiler options for the VS Code Java extension (see java.settings.url).
+# Silences low-value warnings that protoc-generated sources emit in target/generated-sources.
+org.eclipse.jdt.core.compiler.problem.unusedWarningToken=ignore
+org.eclipse.jdt.core.compiler.problem.redundantSuperinterface=ignore

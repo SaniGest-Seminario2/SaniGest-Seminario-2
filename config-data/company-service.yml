@@ -1,0 +1,90 @@
+server:
+  port: ${PORT:8083}
+spring:
+  datasource:
+    url: ${COMPANY_DB_URL:jdbc:postgresql://localhost:5432/sanigest_company}
+    username: ${COMPANY_DB_USERNAME:company}
+    password: ${COMPANY_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: ${COMPANY_DDL_AUTO:update}
+    # Ejecuta los scripts SQL despues de que Hibernate actualice el esquema.
+    defer-datasource-initialization: true
+  sql:
+    init:
+      # Indices parciales y CHECK de company_invitations y outbox_events (idempotentes).
+      mode: always
+      schema-locations: classpath:db/company-invitations.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+# Sin JWT solo GET /actuator/health, /health/liveness y /health/readiness (libraries/security).
+# Liveness: solo el estado interno. Readiness: PostgreSQL (invitaciones y Outbox se escriben en la misma transaccion).
+# Kafka queda fuera a proposito: con el broker caido el Transactional Outbox acumula eventos y los publica despues,
+# asi que el servicio sigue aceptando operaciones. Tampoco Keycloak, User Service, Eureka ni Config Server.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+      show-details: never
+      show-components: never
+
+company:
+  grpc:
+    port: ${COMPANY_GRPC_PORT:50051}
+  invitation:
+    ttl: ${COMPANY_INVITATION_TTL:48h}
+    # Cifrado del token de invitacion. La clave (Base64 de 32 bytes) llega SOLO por variable de entorno
+    # o secreto; aqui no hay material criptografico. Sin clave valida el servicio no arranca.
+    encryption:
+      key-id: ${INVITATION_ENCRYPTION_KEY_ID:invitation-key-v1}
+      key: ${INVITATION_ENCRYPTION_KEY:}
+  outbox:
+    topics:
+      invitation-delivery: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
+    # Outbox Publisher (at-least-once). lease-duration >= 2 x publish-timeout y
+    # publish-timeout > kafka.producer.max-block + delivery-timeout; se valida al arrancar.
+    publisher:
+      enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+      poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
+      batch-size: ${OUTBOX_BATCH_SIZE:50}
+      max-concurrency: ${OUTBOX_MAX_CONCURRENCY:5}
+      lease-duration: ${OUTBOX_LEASE_DURATION:2m}
+      publish-timeout: ${OUTBOX_PUBLISH_TIMEOUT:15s}
+      max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+      initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
+      max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
+      shutdown-timeout: ${OUTBOX_SHUTDOWN_TIMEOUT:5s}
+  # Productor Kafka (kafka-messaging). acks=all y enable.idempotence=true son fijos en el codigo.
+  # Desarrollo: PLAINTEXT sin autenticacion. Produccion: TLS/SASL via company.kafka.properties con secretos.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    client-id: ${KAFKA_CLIENT_ID:company-service}
+    close-timeout: ${KAFKA_CLOSE_TIMEOUT:5s}
+    producer:
+      request-timeout: ${KAFKA_REQUEST_TIMEOUT:5s}
+      delivery-timeout: ${KAFKA_DELIVERY_TIMEOUT:10s}
+      max-block: ${KAFKA_MAX_BLOCK:3s}
+      retry-backoff: ${KAFKA_RETRY_BACKOFF:200ms}
+      max-in-flight: ${KAFKA_MAX_IN_FLIGHT:5}
+
+user:
+  grpc:
+    target: ${USER_GRPC_TARGET:localhost:50052}
+    timeout: ${USER_GRPC_TIMEOUT:10s}

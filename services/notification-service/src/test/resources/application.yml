@@ -1,0 +1,79 @@
+# Configuracion de pruebas: reemplaza src/main/resources/application.yml para no depender de Config Server
+# ni de Eureka. Reproduce lo necesario de config-data/notification-service.yml.
+spring:
+  application:
+    name: notification-service
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/notifications.sql,classpath:db/inbox.sql
+  mail:
+    host: localhost
+    port: 1025
+    protocol: smtp
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: false
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
+        debug: false
+eureka:
+  client:
+    enabled: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,invitationDecryption
+      show-details: never
+  health:
+    mail:
+      enabled: false
+notification:
+  # Deshabilitado por defecto; las pruebas de descifrado lo habilitan con claves SOLO DE PRUEBA.
+  invitation:
+    decryption:
+      enabled: false
+  frontend:
+    base-url: http://localhost:3000
+    invitation-accept-path: /invitations/accept
+  templates:
+    default-locale: es-DO
+    default-time-zone: America/Santo_Domingo
+    cache-enabled: true
+  # Envio deshabilitado: el contexto completo no abre conexiones SMTP. Las pruebas de Mailpit construyen su emisor.
+  mail:
+    enabled: false
+    mode: CAPTURE
+    from-address: notifications@sanigest.local
+    from-name: SaniGest
+  # Sin worker ni limpieza programada: las pruebas de entrega los habilitan o los ejecutan explicitamente.
+  delivery:
+    enabled: false
+    cleanup-enabled: false
+  # Las pruebas que necesitan Kafka arrancan su propio consumidor contra Testcontainers.
+  kafka:
+    consumer:
+      enabled: false
