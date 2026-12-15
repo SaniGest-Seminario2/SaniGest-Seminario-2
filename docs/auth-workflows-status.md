@@ -82,3 +82,25 @@ Se ejecutaron con imágenes reconstruidas desde el código actual (`-Dsanigest.e
 1. Construir la suite E2E por el Gateway reutilizando el `Browser` PKCE de `KeycloakAuthLifecycleIntegrationTest`.
 2. Desplegar TLS/mTLS en gRPC y HTTPS en Keycloak y el Gateway; distribuir y rotar los certificados.
 3. Endpoints de administración de plataforma (`PLATFORM_ADMIN`), cuando haga falta el primero.
+
+## Suite E2E full-stack (21 escenarios) — 2026-12-15
+
+Resultado: **21/21 PASS** (`SaniGestFullStackE2ETest`, ~160 s). Stack aislado con Testcontainers (red propia, credenciales
+efímeras, sin volúmenes de desarrollo): Keycloak + PostgreSQL, config, eureka, gateway, user, company, notification
+(cada uno con su PostgreSQL), Kafka y Mailpit. Keycloak se aprovisiona con el mismo `provision-realm.sh` del entorno real.
+Logs de los servicios en `services/gateway-service/target/e2e-logs/`.
+
+```bash
+mvn -B -ntp install -DskipTests && docker compose build
+mvn -B -ntp test -pl services/gateway-service -Dtest=SaniGestFullStackE2ETest -Dsanigest.e2e.images=true
+```
+
+Sin `-Dsanigest.e2e.images` la suite se omite (aparece como *skipped*), por eso `mvn verify` no la ejecuta.
+
+Observaciones:
+- **Sincronización de identidad con el mismo `iat`**: user-service ignora un token cuyo `iat` (granularidad 1 s) es igual al
+  último aplicado. No revierte cambios, pero un cambio en Keycloak seguido de un login en el mismo segundo no se aplica hasta
+  el siguiente token. Riesgo residual aceptado; cerrarlo exige consultar Keycloak (Admin API) en el desempate.
+- **Correo que deja de estar verificado**: Keycloak no emite tokens a esa cuenta (realm con `verifyEmail`), así que no llega
+  a user-service.
+- **Reutilización de refresh token**: Keycloak rechaza el token consumido e invalida la sesión.
