@@ -69,3 +69,8 @@ user:
   grpc:
     target: ${USER_GRPC_TARGET:localhost:50052}
     timeout: ${USER_GRPC_TIMEOUT:10s}
+
+customer:
+  grpc:
+    target: ${CUSTOMER_GRPC_TARGET:localhost:50053}
+    timeout: ${CUSTOMER_GRPC_TIMEOUT:10s}

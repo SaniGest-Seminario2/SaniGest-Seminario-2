@@ -1,0 +1,88 @@
+package com.sanigest.customer.mappers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.customer.v1.CreateCustomerRequest;
+import com.sanigest.contract.customer.v1.CustomerType;
+import com.sanigest.customer.dtos.CreateCustomerCommand;
+import com.sanigest.customer.entity.Customer;
+import com.sanigest.customer.enums.CustomerCategory;
+import com.sanigest.customer.enums.CustomerStatus;
+import com.sanigest.customer.enums.FiscalReceiptType;
+import com.sanigest.customer.enums.PaymentTerm;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import jakarta.validation.Validation;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+class CustomerGrpcMapperTest {
+
+    private final CustomerGrpcMapper mapper =
+        new CustomerGrpcMapper(Validation.buildDefaultValidatorFactory().getValidator());
+
+    @Test
+    void appliesFormDefaultsAndNormalizesOptionalTexts() {
+        var command = mapper.toCommand(CreateCustomerRequest.newBuilder()
+            .setCompanyId(10).setCustomerType(CustomerType.CUSTOMER_TYPE_INDIVIDUAL)
+            .setFullName("  Juan Pérez ").setEmail(" Juan@Example.COM ").setProvince("   ").build());
+
+        assertEquals("Juan Pérez", command.fullName());
+        assertEquals("juan@example.com", command.email());
+        assertNull(command.province());
+        assertEquals(CreateCustomerCommand.DEFAULT_COUNTRY, command.country());
+        assertEquals(FiscalReceiptType.FINAL_CONSUMER, command.fiscalReceiptType());
+        assertEquals(PaymentTerm.CASH, command.paymentTerm());
+        assertEquals(CustomerCategory.REGULAR, command.category());
+        assertEquals(CustomerStatus.ACTIVE, command.status());
+    }
+
+    @Test
+    void reportsAllShapeErrors() {
+        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
+            .setCompanyId(0).setEmail("no-es-correo").setPrimaryPhone("abc").build()));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertTrue(e.getMessage().contains("companyId: Debe ser un identificador positivo"), e.getMessage());
+        assertTrue(e.getMessage().contains("customerType: Es obligatorio"), e.getMessage());
+        assertTrue(e.getMessage().contains("fullName: Es obligatorio"), e.getMessage());
+        assertTrue(e.getMessage().contains("email: Debe ser un correo electrónico válido"), e.getMessage());
+        assertTrue(e.getMessage().contains("primaryPhone: Debe ser un teléfono válido"), e.getMessage());
+    }
+
+    @Test
+    void acceptsCommonDominicanPhoneFormats() {
+        for (String phone : new String[] {"809-555-1234", "(829) 555-9876", "+1 849 555 0000", "8095551234"}) {
+            var command = mapper.toCommand(CreateCustomerRequest.newBuilder().setCompanyId(1)
+                .setCustomerType(CustomerType.CUSTOMER_TYPE_INDIVIDUAL).setFullName("Juan")
+                .setPrimaryPhone(phone).setSecondaryPhone(phone).build());
+            assertEquals(phone, command.primaryPhone());
+        }
+    }
+
+    @Test
+    void unknownEnumValueIsAValidationError() {
+        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
+            .setCompanyId(1).setCustomerTypeValue(99).setFullName("Juan").build()));
+        assertTrue(e.getMessage().startsWith("customerType: valor inválido"), e.getMessage());
+    }
+
+    @Test
+    void responseUsesPrefixedEnumsAndEmptyStringsForMissingValues() {
+        var command = new CreateCustomerCommand(10, com.sanigest.customer.enums.CustomerType.LEGAL_ENTITY,
+            "Distribuidora SRL", "401007551", null, null, null, null, null, null, "República Dominicana",
+            FiscalReceiptType.TAX_CREDIT, PaymentTerm.BOTH, CustomerCategory.CORPORATE, CustomerStatus.INACTIVE, null);
+        UUID actor = UUID.randomUUID();
+        var response = mapper.toResponse(Customer.create(command, actor));
+
+        assertEquals(CustomerType.CUSTOMER_TYPE_LEGAL_ENTITY, response.getCustomerType());
+        assertEquals("FISCAL_RECEIPT_TYPE_TAX_CREDIT", response.getFiscalReceiptType().name());
+        assertEquals("PAYMENT_TERM_BOTH", response.getPaymentTerm().name());
+        assertEquals("CUSTOMER_CATEGORY_CORPORATE", response.getCategory().name());
+        assertEquals("CUSTOMER_STATUS_INACTIVE", response.getStatus().name());
+        assertEquals("", response.getEmail());
+        assertEquals(actor.toString(), response.getCreatedBy());
+    }
+}

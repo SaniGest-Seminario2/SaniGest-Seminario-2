@@ -199,7 +199,7 @@ Garantías actuales:
 - **Sin dependencias circulares.** Company Service llama a User Service y nunca al revés.
 - **Estado de la empresa.** Hoy la empresa no tiene ciclo de vida propio (activa/suspendida). Cuando exista, debe ser una condición más en `CompanyAuthorizationService`.
 
-Pendiente para cuando exista el primer servicio consumidor:
+Primer servicio consumidor: **customer-service** (`CUSTOMERS_*`, ver [customer-api.md](customer-api.md)), con su cliente confidencial `sanigest-customer-service` en `provision-realm.sh` y una fila en `sanigest.security.service-auth.callers` limitada a `CheckPermissions`. Cada servicio nuevo repite ese patrón:
 
 - Su cliente confidencial en Keycloak (en `provision-realm.sh`) y su fila en `sanigest.security.service-auth.callers`.
 - Evaluación siempre por empresa y prevención de escalamiento de privilegios.

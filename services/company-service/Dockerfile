@@ -12,6 +12,9 @@ COPY libraries/errors ./libraries/errors
 RUN mvn -B -ntp -f libraries/errors/pom.xml install -DskipTests
 COPY libraries/user-contract ./libraries/user-contract
 RUN mvn -B -ntp -f libraries/user-contract/pom.xml install -DskipTests
+COPY libraries/customer-contract ./libraries/customer-contract
+RUN mvn -B -ntp -f libraries/customer-contract/pom.xml install -DskipTests
+
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
 COPY libraries/kafka-messaging ./libraries/kafka-messaging

@@ -16,13 +16,14 @@ Importe `docs/SaniGest.postman_collection.json` (colección **SaniGest API**). L
 
 ## Ejecutar
 
-**Run collection** sobre las carpetas **Usuarios**, **Empresas** e **Invitaciones**. Las carpetas de aceptación se ejecutan aparte (ver más abajo). Todas las respuestas se validan además con el test común *Formato ApiResponse*.
+**Run collection** sobre las carpetas **Usuarios**, **Empresas**, **Invitaciones** y **Clientes**. Las carpetas de aceptación se ejecutan aparte (ver más abajo). Todas las respuestas se validan además con el test común *Formato ApiResponse*.
 
 | Carpeta | Peticiones |
 |---|---|
 | Usuarios | Perfil sin inicializar (404), inicializar (200), inicializar otra vez (mismo UUID), obtener perfil (200), sin token (401), token manipulado (401) |
 | Empresas | Crear empresa (201), datos inválidos (400), sin token (401) |
 | Invitaciones | Crear invitación (201, guarda `invitation_id`), pendiente duplicada (409), rol OWNER (400), rol desconocido (400), campos no permitidos (400), sin token (401). Requiere ejecutar antes *Crear empresa*. Ver [company-invitation-api.md](company-invitation-api.md) |
+| Clientes | Crear persona jurídica (201, RNC válido generado en cada ejecución, guarda `customer_id`), documento duplicado (409), persona física con valores por defecto (201), crédito fiscal sin documento (400), persona jurídica con cédula (400), dígito verificador inválido (400), valor de dropdown desconocido (400), campos no permitidos (400), sin token (401). Requiere ejecutar antes *Crear empresa*. Ver [customer-api.md](customer-api.md) |
 | Aceptación · propietario | Crear invitación para `recipient_email` (201, guarda `invitation_id`), aceptar con la cuenta del propietario (403). Token de la colección |
 | Aceptación · destinatario | Inicializar perfil del destinatario (200), aceptar (200, guarda `membership_id`), repetir (200, misma membresía), token con formato inválido (400), campos no permitidos (400), sin token (401). Token propio de la carpeta |
 | Rechazo · propietario | Crear invitación para rechazar (201, guarda `decline_invitation_id`). Exige que no quede otra invitación PENDING para `recipient_email` en la empresa (si no, 409). Token de la colección |

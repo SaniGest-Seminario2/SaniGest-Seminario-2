@@ -6,8 +6,10 @@
 #   - token settings de seguridad (access token 15 min, rotacion de refresh token sin reutilizacion);
 #   - clientes publicos sanigest-local y sanigest-postman: PKCE S256, sin direct grants, mapper de audiencia
 #     sanigest-api (se crean si faltan, con la misma definicion del JSON de importacion);
-#   - client scopes de servicio sanigest.user.delegated y sanigest.company.delegated con su mapper de audiencia;
-#   - clientes confidenciales por servicio (client credentials) sanigest-gateway-service y sanigest-company-service,
+#   - client scopes de servicio sanigest.user.delegated, sanigest.company.delegated y sanigest.customer.delegated
+#     con su mapper de audiencia;
+#   - clientes confidenciales por servicio (client credentials) sanigest-gateway-service, sanigest-company-service
+#     y sanigest-customer-service,
 #     con secretos tomados SOLO de variables de entorno y sin el rol USER en su service account.
 #
 # Garantias: nunca elimina el realm, usuarios, credenciales ni clientes; no toca usuarios humanos; no imprime
@@ -27,10 +29,13 @@ DRY_RUN=${DRY_RUN:-false}
 API_AUDIENCE=${SANIGEST_API_AUDIENCE:-sanigest-api}
 USER_SERVICE_AUDIENCE=${USER_SERVICE_AUDIENCE:-sanigest-user-service}
 COMPANY_SERVICE_AUDIENCE=${COMPANY_SERVICE_AUDIENCE:-sanigest-company-service}
+CUSTOMER_SERVICE_AUDIENCE=${CUSTOMER_SERVICE_AUDIENCE:-sanigest-customer-service}
 GATEWAY_CLIENT_ID=${GATEWAY_SERVICE_CLIENT_ID:-sanigest-gateway-service}
 COMPANY_CLIENT_ID=${COMPANY_SERVICE_CLIENT_ID:-sanigest-company-service}
+CUSTOMER_CLIENT_ID=${CUSTOMER_SERVICE_CLIENT_ID:-sanigest-customer-service}
 USER_SCOPE=sanigest.user.delegated
 COMPANY_SCOPE=sanigest.company.delegated
+CUSTOMER_SCOPE=sanigest.customer.delegated
 WAIT_SECONDS=${KEYCLOAK_WAIT_SECONDS:-180}
 MIN_SECRET_LENGTH=32
 
@@ -274,6 +279,7 @@ main() {
   case "$DRY_RUN" in true|false) ;; *) fail "DRY_RUN debe ser true o false";; esac
   require_secret GATEWAY_SERVICE_CLIENT_SECRET
   require_secret COMPANY_SERVICE_CLIENT_SECRET
+  require_secret CUSTOMER_SERVICE_CLIENT_SECRET
   wait_for_keycloak
   kc get "realms/$REALM" --fields realm --format csv --noquotes >/dev/null 2>&1 \
     || fail "el realm $REALM no existe: arranca Keycloak con --import-realm antes de aprovisionar"
@@ -284,8 +290,11 @@ main() {
   ensure_public_client sanigest-postman
   ensure_service_scope "$USER_SCOPE" "$USER_SERVICE_AUDIENCE"
   ensure_service_scope "$COMPANY_SCOPE" "$COMPANY_SERVICE_AUDIENCE"
-  ensure_service_client "$GATEWAY_CLIENT_ID" GATEWAY_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE"
+  ensure_service_scope "$CUSTOMER_SCOPE" "$CUSTOMER_SERVICE_AUDIENCE"
+  ensure_service_client "$GATEWAY_CLIENT_ID" GATEWAY_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
+    "$CUSTOMER_SCOPE"
   ensure_service_client "$COMPANY_CLIENT_ID" COMPANY_SERVICE_CLIENT_SECRET basic "$USER_SCOPE"
+  ensure_service_client "$CUSTOMER_CLIENT_ID" CUSTOMER_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE"
 
   if [ "$DRY_RUN" = "true" ]; then
     log "Cambios pendientes: $PENDING (no se aplico ninguno)"

@@ -136,6 +136,14 @@
     {
       "key": "decline_invitation_id",
       "value": ""
+    },
+    {
+      "key": "customer_id",
+      "value": ""
+    },
+    {
+      "key": "customer_tax_id",
+      "value": ""
     }
   ],
   "item": [
@@ -649,6 +657,380 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{invited_email}}\",\n  \"role\": \"ACCOUNTANT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Clientes",
+      "description": "Alta de clientes (POST /companies/{companyId}/customers). Requiere ejecutar antes *Crear empresa*. Ver docs/customer-api.md.",
+      "item": [
+        {
+          "name": "Crear cliente persona jurídica → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"LEGAL_ENTITY\",\n  \"fullName\": \"Distribuidora La Económica SRL\",\n  \"taxId\": \"{{customer_tax_id}}\",\n  \"primaryPhone\": \"809-555-1234\",\n  \"email\": \"Compras@LaEconomica.example\",\n  \"secondaryPhone\": \"(829) 555-9876\",\n  \"address\": \"Av. 27 de Febrero #100\",\n  \"province\": \"Distrito Nacional\",\n  \"municipality\": \"Santo Domingo de Guzmán\",\n  \"fiscalReceiptType\": \"TAX_CREDIT\",\n  \"paymentTerm\": \"CREDIT\",\n  \"category\": \"WHOLESALE\",\n  \"status\": \"ACTIVE\",\n  \"notes\": \"Cliente de prueba de Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Genera un RNC válido nuevo en cada ejecución (customer_tax_id) y guarda customer_id. Requiere CUSTOMERS_CREATE (OWNER, ADMIN o BILLER)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// RNC ficticio con dígito verificador válido (DGII, módulo 11): nuevo en cada ejecución para no chocar con el 409.",
+                  "const base = String(Math.floor(Math.random() * 1e8)).padStart(8, '0');",
+                  "const weights = [7, 9, 8, 6, 5, 4, 3, 2];",
+                  "const sum = weights.reduce((acc, w, i) => acc + w * Number(base[i]), 0);",
+                  "const r = sum % 11;",
+                  "const check = r === 0 ? 2 : r === 1 ? 1 : 11 - r;",
+                  "if (check > 9) { throw new Error('Reintentar: base sin dígito verificador de un dígito'); }",
+                  "pm.collectionVariables.set('customer_tax_id', base + check);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Cliente con los datos normalizados', () => {",
+                  "  const c = pm.response.json().data;",
+                  "  pm.expect(c.id).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.expect(String(c.companyId)).to.eql(String(pm.collectionVariables.get('company_id')));",
+                  "  pm.expect(c.customerType).to.eql('LEGAL_ENTITY');",
+                  "  pm.expect(c.taxId).to.eql(pm.collectionVariables.get('customer_tax_id'));",
+                  "  pm.expect(c.email).to.eql('compras@laeconomica.example');",
+                  "  pm.expect(c.country).to.eql('República Dominicana');",
+                  "  pm.expect(c.fiscalReceiptType).to.eql('TAX_CREDIT');",
+                  "  pm.expect(c.paymentTerm).to.eql('CREDIT');",
+                  "  pm.expect(c.category).to.eql('WHOLESALE');",
+                  "  pm.expect(c.status).to.eql('ACTIVE');",
+                  "  pm.expect(c.createdBy).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.collectionVariables.set('customer_id', c.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Documento duplicado en la empresa → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"LEGAL_ENTITY\",\n  \"fullName\": \"Otra razón social SRL\",\n  \"taxId\": \"{{customer_tax_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mismo RNC que la petición anterior (con o sin guiones se considera el mismo documento)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Persona física con valores por defecto → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"INDIVIDUAL\",\n  \"fullName\": \"Juan Pérez\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Valores por defecto del formulario', () => {",
+                  "  const c = pm.response.json().data;",
+                  "  pm.expect(c.taxId).to.be.null;",
+                  "  pm.expect(c.country).to.eql('República Dominicana');",
+                  "  pm.expect(c.fiscalReceiptType).to.eql('FINAL_CONSUMER');",
+                  "  pm.expect(c.paymentTerm).to.eql('CASH');",
+                  "  pm.expect(c.category).to.eql('REGULAR');",
+                  "  pm.expect(c.status).to.eql('ACTIVE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crédito fiscal sin documento → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"LEGAL_ENTITY\",\n  \"fullName\": \"Empresa sin RNC SRL\",\n  \"fiscalReceiptType\": \"TAX_CREDIT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Detalle de validación', () => {",
+                  "  const r = pm.response.json();",
+                  "  pm.expect(r.message).to.eql('Error de validación');",
+                  "  pm.expect(r.data).to.include(\"taxId: Es obligatorio para el comprobante B01\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Persona jurídica con cédula → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"LEGAL_ENTITY\",\n  \"fullName\": \"Empresa con cédula SRL\",\n  \"taxId\": \"001-1391820-5\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Detalle de validación', () => {",
+                  "  const r = pm.response.json();",
+                  "  pm.expect(r.message).to.eql('Error de validación');",
+                  "  pm.expect(r.data).to.include(\"taxId: Debe ser un RNC válido (9 dígitos)\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cédula con dígito verificador inválido → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"INDIVIDUAL\",\n  \"fullName\": \"María Gómez\",\n  \"taxId\": \"001-1391820-6\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Detalle de validación', () => {",
+                  "  const r = pm.response.json();",
+                  "  pm.expect(r.message).to.eql('Error de validación');",
+                  "  pm.expect(r.data).to.include(\"taxId: Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Valor de dropdown desconocido → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"PERSONA\",\n  \"fullName\": \"Juan Pérez\",\n  \"paymentTerm\": \"SEMANAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Detalle de validación', () => {",
+                  "  const r = pm.response.json();",
+                  "  pm.expect(r.message).to.eql('Error de validación');",
+                  "  pm.expect(r.data).to.include(\"customerType: Valor no permitido\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Campos no permitidos → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"INDIVIDUAL\",\n  \"fullName\": \"Juan Pérez\",\n  \"createdBy\": \"00000000-0000-0000-0000-000000000000\",\n  \"companyId\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El actor sale del JWT y la empresa de la ruta: no se aceptan en el cuerpo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Detalle de validación', () => {",
+                  "  const r = pm.response.json();",
+                  "  pm.expect(r.message).to.eql('Error de validación');",
+                  "  pm.expect(r.data).to.include(\"createdBy: campo no permitido\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/companies/{{company_id}}/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"INDIVIDUAL\",\n  \"fullName\": \"Juan Pérez\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

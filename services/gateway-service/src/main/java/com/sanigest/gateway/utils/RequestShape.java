@@ -105,6 +105,19 @@ public final class RequestShape {
         return text.strip();
     }
 
+    /** Texto opcional de un cuerpo JSON: ausente o {@code null} ⇒ cadena vacía (así lo representa gRPC). */
+    public String optionalText(Map<String, Object> json, String field) {
+        Object value = json.get(field);
+        if (value == null) {
+            return "";
+        }
+        if (!(value instanceof String text)) {
+            problems.add(field + ": Debe ser texto");
+            return "";
+        }
+        return text.strip();
+    }
+
     /** Lista obligatoria de textos de un cuerpo JSON, con tamaño entre 1 y {@code max}. */
     public List<String> requiredTextList(Map<String, Object> json, String field, int max) {
         Object value = json.get(field);
