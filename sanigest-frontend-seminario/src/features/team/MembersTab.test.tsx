@@ -5,7 +5,7 @@ import { http } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { apiUrl, fail, ok, server } from '@/test/server'
 import { MembersTab } from './MembersTab'
-import { ANA, LUIS, ME, member, page, renderAt, useActorBackend } from './support/renderTeam'
+import { ANA, LUIS, ME, member, page, renderAt, mockActorBackend } from './support/renderTeam'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
@@ -31,7 +31,7 @@ const rowOf = async (text: RegExp) => (await screen.findByText(text)).closest('t
 
 describe('MembersTab', () => {
   it('lista con "Tú" y guarda filtros y página en la URL', async () => {
-    useActorBackend('ADMIN', MANAGER_PERMISSIONS)
+    mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const urls: URL[] = []
     useMembers((url) => urls.push(url))
     const { router } = renderMembers('/team/members?page=2')
@@ -50,7 +50,7 @@ describe('MembersTab', () => {
   })
 
   it('ignora filtros inválidos de la URL', async () => {
-    useActorBackend('ADMIN', MANAGER_PERMISSIONS)
+    mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const urls: URL[] = []
     useMembers((url) => urls.push(url))
     renderMembers('/team/members?status=FOO&role=OWNERX&page=-3')
@@ -61,7 +61,7 @@ describe('MembersTab', () => {
   })
 
   it('cambia el rol y avisa "Rol actualizado"', async () => {
-    useActorBackend('ADMIN', MANAGER_PERMISSIONS)
+    mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const state = useMembers()
     let body: unknown
     server.use(http.patch(apiUrl('/companies/1/members/:userId/role'), async ({ request, params }) => {
@@ -84,7 +84,7 @@ describe('MembersTab', () => {
   })
 
   it('suspende solo tras confirmar', async () => {
-    useActorBackend('ADMIN', MANAGER_PERMISSIONS)
+    mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     useMembers()
     let calls = 0
     server.use(http.post(apiUrl('/companies/1/members/:userId/suspend'), () => {
@@ -101,7 +101,7 @@ describe('MembersTab', () => {
   })
 
   it('409: explica el conflicto y recarga la lista', async () => {
-    useActorBackend('ADMIN', MANAGER_PERMISSIONS)
+    mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const state = useMembers()
     server.use(http.post(apiUrl('/companies/1/members/:userId/reactivate'), () => fail(409, 'Conflicto')))
     renderMembers()
@@ -113,7 +113,7 @@ describe('MembersTab', () => {
   })
 
   it('504: una sola llamada, sin reintento, y recarga para verificar', async () => {
-    useActorBackend('ADMIN', MANAGER_PERMISSIONS)
+    mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const state = useMembers()
     let calls = 0
     server.use(http.delete(apiUrl('/companies/1/members/:userId'), () => {

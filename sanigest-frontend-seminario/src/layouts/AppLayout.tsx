@@ -11,8 +11,12 @@ export function AppLayout() {
   const sidebarId = useId()
   const { pathname } = useLocation()
 
-  // En móvil el menú se cierra al navegar y con Escape.
-  useEffect(() => setMenuOpen(false), [pathname])
+  // En móvil el menú se cierra al navegar (ajuste durante el render, sin efecto) y con Escape.
+  const [lastPathname, setLastPathname] = useState(pathname)
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname)
+    setMenuOpen(false)
+  }
   useEffect(() => {
     if (!menuOpen) return
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }

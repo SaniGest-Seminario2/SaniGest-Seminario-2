@@ -29,7 +29,7 @@ export const company = {
 }
 
 /** Actor con su rol y permisos en la empresa 1; cuenta las llamadas a permisos para verificar invalidaciones. */
-export function useActorBackend(role: Role, permissions: string[]) {
+export function mockActorBackend(role: Role, permissions: string[]) {
   const calls = { permissions: 0 }
   server.use(
     http.get(apiUrl('/users/me'), () => ok(me)),

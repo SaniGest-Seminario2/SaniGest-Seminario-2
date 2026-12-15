@@ -63,9 +63,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
   // Destino decidido en el arranque. Se renderiza como <Navigate> desde aquí (y no con navigate() en el efecto): así las
   // rutas hijas no llegan a montarse en la ruta original, donde su propia redirección (p. ej. la de `/`) ganaría.
   const [redirectTo, setRedirectTo] = useState<string | null>(null)
-  useEffect(() => {
-    if (redirectTo !== null && location.pathname === redirectTo) setRedirectTo(null)
-  }, [redirectTo, location.pathname])
+  // Al llegar al destino se olvida (ajuste durante el render, sin efecto).
+  if (redirectTo !== null && location.pathname === redirectTo) setRedirectTo(null)
+  // Efecto legítimo: la decisión lee almacenamiento externo (última empresa, invitación pendiente) y despacha a Redux,
+  // así que no puede calcularse durante el render. Se ejecuta una sola vez por arranque (`decided`).
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (decided || companies.data === undefined) return
     const active = companies.data.filter((c) => c.membershipStatus === 'ACTIVE')
@@ -87,6 +89,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     }
     setDecided(true)
   }, [decided, companies.data, companyId, dispatch, location.pathname])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // 4. Permisos de la empresa activa.
   const permissions = useGetMyPermissionsQuery(decided && companyId !== null ? companyId : skipToken)

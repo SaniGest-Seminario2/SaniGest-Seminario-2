@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { apiUrl, fail, ok, server } from '@/test/server'
 import { useActivePermissions } from '@/features/company/usePermission'
 import { TransferOwnershipSection } from './components/TransferOwnershipSection'
-import { ANA, LUIS, ME, member, page, renderAt, useActorBackend } from './support/renderTeam'
+import { ANA, LUIS, ME, member, page, renderAt, mockActorBackend } from './support/renderTeam'
 
 /** Suscribe los permisos como lo hace el AppLayout, para observar su invalidación. */
 function PermissionsProbe() {
@@ -19,7 +19,7 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 function setup(transfer: () => Response | Promise<Response>) {
-  const calls = useActorBackend('OWNER', ['COMPANY_READ', 'COMPANY_OWNERSHIP_TRANSFER', 'MEMBERS_READ'])
+  const calls = mockActorBackend('OWNER', ['COMPANY_READ', 'COMPANY_OWNERSHIP_TRANSFER', 'MEMBERS_READ'])
   const state = { transfers: 0, body: undefined as unknown }
   server.use(
     http.get(apiUrl('/companies/:id/members'), () => ok(page([member(ME, 'OWNER'), member(ANA, 'ADMIN'), member(LUIS, 'VIEWER')]))),

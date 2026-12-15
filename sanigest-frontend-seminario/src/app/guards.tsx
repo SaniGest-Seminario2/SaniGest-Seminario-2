@@ -9,7 +9,7 @@ import { NoAccessPage } from '@/pages/pages'
 import { LoadingScreen } from '@/shared/ui/screens'
 
 /** A dónde ir sin empresa activa: sin membresías activas, a la bienvenida; con alguna, a elegir. */
-export function useNoCompanyDestination(): string | null {
+function useNoCompanyDestination(): string | null {
   const { data } = useGetMyCompaniesQuery()
   if (data === undefined) return null
   return data.some((c) => c.membershipStatus === 'ACTIVE') ? '/select-company' : '/welcome'
