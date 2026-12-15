@@ -101,7 +101,7 @@ import com.sanigest.company.support.MutableClock;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
-    CompanyInvitationService.class, CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
     OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class, OutboxRetryPolicy.class,

@@ -1,6 +1,42 @@
 server:
   port: ${PORT:8082}
 
+# Primera barrera JWT (los servicios vuelven a validar). Mismo issuer y JWKS que user/company-service.
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
+          jws-algorithms: RS256
+
+# Audiencia obligatoria de los access tokens de usuario (mapper sanigest-api-audience del realm).
+sanigest:
+  security:
+    jwt:
+      audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
+    # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
+    # El secreto no tiene valor por defecto: sin GATEWAY_SERVICE_CLIENT_SECRET el servicio no arranca.
+    service-client:
+      client-id: ${GATEWAY_SERVICE_CLIENT_ID:sanigest-gateway-service}
+      client-secret: ${GATEWAY_SERVICE_CLIENT_SECRET}
+      token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
+
+# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
+# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+  grpc:
+    tls:
+      mode: ${GRPC_TLS_MODE:PLAINTEXT}
+      certificate-chain: ${GRPC_TLS_CERTIFICATE_CHAIN:}
+      private-key: ${GRPC_TLS_PRIVATE_KEY:}
+      trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}
+
+# Origenes de navegador permitidos (frontend Vite en el puerto 3000). Lista separada por comas, sin comodines.
+gateway:
+  cors:
+    allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+
 eureka:
   client:
     service-url:

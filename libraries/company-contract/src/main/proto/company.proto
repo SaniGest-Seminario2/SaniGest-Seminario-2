@@ -15,6 +15,51 @@ service CompanyService {
   // Idempotente para el mismo destinatario: repetirla tras un éxito devuelve el estado actual sin nuevos efectos.
   // Operación de escritura: el cliente no debe reintentarla automáticamente.
   rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse);
+  // El destinatario autenticado (correo verificado vigente igual al de la invitación) rechaza una invitación
+  // PENDING vigente: pasa a DECLINED (terminal), no crea membresía e impide aceptarla después. No exige el token:
+  // la autorización es la identidad verificada del destinatario. Idempotente para el mismo destinatario.
+  // Operación de escritura: el cliente no debe reintentarla automáticamente.
+  rpc DeclineInvitation(DeclineInvitationRequest) returns (DeclineInvitationResponse);
+
+  // ---- Consultas multiempresa (onboarding). El actor siempre se obtiene del JWT validado. ----
+
+  // Empresa visible para un miembro ACTIVE con COMPANY_READ.
+  rpc GetCompany(GetCompanyRequest) returns (CompanyResponse);
+  // Empresas en las que el usuario autenticado tiene membresía ACTIVE o SUSPENDED (nunca INACTIVE).
+  rpc ListMyCompanies(ListMyCompaniesRequest) returns (ListMyCompaniesResponse);
+  // Membresía del usuario autenticado en la empresa (ACTIVE o SUSPENDED). Sin membresía: PERMISSION_DENIED genérico.
+  rpc GetMyMembership(GetMyMembershipRequest) returns (MembershipResponse);
+  // Permisos efectivos (informativos para el frontend) del usuario autenticado. Exige membresía ACTIVE.
+  rpc GetMyPermissions(GetMyPermissionsRequest) returns (EffectivePermissionsResponse);
+  // Autorización distribuida: ¿el usuario autenticado tiene estos permisos en la empresa? Sin membresía ACTIVE todas
+  // las decisiones son false (no revela si la empresa existe). Fail-closed: un error nunca equivale a "permitido".
+  rpc CheckPermissions(CheckPermissionsRequest) returns (CheckPermissionsResponse);
+
+  // ---- Ciclo de vida de invitaciones (administración). ----
+
+  rpc ListInvitations(ListInvitationsRequest) returns (ListInvitationsResponse);
+  rpc GetInvitation(GetInvitationRequest) returns (CompanyInvitationResponse);
+  // PENDING vigente -> REVOKED. Idempotente: revocar una invitación ya REVOKED devuelve su estado sin efectos.
+  // Operación de escritura: el cliente no debe reintentarla automáticamente.
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (CompanyInvitationResponse);
+  // Rota el token (el anterior deja de servir), renueva la vigencia y registra un nuevo evento de entrega.
+  // Solo PENDING vigente; sujeto a espera mínima y a un máximo de reenvíos. No se reintenta automáticamente.
+  rpc ResendInvitation(ResendInvitationRequest) returns (CompanyInvitationResponse);
+  // Invitaciones PENDING vigentes dirigidas al correo verificado del usuario autenticado. Nunca contiene el token:
+  // aceptar sigue exigiendo el token del correo.
+  rpc ListMyInvitations(ListMyInvitationsRequest) returns (ListMyInvitationsResponse);
+
+  // ---- Gestión de miembros. El objetivo se identifica por (company_id, user_id); nunca por un id global. ----
+
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse);
+  rpc GetMember(GetMemberRequest) returns (MembershipResponse);
+  rpc UpdateMemberRole(UpdateMemberRoleRequest) returns (MembershipResponse);
+  rpc SuspendMember(MemberActionRequest) returns (MembershipResponse);
+  rpc ReactivateMember(MemberActionRequest) returns (MembershipResponse);
+  // Baja lógica (INACTIVE): conserva el historial. Una nueva invitación aceptada puede reincorporar al usuario.
+  rpc RemoveMember(MemberActionRequest) returns (MembershipResponse);
+  // Solo el OWNER. Atómica: el OWNER actual pasa a ADMIN y el destino (miembro ACTIVE) pasa a OWNER.
+  rpc TransferOwnership(TransferOwnershipRequest) returns (TransferOwnershipResponse);
 }
 message CreateCompanyRequest {
   string name = 1; string legal_name = 2; string tax_id = 3; string company_type = 4;
@@ -48,6 +93,7 @@ enum InvitationStatus {
   INVITATION_STATUS_ACCEPTED = 2;
   INVITATION_STATUS_EXPIRED = 3;
   INVITATION_STATUS_REVOKED = 4;
+  INVITATION_STATUS_DECLINED = 5;             // rechazada por el destinatario (terminal)
 }
 
 // El invitador se obtiene del JWT validado; nunca del mensaje.
@@ -58,6 +104,8 @@ message CreateInvitationRequest {
 }
 
 // Solo metadatos: nunca contiene el token, su hash ni material cifrado.
+// `status` es el estado EFECTIVO: una invitación PENDING cuya fecha venció se informa como EXPIRED aunque el estado
+// persistido aún no se haya actualizado.
 message CompanyInvitationResponse {
   string id = 1;                              // UUID de la invitación
   int64 company_id = 2;
@@ -67,6 +115,15 @@ message CompanyInvitationResponse {
   string invited_by = 6;                      // UUID interno del invitador (User Service)
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp expires_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  int32 resend_count = 10;                    // reenvíos realizados (cada uno rotó el token)
+  google.protobuf.Timestamp last_sent_at = 11; // último registro de entrega (creación o reenvío)
+  google.protobuf.Timestamp accepted_at = 12;
+  string accepted_by = 13;                    // UUID interno; vacío si no fue aceptada
+  google.protobuf.Timestamp revoked_at = 14;
+  string revoked_by = 15;                     // UUID interno; vacío si no fue revocada
+  google.protobuf.Timestamp declined_at = 16;
+  string declined_by = 17;                    // UUID interno del destinatario; vacío si no fue rechazada
 }
 
 // Estado de una membresía dentro de una empresa (no el estado global de la cuenta).
@@ -94,4 +151,159 @@ message AcceptInvitationResponse {
   MembershipStatus membership_status = 6;     // estado actual de la membresía
   InvitationStatus invitation_status = 7;
   google.protobuf.Timestamp accepted_at = 8;
+}
+
+message DeclineInvitationRequest {
+  string invitation_id = 1;                   // UUID de la invitación
+}
+
+// Solo metadatos: nunca contiene el token, su hash ni el correo.
+message DeclineInvitationResponse {
+  string invitation_id = 1;
+  int64 company_id = 2;
+  InvitationStatus invitation_status = 3;     // DECLINED
+  google.protobuf.Timestamp declined_at = 4;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Consultas multiempresa y autorización distribuida
+// ---------------------------------------------------------------------------------------------------------------
+
+message GetCompanyRequest { int64 company_id = 1; }
+message ListMyCompaniesRequest {}
+message GetMyMembershipRequest { int64 company_id = 1; }
+message GetMyPermissionsRequest { int64 company_id = 1; }
+
+message MyCompany {
+  int64 company_id = 1;
+  string company_name = 2;
+  string membership_id = 3;
+  CompanyRole role = 4;
+  MembershipStatus membership_status = 5;
+  google.protobuf.Timestamp joined_at = 6;
+}
+
+message ListMyCompaniesResponse { repeated MyCompany companies = 1; }
+
+message MembershipResponse {
+  string membership_id = 1;
+  int64 company_id = 2;
+  string user_id = 3;                         // UUID interno (User Service)
+  CompanyRole role = 4;
+  MembershipStatus status = 5;
+  google.protobuf.Timestamp joined_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+message EffectivePermissionsResponse {
+  int64 company_id = 1;
+  string membership_id = 2;
+  CompanyRole role = 3;
+  repeated string permissions = 4;            // nombres de CompanyPermission, ordenados
+}
+
+// Máximo 50 permisos por consulta. Un nombre desconocido es INVALID_ARGUMENT (error de programación del llamador).
+message CheckPermissionsRequest {
+  int64 company_id = 1;
+  repeated string permissions = 2;
+}
+
+message PermissionDecision {
+  string permission = 1;
+  bool allowed = 2;
+}
+
+message CheckPermissionsResponse {
+  bool allowed = 1;                           // true solo si TODOS los permisos están concedidos
+  repeated PermissionDecision decisions = 2;
+  CompanyRole role = 3;                       // UNSPECIFIED si no hay membresía ACTIVE
+}
+
+message PageInfo {
+  int32 page = 1;                             // base 0
+  int32 size = 2;
+  int64 total_elements = 3;
+  int32 total_pages = 4;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Invitaciones
+// ---------------------------------------------------------------------------------------------------------------
+
+enum InvitationSort {
+  INVITATION_SORT_UNSPECIFIED = 0;            // created_at descendente
+  INVITATION_SORT_CREATED_AT_DESC = 1;
+  INVITATION_SORT_CREATED_AT_ASC = 2;
+  INVITATION_SORT_EXPIRES_AT_ASC = 3;
+  INVITATION_SORT_EXPIRES_AT_DESC = 4;
+}
+
+message ListInvitationsRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  InvitationStatus status = 4;                // estado efectivo; UNSPECIFIED = todos
+  CompanyRole role = 5;                       // UNSPECIFIED = todos
+  string email = 6;                           // coincidencia exacta del correo normalizado; vacío = todos
+  InvitationSort sort = 7;
+}
+
+message ListInvitationsResponse {
+  repeated CompanyInvitationResponse invitations = 1;
+  PageInfo page = 2;
+}
+
+message GetInvitationRequest { int64 company_id = 1; string invitation_id = 2; }
+message RevokeInvitationRequest { int64 company_id = 1; string invitation_id = 2; }
+message ResendInvitationRequest { int64 company_id = 1; string invitation_id = 2; }
+message ListMyInvitationsRequest {}
+
+// Invitación pendiente vista por su destinatario. Sin token, hash ni datos del invitador.
+message MyInvitation {
+  string invitation_id = 1;
+  int64 company_id = 2;
+  string company_name = 3;
+  CompanyRole role = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+message ListMyInvitationsResponse { repeated MyInvitation invitations = 1; }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Miembros
+// ---------------------------------------------------------------------------------------------------------------
+
+message ListMembersRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  MembershipStatus status = 4;                // UNSPECIFIED = ACTIVE y SUSPENDED (los INACTIVE solo si se piden)
+  CompanyRole role = 5;                       // UNSPECIFIED = todos
+}
+
+message ListMembersResponse {
+  repeated MembershipResponse members = 1;
+  PageInfo page = 2;
+}
+
+message GetMemberRequest { int64 company_id = 1; string user_id = 2; }
+
+message UpdateMemberRoleRequest {
+  int64 company_id = 1;
+  string user_id = 2;
+  CompanyRole role = 3;
+}
+
+message MemberActionRequest { int64 company_id = 1; string user_id = 2; }
+
+message TransferOwnershipRequest {
+  int64 company_id = 1;
+  string new_owner_user_id = 2;
+}
+
+message TransferOwnershipResponse {
+  int64 company_id = 1;
+  MembershipResponse previous_owner = 2;      // ahora ADMIN
+  MembershipResponse new_owner = 3;           // ahora OWNER
 }

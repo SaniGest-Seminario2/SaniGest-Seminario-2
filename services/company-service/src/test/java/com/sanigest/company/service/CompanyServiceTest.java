@@ -2,6 +2,7 @@ package com.sanigest.company.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.sanigest.company.dtos.CompanyRequest;
@@ -25,7 +26,14 @@ class CompanyServiceTest {
 
     private final CompanyRepository companies = mock(CompanyRepository.class);
     private final CompanyMembershipRepository memberships = mock(CompanyMembershipRepository.class);
-    private final CompanyService service = new CompanyService(companies, memberships);
+    private final AuditTrail audit = mock(AuditTrail.class);
+    private final CompanyService service = new CompanyService(companies, memberships, audit);
+
+    @org.junit.jupiter.api.BeforeEach
+    void membershipSaveReturnsTheEntity() {
+        // Como JPA: save devuelve la entidad gestionada (se usa su id en la auditoría).
+        when(memberships.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
     @Test
     void createsCompanyAndActiveOwnerMembershipForInternalUser() {
@@ -58,9 +66,21 @@ class CompanyServiceTest {
     }
 
     @Test
+    void auditsTheCreationInTheSameTransactionAsTheOwnerMembership() {
+        when(companies.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.create(request(), OWNER);
+
+        InOrder order = inOrder(memberships, audit);
+        order.verify(memberships).save(any());
+        order.verify(audit).record(eq(com.sanigest.company.enums.AuditAction.COMPANY_CREATED), eq(OWNER), any(), eq(OWNER),
+            eq("MEMBERSHIP"), any(), eq("role=OWNER"));
+    }
+
+    @Test
     void rejectsMissingOwnerWithoutPersisting() {
         assertThrows(NullPointerException.class, () -> service.create(request(), null));
-        verifyNoInteractions(companies, memberships);
+        verifyNoInteractions(companies, memberships, audit);
     }
 
     @Test

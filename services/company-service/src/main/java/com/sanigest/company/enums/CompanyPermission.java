@@ -14,12 +14,17 @@ public enum CompanyPermission {
     COMPANY_READ,
     COMPANY_UPDATE,
     COMPANY_DELETE,
+    /** Transferir la propiedad. Exclusivo del OWNER (no delegable). */
+    COMPANY_OWNERSHIP_TRANSFER,
 
     // Miembros
     MEMBERS_READ,
     MEMBERS_INVITE,
     MEMBERS_UPDATE_ROLE,
+    /** Suspender y reactivar membresías. */
     MEMBERS_UPDATE_STATUS,
+    /** Dar de baja (INACTIVE) una membresía. */
+    MEMBERS_REMOVE,
 
     // Invitaciones
     INVITATIONS_READ,

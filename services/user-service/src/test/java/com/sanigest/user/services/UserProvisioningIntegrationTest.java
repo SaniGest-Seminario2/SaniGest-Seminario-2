@@ -6,7 +6,9 @@ import com.sanigest.user.config.UserJpaTestConfig;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.entity.User;
 import com.sanigest.user.enums.UserStatus;
+import com.sanigest.user.repository.IdentityAuditEventRepository;
 import com.sanigest.user.repository.UserRepository;
+import com.sanigest.user.config.ClockConfig;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -48,6 +50,7 @@ import com.sanigest.user.config.PostgreSqlTestConfig;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
                 PostgreSqlTestConfig.class,
+                ClockConfig.class,
                 UserProvisioningService.class,
                 UserService.class
 })
@@ -65,6 +68,8 @@ class UserProvisioningIntegrationTest {
         private static final String LAST_NAME = "Perez";
         private static final String EMAIL = "juan@example.com";
 
+        private static final Instant ISSUED_AT = Instant.parse("2026-01-01T12:00:00Z");
+
 
         @Autowired
         private UserRepository repository;
@@ -76,6 +81,9 @@ class UserProvisioningIntegrationTest {
         private UserService userService;
 
         @Autowired
+        private IdentityAuditEventRepository auditRepository;
+
+        @Autowired
         private JdbcTemplate jdbcTemplate;
 
         @Autowired
@@ -83,6 +91,7 @@ class UserProvisioningIntegrationTest {
 
         @BeforeEach
         void cleanDatabase() {
+                auditRepository.deleteAllInBatch();
                 repository.deleteAllInBatch();
         }
 
@@ -93,7 +102,8 @@ class UserProvisioningIntegrationTest {
                                 FIRST_NAME,
                                 LAST_NAME,
                                 EMAIL,
-                                true);
+                                true,
+                                ISSUED_AT);
         }
 
         private AuthenticatedIdentity identity(
@@ -106,7 +116,8 @@ class UserProvisioningIntegrationTest {
                                 FIRST_NAME,
                                 LAST_NAME,
                                 email,
-                                true);
+                                true,
+                                ISSUED_AT);
         }
 
         private User findPersistedUser() {
@@ -197,48 +208,257 @@ class UserProvisioningIntegrationTest {
                 assertThat(repository.count()).isEqualTo(1);
         }
 
+        // --- Sincronización de identidad (Keycloak es la fuente de verdad de nombre, correo y verificación) ---
+
+        private AuthenticatedIdentity changedIdentity(Instant issuedAt) {
+                return new AuthenticatedIdentity(ISSUER, SUBJECT, "  Juana ", "Pérez Díaz", " Juana.Perez@Example.com ",
+                                true, issuedAt);
+        }
+
+        private void setUserServiceFields(UUID userId) {
+                assertThat(jdbcTemplate.update("UPDATE users SET phone = ?, avatar_url = ? WHERE id = ?",
+                                "809-555-0101", "https://cdn.example.com/a.png", userId)).isEqualTo(1);
+        }
+
         @Test
-        @DisplayName("Should preserve the original persisted profile")
-        void shouldPreserveOriginalProfile() {
-                User original = provisioningService.provision(
-                                validIdentity());
+        @DisplayName("Should synchronize the fields managed by Keycloak")
+        void shouldSynchronizeKeycloakManagedFields() {
+                User original = provisioningService.provision(validIdentity());
 
-                Instant originalCreatedAt = original.getCreatedAt();
-
-                Instant originalUpdatedAt = original.getUpdatedAt();
-
-                AuthenticatedIdentity changedIdentity = new AuthenticatedIdentity(
-                                ISSUER,
-                                SUBJECT,
-                                "Changed first name",
-                                "Changed last name",
-                                "changed@example.com",
-                                true);
-
-                User repeated = provisioningService.provision(
-                                changedIdentity);
+                User synced = provisioningService.provision(changedIdentity(ISSUED_AT.plusSeconds(60)));
 
                 User persisted = findPersistedUser();
+                assertThat(synced.getId()).isEqualTo(original.getId());
+                assertThat(persisted.getFirstName()).isEqualTo("Juana");
+                assertThat(persisted.getLastName()).isEqualTo("Pérez Díaz");
+                assertThat(persisted.getEmail()).isEqualTo("juana.perez@example.com");
+                assertThat(persisted.getEmailVerified()).isTrue();
+                assertThat(persisted.getIdentitySyncedAt()).isEqualTo(ISSUED_AT.plusSeconds(60));
+                assertThat(auditRepository.findByUserIdOrderByOccurredAtAsc(original.getId()))
+                                .extracting(e -> e.getAction().name(), e -> e.getChangedFields())
+                                .containsExactly(tuple("USER_PROVISIONED", null),
+                                                tuple("EMAIL_CHANGED", "firstName,lastName,email"));
+        }
 
-                assertThat(repeated.getId())
-                                .isEqualTo(original.getId());
+        @Test
+        @DisplayName("Should preserve the fields managed by User Service")
+        void shouldPreserveUserServiceManagedFields() {
+                User original = provisioningService.provision(validIdentity());
+                setUserServiceFields(original.getId());
 
-                assertThat(persisted.getFirstName())
-                                .isEqualTo(FIRST_NAME);
+                provisioningService.provision(changedIdentity(ISSUED_AT.plusSeconds(60)));
 
-                assertThat(persisted.getLastName())
-                                .isEqualTo(LAST_NAME);
+                User persisted = findPersistedUser();
+                assertThat(persisted.getPhone()).isEqualTo("809-555-0101");
+                assertThat(persisted.getAvatarUrl()).isEqualTo("https://cdn.example.com/a.png");
+                assertThat(persisted.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        }
 
-                assertThat(persisted.getEmail())
-                                .isEqualTo(EMAIL);
+        @Test
+        @DisplayName("Should preserve the internal user id across synchronizations")
+        void shouldPreserveInternalUserId() {
+                User original = provisioningService.provision(validIdentity());
 
-                assertThat(persisted.getCreatedAt())
-                                .isEqualTo(originalCreatedAt);
-
-                assertThat(persisted.getUpdatedAt())
-                                .isEqualTo(originalUpdatedAt);
-
+                for (int i = 1; i <= 3; i++) {
+                        User synced = provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT,
+                                        "Nombre" + i, LAST_NAME, "juan" + i + "@example.com", true,
+                                        ISSUED_AT.plusSeconds(i * 60L)));
+                        assertThat(synced.getId()).isEqualTo(original.getId());
+                }
                 assertThat(repository.count()).isEqualTo(1);
+                assertThat(findPersistedUser().getEmail()).isEqualTo("juan3@example.com");
+        }
+
+        @Test
+        @DisplayName("Should preserve the identity issuer and subject")
+        void shouldPreserveIdentityIssuerAndSubject() {
+                provisioningService.provision(validIdentity());
+
+                provisioningService.provision(changedIdentity(ISSUED_AT.plusSeconds(60)));
+
+                User persisted = findPersistedUser();
+                assertThat(persisted.getIdentityIssuer()).isEqualTo(ISSUER);
+                assertThat(persisted.getIdentitySubject()).isEqualTo(SUBJECT);
+        }
+
+        @Test
+        @DisplayName("Should preserve createdAt and advance updatedAt on a real change")
+        void shouldPreserveCreatedAt() {
+                User original = provisioningService.provision(validIdentity());
+                Instant createdAt = findPersistedUser().getCreatedAt();
+                Instant updatedAt = findPersistedUser().getUpdatedAt();
+
+                provisioningService.provision(changedIdentity(ISSUED_AT.plusSeconds(60)));
+
+                User persisted = findPersistedUser();
+                assertThat(persisted.getId()).isEqualTo(original.getId());
+                assertThat(persisted.getCreatedAt()).isEqualTo(createdAt);
+                assertThat(persisted.getUpdatedAt()).isAfterOrEqualTo(updatedAt);
+        }
+
+        @Test
+        @DisplayName("Should not touch updatedAt when the profile is unchanged")
+        void shouldNotUpdateTimestampWhenProfileIsUnchanged() {
+                User original = provisioningService.provision(validIdentity());
+                Instant updatedAt = findPersistedUser().getUpdatedAt();
+
+                // Token posterior con los mismos datos (y el correo con otro formato): no es un cambio efectivo.
+                provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME, LAST_NAME,
+                                " JUAN@example.com", true, ISSUED_AT.plusSeconds(60)));
+
+                User persisted = findPersistedUser();
+                assertThat(persisted.getUpdatedAt()).isEqualTo(updatedAt);
+                assertThat(persisted.getIdentitySyncedAt()).isEqualTo(ISSUED_AT);
+                assertThat(auditRepository.findByUserIdOrderByOccurredAtAsc(original.getId())).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("Should reject an email that belongs to another identity without modifying either account")
+        void shouldRejectConflictingEmailChange() {
+                User first = provisioningService.provision(validIdentity());
+                User other = provisioningService.provision(new AuthenticatedIdentity(ISSUER, "keycloak-user-002",
+                                "Ana", "Gomez", "ana@example.com", true, ISSUED_AT));
+
+                assertServiceError(() -> provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT,
+                                "Juan Carlos", LAST_NAME, "ANA@example.com", true, ISSUED_AT.plusSeconds(60))),
+                                ErrorCode.ALREADY_EXISTS);
+
+                User persisted = findPersistedUser();
+                assertThat(persisted.getId()).isEqualTo(first.getId());
+                assertThat(persisted.getEmail()).isEqualTo(EMAIL);
+                // Sin modificación parcial: tampoco se aplicó el cambio de nombre del mismo token.
+                assertThat(persisted.getFirstName()).isEqualTo(FIRST_NAME);
+                assertThat(persisted.getIdentitySyncedAt()).isEqualTo(ISSUED_AT);
+                assertThat(repository.findById(other.getId()).orElseThrow().getEmail()).isEqualTo("ana@example.com");
+                assertThat(auditRepository.findByUserIdOrderByOccurredAtAsc(first.getId())).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("Should reject a new email that is not verified yet")
+        void shouldRejectUnverifiedEmailChange() {
+                provisioningService.provision(validIdentity());
+
+                assertServiceError(() -> provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT,
+                                FIRST_NAME, LAST_NAME, "nuevo@example.com", false, ISSUED_AT.plusSeconds(60))),
+                                ErrorCode.PERMISSION_DENIED);
+
+                User persisted = findPersistedUser();
+                assertThat(persisted.getEmail()).isEqualTo(EMAIL);
+                assertThat(persisted.getEmailVerified()).isTrue();
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = UserStatus.class, names = { "SUSPENDED", "DEACTIVATED" })
+        @DisplayName("Should neither reactivate nor synchronize a suspended or deactivated user")
+        void shouldPreserveSuspendedUserStatus(UserStatus status) {
+                User original = provisioningService.provision(validIdentity());
+                updateUserStatus(original.getId(), status);
+
+                assertServiceError(() -> provisioningService.provision(changedIdentity(ISSUED_AT.plusSeconds(60))),
+                                ErrorCode.PERMISSION_DENIED);
+
+                User persisted = findPersistedUser();
+                assertThat(persisted.getStatus()).isEqualTo(status);
+                assertThat(persisted.getEmail()).isEqualTo(EMAIL);
+                assertThat(persisted.getFirstName()).isEqualTo(FIRST_NAME);
+                assertThat(persisted.getIdentitySyncedAt()).isEqualTo(ISSUED_AT);
+        }
+
+        @Test
+        @DisplayName("Should ignore stale tokens so that an old JWT never reverts a synchronized change")
+        void shouldRejectStaleIdentityUpdates() {
+                User original = provisioningService.provision(validIdentity());
+                provisioningService.provision(changedIdentity(ISSUED_AT.plusSeconds(120)));
+
+                // Token antiguo (iat anterior) y token del mismo segundo con los datos previos.
+                User stale = provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME,
+                                LAST_NAME, EMAIL, true, ISSUED_AT.plusSeconds(60)));
+                provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME, LAST_NAME, EMAIL,
+                                true, ISSUED_AT.plusSeconds(120)));
+
+                User persisted = findPersistedUser();
+                assertThat(stale.getId()).isEqualTo(original.getId());
+                assertThat(persisted.getEmail()).isEqualTo("juana.perez@example.com");
+                assertThat(persisted.getFirstName()).isEqualTo("Juana");
+                assertThat(persisted.getIdentitySyncedAt()).isEqualTo(ISSUED_AT.plusSeconds(120));
+        }
+
+        @Test
+        @DisplayName("Should reject a token without iat because it cannot be ordered")
+        void shouldRejectIdentityWithoutIssuedAt() {
+                assertServiceError(() -> provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT,
+                                FIRST_NAME, LAST_NAME, EMAIL, true)), ErrorCode.UNAUTHENTICATED);
+                assertThat(repository.count()).isZero();
+        }
+
+        @RepeatedTest(10)
+        @DisplayName("Should apply only the newest token under concurrent synchronizations")
+        void shouldApplyNewestTokenUnderConcurrentSync() throws Exception {
+                User original = provisioningService.provision(validIdentity());
+                int workers = 8;
+
+                List<Object> results = runConcurrently(workers, i -> provisioningService.provision(
+                                new AuthenticatedIdentity(ISSUER, SUBJECT, "Nombre" + i, LAST_NAME,
+                                                "juan" + i + "@example.com", true, ISSUED_AT.plusSeconds(10L * (i + 1))))
+                                .getId());
+
+                assertThat(results).containsOnly(original.getId());
+                User persisted = findPersistedUser();
+                int newest = workers - 1;
+                assertThat(persisted.getFirstName()).isEqualTo("Nombre" + newest);
+                assertThat(persisted.getEmail()).isEqualTo("juan" + newest + "@example.com");
+                assertThat(persisted.getIdentitySyncedAt()).isEqualTo(ISSUED_AT.plusSeconds(10L * workers));
+        }
+
+        @RepeatedTest(10)
+        @DisplayName("Should let exactly one account take an email under concurrent email changes")
+        void shouldResolveConcurrentEmailCollision() throws Exception {
+                int workers = 4;
+                for (int i = 0; i < workers; i++) {
+                        provisioningService.provision(new AuthenticatedIdentity(ISSUER, "subject-" + i, "Nombre",
+                                        "Apellido", "user" + i + "@example.com", true, ISSUED_AT));
+                }
+
+                List<Object> results = runConcurrently(workers, i -> {
+                        try {
+                                return provisioningService.provision(new AuthenticatedIdentity(ISSUER, "subject-" + i,
+                                                "Nombre", "Apellido", "shared@example.com", true,
+                                                ISSUED_AT.plusSeconds(60))).getId();
+                        } catch (ServiceException e) {
+                                return e.getCode();
+                        }
+                });
+
+                assertThat(results).filteredOn(UUID.class::isInstance).hasSize(1);
+                assertThat(results).filteredOn(r -> r == ErrorCode.ALREADY_EXISTS).hasSize(workers - 1);
+                assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM users WHERE email = 'shared@example.com'",
+                                Integer.class)).isEqualTo(1);
+                assertThat(repository.count()).isEqualTo(workers);
+        }
+
+        private List<Object> runConcurrently(int workers, java.util.function.IntFunction<Object> task)
+                        throws Exception {
+                ExecutorService executor = Executors.newFixedThreadPool(workers);
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<Object>> futures = new ArrayList<>();
+                try {
+                        for (int i = 0; i < workers; i++) {
+                                final int index = i;
+                                futures.add(executor.submit(() -> {
+                                        start.await(15, TimeUnit.SECONDS);
+                                        return task.apply(index);
+                                }));
+                        }
+                        start.countDown();
+                        List<Object> results = new ArrayList<>();
+                        for (Future<Object> future : futures) {
+                                results.add(future.get(30, TimeUnit.SECONDS));
+                        }
+                        return results;
+                } finally {
+                        executor.shutdownNow();
+                        executor.awaitTermination(10, TimeUnit.SECONDS);
+                }
         }
 
         @Test
@@ -250,7 +470,8 @@ class UserProvisioningIntegrationTest {
                                 FIRST_NAME,
                                 LAST_NAME,
                                 EMAIL,
-                                false);
+                                false,
+                                ISSUED_AT);
 
                 assertServiceError(
                                 () -> provisioningService.provision(unverified),
@@ -268,7 +489,8 @@ class UserProvisioningIntegrationTest {
                                 null,
                                 LAST_NAME,
                                 EMAIL,
-                                true);
+                                true,
+                                ISSUED_AT);
 
                 assertServiceError(
                                 () -> provisioningService.provision(incomplete),

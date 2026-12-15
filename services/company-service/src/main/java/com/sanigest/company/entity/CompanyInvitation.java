@@ -78,6 +78,7 @@ public class CompanyInvitation {
     @Column(nullable = false, updatable = false, length = 30)
     private CompanyRole role;
 
+    /** Hash del token VIGENTE. Un reenvío lo reemplaza: los tokens anteriores dejan de coincidir. */
     @Column(name = "token_hash", nullable = false, length = InvitationTokenGenerator.HASH_LENGTH)
     private String tokenHash;
 
@@ -94,11 +95,27 @@ public class CompanyInvitation {
     @Column(name = "revoked_by")
     private UUID revokedBy;
 
-    @Column(name = "expires_at", nullable = false, updatable = false)
+    /** Se renueva en cada reenvío (rotación del token); nunca se acorta por debajo de la creación. */
+    @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
+
+    /** Reenvíos realizados; cada uno rotó el token. Default en la columna para filas anteriores al reenvío. */
+    @Column(name = "resend_count", nullable = false, columnDefinition = "integer default 0")
+    private int resendCount;
+
+    /** Último registro de entrega (creación o reenvío). Nulo en filas anteriores: se interpreta como createdAt. */
+    @Column(name = "last_sent_at")
+    private Instant lastSentAt;
 
     @Column(name = "accepted_at")
     private Instant acceptedAt;
+
+    /** Destinatario que la rechazó (UUID interno). Nulo salvo en DECLINED. */
+    @Column(name = "declined_by")
+    private UUID declinedBy;
+
+    @Column(name = "declined_at")
+    private Instant declinedAt;
 
     @Column(name = "revoked_at")
     private Instant revokedAt;
@@ -145,8 +162,50 @@ public class CompanyInvitation {
             throw new IllegalArgumentException("expiresAt debe ser posterior a createdAt");
         }
         this.updatedAt = this.createdAt;
+        this.lastSentAt = this.createdAt;
+        this.resendCount = 0;
         this.status = InvitationStatus.PENDING;
     }
+
+    /**
+     * Reenvío: PENDING vigente → PENDING con un token nuevo y una vigencia nueva. El hash anterior desaparece, de modo
+     * que cualquier enlace previo (incluido uno que un evento de entrega antiguo envíe más tarde) deja de ser válido.
+     * Una invitación vencida no se reactiva: se crea una invitación nueva.
+     */
+    public void rotateToken(String newTokenHash, Instant now, Instant newExpiresAt) {
+        requirePendingAndCurrent(now);
+        if (!InvitationTokenGenerator.isValidHash(newTokenHash)) {
+            throw new IllegalArgumentException("tokenHash debe ser un SHA-256 hexadecimal en minúsculas");
+        }
+        if (newTokenHash.equals(tokenHash)) {
+            throw new IllegalArgumentException("El token nuevo debe ser distinto del anterior");
+        }
+        Instant at = micros(now);
+        Instant expiration = micros(Objects.requireNonNull(newExpiresAt, "newExpiresAt"));
+        if (!expiration.isAfter(at)) {
+            throw new IllegalArgumentException("La nueva expiración debe ser posterior al reenvío");
+        }
+        this.tokenHash = newTokenHash;
+        this.expiresAt = expiration;
+        this.resendCount++;
+        this.lastSentAt = at;
+        this.updatedAt = at;
+    }
+
+    /**
+     * Estado efectivo para consultas: una PENDING vencida se informa como EXPIRED aunque el estado persistido aún no
+     * se haya actualizado. La aceptación nunca depende de este valor sino de {@link #isAcceptable(Instant)}.
+     */
+    public InvitationStatus effectiveStatus(Instant now) {
+        return status == InvitationStatus.PENDING && isExpired(now) ? InvitationStatus.EXPIRED : status;
+    }
+
+    /** Último registro de entrega; para filas anteriores al reenvío, la creación. */
+    public Instant getLastSentAt() {
+        return lastSentAt != null ? lastSentAt : createdAt;
+    }
+
+    public int getResendCount() { return resendCount; }
 
     /** {@code true} si {@code now} alcanzó o superó {@code expiresAt}, cualquiera que sea el estado. */
     public boolean isExpired(Instant now) {
@@ -187,6 +246,20 @@ public class CompanyInvitation {
         this.updatedAt = at;
     }
 
+    /**
+     * PENDING (vigente) → DECLINED. El servicio de aplicación debe haber validado que el correo verificado vigente del
+     * actor coincide con el de la invitación.
+     */
+    public void markDeclined(UUID userId, Instant now) {
+        Objects.requireNonNull(userId, "userId");
+        requirePendingAndCurrent(now);
+        Instant at = micros(now);
+        this.status = InvitationStatus.DECLINED;
+        this.declinedBy = userId;
+        this.declinedAt = at;
+        this.updatedAt = at;
+    }
+
     /** PENDING vencida → EXPIRED. */
     public void markExpired(Instant now) {
         requireNotTerminal();
@@ -210,6 +283,7 @@ public class CompanyInvitation {
             case ACCEPTED -> throw new InvitationStateException(Reason.ALREADY_ACCEPTED);
             case REVOKED -> throw new InvitationStateException(Reason.REVOKED);
             case EXPIRED -> throw new InvitationStateException(Reason.EXPIRED);
+            case DECLINED -> throw new InvitationStateException(Reason.DECLINED);
         }
     }
 
@@ -237,6 +311,8 @@ public class CompanyInvitation {
     public UUID getInvitedBy() { return invitedBy; }
     public UUID getAcceptedBy() { return acceptedBy; }
     public UUID getRevokedBy() { return revokedBy; }
+    public UUID getDeclinedBy() { return declinedBy; }
+    public Instant getDeclinedAt() { return declinedAt; }
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getAcceptedAt() { return acceptedAt; }
     public Instant getRevokedAt() { return revokedAt; }

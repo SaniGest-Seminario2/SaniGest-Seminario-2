@@ -14,13 +14,15 @@ spring:
     init:
       # Indices parciales y CHECK de company_invitations y outbox_events (idempotentes).
       mode: always
-      schema-locations: classpath:db/company-invitations.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql
+      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
+          # Solo RS256 (firma asimetrica de Keycloak). Un token HS256/none se rechaza antes de validar claims.
+          jws-algorithms: RS256
 eureka:
   client:
     service-url:
@@ -50,6 +52,9 @@ company:
     port: ${COMPANY_GRPC_PORT:50051}
   invitation:
     ttl: ${COMPANY_INVITATION_TTL:48h}
+    # Reenvio (rotacion del token): espera minima entre envios y maximo de reenvios por invitacion.
+    resend-cooldown: ${COMPANY_INVITATION_RESEND_COOLDOWN:60s}
+    max-resends: ${COMPANY_INVITATION_MAX_RESENDS:5}
     # Cifrado del token de invitacion. La clave (Base64 de 32 bytes) llega SOLO por variable de entorno
     # o secreto; aqui no hay material criptografico. Sin clave valida el servicio no arranca.
     encryption:
@@ -88,3 +93,33 @@ user:
   grpc:
     target: ${USER_GRPC_TARGET:localhost:50052}
     timeout: ${USER_GRPC_TIMEOUT:10s}
+
+# Audiencia obligatoria (claim aud) de los access tokens de usuario, en HTTP y en gRPC (libraries/security).
+sanigest:
+  security:
+    jwt:
+      audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
+    # Servicios que pueden llamar a este por gRPC y a qué métodos (docs/service-to-service-auth.md). Deniega por
+    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario).
+    service-auth:
+      audience: ${COMPANY_SERVICE_AUDIENCE:sanigest-company-service}
+      required-scope: sanigest.company.delegated
+      callers:
+        - client-id: sanigest-gateway-service
+          methods:
+            - sanigest.company.v1.CompanyService/*
+    # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
+    # El secreto no tiene valor por defecto: sin COMPANY_SERVICE_CLIENT_SECRET el servicio no arranca.
+    service-client:
+      client-id: ${COMPANY_SERVICE_CLIENT_ID:sanigest-company-service}
+      client-secret: ${COMPANY_SERVICE_CLIENT_SECRET}
+      token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
+
+# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
+# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+  grpc:
+    tls:
+      mode: ${GRPC_TLS_MODE:PLAINTEXT}
+      certificate-chain: ${GRPC_TLS_CERTIFICATE_CHAIN:}
+      private-key: ${GRPC_TLS_PRIVATE_KEY:}
+      trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}

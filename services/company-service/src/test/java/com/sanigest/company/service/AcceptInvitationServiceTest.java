@@ -2,6 +2,7 @@ package com.sanigest.company.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
@@ -41,8 +42,10 @@ class AcceptInvitationServiceTest {
     private final CompanyInvitationRepository invitations = mock(CompanyInvitationRepository.class);
     private final CompanyMembershipRepository memberships = mock(CompanyMembershipRepository.class);
     private final InvitationTokenGenerator tokens = new InvitationTokenGenerator();
-    private final AcceptInvitationService service = new AcceptInvitationService(invitations, memberships, tokens,
-        Clock.fixed(NOW, ZoneOffset.UTC));
+    private final AuditTrail audit = mock(AuditTrail.class);
+    private final InvitationDeliveryOutbox deliveryOutbox = mock(InvitationDeliveryOutbox.class);
+    private final AcceptInvitationService service = new AcceptInvitationService(invitations, memberships, tokens, audit,
+        deliveryOutbox, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void requiresAnAuthenticatedVerifiedActor() {
@@ -62,7 +65,7 @@ class AcceptInvitationServiceTest {
     void comparesTheVerifiedEmailCaseInsensitivelyAndCreatesTheMembership() {
         var invitation = pending("accountant@example.com");
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
-        when(memberships.findByCompanyIdAndUserId(10L, USER)).thenReturn(Optional.empty());
+        when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
         when(memberships.saveAndFlush(any())).thenAnswer(i -> {
             CompanyMembership membership = i.getArgument(0);
             ReflectionTestUtils.setField(membership, "id", UUID.randomUUID()); // lo asignaría JPA
@@ -77,6 +80,57 @@ class AcceptInvitationServiceTest {
         assertEquals(CompanyRole.ACCOUNTANT, result.role(), "El rol sale de la invitación");
         assertFalse(result.replayed());
         verify(invitations).saveAndFlush(invitation);
+        // Los correos pendientes de esta invitación quedan obsoletos (misma transacción, vía outbox).
+        verify(deliveryOutbox).appendClosed(invitation,
+            com.sanigest.contract.company.event.CompanyInvitationClosedEvent.Reason.ACCEPTED, NOW);
+    }
+
+    @Test
+    void removedMemberRejoinsTheSameRowWithTheInvitedRoleAndBothActionsAreAudited() {
+        var invitation = pending("accountant@example.com");
+        var removed = new CompanyMembership(invitation.getCompany(), USER, CompanyRole.VIEWER);
+        ReflectionTestUtils.setField(removed, "id", UUID.randomUUID());
+        removed.remove();
+        when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
+        when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.of(removed));
+        when(memberships.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+        var result = service.acceptInvitation(command(TOKEN), IDENTITY);
+
+        assertEquals(removed.getId(), result.membershipId(), "Reutiliza la fila: conserva la unicidad empresa-usuario");
+        assertEquals(CompanyRole.ACCOUNTANT, removed.getRole());
+        assertEquals(com.sanigest.company.enums.MembershipStatus.ACTIVE, removed.getStatus());
+        verify(audit).record(eq(com.sanigest.company.enums.AuditAction.INVITATION_ACCEPTED), eq(USER), eq(10L), eq(USER),
+            eq("INVITATION"), eq(INVITATION), any());
+        verify(audit).record(eq(com.sanigest.company.enums.AuditAction.MEMBER_REJOINED), eq(USER), eq(10L), eq(USER),
+            eq("MEMBERSHIP"), eq(removed.getId()), any());
+    }
+
+    @Test
+    void suspendedMemberCannotUseAnInvitationToBypassTheSuspension() {
+        var invitation = pending("accountant@example.com");
+        var suspended = new CompanyMembership(invitation.getCompany(), USER, CompanyRole.VIEWER);
+        suspended.suspend();
+        when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
+        when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.of(suspended));
+
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
+        assertEquals(InvitationStatus.PENDING, invitation.getStatus());
+        assertEquals(CompanyRole.VIEWER, suspended.getRole());
+        verify(memberships, never()).saveAndFlush(any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void activeMemberIsAConflictAndTheRoleIsNotChanged() {
+        var invitation = pending("accountant@example.com");
+        var active = new CompanyMembership(invitation.getCompany(), USER, CompanyRole.VIEWER);
+        when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
+        when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.of(active));
+
+        var e = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
+        assertEquals(AcceptInvitationService.ALREADY_MEMBER, e.getMessage());
+        assertEquals(CompanyRole.VIEWER, active.getRole());
     }
 
     @Test
@@ -94,7 +148,7 @@ class AcceptInvitationServiceTest {
     void uniqueViolationFromAConcurrentInsertIsAConflict() {
         var invitation = pending("accountant@example.com");
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
-        when(memberships.findByCompanyIdAndUserId(10L, USER)).thenReturn(Optional.empty());
+        when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
         when(memberships.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("dup",
             new ConstraintViolationException("dup", null, CompanyMembership.COMPANY_USER_UNIQUE_CONSTRAINT)));
 
@@ -106,7 +160,7 @@ class AcceptInvitationServiceTest {
     void otherIntegrityViolationsPropagate() {
         var invitation = pending("accountant@example.com");
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
-        when(memberships.findByCompanyIdAndUserId(10L, USER)).thenReturn(Optional.empty());
+        when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
         when(memberships.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("otra"));
 
         assertThrows(DataIntegrityViolationException.class, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
@@ -116,10 +170,41 @@ class AcceptInvitationServiceTest {
     void versionConflictIsAConflict() {
         var invitation = pending("accountant@example.com");
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
-        when(memberships.findByCompanyIdAndUserId(10L, USER)).thenReturn(Optional.empty());
+        when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
         when(memberships.saveAndFlush(any())).thenThrow(new ObjectOptimisticLockingFailureException(CompanyInvitation.class, INVITATION));
 
         assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
+    }
+
+    /** Tras un cambio de correo sincronizado: el UUID es el mismo, pero el correo vigente es otro. */
+    private static final CurrentUserIdentity AFTER_EMAIL_CHANGE =
+        new CurrentUserIdentity(USER, "contadora.nueva@example.com", true);
+
+    @Test
+    void afterAnEmailChangeAnInvitationToTheOldEmailCannotBeAccepted() {
+        var invitation = pending("accountant@example.com");
+        when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
+
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> service.acceptInvitation(command(TOKEN), AFTER_EMAIL_CHANGE));
+
+        assertEquals(InvitationStatus.PENDING, invitation.getStatus(), "No se reasigna ni se consume");
+        verify(memberships, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void afterAnEmailChangeAnInvitationToTheNewEmailIsAcceptedWithTheSameInternalId() {
+        var invitation = pending("contadora.nueva@example.com");
+        when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
+        when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
+        when(memberships.saveAndFlush(any())).thenAnswer(i -> {
+            CompanyMembership membership = i.getArgument(0);
+            ReflectionTestUtils.setField(membership, "id", UUID.randomUUID());
+            return i.getArgument(0);
+        });
+
+        service.acceptInvitation(command(TOKEN), AFTER_EMAIL_CHANGE);
+
+        assertEquals(USER, invitation.getAcceptedBy(), "La membresía queda ligada al UUID, no al correo");
     }
 
     @Test

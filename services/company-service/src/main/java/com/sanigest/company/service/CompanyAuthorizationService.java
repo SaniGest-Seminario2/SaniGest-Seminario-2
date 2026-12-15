@@ -55,6 +55,29 @@ public class CompanyAuthorizationService {
             .orElseThrow(CompanyAuthorizationService::denied);
     }
 
+    /**
+     * Como {@link #requirePermission} pero leyendo la membresía del actor con {@code FOR SHARE}: debe invocarse
+     * <b>dentro</b> de la transacción de escritura que se autoriza. Una suspensión o cambio de rol concurrente del
+     * actor espera al commit, y uno ya confirmado se ve aquí: la autorización no queda obsoleta antes de modificar.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public CompanyAccess requirePermissionLocked(Long companyId, UUID userId, CompanyPermission permission) {
+        validate(companyId, userId);
+        requireDefined(permission);
+        return memberships.findByCompanyIdAndUserIdForShare(companyId, userId)
+            .filter(m -> m.getStatus() == MembershipStatus.ACTIVE && m.getRole() != null && m.getId() != null)
+            .map(m -> new CompanyAccess(m.getId(), companyId, userId, m.getRole()))
+            .filter(access -> access.can(permission))
+            .orElseThrow(CompanyAuthorizationService::denied);
+    }
+
+    /** Acceso ACTIVE, si existe, sin lanzar: para decisiones informativas (CheckPermissions). */
+    @Transactional(readOnly = true)
+    public Optional<CompanyAccess> findActiveAccessFor(Long companyId, UUID userId) {
+        validate(companyId, userId);
+        return findActiveAccess(companyId, userId);
+    }
+
     @Transactional(readOnly = true)
     public CompanyAccess requireActiveMembership(Long companyId, UUID userId) {
         validate(companyId, userId);
@@ -82,7 +105,8 @@ public class CompanyAuthorizationService {
         Objects.requireNonNull(permission, "permission");
     }
 
-    private static ServiceException denied() {
+    /** La misma denegación genérica para cualquier caso de uso que evalúe membresías directamente. */
+    public static ServiceException denied() {
         return new ServiceException(ErrorCode.PERMISSION_DENIED, ACCESS_DENIED);
     }
 }

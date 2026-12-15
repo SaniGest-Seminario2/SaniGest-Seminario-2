@@ -5,6 +5,8 @@ WORKDIR /workspace
 COPY libraries/http-response ./libraries/http-response
 RUN mvn -B -ntp -f libraries/http-response/pom.xml install -DskipTests
 
+COPY libraries/security ./libraries/security
+RUN mvn -B -ntp -f libraries/security/pom.xml install -DskipTests
 COPY libraries/company-contract ./libraries/company-contract
 RUN mvn -B -ntp -f libraries/company-contract/pom.xml install -DskipTests
 

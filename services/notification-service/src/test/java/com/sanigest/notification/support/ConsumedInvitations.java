@@ -47,7 +47,9 @@ public final class ConsumedInvitations {
             savedPayload.set(inv.getArgument(0));
             return inv.getArgument(0);
         });
-        var handler = new CompanyInvitationEventHandler(notifications, payloads, new InboxMetrics(new SimpleMeterRegistry()));
+        var handler = new CompanyInvitationEventHandler(notifications, payloads,
+            mock(com.sanigest.notification.repository.InvitationObsolescenceRepository.class),
+            new InboxMetrics(new SimpleMeterRegistry()));
         handler.handle(new EventValidator(EventValidator.DEFAULT_MAX_MESSAGE_BYTES).validate(json, null), now);
         return new Consumed(savedNotification.get(), savedPayload.get());
     }

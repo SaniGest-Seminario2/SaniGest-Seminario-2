@@ -74,7 +74,7 @@ class CompanyGrpcServiceTest {
         var error = new AtomicReference<Throwable>();
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             new CompanyGrpcService(service, factory.getValidator(), resolver,
-                mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper())
+                mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper())
                 .createCompany(request,
                 new StreamObserver<>() {
                     @Override public void onNext(CompanyResponse value) { fail("No se esperaba respuesta"); }

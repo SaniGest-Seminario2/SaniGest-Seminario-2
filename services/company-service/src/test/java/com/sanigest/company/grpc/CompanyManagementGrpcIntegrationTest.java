@@ -1,0 +1,407 @@
+package com.sanigest.company.grpc;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.sanigest.company.CompanyServiceApplication;
+import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.config.ClockConfig;
+import com.sanigest.company.config.InvitationConfig;
+import com.sanigest.company.entity.Company;
+import com.sanigest.company.entity.CompanyMembership;
+import com.sanigest.company.enums.CompanyType;
+import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
+import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
+import com.sanigest.company.mappers.OutboxPayloadSerializer;
+import com.sanigest.company.metrics.CompanyOperationMetrics;
+import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
+import com.sanigest.company.policy.MembershipManagementPolicy;
+import com.sanigest.company.repository.CompanyMembershipRepository;
+import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
+import com.sanigest.company.security.InvitationTokenEncryptionService;
+import com.sanigest.company.security.InvitationTokenGenerator;
+import com.sanigest.company.service.AuditTrail;
+import com.sanigest.company.service.CompanyAuthorizationService;
+import com.sanigest.company.service.CompanyInvitationFacade;
+import com.sanigest.company.service.CompanyInvitationService;
+import com.sanigest.company.service.CompanyManagementFacade;
+import com.sanigest.company.service.CompanyQueryService;
+import com.sanigest.company.service.CompanyService;
+import com.sanigest.company.service.InvitationDeliveryOutbox;
+import com.sanigest.company.service.InvitationManagementService;
+import com.sanigest.company.service.InvitationOutboxTestSupport;
+import com.sanigest.company.service.MembershipManagementService;
+import com.sanigest.company.service.OutboxEventService;
+import com.sanigest.contract.company.v1.*;
+import com.sanigest.contract.user.v1.GetCurrentUserRequest;
+import com.sanigest.contract.user.v1.UserResponse;
+import com.sanigest.contract.user.v1.UserServiceGrpc;
+import com.sanigest.contract.user.v1.UserStatus;
+import com.sanigest.grpc.CorrelationId;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.company.CompanyServiceClient;
+import com.sanigest.grpc.user.UserServiceClient;
+import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
+
+import io.grpc.*;
+import io.grpc.stub.StreamObserver;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
+import jakarta.validation.Validation;
+import jakarta.validation.ValidatorFactory;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/**
+ * RPC de consulta y administración extremo a extremo por gRPC: JWT validado otra vez en Company Service, actor resuelto
+ * por User Service (UUID interno, nunca el sub ni un campo del mensaje), validación de forma, RBAC, códigos gRPC,
+ * propagación de la correlación y PostgreSQL real.
+ */
+@Testcontainers
+@DataJpaTest(properties = {
+    "spring.jpa.hibernate.ddl-auto=create-drop",
+    InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
+    InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
+})
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({
+    CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
+    CompanyInvitationService.class, CompanyService.class, AuditTrail.class, InvitationDeliveryOutbox.class,
+    CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
+    InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
+    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class
+})
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+@DirtiesContext
+class CompanyManagementGrpcIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
+
+    @SpringBootConfiguration
+    @AutoConfigurationPackage(basePackageClasses = CompanyServiceApplication.class)
+    static class JpaTestConfiguration {}
+
+    @Autowired private CompanyQueryService queries;
+    @Autowired private InvitationManagementService invitationManagement;
+    @Autowired private MembershipManagementService members;
+    @Autowired private CompanyInvitationService invitations;
+    @Autowired private CompanyService companyService;
+    @Autowired private CompanyRepository companies;
+    @Autowired private CompanyMembershipRepository memberships;
+    @Autowired private JdbcTemplate jdbc;
+
+    private final Map<String, UserResponse> users = new ConcurrentHashMap<>();
+    private final List<AutoCloseable> resources = new ArrayList<>();
+    private ValidatorFactory validation;
+    private CompanyServiceClient client;
+
+    @BeforeEach
+    void startServers() throws Exception {
+        var userServer = new GrpcServer(0, InsecureServerCredentials.create(), fakeUserService()).start();
+        resources.add(userServer);
+        var userChannel = new GrpcClient("localhost:" + userServer.port(), InsecureChannelCredentials.create());
+        resources.add(userChannel);
+        var resolver = new CurrentUserResolver(new UserServiceClient(userChannel, Duration.ofSeconds(5)));
+
+        validation = Validation.buildDefaultValidatorFactory();
+        var meters = new SimpleMeterRegistry();
+        var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
+            new CompanyOperationMetrics(meters));
+        var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
+            new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
+                new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
+            new CompanyInvitationGrpcMapper(), facade, new CompanyManagementGrpcMapper());
+        var companyServer = new GrpcServer(0, InsecureServerCredentials.create(),
+            ServerInterceptors.intercept(grpc, new GrpcAuthenticationInterceptor(decoder()), CorrelationId.serverInterceptor()))
+            .start();
+        resources.add(companyServer);
+        var companyChannel = new GrpcClient("localhost:" + companyServer.port(), InsecureChannelCredentials.create());
+        resources.add(companyChannel);
+        client = new CompanyServiceClient(companyChannel, Duration.ofSeconds(10));
+    }
+
+    @AfterEach
+    void stopServers() throws Exception {
+        for (int i = resources.size() - 1; i >= 0; i--) resources.get(i).close();
+        validation.close();
+    }
+
+    @Test
+    void newRpcsRequireAValidJwt() {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var request = GetCompanyRequest.newBuilder().setCompanyId(company.getId()).build();
+
+        assertEquals(Status.Code.UNAUTHENTICATED, failure("Bearer desconocido", client::getCompany, request).getCode());
+        assertEquals(Status.Code.UNAUTHENTICATED, failure("", client::getCompany, request).getCode());
+    }
+
+    @Test
+    void myCompaniesPermissionsAndChecksUseTheInternalUserFromTheJwt() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+
+        var mine = call(owner, client::listMyCompanies, ListMyCompaniesRequest.getDefaultInstance());
+        assertEquals(1, mine.getCompaniesCount());
+        assertEquals(CompanyRole.COMPANY_ROLE_OWNER, mine.getCompanies(0).getRole());
+
+        var me = call(owner, client::getMyMembership,
+            GetMyMembershipRequest.newBuilder().setCompanyId(company.getId()).build());
+        assertEquals(owner.id.toString(), me.getUserId(), "UUID interno de User Service, no el sub de Keycloak");
+
+        var permissions = call(owner, client::getMyPermissions,
+            GetMyPermissionsRequest.newBuilder().setCompanyId(company.getId()).build());
+        assertTrue(permissions.getPermissionsList().contains("COMPANY_OWNERSHIP_TRANSFER"));
+
+        var check = call(owner, checkPermissions(), CheckPermissionsRequest.newBuilder()
+            .setCompanyId(company.getId()).addPermissions("MEMBERS_REMOVE").addPermissions("COMPANY_DELETE").build());
+        assertTrue(check.getAllowed());
+
+        var stranger = user("stranger");
+        var denied = call(stranger, checkPermissions(), CheckPermissionsRequest.newBuilder()
+            .setCompanyId(company.getId()).addPermissions("COMPANY_READ").build());
+        assertFalse(denied.getAllowed());
+        assertEquals(CompanyRole.COMPANY_ROLE_UNSPECIFIED, denied.getRole());
+
+        var unknown = failure(owner, checkPermissions(), CheckPermissionsRequest.newBuilder()
+            .setCompanyId(company.getId()).addPermissions("NO_EXISTE").build());
+        assertEquals(Status.Code.INVALID_ARGUMENT, unknown.getCode());
+    }
+
+    @Test
+    void denialDoesNotRevealWhetherTheCompanyExists() {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var stranger = user("stranger");
+
+        var existing = failure(stranger, client::getCompany,
+            GetCompanyRequest.newBuilder().setCompanyId(company.getId()).build());
+        var missing = failure(stranger, client::getCompany,
+            GetCompanyRequest.newBuilder().setCompanyId(987_654_321L).build());
+        assertEquals(Status.Code.PERMISSION_DENIED, existing.getCode());
+        assertEquals(existing.getCode(), missing.getCode());
+        assertEquals(existing.getDescription(), missing.getDescription());
+    }
+
+    @Test
+    void memberAdministrationOverGrpcIsAuditedWithTheCorrelationId() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var cashier = user("cashier");
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+
+        var changed = Context.current().withValue(CorrelationId.CONTEXT_KEY, "corr-role-change-1").call(() ->
+            call(owner, client::updateMemberRole, UpdateMemberRoleRequest.newBuilder()
+                .setCompanyId(company.getId()).setUserId(cashier.id.toString()).setRole(CompanyRole.COMPANY_ROLE_BILLER).build()));
+        assertEquals(CompanyRole.COMPANY_ROLE_BILLER, changed.getRole());
+        assertEquals("corr-role-change-1", jdbc.queryForObject(
+            "SELECT correlation_id FROM audit_events WHERE company_id = ? AND action = 'MEMBER_ROLE_CHANGED'", String.class,
+            company.getId()));
+
+        var target = MemberActionRequest.newBuilder().setCompanyId(company.getId()).setUserId(cashier.id.toString()).build();
+        assertEquals(MembershipStatus.MEMBERSHIP_STATUS_SUSPENDED,
+            call(owner, client::suspendMember, target).getStatus());
+        assertEquals(MembershipStatus.MEMBERSHIP_STATUS_ACTIVE,
+            call(owner, client::reactivateMember, target).getStatus());
+        // El propio miembro no puede administrarse ni elevarse.
+        assertEquals(Status.Code.PERMISSION_DENIED,
+            failure(cashier, client::updateMemberRole, UpdateMemberRoleRequest.newBuilder()
+                .setCompanyId(company.getId()).setUserId(cashier.id.toString()).setRole(CompanyRole.COMPANY_ROLE_ADMIN).build())
+                .getCode());
+        assertEquals(MembershipStatus.MEMBERSHIP_STATUS_INACTIVE,
+            call(owner, client::removeMember, target).getStatus());
+
+        var page = call(owner, client::listMembers,
+            ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
+        assertEquals(1, page.getPage().getTotalElements(), "La baja no aparece por defecto");
+        assertEquals(20, page.getPage().getSize());
+    }
+
+    @Test
+    void shapeErrorsAreInvalidArgumentWithFieldDetails() {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+
+        var status = failure(owner, client::updateMemberRole, UpdateMemberRoleRequest.newBuilder()
+            .setCompanyId(0).setUserId("no-uuid").build());
+        assertEquals(Status.Code.INVALID_ARGUMENT, status.getCode());
+        assertTrue(status.getDescription().contains("companyId"), status.getDescription());
+        assertTrue(status.getDescription().contains("userId"), status.getDescription());
+        assertTrue(status.getDescription().contains("role"), status.getDescription());
+
+        var tooBig = failure(owner, client::listMembers,
+            ListMembersRequest.newBuilder().setCompanyId(company.getId()).setSize(101).build());
+        assertEquals(Status.Code.INVALID_ARGUMENT, tooBig.getCode());
+    }
+
+    @Test
+    void invitationLifecycleOverGrpc() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var created = call(owner, client::createInvitation, CreateInvitationRequest.newBuilder()
+            .setCompanyId(company.getId()).setEmail("nuevo@example.com").setRole(CompanyRole.COMPANY_ROLE_VIEWER).build());
+
+        var cooldown = failure(owner, client::resendInvitation, ResendInvitationRequest.newBuilder()
+            .setCompanyId(company.getId()).setInvitationId(created.getId()).build());
+        assertEquals(Status.Code.RESOURCE_EXHAUSTED, cooldown.getCode());
+
+        var listed = call(owner, client::listInvitations, ListInvitationsRequest.newBuilder()
+            .setCompanyId(company.getId()).setStatus(InvitationStatus.INVITATION_STATUS_PENDING).build());
+        assertEquals(1, listed.getInvitationsCount());
+
+        var revoked = call(owner, client::revokeInvitation, RevokeInvitationRequest.newBuilder()
+            .setCompanyId(company.getId()).setInvitationId(created.getId()).build());
+        assertEquals(InvitationStatus.INVITATION_STATUS_REVOKED, revoked.getStatus());
+        assertEquals(owner.id.toString(), revoked.getRevokedBy());
+
+        var recipient = user("nuevo");
+        users.put(recipient.token, users.get(recipient.token).toBuilder().setEmail("nuevo@example.com").build());
+        var mine = call(recipient, client::listMyInvitations, ListMyInvitationsRequest.getDefaultInstance());
+        assertEquals(0, mine.getInvitationsCount(), "Una invitación revocada ya no se muestra");
+    }
+
+    @Test
+    void transferOwnershipOverGrpc() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var admin = user("admin");
+        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.CompanyRole.ADMIN));
+
+        var result = call(owner, client::transferOwnership, TransferOwnershipRequest.newBuilder()
+            .setCompanyId(company.getId()).setNewOwnerUserId(admin.id.toString()).build());
+
+        assertEquals(CompanyRole.COMPANY_ROLE_ADMIN, result.getPreviousOwner().getRole());
+        assertEquals(CompanyRole.COMPANY_ROLE_OWNER, result.getNewOwner().getRole());
+        var company2 = call(admin, client::getCompany,
+            GetCompanyRequest.newBuilder().setCompanyId(company.getId()).build());
+        assertEquals(admin.id.toString(), company2.getOwnerId());
+    }
+
+    // --- Utilidades ---------------------------------------------------------------------------------------------
+
+    @FunctionalInterface
+    private interface Rpc<Q, R> {
+        void invoke(Q request, String authorization, StreamObserver<R> observer);
+    }
+
+    /** checkPermissions tiene una variante bloqueante y otra asíncrona: el tipo destino elige la asíncrona. */
+    private Rpc<CheckPermissionsRequest, CheckPermissionsResponse> checkPermissions() {
+        return client::checkPermissions;
+    }
+
+    private record TestUser(UUID id, String token) {}
+
+    private TestUser user(String name) {
+        var id = UUID.randomUUID();
+        var token = name + "-" + id;
+        users.put(token, UserResponse.newBuilder().setId(id.toString()).setEmail(token + "@example.com")
+            .setEmailVerified(true).setStatus(UserStatus.ACTIVE).build());
+        return new TestUser(id, token);
+    }
+
+    private Company companyOwnedBy(TestUser owner) {
+        var company = companies.saveAndFlush(new Company("Comercial del Caribe", "Comercial del Caribe SRL", "123456789",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo",
+            "Santo Domingo Este", "DOP", "Calle principal 1", owner.id));
+        memberships.saveAndFlush(new CompanyMembership(company, owner.id, com.sanigest.company.enums.CompanyRole.OWNER));
+        return company;
+    }
+
+    private <Q, R> R call(TestUser user, Rpc<Q, R> rpc, Q request) throws Exception {
+        return send("Bearer " + user.token, rpc, request).get(30, TimeUnit.SECONDS);
+    }
+
+    private <Q, R> Status failure(TestUser user, Rpc<Q, R> rpc, Q request) {
+        return failure("Bearer " + user.token, rpc, request);
+    }
+
+    private <Q, R> Status failure(String authorization, Rpc<Q, R> rpc, Q request) {
+        var error = assertThrows(ExecutionException.class, () -> send(authorization, rpc, request).get(30, TimeUnit.SECONDS));
+        return Status.fromThrowable(error.getCause());
+    }
+
+    private <Q, R> CompletableFuture<R> send(String authorization, Rpc<Q, R> rpc, Q request) {
+        var result = new CompletableFuture<R>();
+        rpc.invoke(request, authorization, new StreamObserver<>() {
+            @Override public void onNext(R value) { result.complete(value); }
+            @Override public void onError(Throwable t) { result.completeExceptionally(t); }
+            @Override public void onCompleted() { }
+        });
+        return result;
+    }
+
+    private JwtDecoder decoder() {
+        var decoder = mock(JwtDecoder.class);
+        when(decoder.decode(org.mockito.ArgumentMatchers.anyString())).thenAnswer(invocation -> {
+            String token = invocation.getArgument(0);
+            if (!users.containsKey(token)) throw new BadJwtException("invalid");
+            return Jwt.withTokenValue(token).header("alg", "none").issuer("http://localhost:8080/realms/sanigest")
+                .subject("kc-" + token).claim("email", users.get(token).getEmail()).claim("email_verified", true)
+                .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
+        });
+        return decoder;
+    }
+
+    private ServerServiceDefinition fakeUserService() {
+        var authorization = Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+        var service = new UserServiceGrpc.UserServiceImplBase() {
+            @Override
+            public void getCurrentUser(GetCurrentUserRequest request, StreamObserver<UserResponse> observer) {
+                var user = users.get(CURRENT_AUTHORIZATION.get().substring("Bearer ".length()));
+                if (user == null) {
+                    observer.onError(Status.UNAUTHENTICATED.asRuntimeException());
+                    return;
+                }
+                observer.onNext(user);
+                observer.onCompleted();
+            }
+        };
+        ServerInterceptor capture = new ServerInterceptor() {
+            @Override
+            public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers,
+                    ServerCallHandler<Q, R> next) {
+                return Contexts.interceptCall(Context.current().withValue(CURRENT_AUTHORIZATION, headers.get(authorization)),
+                    call, headers, next);
+            }
+        };
+        return ServerInterceptors.intercept(service, capture);
+    }
+
+    private static final Context.Key<String> CURRENT_AUTHORIZATION = Context.key("test-authorization");
+}

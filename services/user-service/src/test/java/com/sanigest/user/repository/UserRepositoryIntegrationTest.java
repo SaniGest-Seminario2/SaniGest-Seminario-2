@@ -93,7 +93,8 @@ class UserRepositoryIntegrationTest {
                                 subject,
                                 FIRST_NAME,
                                 LAST_NAME,
-                                email);
+                                email,
+                                java.time.Instant.parse("2026-01-01T12:00:00Z"));
         }
 
         @Nested
@@ -552,7 +553,8 @@ class UserRepositoryIntegrationTest {
                                         SUBJECT,
                                         "Changed first name",
                                         "Changed last name",
-                                        "changed@example.com");
+                                        "changed@example.com",
+                                        java.time.Instant.parse("2026-01-01T12:00:00Z"));
 
                         entityManager.clear();
 

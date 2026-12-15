@@ -1,10 +1,12 @@
 package com.sanigest.company.service;
 
+import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
 import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
 import com.sanigest.company.dtos.AcceptedCompanyInvitation;
 import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.entity.CompanyMembership;
+import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.InvitationStatus;
 import com.sanigest.company.enums.MembershipStatus;
 import com.sanigest.company.exceptions.InvitationStateException;
@@ -40,8 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
  *       ({@link #INVALID_INVITATION}): no se revela nada de la invitación antes de esta prueba.</li>
  *   <li>Estado: ACCEPTED por este mismo usuario ⇒ repetición idempotente (sin escrituras). Revocada o
  *       vencida ⇒ {@link InvitationStateException}.</li>
- *   <li>Membresía previa en la empresa: ACTIVE ⇒ ALREADY_EXISTS; SUSPENDED/INACTIVE ⇒ PERMISSION_DENIED. Nunca
- *       se cambia su rol ni se reactiva.</li>
+ *   <li>Membresía previa en la empresa, leída con {@code FOR UPDATE} (serializa con suspender/dar de baja):
+ *       ACTIVE ⇒ ALREADY_EXISTS; SUSPENDED ⇒ PERMISSION_DENIED (una invitación no evade una suspensión);
+ *       INACTIVE (dado de baja) ⇒ se reincorpora con el rol de la invitación.</li>
  *   <li>{@code markAccepted} + INSERT de la membresía ACTIVE con el rol <b>de la invitación</b>, ambos en esta
  *       transacción. {@code uk_company_memberships_company_user} es la garantía final contra duplicados.</li>
  * </ol>
@@ -63,17 +66,23 @@ public class AcceptInvitationService {
     private final CompanyInvitationRepository invitations;
     private final CompanyMembershipRepository memberships;
     private final InvitationTokenGenerator tokenGenerator;
+    private final AuditTrail audit;
+    private final InvitationDeliveryOutbox deliveryOutbox;
     private final Clock clock;
 
     public AcceptInvitationService(
         CompanyInvitationRepository invitations,
         CompanyMembershipRepository memberships,
         InvitationTokenGenerator tokenGenerator,
+        AuditTrail audit,
+        InvitationDeliveryOutbox deliveryOutbox,
         Clock clock
     ) {
         this.invitations = invitations;
         this.memberships = memberships;
         this.tokenGenerator = tokenGenerator;
+        this.audit = audit;
+        this.deliveryOutbox = deliveryOutbox;
         this.clock = clock;
     }
 
@@ -109,20 +118,36 @@ public class AcceptInvitationService {
         Instant now = clock.instant();
         requireAcceptable(invitation, now);
 
-        memberships.findByCompanyIdAndUserId(companyId, userId).ifPresent(existing -> {
+        var existing = memberships.findByCompanyIdAndUserIdForUpdate(companyId, userId);
+        if (existing.isPresent() && existing.get().getStatus() != MembershipStatus.INACTIVE) {
             // Una invitación no puede cambiar el rol de una membresía ni evadir una suspensión.
-            throw existing.getStatus() == MembershipStatus.ACTIVE
+            throw existing.get().getStatus() == MembershipStatus.ACTIVE
                 ? new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_MEMBER)
                 : new ServiceException(ErrorCode.PERMISSION_DENIED, MEMBERSHIP_NOT_ACTIVE);
-        });
+        }
 
         invitation.markAccepted(userId, now);
-        CompanyMembership membership = insertMembership(
-            new CompanyMembership(invitation.getCompany(), userId, invitation.getRole()));
+        CompanyMembership membership;
+        boolean rejoined = existing.isPresent();
+        if (rejoined) {
+            // Dado de baja: se reincorpora en la misma fila (conserva historial y la unicidad empresa-usuario).
+            membership = existing.get();
+            membership.rejoin(invitation.getRole());
+            membership = saveMembership(membership);
+        } else {
+            membership = insertMembership(new CompanyMembership(invitation.getCompany(), userId, invitation.getRole()));
+        }
         try {
             invitations.saveAndFlush(invitation);
         } catch (OptimisticLockingFailureException e) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
+        }
+        deliveryOutbox.appendClosed(invitation, CompanyInvitationClosedEvent.Reason.ACCEPTED, now);
+        audit.record(AuditAction.INVITATION_ACCEPTED, userId, companyId, userId, "INVITATION", invitation.getId(),
+            "role=" + invitation.getRole());
+        if (rejoined) {
+            audit.record(AuditAction.MEMBER_REJOINED, userId, companyId, userId, "MEMBERSHIP", membership.getId(),
+                "role=" + invitation.getRole());
         }
 
         log.info("Invitación aceptada: invitationId={}, companyId={}, membershipId={}, role={}",
@@ -147,6 +172,14 @@ public class AcceptInvitationService {
             membership.getRole(), membership.getStatus(), invitation.getStatus(), invitation.getAcceptedAt(), true);
     }
 
+    private CompanyMembership saveMembership(CompanyMembership membership) {
+        try {
+            return memberships.saveAndFlush(membership);
+        } catch (OptimisticLockingFailureException e) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
+        }
+    }
+
     private static void requireAcceptable(CompanyInvitation invitation, Instant now) {
         switch (invitation.getStatus()) {
             case REVOKED -> throw new InvitationStateException(Reason.REVOKED);
@@ -157,6 +190,7 @@ public class AcceptInvitationService {
                 }
             }
             case ACCEPTED -> throw new InvitationStateException(Reason.ALREADY_ACCEPTED);
+            case DECLINED -> throw new InvitationStateException(Reason.DECLINED);
         }
     }
 

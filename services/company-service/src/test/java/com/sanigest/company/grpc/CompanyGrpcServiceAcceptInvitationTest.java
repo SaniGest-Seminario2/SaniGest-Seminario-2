@@ -69,7 +69,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             grpc = new CompanyGrpcService(companyService, factory.getValidator(), resolver,
                 new CompanyInvitationFacade(resolver, invitationService, acceptService, new InvitationAcceptanceMetrics(meters)),
-                new CompanyInvitationGrpcMapper());
+                new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
         }
     }
 
@@ -221,7 +221,12 @@ class CompanyGrpcServiceAcceptInvitationTest {
             String type = field.getType().getName().toLowerCase();
             assertFalse(type.contains("outbox") || type.contains("kafka") || type.contains("mail"), type);
         }
+        // La aceptación solo registra el cierre de la invitación en el outbox (misma transacción, sin token): nunca
+        // publica en Kafka, envía correo ni cifra. El único colaborador de outbox admitido es InvitationDeliveryOutbox.
         for (var field : AcceptInvitationService.class.getDeclaredFields()) {
+            if (field.getType() == com.sanigest.company.service.InvitationDeliveryOutbox.class) {
+                continue;
+            }
             String type = field.getType().getName().toLowerCase();
             assertFalse(type.contains("outbox") || type.contains("kafka") || type.contains("mail") || type.contains("encryption"), type);
         }

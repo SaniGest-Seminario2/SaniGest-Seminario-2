@@ -26,9 +26,10 @@ public class Company {
     /**
      * UUID interno (User Service) del propietario, en texto. Empresas anteriores a las membresías pueden conservar
      * el {@code sub} de Keycloak: no se reinterpreta como identificador interno. Los roles se rigen por
-     * CompanyMembership, no por este campo.
+     * CompanyMembership, no por este campo: es una proyección del OWNER vigente que se actualiza en la misma
+     * transacción de {@code TransferOwnership}.
      */
-    @Column(nullable = false, updatable = false) private String ownerId;
+    @Column(nullable = false) private String ownerId;
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -51,6 +52,11 @@ public class Company {
         this.name = name; this.legalName = legalName; this.taxId = taxId; this.companyType = companyType; this.economicActivity = economicActivity; this.email = email; this.province = province; this.municipality = municipality; this.currency = currency; this.address = address;
         this.ownerId = Objects.requireNonNull(ownerId, "ownerId").toString();
     }
+    /** Proyección del OWNER vigente; la autoridad es la membresía OWNER, que cambia en la misma transacción. */
+    public void changeOwner(UUID newOwnerId) {
+        this.ownerId = Objects.requireNonNull(newOwnerId, "newOwnerId").toString();
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getLegalName() { return legalName; }

@@ -90,7 +90,8 @@ public class UserGrpcService
             GrpcSecurityContext.getFirstName(),
             GrpcSecurityContext.getLastName(),
             GrpcSecurityContext.getEmail(),
-            GrpcSecurityContext.isEmailVerified()
+            GrpcSecurityContext.isEmailVerified(),
+            GrpcSecurityContext.getJwt() == null ? null : GrpcSecurityContext.getJwt().getIssuedAt()
         );
     }
 }

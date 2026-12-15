@@ -5,6 +5,7 @@ import com.sanigest.notification.entity.Notification;
 import com.sanigest.notification.entity.NotificationPayload;
 import com.sanigest.notification.enums.NotificationChannel;
 import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.repository.InvitationObsolescenceRepository;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 
@@ -40,12 +41,14 @@ public class CompanyInvitationEventHandler implements IncomingEventHandler {
 
     private final NotificationRepository notifications;
     private final NotificationPayloadRepository payloads;
+    private final InvitationObsolescenceRepository obsolescence;
     private final InboxMetrics metrics;
 
     public CompanyInvitationEventHandler(NotificationRepository notifications, NotificationPayloadRepository payloads,
-                                         InboxMetrics metrics) {
+                                         InvitationObsolescenceRepository obsolescence, InboxMetrics metrics) {
         this.notifications = notifications;
         this.payloads = payloads;
+        this.obsolescence = obsolescence;
         this.metrics = metrics;
     }
 
@@ -67,11 +70,27 @@ public class CompanyInvitationEventHandler implements IncomingEventHandler {
             data.invitationId().toString(), NotificationType.COMPANY_INVITATION, NotificationChannel.EMAIL,
             data.recipientEmail(), TEMPLATE_KEY, TEMPLATE_VERSION, data.expiresAt());
 
+        // Ya vencida: nace EXPIRED y nunca se envía, esté o no cerrada o reemplazada.
         if (!now.isBefore(data.expiresAt())) {
             notifications.saveAndFlush(Notification.createExpired(draft, now));
             metrics.notificationExpired();
             return;
         }
+        // Obsolescencia: el reenvío renueva la vigencia (versión de entrega estrictamente creciente en Company
+        // Service), y el cierre es definitivo. Se decide con la invitación bloqueada, en la transacción del Inbox.
+        obsolescence.lock(data.invitationId());
+        if (obsolescence.isClosed(data.invitationId())) {
+            bornCancelled(draft, now, InvitationObsolescenceRepository.CLOSED);
+            return;
+        }
+        boolean superseded = obsolescence.latestExpiration(data.invitationId())
+            .map(latest -> latest.isAfter(data.expiresAt()))
+            .orElse(false);
+        if (superseded) {
+            bornCancelled(draft, now, InvitationObsolescenceRepository.SUPERSEDED);
+            return;
+        }
+        obsolescence.cancelOlderThan(data.invitationId(), data.expiresAt(), now);
         Notification notification = notifications.saveAndFlush(Notification.create(draft, now));
         payloads.saveAndFlush(NotificationPayload.create(notification.getId(), templateData(event),
             protectedData(event), now));
@@ -79,6 +98,13 @@ public class CompanyInvitationEventHandler implements IncomingEventHandler {
     }
 
     /** Variables de la plantilla. Sin invitedBy ni datos que la plantilla no necesita. */
+    /** Se registra (trazabilidad e idempotencia por eventId) pero nunca se envía; no se guarda el token cifrado. */
+    private void bornCancelled(Notification.Draft draft, Instant now, String reason) {
+        Notification notification = Notification.create(draft, now);
+        notification.cancel(now, reason);
+        notifications.saveAndFlush(notification);
+    }
+
     static String templateData(CompanyInvitationCreatedEvent event) {
         var data = event.data();
         ObjectNode node = JSON.createObjectNode();

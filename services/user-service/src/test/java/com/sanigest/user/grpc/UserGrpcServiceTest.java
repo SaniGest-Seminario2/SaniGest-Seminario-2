@@ -58,6 +58,8 @@ class UserGrpcServiceTest {
     private static final String LAST_NAME = "Perez";
     private static final String EMAIL = "juan@example.com";
 
+    private static final Instant ISSUED_AT = Instant.parse("2026-01-01T12:00:00Z");
+
     private static final Instant CREATED_AT =
         Instant.parse("2026-12-14T12:00:00Z");
 
@@ -78,8 +80,8 @@ class UserGrpcServiceTest {
             .header("alg", "RS256")
             .issuer(ISSUER)
             .subject(SUBJECT)
-            .issuedAt(Instant.now())
-            .expiresAt(Instant.now().plusSeconds(900))
+            .issuedAt(ISSUED_AT)
+            .expiresAt(ISSUED_AT.plusSeconds(900))
             .claim("given_name", FIRST_NAME)
             .claim("family_name", LAST_NAME)
             .claim("email", EMAIL);
@@ -98,7 +100,8 @@ class UserGrpcServiceTest {
             FIRST_NAME,
             LAST_NAME,
             EMAIL,
-            true
+            true,
+            ISSUED_AT
         );
     }
 
@@ -386,7 +389,8 @@ class UserGrpcServiceTest {
                     FIRST_NAME,
                     LAST_NAME,
                     EMAIL,
-                    false
+                    false,
+                    ISSUED_AT
                 )
             );
 
@@ -422,7 +426,8 @@ class UserGrpcServiceTest {
                     FIRST_NAME,
                     LAST_NAME,
                     EMAIL,
-                    false
+                    false,
+                    ISSUED_AT
                 )
             );
 

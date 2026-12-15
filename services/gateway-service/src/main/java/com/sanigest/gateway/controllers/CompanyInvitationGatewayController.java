@@ -216,6 +216,7 @@ public class CompanyInvitationGatewayController {
             case INVITATION_STATUS_ACCEPTED -> "ACCEPTED";
             case INVITATION_STATUS_EXPIRED -> "EXPIRED";
             case INVITATION_STATUS_REVOKED -> "REVOKED";
+            case INVITATION_STATUS_DECLINED -> "DECLINED";
             case INVITATION_STATUS_UNSPECIFIED, UNRECOGNIZED -> throw unexpected();
         };
     }

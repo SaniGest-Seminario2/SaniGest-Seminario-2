@@ -124,7 +124,8 @@ class CompanyInvitationRepositoryTest {
 
         assertEquals(Set.of("id", "company_id", "email", "role", "token_hash", "status", "invited_by",
             "accepted_by", "revoked_by", "expires_at", "accepted_at", "revoked_at", "created_at", "updated_at",
-            "version"), columns);
+            "version", "resend_count", "last_sent_at", "declined_by", "declined_at"), columns);
+        // Reenvío y rechazo: contador, fechas y actor; nunca el token.
     }
 
     @Test
@@ -396,7 +397,8 @@ class CompanyInvitationRepositoryTest {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
         }
-        assertEquals(5, jdbc.queryForObject(
+        // 5 originales + ck_company_invitations_resend + _declined_fields + _status (reemplaza el CHECK de Hibernate).
+        assertEquals(8, jdbc.queryForObject(
             "SELECT count(*) FROM pg_constraint WHERE conrelid = 'company_invitations'::regclass AND conname LIKE 'ck_company_invitations_%'",
             Integer.class));
         assertEquals(1, jdbc.queryForObject(

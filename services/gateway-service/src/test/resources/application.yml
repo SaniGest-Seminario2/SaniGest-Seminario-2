@@ -22,3 +22,13 @@ management:
           include: readinessState
       show-details: never
       show-components: never
+# Resource server sin red: el decoder JWKS es perezoso y las pruebas de seguridad aportan su propio decoder.
+spring.security.oauth2.resourceserver.jwt.jwk-set-uri: http://127.0.0.1:1/certs
+
+# Credencial saliente de prueba (valor ficticio; el endpoint de tokens no existe en las pruebas).
+sanigest:
+  security:
+    service-client:
+      client-id: sanigest-gateway-service
+      client-secret: test-only-not-a-secret
+      token-uri: http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/token

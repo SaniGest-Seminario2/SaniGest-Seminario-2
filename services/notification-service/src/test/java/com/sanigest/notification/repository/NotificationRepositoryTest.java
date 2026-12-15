@@ -276,7 +276,8 @@ class NotificationRepositoryTest {
         assertEquals("notification_service", jdbc.queryForObject("SELECT current_user", String.class));
         var tables = jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name", String.class);
-        assertEquals(List.of("inbox_events", "notification_payloads", "notifications", "rejected_kafka_messages"), tables,
+        assertEquals(List.of("inbox_events", "invitation_closures", "notification_payloads", "notifications",
+                "rejected_kafka_messages"), tables,
             "solo existen tablas propias del servicio (sin tablas de Company Service)");
         var mapped = emf.getMetamodel().getEntities().stream().map(e -> e.getJavaType().getName()).sorted().toList();
         assertTrue(mapped.stream().allMatch(n -> n.startsWith("com.sanigest.notification.")), "sin entidades de otros servicios");

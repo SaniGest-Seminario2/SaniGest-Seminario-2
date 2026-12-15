@@ -5,8 +5,12 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.entity.User;
 import com.sanigest.user.enums.UserStatus;
+import com.sanigest.user.entity.IdentityAuditEvent;
+import com.sanigest.user.enums.IdentityAuditAction;
+import com.sanigest.user.repository.IdentityAuditEventRepository;
 import com.sanigest.user.repository.UserRepository;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -17,13 +21,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,11 +49,21 @@ class UserProvisioningServiceTest {
     private static final String LAST_NAME = "Perez";
     private static final String EMAIL = "juan@example.com";
 
+    private static final Instant ISSUED_AT = Instant.parse("2026-01-01T12:00:00Z");
+
     @Mock
     private UserRepository repository;
 
-    @InjectMocks
+    @Mock
+    private IdentityAuditEventRepository auditRepository;
+
     private UserProvisioningService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new UserProvisioningService(repository, auditRepository,
+                Clock.fixed(Instant.parse("2026-01-01T12:00:05Z"), ZoneOffset.UTC));
+    }
 
     private AuthenticatedIdentity validIdentity() {
         return new AuthenticatedIdentity(
@@ -56,17 +72,21 @@ class UserProvisioningServiceTest {
                 FIRST_NAME,
                 LAST_NAME,
                 EMAIL,
-                true);
+                true,
+                    ISSUED_AT);
     }
 
     private User activeUser() {
-        return new User(
+        User user = new User(
                 ISSUER,
                 SUBJECT,
                 FIRST_NAME,
                 LAST_NAME,
                 EMAIL,
                 true);
+        // El UUID lo asigna JPA al persistir; en las pruebas unitarias se fija para poder auditar.
+        org.springframework.test.util.ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
+        return user;
     }
 
     private void assertServiceError(
@@ -90,7 +110,7 @@ class UserProvisioningServiceTest {
             AuthenticatedIdentity identity = validIdentity();
             User persistedUser = activeUser();
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT))
                     .thenReturn(Optional.empty())
                     .thenReturn(Optional.of(persistedUser));
@@ -101,7 +121,8 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL))).thenReturn(1);
+                    eq(EMAIL),
+                    eq(ISSUED_AT))).thenReturn(1);
 
             // Act
             User result = service.provision(identity);
@@ -114,7 +135,7 @@ class UserProvisioningServiceTest {
             var ordered = inOrder(repository);
 
             ordered.verify(repository)
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             ordered.verify(repository).insertIfAbsent(
@@ -123,10 +144,11 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL));
+                    eq(EMAIL),
+                    eq(ISSUED_AT));
 
             ordered.verify(repository)
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verifyNoMoreInteractions(repository);
@@ -138,7 +160,7 @@ class UserProvisioningServiceTest {
             // Arrange
             User persistedUser = activeUser();
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT))
                     .thenReturn(Optional.empty())
                     .thenReturn(Optional.of(persistedUser));
@@ -155,7 +177,8 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL));
+                    eq(EMAIL),
+                    eq(ISSUED_AT));
 
             assertThat(idCaptor.getValue()).isNotNull();
             assertThat(idCaptor.getValue().version())
@@ -168,7 +191,7 @@ class UserProvisioningServiceTest {
             // Arrange
             User existingUser = activeUser();
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT))
                     .thenReturn(Optional.empty())
                     .thenReturn(Optional.of(existingUser));
@@ -179,7 +202,8 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL))).thenReturn(0);
+                    eq(EMAIL),
+                    eq(ISSUED_AT))).thenReturn(0);
 
             // Act
             User result = service.provision(validIdentity());
@@ -188,7 +212,7 @@ class UserProvisioningServiceTest {
             assertThat(result).isSameAs(existingUser);
 
             verify(repository, times(2))
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verify(repository, times(1)).insertIfAbsent(
@@ -197,14 +221,15 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL));
+                    eq(EMAIL),
+                    eq(ISSUED_AT));
         }
 
         @Test
         @DisplayName("Should fail when the user cannot be found after insertion")
         void shouldFailWhenUserCannotBeFoundAfterInsertion() {
             // Arrange
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT)).thenReturn(Optional.empty());
 
             // Act & Assert
@@ -213,7 +238,7 @@ class UserProvisioningServiceTest {
                     ErrorCode.INTERNAL);
 
             verify(repository, times(2))
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verify(repository).insertIfAbsent(
@@ -222,7 +247,8 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL));
+                    eq(EMAIL),
+                    eq(ISSUED_AT));
         }
     }
 
@@ -236,7 +262,7 @@ class UserProvisioningServiceTest {
             // Arrange
             User existingUser = activeUser();
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT)).thenReturn(Optional.of(existingUser));
 
             // Act
@@ -246,7 +272,7 @@ class UserProvisioningServiceTest {
             assertThat(result).isSameAs(existingUser);
 
             verify(repository)
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verifyNoMoreInteractions(repository);
@@ -258,7 +284,7 @@ class UserProvisioningServiceTest {
             // Arrange
             User existingUser = activeUser();
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT)).thenReturn(Optional.of(existingUser));
 
             // Act
@@ -269,15 +295,15 @@ class UserProvisioningServiceTest {
             assertThat(firstResult).isSameAs(secondResult);
 
             verify(repository, times(2))
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verifyNoMoreInteractions(repository);
         }
 
         @Test
-        @DisplayName("Should not overwrite an existing user profile")
-        void shouldNotOverwriteExistingUserProfile() {
+        @DisplayName("Should synchronize Keycloak fields of an existing profile and audit only field names")
+        void shouldSynchronizeExistingUserProfile() {
             // Arrange
             User existingUser = activeUser();
 
@@ -286,30 +312,74 @@ class UserProvisioningServiceTest {
                     SUBJECT,
                     "Updated name",
                     "Updated surname",
-                    "updated@example.com",
-                    true);
+                    "Updated@Example.com",
+                    true,
+                    ISSUED_AT);
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT)).thenReturn(Optional.of(existingUser));
 
             // Act
             User result = service.provision(changedIdentity);
 
             // Assert
-            assertThat(result.getFirstName())
-                    .isEqualTo(FIRST_NAME);
+            assertThat(result.getFirstName()).isEqualTo("Updated name");
+            assertThat(result.getLastName()).isEqualTo("Updated surname");
+            assertThat(result.getEmail()).isEqualTo("updated@example.com");
+            assertThat(result.getIdentitySyncedAt()).isEqualTo(ISSUED_AT);
 
-            assertThat(result.getLastName())
-                    .isEqualTo(LAST_NAME);
+            verify(repository).existsOtherWithEmail("updated@example.com", existingUser.getId());
+            verify(repository).saveAndFlush(existingUser);
 
-            assertThat(result.getEmail())
-                    .isEqualTo(EMAIL);
+            ArgumentCaptor<IdentityAuditEvent> audit = ArgumentCaptor.forClass(IdentityAuditEvent.class);
+            verify(auditRepository).save(audit.capture());
+            assertThat(audit.getValue().getAction()).isEqualTo(IdentityAuditAction.EMAIL_CHANGED);
+            assertThat(audit.getValue().getChangedFields()).isEqualTo("firstName,lastName,email");
+            assertThat(audit.getValue().getTokenIssuedAt()).isEqualTo(ISSUED_AT);
+        }
 
-            verify(repository)
-                    .findByIdentityIssuerAndIdentitySubject(
-                            ISSUER, SUBJECT);
+        @Test
+        @DisplayName("Should ignore a token older than the last applied synchronization")
+        void shouldIgnoreStaleToken() {
+            // Arrange
+            User existingUser = activeUser();
+            existingUser.synchronizeIdentity("Nuevo", LAST_NAME, EMAIL, true, ISSUED_AT.plusSeconds(60));
 
+            when(repository.findByIdentityForUpdate(
+                    ISSUER, SUBJECT)).thenReturn(Optional.of(existingUser));
+
+            // Act
+            User result = service.provision(validIdentity());
+
+            // Assert
+            assertThat(result.getFirstName()).isEqualTo("Nuevo");
+            verify(repository).findByIdentityForUpdate(ISSUER, SUBJECT);
             verifyNoMoreInteractions(repository);
+            verifyNoInteractions(auditRepository);
+        }
+
+        @Test
+        @DisplayName("Should translate a unique-constraint race on the email into ALREADY_EXISTS")
+        void shouldTranslateEmailUniqueViolation() {
+            // Arrange
+            User existingUser = activeUser();
+            when(repository.findByIdentityForUpdate(
+                    ISSUER, SUBJECT)).thenReturn(Optional.of(existingUser));
+            when(repository.saveAndFlush(existingUser))
+                    .thenThrow(new DataIntegrityViolationException("duplicate key"));
+
+            // Act & Assert
+            assertServiceError(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME, LAST_NAME,
+                    "otro@example.com", true, ISSUED_AT), ErrorCode.ALREADY_EXISTS);
+            verifyNoInteractions(auditRepository);
+        }
+
+        @Test
+        @DisplayName("Should reject an identity without iat")
+        void shouldRejectIdentityWithoutIssuedAt() {
+            assertServiceError(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME, LAST_NAME, EMAIL, true),
+                    ErrorCode.UNAUTHENTICATED);
+            verifyNoInteractions(repository);
         }
 
         @Test
@@ -324,7 +394,8 @@ class UserProvisioningServiceTest {
                     FIRST_NAME,
                     LAST_NAME,
                     "another@example.com",
-                    true);
+                    true,
+                    ISSUED_AT);
 
             User firstUser = activeUser();
 
@@ -336,10 +407,10 @@ class UserProvisioningServiceTest {
                     "another@example.com",
                     true);
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT)).thenReturn(Optional.of(firstUser));
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     otherIssuer, SUBJECT)).thenReturn(Optional.of(secondUser));
 
             // Act
@@ -357,11 +428,11 @@ class UserProvisioningServiceTest {
                     .isEqualTo("another@example.com");
 
             verify(repository)
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verify(repository)
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             otherIssuer, SUBJECT);
 
             verifyNoMoreInteractions(repository);
@@ -393,7 +464,8 @@ class UserProvisioningServiceTest {
                     FIRST_NAME,
                     LAST_NAME,
                     EMAIL,
-                    true);
+                    true,
+                    ISSUED_AT);
 
             assertServiceError(
                     identity,
@@ -413,7 +485,8 @@ class UserProvisioningServiceTest {
                     FIRST_NAME,
                     LAST_NAME,
                     EMAIL,
-                    true);
+                    true,
+                    ISSUED_AT);
 
             assertServiceError(
                     identity,
@@ -431,7 +504,8 @@ class UserProvisioningServiceTest {
                     FIRST_NAME,
                     LAST_NAME,
                     EMAIL,
-                    false);
+                    false,
+                    ISSUED_AT);
 
             assertServiceError(
                     identity,
@@ -451,7 +525,8 @@ class UserProvisioningServiceTest {
                     firstName,
                     LAST_NAME,
                     EMAIL,
-                    true);
+                    true,
+                    ISSUED_AT);
 
             assertServiceError(
                     identity,
@@ -471,7 +546,8 @@ class UserProvisioningServiceTest {
                     FIRST_NAME,
                     lastName,
                     EMAIL,
-                    true);
+                    true,
+                    ISSUED_AT);
 
             assertServiceError(
                     identity,
@@ -491,7 +567,8 @@ class UserProvisioningServiceTest {
                     FIRST_NAME,
                     LAST_NAME,
                     email,
-                    true);
+                    true,
+                    ISSUED_AT);
 
             assertServiceError(
                     identity,
@@ -519,7 +596,7 @@ class UserProvisioningServiceTest {
             when(existingUser.getStatus())
                     .thenReturn(status);
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT)).thenReturn(Optional.of(existingUser));
 
             // Act & Assert
@@ -528,7 +605,7 @@ class UserProvisioningServiceTest {
                     ErrorCode.PERMISSION_DENIED);
 
             verify(repository)
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verifyNoMoreInteractions(repository);
@@ -543,7 +620,7 @@ class UserProvisioningServiceTest {
             when(inactiveUser.getStatus())
                     .thenReturn(UserStatus.SUSPENDED);
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT))
                     .thenReturn(Optional.empty())
                     .thenReturn(Optional.of(inactiveUser));
@@ -554,7 +631,7 @@ class UserProvisioningServiceTest {
                     ErrorCode.PERMISSION_DENIED);
 
             verify(repository, times(2))
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verify(repository).insertIfAbsent(
@@ -563,7 +640,8 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL));
+                    eq(EMAIL),
+                    eq(ISSUED_AT));
         }
     }
 
@@ -578,7 +656,7 @@ class UserProvisioningServiceTest {
             var failure = new DataAccessResourceFailureException(
                     "Database unavailable");
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT)).thenThrow(failure);
 
             // Act & Assert
@@ -586,7 +664,7 @@ class UserProvisioningServiceTest {
                     () -> service.provision(validIdentity())).isSameAs(failure);
 
             verify(repository)
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verifyNoMoreInteractions(repository);
@@ -599,7 +677,7 @@ class UserProvisioningServiceTest {
             var failure = new DataIntegrityViolationException(
                     "Unique constraint violation");
 
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER, SUBJECT)).thenReturn(Optional.empty());
 
             when(repository.insertIfAbsent(
@@ -608,14 +686,15 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL))).thenThrow(failure);
+                    eq(EMAIL),
+                    eq(ISSUED_AT))).thenThrow(failure);
 
             // Act & Assert
             assertThatThrownBy(
                     () -> service.provision(validIdentity())).isSameAs(failure);
 
             verify(repository)
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER, SUBJECT);
 
             verify(repository).insertIfAbsent(
@@ -624,7 +703,8 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL));
+                    eq(EMAIL),
+                    eq(ISSUED_AT));
 
             verifyNoMoreInteractions(repository);
         }
@@ -632,7 +712,7 @@ class UserProvisioningServiceTest {
         @Test
         @DisplayName("Should reject an email belonging to another identity")
         void shouldRejectEmailBelongingToAnotherIdentity() {
-            when(repository.findByIdentityIssuerAndIdentitySubject(
+            when(repository.findByIdentityForUpdate(
                     ISSUER,
                     SUBJECT)).thenReturn(Optional.empty());
 
@@ -642,9 +722,10 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL))).thenReturn(0);
+                    eq(EMAIL),
+                    eq(ISSUED_AT))).thenReturn(0);
 
-            when(repository.existsByEmail(EMAIL))
+            when(repository.existsByCanonicalEmail(EMAIL))
                     .thenReturn(true);
 
             assertServiceError(
@@ -652,7 +733,7 @@ class UserProvisioningServiceTest {
                     ErrorCode.ALREADY_EXISTS);
 
             verify(repository, times(2))
-                    .findByIdentityIssuerAndIdentitySubject(
+                    .findByIdentityForUpdate(
                             ISSUER,
                             SUBJECT);
 
@@ -662,9 +743,10 @@ class UserProvisioningServiceTest {
                     eq(SUBJECT),
                     eq(FIRST_NAME),
                     eq(LAST_NAME),
-                    eq(EMAIL));
+                    eq(EMAIL),
+                    eq(ISSUED_AT));
 
-            verify(repository).existsByEmail(EMAIL);
+            verify(repository).existsByCanonicalEmail(EMAIL);
 
             verifyNoMoreInteractions(repository);
         }

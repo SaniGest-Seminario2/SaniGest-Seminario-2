@@ -58,7 +58,7 @@ class CompanyGrpcIntegrationTest {
         try (var validator = Validation.buildDefaultValidatorFactory();
                 var server = new GrpcServer(0, InsecureServerCredentials.create(),
                         ServerInterceptors.intercept(new CompanyGrpcService(service, validator.getValidator(), resolver,
-                                mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper()),
+                                mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper()),
                                 new GrpcAuthenticationInterceptor(decoder)))) {
             server.start();
             try (var client = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create())) {

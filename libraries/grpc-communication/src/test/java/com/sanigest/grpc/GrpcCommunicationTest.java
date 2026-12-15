@@ -13,7 +13,7 @@ class GrpcCommunicationTest {
             server.start();
             try (var client = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create())) {
                 assertTrue(server.port() > 0);
-                assertFalse(client.channel().isShutdown());
+                assertFalse(client.managedChannel().isShutdown());
             }
         }
     }

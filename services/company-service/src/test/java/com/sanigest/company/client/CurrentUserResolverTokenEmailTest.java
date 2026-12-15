@@ -47,6 +47,27 @@ class CurrentUserResolverTokenEmailTest {
     }
 
     @Test
+    void rejectsAnOldJwtAfterTheEmailChangeWasSynchronized() {
+        // User Service ya aplicó el correo nuevo; el JWT anterior conserva el correo antiguo.
+        when(client.getCurrentUser("Bearer t")).thenReturn(user("new@example.com"));
+        var resolver = resolver(b -> b.claim("email", "old@example.com").claim("email_verified", true));
+
+        assertEquals(ErrorCode.PERMISSION_DENIED,
+            assertThrows(ServiceException.class, resolver::resolveWithTokenEmail).getCode());
+    }
+
+    @Test
+    void acceptsTheNewJwtAfterTheEmailChangeWasSynchronized() {
+        when(client.getCurrentUser("Bearer t")).thenReturn(user("new@example.com"));
+        var resolver = resolver(b -> b.claim("email", "new@example.com").claim("email_verified", true));
+
+        var identity = resolver.resolveWithTokenEmail();
+
+        assertEquals(INTERNAL_ID, identity.userId(), "El UUID interno no cambia con el correo");
+        assertEquals("new@example.com", identity.email());
+    }
+
+    @Test
     void rejectsTokenWithoutEmailClaim() {
         when(client.getCurrentUser("Bearer t")).thenReturn(user("accountant@example.com"));
         var resolver = resolver(b -> b.claim("email_verified", true));

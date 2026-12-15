@@ -36,3 +36,30 @@ ALTER TABLE company_invitations
     ADD CONSTRAINT ck_company_invitations_revoked_fields
         CHECK ((status = 'REVOKED' AND revoked_by IS NOT NULL AND revoked_at IS NOT NULL)
             OR (status <> 'REVOKED' AND revoked_by IS NULL AND revoked_at IS NULL));
+
+-- Rechazo por el destinatario: quien y cuando, solo en DECLINED.
+ALTER TABLE company_invitations
+    DROP CONSTRAINT IF EXISTS ck_company_invitations_declined_fields,
+    ADD CONSTRAINT ck_company_invitations_declined_fields
+        CHECK ((status = 'DECLINED' AND declined_by IS NOT NULL AND declined_at IS NOT NULL)
+            OR (status <> 'DECLINED' AND declined_by IS NULL AND declined_at IS NULL));
+
+-- Estados validos. Hibernate genera company_invitations_status_check al CREAR la tabla, pero ddl-auto=update no lo
+-- actualiza cuando el enum crece (DECLINED): en una base existente rechazaria el estado nuevo. Se reemplaza por una
+-- restriccion propia que este script mantiene. Migracion no destructiva: solo amplia los valores admitidos.
+ALTER TABLE company_invitations
+    DROP CONSTRAINT IF EXISTS company_invitations_status_check,
+    DROP CONSTRAINT IF EXISTS ck_company_invitations_status,
+    ADD CONSTRAINT ck_company_invitations_status
+        CHECK (status IN ('PENDING', 'ACCEPTED', 'EXPIRED', 'REVOKED', 'DECLINED'));
+
+-- Reenvios (rotacion del token): contador no negativo y ultimo envio dentro de la vida de la invitacion.
+ALTER TABLE company_invitations
+    DROP CONSTRAINT IF EXISTS ck_company_invitations_resend,
+    ADD CONSTRAINT ck_company_invitations_resend
+        CHECK (resend_count >= 0 AND (last_sent_at IS NULL OR last_sent_at >= created_at));
+
+-- Invitaciones pendientes de un destinatario (bandeja GET /users/me/invitations).
+CREATE INDEX IF NOT EXISTS idx_company_invitations_email_pending
+    ON company_invitations (email, expires_at)
+    WHERE status = 'PENDING';

@@ -37,6 +37,42 @@ public interface CompanyInvitationRepository extends JpaRepository<CompanyInvita
     @Query("SELECT i FROM CompanyInvitation i WHERE i.id = :id")
     Optional<CompanyInvitation> findByIdForUpdate(@Param("id") UUID id);
 
+    /**
+     * {@code SELECT ... FOR UPDATE} acotado a la empresa: revocar, reenviar y aceptar la misma invitación se
+     * serializan sobre esta fila. Un id de otra empresa no se encuentra (no se bloquea ni se revela).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM CompanyInvitation i WHERE i.id = :id AND i.company.id = :companyId")
+    Optional<CompanyInvitation> findByCompanyIdAndIdForUpdate(@Param("companyId") Long companyId, @Param("id") UUID id);
+
+    /**
+     * Listado administrativo por <b>estado efectivo</b> ({@code filter}): {@code PENDING} = pendiente y vigente;
+     * {@code EXPIRED} = marcada EXPIRED o pendiente vencida; {@code ALL} = sin filtro de estado. {@code email} vacío
+     * no filtra. Siempre acotado a {@code companyId}.
+     */
+    @Query("SELECT i FROM CompanyInvitation i WHERE i.company.id = :companyId AND i.role IN :roles "
+        + "AND (:email = '' OR i.email = :email) AND ("
+        + " :filter = 'ALL'"
+        + " OR (:filter = 'PENDING' AND i.status = com.sanigest.company.enums.InvitationStatus.PENDING AND i.expiresAt > :now)"
+        + " OR (:filter = 'EXPIRED' AND (i.status = com.sanigest.company.enums.InvitationStatus.EXPIRED"
+        + "     OR (i.status = com.sanigest.company.enums.InvitationStatus.PENDING AND i.expiresAt <= :now)))"
+        + " OR (:filter = 'ACCEPTED' AND i.status = com.sanigest.company.enums.InvitationStatus.ACCEPTED)"
+        + " OR (:filter = 'REVOKED' AND i.status = com.sanigest.company.enums.InvitationStatus.REVOKED)"
+        + " OR (:filter = 'DECLINED' AND i.status = com.sanigest.company.enums.InvitationStatus.DECLINED))")
+    Page<CompanyInvitation> search(@Param("companyId") Long companyId,
+                                   @Param("roles") java.util.Collection<com.sanigest.company.enums.CompanyRole> roles,
+                                   @Param("email") String email,
+                                   @Param("filter") String filter,
+                                   @Param("now") Instant now,
+                                   Pageable pageable);
+
+    /** Invitaciones pendientes y vigentes para un correo normalizado, con la empresa cargada (sin N+1). */
+    @Query("SELECT i FROM CompanyInvitation i JOIN FETCH i.company WHERE i.email = :email "
+        + "AND i.status = com.sanigest.company.enums.InvitationStatus.PENDING AND i.expiresAt > :now "
+        + "ORDER BY i.createdAt DESC")
+    List<CompanyInvitation> findPendingForRecipient(@Param("email") String email, @Param("now") Instant now,
+                                                    Pageable pageable);
+
     /** Busca una invitación dentro de una empresa: impide leer invitaciones de otra por su id. */
     Optional<CompanyInvitation> findByCompanyIdAndId(Long companyId, UUID id);
 

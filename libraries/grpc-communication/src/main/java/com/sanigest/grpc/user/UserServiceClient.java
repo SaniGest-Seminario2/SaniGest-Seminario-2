@@ -4,6 +4,7 @@ import com.sanigest.contract.user.v1.BootstrapUserRequest;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
+import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
 import io.grpc.ClientInterceptor;
@@ -69,7 +70,7 @@ public class UserServiceClient {
                 UserServiceGrpc.newBlockingStub(client.channel()),
                 timeout
             )
-            .withInterceptors(authorizationInterceptor(authorization))
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
             .getCurrentUser(GetCurrentUserRequest.getDefaultInstance());
     }
 
@@ -80,7 +81,7 @@ public class UserServiceClient {
                 UserServiceGrpc.newStub(client.channel()),
                 timeout
             )
-            .withInterceptors(authorizationInterceptor(authorization));
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor());
     }
 
     private static ClientInterceptor authorizationInterceptor(

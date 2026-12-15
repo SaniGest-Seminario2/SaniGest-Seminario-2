@@ -9,8 +9,16 @@ spring:
 
   jpa:
     open-in-view: false
+    # Los scripts de db/ dependen de las tablas que crea Hibernate.
+    defer-datasource-initialization: true
     hibernate:
       ddl-auto: ${USER_DDL_AUTO:update}
+
+  # Restricciones que Hibernate no expresa (auditoria de identidad append-only). Scripts idempotentes.
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/identity-audit-events.sql
 
   security:
     oauth2:
@@ -18,6 +26,8 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
+          # Solo RS256 (firma asimetrica de Keycloak). Un token HS256/none se rechaza antes de validar claims.
+          jws-algorithms: RS256
 
 eureka:
   client:
@@ -45,3 +55,31 @@ management:
 user:
   grpc:
     port: ${USER_GRPC_PORT:50052}
+
+# Audiencia obligatoria (claim aud) de los access tokens de usuario, en HTTP y en gRPC (libraries/security).
+sanigest:
+  security:
+    jwt:
+      audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
+    # Servicios que pueden llamar a este por gRPC y a qué métodos (docs/service-to-service-auth.md). Deniega por
+    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario).
+    service-auth:
+      audience: ${USER_SERVICE_AUDIENCE:sanigest-user-service}
+      required-scope: sanigest.user.delegated
+      callers:
+        - client-id: sanigest-gateway-service
+          methods:
+            - sanigest.user.v1.UserService/BootstrapUser
+            - sanigest.user.v1.UserService/GetCurrentUser
+        - client-id: sanigest-company-service
+          methods:
+            - sanigest.user.v1.UserService/GetCurrentUser
+
+# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
+# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+  grpc:
+    tls:
+      mode: ${GRPC_TLS_MODE:PLAINTEXT}
+      certificate-chain: ${GRPC_TLS_CERTIFICATE_CHAIN:}
+      private-key: ${GRPC_TLS_PRIVATE_KEY:}
+      trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}

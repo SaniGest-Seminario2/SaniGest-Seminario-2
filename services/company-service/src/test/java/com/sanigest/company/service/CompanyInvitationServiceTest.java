@@ -70,6 +70,7 @@ class CompanyInvitationServiceTest {
     private final InvitationTokenGenerator tokens = spy(new InvitationTokenGenerator());
     private final Company company = mock(Company.class);
     private final OutboxEventService outbox = mock(OutboxEventService.class);
+    private final AuditTrail audit = mock(AuditTrail.class);
 
     /** Clave SOLO DE PRUEBA (bytes 0..31). */
     static final String TEST_KEY_BASE64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
@@ -79,8 +80,10 @@ class CompanyInvitationServiceTest {
 
     private final CompanyInvitationService service = new CompanyInvitationService(
         companies, invitations, new CompanyAuthorizationService(memberships), new CompanyRoleDelegationPolicy(),
-        tokens, new InvitationProperties(Duration.ofHours(48)), encryption, outbox,
-        new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1")), Clock.fixed(NOW, ZoneOffset.UTC));
+        tokens, new InvitationProperties(Duration.ofHours(48)),
+        new InvitationDeliveryOutbox(encryption, outbox,
+            new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1"))),
+        audit, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
     void setUp() {
@@ -415,11 +418,16 @@ class CompanyInvitationServiceTest {
         verifyNoMoreInteractions(memberships);
 
         // Sus únicas dependencias: ni User Service, ni repositorio de membresías, ni publicadores de eventos.
+        // El evento sale por InvitationDeliveryOutbox (solo outbox transaccional) y la auditoría por AuditTrail.
         var dependencies = Arrays.stream(CompanyInvitationService.class.getConstructors()[0].getParameterTypes())
             .map(Class::getSimpleName).sorted().toList();
-        assertEquals(List.of("Clock", "CompanyAuthorizationService", "CompanyInvitationRepository", "CompanyRepository",
-            "CompanyRoleDelegationPolicy", "InvitationProperties", "InvitationTokenEncryptionService",
-            "InvitationTokenGenerator", "OutboxEventService", "OutboxProperties"), dependencies);
+        assertEquals(List.of("AuditTrail", "Clock", "CompanyAuthorizationService", "CompanyInvitationRepository",
+            "CompanyRepository", "CompanyRoleDelegationPolicy", "InvitationDeliveryOutbox", "InvitationProperties",
+            "InvitationTokenGenerator"), dependencies);
+        var outboxDependencies = Arrays.stream(InvitationDeliveryOutbox.class.getConstructors()[0].getParameterTypes())
+            .map(Class::getSimpleName).sorted().toList();
+        assertEquals(List.of("InvitationTokenEncryptionService", "OutboxEventService", "OutboxProperties"),
+            outboxDependencies);
     }
 
     // --- Outbox ---
@@ -491,7 +499,7 @@ class CompanyInvitationServiceTest {
     @Test
     void outboxConstraintViolationIsNotDisguisedAsInvitationConflict() {
         givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
-        var violation = integrityViolation("uk_outbox_invitation_created");
+        var violation = integrityViolation("uk_outbox_invitation_delivery");
         doThrow(violation).when(outbox).append(any());
 
         assertSame(violation, assertThrows(DataIntegrityViolationException.class,

@@ -61,7 +61,8 @@ class InboxEventServiceTest {
     private final NotificationPayloadRepository payloads = mock(NotificationPayloadRepository.class);
     private final InboxMetrics metrics = new InboxMetrics(new SimpleMeterRegistry());
     private final EventValidator validator = new EventValidator(EventValidator.DEFAULT_MAX_MESSAGE_BYTES);
-    private final CompanyInvitationEventHandler handler = new CompanyInvitationEventHandler(notifications, payloads, metrics);
+    private final CompanyInvitationEventHandler handler = new CompanyInvitationEventHandler(notifications, payloads,
+        mock(com.sanigest.notification.repository.InvitationObsolescenceRepository.class), metrics);
     private final InboxEventService service =
         new InboxEventService(inbox, rejected, List.of(handler), Clock.fixed(NOW, ZoneOffset.UTC));
     private final KafkaRecordMetadata metadata = new KafkaRecordMetadata("test-consumer", "company.invitation.delivery.v1",
@@ -315,8 +316,11 @@ class InboxEventServiceTest {
     @Test
     void collaboratorsAreOnlyLocalPersistenceNoSmtpCryptoOrRemoteClients() {
         Set<Class<?>> allowed = Set.of(InboxEventRepository.class, RejectedKafkaMessageRepository.class, List.class,
-            Clock.class, NotificationRepository.class, NotificationPayloadRepository.class, InboxMetrics.class);
-        for (Class<?> type : List.of(InboxEventService.class, CompanyInvitationEventHandler.class)) {
+            Clock.class, NotificationRepository.class, NotificationPayloadRepository.class, InboxMetrics.class,
+            // Solo JdbcClient sobre Notification DB (cierres y supersesión de invitaciones).
+            com.sanigest.notification.repository.InvitationObsolescenceRepository.class);
+        for (Class<?> type : List.of(InboxEventService.class, CompanyInvitationEventHandler.class,
+                com.sanigest.notification.handlers.CompanyInvitationClosedEventHandler.class)) {
             for (Constructor<?> constructor : type.getConstructors()) {
                 for (Class<?> parameter : constructor.getParameterTypes()) {
                     assertTrue(allowed.contains(parameter), type.getSimpleName() + " depende de " + parameter.getName());
