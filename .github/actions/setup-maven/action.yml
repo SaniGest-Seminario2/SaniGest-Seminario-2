@@ -17,18 +17,18 @@ runs:
         distribution: temurin
         java-version: "21"
 
-    # Use the absolute path so existing setup-java archives have the same cache version.
     - name: Locate Maven repository
       id: repository
       shell: bash
       run: printf 'path=%s/.m2/repository\n' "$HOME" >> "$GITHUB_OUTPUT"
 
+    # Prefijo "v2": no reutilizar cachés de la estructura anterior del repositorio, que guardaban
+    # artefactos marcados como "no encontrados" (spring-boot-starter-parent 4.1.2, os-maven-plugin).
     - name: Restore Maven dependencies
       uses: actions/cache@v5
       with:
         path: ${{ steps.repository.outputs.path }}
-        key: sanigest-maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-scope }}-${{ hashFiles(inputs.cache-dependency-path) }}
+        key: sanigest-maven-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-scope }}-${{ hashFiles(inputs.cache-dependency-path) }}
         restore-keys: |
-          sanigest-maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-scope }}-
-          sanigest-maven-${{ runner.os }}-${{ runner.arch }}-reactor-
-          setup-java-${{ runner.os }}-${{ runner.arch == 'X64' && 'x64' || runner.arch == 'X86' && 'ia32' || runner.arch == 'ARM64' && 'arm64' || 'arm' }}-maven-
+          sanigest-maven-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-scope }}-
+          sanigest-maven-v2-${{ runner.os }}-${{ runner.arch }}-reactor-

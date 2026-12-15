@@ -30,7 +30,7 @@ jobs:
         uses: ./.github/actions/setup-maven
 
       - name: Compilar el código de producción y de pruebas
-        run: mvn -B -ntp test-compile
+        run: mvn -B -ntp -U test-compile
 
   unit-tests:
     name: Unit tests
@@ -50,7 +50,7 @@ jobs:
 
       # Incluye las pruebas con Testcontainers: el runner de GitHub ya trae Docker.
       - name: Ejecutar las pruebas
-        run: mvn -B -ntp --fail-at-end verify
+        run: mvn -B -ntp -U --fail-at-end verify
 
       - name: Publicar los reportes de pruebas
         if: ${{ !cancelled() }}
