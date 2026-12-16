@@ -31,4 +31,12 @@ export const featureFlags = {
   get companySettings(): boolean {
     return flag(import.meta.env.VITE_FEATURE_COMPANY_SETTINGS, true)
   },
+  /** Alta de proveedores: ruta `/suppliers/new` y menú. Encendida por defecto: purchasing-service ya la implementa. */
+  get suppliers(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_SUPPLIERS, true)
+  },
+  /** Handlers de MSW de proveedores (docs/api/suppliers.md) en el navegador, para trabajar sin el backend. */
+  get mockSuppliers(): boolean {
+    return flag(import.meta.env.VITE_MOCK_SUPPLIERS)
+  },
 }

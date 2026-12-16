@@ -1,0 +1,62 @@
+/** Contrato propuesto en docs/api/suppliers.md: si el backend cambia algo, actualizar ambos en el mismo PR. */
+
+export type SupplyType = 'PRODUCTS' | 'SERVICES' | 'BOTH'
+export type SupplierCategory = 'MATERIALS_AND_SUPPLIES' | 'TECHNOLOGY_EQUIPMENT' | 'MERCHANDISE'
+  | 'FOOD_AND_BEVERAGES' | 'MAINTENANCE' | 'PROFESSIONAL_SERVICES' | 'OTHER'
+export type SupplierPaymentTerm = 'CASH' | 'CREDIT' | 'BOTH'
+export type CreditTermDays = 15 | 30 | 60 | 90
+export type SupplierStatus = 'ACTIVE' | 'INACTIVE'
+
+/** Solo las propiedades con valor: los valores por defecto los pone el servidor. */
+export type CreateSupplierRequest = {
+  name: string
+  taxId?: string
+  contactName?: string
+  phone?: string
+  email?: string
+  address?: string
+  supplyType?: SupplyType
+  category?: SupplierCategory
+  paymentTerm?: SupplierPaymentTerm
+  creditTermDays?: CreditTermDays
+  status?: SupplierStatus
+  notes?: string
+}
+
+export type SupplierBody = CreateSupplierRequest & {
+  id: string
+  companyId: number
+  createdBy: string
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export const SUPPLY_TYPES = ['BOTH', 'PRODUCTS', 'SERVICES'] as const satisfies readonly SupplyType[]
+export const SUPPLIER_CATEGORIES = [
+  'MATERIALS_AND_SUPPLIES', 'TECHNOLOGY_EQUIPMENT', 'MERCHANDISE', 'FOOD_AND_BEVERAGES', 'MAINTENANCE',
+  'PROFESSIONAL_SERVICES', 'OTHER',
+] as const satisfies readonly SupplierCategory[]
+export const SUPPLIER_PAYMENT_TERMS = ['CASH', 'CREDIT', 'BOTH'] as const satisfies readonly SupplierPaymentTerm[]
+export const CREDIT_TERM_DAYS = [15, 30, 60, 90] as const satisfies readonly CreditTermDays[]
+export const SUPPLIER_STATUSES = ['ACTIVE', 'INACTIVE'] as const satisfies readonly SupplierStatus[]
+
+export const SUPPLY_TYPE_LABELS: Readonly<Record<SupplyType, string>> = {
+  BOTH: 'Productos y servicios',
+  PRODUCTS: 'Productos',
+  SERVICES: 'Servicios',
+}
+/** Lista fija por ahora: la administración de categorías queda para después. */
+export const SUPPLIER_CATEGORY_LABELS: Readonly<Record<SupplierCategory, string>> = {
+  MATERIALS_AND_SUPPLIES: 'Materiales y suministros',
+  TECHNOLOGY_EQUIPMENT: 'Equipos tecnológicos',
+  MERCHANDISE: 'Mercancías',
+  FOOD_AND_BEVERAGES: 'Alimentos y bebidas',
+  MAINTENANCE: 'Mantenimiento',
+  PROFESSIONAL_SERVICES: 'Servicios profesionales',
+  OTHER: 'Otros',
+}
+export const SUPPLIER_PAYMENT_TERM_LABELS: Readonly<Record<SupplierPaymentTerm, string>> = {
+  CASH: 'Contado', CREDIT: 'Crédito', BOTH: 'Ambas',
+}
+export const SUPPLIER_STATUS_LABELS: Readonly<Record<SupplierStatus, string>> = { ACTIVE: 'Activo', INACTIVE: 'Inactivo' }
+export const creditTermLabel = (days: number) => `${days} días`

@@ -34,5 +34,8 @@ Leer el documento del área antes de modificarla.
 ## Clientes
 - [customer-api.md](customer-api.md) — API de clientes.
 
+## Compras
+- [supplier-api.md](supplier-api.md) — API de proveedores (purchasing-service).
+
 ## Pruebas manuales
 - [postman.md](postman.md) y [SaniGest.postman_collection.json](SaniGest.postman_collection.json).

@@ -11,6 +11,7 @@
         <module>libraries/company-contract</module>
         <module>libraries/user-contract</module>
         <module>libraries/customer-contract</module>
+        <module>libraries/purchasing-contract</module>
         <module>libraries/kafka-messaging</module>
         <module>libraries/company-event-contract</module>
         <module>libraries/cache</module>
@@ -21,5 +22,6 @@
         <module>services/user-service</module>
         <module>services/notification-service</module>
         <module>services/customer-service</module>
+        <module>services/purchasing-service</module>
     </modules>
 </project>

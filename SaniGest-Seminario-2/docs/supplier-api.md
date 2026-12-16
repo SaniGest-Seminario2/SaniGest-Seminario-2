@@ -1,0 +1,92 @@
+# API de proveedores (Purchasing Service)
+
+Alta de proveedores de una empresa: formulario **Proveedores → Nuevo proveedor** del frontend (`/suppliers/new`).
+
+## Arquitectura
+
+```text
+Frontend ─▶ Gateway (REST, solo forma) ─gRPC─▶ Purchasing Service
+                                                ├─ SupplierPolicy (documento y plazo de crédito)  sin red
+                                                ├─ User Service    GetCurrentUser   → UUID actor  fuera de transacción
+                                                ├─ Company Service CheckPermissions → SUPPLIERS_CREATE (fail-closed)
+                                                └─ @Transactional INSERT en purchasing-db
+```
+
+- Servicio propio del dominio de compras (`services/purchasing-service`, HTTP 8087, gRPC 50054) con su base
+  `sanigest_purchasing`. Contrato en `libraries/purchasing-contract` (`sanigest.purchasing.v1.SupplierService`).
+- Mismo patrón que [customer-api.md](customer-api.md): los roles no se replican; cada operación pregunta a Company
+  Service por el usuario del JWT. Si Company o User Service no responden, se deniega (503/504, nunca 201).
+- Autorizar no sustituye el filtro: toda consulta incluye `company_id`.
+
+## `POST /companies/{companyId}/suppliers`
+
+Permiso: `SUPPLIERS_CREATE` (OWNER, ADMIN, PURCHASING_MANAGER; ver [company-rbac.md](company-rbac.md)).
+
+| Campo (JSON) | Formulario | Obligatorio | Valores / reglas |
+|---|---|---|---|
+| `name` | Nombre comercial o razón social | Sí | ≤ 200 |
+| `taxId` | RNC o cédula | No | Con o sin guiones. RNC (9) o cédula (11) con dígito verificador; se guarda solo con dígitos. Único por empresa |
+| `contactName` | Persona de contacto | No | ≤ 150 |
+| `phone` | Teléfono | No | 7–20: dígitos, `+`, espacios, guiones, paréntesis (igual que clientes) |
+| `email` | Correo electrónico | No | ≤ 254; se guarda en minúsculas |
+| `address` | Dirección | No | ≤ 300 |
+| `supplyType` | Tipo de suministro | No | `BOTH` (productos y servicios, defecto), `PRODUCTS`, `SERVICES` |
+| `category` | Categoría principal | No | `MATERIALS_AND_SUPPLIES`, `TECHNOLOGY_EQUIPMENT`, `MERCHANDISE`, `FOOD_AND_BEVERAGES`, `MAINTENANCE`, `PROFESSIONAL_SERVICES`, `OTHER`. Sin valor = sin categoría |
+| `paymentTerm` | Condición de pago | No | `CASH` (contado, defecto), `CREDIT`, `BOTH` |
+| `creditTermDays` | Plazo de crédito | Con `CREDIT`/`BOTH` | Entero `15`, `30`, `60` o `90`. Prohibido con `CASH` ("No aplica") |
+| `status` | Estado del proveedor | No | `ACTIVE` (defecto), `INACTIVE` |
+| `notes` | Observaciones | No | ≤ 1000 |
+
+Cualquier otra propiedad es 400 (`campo: campo no permitido`). El actor (`createdBy`) sale del JWT.
+
+La categoría es una lista fija por ahora. La administración de categorías por empresa y los productos/servicios
+suministrados (secciones de la maqueta) quedan fuera de este endpoint.
+
+```json
+{
+  "name": "Distribuidora Sol SRL",
+  "taxId": "4-01-00755-1",
+  "contactName": "Luis Gómez",
+  "phone": "809-555-1234",
+  "email": "compras@sol.do",
+  "supplyType": "PRODUCTS",
+  "category": "MATERIALS_AND_SUPPLIES",
+  "paymentTerm": "CREDIT",
+  "creditTermDays": 30
+}
+```
+
+201 → `ApiResponse.success("Proveedor registrado correctamente", proveedor)`, con `id` (UUID), los campos
+normalizados, `createdBy`, `createdAt` y `updatedAt` (ISO-8601 UTC). Los opcionales sin valor son `null` (también
+`category` sin categoría y `creditTermDays` con contado).
+
+| Situación | HTTP |
+|---|---|
+| Sin header `Authorization` | 401 (antes de leer el cuerpo) |
+| Forma inválida, documento inválido o regla del plazo incumplida | 400 `Error de validación`, `data: "campo: mensaje; ..."` |
+| Sin membresía activa o sin `SUPPLIERS_CREATE` | 403 (mensaje único, no revela si la empresa existe) |
+| Documento ya registrado en la empresa | 409 |
+| Company/User Service caídos o lentos | 503 / 504 (no se reintenta: tras un 504 el alta pudo confirmarse; repetirla da 409) |
+
+Mensajes del plazo: `creditTermDays: Es obligatorio cuando la condición de pago es a crédito`,
+`creditTermDays: No aplica cuando la condición de pago es de contado`, `creditTermDays: Debe ser 15, 30, 60 o 90 días`
+y, en el gateway, `creditTermDays: Debe ser un número entero`.
+
+## Datos y seguridad
+
+- Tabla `suppliers`; restricciones en `db/suppliers.sql`: índice único parcial `(company_id, tax_id)` cuando hay
+  documento, `CHECK` de 9 u 11 dígitos y `CHECK` del plazo según la condición de pago (misma regla que
+  `SupplierPolicy`).
+- Datos de contacto: los mensajes del proto están marcados `SENSIBLE`; entidad, comando y DTO sobrescriben
+  `toString()`; los logs solo llevan `companyId`, `supplierId`, código y duración.
+- Métricas: `sanigest.purchasing.operation{operation,outcome}` y `sanigest.purchasing.operation.duration`.
+- Sin eventos Kafka por ahora: ningún servicio consume altas de proveedores. Cuando compras o CxP los necesite, se
+  publicará `purchasing.supplier.created` mediante outbox ([company-outbox.md](company-outbox.md)).
+
+## Despliegue local
+
+Añadir a `.env` `PURCHASING_DB_PASSWORD` y `PURCHASING_SERVICE_CLIENT_SECRET` (`openssl rand -hex 32`) y ejecutar
+`docker compose up -d --build purchasing-service gateway-service`. `keycloak-provisioner` crea el client scope
+`sanigest.purchasing.delegated`, el cliente `sanigest-purchasing-service` y añade el scope al gateway. Después hay que
+reiniciar company-service y user-service (leen su matriz de llamantes al arrancar) y el gateway si ya estaba en marcha
+(su token de servicio cacheado no tiene aún la audiencia nueva, ≤ 15 min).

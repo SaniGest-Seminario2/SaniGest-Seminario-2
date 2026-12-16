@@ -1,0 +1,56 @@
+package com.sanigest.grpc.purchasing;
+
+import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.SupplierResponse;
+import com.sanigest.contract.purchasing.v1.SupplierServiceGrpc;
+import com.sanigest.grpc.CorrelationId;
+import com.sanigest.grpc.GrpcClient;
+
+import io.grpc.ClientInterceptor;
+import io.grpc.Metadata;
+import io.grpc.stub.MetadataUtils;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.Objects;
+
+/**
+ * Cliente reutilizable del contrato gRPC de proveedores (purchasing-service). El canal pertenece al llamador; cada llamada lleva el deadline
+ * configurado, el header {@code authorization} del usuario y el identificador de correlación.
+ * <p>
+ * No reintenta: un {@code DEADLINE_EXCEEDED} o {@code UNAVAILABLE} no garantiza que el proveedor no se haya registrado.
+ * Un reintento manual con el mismo documento recibe {@code ALREADY_EXISTS}.
+ */
+public class SupplierServiceClient {
+
+    private static final Metadata.Key<String> AUTHORIZATION =
+        Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+
+    private final GrpcClient client;
+    private final Duration timeout;
+
+    public SupplierServiceClient(GrpcClient client, Duration timeout) {
+        this.client = Objects.requireNonNull(client, "client");
+        this.timeout = Objects.requireNonNull(timeout, "timeout");
+        if (timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("timeout must be positive");
+        }
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. {@code request} es SENSIBLE y no se registra aquí. */
+    public void createSupplier(CreateSupplierRequest request, String authorization,
+            StreamObserver<SupplierResponse> observer) {
+        authenticatedStub(authorization).createSupplier(request, observer);
+    }
+
+    private SupplierServiceGrpc.SupplierServiceStub authenticatedStub(String authorization) {
+        return GrpcClient.withTimeout(SupplierServiceGrpc.newStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor());
+    }
+
+    private static ClientInterceptor authorizationInterceptor(String authorization) {
+        var metadata = new Metadata();
+        metadata.put(AUTHORIZATION, Objects.requireNonNull(authorization, "authorization"));
+        return MetadataUtils.newAttachHeadersInterceptor(metadata);
+    }
+}

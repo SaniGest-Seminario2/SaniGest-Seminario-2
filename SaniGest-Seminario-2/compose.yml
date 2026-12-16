@@ -69,6 +69,8 @@ services:
       USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
       CUSTOMER_GRPC_TARGET: customer-service:50053
       CUSTOMER_GRPC_TIMEOUT: ${CUSTOMER_GRPC_TIMEOUT:-10s}
+      PURCHASING_GRPC_TARGET: purchasing-service:50054
+      PURCHASING_GRPC_TIMEOUT: ${PURCHASING_GRPC_TIMEOUT:-10s}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
       # keycloak-provisioner lo registra en Keycloak con el mismo valor.
       GATEWAY_SERVICE_CLIENT_ID: sanigest-gateway-service
@@ -99,6 +101,8 @@ services:
       user-service:
         condition: service_started
       customer-service:
+        condition: service_started
+      purchasing-service:
         condition: service_started
       keycloak:
         condition: service_started
@@ -366,6 +370,82 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Purchasing Service: compras (por ahora, proveedores por empresa). Interno (sin puertos hacia el host): se usa a traves del gateway.
+  # Autoriza cada operacion con Company Service (CheckPermissions) y resuelve al actor con User Service.
+  purchasing-service:
+    build:
+      context: .
+      dockerfile: services/purchasing-service/Dockerfile
+    environment:
+      CONFIG_SERVER_URL: http://config-service:8081
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      PURCHASING_DB_URL: jdbc:postgresql://purchasing-db:5432/sanigest_purchasing
+      PURCHASING_DB_USERNAME: purchasing
+      # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+      REDIS_URL: redis://redis:6379
+      PURCHASING_DB_PASSWORD: ${PURCHASING_DB_PASSWORD:?Define PURCHASING_DB_PASSWORD en .env}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      USER_GRPC_TARGET: user-service:50052
+      USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
+      COMPANY_GRPC_TARGET: company-service:50051
+      COMPANY_GRPC_TIMEOUT: ${COMPANY_GRPC_TIMEOUT:-10s}
+      # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
+      # keycloak-provisioner lo registra en Keycloak con el mismo valor.
+      PURCHASING_SERVICE_CLIENT_ID: sanigest-purchasing-service
+      PURCHASING_SERVICE_CLIENT_SECRET: ${PURCHASING_SERVICE_CLIENT_SECRET:?Define PURCHASING_SERVICE_CLIENT_SECRET en .env}
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
+      GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
+      GRPC_TLS_PRIVATE_KEY: ${GRPC_TLS_PRIVATE_KEY:-}
+      GRPC_TLS_TRUST_CERTIFICATES: ${GRPC_TLS_TRUST_CERTIFICATES:-}
+    # User/Company Service solo se ordenan: sus canales conectan bajo demanda y su caida deniega (fail-closed).
+    depends_on:
+      purchasing-db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      config-service:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      company-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
+    # Readiness = PostgreSQL.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8087/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
+
+  purchasing-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_purchasing
+      POSTGRES_USER: purchasing
+      POSTGRES_PASSWORD: ${PURCHASING_DB_PASSWORD:?Define PURCHASING_DB_PASSWORD en .env}
+    volumes:
+      - purchasing-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U purchasing -d sanigest_purchasing"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   # Notification Service: interno, sin puertos publicados hacia el host. SMTP de desarrollo = Mailpit
   # (mailpit:1025, sin autenticacion ni TLS, modo CAPTURE): ningun correo sale a Internet.
   notification-service:
@@ -510,6 +590,7 @@ services:
       GATEWAY_SERVICE_CLIENT_SECRET: ${GATEWAY_SERVICE_CLIENT_SECRET:?Define GATEWAY_SERVICE_CLIENT_SECRET en .env}
       COMPANY_SERVICE_CLIENT_SECRET: ${COMPANY_SERVICE_CLIENT_SECRET:?Define COMPANY_SERVICE_CLIENT_SECRET en .env}
       CUSTOMER_SERVICE_CLIENT_SECRET: ${CUSTOMER_SERVICE_CLIENT_SECRET:?Define CUSTOMER_SERVICE_CLIENT_SECRET en .env}
+      PURCHASING_SERVICE_CLIENT_SECRET: ${PURCHASING_SERVICE_CLIENT_SECRET:?Define PURCHASING_SERVICE_CLIENT_SECRET en .env}
       DRY_RUN: ${KEYCLOAK_PROVISION_DRY_RUN:-false}
     volumes:
       - ./infrastructure/keycloak/provision-realm.sh:/opt/sanigest/provision-realm.sh:ro
@@ -557,3 +638,4 @@ volumes:
   user-db-data:
   notification-db-data:
   customer-db-data:
+  purchasing-db-data:

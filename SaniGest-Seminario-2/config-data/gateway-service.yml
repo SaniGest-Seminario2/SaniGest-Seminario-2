@@ -74,3 +74,8 @@ customer:
   grpc:
     target: ${CUSTOMER_GRPC_TARGET:localhost:50053}
     timeout: ${CUSTOMER_GRPC_TIMEOUT:10s}
+
+purchasing:
+  grpc:
+    target: ${PURCHASING_GRPC_TARGET:localhost:50054}
+    timeout: ${PURCHASING_GRPC_TIMEOUT:10s}

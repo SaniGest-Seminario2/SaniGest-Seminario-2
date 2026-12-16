@@ -2,7 +2,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
@@ -11,7 +11,7 @@ import { APP_MODULES } from './modules'
 import { Sidebar } from './Sidebar'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-afterEach(() => server.resetHandlers())
+afterEach(() => { server.resetHandlers(); vi.unstubAllEnvs() })
 afterAll(() => server.close())
 
 function renderSidebar(permissions: string[]) {
@@ -45,5 +45,25 @@ describe('Sidebar', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Empresa y equipo' })).toBeNull())
     expect(screen.queryByRole('link', { name: 'Nuevo cliente' })).toBeNull()
+  })
+
+  it('sin VITE_FEATURE_SUPPLIERS no hay Proveedores, aunque tenga el permiso', async () => {
+    renderSidebar(['COMPANY_READ', 'SUPPLIERS_CREATE'])
+    expect(await screen.findByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Proveedores' })).toBeNull()
+  })
+
+  it('con el flag, sin SUPPLIERS_CREATE no hay Proveedores', async () => {
+    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
+    renderSidebar(['COMPANY_READ'])
+    expect(await screen.findByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Proveedores' })).toBeNull()
+  })
+
+  it('con el flag y SUPPLIERS_CREATE: Proveedores → /suppliers/new', async () => {
+    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
+    renderSidebar(['SUPPLIERS_CREATE'])
+    const link = await screen.findByRole('link', { name: 'Proveedores' })
+    expect(link.getAttribute('href')).toBe('/suppliers/new')
   })
 })
