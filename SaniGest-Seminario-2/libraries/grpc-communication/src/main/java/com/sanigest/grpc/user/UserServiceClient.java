@@ -2,6 +2,8 @@ package com.sanigest.grpc.user;
 
 import com.sanigest.contract.user.v1.BootstrapUserRequest;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
+import com.sanigest.contract.user.v1.GetUserProfilesRequest;
+import com.sanigest.contract.user.v1.GetUserProfilesResponse;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
 import com.sanigest.grpc.CorrelationId;
@@ -72,6 +74,22 @@ public class UserServiceClient {
             )
             .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
             .getCurrentUser(GetCurrentUserRequest.getDefaultInstance());
+    }
+
+    /**
+     * Perfiles (nombre y correo) de los usuarios dados, opcionalmente filtrados por texto. Bloqueante y acotada por
+     * el deadline; es una lectura, pero no se reintenta aquí. Solo la puede invocar un servicio autorizado en la
+     * matriz {@code service-auth} de User Service.
+     *
+     * @throws io.grpc.StatusRuntimeException con el código de estado devuelto o generado por gRPC
+     */
+    public GetUserProfilesResponse getUserProfiles(GetUserProfilesRequest request, String authorization) {
+        return GrpcClient.withTimeout(
+                UserServiceGrpc.newBlockingStub(client.channel()),
+                timeout
+            )
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
+            .getUserProfiles(request);
     }
 
     private UserServiceGrpc.UserServiceStub authenticatedStub(

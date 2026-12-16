@@ -37,6 +37,10 @@ import com.sanigest.company.service.MembershipManagementService;
 import com.sanigest.company.service.OutboxEventService;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
+import com.sanigest.company.client.MemberProfileClient;
+import com.sanigest.contract.user.v1.GetUserProfilesRequest;
+import com.sanigest.contract.user.v1.GetUserProfilesResponse;
+import com.sanigest.contract.user.v1.UserProfile;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
 import com.sanigest.contract.user.v1.UserStatus;
@@ -127,6 +131,8 @@ class CompanyManagementGrpcIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
 
     private final Map<String, UserResponse> users = new ConcurrentHashMap<>();
+    /** Simula User Service caído solo para GetUserProfiles (GetCurrentUser sigue respondiendo). */
+    private volatile boolean profilesUnavailable;
     private final List<AutoCloseable> resources = new ArrayList<>();
     private ValidatorFactory validation;
     private CompanyServiceClient client;
@@ -137,12 +143,13 @@ class CompanyManagementGrpcIntegrationTest {
         resources.add(userServer);
         var userChannel = new GrpcClient("localhost:" + userServer.port(), InsecureChannelCredentials.create());
         resources.add(userChannel);
-        var resolver = new CurrentUserResolver(new UserServiceClient(userChannel, Duration.ofSeconds(5)));
+        var userClient = new UserServiceClient(userChannel, Duration.ofSeconds(5));
+        var resolver = new CurrentUserResolver(userClient);
 
         validation = Validation.buildDefaultValidatorFactory();
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
-            new CompanyOperationMetrics(meters));
+            new CompanyOperationMetrics(meters), new MemberProfileClient(userClient));
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
@@ -254,6 +261,61 @@ class CompanyManagementGrpcIntegrationTest {
     }
 
     @Test
+    void listMembersIncludesNameAndEmailAndSearchesThem() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var cashier = user("marta");
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+
+        var all = call(owner, client::listMembers, ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
+        assertEquals(2, all.getMembersCount());
+        var marta = all.getMembersList().stream().filter(m -> m.getUserId().equals(cashier.id.toString()))
+            .findFirst().orElseThrow();
+        assertEquals("marta", marta.getFirstName());
+        assertEquals("Pérez", marta.getLastName());
+        assertEquals(cashier.token + "@example.com", marta.getEmail());
+        assertTrue(marta.hasJoinedAt());
+
+        var byName = call(owner, client::listMembers, ListMembersRequest.newBuilder().setCompanyId(company.getId())
+            .setQuery("  MARTA ").build());
+        assertEquals(1, byName.getPage().getTotalElements());
+        assertEquals(cashier.id.toString(), byName.getMembers(0).getUserId());
+
+        var byEmailAndRole = call(owner, client::listMembers, ListMembersRequest.newBuilder()
+            .setCompanyId(company.getId()).setQuery("example.com").setRole(CompanyRole.COMPANY_ROLE_OWNER).build());
+        assertEquals(1, byEmailAndRole.getPage().getTotalElements());
+        assertEquals(owner.id.toString(), byEmailAndRole.getMembers(0).getUserId());
+
+        var none = call(owner, client::listMembers, ListMembersRequest.newBuilder().setCompanyId(company.getId())
+            .setQuery("nadie").build());
+        assertEquals(0, none.getMembersCount());
+        assertEquals(0, none.getPage().getTotalElements());
+
+        // Sin MEMBERS_READ no se busca (ni se consulta User Service).
+        var outsider = user("outsider");
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(outsider, client::listMembers,
+            ListMembersRequest.newBuilder().setCompanyId(company.getId()).setQuery("marta").build()).getCode());
+
+        var tooLong = failure(owner, client::listMembers, ListMembersRequest.newBuilder()
+            .setCompanyId(company.getId()).setQuery("x".repeat(101)).build());
+        assertEquals(Status.Code.INVALID_ARGUMENT, tooLong.getCode());
+    }
+
+    @Test
+    void listMembersDegradesWithoutProfilesButSearchFailsWhenUserServiceIsDown() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        profilesUnavailable = true;
+
+        var page = call(owner, client::listMembers, ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
+        assertEquals(1, page.getMembersCount());
+        assertFalse(page.getMembers(0).hasEmail(), "Sin User Service el listado sigue, sin perfil");
+
+        assertEquals(Status.Code.UNAVAILABLE, failure(owner, client::listMembers,
+            ListMembersRequest.newBuilder().setCompanyId(company.getId()).setQuery("owner").build()).getCode());
+    }
+
+    @Test
     void shapeErrorsAreInvalidArgumentWithFieldDetails() {
         var owner = user("owner");
         var company = companyOwnedBy(owner);
@@ -331,6 +393,7 @@ class CompanyManagementGrpcIntegrationTest {
         var id = UUID.randomUUID();
         var token = name + "-" + id;
         users.put(token, UserResponse.newBuilder().setId(id.toString()).setEmail(token + "@example.com")
+            .setFirstName(name).setLastName("Pérez")
             .setEmailVerified(true).setStatus(UserStatus.ACTIVE).build());
         return new TestUser(id, token);
     }
@@ -389,6 +452,25 @@ class CompanyManagementGrpcIntegrationTest {
                     return;
                 }
                 observer.onNext(user);
+                observer.onCompleted();
+            }
+
+            @Override
+            public void getUserProfiles(GetUserProfilesRequest request,
+                    StreamObserver<GetUserProfilesResponse> observer) {
+                if (profilesUnavailable) {
+                    observer.onError(Status.UNAVAILABLE.asRuntimeException());
+                    return;
+                }
+                String query = request.getQuery().toLowerCase(java.util.Locale.ROOT);
+                var response = GetUserProfilesResponse.newBuilder();
+                users.values().stream()
+                    .filter(u -> request.getUserIdsList().contains(u.getId()))
+                    .filter(u -> (u.getFirstName() + " " + u.getLastName()).toLowerCase(java.util.Locale.ROOT).contains(query)
+                        || u.getEmail().toLowerCase(java.util.Locale.ROOT).contains(query))
+                    .forEach(u -> response.addProfiles(UserProfile.newBuilder().setId(u.getId())
+                        .setFirstName(u.getFirstName()).setLastName(u.getLastName()).setEmail(u.getEmail())));
+                observer.onNext(response.build());
                 observer.onCompleted();
             }
         };

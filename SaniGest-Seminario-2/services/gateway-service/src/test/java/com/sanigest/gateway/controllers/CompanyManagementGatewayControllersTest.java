@@ -213,9 +213,12 @@ class CompanyManagementGatewayControllersTest {
 
     @Test
     void listMembersMapsQueryParametersAndPagination() {
-        get("/companies/10/members?page=2&size=5&status=SUSPENDED&role=CASHIER").expectStatus().isOk()
+        get("/companies/10/members?page=2&size=5&status=SUSPENDED&role=CASHIER&q=ana").expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.items[0].membershipId").isEqualTo(MEMBERSHIP)
+            .jsonPath("$.data.items[0].firstName").isEqualTo("Ana")
+            .jsonPath("$.data.items[0].lastName").isEqualTo("Pérez")
+            .jsonPath("$.data.items[0].email").isEqualTo("ana@pyme.do")
             .jsonPath("$.data.page").isEqualTo(2)
             .jsonPath("$.data.size").isEqualTo(5)
             .jsonPath("$.data.totalElements").isEqualTo(11)
@@ -225,11 +228,20 @@ class CompanyManagementGatewayControllersTest {
         assertEquals(5, request.getSize());
         assertEquals(MembershipStatus.MEMBERSHIP_STATUS_SUSPENDED, request.getStatus());
         assertEquals(CompanyRole.COMPANY_ROLE_CASHIER, request.getRole());
+        assertEquals("ana", request.getQuery());
 
         get("/companies/10/members").expectStatus().isOk();
         var defaults = (ListMembersRequest) received.get(1);
+        assertEquals("", defaults.getQuery());
         assertEquals(0, defaults.getSize(), "0 = tamaño por defecto del servicio");
         assertEquals(MembershipStatus.MEMBERSHIP_STATUS_UNSPECIFIED, defaults.getStatus());
+    }
+
+    @Test
+    void listMembersRejectsTooLongSearchText() {
+        get("/companies/10/members?q=" + "x".repeat(101)).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("q: No debe superar 100 caracteres");
+        assertTrue(received.isEmpty());
     }
 
     @Test
@@ -445,7 +457,9 @@ class CompanyManagementGatewayControllersTest {
         }
 
         @Override public void listMembers(ListMembersRequest r, StreamObserver<ListMembersResponse> o) {
-            reply(r, o, ListMembersResponse.newBuilder().addMembers(membership()).setPage(page(r.getPage(), r.getSize())).build());
+            reply(r, o, ListMembersResponse.newBuilder()
+                .addMembers(membership().toBuilder().setFirstName("Ana").setLastName("Pérez").setEmail("ana@pyme.do"))
+                .setPage(page(r.getPage(), r.getSize())).build());
         }
 
         @Override public void getMember(GetMemberRequest r, StreamObserver<MembershipResponse> o) {

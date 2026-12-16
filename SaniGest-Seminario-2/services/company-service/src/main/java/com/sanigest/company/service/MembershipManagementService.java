@@ -18,7 +18,9 @@ import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -46,6 +48,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MembershipManagementService {
 
+    /** Tope de miembros sobre los que se busca por texto (cuatro lotes a User Service). Holgado para una pyme. */
+    public static final int MAX_SEARCH_CANDIDATES = 2_000;
+
     static final String MEMBER_NOT_FOUND = "Miembro no encontrado";
     static final String ALREADY_OWNER = "El usuario indicado ya es el propietario de la empresa";
     static final String NEW_OWNER_NOT_ACTIVE = "El nuevo propietario debe ser un miembro activo de la empresa";
@@ -71,13 +76,55 @@ public class MembershipManagementService {
     public PageResult<MembershipView> list(Long companyId, UUID actorId, MemberQuery query) {
         Objects.requireNonNull(query, "query");
         authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
-        Set<MembershipStatus> statuses = query.status() == null
-            ? EnumSet.of(MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED) : EnumSet.of(query.status());
-        Set<CompanyRole> roles = query.role() == null ? EnumSet.allOf(CompanyRole.class) : EnumSet.of(query.role());
-        var pageable = PageRequest.of(query.page().page(), query.page().size(),
-            Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id")));
-        return PageResult.of(memberships.searchByCompany(companyId, statuses, roles, pageable),
+        return PageResult.of(memberships.searchByCompany(companyId, statuses(query), roles(query), pageable(query)),
             m -> MembershipView.of(m, companyId));
+    }
+
+    /**
+     * Página de miembros restringida a {@code userIds} (los que coincidieron con la búsqueda en User Service).
+     * Vuelve a autorizar: entre la búsqueda y esta consulta el actor pudo perder el permiso.
+     */
+    @Transactional(readOnly = true)
+    public PageResult<MembershipView> list(Long companyId, UUID actorId, MemberQuery query, Collection<UUID> userIds) {
+        Objects.requireNonNull(query, "query");
+        authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
+        if (userIds.isEmpty()) {
+            return new PageResult<>(List.of(), query.page().page(), query.page().size(), 0, 0);
+        }
+        return PageResult.of(memberships.searchByCompanyAndUserIds(companyId, statuses(query), roles(query), userIds,
+            pageable(query)), m -> MembershipView.of(m, companyId));
+    }
+
+    /**
+     * IDs de usuario que cumplen los filtros de estado y rol: los candidatos que se envían a User Service para buscar
+     * por nombre o correo. Autoriza antes de leer, para no enviar IDs de una empresa ajena.
+     *
+     * @throws ServiceException INVALID_ARGUMENT si hay más de {@link #MAX_SEARCH_CANDIDATES} candidatos
+     */
+    @Transactional(readOnly = true)
+    public List<UUID> searchCandidates(Long companyId, UUID actorId, MemberQuery query) {
+        authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
+        List<UUID> ids = memberships.findUserIdsByCompany(companyId, statuses(query), roles(query),
+            PageRequest.of(0, MAX_SEARCH_CANDIDATES + 1));
+        if (ids.size() > MAX_SEARCH_CANDIDATES) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
+                "q: Hay demasiados miembros para buscar por texto; filtre por estado o rol");
+        }
+        return ids;
+    }
+
+    private static Set<MembershipStatus> statuses(MemberQuery query) {
+        return query.status() == null
+            ? EnumSet.of(MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED) : EnumSet.of(query.status());
+    }
+
+    private static Set<CompanyRole> roles(MemberQuery query) {
+        return query.role() == null ? EnumSet.allOf(CompanyRole.class) : EnumSet.of(query.role());
+    }
+
+    private static PageRequest pageable(MemberQuery query) {
+        return PageRequest.of(query.page().page(), query.page().size(),
+            Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id")));
     }
 
     @Transactional(readOnly = true)

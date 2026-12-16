@@ -29,4 +29,4 @@ sanigest:
         - client-id: sanigest-gateway-service
           methods: [sanigest.user.v1.UserService/BootstrapUser, sanigest.user.v1.UserService/GetCurrentUser]
         - client-id: sanigest-company-service
-          methods: [sanigest.user.v1.UserService/GetCurrentUser]
+          methods: [sanigest.user.v1.UserService/GetCurrentUser, sanigest.user.v1.UserService/GetUserProfiles]

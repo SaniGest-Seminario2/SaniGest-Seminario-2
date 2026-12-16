@@ -76,6 +76,25 @@ public interface CompanyMembershipRepository extends JpaRepository<CompanyMember
                                             @Param("roles") Collection<CompanyRole> roles,
                                             Pageable pageable);
 
+    /** IDs de usuario de los miembros que cumplen los filtros (candidatos de una búsqueda por nombre o correo). */
+    @Query("SELECT m.userId FROM CompanyMembership m WHERE m.company.id = :companyId "
+        + "AND m.status IN :statuses AND m.role IN :roles")
+    List<UUID> findUserIdsByCompany(@Param("companyId") Long companyId,
+                                    @Param("statuses") Collection<MembershipStatus> statuses,
+                                    @Param("roles") Collection<CompanyRole> roles,
+                                    Pageable pageable);
+
+    /** Como {@link #searchByCompany}, restringido además a {@code userIds} (resultado de la búsqueda en User Service). */
+    @Query(value = "SELECT m FROM CompanyMembership m WHERE m.company.id = :companyId "
+        + "AND m.status IN :statuses AND m.role IN :roles AND m.userId IN :userIds",
+        countQuery = "SELECT count(m) FROM CompanyMembership m WHERE m.company.id = :companyId "
+        + "AND m.status IN :statuses AND m.role IN :roles AND m.userId IN :userIds")
+    Page<CompanyMembership> searchByCompanyAndUserIds(@Param("companyId") Long companyId,
+                                                      @Param("statuses") Collection<MembershipStatus> statuses,
+                                                      @Param("roles") Collection<CompanyRole> roles,
+                                                      @Param("userIds") Collection<UUID> userIds,
+                                                      Pageable pageable);
+
     default List<CompanyMembership> findActiveByUserId(UUID userId) {
         return findByUserIdAndStatus(userId, MembershipStatus.ACTIVE);
     }

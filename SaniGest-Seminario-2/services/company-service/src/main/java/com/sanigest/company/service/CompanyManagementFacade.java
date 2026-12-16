@@ -3,6 +3,9 @@ package com.sanigest.company.service;
 import com.sanigest.company.dtos.DeclinedInvitation;
 
 import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.client.MemberProfileClient;
+import com.sanigest.company.dtos.MemberProfile;
+import com.sanigest.company.dtos.MemberView;
 import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.dtos.EffectivePermissions;
 import com.sanigest.company.dtos.InvitationQuery;
@@ -23,9 +26,12 @@ import com.sanigest.errors.ServiceException;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -44,6 +50,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 public class CompanyManagementFacade {
 
+    private static final Logger log = LoggerFactory.getLogger(CompanyManagementFacade.class);
+
     static final String CONCURRENT_CHANGE = "La operación coincidió con otro cambio; intente nuevamente";
 
     private final CurrentUserResolver currentUser;
@@ -51,10 +59,12 @@ public class CompanyManagementFacade {
     private final InvitationManagementService invitations;
     private final MembershipManagementService members;
     private final CompanyOperationMetrics metrics;
+    private final MemberProfileClient profiles;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
-            CompanyOperationMetrics metrics) {
+            CompanyOperationMetrics metrics, MemberProfileClient profiles) {
+        this.profiles = profiles;
         this.currentUser = currentUser;
         this.queries = queries;
         this.invitations = invitations;
@@ -108,8 +118,46 @@ public class CompanyManagementFacade {
         return run("decline_invitation", true, actor -> invitations.decline(invitationId, actor));
     }
 
-    public PageResult<MembershipView> listMembers(Long companyId, MemberQuery query) {
-        return run("list_members", actor -> members.list(companyId, actor.userId(), query));
+    /**
+     * Miembros con nombre y correo (User Service). Cada lectura en Company Service autoriza {@code MEMBERS_READ} en
+     * su propia transacción; las llamadas a User Service van entre ellas, sin transacción abierta, y solo con IDs de
+     * esta empresa ya autorizados.
+     * <ul>
+     *   <li>Sin texto: página de membresías y luego sus perfiles. Si User Service no está disponible, se devuelve la
+     *       página sin perfiles (degradación): el rol y el estado siguen siendo útiles.</li>
+     *   <li>Con texto: candidatos por estado y rol → coincidencias en User Service → página restringida a ellas. Aquí
+     *       un fallo de User Service sí se propaga: sin él no se puede filtrar.</li>
+     * </ul>
+     */
+    public PageResult<MemberView> listMembers(Long companyId, MemberQuery query) {
+        return run("list_members", actor -> query.hasText()
+            ? searchMembers(companyId, actor.userId(), query)
+            : listMembersWithProfiles(companyId, actor.userId(), query));
+    }
+
+    private PageResult<MemberView> listMembersWithProfiles(Long companyId, UUID actorId, MemberQuery query) {
+        PageResult<MembershipView> page = members.list(companyId, actorId, query);
+        Map<UUID, MemberProfile> found;
+        try {
+            found = profiles.find(page.items().stream().map(MembershipView::userId).toList(), null);
+        } catch (ServiceException e) {
+            if (e.getCode() != ErrorCode.UNAVAILABLE && e.getCode() != ErrorCode.DEADLINE_EXCEEDED) throw e;
+            log.warn("Listado de miembros sin perfiles: User Service respondió {}", e.getCode());
+            found = Map.of();
+        }
+        return withProfiles(page, found);
+    }
+
+    private PageResult<MemberView> searchMembers(Long companyId, UUID actorId, MemberQuery query) {
+        List<UUID> candidates = members.searchCandidates(companyId, actorId, query);
+        Map<UUID, MemberProfile> matches = profiles.find(candidates, query.text());
+        return withProfiles(members.list(companyId, actorId, query, matches.keySet()), matches);
+    }
+
+    private static PageResult<MemberView> withProfiles(PageResult<MembershipView> page,
+            Map<UUID, MemberProfile> found) {
+        return new PageResult<>(page.items().stream().map(m -> new MemberView(m, found.get(m.userId()))).toList(),
+            page.page(), page.size(), page.totalElements(), page.totalPages());
     }
 
     public MembershipView getMember(Long companyId, UUID userId) {

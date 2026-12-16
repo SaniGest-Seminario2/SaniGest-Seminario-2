@@ -66,7 +66,8 @@ public final class CompanyRestMapper {
     public static MembershipBody membership(MembershipResponse m) {
         return new MembershipBody(m.getMembershipId(), m.getCompanyId(), m.getUserId(), role(m.getRole()),
             membershipStatus(m.getStatus()), instant(m.hasJoinedAt(), m.getJoinedAt()),
-            instant(m.hasUpdatedAt(), m.getUpdatedAt()));
+            instant(m.hasUpdatedAt(), m.getUpdatedAt()), m.hasFirstName() ? m.getFirstName() : null,
+            m.hasLastName() ? m.getLastName() : null, m.hasEmail() ? m.getEmail() : null);
     }
 
     public static EffectivePermissionsBody permissions(EffectivePermissionsResponse p) {
