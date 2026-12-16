@@ -19,6 +19,9 @@ function useMembers(handler?: (url: URL) => void) {
     state.gets++
     handler?.(new URL(request.url))
     return ok(page(state.list))
+  }), http.get(apiUrl('/companies/:id/members/:userId'), ({ params }) => {
+    const found = state.list.find((m) => m.userId === params.userId)
+    return found ? ok(found) : fail(404)
   }))
   return state
 }
@@ -28,6 +31,18 @@ function renderMembers(path = '/team/members') {
 }
 
 const rowOf = async (text: RegExp) => (await screen.findByText(text)).closest('tr') as HTMLElement
+
+/** Abre "Ver detalle" de la fila y devuelve el diálogo. */
+async function openDetail(text: RegExp) {
+  await userEvent.click(within(await rowOf(text)).getByRole('button', { name: 'Ver detalle' }))
+  return screen.findByRole('dialog')
+}
+
+/** Las acciones viven en el detalle (como en la maqueta). */
+async function openAction(text: RegExp, action: string) {
+  const detail = await openDetail(text)
+  await userEvent.click(within(detail).getByRole('button', { name: action }))
+}
 
 describe('MembersTab', () => {
   it('lista con "Tú" y guarda filtros y página en la URL', async () => {
@@ -70,10 +85,11 @@ describe('MembersTab', () => {
       return ok(member(ANA, 'VIEWER'))
     }))
     renderMembers()
-    const row = await rowOf(/Miembro · 22222222/)
     // Un ADMIN no puede asignar ADMIN ni administrarse a sí mismo.
-    expect(within((await rowOf(/^Tú$/))).queryByRole('button', { name: 'Cambiar rol' })).toBeNull()
-    await userEvent.click(within(row).getByRole('button', { name: 'Cambiar rol' }))
+    const self = await openDetail(/^Tú$/)
+    expect(within(self).queryByRole('button', { name: 'Cambiar rol' })).toBeNull()
+    await userEvent.click(within(self).getByText('Cerrar', { selector: 'button' }))
+    await openAction(/Miembro · 22222222/, 'Cambiar rol')
     const dialog = screen.getByRole('dialog', { name: 'Cambiar rol' })
     expect(within(dialog).queryByRole('option', { name: 'Administrador' })).toBeNull()
     await userEvent.selectOptions(within(dialog).getByLabelText('Nuevo rol'), 'VIEWER')
@@ -92,7 +108,7 @@ describe('MembersTab', () => {
       return ok(member(ANA, 'BILLER', 'SUSPENDED'))
     }))
     renderMembers()
-    await userEvent.click(within(await rowOf(/Miembro · 22222222/)).getByRole('button', { name: 'Suspender' }))
+    await openAction(/Miembro · 22222222/, 'Suspender')
     const dialog = screen.getByRole('dialog', { name: 'Suspender miembro' })
     expect(calls).toBe(0)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Suspender' }))
@@ -105,7 +121,7 @@ describe('MembersTab', () => {
     const state = useMembers()
     server.use(http.post(apiUrl('/companies/1/members/:userId/reactivate'), () => fail(409, 'Conflicto')))
     renderMembers()
-    await userEvent.click(within(await rowOf(/Miembro · 33333333/)).getByRole('button', { name: 'Reactivar' }))
+    await openAction(/Miembro · 33333333/, 'Reactivar')
     const before = state.gets
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivar' }))
     expect(await screen.findByText('Otro usuario modificó este miembro al mismo tiempo. Actualizamos la lista; inténtalo de nuevo.')).toBeTruthy()
@@ -121,11 +137,11 @@ describe('MembersTab', () => {
       return fail(504, 'Tiempo agotado')
     }))
     renderMembers()
-    await userEvent.click(within(await rowOf(/Miembro · 22222222/)).getByRole('button', { name: 'Dar de baja' }))
-    const dialog = screen.getByRole('dialog', { name: 'Dar de baja' })
+    await openAction(/Miembro · 22222222/, 'Retirar acceso')
+    const dialog = screen.getByRole('dialog', { name: 'Retirar acceso' })
     expect(within(dialog).getByText(/Para que vuelva, tendrás que invitarlo de nuevo\./)).toBeTruthy()
     const before = state.gets
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Dar de baja' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Retirar acceso' }))
     expect(await screen.findByText('No pudimos confirmar el cambio. Actualizamos la lista para que verifiques.')).toBeTruthy()
     await waitFor(() => expect(state.gets).toBeGreaterThan(before))
     await new Promise((resolve) => setTimeout(resolve, 50))

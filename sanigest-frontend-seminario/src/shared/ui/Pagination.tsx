@@ -18,14 +18,17 @@ export function Pagination({ page, onPageChange, disabled = false }: PaginationP
   const isFirst = current <= 0
   const isLast = current >= totalPages - 1
   return (
-    <nav className={styles.pagination} aria-label="Paginación">
+    <footer className={styles.pagination}>
       <span aria-live="polite">
-        {totalElements === 0 ? 'Sin resultados' : `Mostrando ${number.format(from)}–${number.format(to)} de ${number.format(totalElements)}`}
+        {totalElements === 0 ? 'Sin resultados' : `Mostrando ${number.format(from)}–${number.format(to)} de ${number.format(totalElements)} registros`}
       </span>
-      <div className={styles.pageButtons}>
-        <Button variant="secondary" onClick={() => onPageChange(current - 1)} disabled={disabled || isFirst}>Anterior</Button>
-        <Button variant="secondary" onClick={() => onPageChange(current + 1)} disabled={disabled || isLast}>Siguiente</Button>
-      </div>
-    </nav>
+      {/* Con una sola página los botones no aportan nada. */}
+      {totalPages > 1 && (
+        <nav className={styles.pageButtons} aria-label="Paginación">
+          <Button variant="secondary" className={styles.pageButton} onClick={() => onPageChange(current - 1)} disabled={disabled || isFirst}>Anterior</Button>
+          <Button variant="secondary" className={styles.pageButton} onClick={() => onPageChange(current + 1)} disabled={disabled || isLast}>Siguiente</Button>
+        </nav>
+      )}
+    </footer>
   )
 }

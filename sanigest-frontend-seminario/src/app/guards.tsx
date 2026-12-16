@@ -6,6 +6,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useAnyPermission, usePermission, useActivePermissions } from '@/features/company/usePermission'
 import { useGetMyCompaniesQuery } from '@/features/session/sessionApi'
 import { NoAccessPage } from '@/pages/pages'
+import { Spinner } from '@/shared/ui'
 import { LoadingScreen } from '@/shared/ui/screens'
 
 /** A dónde ir sin empresa activa: sin membresías activas, a la bienvenida; con alguna, a elegir. */
@@ -34,7 +35,8 @@ export function RequirePermission({ permission, children }: { permission: Permis
   const allowed = usePermission(permission)
   const { isLoading } = useActivePermissions()
   if (allowed) return children
-  return isLoading ? <LoadingScreen /> : <NoAccessPage />
+  // Dentro del AppLayout: un spinner en línea, no la pantalla completa centrada de `LoadingScreen`.
+  return isLoading ? <Spinner /> : <NoAccessPage />
 }
 
 /** Basta con uno de los permisos (p. ej. `/team`: empresa o miembros). */
@@ -42,5 +44,5 @@ export function RequireAnyPermission({ permissions, children }: { permissions: r
   const allowed = useAnyPermission(permissions)
   const { isLoading } = useActivePermissions()
   if (allowed) return children
-  return isLoading ? <LoadingScreen /> : <NoAccessPage />
+  return isLoading ? <Spinner /> : <NoAccessPage />
 }

@@ -27,3 +27,37 @@ export type MembersQuery = {
   status?: MembershipStatus
   role?: Role
 }
+
+export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED' | 'DECLINED'
+
+export type InvitationSort = 'createdAt,desc' | 'createdAt,asc' | 'expiresAt,asc' | 'expiresAt,desc'
+
+export type InvitationDetailBody = {
+  id: string
+  companyId: number
+  email: string
+  role: Role
+  status: InvitationStatus
+  invitedBy: string
+  createdAt: string | null
+  expiresAt: string | null
+  updatedAt: string | null
+  resendCount: number
+  lastSentAt: string | null
+  acceptedAt: string | null
+  acceptedBy: string | null
+  revokedAt: string | null
+  revokedBy: string | null
+  declinedAt: string | null
+  declinedBy: string | null
+}
+
+export type InvitationsQuery = {
+  companyId: number
+  page: number
+  size: number
+  status?: InvitationStatus
+  role?: Role
+  email?: string
+  sort?: InvitationSort
+}

@@ -1,0 +1,86 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { useAppDispatch } from '@/app/hooks'
+import { baseApi, isApiError, isUncertainWrite } from '@/shared/api'
+import { applyServerErrors } from '@/shared/forms/applyServerErrors'
+import { ROLE_LABELS, type Role } from '@/shared/types/session'
+import { Actions, Alert, Button, Modal, SelectField, TextField } from '@/shared/ui'
+import { useCreateInvitationMutation } from '../api/teamApi'
+import { getAssignableRoles } from '../model/memberPolicy'
+
+const FIELDS = ['email', 'role'] as const
+const FORBIDDEN = 'No puedes invitar con ese rol.'
+const CONFLICT = 'Ya hay una invitación pendiente para ese correo o la persona ya es miembro.'
+const UNCERTAIN = 'No pudimos confirmar el envío. Revisa la pestaña Invitaciones antes de intentarlo de nuevo.'
+
+const schema = z.object({
+  email: z.string().trim().min(1, 'Es obligatorio').max(254, 'Debe tener como máximo 254 caracteres')
+    .pipe(z.email('Debe ser un correo electrónico válido')),
+  role: z.string().min(1, 'Es obligatorio'),
+})
+type Form = z.infer<typeof schema>
+
+type Props = {
+  companyId: number
+  actorRole: Role | null | undefined
+  /** Prellenado (p. ej. al reemplazar una invitación que agotó sus reenvíos). */
+  defaultValues?: { email?: string; role?: Role }
+  onClose: () => void
+  onSent: (email: string) => void
+}
+
+/**
+ * `<dialog id="invitar">` de la maqueta. Los roles salen de `getAssignableRoles` (nunca OWNER; un ADMIN tampoco ADMIN).
+ * El envío nunca se reintenta: tras un 504 la invitación pudo crearse y repetirla daría 409.
+ */
+export function InviteUserDialog({ companyId, actorRole, defaultValues, onClose, onSent }: Props) {
+  const roles = getAssignableRoles(actorRole)
+  const dispatch = useAppDispatch()
+  const [invite, { isLoading }] = useCreateInvitationMutation()
+  const [formError, setFormError] = useState<string | null>(null)
+  const submitting = useRef(false)
+  const { register, handleSubmit, setError, formState: { errors } } = useForm<Form>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      email: defaultValues?.email ?? '',
+      role: defaultValues?.role && roles.includes(defaultValues.role) ? defaultValues.role : roles[0] ?? '',
+    },
+  })
+
+  async function submit(values: Form) {
+    if (submitting.current) return
+    submitting.current = true
+    setFormError(null)
+    try {
+      await invite({ companyId, email: values.email, role: values.role as Role }).unwrap()
+      onSent(values.email)
+    } catch (error) {
+      if (isUncertainWrite(error)) {
+        setFormError(UNCERTAIN)
+        dispatch(baseApi.util.invalidateTags(['Invitation']))
+      } else if (isApiError(error) && error.status === 403) setFormError(FORBIDDEN)
+      else if (isApiError(error) && error.status === 409) setFormError(CONFLICT)
+      else setFormError(applyServerErrors(error, setError, FIELDS))
+    } finally {
+      submitting.current = false
+    }
+  }
+
+  return (
+    <Modal open title="Invitar usuario" onClose={onClose} busy={isLoading}>
+      <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate style={{ display: 'grid', gap: 16 }}>
+        {formError && <Alert variant="error">{formError}</Alert>}
+        <TextField label="Correo electrónico" type="email" required autoComplete="off" {...register('email')}
+          error={errors.email?.message} />
+        <SelectField label="Rol asignado" required options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
+          {...register('role')} error={errors.role?.message} />
+        <Actions>
+          <Button variant="secondary" onClick={onClose} disabled={isLoading}>Cancelar</Button>
+          <Button type="submit" loading={isLoading}>Enviar invitación</Button>
+        </Actions>
+      </form>
+    </Modal>
+  )
+}

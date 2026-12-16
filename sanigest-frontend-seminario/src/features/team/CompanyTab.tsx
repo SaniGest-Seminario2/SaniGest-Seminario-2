@@ -2,9 +2,9 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission, useRole } from '@/features/company/usePermission'
 import { getErrorMessage } from '@/shared/api'
-import { formatTaxId } from '@/shared/lib/formatTaxId'
+import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
 import { COMPANY_TYPE_LABELS, ECONOMIC_ACTIVITY_LABELS, type CompanyType, type EconomicActivity } from '@/shared/types/company'
-import { Alert, Button, Panel, Spinner } from '@/shared/ui'
+import { Alert, Button, DetailList, Panel, Spinner, StatusBadge, type DetailItem } from '@/shared/ui'
 import { useGetCompanyQuery } from './api/teamApi'
 import { TransferOwnershipSection } from './components/TransferOwnershipSection'
 import styles from './team.module.css'
@@ -13,10 +13,6 @@ const CURRENCY_LABELS: Record<string, string> = { DOP: 'DOP — Peso dominicano'
 
 function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'
-}
-
-function orDash(value: string | null | undefined): string {
-  return value?.trim() ? value : '—'
 }
 
 /** Solo lectura: el backend aún no tiene un endpoint para editar la empresa. */
@@ -36,34 +32,33 @@ export function CompanyTab() {
     )
   }
 
-  const details: [string, string][] = [
-    ['Razón social', orDash(company.legalName)],
-    ['RNC o cédula', formatTaxId(company.taxId)],
-    ['Tipo de empresa', COMPANY_TYPE_LABELS[company.companyType as CompanyType] ?? company.companyType],
-    ['Actividad económica', ECONOMIC_ACTIVITY_LABELS[company.economicActivity as EconomicActivity] ?? company.economicActivity],
-    ['Correo', orDash(company.email)],
-    ['Provincia', orDash(company.province)],
-    ['Municipio', orDash(company.municipality)],
-    ['Moneda', CURRENCY_LABELS[company.currency] ?? company.currency],
-    ['Dirección', orDash(company.address)],
+  // Orden de la maqueta (sin "Teléfono": el backend no lo tiene). "Tipo de empresa" sale de "Editar empresa" y va al final.
+  const details: DetailItem[] = [
+    { label: 'Razón social', value: company.legalName },
+    { label: taxIdLabel(company.taxId), value: formatTaxId(company.taxId) },
+    { label: 'Actividad económica', value: ECONOMIC_ACTIVITY_LABELS[company.economicActivity as EconomicActivity] ?? company.economicActivity },
+    { label: 'Moneda', value: CURRENCY_LABELS[company.currency] ?? company.currency },
+    { label: 'Dirección', value: company.address },
+    { label: 'Correo', value: company.email },
+    { label: 'Provincia', value: company.province },
+    { label: 'Municipio', value: company.municipality },
+    { label: 'Tipo de empresa', value: COMPANY_TYPE_LABELS[company.companyType as CompanyType] ?? company.companyType },
   ]
 
   return (
     <>
-      <Panel>
+      <Panel className={styles.panel}>
         <div className={styles.companyHead}>
           <div className={styles.companyIcon} aria-hidden="true">{initials(company.name)}</div>
           <div>
             <h2>{company.name}</h2>
-            <p>{orDash(company.legalName)}</p>
+            <StatusBadge>Empresa activa</StatusBadge>
           </div>
+          {/* Hueco de "Editar empresa": no hay endpoint de edición. */}
+          <div />
         </div>
         <h3 className={styles.sectionTitle}>Información general</h3>
-        <dl className={styles.details}>
-          {details.map(([label, value]) => (
-            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-          ))}
-        </dl>
+        <DetailList items={details} />
       </Panel>
       {isOwner && canTransfer && <TransferOwnershipSection companyId={company.id} companyName={company.name} />}
     </>

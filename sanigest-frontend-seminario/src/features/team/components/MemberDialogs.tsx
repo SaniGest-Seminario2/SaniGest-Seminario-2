@@ -3,13 +3,14 @@ import { useAppDispatch } from '@/app/hooks'
 import { MembershipStatusBadge, RoleBadge } from '@/shared/components/badges'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { ROLE_LABELS, type Role } from '@/shared/types/session'
-import { Actions, Alert, Button, ConfirmDialog, Modal, SelectField, Spinner } from '@/shared/ui'
+import { Actions, Alert, Button, ConfirmDialog, DetailList, Modal, SelectField, Spinner } from '@/shared/ui'
 import {
   teamApi, useChangeMemberRoleMutation, useGetMemberQuery, useReactivateMemberMutation, useRemoveMemberMutation,
   useSuspendMemberMutation,
 } from '../api/teamApi'
 import type { MemberDisplay } from '../model/memberDisplayName'
 import { memberActionError } from '../model/teamErrors'
+import type { MemberAction } from '../model/memberPolicy'
 import type { MembershipBody } from '../model/types'
 import { getErrorMessage } from '@/shared/api'
 
@@ -35,26 +36,45 @@ function useActionError() {
   }
 }
 
-export function MemberDetailModal({ companyId, member, display, onClose }: BaseProps) {
+/** Textos de las acciones en el detalle (los de la maqueta: la baja se llama "Retirar acceso"). */
+const MEMBER_ACTION_LABELS: Record<MemberAction, string> = {
+  changeRole: 'Cambiar rol',
+  suspend: 'Suspender',
+  reactivate: 'Reactivar',
+  remove: 'Retirar acceso',
+  transferOwnership: 'Transferir propiedad',
+}
+
+/** `<dialog id="detalle">` de la maqueta: datos del miembro y, debajo, sus acciones según la política. */
+export function MemberDetailModal({ companyId, member, display, actions, onAction, onClose }: BaseProps & {
+  actions: readonly MemberAction[]
+  onAction: (action: MemberAction) => void
+}) {
   const { data, error, isFetching, refetch } = useGetMemberQuery({ companyId, userId: member.userId })
   const current = data ?? member
   return (
-    <Modal open title="Detalle del miembro" onClose={onClose}
-      footer={<Actions><Button variant="secondary" onClick={onClose}>Cerrar</Button></Actions>}>
+    <Modal open title={display.name} onClose={onClose}
+      footer={(
+        <Actions>
+          {actions.map((action) => (
+            <Button key={action} variant="secondary" onClick={() => onAction(action)}>{MEMBER_ACTION_LABELS[action]}</Button>
+          ))}
+          <Button variant="secondary" onClick={onClose}>Cerrar</Button>
+        </Actions>
+      )}>
       {error ? (
         <Alert variant="error">
           <p>{getErrorMessage(error, { 404: 'Este miembro ya no pertenece a la empresa.' })}</p>
           <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
         </Alert>
       ) : isFetching && !data ? <Spinner /> : (
-        <dl className="member-details" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '8px 16px', margin: 0 }}>
-          <dt>Miembro</dt><dd style={{ margin: 0 }}>{display.name}{display.secondary && <><br />{display.secondary}</>}</dd>
-          <dt>ID de usuario</dt><dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{current.userId}</dd>
-          <dt>Rol</dt><dd style={{ margin: 0 }}><RoleBadge role={current.role} /></dd>
-          <dt>Estado</dt><dd style={{ margin: 0 }}><MembershipStatusBadge status={current.status} /></dd>
-          <dt>Ingreso</dt><dd style={{ margin: 0 }}>{formatDateTime(current.joinedAt)}</dd>
-          <dt>Última actualización</dt><dd style={{ margin: 0 }}>{formatDateTime(current.updatedAt)}</dd>
-        </dl>
+        <DetailList items={[
+          { label: 'Correo', value: current.email },
+          { label: 'Rol', value: <RoleBadge role={current.role} /> },
+          { label: 'Estado', value: <MembershipStatusBadge status={current.status} /> },
+          { label: 'Ingreso', value: formatDateTime(current.joinedAt) },
+          { label: 'Última actualización', value: formatDateTime(current.updatedAt) },
+        ]} />
       )}
     </Modal>
   )
@@ -84,7 +104,7 @@ export function ChangeRoleModal({ companyId, member, display, onClose, roles, on
     <Modal open title="Cambiar rol" onClose={onClose} busy={isLoading}>
       <form onSubmit={(event) => { event.preventDefault(); void submit() }} style={{ display: 'grid', gap: 16 }}>
         {error && <Alert variant="error">{error}</Alert>}
-        <p style={{ margin: 0 }}>{display.name} · rol actual: {ROLE_LABELS[member.role]}</p>
+        <p style={{ margin: 0 }}>{display.name} · Rol actual: {ROLE_LABELS[member.role]}</p>
         <SelectField label="Nuevo rol" value={role} onChange={(event) => setRole(event.target.value as Role)}
           options={options.map((value) => ({ value, label: ROLE_LABELS[value] }))} disabled={isLoading} />
         <Actions>
@@ -108,8 +128,8 @@ const STATUS_COPY: Record<StatusKind, { title: string; confirm: string; done: st
     text: (name) => `${name} volverá a tener acceso a la empresa con su rol actual.`,
   },
   remove: {
-    title: 'Dar de baja', confirm: 'Dar de baja', done: 'Miembro dado de baja', danger: true,
-    text: (name) => `${name} perderá el acceso a la empresa. Para que vuelva, tendrás que invitarlo de nuevo.`,
+    title: 'Retirar acceso', confirm: 'Retirar acceso', done: 'Acceso retirado', danger: true,
+    text: (name) => `${name} perderá el acceso a la empresa. Se conserva la cuenta personal y el historial de operaciones. Para que vuelva, tendrás que invitarlo de nuevo.`,
   },
 }
 

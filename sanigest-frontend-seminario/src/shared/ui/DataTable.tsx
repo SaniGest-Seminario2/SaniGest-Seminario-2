@@ -24,19 +24,22 @@ type DataTableProps<T> = {
   actions?: (row: T) => ReactNode
   actionsHeader?: string
   footer?: ReactNode
+  /** Sin tarjeta propia: la tabla vive dentro de un panel (como en la maqueta). */
+  bare?: boolean
 }
 
 const SKELETON_ROWS = 3
 
 export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, error, onRetry, emptyState, actions,
-  actionsHeader = 'Acciones', footer }: DataTableProps<T>) {
+  actionsHeader = 'Acciones', footer, bare = false }: DataTableProps<T>) {
+  const wrapper = bare ? styles.bare : styles.wrapper
   const columnCount = columns.length + (actions ? 1 : 0)
   const showSkeleton = loading && rows === undefined
 
   let body: ReactNode
   if (error && rows === undefined) {
     return (
-      <div className={styles.wrapper}>
+      <div className={wrapper}>
         <div className={styles.state}>
           <Alert variant="error">
             <p>{getErrorMessage(error)}</p>
@@ -52,7 +55,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
       </tr>
     ))
   } else if (!rows || rows.length === 0) {
-    return <div className={styles.wrapper}><div className={styles.state}>{emptyState ?? <p>No hay registros.</p>}</div></div>
+    return <div className={wrapper}><div className={styles.state}>{emptyState ?? <p>No hay registros.</p>}</div></div>
   } else {
     body = rows.map((row) => (
       <tr key={rowKey(row)}>
@@ -63,7 +66,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
   }
 
   return (
-    <div className={styles.wrapper}>
+    <div className={wrapper}>
       {/* En pantallas angostas la tabla se desplaza en horizontal en vez de romper el diseño. */}
       <div className={styles.scroll} tabIndex={0} role="region" aria-label={caption}>
         <table className={styles.table} aria-busy={loading || undefined}>

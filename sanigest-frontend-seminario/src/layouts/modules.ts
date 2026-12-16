@@ -13,7 +13,6 @@ export type AppModule = {
 }
 
 export const APP_MODULES: readonly AppModule[] = [
-  { to: '/team', label: 'Empresa y equipo', anyOf: ['COMPANY_READ', 'MEMBERS_READ'] },
+  { to: '/team', label: 'Empresa y equipo', anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
   { to: '/customers/new', label: 'Nuevo cliente', permission: 'CUSTOMERS_CREATE' },
-  { to: '/invitations', label: 'Mis invitaciones' },
 ]

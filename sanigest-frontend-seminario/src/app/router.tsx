@@ -1,15 +1,17 @@
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
 import { SessionGate } from '@/features/session/SessionGate'
 import { RegisterCompanyPage } from '@/features/companies/RegisterCompanyPage'
+import { NewCustomerPage } from '@/features/customers/NewCustomerPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
 import { SelectCompanyPage } from '@/features/onboarding/SelectCompanyPage'
 import { WelcomePage } from '@/features/onboarding/WelcomePage'
 import { CompanyTab } from '@/features/team/CompanyTab'
+import { InvitationsTab } from '@/features/team/InvitationsTab'
 import { MembersTab } from '@/features/team/MembersTab'
 import { TeamIndexRedirect, TeamPage } from '@/features/team/TeamPage'
 import { AppLayout } from '@/layouts/AppLayout'
-import { NewCustomerPage, NotFoundPage, ProfilePage } from '@/pages/pages'
+import { NotFoundPage, ProfilePage } from '@/pages/pages'
 import { RequireAnyPermission, RequireCompany, RequirePermission, RootRedirect } from './guards'
 
 /** Exportadas para montarlas con `createMemoryRouter` en los tests. */
@@ -35,12 +37,13 @@ export const routes: RouteObject[] = [
               {
                 path: 'team',
                 element: (
-                  <RequireAnyPermission permissions={['COMPANY_READ', 'MEMBERS_READ']}><TeamPage /></RequireAnyPermission>
+                  <RequireAnyPermission permissions={['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ']}><TeamPage /></RequireAnyPermission>
                 ),
                 children: [
                   { index: true, element: <TeamIndexRedirect /> },
                   { path: 'company', element: <RequirePermission permission="COMPANY_READ"><CompanyTab /></RequirePermission> },
                   { path: 'members', element: <RequirePermission permission="MEMBERS_READ"><MembersTab /></RequirePermission> },
+                  { path: 'invitations', element: <RequirePermission permission="INVITATIONS_READ"><InvitationsTab /></RequirePermission> },
                 ],
               },
               { path: 'customers/new', element: <RequirePermission permission="CUSTOMERS_CREATE"><NewCustomerPage /></RequirePermission> },

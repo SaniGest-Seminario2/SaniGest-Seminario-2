@@ -1,5 +1,6 @@
 .dialog {
-  width: min(560px, 94vw);
+  /* `.sg-dialog` de la maqueta. */
+  width: min(680px, 94vw);
   max-height: 90vh;
   overflow: auto;
   border: 1px solid var(--color-border);

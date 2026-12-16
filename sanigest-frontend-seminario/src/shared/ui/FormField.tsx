@@ -24,7 +24,14 @@ export function FormField({ label, error, hint, required, children }: FormFieldP
   const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined
   return (
     <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+      {/*
+        El clic en la etiqueta solo enfoca el control: el reenvío nativo del clic abre el desplegable de un <select> en
+        algunos navegadores. `htmlFor` se mantiene para lectores de pantalla y `getByLabelText`.
+      */}
+      <label htmlFor={id} className={styles.label} onClick={(event) => {
+        event.preventDefault()
+        document.getElementById(id)?.focus()
+      }}>
         {label}
         {required && <span className={styles.required} aria-hidden="true">*</span>}
       </label>

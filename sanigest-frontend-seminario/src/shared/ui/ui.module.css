@@ -28,6 +28,8 @@
 /* `.btn-secondary` de la maqueta (main.css): letra heredada, sin negrita. */
 .secondary {
   padding: 10px 14px;
+  font: inherit;
+  cursor: pointer;
   border-radius: var(--radius);
   background: var(--color-white);
   color: var(--color-text);
@@ -65,6 +67,8 @@
 }
 .label {
   font-weight: 500;
+  /* Solo el texto es clicable, no toda la fila. */
+  justify-self: start;
 }
 .required {
   color: var(--color-error);
