@@ -133,8 +133,7 @@ describe('CompanySettingsTab', () => {
     await userEvent.click(subtab(/^General/))
     await save()
 
-    const inventory = await screen.findByRole('tab', { name: /^Inventario \(con errores\)/ })
-    expect(inventory.getAttribute('aria-selected')).toBe('true')
+    await waitFor(() => expect(screen.getByRole('tab', { name: /^Inventario \(con errores\)/ }).getAttribute('aria-selected')).toBe('true'))
     expect(screen.getByText('Es obligatorio')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(field('Almacén principal')))
   })
@@ -184,8 +183,8 @@ describe('CompanySettingsTab', () => {
     await userEvent.type(field('Pie de factura'), '!')
     await save()
 
-    const finance = await screen.findByRole('tab', { name: /^Finanzas \(con errores\)/ })
-    expect(finance.getAttribute('aria-selected')).toBe('true')
+    // El error se marca antes de que la navegación (asíncrona) a ?section=finance seleccione la subpestaña.
+    await waitFor(() => expect(screen.getByRole('tab', { name: /^Finanzas \(con errores\)/ }).getAttribute('aria-selected')).toBe('true'))
     expect(screen.getByText('Excede el máximo permitido')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toContain('otro: Algo más')
     await waitFor(() => expect(document.activeElement).toBe(field('Caja general (RD$)')))
