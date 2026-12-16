@@ -10,8 +10,8 @@ export type MemberDisplay = {
 }
 
 /**
- * Cómo mostrar a un miembro. Hoy el backend solo envía el `userId`; cuando agregue nombre y correo (ticket pendiente),
- * esta función los usará sin cambiar las pantallas.
+ * Cómo mostrar a un miembro. El listado trae nombre y correo; otras respuestas (detalle, cambio de rol) o un fallo del
+ * servicio de usuarios solo traen el `userId`, y entonces se muestra una forma abreviada.
  */
 export function memberDisplayName(member: Pick<MembershipBody, 'userId' | 'firstName' | 'lastName' | 'email'>,
   currentUserId: string | null | undefined): MemberDisplay {

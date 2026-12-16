@@ -12,6 +12,7 @@ import { Can } from '@/features/company/Can'
 import { Alert, Button, DataTable, EmptyState, Pagination, Panel, type Column } from '@/shared/ui'
 import { useGetCompanyQuery, useGetMembersQuery } from './api/teamApi'
 import { InviteUserDialog } from './components/InviteUserDialog'
+import { SearchFilter } from './components/SearchFilter'
 import { ChangeRoleModal, MemberDetailModal, MemberStatusDialog } from './components/MemberDialogs'
 import { TransferOwnershipDialog } from './components/TransferOwnershipDialog'
 import { getAssignableRoles, getMemberActions, type MemberAction } from './model/memberPolicy'
@@ -22,6 +23,8 @@ import styles from './team.module.css'
 
 export const PAGE_SIZE = 20
 const MAX_PAGE = 10_000
+/** Igual que el backend (`q`, máx. 100). */
+const SEARCH_MAX = 100
 const STATUSES: readonly MembershipStatus[] = ['ACTIVE', 'SUSPENDED', 'INACTIVE']
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
 
@@ -38,8 +41,9 @@ function useMemberFilters() {
   const status = STATUSES.includes(rawStatus as MembershipStatus) ? (rawStatus as MembershipStatus) : undefined
   const role = ROLES.includes(rawRole as Role) ? (rawRole as Role) : undefined
   const page = Number.isInteger(rawPage) && rawPage >= 0 && rawPage <= MAX_PAGE ? rawPage : 0
+  const q = (params.get('q') ?? '').trim().slice(0, SEARCH_MAX)
 
-  function update(changes: { status?: string; role?: string; page?: number }) {
+  function update(changes: { status?: string; role?: string; q?: string; page?: number }) {
     setParams((current) => {
       const next = new URLSearchParams(current)
       for (const [key, value] of Object.entries(changes)) {
@@ -51,13 +55,15 @@ function useMemberFilters() {
       return next
     })
   }
-  return { status, role, page, update }
+  return { status, role, q, page, update }
 }
 
 export function MembersTab() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { status, role, page, update } = useMemberFilters()
-  const { data, error, isFetching, refetch } = useGetMembersQuery({ companyId, page, size: PAGE_SIZE, status, role })
+  const { status, role, q, page, update } = useMemberFilters()
+  const { data, error, isFetching, refetch } = useGetMembersQuery({
+    companyId, page, size: PAGE_SIZE, status, role, ...(q ? { q } : {}),
+  })
   const { data: me } = useGetMeQuery()
   const actor = useActor()
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -69,18 +75,14 @@ export function MembersTab() {
   const columns: Column<MembershipBody>[] = [
     {
       key: 'member', header: 'Usuario', render: (m) => {
+        // El correo tiene su propia columna: aquí solo el nombre.
         const display = memberDisplayName(m, me?.id)
-        return (
-          <span className={styles.memberName} title={display.title ?? undefined}>
-            {display.name}
-            {display.secondary && <small>{display.secondary}</small>}
-          </span>
-        )
+        return <span className={styles.memberName} title={display.title ?? undefined}>{display.name}</span>
       },
     },
     {
       key: 'email', header: 'Correo',
-      // El backend aún no envía el correo.
+      // Nulo si el servicio de usuarios no respondió: el listado se muestra igual.
       render: (m) => m.email ?? <span className={styles.muted}>—</span>,
     },
     { key: 'role', header: 'Rol', render: (m) => <RoleBadge role={m.role} /> },
@@ -106,8 +108,8 @@ export function MembersTab() {
           <Button onClick={() => { setNotice(null); setInviting(true) }}>+ Invitar usuario</Button>
         </Can>
       </div>
-      {/* En la posición del buscador de la maqueta: el backend no tiene búsqueda de miembros. */}
       <div className={styles.filters}>
+        <SearchFilter label="Buscar usuario" maxLength={SEARCH_MAX} value={q} onChange={(value) => update({ q: value })} />
         <select aria-label="Estado" value={status ?? ''} onChange={(e) => update({ status: e.target.value })}>
           <option value="">Activos y suspendidos</option>
           {STATUSES.map((s) => <option key={s} value={s}>{STATUS_FILTER_LABELS[s]}</option>)}
@@ -127,7 +129,7 @@ export function MembersTab() {
         loading={isFetching}
         error={error}
         onRetry={() => void refetch()}
-        emptyState={<EmptyState title="No hay miembros con estos filtros" />}
+        emptyState={<EmptyState title={q ? `Ningún miembro coincide con «${q}»` : 'No hay miembros con estos filtros'} />}
         actions={(m) => <Button variant="secondary" onClick={() => open('detail', m)}>Ver detalle</Button>}
         footer={data && <Pagination page={data} disabled={isFetching} onPageChange={(next) => update({ page: next })} />}
       />

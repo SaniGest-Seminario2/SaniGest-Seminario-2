@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { Can } from '@/features/company/Can'
@@ -14,6 +14,7 @@ import { InvitationActionButtons } from './components/InvitationActionButtons'
 import { InvitationDetailModal, ResendInvitationDialog, RevokeInvitationDialog, type Notice } from './components/InvitationDialogs'
 import { InvitationStatusBadge } from './components/InvitationStatusBadge'
 import { InviteUserDialog } from './components/InviteUserDialog'
+import { SearchFilter } from './components/SearchFilter'
 import { getInvitationActions } from './model/invitationPolicy'
 import type { InvitationDetailBody, InvitationSort, InvitationStatus } from './model/types'
 import { useActor } from './model/useActor'
@@ -22,7 +23,6 @@ import styles from './team.module.css'
 export const INVITATIONS_PAGE_SIZE = 20
 const MAX_PAGE = 10_000
 const EMAIL_MAX = 254
-const EMAIL_DEBOUNCE_MS = 400
 const SKELETON_CARDS = 3
 
 /** "ALL" en la URL = Todas (sin filtro); sin parámetro = Pendientes. */
@@ -74,20 +74,6 @@ function useInvitationFilters() {
     })
   }
   return { statusParam, status: statusParam === 'ALL' ? undefined : statusParam, role, sort, email, page, update }
-}
-
-/** Correo con debounce: el filtro es del servidor y no conviene una consulta por tecla. */
-function EmailFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [text, setText] = useState(value)
-  useEffect(() => {
-    if (text.trim() === value) return
-    const id = setTimeout(() => onChange(text.trim()), EMAIL_DEBOUNCE_MS)
-    return () => clearTimeout(id)
-  }, [text, value, onChange])
-  return (
-    <input type="search" aria-label="Buscar por correo" placeholder="Buscar por correo" maxLength={EMAIL_MAX}
-      value={text} onChange={(e) => setText(e.target.value)} />
-  )
 }
 
 function outcomeText(invitation: InvitationDetailBody): string {
@@ -181,7 +167,8 @@ export function InvitationsTab() {
         <Can permission="MEMBERS_INVITE">{inviteButton}</Can>
       </div>
       <div className={styles.filters}>
-        <EmailFilter value={email} onChange={(value) => update({ email: value })} />
+        <SearchFilter label="Buscar por correo" maxLength={EMAIL_MAX} value={email}
+          onChange={(value) => update({ email: value })} />
         <select aria-label="Estado" value={filters.statusParam} onChange={(e) => update({ status: e.target.value })}>
           {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>

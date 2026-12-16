@@ -23,10 +23,10 @@ export const teamApi = baseApi.injectEndpoints({
       providesTags: ['Member'],
     }),
     getMembers: build.query<Page<MembershipBody>, MembersQuery>({
-      query: ({ companyId, page, size, status, role }) => ({
+      query: ({ companyId, page, size, status, role, q }) => ({
         url: companyPath(companyId, '/members'),
-        // Sin `status`, el backend devuelve ACTIVE y SUSPENDED.
-        params: { page, size, ...(status ? { status } : {}), ...(role ? { role } : {}) },
+        // Sin `status`, el backend devuelve ACTIVE y SUSPENDED. `q` busca en nombre, apellido y correo.
+        params: { page, size, ...(status ? { status } : {}), ...(role ? { role } : {}), ...(q ? { q } : {}) },
       }),
       providesTags: ['Member'],
     }),
