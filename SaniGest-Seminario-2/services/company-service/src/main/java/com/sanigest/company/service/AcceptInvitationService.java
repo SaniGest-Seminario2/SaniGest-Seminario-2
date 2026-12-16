@@ -15,6 +15,7 @@ import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.security.InvitationTokenGenerator;
 import com.sanigest.company.utils.EmailNormalizer;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -215,11 +216,11 @@ public class AcceptInvitationService {
 
     private static void requireVerifiedActor(CurrentUserIdentity currentUser) {
         if (currentUser == null) {
-            throw new ServiceException(ErrorCode.UNAUTHENTICATED, "Se requiere autenticación");
+            throw CommonErrors.authenticationRequired();
         }
         // CurrentUserResolver ya lo rechaza; se repite porque el servicio puede invocarse desde otro componente.
         if (!currentUser.emailVerified()) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, "Debe verificar su correo electrónico");
+            throw CommonErrors.emailNotVerified();
         }
     }
 

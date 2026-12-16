@@ -8,10 +8,12 @@ import com.sanigest.company.service.CompanyService;
 import com.sanigest.company.client.CurrentUserResolver;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ErrorMapper;
+import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 import io.grpc.stub.StreamObserver;
+import java.time.Duration;
+import java.util.function.Supplier;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +47,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
 
     @Override
     public void createCompany(CreateCompanyRequest request, StreamObserver<CompanyResponse> observer) {
-        try {
+        unary("CreateCompany", observer, () -> {
             var errors = new ValidationErrors();
             var companyType = errors.parseEnum(CompanyType.class, request.getCompanyType(), "companyType");
             var economicActivity = errors.parseEnum(EconomicActivity.class, request.getEconomicActivity(),
@@ -66,21 +68,15 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             // Llamada remota a User Service fuera de la transacción de CompanyService.create.
             var owner = currentUser.resolve();
             var company = service.create(dto, owner.userId());
-            observer.onNext(CompanyResponse.newBuilder().setId(company.getId()).setName(company.getName())
-                    .setLegalName(company.getLegalName()).setTaxId(company.getTaxId())
-                    .setCompanyType(company.getCompanyType().name())
-                    .setEconomicActivity(company.getEconomicActivity().name()).setEmail(company.getEmail())
-                    .setProvince(company.getProvince())
-                    .setMunicipality(company.getMunicipality()).setCurrency(company.getCurrency())
-                    .setAddress(company.getAddress())
-                    .setOwnerId(company.getOwnerId()).build());
-            observer.onCompleted();
-        } catch (ServiceException e) {
-            observer.onError(ErrorMapper.toGrpc(e));
-        } catch (Exception e) {
-            log.error("Error al crear la empresa", e);
-            observer.onError(ErrorMapper.toGrpc(e));
-        }
+            return CompanyResponse.newBuilder().setId(company.getId()).setName(company.getName())
+                .setLegalName(company.getLegalName()).setTaxId(company.getTaxId())
+                .setCompanyType(company.getCompanyType().name())
+                .setEconomicActivity(company.getEconomicActivity().name()).setEmail(company.getEmail())
+                .setProvince(company.getProvince())
+                .setMunicipality(company.getMunicipality()).setCurrency(company.getCurrency())
+                .setAddress(company.getAddress())
+                .setOwnerId(company.getOwnerId()).build();
+        });
     }
 
     /**
@@ -91,26 +87,15 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
      */
     @Override
     public void createInvitation(CreateInvitationRequest request, StreamObserver<CompanyInvitationResponse> observer) {
-        long started = System.nanoTime();
-        CompanyInvitationResponse response;
-        try {
-            var command = invitationMapper.toCommand(request);
-            var created = invitations.createInvitation(command);
-            response = invitationMapper.toResponse(created);
-        } catch (ServiceException e) {
-            log.info("CreateInvitation rechazada: companyId={}, code={}, durationMs={}", request.getCompanyId(),
-                e.getCode(), elapsedMillis(started));
-            observer.onError(ErrorMapper.toGrpc(e));
-            return;
-        } catch (Exception e) {
-            log.error("Error inesperado en CreateInvitation: companyId={}", request.getCompanyId(), e);
-            observer.onError(ErrorMapper.toGrpc(e));
-            return;
-        }
-        log.info("CreateInvitation completada: companyId={}, invitationId={}, durationMs={}", response.getCompanyId(),
-            response.getId(), elapsedMillis(started));
-        observer.onNext(response);
-        observer.onCompleted();
+        unary("CreateInvitation", observer,
+            () -> invitationMapper.toResponse(invitations.createInvitation(invitationMapper.toCommand(request))),
+            new GrpcUnaryHandler.Listener<>() {
+                @Override
+                public void succeeded(CompanyInvitationResponse response, Duration elapsed) {
+                    log.info("CreateInvitation: companyId={}, invitationId={}", response.getCompanyId(),
+                        response.getId());
+                }
+            });
     }
 
     /**
@@ -123,26 +108,15 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
      */
     @Override
     public void acceptInvitation(AcceptInvitationRequest request, StreamObserver<AcceptInvitationResponse> observer) {
-        long started = System.nanoTime();
-        AcceptInvitationResponse response;
-        try {
-            var command = invitationMapper.toCommand(request);
-            var accepted = invitations.acceptInvitation(command);
-            response = invitationMapper.toResponse(accepted);
-        } catch (ServiceException e) {
-            log.info("AcceptInvitation rechazada: code={}, durationMs={}", e.getCode(), elapsedMillis(started));
-            observer.onError(ErrorMapper.toGrpc(e));
-            return;
-        } catch (Exception e) {
-            // Solo el tipo: el mensaje o la causa de una excepción de persistencia no deben llegar al cliente.
-            log.error("Error inesperado en AcceptInvitation: type={}", e.getClass().getName(), e);
-            observer.onError(ErrorMapper.toGrpc(e));
-            return;
-        }
-        log.info("AcceptInvitation completada: invitationId={}, companyId={}, membershipId={}, durationMs={}",
-            response.getInvitationId(), response.getCompanyId(), response.getMembershipId(), elapsedMillis(started));
-        observer.onNext(response);
-        observer.onCompleted();
+        unary("AcceptInvitation", observer,
+            () -> invitationMapper.toResponse(invitations.acceptInvitation(invitationMapper.toCommand(request))),
+            new GrpcUnaryHandler.Listener<>() {
+                @Override
+                public void succeeded(AcceptInvitationResponse response, Duration elapsed) {
+                    log.info("AcceptInvitation: invitationId={}, companyId={}, membershipId={}",
+                        response.getInvitationId(), response.getCompanyId(), response.getMembershipId());
+                }
+            });
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -292,33 +266,12 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
         });
     }
 
-    /**
-     * Patrón común: la respuesta se emite después del commit; {@code ServiceException} conserva su código y mensaje
-     * (apto para el cliente) y cualquier otro error se enmascara como INTERNAL. Los logs solo llevan la operación, el
-     * código y la duración; ante un error inesperado, solo el tipo de la excepción (el stack, en DEBUG).
-     */
-    private <T> void unary(String operation, StreamObserver<T> observer, java.util.function.Supplier<T> call) {
-        long started = System.nanoTime();
-        T response;
-        try {
-            response = call.get();
-        } catch (ServiceException e) {
-            log.info("{} rechazada: code={}, durationMs={}", operation, e.getCode(), elapsedMillis(started));
-            observer.onError(ErrorMapper.toGrpc(e));
-            return;
-        } catch (Exception e) {
-            log.error("Error inesperado en {}: type={}, durationMs={}", operation, e.getClass().getName(),
-                elapsedMillis(started));
-            log.debug("Detalle del error inesperado en {}", operation, e);
-            observer.onError(ErrorMapper.toGrpc(e));
-            return;
-        }
-        log.info("{} completada: durationMs={}", operation, elapsedMillis(started));
-        observer.onNext(response);
-        observer.onCompleted();
+    private <T> void unary(String operation, StreamObserver<T> observer, Supplier<T> call) {
+        GrpcUnaryHandler.unary(log, operation, observer, call);
     }
 
-    private static long elapsedMillis(long started) {
-        return (System.nanoTime() - started) / 1_000_000;
+    private <T> void unary(String operation, StreamObserver<T> observer, Supplier<T> call,
+            GrpcUnaryHandler.Listener<T> listener) {
+        GrpcUnaryHandler.unary(log, operation, observer, call, listener);
     }
 }

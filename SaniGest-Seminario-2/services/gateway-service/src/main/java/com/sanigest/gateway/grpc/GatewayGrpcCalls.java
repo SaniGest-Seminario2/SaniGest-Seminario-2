@@ -1,5 +1,6 @@
 package com.sanigest.gateway.grpc;
 
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorMapper;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
 import com.sanigest.grpc.CorrelationId;
@@ -91,7 +92,7 @@ public final class GatewayGrpcCalls {
     }
 
     public static ResponseEntity<ApiResponse<?>> unauthenticated() {
-        return error(HttpStatus.UNAUTHORIZED.value(), "Se requiere autenticación", null);
+        return error(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED, null);
     }
 
     public static ResponseEntity<ApiResponse<?>> validation(String details) {

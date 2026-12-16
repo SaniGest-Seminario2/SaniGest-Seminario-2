@@ -1,5 +1,6 @@
 package com.sanigest.user.services;
 
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.grpc.CorrelationId;
@@ -124,15 +125,15 @@ public class UserProvisioningService {
 
         private void validate(AuthenticatedIdentity identity) {
                 if (identity == null || isBlank(identity.issuer()) || isBlank(identity.subject())) {
-                        throw new ServiceException(ErrorCode.UNAUTHENTICATED, "Identidad inválida");
+                        throw CommonErrors.invalidIdentity();
                 }
                 if (identity.issuedAt() == null) {
                         // Sin iat no se puede ordenar el cambio respecto de los ya aplicados.
-                        throw new ServiceException(ErrorCode.UNAUTHENTICATED, "Identidad inválida");
+                        throw CommonErrors.invalidIdentity();
                 }
                 if (!identity.emailVerified()) {
                         throw new ServiceException(ErrorCode.PERMISSION_DENIED,
-                                        "Debe verificar su correo electrónico");
+                                        CommonErrors.EMAIL_NOT_VERIFIED);
                 }
                 if (isBlank(identity.firstName()) || isBlank(identity.lastName()) || isBlank(identity.email())) {
                         throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
@@ -142,7 +143,7 @@ public class UserProvisioningService {
 
         private void validateStatus(User user) {
                 if (user.getStatus() != UserStatus.ACTIVE) {
-                        throw new ServiceException(ErrorCode.PERMISSION_DENIED, "La cuenta no se encuentra activa");
+                        throw CommonErrors.accountInactive();
                 }
         }
 

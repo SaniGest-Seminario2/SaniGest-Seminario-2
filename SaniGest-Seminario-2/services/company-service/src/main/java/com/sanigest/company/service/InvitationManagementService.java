@@ -21,6 +21,7 @@ import com.sanigest.company.policy.MembershipManagementPolicy;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.security.InvitationTokenGenerator;
 import com.sanigest.company.utils.EmailNormalizer;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -196,7 +197,7 @@ public class InvitationManagementService {
     public DeclinedInvitation decline(UUID invitationId, CurrentUserIdentity recipient) {
         Objects.requireNonNull(recipient, "recipient");
         if (!recipient.emailVerified()) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, "Debe verificar su correo electrónico");
+            throw CommonErrors.emailNotVerified();
         }
         CompanyInvitation invitation = invitations.findByIdForUpdate(Objects.requireNonNull(invitationId, "invitationId"))
             .filter(i -> i.getEmail().equals(EmailNormalizer.canonical(recipient.email())))
@@ -228,7 +229,7 @@ public class InvitationManagementService {
     public List<MyInvitationView> listForRecipient(CurrentUserIdentity recipient) {
         Objects.requireNonNull(recipient, "recipient");
         if (!recipient.emailVerified()) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, "Debe verificar su correo electrónico");
+            throw CommonErrors.emailNotVerified();
         }
         String email = EmailNormalizer.canonical(recipient.email());
         return invitations.findPendingForRecipient(email, clock.instant(), PageRequest.of(0, MAX_RECIPIENT_INVITATIONS))

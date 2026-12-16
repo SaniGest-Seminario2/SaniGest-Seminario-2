@@ -3,8 +3,7 @@ package com.sanigest.customer.client;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserStatus;
 import com.sanigest.customer.dtos.CurrentUserIdentity;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.grpc.user.UserServiceClient;
 
 import io.grpc.StatusRuntimeException;
@@ -102,10 +101,10 @@ public class CurrentUserResolver {
             throw RemoteErrors.translate(e.getStatus(), "usuarios");
         }
         if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, "La cuenta no se encuentra activa");
+            throw CommonErrors.accountInactive();
         }
         if (!user.getEmailVerified()) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, "Debe verificar su correo electrónico");
+            throw CommonErrors.emailNotVerified();
         }
         return new CurrentUserIdentity(parseUserId(user.getId()));
     }
@@ -119,6 +118,6 @@ public class CurrentUserResolver {
             // se trata abajo
         }
         log.warn("User Service devolvió un identificador de usuario inválido");
-        throw new ServiceException(ErrorCode.INTERNAL, "Error interno del servidor");
+        throw CommonErrors.internal();
     }
 }

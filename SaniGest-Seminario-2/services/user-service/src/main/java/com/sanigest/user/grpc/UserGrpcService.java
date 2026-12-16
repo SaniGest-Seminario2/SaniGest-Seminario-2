@@ -5,8 +5,7 @@ import com.sanigest.contract.user.v1.GetCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
 
-import com.sanigest.errors.ErrorMapper;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.mappers.UserGrpcMapper;
@@ -32,55 +31,15 @@ public class UserGrpcService
     }
 
     @Override
-    public void bootstrapUser(
-        BootstrapUserRequest request,
-        StreamObserver<UserResponse> observer
-    ) {
-        try {
-            AuthenticatedIdentity identity =
-                getAuthenticatedIdentity();
-
-            var user = service.bootstrap(identity);
-
-            observer.onNext(
-                UserGrpcMapper.toProto(user)
-            );
-
-            observer.onCompleted();
-
-        } catch (ServiceException e) {
-            observer.onError(ErrorMapper.toGrpc(e));
-
-        } catch (Exception e) {
-            log.error("Error al aprovisionar el usuario", e);
-            observer.onError(ErrorMapper.toGrpc(e));
-        }
+    public void bootstrapUser(BootstrapUserRequest request, StreamObserver<UserResponse> observer) {
+        GrpcUnaryHandler.unary(log, "BootstrapUser", observer,
+            () -> UserGrpcMapper.toProto(service.bootstrap(getAuthenticatedIdentity())));
     }
 
     @Override
-    public void getCurrentUser(
-        GetCurrentUserRequest request,
-        StreamObserver<UserResponse> observer
-    ) {
-        try {
-            AuthenticatedIdentity identity =
-                getAuthenticatedIdentity();
-
-            var user = service.getCurrentUser(identity);
-
-            observer.onNext(
-                UserGrpcMapper.toProto(user)
-            );
-
-            observer.onCompleted();
-
-        } catch (ServiceException e) {
-            observer.onError(ErrorMapper.toGrpc(e));
-
-        } catch (Exception e) {
-            log.error("Error al consultar el usuario actual", e);
-            observer.onError(ErrorMapper.toGrpc(e));
-        }
+    public void getCurrentUser(GetCurrentUserRequest request, StreamObserver<UserResponse> observer) {
+        GrpcUnaryHandler.unary(log, "GetCurrentUser", observer,
+            () -> UserGrpcMapper.toProto(service.getCurrentUser(getAuthenticatedIdentity())));
     }
 
     private AuthenticatedIdentity getAuthenticatedIdentity() {
