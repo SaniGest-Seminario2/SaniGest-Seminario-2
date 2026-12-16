@@ -31,4 +31,8 @@ export const featureFlags = {
   get companySettings(): boolean {
     return flag(import.meta.env.VITE_FEATURE_COMPANY_SETTINGS, true)
   },
+  /** Alta de proveedores: ruta `/suppliers/new` y menú. Encendida por defecto: purchasing-service ya la implementa. */
+  get suppliers(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_SUPPLIERS, true)
+  },
 }

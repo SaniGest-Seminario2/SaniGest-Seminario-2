@@ -1,0 +1,63 @@
+package com.sanigest.purchasing.grpc;
+
+import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.SupplierResponse;
+import com.sanigest.contract.purchasing.v1.SupplierServiceGrpc;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.purchasing.mappers.SupplierGrpcMapper;
+import com.sanigest.purchasing.metrics.PurchasingOperationMetrics;
+import com.sanigest.purchasing.service.SupplierFacade;
+import com.sanigest.security.grpc.GrpcSecurityContext;
+
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * Capa de entrada gRPC. El JWT ya fue validado por {@code GrpcAuthenticationInterceptor} y el servicio llamante por
+ * {@code ServiceAuthenticationInterceptor}; aquí se reenvía ese mismo JWT a User y Company Service.
+ * <p>
+ * La solicitud contiene datos de contacto: nunca se registra ni su {@code toString()}. Solo IDs, códigos y duración.
+ */
+@Component
+public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImplBase {
+
+    private static final Logger log = LoggerFactory.getLogger(SupplierGrpcService.class);
+    private static final String CREATE = "CreateSupplier";
+
+    private final SupplierGrpcMapper mapper;
+    private final SupplierFacade suppliers;
+    private final PurchasingOperationMetrics metrics;
+
+    public SupplierGrpcService(SupplierGrpcMapper mapper, SupplierFacade suppliers, PurchasingOperationMetrics metrics) {
+        this.mapper = mapper;
+        this.suppliers = suppliers;
+        this.metrics = metrics;
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void createSupplier(CreateSupplierRequest request, StreamObserver<SupplierResponse> observer) {
+        GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
+            var command = mapper.toCommand(request);
+            var supplier = suppliers.create(command, "Bearer " + GrpcSecurityContext.getJwt().getTokenValue());
+            return mapper.toResponse(supplier);
+        }, new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(SupplierResponse response, Duration elapsed) {
+                metrics.succeeded(CREATE, elapsed);
+                log.info("CreateSupplier: companyId={}, supplierId={}", response.getCompanyId(), response.getId());
+            }
+
+            @Override
+            public void failed(ErrorCode code, Duration elapsed) {
+                metrics.failed(CREATE, code, elapsed);
+            }
+        });
+    }
+}

@@ -1,0 +1,202 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
+import { Provider } from 'react-redux'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeStore } from '@/app/store'
+import { tokenReceived } from '@/features/auth/authSlice'
+import { companySelected } from '@/features/company/activeCompanySlice'
+import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
+import { apiUrl, fail, ok, server } from '@/test/server'
+import { SuppliersRoute } from './NewSupplierPage'
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true'))
+afterEach(() => { server.resetHandlers(); resetSuppliersMock(); vi.unstubAllEnvs() })
+afterAll(() => server.close())
+
+/** Membresía activa con sus permisos efectivos: el acceso lo decide `SUPPLIERS_CREATE`. */
+function membership(role: string, permissions: string[] = ['SUPPLIERS_CREATE']) {
+  return http.get(apiUrl('/companies/:id/permissions/me'), () => ok({ companyId: 1, membershipId: 'm-1', role, permissions }))
+}
+
+/** Handlers del mock (sin latencia) que además cuentan las peticiones. */
+function useMock(latencyMs = 0) {
+  const state = { calls: 0 }
+  server.use(
+    membership('PURCHASING_MANAGER'),
+    http.post(apiUrl('/companies/:id/suppliers'), () => { state.calls++ }),
+    ...createSuppliersHandlers({ latencyMs }),
+  )
+  return state
+}
+
+function renderPage() {
+  const store = makeStore()
+  store.dispatch(tokenReceived('t'))
+  store.dispatch(companySelected(1))
+  const router = createMemoryRouter(
+    [{ path: '/', element: <p>Inicio</p> }, { path: '/suppliers/new', element: <SuppliersRoute /> }],
+    { initialEntries: ['/suppliers/new'] },
+  )
+  render(<Provider store={store}><RouterProvider router={router} /></Provider>)
+  return router
+}
+
+const field = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElement | HTMLSelectElement
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar proveedor' }))
+const name = () => screen.findByLabelText(/^Nombre comercial o razón social/) as Promise<HTMLInputElement>
+
+describe('NewSupplierPage', () => {
+  it('muestra la maqueta sin suministros ni administración de categorías', async () => {
+    useMock()
+    renderPage()
+    await name()
+    expect(screen.getByRole('heading', { level: 1, name: 'Proveedores' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Nuevo proveedor' })).toBeTruthy()
+    expect(screen.getByText('Registra la información comercial de tu proveedor.')).toBeTruthy()
+    expect(screen.queryByText(/Productos y servicios suministrados/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Agregar/ })).toBeNull()
+    expect(screen.queryByText(/Administrar categorías/)).toBeNull()
+    expect(screen.queryByText(/artículos asociados|Selecciona artículos del catálogo/)).toBeNull()
+    expect(field(/Tipo de suministro/).value).toBe('BOTH')
+    expect(field(/Categoría principal/).value).toBe('')
+    expect(field(/Estado del proveedor/).value).toBe('ACTIVE')
+    expect(field(/Observaciones/).getAttribute('placeholder')).toBe('Condiciones comerciales, información adicional...')
+  })
+
+  it('el plazo se deshabilita y vuelve a "No aplica" con Contado', async () => {
+    useMock()
+    renderPage()
+    await name()
+    expect(field(/Plazo de crédito/).disabled).toBe(true)
+    await userEvent.selectOptions(field(/Condición de pago/), 'CREDIT')
+    expect(field(/Plazo de crédito/).disabled).toBe(false)
+    await userEvent.type(await name(), 'Sol')
+    await save()
+    expect(await screen.findByText('Selecciona el plazo de crédito')).toBeTruthy()
+    await userEvent.selectOptions(field(/Plazo de crédito/), '30')
+    await userEvent.selectOptions(field(/Condición de pago/), 'CASH')
+    expect(field(/Plazo de crédito/).disabled).toBe(true)
+    expect(field(/Plazo de crédito/).value).toBe('')
+  })
+
+  it('formatea el documento al salir del campo', async () => {
+    useMock()
+    renderPage()
+    await name()
+    await userEvent.type(field(/RNC o cédula/), '401007551')
+    await userEvent.tab()
+    expect(field(/RNC o cédula/).value).toBe('401-00755-1')
+  })
+
+  it('201: resumen y "Registrar otro proveedor" con el formulario vacío', async () => {
+    useMock()
+    renderPage()
+    await userEvent.type(await name(), 'Distribuidora Sol')
+    await userEvent.type(field(/RNC o cédula/), '401-00755-1')
+    await userEvent.type(field(/Correo electrónico/), 'Compras@Sol.do')
+    await userEvent.selectOptions(field(/Categoría principal/), 'MAINTENANCE')
+    await userEvent.selectOptions(field(/Condición de pago/), 'BOTH')
+    await userEvent.selectOptions(field(/Plazo de crédito/), '60')
+    await save()
+    expect(await screen.findByText('Proveedor registrado correctamente')).toBeTruthy()
+    expect(screen.getByText('Distribuidora Sol')).toBeTruthy()
+    expect(screen.getByText('401-00755-1')).toBeTruthy()
+    expect(screen.getByText('compras@sol.do')).toBeTruthy()
+    expect(screen.getByText('Productos y servicios')).toBeTruthy()
+    expect(screen.getByText('Mantenimiento')).toBeTruthy()
+    expect(screen.getByText('Ambas')).toBeTruthy()
+    expect(screen.getByText('60 días')).toBeTruthy()
+    expect(screen.getByText('Activo')).toBeTruthy()
+    expect(screen.getAllByText('Sin datos')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar otro proveedor' }))
+    expect((await name()).value).toBe('')
+  })
+
+  it('400: errores por campo del servidor', async () => {
+    useMock()
+    server.use(http.post(apiUrl('/companies/1/suppliers'), () =>
+      fail(400, 'Error de validación', 'phone: Rechazado por el servidor; body: Propiedad no permitida')))
+    renderPage()
+    await userEvent.type(await name(), 'Sol')
+    await save()
+    expect(await screen.findByText('Rechazado por el servidor')).toBeTruthy()
+    expect(field(/^Teléfono/).getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText('body: Propiedad no permitida')).toBeTruthy()
+  })
+
+  it('409: documento duplicado en el campo', async () => {
+    useMock()
+    renderPage()
+    await userEvent.type(await name(), 'Sol')
+    await userEvent.type(field(/RNC o cédula/), '401007551')
+    await save()
+    await userEvent.click(await screen.findByRole('button', { name: 'Registrar otro proveedor' }))
+    await userEvent.type(await name(), 'Otro')
+    await userEvent.type(field(/RNC o cédula/), '401007551')
+    await save()
+    expect(await screen.findByText('Ya existe un proveedor con este documento en la empresa.')).toBeTruthy()
+    expect(field(/RNC o cédula/).getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('403, 404 (sin backend) y 504 sin reintento', async () => {
+    const state = useMock()
+    renderPage()
+    await userEvent.type(await name(), 'Sol')
+    server.use(http.post(apiUrl('/companies/1/suppliers'), () => fail(403, 'Prohibido')))
+    await save()
+    expect(await screen.findByText('No tienes permiso para registrar proveedores en esta empresa.')).toBeTruthy()
+    server.use(http.post(apiUrl('/companies/1/suppliers'), () => fail(404, 'No encontrado')))
+    await save()
+    expect(await screen.findByText('El registro de proveedores aún no está disponible.')).toBeTruthy()
+    let timeouts = 0
+    server.use(http.post(apiUrl('/companies/1/suppliers'), () => { timeouts++; return fail(504, 'Tiempo agotado') }))
+    await save()
+    expect(await screen.findByText(/No pudimos confirmar si el proveedor se registró\./)).toBeTruthy()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(timeouts).toBe(1)
+    expect(state.calls).toBe(0)
+  })
+
+  it('doble envío: una sola petición', async () => {
+    const state = useMock(50)
+    renderPage()
+    await userEvent.type(await name(), 'Sol')
+    const form = screen.getByRole('button', { name: 'Guardar proveedor' }).closest('form') as HTMLFormElement
+    form.requestSubmit()
+    form.requestSubmit()
+    expect(await screen.findByText('Proveedor registrado correctamente')).toBeTruthy()
+    expect(state.calls).toBe(1)
+  })
+
+  it('Cancelar con cambios pide confirmación; sin cambios, sale', async () => {
+    useMock()
+    const router = renderPage()
+    await userEvent.type(await name(), 'Sol')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    const dialog = screen.getByRole('dialog', { name: '¿Descartar los cambios?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Seguir editando' }))
+    expect(router.state.location.pathname).toBe('/suppliers/new')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: '¿Descartar los cambios?' })).getByRole('button', { name: 'Descartar' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+})
+
+describe('SuppliersRoute', () => {
+  it('sin el flag: Página no encontrada', async () => {
+    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'false')
+    server.use(membership('OWNER'))
+    renderPage()
+    expect(await screen.findByText('Página no encontrada')).toBeTruthy()
+  })
+
+  it('sin SUPPLIERS_CREATE ve "Sin acceso"', async () => {
+    server.use(membership('CASHIER', ['CUSTOMERS_READ']))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
+  })
+})

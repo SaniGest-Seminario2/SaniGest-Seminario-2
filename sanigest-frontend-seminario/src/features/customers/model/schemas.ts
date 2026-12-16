@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { maxLengthMessage as max, optionalEmail, optionalPhone, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isValidRnc, isValidTaxId, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
 import {
   FISCAL_RECEIPT_SERIES, TAX_ID_REQUIRED, type CustomerCategory, type CustomerStatus, type CustomerType,
@@ -6,10 +7,6 @@ import {
 } from './types'
 
 /** Mismos límites y textos que `CreateCustomerCommand` y `CustomerPolicy` del backend. */
-const REQUIRED = 'Es obligatorio'
-const max = (n: number) => `Debe tener como máximo ${n} caracteres`
-const PHONE_PATTERN = /^\+?\(?[0-9][0-9 ()-]{6,18}$/
-const PHONE_MESSAGE = 'Debe ser un teléfono válido (7 a 20 dígitos, +, espacios, guiones o paréntesis)'
 
 export const CUSTOMER_TYPES = ['INDIVIDUAL', 'LEGAL_ENTITY'] as const satisfies readonly CustomerType[]
 export const FISCAL_RECEIPT_TYPES = ['FINAL_CONSUMER', 'TAX_CREDIT', 'SPECIAL_REGIME', 'GOVERNMENTAL'] as const satisfies readonly FiscalReceiptType[]
@@ -17,15 +14,12 @@ export const PAYMENT_TERMS = ['CASH', 'CREDIT', 'BOTH'] as const satisfies reado
 export const CATEGORIES = ['REGULAR', 'FREQUENT', 'WHOLESALE', 'CORPORATE'] as const satisfies readonly CustomerCategory[]
 export const STATUSES = ['ACTIVE', 'INACTIVE'] as const satisfies readonly CustomerStatus[]
 
-const optionalText = (limit: number) => z.string().trim().max(limit, max(limit))
-const optionalPhone = z.string().trim().refine((v) => v === '' || PHONE_PATTERN.test(v), PHONE_MESSAGE)
-
 export const customerSchema = z.object({
   customerType: z.enum(CUSTOMER_TYPES, { error: REQUIRED }),
   fullName: z.string().trim().min(1, REQUIRED).max(200, max(200)),
   taxId: optionalText(20),
   primaryPhone: optionalPhone,
-  email: z.string().trim().max(254, max(254)).refine((v) => v === '' || z.email().safeParse(v).success, 'Debe ser un correo electrónico válido'),
+  email: optionalEmail,
   secondaryPhone: optionalPhone,
   address: optionalText(300),
   province: optionalText(100),

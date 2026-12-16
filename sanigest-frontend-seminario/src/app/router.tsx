@@ -2,6 +2,7 @@ import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
 import { SessionGate } from '@/features/session/SessionGate'
 import { RegisterCompanyPage } from '@/features/companies/RegisterCompanyPage'
 import { NewCustomerPage } from '@/features/customers/NewCustomerPage'
+import { SuppliersRoute } from '@/features/suppliers/NewSupplierPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
 import { SelectCompanyPage } from '@/features/onboarding/SelectCompanyPage'
@@ -50,6 +51,8 @@ export const routes: RouteObject[] = [
                 ],
               },
               { path: 'customers/new', element: <RequirePermission permission="CUSTOMERS_CREATE"><NewCustomerPage /></RequirePermission> },
+              // Detrás de VITE_FEATURE_SUPPLIERS: con el flag apagado responde "Página no encontrada".
+              { path: 'suppliers/new', element: <SuppliersRoute /> },
             ],
           },
         ],

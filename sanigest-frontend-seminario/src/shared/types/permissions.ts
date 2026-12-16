@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   'INVITATIONS_REVOKE',
   'INVITATIONS_RESEND',
   'CUSTOMERS_CREATE',
+  'SUPPLIERS_CREATE',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]

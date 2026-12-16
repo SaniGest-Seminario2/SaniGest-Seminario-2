@@ -118,6 +118,23 @@ public final class RequestShape {
         return text.strip();
     }
 
+    /**
+     * Entero opcional de un cuerpo JSON: ausente o {@code null} ⇒ 0 (así lo representa gRPC). Un decimal, un texto o
+     * un valor fuera de {@code int} es un problema; el rango de negocio lo valida el servicio.
+     */
+    public int optionalInt(Map<String, Object> json, String field) {
+        Object value = json.get(field);
+        if (value == null) {
+            return 0;
+        }
+        if ((value instanceof Integer || value instanceof Long)
+                && ((Number) value).longValue() == ((Number) value).intValue()) {
+            return ((Number) value).intValue();
+        }
+        problems.add(field + ": Debe ser un número entero");
+        return 0;
+    }
+
     /** Lista obligatoria de textos de un cuerpo JSON, con tamaño entre 1 y {@code max}. */
     public List<String> requiredTextList(Map<String, Object> json, String field, int max) {
         Object value = json.get(field);

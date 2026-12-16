@@ -1,0 +1,39 @@
+# Configuración de pruebas: reemplaza src/main/resources/application.yml para no depender de Config Server.
+spring:
+  application:
+    name: purchasing-service
+  cloud:
+    config:
+      enabled: false
+  # Igual que config-data/purchasing-service.yml: restricciones SQL tras la DDL de Hibernate.
+  jpa:
+    open-in-view: false
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: create-drop
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/suppliers.sql
+eureka:
+  client:
+    enabled: false
+
+purchasing:
+  grpc:
+    port: 0
+
+# Matriz de servicios y credencial saliente de prueba (valor ficticio: el endpoint de tokens no existe en las pruebas,
+# y los canales solo piden token al hacer una llamada).
+sanigest:
+  security:
+    service-auth:
+      audience: sanigest-purchasing-service
+      required-scope: sanigest.purchasing.delegated
+      callers:
+        - client-id: sanigest-gateway-service
+          methods: [sanigest.purchasing.v1.SupplierService/*]
+    service-client:
+      client-id: sanigest-purchasing-service
+      client-secret: test-only-not-a-secret
+      token-uri: http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/token
