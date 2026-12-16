@@ -11,6 +11,8 @@ service SupplierService {
   // Registra un proveedor en la empresa. Exige SUPPLIERS_CREATE. El documento (RNC o cédula) es opcional y único por
   // empresa: repetirlo devuelve ALREADY_EXISTS. Operación de escritura: el cliente no debe reintentarla automáticamente.
   rpc CreateSupplier(CreateSupplierRequest) returns (SupplierResponse);
+  // Listado paginado de los proveedores de la empresa. Exige SUPPLIERS_READ. Solo lectura.
+  rpc ListSuppliers(ListSuppliersRequest) returns (ListSuppliersResponse);
 }
 
 enum SupplyType {
@@ -43,6 +45,12 @@ enum SupplierStatus {
   SUPPLIER_STATUS_UNSPECIFIED = 0;            // El servicio asume ACTIVE
   SUPPLIER_STATUS_ACTIVE = 1;
   SUPPLIER_STATUS_INACTIVE = 2;
+}
+
+enum SupplierSort {
+  SUPPLIER_SORT_UNSPECIFIED = 0;              // El servicio asume NAME_ASC
+  SUPPLIER_SORT_NAME_ASC = 1;
+  SUPPLIER_SORT_CREATED_AT_DESC = 2;
 }
 
 // SENSIBLE: datos de contacto (documento, persona de contacto, correo, teléfono, dirección). No registrar ni usar su
@@ -82,4 +90,39 @@ message SupplierResponse {
   string created_by = 15;                     // UUID interno del usuario (User Service)
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
+}
+
+message ListSuppliersRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  // Opcional (máx. 100): nombre, persona de contacto, teléfono, documento (con o sin guiones) o categoría (por su
+  // nombre en español, p. ej. "mantenimiento").
+  string query = 4;
+  SupplierStatus status = 5;                  // UNSPECIFIED = todos
+  SupplierSort sort = 6;
+}
+
+// SENSIBLE: datos de contacto. Fila del listado: sin correo, dirección ni observaciones.
+message SupplierSummary {
+  string id = 1;                              // UUID
+  string name = 2;
+  string tax_id = 3;                          // Solo dígitos; vacío si no tiene
+  string contact_name = 4;
+  string phone = 5;
+  SupplierCategory category = 6;              // UNSPECIFIED si no tiene
+  SupplierPaymentTerm payment_term = 7;
+  SupplierStatus status = 8;
+}
+
+message PageInfo {
+  int32 page = 1;                             // base 0
+  int32 size = 2;
+  int64 total_elements = 3;
+  int32 total_pages = 4;
+}
+
+message ListSuppliersResponse {
+  repeated SupplierSummary suppliers = 1;
+  PageInfo page = 2;
 }

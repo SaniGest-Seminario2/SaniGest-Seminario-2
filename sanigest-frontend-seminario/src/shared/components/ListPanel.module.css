@@ -1,0 +1,63 @@
+/* `.panel.table-panel` de la maqueta: filtros, tabla y pie dentro de una misma tarjeta. */
+.panel {
+  padding: 0;
+  overflow: hidden;
+}
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 14px;
+  flex-wrap: wrap;
+}
+.filters input,
+.filters select {
+  padding: 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  background: var(--color-white);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+.filters input {
+  width: min(310px, 55%);
+}
+.filterNote {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.state {
+  padding: 16px;
+}
+.empty {
+  margin: 0;
+  padding: 24px 16px;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+  border-top: 1px solid var(--color-border-soft);
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-soft);
+  padding: 13px 16px;
+  font-size: var(--font-size-sm);
+}
+.pageButtons {
+  display: flex;
+  gap: 6px;
+}
+/* Botones de acción de cada fila (`Ver ficha`, `Editar`). */
+.rowActions {
+  display: inline-flex;
+  gap: 6px;
+}
+@media (max-width: 640px) {
+  .filters input,
+  .filters select {
+    width: 100%;
+  }
+}

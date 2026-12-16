@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { Page } from '@/shared/api'
+import type { Column } from '@/shared/ui'
+import { ListPanel } from './ListPanel'
+
+type Row = { id: string; name: string }
+const COLUMNS: Column<Row>[] = [{ key: 'name', header: 'Nombre', render: (r) => r.name }]
+const page = (items: Row[], extra: Partial<Page<Row>> = {}): Page<Row> => ({
+  items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0, ...extra,
+})
+
+function renderPanel(props: Partial<Parameters<typeof ListPanel<Row>>[0]> = {}) {
+  const handlers = { search: vi.fn(), filter: vi.fn(), retry: vi.fn(), pageChange: vi.fn() }
+  render(
+    <ListPanel<Row>
+      caption="Registros"
+      search={{ value: '', onChange: handlers.search }}
+      filter={{ value: '', onChange: handlers.filter, options: [{ value: '', label: 'Todos' }, { value: 'X', label: 'Equis' }] }}
+      columns={COLUMNS}
+      rowKey={(r) => r.id}
+      data={page([{ id: '1', name: 'Uno' }])}
+      loading={false}
+      errorMessage={null}
+      onRetry={handlers.retry}
+      onPageChange={handlers.pageChange}
+      emptyText="Vacío."
+      noResultsText="No hay resultados."
+      filtered={false}
+      {...props}
+    />,
+  )
+  return handlers
+}
+
+describe('ListPanel', () => {
+  it('filtros de la maqueta y avisa cada cambio', async () => {
+    const handlers = renderPanel()
+    const search = screen.getByRole('searchbox', { name: 'Buscar registros' })
+    expect(search.getAttribute('placeholder')).toBe('Buscar registros...')
+    await userEvent.type(search, 'a')
+    expect(handlers.search).toHaveBeenCalledWith('a')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar registros' }), 'X')
+    expect(handlers.filter).toHaveBeenCalledWith('X')
+  })
+
+  it('pie con el conteo y sin paginación cuando hay una sola página', () => {
+    renderPanel()
+    expect(screen.getByText('Mostrando 1 registros')).toBeTruthy()
+    expect(screen.queryByRole('navigation', { name: 'Paginación' })).toBeNull()
+  })
+
+  it('Anterior/Siguiente con más de una página', async () => {
+    const handlers = renderPanel({ data: page([{ id: '1', name: 'Uno' }], { page: 1, totalPages: 3, totalElements: 41 }) })
+    const nav = screen.getByRole('navigation', { name: 'Paginación' })
+    await userEvent.click(within(nav).getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(within(nav).getByRole('button', { name: 'Anterior' }))
+    expect(handlers.pageChange.mock.calls).toEqual([[2], [0]])
+  })
+
+  it('vacío inicial y sin resultados con filtros', () => {
+    renderPanel({ data: page([]) })
+    expect(screen.getByText('Vacío.')).toBeTruthy()
+  })
+
+  it('"No hay resultados." cuando hay filtros', () => {
+    renderPanel({ data: page([]), filtered: true })
+    expect(screen.getByText('No hay resultados.')).toBeTruthy()
+  })
+
+  it('error dentro del panel con Reintentar', async () => {
+    const handlers = renderPanel({ data: undefined, errorMessage: 'Falló.' })
+    expect(screen.getByRole('alert').textContent).toContain('Falló.')
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(handlers.retry).toHaveBeenCalledOnce()
+    // Los filtros siguen disponibles.
+    expect(screen.getByRole('searchbox', { name: 'Buscar registros' })).toBeTruthy()
+  })
+
+  it('filas esqueleto mientras carga la primera vez', () => {
+    renderPanel({ data: undefined, loading: true })
+    expect(screen.getByRole('status').textContent).toBe('Cargando…')
+    expect(screen.queryByText(/Mostrando/)).toBeNull()
+  })
+})

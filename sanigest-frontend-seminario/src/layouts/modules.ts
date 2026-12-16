@@ -15,11 +15,11 @@ export type AppModule = {
   useVisible?: () => boolean
 }
 
-const useSuppliersVisible = () => useSuppliersAccess().canCreate
+const useSuppliersVisible = () => useSuppliersAccess().canRead
 
 export const APP_MODULES: readonly AppModule[] = [
   { to: '/team', label: 'Empresa y equipo', anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
   { to: '/customers/new', label: 'Nuevo cliente', permission: 'CUSTOMERS_CREATE' },
-  // Detrás de VITE_FEATURE_SUPPLIERS y SUPPLIERS_CREATE (lo decide `useSuppliersAccess`).
-  { to: '/suppliers/new', label: 'Proveedores', useVisible: useSuppliersVisible },
+  // Detrás de VITE_FEATURE_SUPPLIERS y SUPPLIERS_READ (lo decide `useSuppliersAccess`). `/suppliers/...` comparte la miga.
+  { to: '/suppliers', label: 'Proveedores', useVisible: useSuppliersVisible },
 ]

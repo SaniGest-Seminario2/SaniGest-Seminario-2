@@ -49,6 +49,30 @@ class SupplierFacadeTest {
     }
 
     @Test
+    void listAuthorizesSuppliersReadWithoutResolvingTheActor() {
+        var query = new com.sanigest.purchasing.dtos.SupplierQuery(10, 0, 20, "", null,
+            com.sanigest.purchasing.enums.SupplierSort.NAME_ASC);
+
+        facade.list(query, TOKEN, s -> s);
+
+        InOrder order = inOrder(permissions, service);
+        order.verify(permissions).requirePermission(10, "SUPPLIERS_READ", TOKEN);
+        order.verify(service).list(eq(query), any());
+        verifyNoInteractions(users);
+    }
+
+    @Test
+    void deniedListNeverQueries() {
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
+            .when(permissions).requirePermission(10, "SUPPLIERS_READ", TOKEN);
+        var query = new com.sanigest.purchasing.dtos.SupplierQuery(10, 0, 20, "", null,
+            com.sanigest.purchasing.enums.SupplierSort.NAME_ASC);
+
+        assertThrows(ServiceException.class, () -> facade.list(query, TOKEN, s -> s));
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void invalidBusinessRulesFailBeforeAnyRemoteCall() {
         assertThrows(ServiceException.class, () -> facade.create(cash(10, "123"), TOKEN));
         verifyNoInteractions(users, permissions, service);

@@ -1,16 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
-import { NoAccessPage, NotFoundPage } from '@/pages/pages'
 import { isApiError, isUncertainWrite } from '@/shared/api'
-import { featureFlags } from '@/shared/config/env'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { formatTaxId, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import {
-  Alert, Button, ConfirmDialog, DetailList, PageHeader, Panel, SelectField, Spinner, TextAreaField, TextField,
+  Alert, Button, ConfirmDialog, DetailList, LinkButton, PageHeader, Panel, SelectField, TextAreaField, TextField,
 } from '@/shared/ui'
 import { useCreateSupplierMutation } from './api/suppliersApi'
 import { toCreateSupplierRequest } from './model/mappers'
@@ -18,6 +16,8 @@ import {
   NOTES_MAX, SUPPLIER_FORM_DEFAULTS, SUPPLIER_FORM_FIELDS, supplierSchema, type SupplierFormInput, type SupplierFormOutput,
 } from './model/schemas'
 import { useSuppliersAccess } from './model/suppliersAccess'
+import { SuppliersGuard } from './SuppliersGuard'
+import type { FromSuppliersList } from './SuppliersListPage'
 import {
   CREDIT_TERM_DAYS, creditTermLabel, SUPPLIER_CATEGORIES, SUPPLIER_CATEGORY_LABELS, SUPPLIER_PAYMENT_TERM_LABELS,
   SUPPLIER_PAYMENT_TERMS, SUPPLIER_STATUS_LABELS, SUPPLIER_STATUSES, SUPPLY_TYPE_LABELS, SUPPLY_TYPES, type SupplierBody,
@@ -42,10 +42,7 @@ const CREDIT_TERM_OPTIONS = [
 
 /** Detrás de VITE_FEATURE_SUPPLIERS: con el flag apagado responde "Página no encontrada". */
 export function SuppliersRoute() {
-  const { canCreate, isLoading } = useSuppliersAccess()
-  if (!featureFlags.suppliers) return <NotFoundPage />
-  if (canCreate) return <NewSupplierPage />
-  return isLoading ? <Spinner /> : <NoAccessPage />
+  return <SuppliersGuard need="create"><NewSupplierPage /></SuppliersGuard>
 }
 
 /** `#editor-proveedor` de la maqueta (pages/proveedores.html), sin los suministros ni las categorías editables. */
@@ -65,6 +62,7 @@ export function NewSupplierPage() {
 
 function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAnother: () => void }) {
   const navigate = useNavigate()
+  const { canRead } = useSuppliersAccess()
   return (
     <Panel as="article" className={styles.panel}>
       <Alert variant="success">Proveedor registrado correctamente</Alert>
@@ -82,6 +80,7 @@ function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAn
       ]} />
       <div className={styles.actions}>
         <Button variant="secondary" onClick={() => navigate('/')}>Ir al inicio</Button>
+        {canRead && <LinkButton to="/suppliers">Ver proveedores</LinkButton>}
         <Button onClick={onAnother}>Registrar otro proveedor</Button>
       </div>
     </Panel>
@@ -91,6 +90,7 @@ function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAn
 function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) => void }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const navigate = useNavigate()
+  const location = useLocation()
   const [createSupplier, { isLoading }] = useCreateSupplierMutation()
   const [formError, setFormError] = useState<string | null>(null)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
@@ -126,6 +126,12 @@ function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) =>
   }
 
   function leave() {
+    // Si se llegó desde el listado, se vuelve a él (con sus filtros) aunque haya historial de por medio.
+    const from = (location.state as Partial<FromSuppliersList> | null)?.from
+    if (typeof from === 'string' && from.startsWith('/suppliers')) {
+      navigate(from)
+      return
+    }
     // Sin historial propio (pestaña nueva, enlace directo) se vuelve al inicio.
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
     if (idx > 0) navigate(-1)

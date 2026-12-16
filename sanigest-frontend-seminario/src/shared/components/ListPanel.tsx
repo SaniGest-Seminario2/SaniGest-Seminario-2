@@ -1,0 +1,89 @@
+import type { ReactNode } from 'react'
+import type { Page } from '@/shared/api'
+import { LIST_SEARCH_MAX } from '@/shared/hooks/useListQueryParams'
+import { Alert, Button, DataTable, Panel, type Column } from '@/shared/ui'
+import styles from './ListPanel.module.css'
+
+export type ListFilterOption = { value: string; label: string }
+
+type ListPanelProps<T> = {
+  /** Nombre accesible de la tabla. */
+  caption: string
+  search: { value: string; onChange: (text: string) => void; placeholder?: string; label?: string }
+  filter: { value: string; onChange: (value: string) => void; options: readonly ListFilterOption[]; label?: string }
+  /** `span.filter-note` de la maqueta: aclaración junto a los filtros (vacío si no hay nada que decir). */
+  note?: ReactNode
+  columns: readonly Column<T>[]
+  rowKey: (row: T) => string
+  actions?: (row: T) => ReactNode
+  /** Página actual; `undefined` mientras no hay datos. */
+  data: Page<T> | undefined
+  loading: boolean
+  /** Mensaje de error ya resuelto (o null); se muestra dentro del panel con "Reintentar". */
+  errorMessage: string | null
+  onRetry: () => void
+  onPageChange: (page: number) => void
+  emptyText: string
+  /** Texto cuando hay búsqueda o filtro y nada coincide. */
+  noResultsText: string
+  filtered: boolean
+}
+
+const number = new Intl.NumberFormat('es-DO')
+
+/**
+ * Listado de la maqueta (`.panel.table-panel`): buscador y filtro de estado, tabla y pie con el conteo. La paginación
+ * y el filtrado son del servidor; este componente solo pinta y avisa los cambios.
+ */
+export function ListPanel<T>({ caption, search, filter, note, columns, rowKey, actions, data, loading, errorMessage,
+  onRetry, onPageChange, emptyText, noResultsText, filtered }: ListPanelProps<T>) {
+  const rows = data?.items
+  let content: ReactNode
+  if (errorMessage && !rows) {
+    content = (
+      <div className={styles.state}>
+        <Alert variant="error">
+          <p>{errorMessage}</p>
+          <Button variant="link" onClick={onRetry}>Reintentar</Button>
+        </Alert>
+      </div>
+    )
+  } else if (rows && rows.length === 0) {
+    content = <p className={styles.empty} role="status">{filtered ? noResultsText : emptyText}</p>
+  } else {
+    content = (
+      <DataTable bare caption={caption} columns={columns} rows={rows} rowKey={rowKey} loading={loading}
+        actions={actions} />
+    )
+  }
+
+  return (
+    <Panel as="article" className={styles.panel}>
+      <div className={styles.filters}>
+        <input type="search" placeholder={search.placeholder ?? 'Buscar registros...'} aria-label={search.label ?? 'Buscar registros'}
+          maxLength={LIST_SEARCH_MAX} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
+        <select aria-label={filter.label ?? 'Filtrar registros'} value={filter.value} onChange={(e) => filter.onChange(e.target.value)}>
+          {filter.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <span className={styles.filterNote}>{note}</span>
+      </div>
+      {content}
+      {data && (
+        <footer className={styles.footer}>
+          <span aria-live="polite">Mostrando {number.format(data.items.length)} registros</span>
+          {data.totalPages > 1 && (
+            <nav className={styles.pageButtons} aria-label="Paginación">
+              <Button variant="secondary" onClick={() => onPageChange(data.page - 1)} disabled={loading || data.page <= 0}>Anterior</Button>
+              <Button variant="secondary" onClick={() => onPageChange(data.page + 1)} disabled={loading || data.page >= data.totalPages - 1}>Siguiente</Button>
+            </nav>
+          )}
+        </footer>
+      )}
+    </Panel>
+  )
+}
+
+/** Acciones de una fila, separadas 6 px como en la maqueta. */
+export function ListRowActions({ children }: { children: ReactNode }) {
+  return <span className={styles.rowActions}>{children}</span>
+}

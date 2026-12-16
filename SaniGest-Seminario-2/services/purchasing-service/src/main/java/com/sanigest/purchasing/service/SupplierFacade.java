@@ -3,9 +3,13 @@ package com.sanigest.purchasing.service;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.PageResult;
+import com.sanigest.purchasing.dtos.SupplierQuery;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.PurchasingPermission;
 import com.sanigest.purchasing.policy.SupplierPolicy;
+
+import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
 
@@ -36,5 +40,14 @@ public class SupplierFacade {
         permissions.requirePermission(normalized.companyId(), PurchasingPermission.SUPPLIERS_CREATE.name(),
             authorization);
         return service.create(normalized, actor.userId());
+    }
+
+    /**
+     * Listado: solo exige {@code SUPPLIERS_READ}. No resuelve el actor con User Service: {@code CheckPermissions} ya
+     * evalúa la membresía ACTIVE del usuario del JWT y la lectura no registra autoría.
+     */
+    public <T> PageResult<T> list(SupplierQuery query, String authorization, Function<Supplier, T> mapper) {
+        permissions.requirePermission(query.companyId(), PurchasingPermission.SUPPLIERS_READ.name(), authorization);
+        return service.list(query, mapper);
     }
 }

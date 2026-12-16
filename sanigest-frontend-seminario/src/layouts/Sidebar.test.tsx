@@ -48,22 +48,22 @@ describe('Sidebar', () => {
   })
 
   it('sin VITE_FEATURE_SUPPLIERS no hay Proveedores, aunque tenga el permiso', async () => {
+    renderSidebar(['COMPANY_READ', 'SUPPLIERS_READ', 'SUPPLIERS_CREATE'])
+    expect(await screen.findByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Proveedores' })).toBeNull()
+  })
+
+  it('con el flag, sin SUPPLIERS_READ no hay Proveedores (ni con SUPPLIERS_CREATE)', async () => {
+    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
     renderSidebar(['COMPANY_READ', 'SUPPLIERS_CREATE'])
     expect(await screen.findByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Proveedores' })).toBeNull()
   })
 
-  it('con el flag, sin SUPPLIERS_CREATE no hay Proveedores', async () => {
+  it('con el flag y SUPPLIERS_READ (p. ej. VIEWER): Proveedores → /suppliers', async () => {
     vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
-    renderSidebar(['COMPANY_READ'])
-    expect(await screen.findByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Proveedores' })).toBeNull()
-  })
-
-  it('con el flag y SUPPLIERS_CREATE: Proveedores → /suppliers/new', async () => {
-    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
-    renderSidebar(['SUPPLIERS_CREATE'])
+    renderSidebar(['SUPPLIERS_READ'])
     const link = await screen.findByRole('link', { name: 'Proveedores' })
-    expect(link.getAttribute('href')).toBe('/suppliers/new')
+    expect(link.getAttribute('href')).toBe('/suppliers')
   })
 })

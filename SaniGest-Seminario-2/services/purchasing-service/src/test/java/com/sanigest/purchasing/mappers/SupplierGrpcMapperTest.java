@@ -67,6 +67,34 @@ class SupplierGrpcMapperTest {
     }
 
     @Test
+    void listQueryDefaultsAndLimits() {
+        var query = mapper.toQuery(com.sanigest.contract.purchasing.v1.ListSuppliersRequest.newBuilder()
+            .setCompanyId(10).setQuery("  sol ").build());
+        assertEquals(20, query.size());
+        assertEquals("sol", query.text());
+        assertNull(query.status());
+        assertEquals(com.sanigest.purchasing.enums.SupplierSort.NAME_ASC, query.sort());
+
+        var e = assertThrows(ServiceException.class, () -> mapper.toQuery(
+            com.sanigest.contract.purchasing.v1.ListSuppliersRequest.newBuilder().setCompanyId(10).setSize(101)
+                .setPage(-1).setQuery("a".repeat(101)).build()));
+        assertTrue(e.getMessage().contains("size: Debe estar entre 1 y 100"), e.getMessage());
+        assertTrue(e.getMessage().contains("page: Debe ser mayor o igual que 0"), e.getMessage());
+        assertTrue(e.getMessage().contains("text: No debe superar 100 caracteres"), e.getMessage());
+    }
+
+    @Test
+    void summaryHasNoContactDetailsBeyondTheListColumns() {
+        var supplier = Supplier.create(SupplierCommands.command(10, "401007551", SupplierPaymentTerm.BOTH, 30),
+            UUID.randomUUID());
+        var summary = mapper.toSummary(supplier);
+        assertEquals("Distribuidora Sol SRL", summary.getName());
+        assertEquals("401007551", summary.getTaxId());
+        assertEquals("SUPPLIER_CATEGORY_MAINTENANCE", summary.getCategory().name());
+        assertEquals("SUPPLIER_PAYMENT_TERM_BOTH", summary.getPaymentTerm().name());
+    }
+
+    @Test
     void unknownEnumValueIsAValidationError() {
         var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateSupplierRequest.newBuilder()
             .setCompanyId(1).setName("Sol").setCategoryValue(99).build()));

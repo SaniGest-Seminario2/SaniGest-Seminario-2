@@ -27,7 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * {@code POST /companies/{companyId}/suppliers} contra un Purchasing Service gRPC simulado: forma de la solicitud,
+ * {@code POST} y {@code GET /companies/{companyId}/suppliers} contra un Purchasing Service gRPC simulado: forma de la solicitud,
  * valores por defecto, reenvío del header Authorization, mapeo de la respuesta y de los errores.
  */
 class SupplierGatewayControllerTest {
@@ -40,6 +40,7 @@ class SupplierGatewayControllerTest {
 
     private final List<CreateSupplierRequest> received = Collections.synchronizedList(new ArrayList<>());
     private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
+    private final List<ListSuppliersRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -165,12 +166,87 @@ class SupplierGatewayControllerTest {
             .isEqualTo("creditTermDays: Es obligatorio cuando la condición de pago es a crédito");
     }
 
+    @Test
+    void listsSuppliersForwardingFiltersAndAuthorization() {
+        web.get().uri("/companies/10/suppliers?page=1&size=5&q={q}&status=INACTIVE&sort=createdAt,desc", " sol ")
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Proveedores obtenidos")
+            .jsonPath("$.data.items[0].id").isEqualTo(SUPPLIER_ID)
+            .jsonPath("$.data.items[0].name").isEqualTo("Distribuidora Sol")
+            .jsonPath("$.data.items[0].taxId").isEqualTo("401007551")
+            .jsonPath("$.data.items[0].contactName").doesNotExist()
+            .jsonPath("$.data.items[0].category").doesNotExist()
+            .jsonPath("$.data.items[0].paymentTerm").isEqualTo("CREDIT")
+            .jsonPath("$.data.items[0].status").isEqualTo("INACTIVE")
+            .jsonPath("$.data.items[0].outstandingBalance").doesNotExist()
+            .jsonPath("$.data.page").isEqualTo(1)
+            .jsonPath("$.data.size").isEqualTo(5)
+            .jsonPath("$.data.totalElements").isEqualTo(6)
+            .jsonPath("$.data.totalPages").isEqualTo(2);
+
+        assertEquals(List.of(TOKEN), receivedAuthorization);
+        var request = listed.get(0);
+        assertEquals(10, request.getCompanyId());
+        assertEquals(1, request.getPage());
+        assertEquals(5, request.getSize());
+        assertEquals("sol", request.getQuery());
+        assertEquals(SupplierStatus.SUPPLIER_STATUS_INACTIVE, request.getStatus());
+        assertEquals(SupplierSort.SUPPLIER_SORT_CREATED_AT_DESC, request.getSort());
+    }
+
+    @Test
+    void listDefaultsLeaveTheDecisionToTheService() {
+        web.get().uri("/companies/10/suppliers").header("Authorization", TOKEN).exchange().expectStatus().isOk();
+        var request = listed.get(0);
+        assertEquals(0, request.getPage());
+        assertEquals(0, request.getSize());
+        assertEquals("", request.getQuery());
+        assertEquals(SupplierStatus.SUPPLIER_STATUS_UNSPECIFIED, request.getStatus());
+        assertEquals(SupplierSort.SUPPLIER_SORT_UNSPECIFIED, request.getSort());
+    }
+
+    @Test
+    void listRejectsInvalidParamsAndMissingAuthorization() {
+        web.get().uri("/companies/10/suppliers").exchange().expectStatus().isUnauthorized();
+        web.get().uri("/companies/10/suppliers?page=-1&size=500&status=active&sort=name,desc&q=" + "a".repeat(101))
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("q: No debe superar 100 caracteres; "
+                + "page: Debe ser un entero entre 0 y 10000; size: Debe ser un entero entre 1 y 100; "
+                + "status: Valor no permitido. Valores: ACTIVE, INACTIVE; "
+                + "sort: Valor no permitido. Valores: name,asc, createdAt,desc");
+        assertTrue(listed.isEmpty());
+
+        failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permisos"));
+        web.get().uri("/companies/10/suppliers").header("Authorization", TOKEN).exchange().expectStatus().isForbidden();
+    }
+
     private WebTestClient.ResponseSpec post(String uri, Map<String, Object> body) {
         return web.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body).exchange();
     }
 
     private final class Backend extends SupplierServiceGrpc.SupplierServiceImplBase {
+        @Override
+        public void listSuppliers(ListSuppliersRequest request, StreamObserver<ListSuppliersResponse> observer) {
+            listed.add(request);
+            Status failure = failWith.get();
+            if (failure != null) {
+                observer.onError(failure.asRuntimeException());
+                return;
+            }
+            observer.onNext(ListSuppliersResponse.newBuilder()
+                .addSuppliers(SupplierSummary.newBuilder().setId(SUPPLIER_ID).setName("Distribuidora Sol")
+                    .setTaxId("401007551").setPaymentTerm(SupplierPaymentTerm.SUPPLIER_PAYMENT_TERM_CREDIT)
+                    .setStatus(SupplierStatus.SUPPLIER_STATUS_INACTIVE))
+                .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize() == 0 ? 20
+                    : request.getSize()).setTotalElements(6).setTotalPages(2))
+                .build());
+            observer.onCompleted();
+        }
+
         @Override
         public void createSupplier(CreateSupplierRequest request, StreamObserver<SupplierResponse> observer) {
             received.add(request);

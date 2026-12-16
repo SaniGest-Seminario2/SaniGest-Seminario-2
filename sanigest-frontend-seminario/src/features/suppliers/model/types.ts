@@ -31,6 +31,31 @@ export type SupplierBody = CreateSupplierRequest & {
   updatedAt: string | null
 }
 
+/** Fila de `GET /companies/{companyId}/suppliers`. */
+export type SupplierListItem = {
+  id: string
+  name: string
+  taxId: string | null
+  contactName: string | null
+  phone: string | null
+  category: SupplierCategory | null
+  paymentTerm: SupplierPaymentTerm
+  status: SupplierStatus
+  /** Cadena con 2 decimales. La calcula Cuentas por pagar (finance-service): hoy siempre `null`. */
+  outstandingBalance: string | null
+}
+
+export type SupplierSort = 'name,asc' | 'createdAt,desc'
+
+export type SupplierListParams = {
+  companyId: number
+  page?: number
+  size?: number
+  q?: string
+  status?: SupplierStatus
+  sort?: SupplierSort
+}
+
 export const SUPPLY_TYPES = ['BOTH', 'PRODUCTS', 'SERVICES'] as const satisfies readonly SupplyType[]
 export const SUPPLIER_CATEGORIES = [
   'MATERIALS_AND_SUPPLIES', 'TECHNOLOGY_EQUIPMENT', 'MERCHANDISE', 'FOOD_AND_BEVERAGES', 'MAINTENANCE',

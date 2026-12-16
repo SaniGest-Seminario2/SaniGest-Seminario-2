@@ -1,7 +1,9 @@
 import { http } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { apiUrl, server } from '@/test/server'
-import { createSuppliersHandlers, resetSuppliersMock, validateCreateSupplier } from './suppliers'
+import type { SupplierListItem } from '@/features/suppliers/model/types'
+import type { Page } from '@/shared/api'
+import { createSuppliersHandlers, resetSuppliersMock, SEED_EXTRA, validateCreateSupplier } from './suppliers'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => { server.resetHandlers(); resetSuppliersMock() })
@@ -39,5 +41,91 @@ describe('mock de proveedores', () => {
     expect((await invalid.json() as { data: string }).data).toBe('creditTermDays: Es obligatorio cuando la condición de pago es a crédito')
     // Sin handler de otra ruta: no la intercepta.
     server.use(http.get(apiUrl('/x'), () => new Response(null, { status: 204 })))
+  })
+})
+
+type ListBody = { success: boolean; message: string; data: Page<SupplierListItem> }
+
+async function list(companyId: number, query = ''): Promise<ListBody['data']> {
+  const response = await fetch(apiUrl(`/companies/${companyId}/suppliers${query}`), { headers: { Authorization: 'Bearer t' } })
+  expect(response.status).toBe(200)
+  return ((await response.json()) as ListBody).data
+}
+
+const names = (page: Page<SupplierListItem>) => page.items.map((s) => s.name)
+const TOTAL = 3 + SEED_EXTRA
+
+describe('mock de proveedores: listado', () => {
+  it('arranca con las filas de la maqueta y datos deterministas (inactivos, sin contacto ni saldo)', async () => {
+    server.use(...createSuppliersHandlers({ latencyMs: 0 }))
+    const all = await list(1, '?size=100')
+    expect(all.totalElements).toBe(TOTAL)
+    const ofi = all.items.find((s) => s.name === 'OfiCentro Dominicana')
+    expect(ofi).toMatchObject({ contactName: 'Laura Méndez', phone: '(809) 555-0118', outstandingBalance: '21450.00', status: 'ACTIVE' })
+    expect(all.items.some((s) => s.status === 'INACTIVE')).toBe(true)
+    expect(all.items.some((s) => s.contactName === null)).toBe(true)
+    expect(all.items.some((s) => s.phone === null)).toBe(true)
+    expect(all.items.some((s) => s.outstandingBalance === null)).toBe(true)
+    resetSuppliersMock()
+    expect(await list(1, '?size=100')).toEqual(all)
+  })
+
+  it('busca por nombre, contacto, teléfono, documento sin guiones y categoría', async () => {
+    server.use(...createSuppliersHandlers({ latencyMs: 0 }))
+    expect(names(await list(1, '?q=oficentro'))).toEqual(['OfiCentro Dominicana'])
+    expect(names(await list(1, '?q=rafael'))).toEqual(['Servicios Técnicos del Este'])
+    expect(names(await list(1, '?q=555-0133'))).toEqual(['Comercial La Duarte'])
+    const all = await list(1, '?size=100')
+    const taxId = all.items[0].taxId as string
+    const dashed = `${taxId.slice(0, 1)}-${taxId.slice(1, 3)}-${taxId.slice(3)}`
+    expect((await list(1, `?q=${encodeURIComponent(dashed)}`)).items.map((s) => s.taxId)).toEqual([taxId])
+    const maintenance = await list(1, '?q=mantenimiento&size=100')
+    expect(maintenance.totalElements).toBe(all.items.filter((s) => s.category === 'MAINTENANCE').length)
+    expect(maintenance.items.every((s) => s.category === 'MAINTENANCE')).toBe(true)
+    // Sin acentos, como el servidor.
+    expect((await list(1, '?q=tecnologicos&size=100')).items.every((s) => s.category === 'TECHNOLOGY_EQUIPMENT')).toBe(true)
+  })
+
+  it('filtra por estado, ordena y pagina', async () => {
+    server.use(...createSuppliersHandlers({ latencyMs: 0 }))
+    const inactive = await list(1, '?status=INACTIVE&size=100')
+    expect(inactive.totalElements).toBeGreaterThan(0)
+    expect(inactive.items.every((s) => s.status === 'INACTIVE')).toBe(true)
+    const active = await list(1, '?status=ACTIVE&size=100')
+    expect(active.totalElements + inactive.totalElements).toBe(TOTAL)
+
+    const byName = names(await list(1, '?size=100'))
+    expect(byName).toEqual([...byName].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'es')))
+    expect(names(await list(1, '?sort=createdAt,desc&size=1'))[0]).not.toBe('OfiCentro Dominicana')
+    expect(names(await list(1, '?sort=createdAt,desc&size=100')).at(-1)).toBe('OfiCentro Dominicana')
+
+    const first = await list(1, '?size=10')
+    const last = await list(1, '?size=10&page=2')
+    expect(first).toMatchObject({ page: 0, size: 10, totalElements: TOTAL, totalPages: Math.ceil(TOTAL / 10) })
+    expect(first.items).toHaveLength(10)
+    expect(last.items).toHaveLength(TOTAL - 20)
+    expect(byName.slice(20, 30)).toEqual(names(last))
+  })
+
+  it('el proveedor creado aparece en el listado de su empresa y no en otra', async () => {
+    server.use(...createSuppliersHandlers({ latencyMs: 0 }))
+    expect((await post(1, { name: 'Zeta Proveedora', taxId: '401007551' })).status).toBe(201)
+    expect((await list(1, '?q=zeta')).items).toEqual([expect.objectContaining({
+      name: 'Zeta Proveedora', taxId: '401007551', contactName: null, outstandingBalance: null, status: 'ACTIVE',
+    })])
+    expect((await list(1, '?size=100')).totalElements).toBe(TOTAL + 1)
+    expect((await list(2, '?q=zeta')).totalElements).toBe(0)
+  })
+
+  it('400 con parámetros inválidos y 401 sin token', async () => {
+    server.use(...createSuppliersHandlers({ latencyMs: 0 }))
+    const bad = await fetch(apiUrl(`/companies/1/suppliers?size=500&status=active&sort=name,desc&q=${'a'.repeat(101)}`), {
+      headers: { Authorization: 'Bearer t' },
+    })
+    expect(bad.status).toBe(400)
+    expect(((await bad.json()) as { data: string }).data).toBe('q: No debe superar 100 caracteres; '
+      + 'size: Debe ser un entero entre 1 y 100; status: Valor no permitido. Valores: ACTIVE, INACTIVE; '
+      + 'sort: Valor no permitido. Valores: name,asc, createdAt,desc')
+    expect((await fetch(apiUrl('/companies/1/suppliers'))).status).toBe(401)
   })
 })

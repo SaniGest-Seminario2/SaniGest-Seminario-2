@@ -1,12 +1,17 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.SupplierCategory;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentTerm;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
+import com.sanigest.contract.purchasing.v1.SupplierSort;
 import com.sanigest.contract.purchasing.v1.SupplierStatus;
+import com.sanigest.contract.purchasing.v1.SupplierSummary;
 import com.sanigest.contract.purchasing.v1.SupplyType;
+import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.SupplierBody;
+import com.sanigest.gateway.dtos.SupplierListItemBody;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -25,6 +30,7 @@ public final class SupplierRestMapper {
         + "FOOD_AND_BEVERAGES, MAINTENANCE, PROFESSIONAL_SERVICES, OTHER";
     public static final String PAYMENT_TERMS = "CASH, CREDIT, BOTH";
     public static final String STATUSES = "ACTIVE, INACTIVE";
+    public static final String SORTS = "name,asc, createdAt,desc";
 
     private static final String SUPPLY_TYPE = "SUPPLY_TYPE_";
     private static final String CATEGORY = "SUPPLIER_CATEGORY_";
@@ -48,6 +54,35 @@ public final class SupplierRestMapper {
 
     public static SupplierStatus parseStatus(String value) {
         return parse(value, STATUS, SupplierStatus.class, SupplierStatus.SUPPLIER_STATUS_UNSPECIFIED);
+    }
+
+    /** Orden REST ({@code campo,dirección}) → contrato. Solo se admiten las combinaciones indexadas. */
+    public static SupplierSort parseSort(String value) {
+        return switch (value) {
+            case "name,asc" -> SupplierSort.SUPPLIER_SORT_NAME_ASC;
+            case "createdAt,desc" -> SupplierSort.SUPPLIER_SORT_CREATED_AT_DESC;
+            default -> null;
+        };
+    }
+
+    public static PageBody<SupplierListItemBody> suppliers(ListSuppliersResponse r) {
+        var page = r.getPage();
+        return new PageBody<>(r.getSuppliersList().stream().map(SupplierRestMapper::listItem).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    private static SupplierListItemBody listItem(SupplierSummary s) {
+        return new SupplierListItemBody(
+            s.getId(),
+            s.getName(),
+            emptyToNull(s.getTaxId()),
+            emptyToNull(s.getContactName()),
+            emptyToNull(s.getPhone()),
+            s.getCategory() == SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED ? null : domainName(s.getCategory(), CATEGORY),
+            domainName(s.getPaymentTerm(), PAYMENT_TERM),
+            domainName(s.getStatus(), STATUS),
+            // El saldo pendiente pertenece a Cuentas por pagar (finance-service), que aún no existe.
+            null);
     }
 
     public static SupplierBody supplier(SupplierResponse r) {
