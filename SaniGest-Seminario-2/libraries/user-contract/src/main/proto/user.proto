@@ -10,6 +10,9 @@ import "google/protobuf/timestamp.proto";
 service UserService {
   rpc BootstrapUser(BootstrapUserRequest) returns (UserResponse);
   rpc GetCurrentUser(GetCurrentUserRequest) returns (UserResponse);
+  // Solo servicio a servicio (company-service): el llamador ya autorizó al usuario sobre esos IDs. No se expone en
+  // el gateway. Ver docs/company-members-list.md.
+  rpc GetUserProfiles(GetUserProfilesRequest) returns (GetUserProfilesResponse);
 }
 
 message BootstrapUserRequest {}
@@ -38,3 +41,19 @@ enum UserStatus {
   SUSPENDED = 3;
   DEACTIVATED = 4;
 }
+
+message GetUserProfilesRequest {
+  repeated string user_ids = 1;               // UUID internos; entre 1 y 500, sin duplicados
+  string query = 2;                           // opcional: filtra por nombre, apellido o correo (máx. 100 caracteres)
+}
+
+// SENSIBLE: datos personales (nombre y correo). No loguear.
+message UserProfile {
+  string id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string email = 4;
+}
+
+// SENSIBLE: datos personales. Solo los IDs pedidos que existen (y coinciden con query, si se envió).
+message GetUserProfilesResponse { repeated UserProfile profiles = 1; }

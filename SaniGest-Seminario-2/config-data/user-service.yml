@@ -74,6 +74,8 @@ sanigest:
         - client-id: sanigest-company-service
           methods:
             - sanigest.user.v1.UserService/GetCurrentUser
+            # Nombre y correo para el listado de miembros (solo IDs que company-service ya autorizó).
+            - sanigest.user.v1.UserService/GetUserProfiles
         - client-id: sanigest-customer-service
           methods:
             - sanigest.user.v1.UserService/GetCurrentUser

@@ -193,6 +193,10 @@ message MembershipResponse {
   MembershipStatus status = 5;
   google.protobuf.Timestamp joined_at = 6;
   google.protobuf.Timestamp updated_at = 7;
+  // SENSIBLE: perfil del usuario (User Service). Solo en ListMembers; vacío si User Service no respondió.
+  optional string first_name = 8;
+  optional string last_name = 9;
+  optional string email = 10;
 }
 
 message EffectivePermissionsResponse {
@@ -280,6 +284,7 @@ message ListMembersRequest {
   int32 size = 3;                             // 0 = 20; máximo 100
   MembershipStatus status = 4;                // UNSPECIFIED = ACTIVE y SUSPENDED (los INACTIVE solo si se piden)
   CompanyRole role = 5;                       // UNSPECIFIED = todos
+  string query = 6;                           // opcional: nombre, apellido o correo (máx. 100 caracteres)
 }
 
 message ListMembersResponse {

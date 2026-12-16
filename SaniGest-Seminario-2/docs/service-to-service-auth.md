@@ -41,7 +41,7 @@ operación solo-servicio; los endpoints de usuario no son invocables con un toke
 | Llamante (`azp`) | Destino | RPC | Audiencia | Scope | Tipo |
 |---|---|---|---|---|---|
 | `sanigest-gateway-service` | user-service | `UserService/BootstrapUser`, `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
-| `sanigest-company-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
+| `sanigest-company-service` | user-service | `UserService/GetCurrentUser`, `UserService/GetUserProfiles` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-gateway-service` | company-service | `CompanyService/*` (todas) | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-customer-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-customer-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |

@@ -2,9 +2,12 @@ package com.sanigest.user.mappers;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.user.v1.UserStatus;
+import com.sanigest.contract.user.v1.GetUserProfilesResponse;
+import com.sanigest.user.dtos.UserProfile;
 import com.sanigest.user.dtos.UserResponse;
 
 import java.time.Instant;
+import java.util.List;
 
 public final class UserGrpcMapper {
 
@@ -38,6 +41,15 @@ public final class UserGrpcMapper {
             builder.setUpdatedAt(toTimestamp(user.updatedAt()));
         }
 
+        return builder.build();
+    }
+
+    public static GetUserProfilesResponse toProto(List<UserProfile> profiles) {
+        var builder = GetUserProfilesResponse.newBuilder();
+        for (UserProfile p : profiles) {
+            builder.addProfiles(com.sanigest.contract.user.v1.UserProfile.newBuilder()
+                .setId(p.id().toString()).setFirstName(p.firstName()).setLastName(p.lastName()).setEmail(p.email()));
+        }
         return builder.build();
     }
 

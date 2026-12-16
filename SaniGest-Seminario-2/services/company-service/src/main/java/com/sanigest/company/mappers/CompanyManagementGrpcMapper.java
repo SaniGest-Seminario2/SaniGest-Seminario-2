@@ -7,7 +7,9 @@ import com.sanigest.company.dtos.DeclinedInvitation;
 import com.sanigest.company.dtos.EffectivePermissions;
 import com.sanigest.company.dtos.InvitationQuery;
 import com.sanigest.company.dtos.InvitationView;
+import com.sanigest.company.dtos.MemberProfile;
 import com.sanigest.company.dtos.MemberQuery;
+import com.sanigest.company.dtos.MemberView;
 import com.sanigest.company.dtos.MembershipView;
 import com.sanigest.company.dtos.MyCompanyView;
 import com.sanigest.company.dtos.MyInvitationView;
@@ -160,8 +162,11 @@ public class CompanyManagementGrpcMapper {
             case UNRECOGNIZED -> { errors.put("status", "valor inválido"); yield null; }
         };
         CompanyRole role = errors.optionalRole(request.getRole());
+        if (request.getQuery().strip().length() > MemberQuery.MAX_TEXT_LENGTH) {
+            errors.put("q", "No debe superar " + MemberQuery.MAX_TEXT_LENGTH + " caracteres");
+        }
         errors.throwIfAny();
-        return new MemberQuery(page, status, role);
+        return new MemberQuery(page, status, role, request.getQuery());
     }
 
     // ---------------------------------------------------------------- respuestas
@@ -190,6 +195,15 @@ public class CompanyManagementGrpcMapper {
         return MembershipResponse.newBuilder().setMembershipId(m.membershipId().toString()).setCompanyId(m.companyId())
             .setUserId(m.userId().toString()).setRole(toProto(m.role())).setStatus(toProto(m.status()))
             .setJoinedAt(toTimestamp(m.joinedAt())).setUpdatedAt(toTimestamp(m.updatedAt())).build();
+    }
+
+    /** Membresía más perfil; sin perfil (User Service no respondió o el usuario no existe) los campos quedan ausentes. */
+    public MembershipResponse toResponse(MemberView member) {
+        MembershipResponse base = toResponse(member.membership());
+        MemberProfile profile = member.profile();
+        if (profile == null) return base;
+        return base.toBuilder().setFirstName(profile.firstName()).setLastName(profile.lastName())
+            .setEmail(profile.email()).build();
     }
 
     public EffectivePermissionsResponse toResponse(EffectivePermissions p) {
@@ -236,7 +250,7 @@ public class CompanyManagementGrpcMapper {
             .setPage(pageInfo(page)).build();
     }
 
-    public ListMembersResponse toMembersResponse(PageResult<MembershipView> page) {
+    public ListMembersResponse toMembersResponse(PageResult<MemberView> page) {
         return ListMembersResponse.newBuilder()
             .addAllMembers(page.items().stream().map(this::toResponse).toList())
             .setPage(pageInfo(page)).build();

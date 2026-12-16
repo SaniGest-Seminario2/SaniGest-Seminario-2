@@ -5,6 +5,8 @@ import com.sanigest.user.entity.User;
 import jakarta.persistence.LockModeType;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,6 +42,15 @@ public interface UserRepository
     );
 
     boolean existsByEmail(String email);
+
+    /**
+     * Usuarios de {@code ids} cuyo "nombre apellido" o correo contienen el patrón (ya en minúsculas y con los
+     * comodines escapados con {@code \}). Siempre acotado a los IDs: nunca recorre usuarios ajenos al llamador.
+     */
+    @Query("select u from User u where u.id in :ids and ("
+        + "lower(concat(u.firstName, ' ', u.lastName)) like :pattern escape '\\' "
+        + "or lower(u.email) like :pattern escape '\\')")
+    List<User> searchByIds(@Param("ids") Collection<UUID> ids, @Param("pattern") String pattern);
 
     /**
      * {@code true} si otra cuenta usa ya el correo (comparación canónica, incluida cualquier fila heredada guardada

@@ -2,16 +2,25 @@ package com.sanigest.user.grpc;
 
 import com.sanigest.contract.user.v1.BootstrapUserRequest;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
+import com.sanigest.contract.user.v1.GetUserProfilesRequest;
+import com.sanigest.contract.user.v1.GetUserProfilesResponse;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
 
+import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.ServiceException;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.mappers.UserGrpcMapper;
+import com.sanigest.user.services.UserProfileService;
 import com.sanigest.user.services.UserService;
 
 import io.grpc.stub.StreamObserver;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,9 +34,11 @@ public class UserGrpcService
         LoggerFactory.getLogger(UserGrpcService.class);
 
     private final UserService service;
+    private final UserProfileService profiles;
 
-    public UserGrpcService(UserService service) {
+    public UserGrpcService(UserService service, UserProfileService profiles) {
         this.service = service;
+        this.profiles = profiles;
     }
 
     @Override
@@ -40,6 +51,35 @@ public class UserGrpcService
     public void getCurrentUser(GetCurrentUserRequest request, StreamObserver<UserResponse> observer) {
         GrpcUnaryHandler.unary(log, "GetCurrentUser", observer,
             () -> UserGrpcMapper.toProto(service.getCurrentUser(getAuthenticatedIdentity())));
+    }
+
+    /**
+     * Solo servicio a servicio: la matriz {@code service-auth} limita quién la invoca y el llamador ya autorizó al
+     * usuario sobre esos IDs. Exige igualmente un JWT de usuario válido (operación delegada).
+     */
+    @Override
+    public void getUserProfiles(GetUserProfilesRequest request, StreamObserver<GetUserProfilesResponse> observer) {
+        GrpcUnaryHandler.unary(log, "GetUserProfiles", observer,
+            () -> UserGrpcMapper.toProto(profiles.getProfiles(parseIds(request.getUserIdsList()), request.getQuery())));
+    }
+
+    private static List<UUID> parseIds(List<String> values) {
+        if (values.size() > UserProfileService.MAX_IDS) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
+                "userIds: Debe tener entre 1 y " + UserProfileService.MAX_IDS + " elementos");
+        }
+        var ids = new ArrayList<UUID>(values.size());
+        for (String value : values) {
+            try {
+                UUID id = UUID.fromString(value);
+                // UUID.fromString acepta formas abreviadas; se exige la forma canónica.
+                if (!id.toString().equalsIgnoreCase(value)) throw new IllegalArgumentException();
+                ids.add(id);
+            } catch (IllegalArgumentException e) {
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "userIds: Debe contener UUID válidos");
+            }
+        }
+        return ids;
     }
 
     private AuthenticatedIdentity getAuthenticatedIdentity() {

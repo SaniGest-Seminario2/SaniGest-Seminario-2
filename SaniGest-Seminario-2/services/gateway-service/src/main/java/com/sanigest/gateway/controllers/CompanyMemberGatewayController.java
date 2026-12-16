@@ -46,6 +46,7 @@ public class CompanyMemberGatewayController {
 
     static final String ROLES = "OWNER, ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER";
     static final String STATUSES = "ACTIVE, SUSPENDED, INACTIVE";
+    static final int MAX_QUERY_LENGTH = 100;
     private static final Set<String> ROLE_PROPERTIES = Set.of("role");
 
     private final CompanyServiceClient client;
@@ -54,18 +55,27 @@ public class CompanyMemberGatewayController {
         this.client = client;
     }
 
-    /** {@code ?page=0&size=20&status=ACTIVE&role=CASHIER}. Sin {@code status}: ACTIVE y SUSPENDED. */
+    /**
+     * {@code ?page=0&size=20&status=ACTIVE&role=CASHIER&q=ana}. Sin {@code status}: ACTIVE y SUSPENDED. {@code q}
+     * busca en nombre, apellido y correo (User Service). Cada miembro incluye {@code firstName}, {@code lastName} y
+     * {@code email}; son nulos si User Service no respondió.
+     */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
             @RequestParam(value = "status", required = false) String status,
-            @RequestParam(value = "role", required = false) String role) {
+            @RequestParam(value = "role", required = false) String role,
+            @RequestParam(value = "q", required = false) String q) {
         if (RequestShape.missing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticated());
         }
         var shape = new RequestShape();
+        String text = q == null ? "" : q.strip();
+        if (text.length() > MAX_QUERY_LENGTH) {
+            shape.add("q: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+        }
         var request = ListMembersRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
             .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
@@ -73,6 +83,7 @@ public class CompanyMemberGatewayController {
             .setStatus(shape.enumParam("status", status, CompanyRestMapper::parseMembershipStatus,
                 MembershipStatus.MEMBERSHIP_STATUS_UNSPECIFIED, STATUSES))
             .setRole(shape.enumParam("role", role, CompanyRestMapper::parseRole, CompanyRole.COMPANY_ROLE_UNSPECIFIED, ROLES))
+            .setQuery(text)
             .build();
         if (shape.hasProblems()) {
             return Mono.just(shape.badRequest());
