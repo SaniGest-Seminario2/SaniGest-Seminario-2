@@ -1,0 +1,188 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
+import { Provider } from 'react-redux'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeStore } from '@/app/store'
+import { tokenReceived } from '@/features/auth/authSlice'
+import { companySelected } from '@/features/company/activeCompanySlice'
+import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
+import { apiUrl, fail, ok, server } from '@/test/server'
+import { SuppliersRoute } from './NewSupplierPage'
+import { SupplierComingSoonRoute, SuppliersListRoute } from './SuppliersListPage'
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true'))
+afterEach(() => { server.resetHandlers(); resetSuppliersMock(); vi.unstubAllEnvs() })
+afterAll(() => server.close())
+
+const READ_AND_CREATE = ['SUPPLIERS_READ', 'SUPPLIERS_CREATE']
+
+/** Mock sin latencia; guarda los parámetros de cada GET para comprobar qué se pidió al servidor. */
+function useMock(permissions: string[] = READ_AND_CREATE) {
+  const requests: URLSearchParams[] = []
+  server.use(
+    http.get(apiUrl('/companies/:id/permissions/me'), () => ok({ companyId: 1, membershipId: 'm-1', role: 'ADMIN', permissions })),
+    http.get(apiUrl('/companies/:id/suppliers'), ({ request }) => { requests.push(new URL(request.url).searchParams) }),
+    ...createSuppliersHandlers({ latencyMs: 0 }),
+  )
+  return requests
+}
+
+function renderAt(url = '/suppliers') {
+  const store = makeStore()
+  store.dispatch(tokenReceived('t'))
+  store.dispatch(companySelected(1))
+  const router = createMemoryRouter([
+    { path: '/', element: <p>Inicio</p> },
+    { path: '/suppliers', element: <SuppliersListRoute /> },
+    { path: '/suppliers/new', element: <SuppliersRoute /> },
+    { path: '/suppliers/:supplierId', element: <SupplierComingSoonRoute /> },
+    { path: '/suppliers/:supplierId/edit', element: <SupplierComingSoonRoute edit /> },
+  ], { initialEntries: [url] })
+  render(<Provider store={store}><RouterProvider router={router} /></Provider>)
+  return router
+}
+
+const table = () => screen.findByRole('table')
+const search = () => screen.getByRole('searchbox', { name: 'Buscar registros' })
+const rowOf = async (name: string) => (await screen.findByRole('cell', { name })).closest('tr') as HTMLElement
+
+describe('SuppliersListPage', () => {
+  it('encabezado, columnas en el orden de la maqueta, saldo en RD$ y "—" para lo vacío', async () => {
+    useMock()
+    server.use(http.get(apiUrl('/companies/:id/suppliers'), () => ok({
+      items: [
+        { id: 'a', name: 'OfiCentro Dominicana', taxId: null, contactName: 'Laura Méndez', phone: '(809) 555-0118', category: null, paymentTerm: 'CASH', status: 'ACTIVE', outstandingBalance: '21450.00' },
+        { id: 'b', name: 'Sin datos', taxId: null, contactName: null, phone: '', category: null, paymentTerm: 'CASH', status: 'ACTIVE', outstandingBalance: null },
+      ],
+      page: 0, size: 20, totalElements: 2, totalPages: 1,
+    })))
+    renderAt()
+    await table()
+    expect(screen.getByRole('heading', { level: 1, name: 'Proveedores' })).toBeTruthy()
+    expect(screen.getByText('Consulta la información de proveedores.')).toBeTruthy()
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
+      .toEqual(['Proveedor', 'Contacto', 'Teléfono', 'Balance pendiente', 'Acciones'])
+    expect(within(await rowOf('OfiCentro Dominicana')).getAllByRole('cell').slice(0, 4).map((td) => td.textContent))
+      .toEqual(['OfiCentro Dominicana', 'Laura Méndez', '(809) 555-0118', 'RD$ 21,450.00'])
+    expect(within(await rowOf('Sin datos')).getAllByRole('cell').slice(1, 4).map((td) => td.textContent)).toEqual(['—', '—', '—'])
+    expect(screen.getByText('Mostrando 2 registros')).toBeTruthy()
+    expect(screen.queryByRole('navigation', { name: 'Paginación' })).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Filtrar registros' }).textContent).toBe('TodosActivoInactivo')
+  })
+
+  it('la búsqueda espera a que se deje de escribir: una sola petición con q', async () => {
+    const requests = useMock()
+    renderAt()
+    await table()
+    await userEvent.type(search(), 'oficentro')
+    expect(await rowOf('OfiCentro Dominicana')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('cell', { name: 'Comercial La Duarte' })).toBeNull())
+    const withQ = requests.filter((p) => p.has('q'))
+    expect(withQ).toHaveLength(1)
+    expect(Object.fromEntries(withQ[0])).toEqual({ q: 'oficentro', size: '20' })
+  })
+
+  it('el filtro de estado consulta al servidor y vuelve a la primera página', async () => {
+    const requests = useMock()
+    const router = renderAt('/suppliers?page=1')
+    await table()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar registros' }), 'INACTIVE')
+    await waitFor(() => expect(requests.at(-1)?.get('status')).toBe('INACTIVE'))
+    expect(requests.at(-1)?.has('page')).toBe(false)
+    expect(router.state.location.search).toBe('?status=INACTIVE')
+  })
+
+  it('pagina con Anterior/Siguiente solo si hay más de una página', async () => {
+    const requests = useMock()
+    renderAt()
+    expect(await screen.findByText('Mostrando 20 registros')).toBeTruthy()
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Paginación' })).getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() => expect(requests.at(-1)?.get('page')).toBe('1'))
+    expect(await screen.findByText('Mostrando 8 registros')).toBeTruthy()
+  })
+
+  it('vacío: "No hay proveedores para mostrar."', async () => {
+    useMock()
+    server.use(http.get(apiUrl('/companies/:id/suppliers'), () => ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })))
+    renderAt()
+    expect(await screen.findByText('No hay proveedores para mostrar.')).toBeTruthy()
+  })
+
+  it('con filtros y sin coincidencias: "No hay resultados."', async () => {
+    useMock()
+    renderAt('/suppliers?q=zzzz')
+    expect(await screen.findByText('No hay resultados.')).toBeTruthy()
+    expect((search() as HTMLInputElement).value).toBe('zzzz')
+  })
+
+  it('sin SUPPLIERS_CREATE no hay "+ Nuevo proveedor" ni "Editar"; "Ver ficha" sí', async () => {
+    useMock(['SUPPLIERS_READ'])
+    renderAt()
+    const row = await rowOf('Comercial La Duarte')
+    expect(within(row).getByRole('link', { name: 'Ver ficha' })).toBeTruthy()
+    expect(within(row).queryByRole('link', { name: 'Editar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '+ Nuevo proveedor' })).toBeNull()
+  })
+
+  it('con SUPPLIERS_CREATE: "+ Nuevo proveedor" y las acciones llevan a "Próximamente"', async () => {
+    useMock()
+    const router = renderAt()
+    expect((await screen.findByRole('link', { name: '+ Nuevo proveedor' })).getAttribute('href')).toBe('/suppliers/new')
+    const row = await rowOf('Comercial La Duarte')
+    const edit = within(row).getByRole('link', { name: 'Editar' })
+    expect(edit.getAttribute('href')).toMatch(/^\/suppliers\/[^/]+\/edit$/)
+    await userEvent.click(within(row).getByRole('link', { name: 'Ver ficha' }))
+    expect(await screen.findByRole('heading', { name: 'Próximamente' })).toBeTruthy()
+    expect(router.state.location.pathname).toMatch(/^\/suppliers\/[^/]+$/)
+    await userEvent.click(screen.getByRole('link', { name: 'Ver proveedores' }))
+    expect(await table()).toBeTruthy()
+  })
+
+  it('sin SUPPLIERS_READ: sin acceso, sin consultar el listado', async () => {
+    const requests = useMock(['SUPPLIERS_CREATE'])
+    renderAt()
+    expect(await screen.findByText(/No tienes acceso|Sin acceso/i)).toBeTruthy()
+    expect(requests).toHaveLength(0)
+  })
+
+  it('404: el listado aún no está disponible; Reintentar vuelve a consultar', async () => {
+    useMock()
+    let calls = 0
+    server.use(http.get(apiUrl('/companies/:id/suppliers'), () => { calls++; return fail(404, 'No encontrado') }))
+    renderAt()
+    expect((await screen.findByRole('alert')).textContent).toContain('El listado de proveedores aún no está disponible.')
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect(calls).toBe(2))
+  })
+})
+
+describe('flujo alta → listado', () => {
+  it('registrar, "Ver proveedores" y el nuevo proveedor aparece en el listado', async () => {
+    useMock()
+    const router = renderAt()
+    await userEvent.click(await screen.findByRole('link', { name: '+ Nuevo proveedor' }))
+    await userEvent.type(await screen.findByLabelText(/^Nombre comercial o razón social/), 'Zeta Proveedora')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar proveedor' }))
+    expect(await screen.findByText('Proveedor registrado correctamente')).toBeTruthy()
+    await userEvent.click(screen.getByRole('link', { name: 'Ver proveedores' }))
+    expect(router.state.location.pathname).toBe('/suppliers')
+    await table()
+    await userEvent.type(search(), 'zeta')
+    const row = await rowOf('Zeta Proveedora')
+    expect(within(row).getAllByRole('cell').slice(1, 4).map((td) => td.textContent)).toEqual(['—', '—', '—'])
+  })
+
+  it('"Cancelar" en el alta vuelve al listado con sus filtros', async () => {
+    useMock()
+    const router = renderAt('/suppliers?status=INACTIVE')
+    await userEvent.click(await screen.findByRole('link', { name: '+ Nuevo proveedor' }))
+    await screen.findByLabelText(/^Nombre comercial o razón social/)
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/suppliers'))
+    expect(router.state.location.search).toBe('?status=INACTIVE')
+  })
+})

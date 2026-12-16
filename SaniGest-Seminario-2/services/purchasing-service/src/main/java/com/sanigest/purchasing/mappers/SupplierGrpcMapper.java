@@ -2,13 +2,20 @@ package com.sanigest.purchasing.mappers;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
+import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
+import com.sanigest.contract.purchasing.v1.PageInfo;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
+import com.sanigest.contract.purchasing.v1.SupplierSummary;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.PageResult;
+import com.sanigest.purchasing.dtos.SupplierQuery;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.SupplierCategory;
 import com.sanigest.purchasing.enums.SupplierPaymentTerm;
+import com.sanigest.purchasing.enums.SupplierSort;
 import com.sanigest.purchasing.enums.SupplierStatus;
 import com.sanigest.purchasing.enums.SupplyType;
 import com.sanigest.purchasing.utils.EmailNormalizer;
@@ -62,6 +69,53 @@ public class SupplierGrpcMapper {
         return command;
     }
 
+    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public SupplierQuery toQuery(ListSuppliersRequest request) {
+        var errors = new ValidationErrors();
+        var query = new SupplierQuery(
+            request.getCompanyId(),
+            request.getPage(),
+            request.getSize() == 0 ? SupplierQuery.DEFAULT_SIZE : request.getSize(),
+            request.getQuery().strip(),
+            toDomain(SupplierStatus.class, request.getStatus(), "SUPPLIER_STATUS_", null, "status", errors),
+            toDomain(SupplierSort.class, request.getSort(), "SUPPLIER_SORT_", SupplierSort.NAME_ASC, "sort", errors));
+        errors.validate(validator, query);
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+        return query;
+    }
+
+    public SupplierSummary toSummary(Supplier supplier) {
+        return SupplierSummary.newBuilder()
+            .setId(supplier.getId().toString())
+            .setName(supplier.getName())
+            .setTaxId(orEmpty(supplier.getTaxId()))
+            .setContactName(orEmpty(supplier.getContactName()))
+            .setPhone(orEmpty(supplier.getPhone()))
+            .setCategory(category(supplier))
+            .setPaymentTerm(com.sanigest.contract.purchasing.v1.SupplierPaymentTerm.valueOf(
+                "SUPPLIER_PAYMENT_TERM_" + supplier.getPaymentTerm().name()))
+            .setStatus(com.sanigest.contract.purchasing.v1.SupplierStatus.valueOf(
+                "SUPPLIER_STATUS_" + supplier.getStatus().name()))
+            .build();
+    }
+
+    public ListSuppliersResponse toListResponse(PageResult<SupplierSummary> page) {
+        return ListSuppliersResponse.newBuilder()
+            .addAllSuppliers(page.items())
+            .setPage(PageInfo.newBuilder().setPage(page.page()).setSize(page.size())
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .build();
+    }
+
+    private static com.sanigest.contract.purchasing.v1.SupplierCategory category(Supplier supplier) {
+        return supplier.getCategory() == null
+            ? com.sanigest.contract.purchasing.v1.SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED
+            : com.sanigest.contract.purchasing.v1.SupplierCategory.valueOf(
+                "SUPPLIER_CATEGORY_" + supplier.getCategory().name());
+    }
+
     public SupplierResponse toResponse(Supplier supplier) {
         var builder = SupplierResponse.newBuilder()
             .setId(supplier.getId().toString())
@@ -74,10 +128,7 @@ public class SupplierGrpcMapper {
             .setAddress(orEmpty(supplier.getAddress()))
             .setSupplyType(com.sanigest.contract.purchasing.v1.SupplyType.valueOf(
                 "SUPPLY_TYPE_" + supplier.getSupplyType().name()))
-            .setCategory(supplier.getCategory() == null
-                ? com.sanigest.contract.purchasing.v1.SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED
-                : com.sanigest.contract.purchasing.v1.SupplierCategory.valueOf(
-                    "SUPPLIER_CATEGORY_" + supplier.getCategory().name()))
+            .setCategory(category(supplier))
             .setPaymentTerm(com.sanigest.contract.purchasing.v1.SupplierPaymentTerm.valueOf(
                 "SUPPLIER_PAYMENT_TERM_" + supplier.getPaymentTerm().name()))
             .setCreditTermDays(supplier.getCreditTermDays() == null ? 0 : supplier.getCreditTermDays())

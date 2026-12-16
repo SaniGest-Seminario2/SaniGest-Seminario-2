@@ -1,7 +1,7 @@
-# Proveedores: contrato (alta)
+# Proveedores: contrato (alta y listado)
 
 > **Estado: implementado** en purchasing-service y el gateway (ver `docs/supplier-api.md` del backend). La pantalla
-> `/suppliers/new` está encendida por defecto (`VITE_FEATURE_SUPPLIERS`) y consume la API real. `src/mocks/suppliers.ts`
+> `/suppliers` (listado) y `/suppliers/new` están encendidas por defecto (`VITE_FEATURE_SUPPLIERS`) y consume la API real. `src/mocks/suppliers.ts`
 > simula este contrato solo en los tests.
 > Si el backend cambia algo, actualizar este documento y `src/features/suppliers/model/types.ts` en el mismo PR.
 
@@ -83,8 +83,45 @@ El frontend asigna cada campo del 400 al campo del formulario (`applyServerError
 un aviso general. El 409 se muestra en el campo del documento: "Ya existe un proveedor con este documento en la
 empresa.".
 
+## Listado: `GET /companies/{companyId}/suppliers`
+
+Exige `SUPPLIERS_READ` (OWNER, ADMIN, PURCHASING_MANAGER, ACCOUNTANT, VIEWER). `200`, mensaje "Proveedores obtenidos".
+
+| Parámetro | Valores | Por defecto |
+|---|---|---|
+| `page` | 0–10000 (base 0) | 0 |
+| `size` | 1–100 | 20 |
+| `q` | ≤ 100 caracteres. Nombre, contacto y teléfono (sin distinguir mayúsculas); documento si son solo dígitos (se ignoran guiones y espacios); etiqueta de la categoría (sin acentos). | — |
+| `status` | `ACTIVE`, `INACTIVE` | todos |
+| `sort` | `name,asc` \| `createdAt,desc` | `name,asc` |
+
+`data` es `Page<SupplierListItem>` (`items`, `page`, `size`, `totalElements`, `totalPages`):
+
+```ts
+type SupplierListItem = {
+  id: string
+  name: string
+  taxId: string | null
+  contactName: string | null
+  phone: string | null
+  category: SupplierCategory | null
+  paymentTerm: SupplierPaymentTerm
+  status: SupplierStatus
+  outstandingBalance: string | null // "21450.00"
+}
+```
+
+`outstandingBalance` lo calculará Cuentas por pagar (finance-service, planificado), no purchasing: **hoy siempre es
+`null`** y la pantalla muestra "—". Errores: `400` con `campo: mensaje; ...`, `401`, `403`, `404` (la pantalla muestra
+"El listado de proveedores aún no está disponible."), `503`/`504` (lectura: se puede reintentar).
+
 ## Mock (MSW)
 
 `src/mocks/suppliers.ts` (MSW en Node, solo para los tests) implementa este contrato en memoria, por `companyId`, con 400 ms de latencia: valida con el
 mismo esquema que el formulario más las reglas propias del contrato, responde 409 si el `taxId` ya existe en la
 empresa y 401 sin header `Authorization`.
+
+El `GET` usa la misma memoria que el `POST` (un alta aparece en el listado) con la misma búsqueda, filtro, orden y
+paginación que el servidor. Cada empresa arranca con datos deterministas: las 3 filas de la maqueta (OfiCentro
+Dominicana, Servicios Técnicos del Este, Comercial La Duarte) y 25 más, con inactivos, contactos y teléfonos vacíos y
+saldos nulos. Esos saldos existen solo en el mock, para probar la columna.

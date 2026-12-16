@@ -53,6 +53,37 @@ jobs:
         with:
           cache-scope: reactor-test
 
+      # Docker Hub rechaza a menudo las descargas anónimas de los runners compartidos (401 "incorrect username or
+      # password" y 429 en auth.docker.io), y Testcontainers no reintenta: falla todo el reactor. Se descargan antes
+      # desde mirror.gcr.io (espejo público de Docker Hub, sin límite ni credenciales) y se etiquetan con el nombre
+      # original: con la imagen ya en el runner, Testcontainers no la descarga. Docker Hub queda como respaldo.
+      # Mantener la lista igual a las versiones fijadas en los tests.
+      - name: Descargar las imágenes de Testcontainers
+        run: |
+          pull() {
+            local image="$1" ref="$1"
+            [[ "$image" == */* ]] || ref="library/$image"
+            for attempt in 1 2 3; do
+              if docker pull -q "mirror.gcr.io/$ref"; then
+                docker tag "mirror.gcr.io/$ref" "$image"
+                return 0
+              fi
+              docker pull -q "$image" && return 0
+              sleep $((attempt * 15))
+            done
+            echo "::error::No se pudo descargar $image"
+            return 1
+          }
+          for image in \
+            testcontainers/ryuk:0.14.0 \
+            postgres:17 \
+            postgres:17-alpine \
+            apache/kafka:4.1.1 \
+            redis:8-alpine \
+            axllent/mailpit:v1.35.1; do
+            pull "$image"
+          done
+
       # Incluye las pruebas con Testcontainers: el runner de GitHub ya trae Docker.
       - name: Ejecutar las pruebas
         run: mvn -B -ntp -U --fail-at-end verify

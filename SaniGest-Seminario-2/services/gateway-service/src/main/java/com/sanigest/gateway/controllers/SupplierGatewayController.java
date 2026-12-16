@@ -3,8 +3,10 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.SupplierCategory;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentTerm;
+import com.sanigest.contract.purchasing.v1.SupplierSort;
 import com.sanigest.contract.purchasing.v1.SupplierStatus;
 import com.sanigest.contract.purchasing.v1.SupplyType;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
@@ -20,11 +22,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 
@@ -44,6 +48,8 @@ import reactor.core.publisher.Mono;
 public class SupplierGatewayController {
 
     static final String CREATED_MESSAGE = "Proveedor registrado correctamente";
+    static final String LISTED_MESSAGE = "Proveedores obtenidos";
+    static final int MAX_QUERY_LENGTH = 100;
     static final Set<String> CREATE_PROPERTIES = Set.of("name", "taxId", "contactName", "phone", "email", "address",
         "supplyType", "category", "paymentTerm", "creditTermDays", "status", "notes");
 
@@ -51,6 +57,44 @@ public class SupplierGatewayController {
 
     public SupplierGatewayController(SupplierServiceClient client) {
         this.client = client;
+    }
+
+    /**
+     * Listado paginado; exige {@code SUPPLIERS_READ} (lo verifica Purchasing Service). {@code q} busca en nombre,
+     * contacto, teléfono, documento (sin guiones) y categoría; {@code status} filtra por estado; {@code sort} admite
+     * {@code name,asc} (por defecto) o {@code createdAt,desc}. Lectura sin efectos: segura de reintentar.
+     */
+    @GetMapping
+    public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "page", required = false) String page,
+            @RequestParam(value = "size", required = false) String size,
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "sort", required = false) String sort) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        String text = q == null ? "" : q.strip();
+        if (text.length() > MAX_QUERY_LENGTH) {
+            shape.add("q: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+        }
+        var request = ListSuppliersRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
+            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setQuery(text)
+            .setStatus(shape.enumParam("status", status, SupplierRestMapper::parseStatus,
+                SupplierStatus.SUPPLIER_STATUS_UNSPECIFIED, SupplierRestMapper.STATUSES))
+            .setSort(shape.enumParam("sort", sort, SupplierRestMapper::parseSort,
+                SupplierSort.SUPPLIER_SORT_UNSPECIFIED, SupplierRestMapper.SORTS))
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListSuppliers", observer -> client.listSuppliers(request, authorization, observer),
+            HttpStatus.OK, LISTED_MESSAGE, SupplierRestMapper::suppliers);
     }
 
     /**

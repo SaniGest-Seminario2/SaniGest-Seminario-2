@@ -72,6 +72,24 @@ Mensajes del plazo: `creditTermDays: Es obligatorio cuando la condición de pago
 `creditTermDays: No aplica cuando la condición de pago es de contado`, `creditTermDays: Debe ser 15, 30, 60 o 90 días`
 y, en el gateway, `creditTermDays: Debe ser un número entero`.
 
+## `GET /companies/{companyId}/suppliers`
+
+Listado paginado. Exige `SUPPLIERS_READ` (OWNER, ADMIN, PURCHASING_MANAGER, ACCOUNTANT, VIEWER). Respuesta `200`, mensaje "Proveedores obtenidos".
+
+| Parámetro | Valores | Por defecto |
+|---|---|---|
+| `page` | 0–10000 (base 0) | 0 |
+| `size` | 1–100 | 20 |
+| `q` | ≤ 100 caracteres. Busca (sin distinguir mayúsculas) en nombre, contacto y teléfono; en el documento si son solo dígitos (se ignoran guiones y espacios); y en la etiqueta en español de la categoría (sin acentos). `%` y `_` son literales. | — |
+| `status` | `ACTIVE`, `INACTIVE` | todos |
+| `sort` | `name,asc`, `createdAt,desc` | `name,asc` |
+
+`data` = `{items, page, size, totalElements, totalPages}`. Cada item: `id`, `name`, `taxId`, `contactName`, `phone`, `category`, `paymentTerm`, `status`, `outstandingBalance`. Los opcionales vacíos son `null`.
+
+`outstandingBalance` (cadena con 2 decimales) corresponde a Cuentas por pagar (finance-service, planificado), no a Purchasing; hoy es siempre `null`.
+
+Errores: `400` parámetros inválidos, `401`, `403` sin permiso (mensaje único), `503`/`504`. Es una lectura: se puede reintentar.
+
 ## Datos y seguridad
 
 - Tabla `suppliers`; restricciones en `db/suppliers.sql`: índice único parcial `(company_id, tax_id)` cuando hay

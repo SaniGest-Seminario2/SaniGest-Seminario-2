@@ -1,6 +1,8 @@
 package com.sanigest.purchasing.grpc;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
+import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
 import com.sanigest.contract.purchasing.v1.SupplierServiceGrpc;
 import com.sanigest.errors.ErrorCode;
@@ -29,6 +31,7 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
 
     private static final Logger log = LoggerFactory.getLogger(SupplierGrpcService.class);
     private static final String CREATE = "CreateSupplier";
+    private static final String LIST = "ListSuppliers";
 
     private final SupplierGrpcMapper mapper;
     private final SupplierFacade suppliers;
@@ -57,6 +60,27 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
             @Override
             public void failed(ErrorCode code, Duration elapsed) {
                 metrics.failed(CREATE, code, elapsed);
+            }
+        });
+    }
+
+    /** El texto de búsqueda puede ser un teléfono o un documento: no se registra. */
+    @Override
+    public void listSuppliers(ListSuppliersRequest request, StreamObserver<ListSuppliersResponse> observer) {
+        GrpcUnaryHandler.unary(log, LIST, observer, () -> {
+            var query = mapper.toQuery(request);
+            var page = suppliers.list(query, "Bearer " + GrpcSecurityContext.getJwt().getTokenValue(),
+                mapper::toSummary);
+            return mapper.toListResponse(page);
+        }, new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(ListSuppliersResponse response, Duration elapsed) {
+                metrics.succeeded(LIST, elapsed);
+            }
+
+            @Override
+            public void failed(ErrorCode code, Duration elapsed) {
+                metrics.failed(LIST, code, elapsed);
             }
         });
     }
