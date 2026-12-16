@@ -18,6 +18,8 @@
         <!-- Micrometer (MeterRegistry) para las métricas del Outbox Publisher. Exposición web por defecto: solo health. -->
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
         <dependency><groupId>com.sanigest</groupId><artifactId>security</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
+        <!-- Caché Redis (fail-open); NoOp si sanigest.cache.enabled=false. -->
+        <dependency><groupId>com.sanigest</groupId><artifactId>cache</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-config</artifactId></dependency>
         <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-netflix-eureka-client</artifactId></dependency>
         <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>

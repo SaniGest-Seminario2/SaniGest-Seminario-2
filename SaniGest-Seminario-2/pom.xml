@@ -13,6 +13,7 @@
         <module>libraries/customer-contract</module>
         <module>libraries/kafka-messaging</module>
         <module>libraries/company-event-contract</module>
+        <module>libraries/cache</module>
         <module>services/config-service</module>
         <module>services/eureka-service</module>
         <module>services/gateway-service</module>

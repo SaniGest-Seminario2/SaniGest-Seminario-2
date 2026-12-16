@@ -26,6 +26,9 @@ RUN mvn -B -ntp -f libraries/customer-contract/pom.xml install -DskipTests
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
 
+COPY libraries/cache ./libraries/cache
+RUN mvn -B -ntp -f libraries/cache/pom.xml install -DskipTests
+
 WORKDIR /workspace/services/customer-service
 
 COPY services/customer-service/pom.xml ./

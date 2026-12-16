@@ -39,7 +39,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     "management.endpoint.health.probes.enabled=true",
     "management.endpoint.health.group.readiness.include=readinessState,db",
     "management.endpoint.health.show-details=never",
-    "management.endpoint.health.show-components=never"
+    "management.endpoint.health.show-components=never",
+    // Redis es solo caché (fail-open): no participa en el health.
+    "management.health.redis.enabled=false"
 })
 // El contenedor es de clase (@Container estático): Testcontainers lo detiene al terminar la clase. Sin @DirtiesContext
 // el contexto quedaba en la caché y se cerraba en el hook de salida de la JVM; con create-drop, Hibernate intentaba
