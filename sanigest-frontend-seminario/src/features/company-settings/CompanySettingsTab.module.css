@@ -1,0 +1,91 @@
+/*
+ * Pestaña Configuración, calcada de la maqueta (pages/empresas.html, data-panel="configuracion"; styles/auth.css y
+ * styles/main.css). Las subpestañas usan el componente `Tabs` de las pestañas principales (`.sg-equipo .sg-tabs`).
+ */
+
+/* `.sg-equipo > .sg-panel` */
+.panel {
+  margin: 16px 0;
+  padding: 26px;
+}
+/* `.sg-muted`: el `nav` va pegado al subtítulo. */
+.panel > p.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  margin: 0 0 4px;
+}
+
+/* `.sg-form`: sin margen arriba para dejar 24px (los del `h3`) entre el `nav` y el título de la sección. */
+.form {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 18px;
+}
+.fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+/* `.sg-section-title` */
+.sectionTitle {
+  font-size: 17px;
+  margin: 24px 0 16px;
+}
+/* `.form-grid`: una sola columna, etiqueta arriba y control abajo a todo el ancho. */
+.grid {
+  display: grid;
+  gap: 16px;
+}
+.grid input,
+.grid select {
+  font: inherit;
+}
+.grid input:focus,
+.grid select:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* `.sg-form label` con una casilla: el texto arriba y la casilla debajo, centrada (como en la maqueta). */
+.checkLabel {
+  display: grid;
+  gap: 7px;
+  font-weight: 500;
+}
+/* `.sg-muted` bajo Finanzas. */
+.note {
+  color: var(--color-text-muted);
+  margin: 16px 0 24px;
+}
+
+/* Indicador discreto en la píldora: rojo = errores, azul = cambios sin guardar. */
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.dotError {
+  background: var(--color-error);
+}
+.dotDirty {
+  background: var(--color-focus);
+}
+/* Sobre la píldora activa (fondo azul oscuro) el punto azul no se vería. */
+[aria-selected='true'] > .dotDirty {
+  background: var(--color-white);
+}
+
+.alertActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+@media (max-width: 700px) {
+  .panel {
+    padding: 16px;
+  }
+}

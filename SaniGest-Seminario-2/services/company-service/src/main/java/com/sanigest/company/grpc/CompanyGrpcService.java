@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
+import com.sanigest.company.mappers.CompanySettingsGrpcMapper;
 import com.sanigest.company.service.CompanyManagementFacade;
 
 @Component
@@ -263,6 +264,31 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
         unary("TransferOwnership", observer, () -> {
             var target = managementMapper.transfer(request);
             return managementMapper.toResponse(management.transferOwnership(target.companyId(), target.id()));
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Configuración de la empresa
+    // ------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void getCompanySettings(GetCompanySettingsRequest request, StreamObserver<CompanySettingsResponse> observer) {
+        unary("GetCompanySettings", observer, () -> CompanySettingsGrpcMapper.toResponse(
+            management.getSettings(managementMapper.companyId(request.getCompanyId()))));
+    }
+
+    /** No registra el mensaje: trae saldos de apertura y datos de la empresa. Solo la versión resultante. */
+    @Override
+    public void updateCompanySettings(UpdateCompanySettingsRequest request,
+            StreamObserver<CompanySettingsResponse> observer) {
+        unary("UpdateCompanySettings", observer, () -> {
+            var update = CompanySettingsGrpcMapper.toUpdate(request);
+            return CompanySettingsGrpcMapper.toResponse(management.updateSettings(update.companyId(), update.command()));
+        }, new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(CompanySettingsResponse response, Duration elapsed) {
+                log.info("UpdateCompanySettings: companyId={}, version={}", response.getCompanyId(), response.getVersion());
+            }
         });
     }
 

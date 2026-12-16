@@ -114,6 +114,11 @@ public class CompanyServiceClient {
         authenticatedStub(authorization).getMember(request, observer);
     }
 
+    public void getCompanySettings(GetCompanySettingsRequest request, String authorization,
+            StreamObserver<CompanySettingsResponse> observer) {
+        authenticatedStub(authorization).getCompanySettings(request, observer);
+    }
+
     // ---- Escrituras: nunca se reintentan automáticamente (un deadline no garantiza que no se confirmaran). ----
 
     public void revokeInvitation(RevokeInvitationRequest request, String authorization,
@@ -154,6 +159,12 @@ public class CompanyServiceClient {
     public void transferOwnership(TransferOwnershipRequest request, String authorization,
             StreamObserver<TransferOwnershipResponse> observer) {
         authenticatedStub(authorization).transferOwnership(request, observer);
+    }
+
+    /** Concurrencia optimista: tras un deadline, repetirla con la misma versión puede recibir 409. */
+    public void updateCompanySettings(UpdateCompanySettingsRequest request, String authorization,
+            StreamObserver<CompanySettingsResponse> observer) {
+        authenticatedStub(authorization).updateCompanySettings(request, observer);
     }
 
     /** Cada llamada lleva el deadline, el {@code authorization} del usuario y la correlación del {@code Context}. */

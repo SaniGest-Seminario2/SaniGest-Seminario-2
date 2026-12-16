@@ -16,6 +16,10 @@ public enum CompanyPermission {
     COMPANY_DELETE,
     /** Transferir la propiedad. Exclusivo del OWNER (no delegable). */
     COMPANY_OWNERSHIP_TRANSFER,
+    /** Ver la configuración (preferencias, datos fiscales y saldos de apertura). */
+    COMPANY_SETTINGS_READ,
+    /** Cambiar la configuración. */
+    COMPANY_SETTINGS_UPDATE,
 
     // Miembros
     MEMBERS_READ,

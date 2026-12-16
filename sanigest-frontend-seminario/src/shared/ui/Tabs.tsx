@@ -2,7 +2,19 @@ import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import styles from './Tabs.module.css'
 
-export type TabItem = { to: string; label: string }
+export type TabItem = {
+  /** Ruta (`/team/company`) o solo query (`?section=fiscal`, relativa a la ruta actual). */
+  to: string
+  label: string
+  /** Fuerza el estado activo; por defecto se deduce de la ruta. Necesario cuando la pestaña es un query param. */
+  active?: boolean
+  /** Nombre accesible cuando el marcador agrega información (p. ej. "Fiscal (con errores)"). */
+  ariaLabel?: string
+  /** Indicador visual a la derecha del texto (decorativo: describirlo en `ariaLabel`). */
+  marker?: ReactNode
+  /** Reemplaza la entrada del historial en vez de agregar una. */
+  replace?: boolean
+}
 
 type TabsProps = { label: string; items: readonly TabItem[]; children: ReactNode }
 
@@ -14,7 +26,9 @@ export function Tabs({ label, items, children }: TabsProps) {
   const { pathname } = useLocation()
   const baseId = useId()
   const listRef = useRef<HTMLDivElement>(null)
-  const activeIndex = items.findIndex((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+  const explicit = items.findIndex((item) => item.active === true)
+  const activeIndex = explicit !== -1 ? explicit
+    : items.findIndex((item) => item.active === undefined && (pathname === item.to || pathname.startsWith(`${item.to}/`)))
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const keys: Record<string, (i: number) => number> = {
@@ -37,10 +51,11 @@ export function Tabs({ label, items, children }: TabsProps) {
         {items.map((item, index) => {
           const selected = index === activeIndex
           return (
-            <NavLink key={item.to} to={item.to} id={`${baseId}-tab-${index}`} role="tab" aria-selected={selected}
+            <NavLink key={item.to} to={item.to} replace={item.replace} aria-label={item.ariaLabel} id={`${baseId}-tab-${index}`} role="tab" aria-selected={selected}
               aria-controls={`${baseId}-panel`} tabIndex={selected || (activeIndex === -1 && index === 0) ? 0 : -1}
               className={selected ? `${styles.tab} ${styles.active}` : styles.tab}>
               {item.label}
+              {item.marker}
             </NavLink>
           )
         })}

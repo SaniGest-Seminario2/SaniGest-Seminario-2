@@ -147,4 +147,14 @@ class CompanyRolePermissionsTest {
         assertThrows(UnsupportedOperationException.class, () -> permissions.remove(COMPANY_READ));
         assertThrows(UnsupportedOperationException.class, permissions::clear);
     }
+
+    @Test
+    void settingsAreManagedByOwnerAndAdminAndReadableByTheAccountant() {
+        for (var role : CompanyRole.values()) {
+            boolean manager = role == CompanyRole.OWNER || role == CompanyRole.ADMIN;
+            assertEquals(manager, CompanyRolePermissions.hasPermission(role, COMPANY_SETTINGS_UPDATE), role.name());
+            assertEquals(manager || role == CompanyRole.ACCOUNTANT,
+                CompanyRolePermissions.hasPermission(role, COMPANY_SETTINGS_READ), role.name());
+        }
+    }
 }

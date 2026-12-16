@@ -53,6 +53,8 @@ Generada a partir de `CompanyRolePermissions`.
 | `COMPANY_UPDATE` | ✔ | ✔ |  |  |  |  |  |
 | `COMPANY_DELETE` | ✔ |  |  |  |  |  |  |
 | `COMPANY_OWNERSHIP_TRANSFER` | ✔ |  |  |  |  |  |  |
+| `COMPANY_SETTINGS_READ` | ✔ | ✔ |  |  |  | ✔ |  |
+| `COMPANY_SETTINGS_UPDATE` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_READ` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_INVITE` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_UPDATE_ROLE` | ✔ | ✔ |  |  |  |  |  |

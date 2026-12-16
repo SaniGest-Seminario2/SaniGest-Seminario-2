@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_KEYCLOAK_URL?: string
   readonly VITE_KEYCLOAK_REALM?: string
   readonly VITE_KEYCLOAK_CLIENT_ID?: string
+  /** `"true"` muestra la pestaña Configuración de Empresa y equipo. */
+  readonly VITE_FEATURE_COMPANY_SETTINGS?: string
 }
 
 interface ImportMeta {

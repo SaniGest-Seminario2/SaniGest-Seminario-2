@@ -8,7 +8,7 @@ export type MembershipBody = {
   status: MembershipStatus
   joinedAt: string | null
   updatedAt: string | null
-  // Aún no los envía el backend (hay un ticket pendiente). Opcionales a propósito: ver memberDisplayName.
+  // Solo en el listado de miembros; nulos si el servicio de usuarios no respondió. Ver memberDisplayName.
   firstName?: string | null
   lastName?: string | null
   email?: string | null
@@ -26,6 +26,8 @@ export type MembersQuery = {
   size: number
   status?: MembershipStatus
   role?: Role
+  /** Nombre, apellido o correo (máx. 100). */
+  q?: string
 }
 
 export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED' | 'DECLINED'

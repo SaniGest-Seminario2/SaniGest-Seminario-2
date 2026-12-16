@@ -60,6 +60,15 @@ service CompanyService {
   rpc RemoveMember(MemberActionRequest) returns (MembershipResponse);
   // Solo el OWNER. Atómica: el OWNER actual pasa a ADMIN y el destino (miembro ACTIVE) pasa a OWNER.
   rpc TransferOwnership(TransferOwnershipRequest) returns (TransferOwnershipResponse);
+
+  // ---- Configuración de la empresa (docs/company-settings.md). ----
+
+  // Exige COMPANY_SETTINGS_READ. Si la empresa nunca guardó su configuración devuelve los valores por defecto con
+  // version = 0 (no NOT_FOUND).
+  rpc GetCompanySettings(GetCompanySettingsRequest) returns (CompanySettingsResponse);
+  // Exige COMPANY_SETTINGS_UPDATE. Reemplaza las 5 secciones. Concurrencia optimista: si `version` no es la vigente
+  // responde ALREADY_EXISTS (409) sin aplicar nada. Operación de escritura: no se reintenta automáticamente.
+  rpc UpdateCompanySettings(UpdateCompanySettingsRequest) returns (CompanySettingsResponse);
 }
 message CreateCompanyRequest {
   string name = 1; string legal_name = 2; string tax_id = 3; string company_type = 4;
@@ -311,4 +320,74 @@ message TransferOwnershipResponse {
   int64 company_id = 1;
   MembershipResponse previous_owner = 2;      // ahora ADMIN
   MembershipResponse new_owner = 3;           // ahora OWNER
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Configuración de la empresa
+// ---------------------------------------------------------------------------------------------------------------
+// Los valores de catálogo viajan como texto (como company_type en CreateCompanyRequest) y los valida el servicio.
+// El dinero y los porcentajes viajan como string decimal ("1234.50"): nunca como double.
+
+message GeneralSettings {
+  string language = 1;                        // "es-DO" (por ahora el único idioma)
+  string timezone = 2;                        // "America/Santo_Domingo"
+  int32 fiscal_year_start_month = 3;          // 1, 4, 7 o 10
+  string date_format = 4;                     // "DD/MM/YYYY" o "YYYY-MM-DD"
+  int32 quantity_decimals = 5;                // 0..4 (el dinero siempre usa 2)
+}
+
+message FiscalSettings {
+  string itbis_rate = 1;                      // % decimal 0..100, hasta 2 decimales
+  string invoicing_mode = 2;                  // UNSET, ELECTRONIC, TRADITIONAL
+  repeated string enabled_receipt_types = 3;  // B01, B02, B04, B14, B15; puede estar vacía
+}
+
+message FinanceSettings {
+  string opening_date = 1;                    // fecha de negocio "YYYY-MM-DD"; vacío = sin fecha
+  string opening_cash = 2;                    // dinero, escala 2, >= 0
+  string opening_petty_cash = 3;
+  string opening_bank = 4;
+  string opening_cards_receivable = 5;
+  int32 default_credit_term_days = 6;         // 1..365
+}
+
+message InventorySettings {
+  string main_warehouse_name = 1;             // 1..100
+  string valuation_method = 2;                // UNSET, WEIGHTED_AVERAGE, FIFO
+  bool low_stock_alert = 3;
+  bool block_sales_without_stock = 4;
+}
+
+message DocumentSettings {
+  string invoice_display_name = 1;            // 0..150; vacío = nombre comercial
+  string invoice_footer = 2;                  // 0..300
+  string quote_prefix = 3;                    // 1..10, [A-Z0-9-]
+  string receipt_prefix = 4;                  // 1..10, [A-Z0-9-]
+  bool show_logo = 5;
+  bool show_contact = 6;
+}
+
+message GetCompanySettingsRequest { int64 company_id = 1; }
+
+// El actor se obtiene del JWT validado; nunca del mensaje.
+message UpdateCompanySettingsRequest {
+  int64 company_id = 1;
+  int64 version = 2;                          // versión leída; 0 si nunca se guardó
+  GeneralSettings general = 3;
+  FiscalSettings fiscal = 4;
+  FinanceSettings finance = 5;
+  InventorySettings inventory = 6;
+  DocumentSettings documents = 7;
+}
+
+message CompanySettingsResponse {
+  int64 company_id = 1;
+  int64 version = 2;                          // 0 = valores por defecto, aún no guardados
+  GeneralSettings general = 3;
+  FiscalSettings fiscal = 4;
+  FinanceSettings finance = 5;
+  InventorySettings inventory = 6;
+  DocumentSettings documents = 7;
+  google.protobuf.Timestamp updated_at = 8;   // ausente si nunca se guardó
+  string updated_by = 9;                      // UUID interno; vacío si nunca se guardó
 }

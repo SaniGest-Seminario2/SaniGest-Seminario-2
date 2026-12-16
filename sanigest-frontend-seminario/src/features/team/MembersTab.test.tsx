@@ -64,6 +64,46 @@ describe('MembersTab', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?status=SUSPENDED&role=CASHIER'))
   })
 
+  it('muestra nombre, correo, rol, estado e ingreso que envía el backend', async () => {
+    mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
+    const state = useMembers()
+    state.list[1] = { ...member(ANA, 'BILLER'), firstName: 'Ana', lastName: 'Martínez', email: 'ana@pyme.do' }
+    renderMembers()
+    const row = await rowOf(/^Ana Martínez$/)
+    expect(within(row).getByText('ana@pyme.do')).toBeTruthy()
+    // Sin perfil (servicio de usuarios caído) la fila se muestra igual, con "—" en el correo.
+    expect(within(await rowOf(/Miembro · /)).getByText('—')).toBeTruthy()
+  })
+
+  it('busca usuarios con debounce, guarda `q` en la URL y vuelve a la primera página', async () => {
+    mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
+    const urls: URL[] = []
+    useMembers((url) => urls.push(url))
+    const { router } = renderMembers('/team/members?page=3')
+    await screen.findByText('Tú')
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar usuario' }), '  ana ')
+    await waitFor(() => expect(router.state.location.search).toBe('?q=ana'))
+    await waitFor(() => expect(urls.at(-1)?.searchParams.get('q')).toBe('ana'))
+    expect(urls.at(-1)?.searchParams.get('page')).toBe('0')
+    // Una sola consulta con el texto final, no una por tecla.
+    expect(urls.filter((u) => u.searchParams.has('q'))).toHaveLength(1)
+
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Buscar usuario' }))
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+    await waitFor(() => expect(urls.at(-1)?.searchParams.has('q')).toBe(false))
+  })
+
+  it('lee `q` de la URL al cargar', async () => {
+    mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
+    const urls: URL[] = []
+    useMembers((url) => urls.push(url))
+    renderMembers('/team/members?q=luis')
+    await screen.findByText('Tú')
+    expect(urls[0].searchParams.get('q')).toBe('luis')
+    expect((screen.getByRole('searchbox', { name: 'Buscar usuario' }) as HTMLInputElement).value).toBe('luis')
+  })
+
   it('ignora filtros inválidos de la URL', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const urls: URL[] = []

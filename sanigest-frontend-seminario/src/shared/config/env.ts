@@ -14,3 +14,21 @@ export const keycloakConfig = {
   realm: read(env.VITE_KEYCLOAK_REALM, 'sanigest'),
   clientId: read(env.VITE_KEYCLOAK_CLIENT_ID, 'sanigest-local'),
 } as const
+
+/** `"true"` activa un flag y `"false"` lo apaga; ausente (o vacío) vale `fallback`. */
+function flag(value: string | undefined, fallback = false): boolean {
+  const normalized = value?.trim().toLowerCase()
+  if (!normalized) return fallback
+  return normalized === 'true'
+}
+
+/**
+ * Flags de funcionalidades aún sin backend. Se leen al consultarlos (getters), no al cargar el módulo, para que los
+ * tests puedan cambiarlos con `vi.stubEnv`; en el build Vite sustituye cada variable por su valor literal.
+ */
+export const featureFlags = {
+  /** Pestaña "Configuración" en Empresa y equipo. Encendida por defecto: el backend ya la implementa. */
+  get companySettings(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_COMPANY_SETTINGS, true)
+  },
+}

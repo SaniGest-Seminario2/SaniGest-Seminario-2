@@ -266,7 +266,8 @@ class CompanyInvitationServiceIntegrationTest {
         assertEquals(membershipsBefore, jdbc.queryForObject("SELECT count(*) FROM company_memberships", Integer.class));
         // Company DB no tiene tablas de usuarios: los perfiles viven en User Service y las identidades en Keycloak.
         // audit_events solo guarda IDs internos y códigos (ver AuditTrail), nunca el correo del invitado.
-        assertEquals(List.of("audit_events", "companies", "company_invitations", "company_memberships", "outbox_events"),
+        assertEquals(List.of("audit_events", "companies", "company_invitations", "company_memberships", "company_settings",
+            "outbox_events"),
             jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1", String.class));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM audit_events a WHERE a::text LIKE ?", Integer.class,
