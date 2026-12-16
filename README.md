@@ -75,7 +75,6 @@ Antes del primer `docker compose up` hay que rellenar los secretos obligatorios 
 
 - [Índice de documentación del backend](SaniGest-Seminario-2/docs/README.md): autenticación, RBAC, invitaciones, outbox/inbox, notificaciones, API de clientes y ADR.
 - Colección Postman: [docs/SaniGest.postman_collection.json](SaniGest-Seminario-2/docs/SaniGest.postman_collection.json) ([guía](SaniGest-Seminario-2/docs/postman.md)).
-- Convenciones de código y del proyecto: `CLAUDE.md`.
 
 ## Equipo de desarrollo
 
