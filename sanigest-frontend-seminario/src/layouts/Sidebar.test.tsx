@@ -30,8 +30,8 @@ describe('Sidebar', () => {
   it('oculta los módulos sin permiso', async () => {
     renderSidebar(['MEMBERS_READ'])
     expect(await screen.findByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Mis invitaciones' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Nuevo cliente' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Mis invitaciones' })).toBeNull()
   })
 
   it('muestra Empresa y equipo con cualquiera de sus permisos y Nuevo cliente con el suyo', async () => {
@@ -40,9 +40,10 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
   })
 
-  it('sin permisos solo queda Mis invitaciones', async () => {
+  it('sin permisos no muestra módulos', async () => {
     renderSidebar([])
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Mis invitaciones' })).toBeTruthy())
-    expect(screen.queryByRole('link', { name: 'Empresa y equipo' })).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Empresa y equipo' })).toBeNull())
+    expect(screen.queryByRole('link', { name: 'Nuevo cliente' })).toBeNull()
   })
 })

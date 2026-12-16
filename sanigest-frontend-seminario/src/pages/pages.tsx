@@ -5,15 +5,6 @@ import { MessageScreen } from '@/shared/ui/screens'
 
 /** Páginas mínimas dentro del AppLayout; se reemplazan al migrar cada módulo. */
 
-export function NewCustomerPage() {
-  return (
-    <>
-      <PageHeader title="Nuevo cliente" description="Registra un cliente de tu empresa." />
-      <Panel><EmptyState title="Próximamente" /></Panel>
-    </>
-  )
-}
-
 export function ProfilePage() {
   const { data, error, isLoading } = useGetMeQuery()
   return (

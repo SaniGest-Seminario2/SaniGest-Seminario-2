@@ -33,7 +33,7 @@ describe('Pagination', () => {
 
   it('deshabilita Anterior en la primera página', () => {
     render(<Pagination page={page(0)} onPageChange={() => {}} />)
-    expect(screen.getByText('Mostrando 1–20 de 45')).toBeTruthy()
+    expect(screen.getByText('Mostrando 1–20 de 45 registros')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Anterior' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Siguiente' }) as HTMLButtonElement).disabled).toBe(false)
   })
@@ -41,7 +41,7 @@ describe('Pagination', () => {
   it('deshabilita Siguiente en la última página', async () => {
     const onPageChange = vi.fn()
     render(<Pagination page={page(2)} onPageChange={onPageChange} />)
-    expect(screen.getByText('Mostrando 41–45 de 45')).toBeTruthy()
+    expect(screen.getByText('Mostrando 41–45 de 45 registros')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Siguiente' }) as HTMLButtonElement).disabled).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
     expect(onPageChange).toHaveBeenCalledWith(1)
@@ -50,5 +50,12 @@ describe('Pagination', () => {
   it('sin resultados', () => {
     render(<Pagination page={{ page: 0, size: 20, totalElements: 0, totalPages: 0 }} onPageChange={() => {}} />)
     expect(screen.getByText('Sin resultados')).toBeTruthy()
+  })
+
+  it('sin botones con una sola página', () => {
+    render(<Pagination page={{ page: 0, size: 20, totalElements: 5, totalPages: 1 }} onPageChange={() => {}} />)
+    expect(screen.getByText('Mostrando 1–5 de 5 registros')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Anterior' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Siguiente' })).toBeNull()
   })
 })

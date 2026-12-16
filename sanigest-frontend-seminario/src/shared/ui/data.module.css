@@ -29,6 +29,10 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
+/* Sin tarjeta: hereda el panel que la contiene. */
+.bare {
+  min-width: 0;
+}
 .scroll {
   overflow-x: auto;
 }
@@ -97,4 +101,8 @@
 .pageButtons {
   display: flex;
   gap: var(--space-2);
+}
+.pageButton {
+  padding: 6px 12px;
+  font-size: var(--font-size-sm);
 }

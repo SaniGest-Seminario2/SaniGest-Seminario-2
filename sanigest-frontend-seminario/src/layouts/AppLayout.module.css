@@ -195,6 +195,7 @@
 .main {
   width: 100%;
   max-width: 1480px;
+  /* Solo centrado horizontal: main es hijo de un contenedor flex y un margen vertical automático lo centraría en altura. */
   margin: 0 auto;
   padding: 31px 30px;
 }

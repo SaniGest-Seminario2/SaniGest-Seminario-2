@@ -6,9 +6,11 @@ import { PageHeader, Tabs, type TabItem } from '@/shared/ui'
 export function TeamPage() {
   const canReadCompany = usePermission('COMPANY_READ')
   const canReadMembers = usePermission('MEMBERS_READ')
+  const canReadInvitations = usePermission('INVITATIONS_READ')
   const tabs: TabItem[] = [
-    ...(canReadCompany ? [{ to: '/team/company', label: 'Empresa' }] : []),
-    ...(canReadMembers ? [{ to: '/team/members', label: 'Miembros' }] : []),
+    ...(canReadCompany ? [{ to: '/team/company', label: 'Mi empresa' }] : []),
+    ...(canReadMembers ? [{ to: '/team/members', label: 'Usuarios' }] : []),
+    ...(canReadInvitations ? [{ to: '/team/invitations', label: 'Invitaciones' }] : []),
   ]
   return (
     <>
@@ -24,7 +26,9 @@ export function TeamPage() {
 export function TeamIndexRedirect() {
   const canReadCompany = usePermission('COMPANY_READ')
   const canReadMembers = usePermission('MEMBERS_READ')
+  const canReadInvitations = usePermission('INVITATIONS_READ')
   if (canReadCompany) return <Navigate to="/team/company" replace />
   if (canReadMembers) return <Navigate to="/team/members" replace />
+  if (canReadInvitations) return <Navigate to="/team/invitations" replace />
   return <NoAccessPage />
 }

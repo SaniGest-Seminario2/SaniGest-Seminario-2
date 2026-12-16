@@ -51,6 +51,11 @@ export const teamApi = baseApi.injectEndpoints({
       query: (ref) => ({ url: memberPath(ref), method: 'DELETE' }),
       invalidatesTags: ['Member'],
     }),
+    /** No es idempotente ni se reintenta: tras un 504 repetirla daría 409 si la primera se confirmó. */
+    createInvitation: build.mutation<unknown, { companyId: number; email: string; role: Role }>({
+      query: ({ companyId, email, role }) => ({ url: companyPath(companyId, '/invitations'), method: 'POST', body: { email, role } }),
+      invalidatesTags: ['Invitation'],
+    }),
     transferOwnership: build.mutation<OwnershipTransferBody, { companyId: number; newOwnerUserId: string }>({
       query: ({ companyId, newOwnerUserId }) => ({
         url: companyPath(companyId, '/transfer-ownership'),
@@ -65,4 +70,5 @@ export const teamApi = baseApi.injectEndpoints({
 export const {
   useGetCompanyQuery, useGetMyMembershipQuery, useGetMembersQuery, useGetMemberQuery, useChangeMemberRoleMutation,
   useSuspendMemberMutation, useReactivateMemberMutation, useRemoveMemberMutation, useTransferOwnershipMutation,
+  useCreateInvitationMutation,
 } = teamApi

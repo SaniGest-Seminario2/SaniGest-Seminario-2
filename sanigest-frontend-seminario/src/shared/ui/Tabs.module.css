@@ -5,8 +5,7 @@
   border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 6px;
-  overflow-x: auto;
-  margin-bottom: var(--space-5);
+  overflow: auto;
 }
 .tab {
   flex: 1;

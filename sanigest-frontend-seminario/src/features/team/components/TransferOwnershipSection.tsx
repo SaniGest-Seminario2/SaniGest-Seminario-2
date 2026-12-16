@@ -4,6 +4,7 @@ import { Alert, Button, Panel, SelectField } from '@/shared/ui'
 import { useGetMembersQuery } from '../api/teamApi'
 import { memberDisplayName } from '../model/memberDisplayName'
 import { TransferOwnershipDialog } from './TransferOwnershipDialog'
+import styles from '../team.module.css'
 
 /** Máximo que admite el backend por página; una empresa pyme no debería tener más miembros activos que esto. */
 const MAX_PAGE_SIZE = 100
@@ -24,9 +25,9 @@ export function TransferOwnershipSection({ companyId, companyName }: { companyId
   }
 
   return (
-    <Panel aria-labelledby={headingId} style={{ marginTop: 24 }}>
-      <h2 id={headingId}>Transferir propiedad</h2>
-      <p>El nuevo propietario debe ser un miembro activo. Tú pasarás a ser Administrador.</p>
+    <Panel aria-labelledby={headingId} className={styles.panel}>
+      <h3 id={headingId} className={styles.sectionTitleFirst}>Transferir propiedad</h3>
+      <p className={styles.intro}>El nuevo propietario debe ser un miembro activo. Tú pasarás a ser Administrador.</p>
       {done && <Alert variant="success">Propiedad transferida</Alert>}
       {!done && (isLoading ? <p>Cargando miembros…</p> : candidates.length === 0 ? (
         <p>No hay otros miembros activos a quien transferir la empresa.</p>
