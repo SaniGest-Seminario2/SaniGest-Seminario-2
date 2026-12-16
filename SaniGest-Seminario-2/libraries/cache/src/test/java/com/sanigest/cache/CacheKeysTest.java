@@ -1,0 +1,14 @@
+package com.sanigest.cache;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+class CacheKeysTest {
+
+    @Test
+    void hashEsEstableYSeparaLasPartes() {
+        assertThat(CacheKeys.hash("a", "b")).isEqualTo(CacheKeys.hash("a", "b")).hasSize(64);
+        assertThat(CacheKeys.hash("ab", "c")).isNotEqualTo(CacheKeys.hash("a", "bc"));
+    }
+}

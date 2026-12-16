@@ -10,7 +10,14 @@ import com.sanigest.security.grpc.GrpcSecurityContext;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
+import com.sanigest.cache.CacheKeys;
+import com.sanigest.cache.CacheService;
+import com.sanigest.cache.NoOpCacheService;
+import com.sanigest.company.config.CurrentUserCacheProperties;
+
+import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -29,6 +36,11 @@ import com.sanigest.company.utils.EmailNormalizer;
  * de nuevo. Nunca usa el {@code sub} de Keycloak como identificador interno ni aprovisiona usuarios.
  * <p>
  * Es una llamada remota bloqueante acotada por deadline: invocarla antes de abrir una transacción de base de datos.
+ * <p>
+ * {@link #resolve()} cachea la identidad ya validada (activa y con correo verificado) por {@code (issuer, sub)}
+ * durante {@code company.current-user-cache.ttl}: el mapeo a UUID no cambia, y una suspensión tarda como máximo ese
+ * TTL en surtir efecto aquí. Los errores nunca se cachean. {@link #resolveWithTokenEmail()} no usa la caché: compara
+ * correos para autorizar y debe ver el perfil actual.
  */
 @Component
 public class CurrentUserResolver {
@@ -40,19 +52,46 @@ public class CurrentUserResolver {
 
     private final UserServiceClient client;
     private final Supplier<Jwt> authenticatedJwt;
+    private final CacheService cache;
+    private final Duration cacheTtl;
 
     @Autowired
+    public CurrentUserResolver(UserServiceClient client, CacheService cache, CurrentUserCacheProperties cacheProperties) {
+        this(client, GrpcSecurityContext::getJwt, cache, cacheProperties.ttl());
+    }
+
+    /** Sin caché (pruebas). */
     public CurrentUserResolver(UserServiceClient client) {
         this(client, GrpcSecurityContext::getJwt);
     }
 
     CurrentUserResolver(UserServiceClient client, Supplier<Jwt> authenticatedJwt) {
+        this(client, authenticatedJwt, new NoOpCacheService(), Duration.ofMinutes(1));
+    }
+
+    CurrentUserResolver(UserServiceClient client, Supplier<Jwt> authenticatedJwt, CacheService cache, Duration cacheTtl) {
         this.client = Objects.requireNonNull(client, "client");
         this.authenticatedJwt = Objects.requireNonNull(authenticatedJwt, "authenticatedJwt");
+        this.cache = Objects.requireNonNull(cache, "cache");
+        this.cacheTtl = Objects.requireNonNull(cacheTtl, "cacheTtl");
     }
 
     public CurrentUserIdentity resolve() {
-        return resolve(authenticatedJwt());
+        Jwt jwt = authenticatedJwt();
+        Optional<String> key = cacheKey(jwt);
+        if (key.isPresent()) {
+            Optional<CurrentUserIdentity> cached = cache.get(key.get(), CurrentUserIdentity.class);
+            if (cached.isPresent()) return cached.get();
+        }
+        CurrentUserIdentity identity = resolve(jwt);
+        key.ifPresent(k -> cache.put(k, identity, cacheTtl));
+        return identity;
+    }
+
+    /** Hash de (issuer, sub): la clave no expone el sujeto de Keycloak. Sin ambos claims no se cachea. */
+    private static Optional<String> cacheKey(Jwt jwt) {
+        if (jwt.getIssuer() == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) return Optional.empty();
+        return Optional.of("current-user:" + CacheKeys.hash(jwt.getIssuer().toString(), jwt.getSubject()));
     }
 
     /**

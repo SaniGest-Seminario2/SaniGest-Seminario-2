@@ -127,3 +127,20 @@ sanigest:
       certificate-chain: ${GRPC_TLS_CERTIFICATE_CHAIN:}
       private-key: ${GRPC_TLS_PRIVATE_KEY:}
       trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}
+
+# Caché Redis (libraries/cache). Solo optimización y fail-open: si Redis cae, se consulta la fuente real; por eso
+# Redis no forma parte de readiness. Timeout corto para que un Redis lento no frene la solicitud.
+sanigest.cache:
+  enabled: ${CACHE_ENABLED:false}
+  key-prefix: company
+
+spring.data.redis:
+  url: ${REDIS_URL:redis://localhost:6379}
+  timeout: ${REDIS_TIMEOUT:200ms}
+  connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
+
+management.health.redis.enabled: false
+
+# Identidad del actor (issuer, sub) -> UUID interno. El TTL es lo que tarda una suspension en surtir efecto aqui.
+company.current-user-cache:
+  ttl: ${COMPANY_CURRENT_USER_CACHE_TTL:60s}

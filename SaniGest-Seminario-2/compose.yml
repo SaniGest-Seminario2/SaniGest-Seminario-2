@@ -168,6 +168,9 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       COMPANY_DB_URL: jdbc:postgresql://company-db:5432/sanigest_company
       COMPANY_DB_USERNAME: company
+      # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+      REDIS_URL: redis://redis:6379
       COMPANY_DB_PASSWORD: ${COMPANY_DB_PASSWORD:?Define COMPANY_DB_PASSWORD en .env}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
@@ -194,6 +197,8 @@ services:
     depends_on:
       company-db:
         condition: service_healthy
+      redis:
+        condition: service_started
       config-service:
         condition: service_healthy
       eureka-service:
@@ -296,6 +301,9 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       CUSTOMER_DB_URL: jdbc:postgresql://customer-db:5432/sanigest_customer
       CUSTOMER_DB_USERNAME: customer
+      # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+      REDIS_URL: redis://redis:6379
       CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Define CUSTOMER_DB_PASSWORD en .env}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
@@ -316,6 +324,8 @@ services:
     depends_on:
       customer-db:
         condition: service_healthy
+      redis:
+        condition: service_started
       config-service:
         condition: service_healthy
       eureka-service:
@@ -512,6 +522,20 @@ services:
   # Service (invitaciones). Solo captura: NO configurar MP_SMTP_RELAY_* ni MP_SMTP_FORWARD_* (reenviarian a un
   # servidor real). SMTP (1025) solo en la red interna; la interfaz web/API (8025) solo en 127.0.0.1.
   # Los mensajes capturados contienen enlaces de invitacion vigentes: retencion acotada.
+  # Cache compartida (libraries/cache). Sin persistencia: solo contiene datos derivados con TTL. El puerto se
+  # publica solo en 127.0.0.1 para depurar con redis-cli.
+  redis:
+    image: redis:${REDIS_VERSION:-8.2-alpine}
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   mailpit:
     # OBS-INFRA-007: version fijada (reproducible); actualizar de forma explicita.
     image: axllent/mailpit:${MAILPIT_VERSION:-v1.35.1}

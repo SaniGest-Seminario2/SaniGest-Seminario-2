@@ -28,7 +28,9 @@ import org.springframework.context.annotation.Import;
     "management.endpoint.health.probes.enabled=true",
     "management.endpoint.health.group.readiness.include=readinessState,db",
     "management.endpoint.health.show-details=never",
-    "management.endpoint.health.show-components=never"
+    "management.endpoint.health.show-components=never",
+    // Redis es solo caché (fail-open): no participa en el health.
+    "management.health.redis.enabled=false"
 })
 @Import(PostgreSqlTestConfig.class)
 class CustomerServiceHealthEndpointsTest {

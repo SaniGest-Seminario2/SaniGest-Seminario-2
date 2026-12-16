@@ -1,0 +1,81 @@
+package com.sanigest.customer.client;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import com.sanigest.contract.user.v1.UserResponse;
+import com.sanigest.contract.user.v1.UserStatus;
+import com.sanigest.customer.support.InMemoryCacheService;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.grpc.user.UserServiceClient;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jwt.Jwt;
+
+class CurrentUserResolverCacheTest {
+
+    private static final String SUBJECT = "4f1c0b1e-0000-4000-8000-00000000abcd";
+    private static final UUID INTERNAL_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+
+    private final UserServiceClient client = mock(UserServiceClient.class);
+    private final InMemoryCacheService cache = new InMemoryCacheService();
+
+    @Test
+    void segundaResolucionUsaLaCache() {
+        when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.ACTIVE));
+
+        var first = resolver(jwt("t1")).resolve("Bearer t1");
+        var second = resolver(jwt("t2")).resolve("Bearer t2");
+
+        assertEquals(INTERNAL_ID, first.userId());
+        assertEquals(first, second);
+        verify(client, times(1)).getCurrentUser(anyString());
+    }
+
+    @Test
+    void sinCacheSiElHeaderNoEsElJwtDelContexto() {
+        when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.ACTIVE));
+
+        resolver(jwt("t1")).resolve("Bearer otro");
+
+        assertTrue(cache.values.isEmpty());
+    }
+
+    @Test
+    void sinContextoGrpcNoSeCacheaYSigueFuncionando() {
+        when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.ACTIVE));
+        var resolver = new CurrentUserResolver(client, () -> {
+            throw new IllegalStateException("sin contexto");
+        }, cache, Duration.ofMinutes(1));
+
+        assertEquals(INTERNAL_ID, resolver.resolve("Bearer t1").userId());
+        assertTrue(cache.values.isEmpty());
+    }
+
+    @Test
+    void losErroresNoSeCachean() {
+        when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.SUSPENDED));
+
+        assertThrows(ServiceException.class, () -> resolver(jwt("t1")).resolve("Bearer t1"));
+
+        assertTrue(cache.values.isEmpty());
+    }
+
+    private CurrentUserResolver resolver(Jwt jwt) {
+        return new CurrentUserResolver(client, () -> jwt, cache, Duration.ofMinutes(1));
+    }
+
+    private static Jwt jwt(String token) {
+        return Jwt.withTokenValue(token).header("alg", "none").issuer("http://localhost:8080/realms/sanigest")
+            .subject(SUBJECT).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
+    }
+
+    private static UserResponse user(UserStatus status) {
+        return UserResponse.newBuilder().setId(INTERNAL_ID.toString()).setEmail("carlos@example.com")
+            .setEmailVerified(true).setStatus(status).build();
+    }
+}
