@@ -1,8 +1,8 @@
 # Proveedores: contrato (alta)
 
 > **Estado: implementado** en purchasing-service y el gateway (ver `docs/supplier-api.md` del backend). La pantalla
-> `/suppliers/new` está encendida por defecto (`VITE_FEATURE_SUPPLIERS`) y consume la API real; el mock de MSW
-> (`VITE_MOCK_SUPPLIERS`, `src/mocks/suppliers.ts`) queda para trabajar sin el backend levantado.
+> `/suppliers/new` está encendida por defecto (`VITE_FEATURE_SUPPLIERS`) y consume la API real. `src/mocks/suppliers.ts`
+> simula este contrato solo en los tests.
 > Si el backend cambia algo, actualizar este documento y `src/features/suppliers/model/types.ts` en el mismo PR.
 
 Sigue las convenciones del backend: ruta bajo `/companies/{companyId}`, respuesta `ApiResponse`, autorización en
@@ -85,6 +85,6 @@ empresa.".
 
 ## Mock (MSW)
 
-`src/mocks/suppliers.ts` (con `VITE_MOCK_SUPPLIERS=true`) implementa este contrato en memoria, por `companyId`, con 400 ms de latencia: valida con el
+`src/mocks/suppliers.ts` (MSW en Node, solo para los tests) implementa este contrato en memoria, por `companyId`, con 400 ms de latencia: valida con el
 mismo esquema que el formulario más las reglas propias del contrato, responde 409 si el `taxId` ya existe en la
-empresa y 401 sin header `Authorization`. Los datos se pierden al recargar la página.
+empresa y 401 sin header `Authorization`.

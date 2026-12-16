@@ -35,8 +35,4 @@ export const featureFlags = {
   get suppliers(): boolean {
     return flag(import.meta.env.VITE_FEATURE_SUPPLIERS, true)
   },
-  /** Handlers de MSW de proveedores (docs/api/suppliers.md) en el navegador, para trabajar sin el backend. */
-  get mockSuppliers(): boolean {
-    return flag(import.meta.env.VITE_MOCK_SUPPLIERS)
-  },
 }

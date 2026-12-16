@@ -4,8 +4,8 @@ import type { CreateSupplierRequest, SupplierBody } from '@/features/suppliers/m
 import { apiBaseUrl } from '@/shared/config/env'
 
 /**
- * Backend simulado de proveedores (VITE_MOCK_SUPPLIERS), fiel al contrato de docs/api/suppliers.md que implementa
- * purchasing-service, para trabajar sin el backend levantado. Valida con el mismo esquema
+ * Backend simulado de proveedores para los tests (MSW en Node), fiel al contrato de docs/api/suppliers.md que
+ * implementa purchasing-service. Valida con el mismo esquema
  * que el formulario y agrega las reglas propias del contrato (tipos, plazo prohibido con Contado). Los proveedores
  * viven en memoria por empresa: se pierden al recargar.
  */
