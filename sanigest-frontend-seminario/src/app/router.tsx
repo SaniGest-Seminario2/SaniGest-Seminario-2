@@ -6,6 +6,7 @@ import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPag
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
 import { SelectCompanyPage } from '@/features/onboarding/SelectCompanyPage'
 import { WelcomePage } from '@/features/onboarding/WelcomePage'
+import { CompanySettingsRoute } from '@/features/company-settings/CompanySettingsTab'
 import { CompanyTab } from '@/features/team/CompanyTab'
 import { InvitationsTab } from '@/features/team/InvitationsTab'
 import { MembersTab } from '@/features/team/MembersTab'
@@ -42,6 +43,8 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <TeamIndexRedirect /> },
                   { path: 'company', element: <RequirePermission permission="COMPANY_READ"><CompanyTab /></RequirePermission> },
+                  // Detrás de VITE_FEATURE_COMPANY_SETTINGS: con el flag apagado responde "Página no encontrada".
+                  { path: 'settings', element: <CompanySettingsRoute /> },
                   { path: 'members', element: <RequirePermission permission="MEMBERS_READ"><MembersTab /></RequirePermission> },
                   { path: 'invitations', element: <RequirePermission permission="INVITATIONS_READ"><InvitationsTab /></RequirePermission> },
                 ],

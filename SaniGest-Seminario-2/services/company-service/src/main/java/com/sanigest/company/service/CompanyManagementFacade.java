@@ -1,6 +1,8 @@
 package com.sanigest.company.service;
 
+import com.sanigest.company.dtos.CompanySettingsView;
 import com.sanigest.company.dtos.DeclinedInvitation;
+import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 
 import com.sanigest.company.client.CurrentUserResolver;
 import com.sanigest.company.client.MemberProfileClient;
@@ -60,11 +62,13 @@ public class CompanyManagementFacade {
     private final MembershipManagementService members;
     private final CompanyOperationMetrics metrics;
     private final MemberProfileClient profiles;
+    private final CompanySettingsService settings;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
-            CompanyOperationMetrics metrics, MemberProfileClient profiles) {
+            CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings) {
         this.profiles = profiles;
+        this.settings = settings;
         this.currentUser = currentUser;
         this.queries = queries;
         this.invitations = invitations;
@@ -182,6 +186,14 @@ public class CompanyManagementFacade {
 
     public OwnershipTransfer transferOwnership(Long companyId, UUID newOwnerId) {
         return run("transfer_ownership", actor -> members.transferOwnership(companyId, actor.userId(), newOwnerId));
+    }
+
+    public CompanySettingsView getSettings(Long companyId) {
+        return run("get_company_settings", actor -> settings.get(companyId, actor.userId()));
+    }
+
+    public CompanySettingsView updateSettings(Long companyId, UpdateCompanySettingsCommand command) {
+        return run("update_company_settings", actor -> settings.update(companyId, actor.userId(), command));
     }
 
     private <T> T run(String operation, Function<CurrentUserIdentity, T> action) {

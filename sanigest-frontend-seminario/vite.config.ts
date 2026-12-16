@@ -19,5 +19,7 @@ export default defineConfig({
     // Node por defecto; los *.test.tsx declaran `// @vitest-environment jsdom`.
     environment: 'node',
     setupFiles: ['./src/test/setupDom.ts'],
+    // Los flags no dependen del .env.local de cada uno: apagados, y cada test los enciende con `vi.stubEnv`.
+    env: { VITE_FEATURE_COMPANY_SETTINGS: 'false' },
   },
 })

@@ -1,0 +1,104 @@
+package com.sanigest.company.service;
+
+import com.sanigest.company.dtos.CompanySettingsValues;
+import com.sanigest.company.dtos.CompanySettingsView;
+import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
+import com.sanigest.company.entity.CompanySettings;
+import com.sanigest.company.enums.AuditAction;
+import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.repository.CompanySettingsRepository;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.util.Objects;
+import java.util.UUID;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Configuración de la empresa. Sin llamadas remotas: el actor llega resuelto por el facade.
+ * <ul>
+ *   <li>Lectura: {@code COMPANY_SETTINGS_READ}. Si nunca se guardó, devuelve los valores por defecto con versión 0
+ *       (el nombre en facturas es el nombre comercial de la empresa).</li>
+ *   <li>Escritura: autoriza con la membresía del actor bloqueada y modifica en la misma transacción; bloquea la fila de
+ *       configuración ({@code FOR UPDATE}) y aplica concurrencia optimista con la versión que leyó el cliente. Un
+ *       guardado sin cambios no escribe ni audita.</li>
+ * </ul>
+ */
+@Service
+public class CompanySettingsService {
+
+    static final String VERSION_CONFLICT =
+        "La configuración fue modificada por otro usuario; recárguela antes de guardar";
+
+    private final CompanySettingsRepository settings;
+    private final CompanyRepository companies;
+    private final CompanyAuthorizationService authorization;
+    private final AuditTrail audit;
+
+    public CompanySettingsService(CompanySettingsRepository settings, CompanyRepository companies,
+            CompanyAuthorizationService authorization, AuditTrail audit) {
+        this.settings = settings;
+        this.companies = companies;
+        this.authorization = authorization;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public CompanySettingsView get(Long companyId, UUID actorId) {
+        authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_SETTINGS_READ);
+        return settings.findById(companyId).map(CompanySettingsService::view).orElseGet(() -> defaults(companyId));
+    }
+
+    @Transactional
+    public CompanySettingsView update(Long companyId, UUID actorId, UpdateCompanySettingsCommand command) {
+        Objects.requireNonNull(command, "command");
+        authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.COMPANY_SETTINGS_UPDATE);
+        var current = settings.findByCompanyIdForUpdate(companyId);
+
+        if (current.isEmpty()) {
+            if (command.expectedVersion() != 0) throw conflict();
+            CompanySettings created;
+            try {
+                // Flush inmediato: si otra transacción la creó a la vez, la clave primaria lo detecta aquí (409).
+                created = settings.saveAndFlush(CompanySettings.create(companyId, command.values(), actorId));
+            } catch (DataIntegrityViolationException e) {
+                throw conflict();
+            }
+            audited(created, actorId);
+            return view(created);
+        }
+
+        var existing = current.get();
+        if (existing.getVersion() != command.expectedVersion()) throw conflict();
+        if (existing.toValues().equals(command.values())) {
+            return view(existing);
+        }
+        existing.replace(command.values(), actorId);
+        settings.flush();
+        audited(existing, actorId);
+        return view(existing);
+    }
+
+    private CompanySettingsView defaults(Long companyId) {
+        String name = companies.findById(companyId).map(c -> c.getName()).orElse("");
+        return new CompanySettingsView(companyId, 0, CompanySettingsValues.defaults(name), null, null);
+    }
+
+    /** Solo la versión: los valores (saldos, nombres) no van a la auditoría. */
+    private void audited(CompanySettings saved, UUID actorId) {
+        audit.record(AuditAction.COMPANY_SETTINGS_UPDATED, actorId, saved.getCompanyId(), null, "COMPANY_SETTINGS",
+            saved.getCompanyId(), "version=" + saved.getVersion());
+    }
+
+    private static CompanySettingsView view(CompanySettings s) {
+        return new CompanySettingsView(s.getCompanyId(), s.getVersion(), s.toValues(), s.getUpdatedAt(), s.getUpdatedBy());
+    }
+
+    private static ServiceException conflict() {
+        return new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+    }
+}

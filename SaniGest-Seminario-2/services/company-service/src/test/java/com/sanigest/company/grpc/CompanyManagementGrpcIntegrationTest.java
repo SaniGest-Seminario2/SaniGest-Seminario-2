@@ -26,6 +26,7 @@ import com.sanigest.company.security.InvitationTokenGenerator;
 import com.sanigest.company.service.AuditTrail;
 import com.sanigest.company.service.CompanyAuthorizationService;
 import com.sanigest.company.service.CompanyInvitationFacade;
+import com.sanigest.company.service.CompanySettingsService;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.CompanyManagementFacade;
 import com.sanigest.company.service.CompanyQueryService;
@@ -107,7 +108,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     CompanyInvitationService.class, CompanyService.class, AuditTrail.class, InvitationDeliveryOutbox.class,
     CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class
+    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
+    CompanySettingsService.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -122,6 +124,7 @@ class CompanyManagementGrpcIntegrationTest {
     static class JpaTestConfiguration {}
 
     @Autowired private CompanyQueryService queries;
+    @Autowired private CompanySettingsService settingsService;
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private MembershipManagementService members;
     @Autowired private CompanyInvitationService invitations;
@@ -149,7 +152,7 @@ class CompanyManagementGrpcIntegrationTest {
         validation = Validation.buildDefaultValidatorFactory();
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
-            new CompanyOperationMetrics(meters), new MemberProfileClient(userClient));
+            new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService);
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
@@ -383,6 +386,157 @@ class CompanyManagementGrpcIntegrationTest {
     }
 
     /** checkPermissions tiene una variante bloqueante y otra asíncrona: el tipo destino elige la asíncrona. */
+    // --- Configuración de la empresa -------------------------------------------------------------------------
+
+    private static UpdateCompanySettingsRequest.Builder settingsRequest(long companyId, long version) {
+        return UpdateCompanySettingsRequest.newBuilder().setCompanyId(companyId).setVersion(version)
+            .setGeneral(GeneralSettings.newBuilder().setLanguage("es-DO").setTimezone("America/Santo_Domingo")
+                .setFiscalYearStartMonth(4).setDateFormat("YYYY-MM-DD").setQuantityDecimals(3))
+            .setFiscal(FiscalSettings.newBuilder().setItbisRate("16").setInvoicingMode("ELECTRONIC")
+                .addEnabledReceiptTypes("B02").addEnabledReceiptTypes("B01"))
+            .setFinance(FinanceSettings.newBuilder().setOpeningDate("2026-01-01").setOpeningCash("1500.5")
+                .setOpeningPettyCash("0").setOpeningBank("250000.00").setOpeningCardsReceivable("0.00")
+                .setDefaultCreditTermDays(45))
+            .setInventory(InventorySettings.newBuilder().setMainWarehouseName("Almacén central")
+                .setValuationMethod("FIFO").setLowStockAlert(true).setBlockSalesWithoutStock(false))
+            .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol")
+                .setInvoiceFooter("Gracias").setQuotePrefix("COT-").setReceiptPrefix("REC-").setShowLogo(true)
+                .setShowContact(false));
+    }
+
+    @Test
+    void settingsStartWithDefaultsAndVersionZero() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+
+        var settings = call(owner, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build());
+
+        assertEquals(0, settings.getVersion());
+        assertEquals("es-DO", settings.getGeneral().getLanguage());
+        assertEquals("DD/MM/YYYY", settings.getGeneral().getDateFormat());
+        assertEquals(2, settings.getGeneral().getQuantityDecimals());
+        assertEquals("18.00", settings.getFiscal().getItbisRate());
+        assertEquals("UNSET", settings.getFiscal().getInvoicingMode());
+        assertEquals(0, settings.getFiscal().getEnabledReceiptTypesCount());
+        assertEquals("0.00", settings.getFinance().getOpeningCash());
+        assertEquals("", settings.getFinance().getOpeningDate());
+        assertEquals(30, settings.getFinance().getDefaultCreditTermDays());
+        assertEquals("Almacén general", settings.getInventory().getMainWarehouseName());
+        assertEquals(company.getName(), settings.getDocuments().getInvoiceDisplayName());
+        assertEquals("COT-", settings.getDocuments().getQuotePrefix());
+        assertFalse(settings.hasUpdatedAt());
+        assertEquals("", settings.getUpdatedBy());
+    }
+
+    @Test
+    void ownerSavesSettingsWithOptimisticVersionAndTheChangeIsAudited() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+
+        var saved = call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0).build());
+        assertEquals(1, saved.getVersion());
+        assertEquals("16.00", saved.getFiscal().getItbisRate());
+        assertEquals(List.of("B01", "B02"), saved.getFiscal().getEnabledReceiptTypesList(), "orden estable, sin repetidos");
+        assertEquals("1500.50", saved.getFinance().getOpeningCash());
+        assertEquals("2026-01-01", saved.getFinance().getOpeningDate());
+        assertEquals("FIFO", saved.getInventory().getValuationMethod());
+        assertEquals(owner.id.toString(), saved.getUpdatedBy(), "UUID interno del JWT, nunca del mensaje");
+        assertTrue(saved.hasUpdatedAt());
+
+        var read = call(owner, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build());
+        assertEquals(saved, read);
+
+        // Otra pestaña con la versión vieja: 409 sin aplicar nada.
+        var stale = failure(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
+            .setInventory(InventorySettings.newBuilder().setMainWarehouseName("Otro").setValuationMethod("UNSET")).build());
+        assertEquals(Status.Code.ALREADY_EXISTS, stale.getCode());
+
+        // Guardar sin cambios no sube la versión ni audita.
+        assertEquals(1, call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getVersion());
+
+        var changed = call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 1)
+            .setFinance(settingsRequest(0, 0).getFinance().toBuilder().setOpeningCash("99.99")).build());
+        assertEquals(2, changed.getVersion());
+        assertEquals("Almacén central", changed.getInventory().getMainWarehouseName());
+
+        assertEquals(List.of("version=1", "version=2"), jdbc.queryForList(
+            "SELECT details FROM audit_events WHERE company_id = ? AND action = 'COMPANY_SETTINGS_UPDATED' "
+                + "ORDER BY occurred_at", String.class, company.getId()));
+    }
+
+    @Test
+    void invalidSettingsReportEveryNestedFieldAndNothingIsSaved() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+
+        var invalid = failure(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
+            .setGeneral(settingsRequest(0, 0).getGeneral().toBuilder().setFiscalYearStartMonth(2).setQuantityDecimals(5)
+                .setDateFormat("MM/DD"))
+            .setFiscal(FiscalSettings.newBuilder().setItbisRate("100.01").setInvoicingMode("UNSET")
+                .addEnabledReceiptTypes("B03"))
+            .setFinance(settingsRequest(0, 0).getFinance().toBuilder().setOpeningCash("-1").setOpeningBank("10.123")
+                .setDefaultCreditTermDays(400).setOpeningDate("2026-02-30"))
+            .setInventory(InventorySettings.newBuilder().setMainWarehouseName(" ").setValuationMethod("LIFO"))
+            .setDocuments(settingsRequest(0, 0).getDocuments().toBuilder().setQuotePrefix("cot").setReceiptPrefix("")
+                .setInvoiceFooter("x".repeat(301)))
+            .build());
+
+        assertEquals(Status.Code.INVALID_ARGUMENT, invalid.getCode());
+        String details = invalid.getDescription();
+        for (String expected : List.of(
+                "general.fiscalYearStartMonth: Debe ser 1, 4, 7 o 10",
+                "general.quantityDecimals: Debe estar entre 0 y 4",
+                "general.dateFormat: Valor no permitido",
+                "fiscal.itbisRate: Debe estar entre 0 y 100, con hasta 2 decimales",
+                "fiscal.enabledReceiptTypes: Valor no permitido. Valores: B01, B02, B04, B14, B15",
+                "finance.openingCash: No puede ser negativo",
+                "finance.openingBank: Debe ser un monto válido con hasta 2 decimales",
+                "finance.openingDate: Debe ser una fecha válida",
+                "finance.defaultCreditTermDays: Debe ser un número entero entre 1 y 365",
+                "inventory.valuationMethod: Valor no permitido",
+                "documents.quotePrefix: Solo letras mayúsculas, números y guion",
+                "documents.receiptPrefix: Es obligatorio",
+                "documents.invoiceFooter: Debe tener como máximo 300 caracteres")) {
+            assertTrue(details.contains(expected), () -> "Falta «" + expected + "» en: " + details);
+        }
+
+        var missingSection = failure(owner, client::updateCompanySettings,
+            settingsRequest(company.getId(), 0).clearFinance().build());
+        assertEquals("finance: Es obligatorio", missingSection.getDescription());
+
+        assertEquals(0, call(owner, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build()).getVersion());
+    }
+
+    @Test
+    void settingsRespectRolesAndDoNotRevealOtherCompanies() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var admin = user("admin");
+        var accountant = user("accountant");
+        var cashier = user("cashier");
+        var stranger = user("stranger");
+        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.CompanyRole.ADMIN));
+        memberships.saveAndFlush(new CompanyMembership(company, accountant.id,
+            com.sanigest.company.enums.CompanyRole.ACCOUNTANT));
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+        var get = GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build();
+
+        assertEquals(1, call(admin, client::updateCompanySettings, settingsRequest(company.getId(), 0).build()).getVersion());
+        assertEquals(1, call(accountant, client::getCompanySettings, get).getVersion());
+        assertEquals(Status.Code.PERMISSION_DENIED,
+            failure(accountant, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getCode());
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(cashier, client::getCompanySettings, get).getCode());
+        var foreign = failure(stranger, client::getCompanySettings, get);
+        var missing = failure(stranger, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(987_654_321L).build());
+        assertEquals(Status.Code.PERMISSION_DENIED, foreign.getCode());
+        assertEquals(foreign.getDescription(), missing.getDescription());
+        assertEquals(Status.Code.UNAUTHENTICATED, failure("", client::getCompanySettings, get).getCode());
+    }
+
     private Rpc<CheckPermissionsRequest, CheckPermissionsResponse> checkPermissions() {
         return client::checkPermissions;
     }

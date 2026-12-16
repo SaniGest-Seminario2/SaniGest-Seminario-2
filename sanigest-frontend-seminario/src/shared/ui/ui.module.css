@@ -213,3 +213,37 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* === Monto (MoneyInput) === */
+.money {
+  position: relative;
+}
+.moneyPrefix {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  pointer-events: none;
+}
+.moneyControl {
+  padding-left: 48px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* === Casilla en línea (`.sg-form .sg-check` de la maqueta) === */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+  justify-self: start;
+}
+.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
