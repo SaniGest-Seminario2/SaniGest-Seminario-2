@@ -14,6 +14,7 @@ import com.sanigest.company.enums.MembershipStatus;
 import com.sanigest.company.policy.MembershipManagementPolicy;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -200,10 +201,10 @@ public class MembershipManagementService {
      */
     private Locked lock(Long companyId, UUID actorId, UUID targetUserId, CompanyPermission permission) {
         if (actorId == null) {
-            throw new ServiceException(ErrorCode.UNAUTHENTICATED, "Se requiere autenticación");
+            throw CommonErrors.authenticationRequired();
         }
         if (companyId == null || companyId <= 0) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "Identificador de empresa inválido");
+            throw CommonErrors.invalidCompanyId();
         }
         Objects.requireNonNull(targetUserId, "targetUserId");
         var rows = memberships.lockByCompanyIdAndUserIds(companyId,

@@ -7,8 +7,7 @@ import com.sanigest.customer.mappers.CustomerGrpcMapper;
 import com.sanigest.customer.metrics.CustomerOperationMetrics;
 import com.sanigest.customer.service.CustomerFacade;
 import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ErrorMapper;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;
@@ -44,34 +43,21 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     /** La respuesta se emite después del commit. */
     @Override
     public void createCustomer(CreateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
-        long started = System.nanoTime();
-        CustomerResponse response;
-        try {
+        GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
             var command = mapper.toCommand(request);
             var customer = customers.create(command, "Bearer " + GrpcSecurityContext.getJwt().getTokenValue());
-            response = mapper.toResponse(customer);
-        } catch (ServiceException e) {
-            metrics.failed(CREATE, e.getCode(), elapsed(started));
-            log.info("CreateCustomer rechazada: companyId={}, code={}, durationMs={}", request.getCompanyId(),
-                e.getCode(), elapsed(started).toMillis());
-            observer.onError(ErrorMapper.toGrpc(e));
-            return;
-        } catch (Exception e) {
-            metrics.failed(CREATE, ErrorCode.INTERNAL, elapsed(started));
-            // Solo el tipo: el mensaje de una excepción de persistencia podría contener datos del cliente.
-            log.error("Error inesperado en CreateCustomer: companyId={}, type={}", request.getCompanyId(),
-                e.getClass().getName());
-            observer.onError(ErrorMapper.toGrpc(e));
-            return;
-        }
-        metrics.succeeded(CREATE, elapsed(started));
-        log.info("CreateCustomer completada: companyId={}, customerId={}, durationMs={}", response.getCompanyId(),
-            response.getId(), elapsed(started).toMillis());
-        observer.onNext(response);
-        observer.onCompleted();
-    }
+            return mapper.toResponse(customer);
+        }, new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(CustomerResponse response, Duration elapsed) {
+                metrics.succeeded(CREATE, elapsed);
+                log.info("CreateCustomer: companyId={}, customerId={}", response.getCompanyId(), response.getId());
+            }
 
-    private static Duration elapsed(long started) {
-        return Duration.ofNanos(System.nanoTime() - started);
+            @Override
+            public void failed(ErrorCode code, Duration elapsed) {
+                metrics.failed(CREATE, code, elapsed);
+            }
+        });
     }
 }

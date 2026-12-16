@@ -1,5 +1,6 @@
 package com.sanigest.gateway.security;
 
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.security.jwt.JwtValidationConfig;
 
@@ -75,7 +76,7 @@ public class GatewaySecurityConfig {
                 .authenticationEntryPoint((exchange, ex) -> {
                     exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE,
                         ex instanceof OAuth2AuthenticationException ? "Bearer error=\"invalid_token\"" : "Bearer");
-                    return write(exchange, HttpStatus.UNAUTHORIZED, "Se requiere autenticación", jsonMapper);
+                    return write(exchange, HttpStatus.UNAUTHORIZED, CommonErrors.AUTHENTICATION_REQUIRED, jsonMapper);
                 })
                 .accessDeniedHandler((exchange, ex) -> {
                     exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE,

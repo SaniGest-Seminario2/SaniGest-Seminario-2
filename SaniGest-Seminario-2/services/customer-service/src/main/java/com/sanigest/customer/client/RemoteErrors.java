@@ -1,5 +1,6 @@
 package com.sanigest.customer.client;
 
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -19,7 +20,7 @@ final class RemoteErrors {
 
     static ServiceException translate(Status status, String dependency) {
         return switch (status.getCode()) {
-            case UNAUTHENTICATED -> new ServiceException(ErrorCode.UNAUTHENTICATED, "Se requiere autenticación");
+            case UNAUTHENTICATED -> CommonErrors.authenticationRequired();
             // Mensaje único: no revela si la empresa o la membresía existen.
             case PERMISSION_DENIED, NOT_FOUND -> new ServiceException(ErrorCode.PERMISSION_DENIED, DENIED);
             case UNAVAILABLE -> new ServiceException(ErrorCode.UNAVAILABLE,
@@ -28,7 +29,7 @@ final class RemoteErrors {
                 "El servicio de " + dependency + " no respondió a tiempo");
             default -> {
                 log.warn("Error inesperado de la dependencia {}: {}", dependency, status.getCode());
-                yield new ServiceException(ErrorCode.INTERNAL, "Error interno del servidor");
+                yield CommonErrors.internal();
             }
         };
     }

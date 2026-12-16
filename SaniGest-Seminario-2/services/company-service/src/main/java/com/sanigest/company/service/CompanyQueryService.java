@@ -11,6 +11,7 @@ import com.sanigest.company.enums.MembershipStatus;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -113,10 +114,10 @@ public class CompanyQueryService {
 
     private static void requireIds(Long companyId, UUID userId) {
         if (userId == null) {
-            throw new ServiceException(ErrorCode.UNAUTHENTICATED, "Se requiere autenticación");
+            throw CommonErrors.authenticationRequired();
         }
         if (companyId == null || companyId <= 0) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "Identificador de empresa inválido");
+            throw CommonErrors.invalidCompanyId();
         }
     }
 }

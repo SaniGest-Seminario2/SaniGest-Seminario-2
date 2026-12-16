@@ -1,5 +1,6 @@
 package com.sanigest.gateway.controllers;
 
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorMapper;
 import com.sanigest.http.response.ApiResponse;
@@ -28,7 +29,7 @@ public class CompanyGatewayController {
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@RequestBody CreateBody body,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (authorization == null || authorization.isBlank()) return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Se requiere autenticación", null)));
+        if (authorization == null || authorization.isBlank()) return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error(CommonErrors.AUTHENTICATION_REQUIRED, null)));
         var request = CreateCompanyRequest.newBuilder().setName(value(body.name())).setLegalName(value(body.legalName()))
             .setTaxId(value(body.taxId())).setCompanyType(value(body.companyType())).setEconomicActivity(value(body.economicActivity()))
             .setEmail(value(body.email())).setProvince(value(body.province())).setMunicipality(value(body.municipality()))

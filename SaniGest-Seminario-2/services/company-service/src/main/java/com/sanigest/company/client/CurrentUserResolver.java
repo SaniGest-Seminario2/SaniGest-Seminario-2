@@ -2,6 +2,7 @@ package com.sanigest.company.client;
 
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserStatus;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.grpc.user.UserServiceClient;
@@ -151,10 +152,10 @@ public class CurrentUserResolver {
             throw internal();
         }
         if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, "La cuenta no se encuentra activa");
+            throw CommonErrors.accountInactive();
         }
         if (!user.getEmailVerified()) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, "Debe verificar su correo electrónico");
+            throw CommonErrors.emailNotVerified();
         }
         return new CurrentUserIdentity(userId, user.getEmail(), true);
     }
@@ -197,10 +198,10 @@ public class CurrentUserResolver {
     }
 
     private static ServiceException unauthenticated() {
-        return new ServiceException(ErrorCode.UNAUTHENTICATED, "Se requiere autenticación");
+        return CommonErrors.authenticationRequired();
     }
 
     private static ServiceException internal() {
-        return new ServiceException(ErrorCode.INTERNAL, "Error interno del servidor");
+        return CommonErrors.internal();
     }
 }

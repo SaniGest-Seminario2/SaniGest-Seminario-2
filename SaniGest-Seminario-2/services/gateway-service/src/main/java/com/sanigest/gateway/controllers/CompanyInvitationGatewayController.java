@@ -1,5 +1,6 @@
 package com.sanigest.gateway.controllers;
 
+import com.sanigest.errors.CommonErrors;
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CompanyRole;
@@ -71,7 +72,7 @@ public class CompanyInvitationGatewayController {
         @RequestBody Mono<Map<String, Object>> body
     ) {
         if (authorization == null || authorization.isBlank()) {
-            return Mono.just(error(HttpStatus.UNAUTHORIZED.value(), "Se requiere autenticación", null));
+            return Mono.just(error(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED, null));
         }
         // El cuerpo se decodifica después de comprobar el header: sin credenciales siempre es 401.
         return body

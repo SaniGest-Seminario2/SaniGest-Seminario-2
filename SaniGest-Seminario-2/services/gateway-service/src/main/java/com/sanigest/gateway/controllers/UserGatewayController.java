@@ -1,5 +1,6 @@
 package com.sanigest.gateway.controllers;
 
+import com.sanigest.errors.CommonErrors;
 import com.google.protobuf.Timestamp;
 
 import com.sanigest.contract.user.v1.BootstrapUserRequest;
@@ -208,7 +209,7 @@ public class UserGatewayController {
                 .status(HttpStatus.UNAUTHORIZED)
                 .body(
                     ApiResponse.error(
-                        "Se requiere autenticación",
+                        CommonErrors.AUTHENTICATION_REQUIRED,
                         null
                     )
                 )

@@ -1,5 +1,6 @@
 package com.sanigest.user.services;
 
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
@@ -74,13 +75,13 @@ public class UserService {
 
                         throw new ServiceException(
                                         ErrorCode.UNAUTHENTICATED,
-                                        "Identidad inválida");
+                                        CommonErrors.INVALID_IDENTITY);
                 }
 
                 if (!identity.emailVerified()) {
                         throw new ServiceException(
                                         ErrorCode.PERMISSION_DENIED,
-                                        "Debe verificar su correo electrónico");
+                                        CommonErrors.EMAIL_NOT_VERIFIED);
                 }
 
                 UserResponse user = getByIdentity(
@@ -90,7 +91,7 @@ public class UserService {
                 if (user.status() != UserStatus.ACTIVE) {
                         throw new ServiceException(
                                         ErrorCode.PERMISSION_DENIED,
-                                        "La cuenta no se encuentra activa");
+                                        CommonErrors.ACCOUNT_INACTIVE);
                 }
 
                 return user;
