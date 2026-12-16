@@ -53,6 +53,25 @@ jobs:
         with:
           cache-scope: reactor-test
 
+      # Testcontainers descarga las imágenes con su propio cliente, sin reintentos, y Docker Hub a veces responde 401
+      # ("incorrect username or password") o limita las descargas anónimas: falla todo el reactor. Con las imágenes ya
+      # en el runner, Testcontainers no las descarga. Mantener la lista igual a las versiones fijadas en los tests.
+      - name: Descargar las imágenes de Testcontainers
+        run: |
+          for image in \
+            testcontainers/ryuk:0.14.0 \
+            postgres:17 \
+            postgres:17-alpine \
+            apache/kafka:4.1.1 \
+            redis:8-alpine \
+            axllent/mailpit:v1.35.1; do
+            for attempt in 1 2 3 4 5; do
+              docker pull -q "$image" && break
+              [ "$attempt" = 5 ] && { echo "::error::No se pudo descargar $image"; exit 1; }
+              sleep $((attempt * 10))
+            done
+          done
+
       # Incluye las pruebas con Testcontainers: el runner de GitHub ya trae Docker.
       - name: Ejecutar las pruebas
         run: mvn -B -ntp -U --fail-at-end verify
