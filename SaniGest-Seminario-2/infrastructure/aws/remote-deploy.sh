@@ -1,0 +1,87 @@
+#!/bin/bash
+# Despliegue en la EC2. Lo ejecuta GitHub Actions por SSM Run Command (.github/workflows/deploy.yml) desde el
+# checkout del commit a desplegar, con la sesión de GHCR ya abierta:
+#   remote-deploy.sh <registry> <image-tag> <dominio> <region>
+#
+# Secretos: se generan aquí la primera vez y viven solo en /opt/sanigest/state/secrets.env (disco cifrado) y en el
+# parámetro SecureString /sanigest/prod/secrets (copia de consulta). No pasan por GitHub ni por Terraform.
+# No regenerarlos: las bases de datos ya existentes conservan las contraseñas con que se crearon.
+set -euo pipefail
+umask 077
+
+REGISTRY=${1:?registry}
+IMAGE_TAG=${2:?image tag}
+DOMAIN=${3:?dominio}
+REGION=${4:?region}
+
+[[ "$DOMAIN" =~ ^[a-z0-9.-]+$ ]] || { echo "Dominio invalido" >&2; exit 1; }
+[[ "$IMAGE_TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Tag invalido" >&2; exit 1; }
+
+BACKEND_DIR=$(cd "$(dirname "$0")/../.." && pwd)
+STATE_DIR=/opt/sanigest/state
+SECRETS=$STATE_DIR/secrets.env
+install -d -m 700 "$STATE_DIR"
+
+hex() { openssl rand -hex "$1"; }
+
+if [ ! -f "$SECRETS" ]; then
+  echo "Generando secretos (primer despliegue)"
+  cat > "$SECRETS" <<EOF
+KEYCLOAK_ADMIN_USERNAME=admin
+KEYCLOAK_ADMIN_PASSWORD=$(hex 16)
+KEYCLOAK_DB_PASSWORD=$(hex 16)
+COMPANY_DB_PASSWORD=$(hex 16)
+USER_DB_PASSWORD=$(hex 16)
+CUSTOMER_DB_PASSWORD=$(hex 16)
+PURCHASING_DB_PASSWORD=$(hex 16)
+NOTIFICATION_DB_PASSWORD=$(hex 16)
+INVITATION_ENCRYPTION_KEY=$(openssl rand -base64 32)
+GATEWAY_SERVICE_CLIENT_SECRET=$(hex 32)
+COMPANY_SERVICE_CLIENT_SECRET=$(hex 32)
+CUSTOMER_SERVICE_CLIENT_SECRET=$(hex 32)
+PURCHASING_SERVICE_CLIENT_SECRET=$(hex 32)
+MAILPIT_UI_AUTH=admin:$(hex 12)
+EOF
+  # Copia de consulta. Si falla (permisos, red), el despliegue sigue: el original está en el disco.
+  aws ssm put-parameter --region "$REGION" --name /sanigest/prod/secrets --type SecureString --overwrite \
+    --value "file://$SECRETS" >/dev/null || echo "AVISO: no se pudo guardar la copia en SSM" >&2
+fi
+
+# .env = secretos + valores que dependen del dominio y del commit. Se reescribe en cada despliegue.
+{
+  cat "$SECRETS"
+  cat <<EOF
+IMAGE_REGISTRY=$REGISTRY
+IMAGE_TAG=$IMAGE_TAG
+SANIGEST_DOMAIN=$DOMAIN
+KEYCLOAK_PUBLIC_URL=https://auth.$DOMAIN
+KEYCLOAK_ISSUER_URI=https://auth.$DOMAIN/realms/sanigest
+GATEWAY_CORS_ALLOWED_ORIGINS=https://$DOMAIN
+SANIGEST_FRONTEND_BASE_URL=https://$DOMAIN
+EOF
+} > "$BACKEND_DIR/.env"
+
+cd "$BACKEND_DIR"
+compose() { docker compose -f compose.yml -f compose.prod.yml "$@"; }
+
+compose pull --quiet
+compose up -d --no-build --remove-orphans
+
+# Espera a que el gateway esté listo (implica config, eureka y Keycloak aprovisionado). Hasta 15 minutos.
+echo "Esperando al gateway..."
+for _ in $(seq 1 90); do
+  cid=$(compose ps -q gateway-service || true)
+  status=$( [ -n "$cid" ] && docker inspect -f '{{.State.Health.Status}}' "$cid" 2>/dev/null || echo starting)
+  if [ "$status" = "healthy" ]; then
+    echo "Gateway listo"
+    compose ps --format 'table {{.Service}}\t{{.Status}}'
+    docker image prune -f >/dev/null
+    exit 0
+  fi
+  sleep 10
+done
+
+echo "El gateway no quedo listo a tiempo" >&2
+compose ps --format 'table {{.Service}}\t{{.Status}}' >&2
+compose logs --tail 40 gateway-service keycloak keycloak-provisioner >&2 || true
+exit 1

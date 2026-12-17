@@ -1,0 +1,4 @@
+# Copiar a backend.hcl (ignorado por git) y poner el bucket que imprime bootstrap:
+#   terraform init -backend-config=backend.hcl
+bucket = "sanigest-tfstate-<ACCOUNT_ID>"
+region = "us-east-1"

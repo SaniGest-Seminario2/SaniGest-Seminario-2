@@ -175,6 +175,27 @@ ensure_public_client() {
   ensure_audience_mapper "clients/$id" sanigest-api-audience "$API_AUDIENCE" "cliente $client_id"
 }
 
+# Despliegue público (docs/deploy-aws.md): PUBLIC_APP_URL (https://dominio, sin barra final) se suma a los redirect
+# URIs, web origins y post-logout de sanigest-local, conservando los de localhost para desarrollo.
+ensure_public_app_url() {
+  local url=${PUBLIC_APP_URL:-} id current
+  [ -n "$url" ] || return 0
+  [[ "$url" =~ ^https://[A-Za-z0-9.-]+$ ]] || fail "PUBLIC_APP_URL debe ser https://<dominio> sin ruta ni barra final"
+  id=$(find_id clients clientId sanigest-local)
+  [ -n "$id" ] || return 0
+  current=$(kc get "clients/$id" -r "$REALM" --fields redirectUris,webOrigins,attributes)
+  if grep -qF "\"$url/\"" <<<"$current" && grep -qF "\"$url\"" <<<"$current" \
+    && grep -qF "##$url/" <<<"$current"; then
+    return 0
+  fi
+  if change "cliente sanigest-local: admitir $url"; then
+    kc update "clients/$id" -r "$REALM" \
+      -s "redirectUris=[\"http://localhost:3000/\",\"$url/\"]" \
+      -s "webOrigins=[\"http://localhost:3000\",\"$url\"]" \
+      -s "attributes.\"post.logout.redirect.uris\"=http://localhost:3000/##$url/"
+  fi
+}
+
 ensure_service_scope() {
   local scope=$1 audience=$2 id include
   id=$(find_id client-scopes name "$scope")
@@ -293,6 +314,7 @@ main() {
   ensure_realm_settings
   ensure_public_client sanigest-local
   ensure_public_client sanigest-postman
+  ensure_public_app_url
   ensure_service_scope "$USER_SCOPE" "$USER_SERVICE_AUDIENCE"
   ensure_service_scope "$COMPANY_SCOPE" "$COMPANY_SERVICE_AUDIENCE"
   ensure_service_scope "$CUSTOMER_SCOPE" "$CUSTOMER_SERVICE_AUDIENCE"
