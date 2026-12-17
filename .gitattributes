@@ -4,3 +4,4 @@ SaniGest-Seminario-2/services/notification-service/src/main/resources/templates/
 
 # Scripts ejecutados dentro de contenedores Linux: siempre LF.
 *.sh text eol=lf
+Caddyfile text eol=lf
