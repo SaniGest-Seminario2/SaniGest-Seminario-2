@@ -12,3 +12,11 @@ dist/
 
 .idea/
 .DS_Store
+
+# Terraform (estado y configuración local; el estado real vive en S3)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+backend.hcl
+*.tfvars

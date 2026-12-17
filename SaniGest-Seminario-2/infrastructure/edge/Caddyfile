@@ -1,0 +1,28 @@
+# Único punto de entrada público (80/443). Certificados de Let's Encrypt automáticos para cada subdominio.
+# SANIGEST_DOMAIN: dominio raíz (por defecto <ip-con-guiones>.sslip.io, ver infrastructure/terraform).
+
+# Frontend (SPA): las rutas del router se resuelven a index.html.
+{$SANIGEST_DOMAIN} {
+	encode zstd gzip
+	root * /srv
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	header /index.html Cache-Control "no-cache"
+	try_files {path} /index.html
+	file_server
+}
+
+# Gateway REST.
+api.{$SANIGEST_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy gateway-service:8082
+}
+
+# Keycloak. Caddy envía X-Forwarded-*; Keycloak los acepta con KC_PROXY_HEADERS=xforwarded.
+auth.{$SANIGEST_DOMAIN} {
+	reverse_proxy keycloak:8080
+}
+
+# Mailpit: correos capturados (verificación de cuenta, invitaciones). Protegido con MP_UI_AUTH.
+mail.{$SANIGEST_DOMAIN} {
+	reverse_proxy mailpit:8025
+}
