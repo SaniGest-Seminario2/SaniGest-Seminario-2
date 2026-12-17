@@ -21,6 +21,18 @@ variable "github_repository" {
   default = "SaniGest-Seminario2/SaniGest-Seminario-2"
 }
 
+# IDs numéricos inmutables de la organización y del repositorio: GitHub los incluye en el sub del token OIDC.
+# Consultarlos con: gh api repos/<owner>/<repo> --jq '.owner.id, .id'
+variable "github_owner_id" {
+  type    = string
+  default = "353934099"
+}
+
+variable "github_repository_id" {
+  type    = string
+  default = "1458014126"
+}
+
 # Ramas cuyos workflows pueden asumir el rol de despliegue. "release" despliega; "main" solo para el workflow de
 # encender/apagar lanzado a mano.
 variable "github_branches" {

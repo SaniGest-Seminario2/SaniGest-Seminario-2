@@ -56,6 +56,9 @@ data "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
+  github_repository_with_ids = format("%s@%s/%s@%s",
+    split("/", var.github_repository)[0], var.github_owner_id,
+  split("/", var.github_repository)[1], var.github_repository_id)
   github_oidc_arn = var.github_oidc_provider_exists ? data.aws_iam_openid_connect_provider.github[0].arn : aws_iam_openid_connect_provider.github[0].arn
 }
 
@@ -75,7 +78,12 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = [for b in var.github_branches : "repo:${var.github_repository}:ref:refs/heads/${b}"]
+      # GitHub emite el sub con los IDs inmutables (repo:Owner@id/Repo@id:ref:...); se admite también el formato
+      # antiguo sin IDs. Valores exactos: un comodín admitiría organizaciones con un nombre que empiece igual.
+      values = flatten([for b in var.github_branches : [
+        "repo:${var.github_repository}:ref:refs/heads/${b}",
+        "repo:${local.github_repository_with_ids}:ref:refs/heads/${b}",
+      ]])
     }
   }
 }
