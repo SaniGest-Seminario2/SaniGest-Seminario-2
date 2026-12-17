@@ -3,19 +3,43 @@
 
 data "aws_caller_identity" "current" {}
 
-data "aws_vpc" "default" {
-  default = true
+# Red propia mínima (sin NAT Gateway, que cuesta ~32 USD/mes): una subred pública con internet gateway. No se usa la
+# VPC por defecto porque no todas las cuentas la tienen.
+data "aws_availability_zones" "available" {
+  state = "available"
 }
 
-data "aws_subnets" "default" {
-  filter {
-    name   = "vpc-id"
-    values = [data.aws_vpc.default.id]
+resource "aws_vpc" "main" {
+  cidr_block           = "10.40.0.0/16"
+  enable_dns_support   = true
+  enable_dns_hostnames = true
+  tags                 = { Name = "sanigest" }
+}
+
+resource "aws_internet_gateway" "main" {
+  vpc_id = aws_vpc.main.id
+  tags   = { Name = "sanigest" }
+}
+
+resource "aws_subnet" "public" {
+  vpc_id            = aws_vpc.main.id
+  cidr_block        = "10.40.1.0/24"
+  availability_zone = data.aws_availability_zones.available.names[0]
+  tags              = { Name = "sanigest-public" }
+}
+
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.main.id
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.main.id
   }
-  filter {
-    name   = "default-for-az"
-    values = ["true"]
-  }
+  tags = { Name = "sanigest-public" }
+}
+
+resource "aws_route_table_association" "public" {
+  subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public.id
 }
 
 # Amazon Linux 2023 trae el agente de SSM: se administra sin abrir el puerto 22 ni gestionar llaves SSH.
@@ -31,7 +55,7 @@ locals {
 resource "aws_security_group" "app" {
   name        = "sanigest-app"
   description = "SaniGest: solo HTTP/HTTPS publico (Caddy)"
-  vpc_id      = data.aws_vpc.default.id
+  vpc_id      = aws_vpc.main.id
 }
 
 resource "aws_vpc_security_group_ingress_rule" "http" {
@@ -60,11 +84,14 @@ resource "aws_vpc_security_group_egress_rule" "all" {
 }
 
 resource "aws_instance" "app" {
-  ami                    = data.aws_ssm_parameter.al2023.value
-  instance_type          = var.instance_type
-  subnet_id              = data.aws_subnets.default.ids[0]
-  vpc_security_group_ids = [aws_security_group.app.id]
-  iam_instance_profile   = aws_iam_instance_profile.app.name
+  ami           = data.aws_ssm_parameter.al2023.value
+  instance_type = var.instance_type
+  subnet_id     = aws_subnet.public.id
+  # user_data descarga paquetes en el primer arranque, antes de asociar la Elastic IP: necesita salida a Internet.
+  associate_public_ip_address = true
+  depends_on                  = [aws_route_table_association.public]
+  vpc_security_group_ids      = [aws_security_group.app.id]
+  iam_instance_profile        = aws_iam_instance_profile.app.name
   # Sin CRLF: en Windows git puede convertir los finales de línea y bash fallaría en la instancia.
   user_data = replace(file("${path.module}/user_data.sh"), "\r\n", "\n")
 
