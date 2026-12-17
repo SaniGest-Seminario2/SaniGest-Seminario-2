@@ -78,7 +78,7 @@ resource "aws_vpc_security_group_ingress_rule" "https" {
 
 resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.app.id
-  description       = "Salida: imagenes, paquetes, Let's Encrypt y SSM"
+  description       = "Salida: imagenes, paquetes, Lets Encrypt y SSM"
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"
 }
