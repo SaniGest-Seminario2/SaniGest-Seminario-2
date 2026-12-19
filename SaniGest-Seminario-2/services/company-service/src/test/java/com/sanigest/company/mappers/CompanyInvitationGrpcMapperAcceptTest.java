@@ -53,9 +53,15 @@ class CompanyInvitationGrpcMapperAcceptTest {
     }
 
     @Test
-    void rejectsMissingFields() {
-        var e = assertInvalid(AcceptInvitationRequest.getDefaultInstance(), "invitationId: Es obligatorio");
-        assertTrue(e.getMessage().contains("token: Es obligatorio"), e.getMessage());
+    void rejectsMissingInvitationId() {
+        assertInvalid(AcceptInvitationRequest.getDefaultInstance(), "invitationId: Es obligatorio");
+    }
+
+    @Test
+    void absentTokenIsAllowedButAnEmptyOneIsNot() {
+        var withoutToken = AcceptInvitationRequest.newBuilder().setInvitationId(INVITATION.toString()).build();
+        assertNull(mapper.toCommand(withoutToken).token());
+        assertInvalid(request(INVITATION.toString(), ""), "token: formato inválido");
     }
 
     @ParameterizedTest

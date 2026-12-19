@@ -33,7 +33,7 @@ describe('customerSchema', () => {
   it('teléfono', () => {
     expect(errorsOf({ primaryPhone: '(809) 555-1234' })).toEqual({})
     expect(errorsOf({ primaryPhone: '+1 809 555 1234' })).toEqual({})
-    expect(errorsOf({ primaryPhone: '12345' }).primaryPhone).toBe('Debe ser un teléfono válido (7 a 20 dígitos, +, espacios, guiones o paréntesis)')
+    expect(errorsOf({ primaryPhone: '12345' }).primaryPhone).toBe('Debe ser un teléfono válido (10 dígitos con 809, 829 u 849, o internacional con + y código de país)')
     expect(errorsOf({ secondaryPhone: 'abc1234' }).secondaryPhone).toBeDefined()
   })
 

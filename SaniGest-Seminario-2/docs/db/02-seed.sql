@@ -13,7 +13,7 @@ VALUES
 \c sanigest_company
 INSERT INTO companies (name, legal_name, tax_id, company_type, economic_activity, email,
                        province, municipality, currency, address, owner_id, created_at, updated_at)
-VALUES ('Ferretería El Progreso', 'Ferretería El Progreso SRL', '131234567',
+VALUES ('Ferretería El Progreso', 'Ferretería El Progreso SRL', '131234569',
         'PERSONA_JURIDICA', 'COMERCIO', 'info@elprogreso.com.do',
         'Santo Domingo', 'Santo Domingo Este', 'DOP', 'Av. San Vicente de Paúl #45',
         '11111111-1111-1111-1111-111111111111', now(), now());
@@ -35,10 +35,10 @@ INSERT INTO customers (id, company_id, customer_type, full_name, tax_id, primary
                        category, status, created_by, created_at, updated_at, version)
 VALUES
   ('cccccccc-0000-0000-0000-000000000001', 1, 'LEGAL_ENTITY', 'Constructora Bávaro SRL',
-   '101234567', '809-555-0303', 'compras@cbavaro.com.do', 'La Altagracia', 'Higüey',
+   '101234563', '809-555-0303', 'compras@cbavaro.com.do', 'La Altagracia', 'Higüey',
    'República Dominicana', 'TAX_CREDIT', 'CREDIT', 'CORPORATE', 'ACTIVE',
    '11111111-1111-1111-1111-111111111111', now(), now(), 0),
   ('cccccccc-0000-0000-0000-000000000002', 1, 'INDIVIDUAL', 'Juan Pérez',
-   '00112345678', '849-555-0404', NULL, 'Santiago', 'Santiago de los Caballeros',
+   '00112345673', '849-555-0404', NULL, 'Santiago', 'Santiago de los Caballeros',
    'República Dominicana', 'FINAL_CONSUMER', 'CASH', 'REGULAR', 'ACTIVE',
    '22222222-2222-2222-2222-222222222222', now(), now(), 0);

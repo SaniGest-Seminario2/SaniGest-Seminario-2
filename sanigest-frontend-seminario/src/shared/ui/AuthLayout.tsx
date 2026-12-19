@@ -18,7 +18,7 @@ const BENEFITS: ReadonlyArray<{ label: string; icon: ReactNode }> = [
 
 /**
  * Pantalla dividida de la maqueta (`.sg-auth` de `pages/auth/login.html`): hero de marca a la izquierda y contenido a la
- * derecha. Solo para la sesión expirada y los errores del arranque; el onboarding usa {@link OnboardingLayout}.
+ * derecha. Solo para lo previo a la sesión: invitación recibida, sesión expirada y errores del arranque; el onboarding usa {@link OnboardingLayout}.
  */
 export function AuthLayout({ title, subtitle, children, actions }: AuthLayoutProps) {
   return (

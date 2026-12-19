@@ -4,6 +4,7 @@ import com.sanigest.purchasing.enums.SupplierCategory;
 import com.sanigest.purchasing.enums.SupplierPaymentTerm;
 import com.sanigest.purchasing.enums.SupplierStatus;
 import com.sanigest.purchasing.enums.SupplyType;
+import com.sanigest.validation.DominicanPhone;
 import com.sanigest.validation.ValidEmail;
 
 import jakarta.validation.constraints.NotBlank;
@@ -34,7 +35,7 @@ public record CreateSupplierCommand(
     @Size(max = 150, message = "Debe tener como máximo 150 caracteres")
     String contactName,
 
-    @Pattern(regexp = PHONE_PATTERN, message = PHONE_MESSAGE)
+    @Pattern(regexp = DominicanPhone.PATTERN, message = DominicanPhone.MESSAGE)
     String phone,
 
     @Size(max = 254, message = "Debe tener como máximo 254 caracteres")
@@ -60,10 +61,6 @@ public record CreateSupplierCommand(
     @Size(max = 1000, message = "Debe tener como máximo 1000 caracteres")
     String notes
 ) {
-    /** Mismo formato que los teléfonos de clientes: {@code +} y área entre paréntesis opcionales; 7 a 20 caracteres. */
-    public static final String PHONE_PATTERN = "\\+?\\(?[0-9][0-9 ()\\-]{6,18}";
-    public static final String PHONE_MESSAGE = "Debe ser un teléfono válido (7 a 20 dígitos, +, espacios, guiones o paréntesis)";
-
     /** Copia con el documento ya normalizado por la política. */
     public CreateSupplierCommand withTaxId(String normalizedTaxId) {
         return new CreateSupplierCommand(companyId, name, normalizedTaxId, contactName, phone, email, address,

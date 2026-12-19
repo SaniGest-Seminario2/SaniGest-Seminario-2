@@ -27,7 +27,7 @@ Permiso: `SUPPLIERS_CREATE` (OWNER, ADMIN, PURCHASING_MANAGER; ver [company-rbac
 | `name` | Nombre comercial o razón social | Sí | ≤ 200 |
 | `taxId` | RNC o cédula | No | Con o sin guiones. RNC (9) o cédula (11) con dígito verificador; se guarda solo con dígitos. Único por empresa |
 | `contactName` | Persona de contacto | No | ≤ 150 |
-| `phone` | Teléfono | No | 7–20: dígitos, `+`, espacios, guiones, paréntesis (igual que clientes) |
+| `phone` | Teléfono | No | 10 dígitos con área 809, 829 u 849; extranjero con `+` y código de país (máx. 20 caracteres) (igual que clientes) |
 | `email` | Correo electrónico | No | ≤ 254; se guarda en minúsculas |
 | `address` | Dirección | No | ≤ 300 |
 | `supplyType` | Tipo de suministro | No | `BOTH` (productos y servicios, defecto), `PRODUCTS`, `SERVICES` |

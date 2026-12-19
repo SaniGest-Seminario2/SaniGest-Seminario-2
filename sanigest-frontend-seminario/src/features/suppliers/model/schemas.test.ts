@@ -23,7 +23,7 @@ describe('supplierSchema', () => {
 
   it('teléfono y correo con las reglas de clientes', () => {
     expect(errorsOf({ phone: '(809) 555-1234', email: 'compras@sol.do' })).toEqual({})
-    expect(errorsOf({ phone: '12345' }).phone).toBe('Debe ser un teléfono válido (7 a 20 dígitos, +, espacios, guiones o paréntesis)')
+    expect(errorsOf({ phone: '12345' }).phone).toBe('Debe ser un teléfono válido (10 dígitos con 809, 829 u 849, o internacional con + y código de país)')
     expect(errorsOf({ email: 'compras@' }).email).toBe('Debe ser un correo electrónico válido')
   })
 

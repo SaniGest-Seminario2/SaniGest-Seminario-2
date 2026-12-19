@@ -18,7 +18,7 @@ Ejemplo de cuerpo para crear:
 {
   "name": "Mi empresa",
   "legalName": "Mi empresa SRL",
-  "taxId": "123456789",
+  "taxId": "401007551",
   "companyType": "PERSONA_JURIDICA",
   "economicActivity": "SERVICIOS",
   "email": "contacto@ejemplo.com",
@@ -31,7 +31,7 @@ Ejemplo de cuerpo para crear:
 
 Los campos `legalName` y `address` son opcionales. Si `legalName` no se envía o está vacío, se utiliza `name`; si se omite `address`, se guarda como texto vacío. `economicActivity` y `municipality` siguen siendo obligatorios.
 
-El RNC o cédula se recibe como 9 u 11 dígitos sin guiones. Se valida su formato, no su dígito verificador. El correo debe tener un formato válido y un dominio con punto. La moneda debe ser un código ISO 4217 de tres letras mayúsculas reconocido por Java, por ejemplo `DOP` o `USD`. Provincia y municipio son texto: un catálogo geográfico relacionado sería preferible a enums si se necesita validar que un municipio pertenezca a una provincia.
+El RNC (9 dígitos) o la cédula (11) se recibe con o sin guiones, se valida con su dígito verificador y se guarda solo con dígitos. `PERSONA_JURIDICA` exige RNC; `PERSONA_FISICA` acepta cédula o RNC. El correo debe tener un formato válido y un dominio con punto. La moneda debe ser un código ISO 4217 de tres letras mayúsculas reconocido por Java, por ejemplo `DOP` o `USD`. Provincia y municipio son texto: un catálogo geográfico relacionado sería preferible a enums si se necesita validar que un municipio pertenezca a una provincia.
 
 ## gRPC
 

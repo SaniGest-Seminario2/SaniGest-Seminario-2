@@ -143,26 +143,26 @@ function NewCustomerForm({ onCreated }: { onCreated: (customer: CustomerBody) =>
         <div className={styles.grid}>
           <SelectField label="Tipo de cliente" options={options(CUSTOMER_TYPES, CUSTOMER_TYPE_LABELS)} {...typeField}
             error={errors.customerType?.message} />
-          <TextField label={isLegal ? 'Razón social' : 'Nombre completo'} required autoComplete="off" {...register('fullName')}
+          <TextField label={isLegal ? 'Razón social' : 'Nombre completo'} placeholder={isLegal ? 'Ej.: Distribuidora del Caribe SRL' : 'Ej.: Juan Pérez'} required autoComplete="off" {...register('fullName')}
             error={errors.fullName?.message} />
-          <TextField label={isLegal ? 'RNC' : 'Cédula o RNC'} required={taxIdRequired} inputMode="numeric" autoComplete="off"
+          <TextField label={isLegal ? 'RNC' : 'Cédula o RNC'} placeholder={isLegal ? '000-00000-0' : '000-0000000-0 o 000-00000-0'} required={taxIdRequired} inputMode="numeric" autoComplete="off"
             {...taxIdField} error={errors.taxId?.message}
             hint={taxIdRequired && !taxId?.trim()
               ? `El comprobante ${FISCAL_RECEIPT_SERIES[fiscalReceiptType]} requiere el RNC o la cédula del cliente.`
               : undefined} />
-          <TextField label="Teléfono principal" type="tel" autoComplete="off" {...register('primaryPhone')} error={errors.primaryPhone?.message} />
-          <TextField label="Correo electrónico" type="email" autoComplete="off" {...register('email')} error={errors.email?.message} />
-          <TextField label="Teléfono alternativo" type="tel" autoComplete="off" {...register('secondaryPhone')} error={errors.secondaryPhone?.message} />
+          <TextField label="Teléfono principal" placeholder="809-555-1234" type="tel" autoComplete="off" {...register('primaryPhone')} error={errors.primaryPhone?.message} />
+          <TextField label="Correo electrónico" placeholder="cliente@ejemplo.com" type="email" autoComplete="off" {...register('email')} error={errors.email?.message} />
+          <TextField label="Teléfono alternativo" placeholder="829-555-1234" type="tel" autoComplete="off" {...register('secondaryPhone')} error={errors.secondaryPhone?.message} />
         </div>
 
         <h3 className={styles.section}>Dirección de facturación</h3>
         <div className={styles.grid}>
           <div className={styles.wide}>
-            <TextField label="Dirección" autoComplete="off" {...register('address')} error={errors.address?.message} />
+            <TextField label="Dirección" placeholder="Calle, número y sector" autoComplete="off" {...register('address')} error={errors.address?.message} />
           </div>
-          <TextField label="Provincia" {...register('province')} error={errors.province?.message} />
-          <TextField label="Municipio" {...register('municipality')} error={errors.municipality?.message} />
-          <TextField label="País" {...register('country')} error={errors.country?.message} />
+          <TextField label="Provincia" placeholder="Ej.: Santiago" {...register('province')} error={errors.province?.message} />
+          <TextField label="Municipio" placeholder="Ej.: Santiago de los Caballeros" {...register('municipality')} error={errors.municipality?.message} />
+          <TextField label="País" placeholder="Ej.: República Dominicana" {...register('country')} error={errors.country?.message} />
         </div>
 
         <h3 className={styles.section}>Información fiscal y comercial</h3>
@@ -180,7 +180,7 @@ function NewCustomerForm({ onCreated }: { onCreated: (customer: CustomerBody) =>
         </div>
 
         <div className={styles.notes}>
-          <TextAreaField label="Observaciones" rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
+          <TextAreaField label="Observaciones" placeholder="Preferencias, horarios de entrega, información adicional..." rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
           <p className={styles.counter} aria-live="polite">{notes.length}/{NOTES_MAX}</p>
         </div>
 

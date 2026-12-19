@@ -114,6 +114,7 @@ function UserMenu() {
             <strong>{fullName || 'Mi cuenta'}</strong>
             {me?.email && <><br /><small>{me.email}</small></>}
           </div>
+          <Link className={styles.menuItem} to="/welcome" onClick={() => setOpen(false)}>Mis empresas</Link>
           <Link className={styles.menuItem} to="/profile" onClick={() => setOpen(false)}>Mi perfil</Link>
           <button type="button" className={styles.menuItem} onClick={() => void logout()}>Cerrar sesión</button>
         </div>

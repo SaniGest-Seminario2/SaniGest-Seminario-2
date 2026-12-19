@@ -193,7 +193,7 @@ class CompanyCreationIntegrationTest {
     }
 
     private static CreateCompanyRequest request(String name) {
-        return CreateCompanyRequest.newBuilder().setName(name).setLegalName(name + " SRL").setTaxId("123456789")
+        return CreateCompanyRequest.newBuilder().setName(name).setLegalName(name + " SRL").setTaxId("401007551")
             .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("SERVICIOS").setEmail("contacto@example.com")
             .setProvince("Santo Domingo").setMunicipality("Santo Domingo Este").setCurrency("DOP")
             .setAddress("Calle principal 1").build();

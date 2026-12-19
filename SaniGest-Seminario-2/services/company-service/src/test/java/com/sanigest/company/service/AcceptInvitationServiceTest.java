@@ -86,6 +86,35 @@ class AcceptInvitationServiceTest {
     }
 
     @Test
+    void withoutATokenTheVerifiedRecipientAccepts() {
+        var invitation = pending("accountant@example.com");
+        when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
+        when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
+        when(memberships.saveAndFlush(any())).thenAnswer(i -> {
+            CompanyMembership membership = i.getArgument(0);
+            ReflectionTestUtils.setField(membership, "id", UUID.randomUUID()); // lo asignaría JPA
+            return membership;
+        });
+
+        var result = service.acceptInvitation(command(null), IDENTITY);
+
+        assertEquals(InvitationStatus.ACCEPTED, invitation.getStatus());
+        assertEquals(CompanyRole.ACCOUNTANT, result.role());
+    }
+
+    @Test
+    void withoutATokenAnotherRecipientGetsTheGenericError() {
+        var invitation = pending("otra@example.com");
+        when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
+
+        var e = assertCode(ErrorCode.PERMISSION_DENIED, () -> service.acceptInvitation(command(null), IDENTITY));
+
+        assertEquals(AcceptInvitationService.INVALID_INVITATION, e.getMessage());
+        assertEquals(InvitationStatus.PENDING, invitation.getStatus());
+        verify(memberships, never()).saveAndFlush(any());
+    }
+
+    @Test
     void removedMemberRejoinsTheSameRowWithTheInvitedRoleAndBothActionsAreAudited() {
         var invitation = pending("accountant@example.com");
         var removed = new CompanyMembership(invitation.getCompany(), USER, CompanyRole.VIEWER);

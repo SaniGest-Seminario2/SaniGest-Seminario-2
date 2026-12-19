@@ -291,11 +291,11 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
               <div className={styles.grid}>
                 <SelectField label="Idioma" options={LANGUAGE_OPTIONS} error={err('general.language')} {...register('general.language')} />
                 {/* El contrato solo admite esta zona: se muestra, pero no se edita. */}
-                <TextField label="Zona horaria" readOnly error={err('general.timezone')} {...register('general.timezone')} />
+                <TextField label="Zona horaria" placeholder="America/Santo_Domingo" readOnly error={err('general.timezone')} {...register('general.timezone')} />
                 <SelectField label="Inicio ejercicio fiscal" options={FISCAL_YEAR_OPTIONS} error={err('general.fiscalYearStartMonth')}
                   {...register('general.fiscalYearStartMonth', numeric)} />
                 <SelectField label="Formato de fecha" options={DATE_FORMAT_OPTIONS} error={err('general.dateFormat')} {...register('general.dateFormat')} />
-                <TextField label="Decimales" type="number" min={0} max={4} step={1} error={err('general.quantityDecimals')}
+                <TextField label="Decimales" placeholder="Ej.: 2" type="number" min={0} max={4} step={1} error={err('general.quantityDecimals')}
                   {...register('general.quantityDecimals', numeric)} />
               </div>
             </section>
@@ -303,10 +303,10 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
             <section {...sectionProps('fiscal')}>
               <h3 className={styles.sectionTitle}>Fiscal</h3>
               <div className={styles.grid}>
-                <TextField label="Tasa general ITBIS (%)" type="number" step="any" min={0} max={100} error={err('fiscal.itbisRate')}
+                <TextField label="Tasa general ITBIS (%)" placeholder="Ej.: 18" type="number" step="any" min={0} max={100} error={err('fiscal.itbisRate')}
                   {...register('fiscal.itbisRate')} />
                 <SelectField label="Modalidad de facturación" options={INVOICING_OPTIONS} error={err('fiscal.invoicingMode')} {...register('fiscal.invoicingMode')} />
-                <TextField label="Comprobantes autorizados" spellCheck={false} autoCapitalize="characters"
+                <TextField label="Comprobantes autorizados" placeholder="Ej.: B01, B02" spellCheck={false} autoCapitalize="characters"
                   error={err('fiscal.enabledReceiptTypes')} {...register('fiscal.enabledReceiptTypes')} />
               </div>
             </section>
@@ -322,7 +322,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
                       onChange={field.onChange} onBlur={field.onBlur} ref={field.ref} error={fieldState.error?.message} />
                   )} />
                 ))}
-                <TextField label="Plazo habitual de crédito (días)" type="number" min={1} max={365} step={1}
+                <TextField label="Plazo habitual de crédito (días)" placeholder="Ej.: 30" type="number" min={1} max={365} step={1}
                   error={err('finance.defaultCreditTermDays')} {...register('finance.defaultCreditTermDays', numeric)} />
               </div>
               <p className={styles.note}>{FINANCE_NOTE}</p>
@@ -331,7 +331,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
             <section {...sectionProps('inventory')}>
               <h3 className={styles.sectionTitle}>Inventario</h3>
               <div className={styles.grid}>
-                <TextField label="Almacén principal" error={err('inventory.mainWarehouseName')} {...register('inventory.mainWarehouseName')} />
+                <TextField label="Almacén principal" placeholder="Ej.: Almacén central" error={err('inventory.mainWarehouseName')} {...register('inventory.mainWarehouseName')} />
                 <SelectField label="Método de valoración" options={VALUATION_OPTIONS} error={err('inventory.valuationMethod')}
                   {...register('inventory.valuationMethod')} />
                 {checkbox('Avisar existencia mínima', 'inventory.lowStockAlert')}
@@ -342,11 +342,11 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
             <section {...sectionProps('documents')}>
               <h3 className={styles.sectionTitle}>Documentos</h3>
               <div className={styles.grid}>
-                <TextField label="Nombre en facturas" error={err('documents.invoiceDisplayName')} {...register('documents.invoiceDisplayName')} />
-                <TextField label="Pie de factura" error={err('documents.invoiceFooter')} {...register('documents.invoiceFooter')} />
-                <TextField label="Prefijo cotizaciones" autoCapitalize="characters" spellCheck={false}
+                <TextField label="Nombre en facturas" placeholder="Ej.: Ferretería El Progreso" error={err('documents.invoiceDisplayName')} {...register('documents.invoiceDisplayName')} />
+                <TextField label="Pie de factura" placeholder="Ej.: Gracias por su compra" error={err('documents.invoiceFooter')} {...register('documents.invoiceFooter')} />
+                <TextField label="Prefijo cotizaciones" placeholder="Ej.: COT" autoCapitalize="characters" spellCheck={false}
                   error={err('documents.quotePrefix')} {...upperCase('documents.quotePrefix')} />
-                <TextField label="Prefijo recibos" autoCapitalize="characters" spellCheck={false}
+                <TextField label="Prefijo recibos" placeholder="Ej.: REC" autoCapitalize="characters" spellCheck={false}
                   error={err('documents.receiptPrefix')} {...upperCase('documents.receiptPrefix')} />
                 {checkbox('Mostrar logo', 'documents.showLogo')}
                 {checkbox('Mostrar contacto', 'documents.showContact')}

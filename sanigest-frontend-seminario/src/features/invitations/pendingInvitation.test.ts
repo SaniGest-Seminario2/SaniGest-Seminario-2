@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  capturePendingInvitation, hasPendingInvitation, PENDING_INVITATION_TTL_MS, takePendingInvitation,
+  capturePendingInvitation, hasPendingInvitation, parseInvitationLink, PENDING_INVITATION_TTL_MS, takePendingInvitation,
 } from './pendingInvitation'
 
 const ID = '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f'
@@ -17,6 +17,27 @@ beforeEach(() => {
 })
 
 describe('pendingInvitation', () => {
+  it('captura la invitación del fragmento, como llega en el correo, y limpia la URL', () => {
+    visit(`/invitations/accept#invitationId=${ID}&token=${TOKEN}`)
+    capturePendingInvitation()
+    expect(window.location.pathname).toBe('/invitations/accept')
+    expect(window.location.hash).toBe('')
+    expect(takePendingInvitation()).toEqual({ invitationId: ID, token: TOKEN })
+  })
+
+  it('un fragmento inválido no guarda nada pero se borra de la URL', () => {
+    visit(`/invitations/accept#invitationId=${ID}&token=abc`)
+    capturePendingInvitation()
+    expect(sessionStorage.length).toBe(0)
+    expect(window.location.hash).toBe('')
+  })
+
+  it('un enlace pegado se lee del fragmento o del query', () => {
+    const expected = { invitationId: ID, token: TOKEN }
+    expect(parseInvitationLink(`http://localhost:3000/invitations/accept#invitationId=${ID}&token=${TOKEN}`)).toEqual(expected)
+    expect(parseInvitationLink(`http://localhost:3000/invitations/accept?invitationId=${ID}&token=${TOKEN}`)).toEqual(expected)
+  })
+
   it('captura la invitación y limpia el query de la URL', () => {
     visit(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation()

@@ -74,7 +74,7 @@ Textos del 400 (los mismos que clientes donde aplica):
 |---|---|
 | `name` | `Es obligatorio` · `Debe tener como máximo 200 caracteres` |
 | `taxId` | `Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido` |
-| `phone` | `Debe ser un teléfono válido (7 a 20 dígitos, +, espacios, guiones o paréntesis)` |
+| `phone` | `Debe ser un teléfono válido (10 dígitos con 809, 829 u 849, o internacional con + y código de país)` |
 | `email` | `Debe ser un correo electrónico válido` |
 | `creditTermDays` | `Es obligatorio cuando la condición de pago es a crédito` · `No aplica cuando la condición de pago es de contado` · `Debe ser 15, 30, 60 o 90 días` · `Debe ser un número entero` (gateway) |
 | otros textos | `Debe tener como máximo N caracteres` |

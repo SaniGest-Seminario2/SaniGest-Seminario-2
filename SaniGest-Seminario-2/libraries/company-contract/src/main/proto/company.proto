@@ -10,8 +10,10 @@ service CompanyService {
   // Registra una invitación PENDING y su evento de outbox. No envía el correo: la entrega es asíncrona.
   // Operación de escritura: el cliente no debe reintentarla automáticamente.
   rpc CreateInvitation(CreateInvitationRequest) returns (CompanyInvitationResponse);
-  // El destinatario autenticado acepta una invitación PENDING presentando su token. Crea la membresía en la
-  // misma transacción que la transición a ACCEPTED. No requiere membresía previa en la empresa.
+  // El destinatario autenticado (correo verificado vigente igual al de la invitación) acepta una invitación PENDING.
+  // El token del enlace es opcional: si viene, debe coincidir; si no, autoriza la identidad verificada, como en
+  // DeclineInvitation. Crea la membresía en la misma transacción que la transición a ACCEPTED. No requiere membresía
+  // previa en la empresa.
   // Idempotente para el mismo destinatario: repetirla tras un éxito devuelve el estado actual sin nuevos efectos.
   // Operación de escritura: el cliente no debe reintentarla automáticamente.
   rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse);
@@ -147,7 +149,9 @@ enum MembershipStatus {
 // El destinatario se obtiene del JWT validado; la empresa y el rol, de la invitación almacenada.
 message AcceptInvitationRequest {
   string invitation_id = 1;                   // UUID de la invitación
-  string token = 2;                           // token original, sin transformar
+  // Token original, sin transformar. Ausente: se acepta desde "mis invitaciones" (solo identidad verificada).
+  // Presente pero vacío o mal formado: INVALID_ARGUMENT, para que un enlace dañado no pase por uno sin token.
+  optional string token = 2;
 }
 
 // Solo metadatos: nunca contiene el token, su hash, material cifrado ni el enlace.

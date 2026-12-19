@@ -98,7 +98,7 @@ El destino debe ser un miembro ACTIVE (400 si está suspendido o dado de baja; 4
 @startuml
 [*] --> PENDING : crear (token + evento de entrega)
 PENDING --> PENDING : resend\n(token rotado, vigencia renovada,\nevento de entrega nuevo)
-PENDING --> ACCEPTED : accept (token + correo verificado)
+PENDING --> ACCEPTED : accept (correo verificado;\ntoken opcional)
 PENDING --> REVOKED : revoke
 PENDING --> DECLINED : decline (destinatario)
 PENDING --> EXPIRED : vence (estado efectivo en consultas)

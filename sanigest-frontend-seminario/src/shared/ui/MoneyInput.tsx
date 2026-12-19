@@ -36,7 +36,7 @@ export function MoneyInput({ label, value, onChange, onBlur, name, error, hint, 
       {(control) => (
         <div className={showPrefix ? styles.money : undefined}>
           {showPrefix && <span className={styles.moneyPrefix} aria-hidden="true">RD$</span>}
-          <input {...control} ref={ref} name={name} type="text" inputMode="decimal" autoComplete="off"
+          <input {...control} ref={ref} name={name} type="text" placeholder="0.00" inputMode="decimal" autoComplete="off"
             className={showPrefix ? `${styles.control} ${styles.moneyControl}` : styles.control} disabled={disabled} value={display}
             // Con 0.00 se empieza vacío: así lo escrito no queda detrás de los ceros.
             onFocus={() => setDraft(value === '0.00' ? '' : value)}
