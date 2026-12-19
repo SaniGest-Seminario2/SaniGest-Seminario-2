@@ -1,0 +1,121 @@
+server:
+  port: ${PORT:8088}
+
+spring:
+  datasource:
+    url: ${CATALOG_DB_URL:jdbc:postgresql://localhost:5432/sanigest_catalog}
+    username: ${CATALOG_DB_USERNAME:catalog}
+    password: ${CATALOG_DB_PASSWORD}
+
+  jpa:
+    open-in-view: false
+    # Los scripts de db/ dependen de las tablas que crea Hibernate.
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: ${CATALOG_DDL_AUTO:update}
+
+  # Indice unico (company_id, lower(sku)), CHECK que Hibernate no expresa y contador de SKU. Scripts idempotentes.
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/products.sql
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
+          # Solo RS256 (firma asimetrica de Keycloak). Un token HS256/none se rechaza antes de validar claims.
+          jws-algorithms: RS256
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+# Sin JWT solo GET /actuator/health, /health/liveness y /health/readiness (libraries/security).
+# Readiness: PostgreSQL. User/Company/Purchasing Service y Keycloak quedan fuera: su caida deniega las operaciones (fail-closed)
+# pero no debe sacar de servicio a este (fallo en cascada).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+      show-details: never
+      show-components: never
+
+catalog:
+  grpc:
+    port: ${CATALOG_GRPC_PORT:50055}
+
+# Dependencias gRPC (fuera de la transaccion): identidad del actor y autorizacion (CheckPermissions).
+user:
+  grpc:
+    target: ${USER_GRPC_TARGET:localhost:50052}
+    timeout: ${USER_GRPC_TIMEOUT:10s}
+
+company:
+  grpc:
+    target: ${COMPANY_GRPC_TARGET:localhost:50051}
+    timeout: ${COMPANY_GRPC_TIMEOUT:10s}
+
+# Proveedor principal. Deadline corto: en la ficha es un dato complementario y sin respuesta se muestra sin nombre.
+purchasing:
+  grpc:
+    target: ${PURCHASING_GRPC_TARGET:localhost:50054}
+    timeout: ${CATALOG_PURCHASING_GRPC_TIMEOUT:3s}
+
+# Audiencia obligatoria (claim aud) de los access tokens de usuario, en HTTP y en gRPC (libraries/security).
+sanigest:
+  security:
+    jwt:
+      audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
+    # Servicios que pueden llamar a este por gRPC y a qué métodos (docs/service-to-service-auth.md). Deniega por
+    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario).
+    service-auth:
+      audience: ${CATALOG_SERVICE_AUDIENCE:sanigest-catalog-service}
+      required-scope: sanigest.catalog.delegated
+      callers:
+        - client-id: sanigest-gateway-service
+          methods:
+            - sanigest.catalog.v1.ProductService/*
+    # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
+    # El secreto no tiene valor por defecto: sin CATALOG_SERVICE_CLIENT_SECRET el servicio no arranca.
+    service-client:
+      client-id: ${CATALOG_SERVICE_CLIENT_ID:sanigest-catalog-service}
+      client-secret: ${CATALOG_SERVICE_CLIENT_SECRET}
+      token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
+
+# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
+# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+  grpc:
+    tls:
+      mode: ${GRPC_TLS_MODE:PLAINTEXT}
+      certificate-chain: ${GRPC_TLS_CERTIFICATE_CHAIN:}
+      private-key: ${GRPC_TLS_PRIVATE_KEY:}
+      trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}
+
+# Caché Redis (libraries/cache). Solo optimización y fail-open: si Redis cae, se consulta la fuente real; por eso
+# Redis no forma parte de readiness. Timeout corto para que un Redis lento no frene la solicitud.
+sanigest.cache:
+  enabled: ${CACHE_ENABLED:false}
+  key-prefix: catalog
+
+spring.data.redis:
+  url: ${REDIS_URL:redis://localhost:6379}
+  timeout: ${REDIS_TIMEOUT:200ms}
+  connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
+
+management.health.redis.enabled: false
+
+# Identidad del actor (issuer, sub) -> UUID interno. El TTL es lo que tarda una suspension en surtir efecto aqui.
+catalog.current-user-cache:
+  ttl: ${CATALOG_CURRENT_USER_CACHE_TTL:60s}

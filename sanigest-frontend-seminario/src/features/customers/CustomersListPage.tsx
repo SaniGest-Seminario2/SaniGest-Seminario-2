@@ -2,6 +2,7 @@ import { useLocation } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
+import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatMoney } from '@/shared/lib/money'
@@ -14,7 +15,6 @@ import { STATUSES } from './model/schemas'
 import {
   CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS, PAYMENT_TERM_LABELS, type CustomerListItem, type CustomerStatus,
 } from './model/types'
-import styles from './CustomersListPage.module.css'
 
 export const CUSTOMERS_PAGE_SIZE = 20
 const NOT_AVAILABLE = 'El listado de clientes aún no está disponible.'
@@ -90,20 +90,12 @@ function CustomersListPage() {
 /** Indicadores de toda la empresa, sin filtros. Un fallo no impide usar el listado: quedan en "—". */
 function Summary({ companyId }: { companyId: number }) {
   const { data } = useGetCustomersSummaryQuery(companyId)
-  const items = [
-    ['Total de clientes', data?.totalCustomers],
-    ['Clientes activos', data?.activeCustomers],
-    ['Con saldo pendiente', data?.customersWithBalance],
-    ['Balance pendiente', data?.outstandingBalance ? formatMoney(data.outstandingBalance) : null],
-  ] as const
   return (
-    <div className={styles.summary}>
-      {items.map(([label, value]) => (
-        <div key={label}>
-          <small>{label}</small>
-          <strong>{value ?? EMPTY}</strong>
-        </div>
-      ))}
-    </div>
+    <Indicators items={[
+      { label: 'Total de clientes', value: data?.totalCustomers },
+      { label: 'Clientes activos', value: data?.activeCustomers },
+      { label: 'Con saldo pendiente', value: data?.customersWithBalance },
+      { label: 'Balance pendiente', value: data?.outstandingBalance ? formatMoney(data.outstandingBalance) : null },
+    ]} />
   )
 }

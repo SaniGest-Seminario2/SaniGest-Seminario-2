@@ -19,6 +19,8 @@ type MoneyInputProps = {
    * monto en cero se muestra como "0", como en la maqueta.
    */
   showPrefix?: boolean
+  /** Distingue "sin escribir" (`''`) de cero, para que un monto obligatorio pueda validarse. */
+  allowEmpty?: boolean
   ref?: Ref<HTMLInputElement>
 }
 
@@ -28,9 +30,9 @@ type MoneyInputProps = {
  * solo presentación. Pensado para `Controller` de react-hook-form.
  */
 export function MoneyInput({ label, value, onChange, onBlur, name, error, hint, required, disabled, showPrefix = true,
-  ref }: MoneyInputProps) {
+  allowEmpty = false, ref }: MoneyInputProps) {
   const [draft, setDraft] = useState<string | null>(null)
-  const display = draft ?? (!showPrefix && value === '0.00' ? '0' : formatMoneyAmount(value))
+  const display = draft ?? (allowEmpty && value === '' ? '' : !showPrefix && value === '0.00' ? '0' : formatMoneyAmount(value))
   return (
     <FormField label={label} error={error} hint={hint} required={required}>
       {(control) => (
@@ -43,7 +45,7 @@ export function MoneyInput({ label, value, onChange, onBlur, name, error, hint, 
             onChange={(event) => {
               const next = sanitizeMoneyDraft(event.target.value)
               setDraft(next)
-              onChange(normalizeMoney(next) ?? '0.00')
+              onChange(allowEmpty && next === '' ? '' : normalizeMoney(next) ?? '0.00')
             }}
             onBlur={() => {
               setDraft(null)

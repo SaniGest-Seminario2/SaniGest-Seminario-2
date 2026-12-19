@@ -17,8 +17,9 @@ type Options<Detail, Input extends FieldValues, Output> = {
   /** Consulta del detalle; debe pedirse con `refetchOnMountOrArgChange` para no editar una copia vieja. */
   query: { data?: Detail; isFetching: boolean; fulfilledTimeStamp?: number }
   fields: readonly Path<Input>[]
-  /** Campo del documento, donde se muestra el 409 por duplicado. */
-  taxIdField: Path<Input>
+  /** Campo único por empresa (documento, SKU), donde se muestra el 409 por duplicado. */
+  uniqueField: Path<Input>
+  duplicateMessage?: string
   save: (values: Output, version: number) => Promise<unknown>
   /** Vuelve a pedir el detalle al servidor, sin usar la caché. */
   reload: () => Promise<Detail>
@@ -31,7 +32,7 @@ type Options<Detail, Input extends FieldValues, Output> = {
  * formulario ni su `version`, que solo cambian con "Cargar la versión actual".
  */
 export function useRecordEditor<Detail extends { version: number }, Input extends FieldValues, Output>({
-  query, fields, taxIdField, save, reload, detailPath, from,
+  query, fields, uniqueField, duplicateMessage = DUPLICATE, save, reload, detailPath, from,
 }: Options<Detail, Input, Output>) {
   const navigate = useNavigate()
   const [openedAt] = useState(() => Date.now())
@@ -45,7 +46,7 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
   }
 
   /**
-   * El gateway no dice si el 409 es por la versión o por el documento: se deduce comparando la versión del servidor
+   * El gateway no dice si el 409 es por la versión o por el campo único: se deduce comparando la versión del servidor
    * con la que se cargó.
    */
   async function explainConflict(loaded: Detail, setError: UseFormSetError<Input>) {
@@ -57,7 +58,7 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
       return
     }
     if (current.version === loaded.version) {
-      setError(taxIdField, { type: 'server', message: DUPLICATE }, { shouldFocus: true })
+      setError(uniqueField, { type: 'server', message: duplicateMessage }, { shouldFocus: true })
       return
     }
     setNotice(

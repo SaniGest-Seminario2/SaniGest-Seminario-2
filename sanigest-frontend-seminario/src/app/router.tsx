@@ -9,6 +9,10 @@ import { EditSupplierRoute } from '@/features/suppliers/EditSupplierPage'
 import { SuppliersRoute } from '@/features/suppliers/NewSupplierPage'
 import { SupplierDetailRoute } from '@/features/suppliers/SupplierDetailPage'
 import { SuppliersListRoute } from '@/features/suppliers/SuppliersListPage'
+import { EditProductRoute } from '@/features/products/EditProductPage'
+import { NewProductRoute } from '@/features/products/NewProductPage'
+import { ProductDetailRoute } from '@/features/products/ProductDetailPage'
+import { ProductsListRoute } from '@/features/products/ProductsListPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
 import { WelcomePage } from '@/features/onboarding/WelcomePage'
@@ -64,6 +68,11 @@ export const routes: RouteObject[] = [
               { path: 'suppliers/new', element: <SuppliersRoute /> },
               { path: 'suppliers/:supplierId', element: <SupplierDetailRoute /> },
               { path: 'suppliers/:supplierId/edit', element: <EditSupplierRoute /> },
+              // Detrás de VITE_FEATURE_PRODUCTS: con el flag apagado responde "Página no encontrada".
+              { path: 'products', element: <ProductsListRoute /> },
+              { path: 'products/new', element: <NewProductRoute /> },
+              { path: 'products/:productId', element: <ProductDetailRoute /> },
+              { path: 'products/:productId/edit', element: <EditProductRoute /> },
             ],
           },
         ],

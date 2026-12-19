@@ -79,3 +79,8 @@ purchasing:
   grpc:
     target: ${PURCHASING_GRPC_TARGET:localhost:50054}
     timeout: ${PURCHASING_GRPC_TIMEOUT:10s}
+
+catalog:
+  grpc:
+    target: ${CATALOG_GRPC_TARGET:localhost:50055}
+    timeout: ${CATALOG_GRPC_TIMEOUT:10s}

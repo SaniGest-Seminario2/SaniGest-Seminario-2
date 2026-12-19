@@ -30,3 +30,13 @@
     grid-template-columns: 1fr;
   }
 }
+/* `.articulo-rentabilidad`: dos tarjetas dentro de un formulario. */
+.summary.pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 20px;
+}
+@media (max-width: 600px) {
+  .summary.pair {
+    grid-template-columns: 1fr;
+  }
+}

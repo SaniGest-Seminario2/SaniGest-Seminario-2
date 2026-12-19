@@ -19,16 +19,17 @@ grants ni implicit), `fullScopeAllowed=false`, sin el rol `USER` en su service a
 
 | Cliente | Default scopes | Audiencias en su token |
 |---|---|---|
-| `sanigest-gateway-service` | `basic`, `sanigest.user.delegated`, `sanigest.company.delegated`, `sanigest.customer.delegated`, `sanigest.purchasing.delegated` | `sanigest-user-service`, `sanigest-company-service`, `sanigest-customer-service`, `sanigest-purchasing-service` |
+| `sanigest-gateway-service` | `basic`, `sanigest.user.delegated`, `sanigest.company.delegated`, `sanigest.customer.delegated`, `sanigest.purchasing.delegated`, `sanigest.catalog.delegated` | `sanigest-user-service`, `sanigest-company-service`, `sanigest-customer-service`, `sanigest-purchasing-service`, `sanigest-catalog-service` |
 | `sanigest-company-service` | `basic`, `sanigest.user.delegated` | `sanigest-user-service` |
 | `sanigest-customer-service` | `basic`, `sanigest.user.delegated`, `sanigest.company.delegated` | `sanigest-user-service`, `sanigest-company-service` |
 | `sanigest-purchasing-service` | `basic`, `sanigest.user.delegated`, `sanigest.company.delegated` | `sanigest-user-service`, `sanigest-company-service` |
+| `sanigest-catalog-service` | `basic`, `sanigest.user.delegated`, `sanigest.company.delegated`, `sanigest.purchasing.delegated` | `sanigest-user-service`, `sanigest-company-service`, `sanigest-purchasing-service` |
 
 Cada client scope `sanigest.<servicio>.delegated` lleva un mapper de audiencia hacia su servicio e `include.in.token.scope=true`.
 user-service y notification-service no llaman a nadie por gRPC: no tienen cliente.
 
 Los secretos solo existen en variables de entorno (`GATEWAY_SERVICE_CLIENT_SECRET`, `COMPANY_SERVICE_CLIENT_SECRET`,
-`CUSTOMER_SERVICE_CLIENT_SECRET`, `PURCHASING_SERVICE_CLIENT_SECRET`): sin
+`CUSTOMER_SERVICE_CLIENT_SECRET`, `PURCHASING_SERVICE_CLIENT_SECRET`, `CATALOG_SERVICE_CLIENT_SECRET`): sin
 valor por defecto en `config-data/` ni en `compose.yml`, mínimo 32 caracteres. `keycloak-provisioner` los registra en
 Keycloak; para rotarlos se cambia `.env` y se repite `docker compose up` (el provisioner actualiza el secreto y los servicios
 lo leen al reiniciar). Keycloak invalida el secreto anterior en el acto: rotar en una ventana en la que se reinicien los
@@ -50,6 +51,10 @@ operación solo-servicio; los endpoints de usuario no son invocables con un toke
 | `sanigest-purchasing-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-purchasing-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-gateway-service` | purchasing-service | `SupplierService/*` (todas) | `sanigest-purchasing-service` | `sanigest.purchasing.delegated` | Delegada |
+| `sanigest-catalog-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
+| `sanigest-catalog-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
+| `sanigest-catalog-service` | purchasing-service | `SupplierService/GetSupplier` | `sanigest-purchasing-service` | `sanigest.purchasing.delegated` | Delegada |
+| `sanigest-gateway-service` | catalog-service | `ProductService/*` (todas) | `sanigest-catalog-service` | `sanigest.catalog.delegated` | Delegada |
 
 La matriz está en `sanigest.security.service-auth.callers` de cada servicio destino (`config-data/user-service.yml`,
 `config-data/company-service.yml`). El comodín `Servicio/*` cubre solo los métodos de ese servicio. Un método nuevo de
@@ -81,7 +86,7 @@ cacheado (≤ 15 min). No hay modo degradado ni bypass.
 
 ## Autorización distribuida (`CheckPermissions`)
 
-`CompanyService/CheckPermissions` es la API para que los servicios futuros (catalog, billing…) autoricen. La decisión
+`CompanyService/CheckPermissions` es la API para que los demás servicios (customer, purchasing, catalog y los futuros, como billing) autoricen. La decisión
 combina, en cada llamada y sin caché:
 
 1. **Servicio llamante**: token de servicio válido y presente en la matriz (hoy solo el gateway; cada servicio nuevo se

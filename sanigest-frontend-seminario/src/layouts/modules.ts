@@ -1,4 +1,5 @@
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
+import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
 import type { Permission } from '@/shared/types/permissions'
 
@@ -22,6 +23,7 @@ const useNewCustomerVisible = () => {
   return canCreate && !canRead
 }
 const useSuppliersVisible = () => useSuppliersAccess().canRead
+const useProductsVisible = () => useProductsAccess().canRead
 
 export const APP_MODULES: readonly AppModule[] = [
   { to: '/team', label: 'Empresa y equipo', anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
@@ -30,4 +32,6 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/customers/new', label: 'Nuevo cliente', useVisible: useNewCustomerVisible },
   // Detrás de VITE_FEATURE_SUPPLIERS y SUPPLIERS_READ (lo decide `useSuppliersAccess`). `/suppliers/...` comparte la miga.
   { to: '/suppliers', label: 'Proveedores', useVisible: useSuppliersVisible },
+  // Detrás de VITE_FEATURE_PRODUCTS y PRODUCTS_READ (lo decide `useProductsAccess`).
+  { to: '/products', label: 'Productos y servicios', useVisible: useProductsVisible },
 ]

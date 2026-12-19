@@ -1,0 +1,18 @@
+/* `.stock-*` de la maqueta (styles/main.css). */
+.ok,
+.minimum,
+.low {
+  font-weight: 700;
+}
+.ok {
+  color: #18734a;
+}
+.minimum {
+  color: #946200;
+}
+.low {
+  color: #b42318;
+}
+.none {
+  color: #64748b;
+}

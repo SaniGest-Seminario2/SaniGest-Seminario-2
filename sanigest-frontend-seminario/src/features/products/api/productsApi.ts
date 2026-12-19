@@ -1,0 +1,53 @@
+import { baseApi, companyPath, isUncertainWrite, type Page } from '@/shared/api'
+import type {
+  CreateProductRequest, ProductDetail, ProductListItem, ProductListParams, ProductSummary, UpdateProductRequest,
+} from '../model/types'
+
+type ProductKey = { companyId: number; id: string }
+
+const productPath = ({ companyId, id }: ProductKey) => companyPath(companyId, `/products/${encodeURIComponent(id)}`)
+
+/** Contrato: docs/api/products.md (catalog-service). Las escrituras no se reintentan: tras un 504 pudieron guardarse. */
+export const productsApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    /** Solo se envían los parámetros con valor: los valores por defecto los decide el servidor. */
+    getProducts: build.query<Page<ProductListItem>, ProductListParams>({
+      query: ({ companyId, ...params }) => ({
+        url: companyPath(companyId, '/products'),
+        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+      }),
+      providesTags: ['Product'],
+    }),
+    getProductsSummary: build.query<ProductSummary, number>({
+      query: (companyId) => companyPath(companyId, '/products/summary'),
+      providesTags: ['Product'],
+    }),
+    createProduct: build.mutation<ProductDetail, { companyId: number; body: CreateProductRequest }>({
+      query: ({ companyId, body }) => ({ url: companyPath(companyId, '/products'), method: 'POST', body }),
+      invalidatesTags: ['Product'],
+    }),
+    getProduct: build.query<ProductDetail, ProductKey>({
+      query: productPath,
+      providesTags: ['Product'],
+    }),
+    updateProduct: build.mutation<ProductDetail, ProductKey & { body: UpdateProductRequest }>({
+      query: ({ body, ...key }) => ({ url: productPath(key), method: 'PUT', body }),
+      // Un rechazo no cambió nada; tras un 504 sí pudo cambiar.
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Product']),
+      // La ficha se abre con lo guardado, sin mostrar un instante los datos anteriores.
+      async onQueryStarted({ companyId, id }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          dispatch(productsApi.util.updateQueryData('getProduct', { companyId, id }, () => data))
+        } catch {
+          // El error lo muestra la pantalla.
+        }
+      },
+    }),
+  }),
+})
+
+export const {
+  useCreateProductMutation, useGetProductQuery, useGetProductsQuery, useGetProductsSummaryQuery, useLazyGetProductQuery,
+  useUpdateProductMutation,
+} = productsApi

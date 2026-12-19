@@ -1,0 +1,201 @@
+syntax = "proto3";
+package sanigest.catalog.v1;
+option java_package = "com.sanigest.contract.catalog.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+
+// Productos y servicios de una empresa (artículos del catálogo). Toda operación es delegada: el actor sale del JWT
+// reenviado y la autorización se evalúa en Company Service (CheckPermissions) para company_id. Ver docs/product-api.md.
+//
+// Dinero y cantidades viajan como texto decimal (nunca double): el dinero con 2 decimales y las cantidades con hasta 4,
+// sin ceros sobrantes en las respuestas. Un texto opcional vacío equivale a "sin valor".
+service ProductService {
+  // Registra un artículo. Exige PRODUCTS_CREATE. SKU único por empresa sin distinguir mayúsculas: repetirlo devuelve
+  // ALREADY_EXISTS; vacío, lo genera el servicio. Escritura no idempotente: el cliente no debe reintentarla (sin SKU,
+  // repetirla duplica el artículo).
+  rpc CreateProduct(CreateProductRequest) returns (ProductResponse);
+  // Listado paginado. Exige PRODUCTS_READ. Solo lectura.
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+  // Indicadores de toda la empresa, sin filtros. Exige PRODUCTS_READ. Solo lectura.
+  rpc GetProductSummary(GetProductSummaryRequest) returns (ProductSummaryResponse);
+  // Ficha. Exige PRODUCTS_READ. Solo lectura. NOT_FOUND si no existe en esa empresa o si el id no es un UUID (mismo
+  // mensaje).
+  rpc GetProduct(GetProductRequest) returns (ProductResponse);
+  // Exige PRODUCTS_UPDATE. Reemplaza todos los campos editables. El tipo no cambia y las existencias no se editan aquí.
+  // Concurrencia optimista: si `version` no es la vigente devuelve ALREADY_EXISTS, igual que un SKU de otro artículo.
+  rpc UpdateProduct(UpdateProductRequest) returns (ProductResponse);
+}
+
+enum ProductType {
+  PRODUCT_TYPE_UNSPECIFIED = 0;               // Inválido en escrituras; "todos" en el listado
+  PRODUCT_TYPE_PRODUCT = 1;
+  PRODUCT_TYPE_SERVICE = 2;
+}
+
+// Lista fija por ahora; la administración de categorías por empresa queda para después.
+enum ProductCategory {
+  PRODUCT_CATEGORY_UNSPECIFIED = 0;           // Sin categoría
+  PRODUCT_CATEGORY_OFFICE_SUPPLIES = 1;       // Productos
+  PRODUCT_CATEGORY_TECHNOLOGY = 2;
+  PRODUCT_CATEGORY_MERCHANDISE = 3;
+  PRODUCT_CATEGORY_FOOD_AND_BEVERAGES = 4;
+  PRODUCT_CATEGORY_CONSULTING = 5;            // Servicios
+  PRODUCT_CATEGORY_MAINTENANCE = 6;
+  PRODUCT_CATEGORY_PROFESSIONAL_SERVICES = 7;
+  PRODUCT_CATEGORY_OTHER = 8;                 // Ambos
+}
+
+enum ProductUnit {
+  PRODUCT_UNIT_UNSPECIFIED = 0;               // Inválido
+  PRODUCT_UNIT_UNIT = 1;                      // Productos
+  PRODUCT_UNIT_BOX = 2;
+  PRODUCT_UNIT_PACKAGE = 3;
+  PRODUCT_UNIT_POUND = 4;
+  PRODUCT_UNIT_KILOGRAM = 5;
+  PRODUCT_UNIT_LITER = 6;
+  PRODUCT_UNIT_METER = 7;
+  PRODUCT_UNIT_SERVICE = 8;                   // Servicios
+  PRODUCT_UNIT_HOUR = 9;
+  PRODUCT_UNIT_DAY = 10;
+  PRODUCT_UNIT_MONTH = 11;
+  PRODUCT_UNIT_PROJECT = 12;
+}
+
+enum ProductStatus {
+  PRODUCT_STATUS_UNSPECIFIED = 0;             // Inválido en escrituras; "todos" en el listado
+  PRODUCT_STATUS_ACTIVE = 1;
+  PRODUCT_STATUS_INACTIVE = 2;
+}
+
+// Existencias frente al mínimo (0 si no se fijó).
+enum StockStatus {
+  STOCK_STATUS_UNSPECIFIED = 0;               // No controla existencias; "todos" en el listado
+  STOCK_STATUS_AVAILABLE = 1;
+  STOCK_STATUS_AT_MINIMUM = 2;
+  STOCK_STATUS_LOW = 3;
+  STOCK_STATUS_OUT_OF_STOCK = 4;
+}
+
+enum ProductSort {
+  PRODUCT_SORT_UNSPECIFIED = 0;               // El servicio asume NAME_ASC
+  PRODUCT_SORT_NAME_ASC = 1;
+  PRODUCT_SORT_CREATED_AT_DESC = 2;
+}
+
+// El actor nunca viaja en el mensaje.
+message CreateProductRequest {
+  int64 company_id = 1;
+  ProductType type = 2;
+  string name = 3;
+  string sku = 4;                             // Vacío: lo genera el servicio (PRO-007, SER-008)
+  ProductCategory category = 5;               // Debe corresponder al tipo
+  string barcode = 6;                         // Solo productos
+  ProductUnit unit = 7;                       // Debe corresponder al tipo
+  string description = 8;
+  string cost = 9;                            // Sin ITBIS
+  string price = 10;                          // Sin ITBIS
+  string tax_rate = 11;                       // "18.00", "16.00" o "0.00" (exento)
+  bool track_inventory = 12;                  // Solo productos
+  string initial_stock = 13;                  // Solo en el alta y con track_inventory; vacío = 0
+  string min_stock = 14;                      // min_stock, max_stock y location: solo con track_inventory
+  string max_stock = 15;
+  string location = 16;
+  string main_supplier_id = 17;               // UUID de un proveedor de la empresa (Purchasing Service)
+  ProductStatus status = 18;
+  bool available_for_sale = 19;
+  bool available_for_purchase = 20;
+}
+
+message UpdateProductRequest {
+  string product_id = 1;                      // UUID
+  int64 version = 2;                          // La leída en ProductResponse.version
+  CreateProductRequest product = 3;           // Mismos campos y reglas que el alta, sin initial_stock
+}
+
+message GetProductRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID
+}
+
+message GetProductSummaryRequest {
+  int64 company_id = 1;
+}
+
+message ProductSummaryResponse {
+  int64 total = 1;
+  int64 products = 2;
+  int64 services = 3;
+  int64 low_or_out_of_stock = 4;              // Existencias <= mínimo (incluye las que están en el mínimo)
+}
+
+message ProductResponse {
+  string id = 1;                              // UUID
+  int64 company_id = 2;
+  ProductType type = 3;
+  string name = 4;
+  string sku = 5;
+  ProductCategory category = 6;               // UNSPECIFIED si no tiene
+  string barcode = 7;
+  ProductUnit unit = 8;
+  string description = 9;
+  string cost = 10;
+  string price = 11;
+  string tax_rate = 12;
+  bool track_inventory = 13;
+  string min_stock = 14;
+  string max_stock = 15;
+  string location = 16;
+  string main_supplier_id = 17;
+  string main_supplier_name = 18;             // Vacío si no tiene, o si no se pudo consultar (p. ej. sin SUPPLIERS_READ)
+  ProductStatus status = 19;
+  bool available_for_sale = 20;
+  bool available_for_purchase = 21;
+  string final_price = 22;                    // Precio con ITBIS
+  string gross_profit = 23;                   // Precio - costo; puede ser negativo
+  string gross_margin = 24;                   // % sobre el precio; vacío con precio 0
+  string current_stock = 25;                  // Vacío si no controla existencias, igual que stock_value
+  StockStatus stock_status = 26;
+  string stock_value = 27;                    // Existencias x costo
+  string created_by = 28;                     // UUID interno del usuario (User Service)
+  google.protobuf.Timestamp created_at = 29;
+  google.protobuf.Timestamp updated_at = 30;
+  int64 version = 31;                         // Bloqueo optimista; 0 al crearlo
+}
+
+message ListProductsRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  string query = 4;                           // Opcional (máx. 100): nombre, SKU o categoría en español, sin acentos
+  ProductType type = 5;
+  StockStatus stock_status = 6;               // Con valor, excluye lo que no controla existencias
+  ProductStatus status = 7;
+  ProductSort sort = 8;
+}
+
+message ProductListItem {
+  string id = 1;                              // UUID
+  string sku = 2;
+  string name = 3;
+  ProductType type = 4;
+  ProductCategory category = 5;               // UNSPECIFIED si no tiene
+  string cost = 6;
+  string price = 7;
+  string min_stock = 8;
+  string current_stock = 9;                   // Vacío si no controla existencias
+  StockStatus stock_status = 10;
+  ProductStatus status = 11;
+}
+
+message PageInfo {
+  int32 page = 1;                             // base 0
+  int32 size = 2;
+  int64 total_elements = 3;
+  int32 total_pages = 4;
+}
+
+message ListProductsResponse {
+  repeated ProductListItem products = 1;
+  PageInfo page = 2;
+}

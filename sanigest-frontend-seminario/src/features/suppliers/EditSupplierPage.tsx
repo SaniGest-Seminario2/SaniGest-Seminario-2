@@ -29,7 +29,7 @@ function EditSupplierPage({ id }: { id: string }) {
   const editor = useRecordEditor<SupplierDetail, SupplierFormInput, SupplierFormOutput>({
     query,
     fields: SUPPLIER_FORM_FIELDS,
-    taxIdField: 'taxId',
+    uniqueField: 'taxId',
     save: (values, version) => updateSupplier({ companyId, id, body: { ...toCreateSupplierRequest(values), version } }).unwrap(),
     reload: () => fetchSupplier({ companyId, id }).unwrap(),
     detailPath: `/suppliers/${id}`,

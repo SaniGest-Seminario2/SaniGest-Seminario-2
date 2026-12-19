@@ -23,6 +23,7 @@ SECRETS=$STATE_DIR/secrets.env
 install -d -m 700 "$STATE_DIR"
 
 hex() { openssl rand -hex "$1"; }
+SECRETS_CHANGED=false
 
 if [ ! -f "$SECRETS" ]; then
   echo "Generando secretos (primer despliegue)"
@@ -34,14 +35,30 @@ COMPANY_DB_PASSWORD=$(hex 16)
 USER_DB_PASSWORD=$(hex 16)
 CUSTOMER_DB_PASSWORD=$(hex 16)
 PURCHASING_DB_PASSWORD=$(hex 16)
+CATALOG_DB_PASSWORD=$(hex 16)
 NOTIFICATION_DB_PASSWORD=$(hex 16)
 INVITATION_ENCRYPTION_KEY=$(openssl rand -base64 32)
 GATEWAY_SERVICE_CLIENT_SECRET=$(hex 32)
 COMPANY_SERVICE_CLIENT_SECRET=$(hex 32)
 CUSTOMER_SERVICE_CLIENT_SECRET=$(hex 32)
 PURCHASING_SERVICE_CLIENT_SECRET=$(hex 32)
+CATALOG_SERVICE_CLIENT_SECRET=$(hex 32)
 MAILPIT_UI_AUTH=admin:$(hex 12)
 EOF
+  SECRETS_CHANGED=true
+fi
+
+# Un servicio incorporado después del primer despliegue: añade solo los secretos que falten, sin tocar los existentes.
+ensure_secret() {
+  grep -q "^$1=" "$SECRETS" && return 0
+  echo "Generando secreto nuevo: $1"
+  printf '%s=%s\n' "$1" "$(hex "$2")" >> "$SECRETS"
+  SECRETS_CHANGED=true
+}
+ensure_secret CATALOG_DB_PASSWORD 16
+ensure_secret CATALOG_SERVICE_CLIENT_SECRET 32
+
+if [ "$SECRETS_CHANGED" = "true" ]; then
   # Copia de consulta. Si falla (permisos, red), el despliegue sigue: el original está en el disco.
   aws ssm put-parameter --region "$REGION" --name /sanigest/prod/secrets --type SecureString --overwrite \
     --value "file://$SECRETS" >/dev/null || echo "AVISO: no se pudo guardar la copia en SSM" >&2
