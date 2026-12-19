@@ -46,8 +46,12 @@ export function normalizeMoney(input: string): string | null {
   return `${whole}.${cents.slice(-2)}`
 }
 
-/** `"1234.5"` → `"1,234.50"` (formato es-DO: coma de miles y punto decimal). Si no es válido, lo devuelve tal cual. */
+/**
+ * `"1234.5"` → `"1,234.50"` (formato es-DO: coma de miles y punto decimal). Acepta negativos (una pérdida calculada,
+ * `"-50"` → `"-50.00"`). Si no es válido, lo devuelve tal cual.
+ */
 export function formatMoneyAmount(value: string): string {
+  if (/^-\d/.test(value)) return `-${formatMoneyAmount(value.slice(1))}`
   const normalized = normalizeMoney(value)
   if (normalized === null) return value
   const [integer, fraction] = normalized.split('.')

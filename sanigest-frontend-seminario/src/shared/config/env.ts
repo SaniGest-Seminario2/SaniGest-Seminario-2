@@ -42,6 +42,13 @@ export const featureFlags = {
   get suppliers(): boolean {
     return flag(import.meta.env.VITE_FEATURE_SUPPLIERS, true)
   },
+  /**
+   * Productos y servicios (rutas `/products/...` y menú). Encendidos por defecto: los implementa catalog-service
+   * (contrato en docs/api/products.md).
+   */
+  get products(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_PRODUCTS, true)
+  },
   /** Handlers de MSW de clientes (docs/api/customers-list.md) en el navegador. */
   get mockCustomers(): boolean {
     return flag(import.meta.env.VITE_MOCK_CUSTOMERS)
@@ -49,5 +56,9 @@ export const featureFlags = {
   /** Handlers de MSW de proveedores (docs/api/suppliers.md) en el navegador. */
   get mockSuppliers(): boolean {
     return flag(import.meta.env.VITE_MOCK_SUPPLIERS)
+  },
+  /** Handlers de MSW de productos y servicios (docs/api/products.md) en el navegador. */
+  get mockProducts(): boolean {
+    return flag(import.meta.env.VITE_MOCK_PRODUCTS)
   },
 }

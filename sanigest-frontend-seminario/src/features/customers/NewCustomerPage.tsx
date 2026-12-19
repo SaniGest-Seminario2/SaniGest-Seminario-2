@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
-import { useLocation, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
+import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
-import type { FromList } from '@/shared/lib/recordNavigation'
 import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateCustomerMutation } from './api/customersApi'
 import { CustomerForm } from './CustomerForm'
@@ -67,8 +67,7 @@ function CreatedCustomer({ customer, onAnother }: { customer: CustomerBody; onAn
 
 function NewCustomerForm({ onCreated }: { onCreated: (customer: CustomerBody) => void }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const navigate = useNavigate()
-  const location = useLocation()
+  const leave = useLeaveForm('/customers')
   const [createCustomer] = useCreateCustomerMutation()
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -83,19 +82,6 @@ function NewCustomerForm({ onCreated }: { onCreated: (customer: CustomerBody) =>
       else if (isApiError(error) && error.status === 503) setFormError(UNAVAILABLE)
       else setFormError(applyServerErrors(error, setError, CUSTOMER_FORM_FIELDS))
     }
-  }
-
-  function leave() {
-    // Si se llegó desde el listado, se vuelve a él (con sus filtros) aunque haya historial de por medio.
-    const from = (location.state as Partial<FromList> | null)?.from
-    if (typeof from === 'string' && from.startsWith('/customers')) {
-      navigate(from)
-      return
-    }
-    // Sin historial propio (pestaña nueva, enlace directo) se vuelve al inicio.
-    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
-    if (idx > 0) navigate(-1)
-    else navigate('/')
   }
 
   return (

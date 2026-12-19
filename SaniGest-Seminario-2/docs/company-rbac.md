@@ -184,7 +184,7 @@ Errores:
 
 ## Autorización entre microservicios
 
-Company Service es la autoridad de membresías y ya expone la operación que usarán Sales, Catalog, Finance, etc.:
+Company Service es la autoridad de membresías y ya expone la operación que usan Customer, Purchasing y Catalog, y usarán Sales, Finance, etc.:
 
 ```protobuf
 rpc CheckPermissions(CheckPermissionsRequest) returns (CheckPermissionsResponse);

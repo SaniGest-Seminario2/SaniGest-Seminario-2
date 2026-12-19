@@ -1,13 +1,14 @@
-import { useLocation, useParams, useSearchParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { RecordStatus } from '@/shared/components/RecordStatus'
+import { RecordField as Field, RecordTabs } from '@/shared/components/RecordTabs'
 import record from '@/shared/components/record.module.css'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { Alert, Button, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetCustomerQuery } from './api/customersApi'
 import { CustomersGuard } from './CustomersGuard'
 import { useCustomersAccess } from './model/customersAccess'
@@ -15,9 +16,6 @@ import {
   CATEGORY_LABELS, CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS, FISCAL_RECEIPT_LABELS, PAYMENT_TERM_LABELS,
   type CustomerDetail,
 } from './model/types'
-import styles from './CustomerDetailPage.module.css'
-
-const EMPTY = 'Sin información'
 
 /** Valores de `?tab=`; el primero es el que se abre por defecto y no aparece en la URL. */
 const TABS = [
@@ -54,15 +52,7 @@ function CustomerDetailPage({ id }: { id: string }) {
 
 function CustomerCard({ customer, listPath }: { customer: CustomerDetail; listPath: string }) {
   const { canUpdate } = useCustomersAccess()
-  const { state } = useLocation()
-  const [params, setParams] = useSearchParams()
-  const tab: TabId = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'info'
   const from: FromList = { from: listPath }
-
-  function selectTab(next: TabId) {
-    // Conserva el estado: lleva la URL del listado. Reemplaza, para que "atrás" salga de la ficha.
-    setParams(next === 'info' ? {} : { tab: next }, { replace: true, state })
-  }
 
   return (
     <Panel as="article" className={record.panel}>
@@ -76,12 +66,9 @@ function CustomerCard({ customer, listPath }: { customer: CustomerDetail; listPa
           <LinkButton to={listPath}>Volver al listado</LinkButton>
         </div>
       </div>
-      <div className={styles.tabs} role="group" aria-label="Información del cliente">
-        {TABS.map(({ id, label }) => (
-          <Button key={id} variant="secondary" aria-pressed={id === tab} onClick={() => selectTab(id)}>{label}</Button>
-        ))}
-      </div>
-      <div className={styles.content}><TabContent tab={tab} customer={customer} /></div>
+      <RecordTabs label="Información del cliente" tabs={TABS}>
+        {(tab) => <TabContent tab={tab} customer={customer} />}
+      </RecordTabs>
     </Panel>
   )
 }
@@ -119,13 +106,4 @@ function TabContent({ tab, customer: c }: { tab: TabId; customer: CustomerDetail
         </>
       )
   }
-}
-
-function Field({ label, value }: { label: string; value: string | null }) {
-  return (
-    <div>
-      <small>{label}</small>
-      <strong>{value || EMPTY}</strong>
-    </div>
-  )
 }

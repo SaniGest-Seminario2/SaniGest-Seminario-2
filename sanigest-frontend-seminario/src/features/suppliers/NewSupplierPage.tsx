@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
-import { useLocation, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
+import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
-import type { FromList } from '@/shared/lib/recordNavigation'
 import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateSupplierMutation } from './api/suppliersApi'
 import { toCreateSupplierRequest } from './model/mappers'
@@ -76,8 +76,7 @@ function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAn
 
 function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) => void }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const navigate = useNavigate()
-  const location = useLocation()
+  const leave = useLeaveForm('/suppliers')
   const [createSupplier] = useCreateSupplierMutation()
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -93,19 +92,6 @@ function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) =>
       else if (isApiError(error) && error.status === 503) setFormError(UNAVAILABLE)
       else setFormError(applyServerErrors(error, setError, SUPPLIER_FORM_FIELDS))
     }
-  }
-
-  function leave() {
-    // Si se llegó desde el listado, se vuelve a él (con sus filtros) aunque haya historial de por medio.
-    const from = (location.state as Partial<FromList> | null)?.from
-    if (typeof from === 'string' && from.startsWith('/suppliers')) {
-      navigate(from)
-      return
-    }
-    // Sin historial propio (pestaña nueva, enlace directo) se vuelve al inicio.
-    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
-    if (idx > 0) navigate(-1)
-    else navigate('/')
   }
 
   return (

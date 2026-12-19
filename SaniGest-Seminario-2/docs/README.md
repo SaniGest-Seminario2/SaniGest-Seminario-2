@@ -37,5 +37,8 @@ Leer el documento del área antes de modificarla.
 ## Compras
 - [supplier-api.md](supplier-api.md) — API de proveedores (purchasing-service).
 
+## Catálogo
+- [product-api.md](product-api.md) — API de productos y servicios (catalog-service).
+
 ## Pruebas manuales
 - [postman.md](postman.md) y [SaniGest.postman_collection.json](SaniGest.postman_collection.json).

@@ -1,0 +1,558 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
+import { Provider } from 'react-redux'
+import { createMemoryRouter, RouterProvider, type InitialEntry } from 'react-router'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '@/app/router'
+import { makeStore } from '@/app/store'
+import { tokenReceived } from '@/features/auth/authSlice'
+import { companySelected } from '@/features/company/activeCompanySlice'
+import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
+import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
+import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
+
+/** Pantallas de productos y servicios sobre las rutas reales, con el menú (todo menos SessionGate). */
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => {
+  vi.stubEnv('VITE_FEATURE_PRODUCTS', 'true')
+  vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
+})
+afterEach(() => {
+  server.resetHandlers()
+  resetProductsMock()
+  resetSuppliersMock()
+  vi.unstubAllEnvs()
+})
+afterAll(() => server.close())
+
+const ALL = ['PRODUCTS_READ', 'PRODUCTS_CREATE', 'PRODUCTS_UPDATE', 'SUPPLIERS_READ', 'COMPANY_READ']
+const productPath = (index: number) => `/products/00000000-0000-4000-a000-0001${String(index).padStart(8, '0')}`
+const supplierId = (index: number) => `00000000-0000-4000-8000-0001${String(index).padStart(8, '0')}`
+const SERVICE = productPath(0)
+const PAPER = productPath(3)
+/** Agotado: 0 existencias, con control. */
+const LAPTOP = productPath(5)
+
+type Json = Record<string, unknown>
+
+function setup(entry: InitialEntry, { permissions = ALL, latencyMs = 0 } = {}) {
+  const writes: Json[] = []
+  const searches: URLSearchParams[] = []
+  const capture = async ({ request }: { request: Request }) => { writes.push(await request.clone().json() as Json) }
+  server.use(
+    permissionsHandler({ 1: permissions }),
+    http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
+    http.get(apiUrl('/users/me/companies'), () => ok([
+      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt: null },
+    ])),
+    http.post(apiUrl('/companies/1/products'), capture),
+    http.put(apiUrl('/companies/1/products/:id'), capture),
+    http.get(apiUrl('/companies/1/suppliers'), ({ request }) => { searches.push(new URL(request.url).searchParams) }),
+    ...createProductsHandlers({ latencyMs }),
+    ...createSuppliersHandlers({ latencyMs: 0 }),
+  )
+  const store = makeStore()
+  store.dispatch(tokenReceived('t'))
+  store.dispatch(companySelected(1))
+  const router = createMemoryRouter(routes[0].children ?? [], { initialEntries: [entry] })
+  render(<Provider store={store}><RouterProvider router={router} /></Provider>)
+  return { router, writes, searches }
+}
+
+/** Otra sesión escribe directamente en la API. */
+async function callApi(method: string, path: string, body?: Json): Promise<Json> {
+  const response = await fetch(apiUrl(`/companies/1${path}`), {
+    method, headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
+  })
+  expect(response.ok).toBe(true)
+  return (await response.json() as { data: Json }).data
+}
+const READ_ONLY = ['id', 'companyId', 'finalPrice', 'grossProfit', 'grossMargin', 'currentStock', 'stockStatus', 'stockValue',
+  'mainSupplierName', 'createdBy', 'createdAt', 'updatedAt']
+async function editElsewhere(path: string, changes: Json) {
+  const detail = await callApi('GET', path)
+  const editable = Object.fromEntries(Object.entries(detail).filter(([key, value]) => value !== null && !READ_ONLY.includes(key)))
+  await callApi('PUT', path, { ...editable, ...changes })
+}
+
+const field = (label: RegExp | string) => screen.getByLabelText(label) as HTMLInputElement
+const select = (label: RegExp | string) => screen.getByLabelText(label) as HTMLSelectElement
+const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+const optionsOf = (element: HTMLSelectElement) => [...element.options].map((o) => o.text)
+const retype = async (label: RegExp, text: string) => {
+  await userEvent.clear(field(label))
+  if (text) await userEvent.type(field(label), text)
+}
+/** Valor de una tarjeta o de un campo de la ficha. */
+const valueOf = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+const openNew = async (options?: Parameters<typeof setup>[1]) => {
+  const view = setup('/products/new', options)
+  await screen.findByRole('heading', { name: 'Nuevo artículo' })
+  return view
+}
+const openEdit = async (path: string, options?: Parameters<typeof setup>[1]) => {
+  const view = setup(`${path}/edit`, options)
+  await screen.findByRole('heading', { name: 'Editar artículo' })
+  return view
+}
+
+describe('listado', () => {
+  const rowOf = async (name: string) => (await screen.findByRole('cell', { name })).closest('tr') as HTMLElement
+  const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(0, 8).map((td) => td.textContent)
+
+  it('encabezado, menú, indicadores, filtros y columnas de la maqueta', async () => {
+    setup('/products')
+    await screen.findByRole('table')
+    expect(screen.getByRole('heading', { level: 1, name: 'Productos y servicios' })).toBeTruthy()
+    expect(screen.getByText('Administra el catálogo de tu empresa.')).toBeTruthy()
+    expect(screen.getByText('MÓDULO ACTUAL').nextElementSibling?.textContent).toBe('Productos y servicios')
+    const menu = screen.getAllByRole('link').map((a) => a.textContent)
+    expect(menu.indexOf('Productos y servicios')).toBe(menu.indexOf('Proveedores') + 1)
+    await waitFor(() => expect(valueOf('Total de artículos')).toBe('31'))
+    expect(Number(valueOf('Productos físicos')) + Number(valueOf('Servicios'))).toBe(31)
+    expect(valueOf('Stock bajo o agotado')).not.toBe('—')
+    expect(optionsOf(select('Tipo'))).toEqual(['Todos los tipos', 'Producto', 'Servicio'])
+    expect(optionsOf(select('Existencias'))).toEqual(['Todas las existencias', 'Disponible', 'En el mínimo', 'Stock bajo', 'Agotado'])
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
+      ['SKU', 'Artículo', 'Tipo', 'Costo', 'Precio sin ITBIS', 'Stock mínimo', 'Stock actual', 'Estado', 'Acciones'])
+    expect(screen.queryByText('Datos de demostración')).toBeNull()
+  })
+
+  it('estados de stock con su color; sin control, "—" y solo "Activo"', async () => {
+    setup('/products?q=PRO-00')
+    expect(cells(await rowOf('Papel bond A4')))
+      .toEqual(['PRO-004', 'Papel bond A4', 'Producto', 'RD$ 250.00', 'RD$ 350.00', '20', '120', 'Activo · Disponible'])
+    expect(cells(await rowOf('Cartucho de tinta')).slice(5)).toEqual(['5', '3', 'Activo · Stock bajo'])
+    expect(cells(await rowOf('Computadora portátil')).slice(5)).toEqual(['2', '0', 'Activo · Agotado'])
+    const colorOf = async (name: string) => within(await rowOf(name)).getAllByRole('cell')[6].querySelector('span')?.className
+    expect(await colorOf('Papel bond A4')).toMatch(/ok/)
+    expect(await colorOf('Cartucho de tinta')).toMatch(/low/)
+    await userEvent.clear(screen.getByRole('searchbox'))
+    await userEvent.type(screen.getByRole('searchbox'), 'administrativa')
+    const service = await rowOf('Consultoría administrativa')
+    expect(cells(service).slice(5)).toEqual(['—', '—', 'Activo'])
+    expect(await colorOf('Consultoría administrativa')).toMatch(/none/)
+  })
+
+  it('los filtros van en la URL, vuelven a la primera página y se combinan', async () => {
+    const { router } = setup('/products?page=1&type=INVALIDO')
+    await screen.findByRole('table')
+    await userEvent.selectOptions(select('Tipo'), 'Producto')
+    await userEvent.selectOptions(select('Existencias'), 'En el mínimo')
+    expect(router.state.location.search).toBe('?type=PRODUCT&stockStatus=AT_MINIMUM')
+    await waitFor(() => expect(screen.getAllByText(/· En el mínimo$/).length).toBe(screen.getAllByRole('row').length - 1))
+    await userEvent.selectOptions(select('Tipo'), 'Servicio')
+    expect(await screen.findByText('No hay resultados.')).toBeTruthy()
+  })
+
+  it('vacío; el resumen con error deja "—" y no impide usar el listado', async () => {
+    setup('/products')
+    server.use(
+      http.get(apiUrl('/companies/1/products'), () => ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })),
+      http.get(apiUrl('/companies/1/products/summary'), () => fail(503)),
+    )
+    expect(await screen.findByText('Todavía no hay artículos registrados.')).toBeTruthy()
+    expect(valueOf('Total de artículos')).toBe('—')
+  })
+
+  it('"Datos de demostración" solo con el mock', async () => {
+    vi.stubEnv('VITE_MOCK_PRODUCTS', 'true')
+    setup('/products')
+    expect(await screen.findByText('Datos de demostración')).toBeTruthy()
+  })
+
+  it('con solo PRODUCTS_READ no hay "+ Nuevo artículo" ni "Editar"', async () => {
+    const { router } = setup('/products', { permissions: ['PRODUCTS_READ'] })
+    const row = await rowOf('Cartucho de tinta')
+    expect(within(row).getByRole('link', { name: 'Ver ficha' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '+ Nuevo artículo' })).toBeNull()
+    for (const path of ['/products/new', `${PAPER}/edit`]) {
+      await act(() => router.navigate(path))
+      expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
+    }
+  })
+
+  it('sin PRODUCTS_READ, "Sin acceso"; con el flag apagado no hay ruta ni menú', async () => {
+    setup('/products', { permissions: ['COMPANY_READ'] })
+    expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Productos y servicios' })).toBeNull()
+  })
+
+  it.each(['/products', '/products/new', PAPER, `${PAPER}/edit`])('con el flag apagado %s no existe', async (path) => {
+    vi.stubEnv('VITE_FEATURE_PRODUCTS', 'false')
+    setup(path)
+    expect(await screen.findByText('Página no encontrada')).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Proveedores' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Productos y servicios' })).toBeNull()
+  })
+})
+
+describe('alta', () => {
+  it('valores iniciales y secciones de la maqueta', async () => {
+    await openNew()
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
+      .toEqual(['Información general', 'Información financiera', 'Control de inventario', 'Información comercial'])
+    expect(screen.queryByText(/Administrar categorías/)).toBeNull()
+    expect(field('Existencia inicial').value).toBe('0')
+    expect(field('Stock mínimo').value).toBe('5')
+    expect(field(/^Precio de venta/).value).toBe('')
+    expect(field('Controlar existencias').checked && field('Disponible para ventas').checked && field('Disponible para compras').checked).toBe(true)
+    await userEvent.click(field('Controlar existencias'))
+    expect(screen.queryByLabelText('Stock mínimo')).toBeNull()
+  })
+
+  it('cambiar el tipo recarga categorías y unidades y limpia lo que no aplica', async () => {
+    const { writes } = await openNew()
+    await userEvent.type(field(/^Nombre/), 'Asesoría')
+    await userEvent.type(field(/^Precio de venta/), '100')
+    await userEvent.type(field('Código de barras'), '746')
+    await userEvent.selectOptions(select('Categoría'), 'Tecnología')
+    await userEvent.selectOptions(select('Unidad de medida'), 'Caja')
+    await userEvent.selectOptions(select('Tipo de artículo'), 'Servicio')
+    expect(optionsOf(select('Categoría')))
+      .toEqual(['Seleccionar categoría', 'Consultoría', 'Mantenimiento', 'Servicios profesionales', 'Otros'])
+    expect(optionsOf(select('Unidad de medida'))).toEqual(['Servicio', 'Hora', 'Día', 'Mes', 'Proyecto'])
+    expect([select('Categoría').value, select('Unidad de medida').value]).toEqual(['', 'SERVICE'])
+    expect(screen.queryByLabelText('Código de barras')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Control de inventario' })).toBeNull()
+    // "Otros" vale para ambos tipos.
+    await userEvent.selectOptions(select('Categoría'), 'Otros')
+    await userEvent.selectOptions(select('Tipo de artículo'), 'Producto')
+    expect(select('Categoría').selectedOptions[0].text).toBe('Otros')
+    expect(field('Código de barras').value).toBe('')
+    expect(field('Controlar existencias').checked).toBe(true)
+    expect(field('Stock mínimo').value).toBe('5')
+    await userEvent.selectOptions(select('Tipo de artículo'), 'Servicio')
+    await userEvent.click(button('Guardar artículo'))
+    expect(await screen.findByText('Artículo registrado correctamente')).toBeTruthy()
+    expect(writes).toEqual([{
+      type: 'SERVICE', name: 'Asesoría', category: 'OTHER', unit: 'SERVICE', cost: '0.00', price: '100.00', taxRate: '18.00',
+      trackInventory: false, status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
+    }])
+    expect(screen.queryByText('Existencias')).toBeNull()
+  })
+
+  it('cálculos en vivo y aviso por debajo del costo', async () => {
+    await openNew()
+    const warning = 'El precio está por debajo del costo.'
+    expect(valueOf('Margen bruto estimado')).toBe('—')
+    await userEvent.type(field(/^Costo de adquisición/), '250')
+    expect(screen.queryByText(warning)).toBeNull()
+    await userEvent.type(field(/^Precio de venta/), '350')
+    expect(screen.getByLabelText('Precio final').textContent).toBe('RD$ 413.00')
+    expect(valueOf('Beneficio bruto unitario')).toBe('RD$ 100.00')
+    expect(valueOf('Margen bruto estimado')).toBe('28.57%')
+    await userEvent.selectOptions(select('ITBIS'), 'Exento')
+    expect(screen.getByLabelText('Precio final').textContent).toBe('RD$ 350.00')
+    await retype(/^Precio de venta/, '200')
+    expect(screen.getByText(warning)).toBeTruthy()
+    expect(valueOf('Beneficio bruto unitario')).toBe('RD$ -50.00')
+    expect(valueOf('Margen bruto estimado')).toBe('-25.00%')
+  })
+
+  it('valida antes de enviar', async () => {
+    const { writes } = await openNew()
+    await retype(/^Stock mínimo/, '10')
+    await userEvent.type(field(/^Stock máximo/), '9')
+    await userEvent.click(button('Guardar artículo'))
+    expect(await screen.findByText('Debe ser mayor o igual que el stock mínimo')).toBeTruthy()
+    expect(screen.getAllByText('Es obligatorio')).toHaveLength(2)
+    expect(writes).toHaveLength(0)
+  })
+
+  it('decimales de las cantidades: los de la configuración si se puede leer; si falla, 2', async () => {
+    server.use(http.get(apiUrl('/companies/1/settings'), () => fail(503)))
+    const permissions = [...ALL, 'COMPANY_SETTINGS_READ']
+    await openNew({ permissions })
+    await retype(/^Stock mínimo/, '1.255')
+    await userEvent.click(button('Guardar artículo'))
+    expect(await screen.findByText('Debe tener como máximo 2 decimales')).toBeTruthy()
+    cleanup()
+    server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ companyId: 1, general: { quantityDecimals: 3 } })))
+    await openNew({ permissions })
+    await retype(/^Stock mínimo/, '1.2555')
+    await userEvent.click(button('Guardar artículo'))
+    expect(await screen.findByText('Debe tener como máximo 3 decimales')).toBeTruthy()
+  })
+
+  it('éxito: resumen con el SKU generado, otro artículo y "Ver artículos"', async () => {
+    const { router, writes } = await openNew()
+    await userEvent.type(field(/^Nombre/), 'Grapadora')
+    await userEvent.type(field(/^Precio de venta/), '1250.5')
+    await retype(/^Existencia inicial/, '12.5')
+    await userEvent.click(button('Guardar artículo'))
+    expect(await screen.findByText('Artículo registrado correctamente')).toBeTruthy()
+    expect(writes[0]).toMatchObject({ initialStock: '12.5', minStock: '5', price: '1250.50' })
+    expect(writes[0]).not.toHaveProperty('sku')
+    expect(screen.getByText('PRO-032')).toBeTruthy()
+    expect(screen.getByText('RD$ 1,475.59')).toBeTruthy()
+    await userEvent.click(button('Registrar otro artículo'))
+    expect(field(/^Nombre/).value).toBe('')
+    await userEvent.click(button('Cancelar'))
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/products/new'))
+  })
+
+  it('409: error en el SKU; 400, 403 y 404 del servidor; 504 con una sola petición', async () => {
+    await openNew()
+    await userEvent.type(field(/^Nombre/), 'Grapadora')
+    await userEvent.type(field(/^Precio de venta/), '10')
+    await userEvent.type(field('SKU'), 'pro-004')
+    await userEvent.click(button('Guardar artículo'))
+    expect(await screen.findByText('Ya existe un artículo con este SKU en la empresa.')).toBeTruthy()
+    expect(field('SKU').getAttribute('aria-invalid')).toBe('true')
+
+    let calls = 0
+    const respondWith = (response: () => Response) => server.use(http.post(apiUrl('/companies/1/products'), () => { calls++; return response() }))
+    const save = () => userEvent.click(button('Guardar artículo'))
+    respondWith(() => fail(400, 'Error de validación', 'trackInventory: Rechazado; barcode: Código repetido; otro: Desconocido'))
+    await save()
+    expect(await screen.findByText('Rechazado')).toBeTruthy()
+    expect(screen.getByText('Código repetido')).toBeTruthy()
+    expect(screen.getByText('otro: Desconocido')).toBeTruthy()
+    respondWith(() => fail(403))
+    await save()
+    expect(await screen.findByText('No tienes permiso para registrar artículos en esta empresa.')).toBeTruthy()
+    respondWith(() => fail(404))
+    await save()
+    expect(await screen.findByText('El registro de artículos aún no está disponible.')).toBeTruthy()
+    calls = 0
+    respondWith(() => fail(504))
+    await save()
+    expect(await screen.findByText(/No pudimos confirmar si el artículo se registró/)).toBeTruthy()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(calls).toBe(1)
+  })
+
+  it('doble envío: una sola petición', async () => {
+    const { writes } = await openNew({ latencyMs: 30 })
+    await userEvent.type(field(/^Nombre/), 'Grapadora')
+    await userEvent.type(field(/^Precio de venta/), '10')
+    const form = button('Guardar artículo').closest('form') as HTMLFormElement
+    act(() => { form.requestSubmit(); form.requestSubmit() })
+    expect(await screen.findByText('Artículo registrado correctamente')).toBeTruthy()
+    expect(writes).toHaveLength(1)
+  })
+
+  it('"Cancelar" con cambios pide confirmación y vuelve al listado con sus filtros', async () => {
+    const { router } = setup({ pathname: '/products/new', state: { from: '/products?type=SERVICE' } })
+    await screen.findByRole('heading', { name: 'Nuevo artículo' })
+    await userEvent.type(field(/^Nombre/), 'X')
+    await userEvent.click(button('Cancelar'))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '¿Descartar los cambios?' })).getByRole('button', { name: 'Descartar' }))
+    await waitFor(() => expect(router.state.location).toMatchObject({ pathname: '/products', search: '?type=SERVICE' }))
+  })
+})
+
+describe('proveedor principal', () => {
+  const picker = () => select('Proveedor principal')
+  const fillRequired = async () => {
+    await userEvent.type(field(/^Nombre/), 'Grapadora')
+    await userEvent.type(field(/^Precio de venta/), '10')
+  }
+
+  it('lista los activos y busca en el servidor; Enter no envía y el elegido sigue a la vista', async () => {
+    const { writes, searches } = await openNew()
+    await fillRequired()
+    const search = await screen.findByRole('searchbox', { name: 'Buscar proveedor' })
+    expect(Object.fromEntries(searches[0])).toEqual({ status: 'ACTIVE', size: '20' })
+    expect(picker().options[0].text).toBe('Sin proveedor asignado')
+    await userEvent.type(search, 'oficentro{Enter}')
+    await waitFor(() => expect(optionsOf(picker())).toEqual(['Sin proveedor asignado', 'OfiCentro Dominicana']))
+    expect(searches.at(-1)?.get('q')).toBe('oficentro')
+    await userEvent.selectOptions(picker(), 'OfiCentro Dominicana')
+    await userEvent.clear(search)
+    await userEvent.type(search, 'zzzz')
+    expect(await screen.findByText('Ningún proveedor activo coincide con la búsqueda.')).toBeTruthy()
+    expect(picker().selectedOptions[0].text).toBe('OfiCentro Dominicana')
+    expect(writes).toHaveLength(0)
+    await userEvent.click(button('Guardar artículo'))
+    await screen.findByText('Artículo registrado correctamente')
+    expect(writes[0].mainSupplierId).toBe(supplierId(0))
+  })
+
+  it('si falla la carga, el alta funciona y se puede reintentar', async () => {
+    let down = true
+    const { writes } = await openNew()
+    server.use(http.get(apiUrl('/companies/1/suppliers'), () => (down ? fail(503) : undefined)))
+    // La primera carga pudo completarse antes: se vuelve a buscar con el servicio caído.
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Buscar proveedor' }), 'ofi')
+    expect(await screen.findByText(/No pudimos cargar los proveedores/)).toBeTruthy()
+    down = false
+    await userEvent.click(button('Reintentar'))
+    await waitFor(() => expect(optionsOf(picker())).toContain('OfiCentro Dominicana'))
+    await fillRequired()
+    await userEvent.click(button('Guardar artículo'))
+    await screen.findByText('Artículo registrado correctamente')
+    expect(writes[0]).not.toHaveProperty('mainSupplierId')
+  })
+
+  it('en la edición conserva el actual: inactivo, sin permiso o con la API caída', async () => {
+    const inactive = supplierId(8)
+    const saveAndCheck = async (writes: Json[]) => {
+      await userEvent.type(field(/^Nombre/), 'X')
+      await userEvent.click(button('Guardar cambios'))
+      await screen.findByText('Cambios guardados')
+      expect(writes.at(-1)?.mainSupplierId).toBe(inactive)
+      cleanup()
+    }
+    server.use(...createProductsHandlers({ latencyMs: 0 }))
+    await editElsewhere(PAPER, { mainSupplierId: inactive })
+    const { writes } = await openEdit(PAPER)
+    await waitFor(() => expect(picker().selectedOptions[0].text).toMatch(/ \(inactivo\)$/))
+    await saveAndCheck(writes)
+
+    const withoutPermission = await openEdit(PAPER, { permissions: ALL.filter((p) => p !== 'SUPPLIERS_READ') })
+    expect(picker().disabled).toBe(true)
+    expect(picker().selectedOptions[0].text).toBe('Proveedor actual')
+    expect(screen.getByText('No tienes permiso para consultar los proveedores.')).toBeTruthy()
+    expect(withoutPermission.searches).toHaveLength(0)
+    await saveAndCheck(withoutPermission.writes)
+
+    const down = setup(`${PAPER}/edit`)
+    server.use(http.get(apiUrl('/companies/1/suppliers'), () => fail(503)), http.get(apiUrl('/companies/1/suppliers/:id'), () => fail(503)))
+    await screen.findByRole('heading', { name: 'Editar artículo' })
+    expect(await screen.findByText(/No pudimos cargar los proveedores/)).toBeTruthy()
+    expect(picker().value).toBe(inactive)
+    await saveAndCheck(down.writes)
+  })
+})
+
+describe('edición', () => {
+  it('precarga; tipo y existencias bloqueados; sin cambios no se guarda', async () => {
+    const { writes, router } = await openEdit(PAPER)
+    expect([field(/^Nombre/).value, field('SKU').value, field(/^Precio de venta/).value]).toEqual(['Papel bond A4', 'PRO-004', '350.00'])
+    expect(select('Categoría').selectedOptions[0].text).toBe('Materiales de oficina')
+    expect(select('Tipo de artículo').disabled).toBe(true)
+    expect(screen.queryByLabelText('Existencia inicial')).toBeNull()
+    expect([field('Existencia actual').value, field('Existencia actual').readOnly]).toEqual(['120', true])
+    expect(screen.getByText('Solo cambia con movimientos de inventario.')).toBeTruthy()
+    expect(field('Controlar existencias').disabled && field('Controlar existencias').checked).toBe(true)
+    expect(button('Guardar cambios').disabled).toBe(true)
+    await retype(/^Precio de venta/, '400')
+    await userEvent.click(button('Guardar cambios'))
+    expect(await screen.findByText('Cambios guardados')).toBeTruthy()
+    expect(router.state.location.pathname).toBe(PAPER)
+    expect(writes).toEqual([{
+      type: 'PRODUCT', name: 'Papel bond A4', sku: 'PRO-004', category: 'OFFICE_SUPPLIES', unit: 'PACKAGE', cost: '250.00',
+      price: '400.00', taxRate: '18.00', trackInventory: true, minStock: '20', status: 'ACTIVE', availableForSale: true,
+      availableForPurchase: true, version: 0,
+    }])
+    expect(valueOf('Precio final')).toBe('RD$ 472.00')
+  })
+
+  it('sin existencias se puede dejar de controlar', async () => {
+    const { writes } = await openEdit(LAPTOP)
+    await userEvent.click(field('Controlar existencias'))
+    await userEvent.click(button('Guardar cambios'))
+    await screen.findByText('Cambios guardados')
+    expect(writes[0].trackInventory).toBe(false)
+    expect(writes[0]).not.toHaveProperty('minStock')
+  })
+
+  it('409 por SKU: error en el campo, sin aviso de versión', async () => {
+    await openEdit(PAPER)
+    await retype(/^SKU/, 'PRO-005')
+    await userEvent.click(button('Guardar cambios'))
+    expect(await screen.findByText('Ya existe un artículo con este SKU en la empresa.')).toBeTruthy()
+    expect(field('SKU').getAttribute('aria-invalid')).toBe('true')
+    expect(screen.queryByText(/Otro usuario modificó/)).toBeNull()
+  })
+
+  it('409 por versión: se puede cargar la actual y guardar con ella', async () => {
+    const { writes } = await openEdit(PAPER)
+    await editElsewhere(PAPER, { name: 'Cambio ajeno' })
+    await retype(/^Nombre/, 'Mi cambio')
+    await userEvent.click(button('Guardar cambios'))
+    expect(await screen.findByText('Otro usuario modificó este registro mientras lo editabas.')).toBeTruthy()
+    expect(field(/^Nombre/).value).toBe('Mi cambio')
+    await userEvent.click(button('Cargar la versión actual'))
+    expect(field(/^Nombre/).value).toBe('Cambio ajeno')
+    await retype(/^Nombre/, 'Definitivo')
+    await userEvent.click(button('Guardar cambios'))
+    await screen.findByText('Cambios guardados')
+    expect(writes.at(-1)).toMatchObject({ name: 'Definitivo', version: 1 })
+  })
+
+  it('504 con una sola petición y enlace a la ficha; 404: no existe', async () => {
+    await openEdit(PAPER)
+    await userEvent.type(field(/^Nombre/), 'X')
+    let calls = 0
+    server.use(http.put(apiUrl(`/companies/1${PAPER}`), () => { calls++; return fail(504) }))
+    await userEvent.click(button('Guardar cambios'))
+    expect(await screen.findByText(/No pudimos confirmar si se guardó/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver ficha' }).getAttribute('href')).toBe(PAPER)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(calls).toBe(1)
+    server.use(http.put(apiUrl(`/companies/1${PAPER}`), () => fail(404)))
+    await userEvent.click(button('Guardar cambios'))
+    expect(await screen.findByText('Este artículo no existe o ya no está disponible.')).toBeTruthy()
+  })
+})
+
+describe('ficha', () => {
+  const tabs = () => within(screen.getByRole('group', { name: 'Ficha del artículo' })).getAllByRole('button').map((b) => b.textContent)
+
+  it('muestra los importes que devuelve el servidor, sin recalcularlos', async () => {
+    const detail = { finalPrice: '999.99', grossProfit: '-1234.50', grossMargin: '-7.77' }
+    setup(PAPER)
+    server.use(http.get(apiUrl(`/companies/1${PAPER}`), async () => ok({
+      id: 'p', companyId: 1, version: 0, type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: null, barcode: null, unit: 'BOX',
+      description: null, cost: '1.00', price: '2.00', taxRate: '16.00', trackInventory: false, minStock: null, maxStock: null,
+      location: null, mainSupplierId: null, mainSupplierName: null, status: 'INACTIVE', availableForSale: true,
+      availableForPurchase: false, currentStock: null, stockStatus: null, stockValue: null, createdBy: 'u', createdAt: null,
+      updatedAt: null, ...detail,
+    })))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Papel' })).toBeTruthy()
+    expect(screen.getByText('PRO-1 · Sin categoría · Inactivo')).toBeTruthy()
+    const fields = [...document.querySelectorAll('article small')].map((e) => [e.textContent, e.nextElementSibling?.textContent])
+    expect(fields).toEqual([
+      ['Tipo', 'Producto'], ['Costo', 'RD$ 1.00'], ['Precio sin ITBIS', 'RD$ 2.00'], ['ITBIS', 'Gravado — 16%'],
+      ['Precio final', 'RD$ 999.99'], ['Beneficio bruto', 'RD$ -1,234.50'], ['Margen bruto', '-7.77%'], ['Unidad', 'Caja'],
+      ['Código de barras', '—'], ['Descripción', '—'], ['Disponible para ventas', 'Sí'], ['Disponible para compras', 'No'],
+    ])
+    await userEvent.click(button('Inventario'))
+    expect(screen.getByText('Este artículo no controla existencias.')).toBeTruthy()
+  })
+
+  it('pestañas en la URL; "Volver al listado" conserva los filtros', async () => {
+    const { router } = setup({ pathname: PAPER, search: '?tab=inventory', state: { from: '/products?q=papel' } })
+    await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
+    expect(tabs()).toEqual(['Información', 'Proveedores', 'Inventario', 'Historial'])
+    expect([valueOf('Existencias'), valueOf('Stock mínimo'), valueOf('Stock máximo'), valueOf('Estado de stock'), valueOf('Valor estimado')])
+      .toEqual(['120', '20', '—', 'Disponible', 'RD$ 30,000.00'])
+    await userEvent.click(button('Historial'))
+    expect(router.state.location.search).toBe('?tab=history')
+    expect(screen.getByText('El historial estará disponible cuando se habiliten los movimientos de inventario.')).toBeTruthy()
+    await userEvent.click(button('Proveedores'))
+    expect(screen.getByText('Sin proveedor asignado.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?q=papel'))
+  })
+
+  it('un servicio no tiene "Inventario", tampoco por la URL', async () => {
+    setup(`${SERVICE}?tab=inventory`)
+    await screen.findByRole('heading', { level: 2, name: 'Consultoría administrativa' })
+    expect(tabs()).toEqual(['Información', 'Proveedores', 'Historial'])
+    expect(button('Información').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('el proveedor se enlaza con SUPPLIERS_READ; sin él, solo texto', async () => {
+    server.use(...createProductsHandlers({ latencyMs: 0 }))
+    await editElsewhere(PAPER, { mainSupplierId: supplierId(0) })
+    setup(`${PAPER}?tab=suppliers`)
+    expect((await screen.findByRole('link', { name: 'OfiCentro Dominicana' })).getAttribute('href')).toBe(`/suppliers/${supplierId(0)}`)
+    cleanup()
+    setup(`${PAPER}?tab=suppliers`, { permissions: ['PRODUCTS_READ'] })
+    expect(await screen.findByText('Nombre no disponible')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Nombre no disponible' })).toBeNull()
+  })
+
+  it('404', async () => {
+    setup('/products/otro-id')
+    expect(await screen.findByText('Este artículo no existe o ya no está disponible.')).toBeTruthy()
+  })
+})

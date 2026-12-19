@@ -145,6 +145,16 @@ public final class RequestShape {
         return 0;
     }
 
+    /** Booleano obligatorio de un cuerpo JSON: {@code "true"} o {@code 1} no valen. */
+    public boolean requiredBoolean(Map<String, Object> json, String field) {
+        Object value = json.get(field);
+        if (value instanceof Boolean flag) {
+            return flag;
+        }
+        problems.add(field + (value == null ? ": Es obligatorio" : ": Debe ser verdadero o falso"));
+        return false;
+    }
+
     /** Lista obligatoria de textos de un cuerpo JSON, con tamaño entre 1 y {@code max}. */
     public List<String> requiredTextList(Map<String, Object> json, String field, int max) {
         Object value = json.get(field);
