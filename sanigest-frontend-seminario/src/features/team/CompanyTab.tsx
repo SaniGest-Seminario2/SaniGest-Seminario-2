@@ -3,6 +3,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission, useRole } from '@/features/company/usePermission'
 import { getErrorMessage } from '@/shared/api'
 import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
+import { initials } from '@/shared/lib/initials'
 import { COMPANY_TYPE_LABELS, ECONOMIC_ACTIVITY_LABELS, type CompanyType, type EconomicActivity } from '@/shared/types/company'
 import { Alert, Button, DetailList, Panel, Spinner, StatusBadge, type DetailItem } from '@/shared/ui'
 import { useGetCompanyQuery } from './api/teamApi'
@@ -10,10 +11,6 @@ import { TransferOwnershipSection } from './components/TransferOwnershipSection'
 import styles from './team.module.css'
 
 const CURRENCY_LABELS: Record<string, string> = { DOP: 'DOP — Peso dominicano' }
-
-function initials(name: string): string {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'
-}
 
 /** Solo lectura: el backend aún no tiene un endpoint para editar la empresa. */
 export function CompanyTab() {

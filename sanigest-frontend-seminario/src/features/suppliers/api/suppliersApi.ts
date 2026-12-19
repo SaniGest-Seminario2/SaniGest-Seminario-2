@@ -1,5 +1,11 @@
-import { baseApi, companyPath, type Page } from '@/shared/api'
-import type { CreateSupplierRequest, SupplierBody, SupplierListItem, SupplierListParams } from '../model/types'
+import { baseApi, companyPath, isUncertainWrite, type Page } from '@/shared/api'
+import type {
+  CreateSupplierRequest, SupplierBody, SupplierDetail, SupplierListItem, SupplierListParams, UpdateSupplierRequest,
+} from '../model/types'
+
+type SupplierKey = { companyId: number; id: string }
+
+const supplierPath = ({ companyId, id }: SupplierKey) => companyPath(companyId, `/suppliers/${encodeURIComponent(id)}`)
 
 /** El alta no es idempotente y no se reintenta: tras un 504 repetirla puede dar 409 (documento duplicado). */
 export const suppliersApi = baseApi.injectEndpoints({
@@ -16,7 +22,28 @@ export const suppliersApi = baseApi.injectEndpoints({
       query: ({ companyId, body }) => ({ url: companyPath(companyId, '/suppliers'), method: 'POST', body }),
       invalidatesTags: ['Supplier'],
     }),
+    getSupplier: build.query<SupplierDetail, SupplierKey>({
+      query: supplierPath,
+      providesTags: ['Supplier'],
+    }),
+    /** No se reintenta: tras un 504 pudo guardarse, y repetirla daría 409 por la versión. */
+    updateSupplier: build.mutation<SupplierDetail, SupplierKey & { body: UpdateSupplierRequest }>({
+      query: ({ body, ...key }) => ({ url: supplierPath(key), method: 'PUT', body }),
+      // Un rechazo no cambió nada; tras un 504 sí pudo cambiar.
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Supplier']),
+      // La ficha se abre con lo guardado, sin mostrar un instante los datos anteriores.
+      async onQueryStarted({ companyId, id }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          dispatch(suppliersApi.util.updateQueryData('getSupplier', { companyId, id }, () => data))
+        } catch {
+          // El error lo muestra la pantalla.
+        }
+      },
+    }),
   }),
 })
 
-export const { useCreateSupplierMutation, useGetSuppliersQuery } = suppliersApi
+export const {
+  useCreateSupplierMutation, useGetSupplierQuery, useGetSuppliersQuery, useLazyGetSupplierQuery, useUpdateSupplierMutation,
+} = suppliersApi

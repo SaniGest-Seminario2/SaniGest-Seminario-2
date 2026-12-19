@@ -1,3 +1,4 @@
+import { useCustomersAccess } from '@/features/customers/model/customersAccess'
 import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
 import type { Permission } from '@/shared/types/permissions'
 
@@ -15,11 +16,18 @@ export type AppModule = {
   useVisible?: () => boolean
 }
 
+const useCustomersVisible = () => useCustomersAccess().canRead
+const useNewCustomerVisible = () => {
+  const { canCreate, canRead } = useCustomersAccess()
+  return canCreate && !canRead
+}
 const useSuppliersVisible = () => useSuppliersAccess().canRead
 
 export const APP_MODULES: readonly AppModule[] = [
   { to: '/team', label: 'Empresa y equipo', anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
-  { to: '/customers/new', label: 'Nuevo cliente', permission: 'CUSTOMERS_CREATE' },
+  // Detrás de VITE_FEATURE_CUSTOMERS y CUSTOMERS_READ. Sin el listado, el menú lleva directo al alta.
+  { to: '/customers', label: 'Clientes', useVisible: useCustomersVisible },
+  { to: '/customers/new', label: 'Nuevo cliente', useVisible: useNewCustomerVisible },
   // Detrás de VITE_FEATURE_SUPPLIERS y SUPPLIERS_READ (lo decide `useSuppliersAccess`). `/suppliers/...` comparte la miga.
   { to: '/suppliers', label: 'Proveedores', useVisible: useSuppliersVisible },
 ]

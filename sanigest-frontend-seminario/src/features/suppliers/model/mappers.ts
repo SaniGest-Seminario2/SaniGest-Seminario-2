@@ -1,6 +1,6 @@
-import { normalizeTaxId } from '@/shared/lib/dominicanTaxId'
-import type { SupplierFormOutput } from './schemas'
-import type { CreateSupplierRequest, CreditTermDays } from './types'
+import { formatTaxId, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
+import type { SupplierFormInput, SupplierFormOutput } from './schemas'
+import type { CreateSupplierRequest, CreditTermDays, SupplierDetail } from './types'
 
 const TEXT_FIELDS = ['contactName', 'phone', 'address', 'notes'] as const
 
@@ -28,4 +28,22 @@ export function toCreateSupplierRequest(values: SupplierFormOutput): CreateSuppl
     if (value) request[field] = value
   }
   return request
+}
+
+/** Detalle → valores del formulario. El documento va ya formateado, para que salir del campo no cuente como cambio. */
+export function toSupplierFormValues(supplier: SupplierDetail): SupplierFormInput {
+  return {
+    name: supplier.name,
+    taxId: formatTaxId(supplier.taxId),
+    contactName: supplier.contactName ?? '',
+    phone: supplier.phone ?? '',
+    email: supplier.email ?? '',
+    address: supplier.address ?? '',
+    supplyType: supplier.supplyType ?? 'BOTH',
+    category: supplier.category ?? '',
+    paymentTerm: supplier.paymentTerm ?? 'CASH',
+    creditTermDays: supplier.creditTermDays ? (String(supplier.creditTermDays) as SupplierFormInput['creditTermDays']) : '',
+    status: supplier.status ?? 'ACTIVE',
+    notes: supplier.notes ?? '',
+  }
 }

@@ -1,4 +1,4 @@
-/** Contrato propuesto en docs/api/suppliers.md: si el backend cambia algo, actualizar ambos en el mismo PR. */
+/** Contrato en docs/api/suppliers.md: si el backend cambia algo, actualizar ambos en el mismo PR. */
 
 export type SupplyType = 'PRODUCTS' | 'SERVICES' | 'BOTH'
 export type SupplierCategory = 'MATERIALS_AND_SUPPLIES' | 'TECHNOLOGY_EQUIPMENT' | 'MERCHANDISE'
@@ -29,6 +29,17 @@ export type SupplierBody = CreateSupplierRequest & {
   createdBy: string
   createdAt: string | null
   updatedAt: string | null
+}
+
+/** Cuerpo del `PUT`: reemplaza todos los campos editables; un opcional que no se envía queda vacío. */
+export type UpdateSupplierRequest = CreateSupplierRequest & { version: number }
+
+/** Detalle (`GET` y `PUT` por id). */
+export type SupplierDetail = SupplierBody & {
+  /** Bloqueo optimista: se devuelve tal cual en el `PUT`. */
+  version: number
+  /** Cadena con 2 decimales; `null` hasta que exista Cuentas por pagar. */
+  outstandingBalance: string | null
 }
 
 /** Fila de `GET /companies/{companyId}/suppliers`. */

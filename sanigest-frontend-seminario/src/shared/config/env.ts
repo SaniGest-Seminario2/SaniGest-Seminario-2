@@ -31,8 +31,23 @@ export const featureFlags = {
   get companySettings(): boolean {
     return flag(import.meta.env.VITE_FEATURE_COMPANY_SETTINGS, true)
   },
-  /** Alta de proveedores: ruta `/suppliers/new` y menú. Encendida por defecto: purchasing-service ya la implementa. */
+  /** Listado, ficha y edición de clientes. Apagados por defecto: el backend solo implementa el alta. */
+  get customers(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_CUSTOMERS)
+  },
+  /**
+   * Proveedores (rutas `/suppliers/...` y menú). Encendidos por defecto: los implementa purchasing-service
+   * (contrato en docs/api/suppliers.md).
+   */
   get suppliers(): boolean {
     return flag(import.meta.env.VITE_FEATURE_SUPPLIERS, true)
+  },
+  /** Handlers de MSW de clientes (docs/api/customers-list.md) en el navegador. */
+  get mockCustomers(): boolean {
+    return flag(import.meta.env.VITE_MOCK_CUSTOMERS)
+  },
+  /** Handlers de MSW de proveedores (docs/api/suppliers.md) en el navegador. */
+  get mockSuppliers(): boolean {
+    return flag(import.meta.env.VITE_MOCK_SUPPLIERS)
   },
 }

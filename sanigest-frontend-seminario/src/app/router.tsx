@@ -1,9 +1,14 @@
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
 import { SessionGate } from '@/features/session/SessionGate'
 import { RegisterCompanyPage } from '@/features/companies/RegisterCompanyPage'
+import { CustomerDetailRoute } from '@/features/customers/CustomerDetailPage'
+import { CustomersListRoute } from '@/features/customers/CustomersListPage'
+import { EditCustomerRoute } from '@/features/customers/EditCustomerPage'
 import { NewCustomerPage } from '@/features/customers/NewCustomerPage'
+import { EditSupplierRoute } from '@/features/suppliers/EditSupplierPage'
 import { SuppliersRoute } from '@/features/suppliers/NewSupplierPage'
-import { SupplierComingSoonRoute, SuppliersListRoute } from '@/features/suppliers/SuppliersListPage'
+import { SupplierDetailRoute } from '@/features/suppliers/SupplierDetailPage'
+import { SuppliersListRoute } from '@/features/suppliers/SuppliersListPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
 import { WelcomePage } from '@/features/onboarding/WelcomePage'
@@ -49,12 +54,16 @@ export const routes: RouteObject[] = [
                   { path: 'invitations', element: <RequirePermission permission="INVITATIONS_READ"><InvitationsTab /></RequirePermission> },
                 ],
               },
+              // Detrás de VITE_FEATURE_CUSTOMERS, salvo el alta. `new` es un segmento fijo: gana siempre a `:customerId`.
+              { path: 'customers', element: <CustomersListRoute /> },
               { path: 'customers/new', element: <RequirePermission permission="CUSTOMERS_CREATE"><NewCustomerPage /></RequirePermission> },
+              { path: 'customers/:customerId', element: <CustomerDetailRoute /> },
+              { path: 'customers/:customerId/edit', element: <EditCustomerRoute /> },
               // Detrás de VITE_FEATURE_SUPPLIERS: con el flag apagado responde "Página no encontrada".
               { path: 'suppliers', element: <SuppliersListRoute /> },
               { path: 'suppliers/new', element: <SuppliersRoute /> },
-              { path: 'suppliers/:supplierId', element: <SupplierComingSoonRoute /> },
-              { path: 'suppliers/:supplierId/edit', element: <SupplierComingSoonRoute edit /> },
+              { path: 'suppliers/:supplierId', element: <SupplierDetailRoute /> },
+              { path: 'suppliers/:supplierId/edit', element: <EditSupplierRoute /> },
             ],
           },
         ],

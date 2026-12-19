@@ -66,4 +66,11 @@ describe('Sidebar', () => {
     const link = await screen.findByRole('link', { name: 'Proveedores' })
     expect(link.getAttribute('href')).toBe('/suppliers')
   })
+
+  it('con VITE_FEATURE_CUSTOMERS y CUSTOMERS_READ: Clientes reemplaza a Nuevo cliente', async () => {
+    vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
+    renderSidebar(['CUSTOMERS_READ', 'CUSTOMERS_CREATE'])
+    expect((await screen.findByRole('link', { name: 'Clientes' })).getAttribute('href')).toBe('/customers')
+    expect(screen.queryByRole('link', { name: 'Nuevo cliente' })).toBeNull()
+  })
 })

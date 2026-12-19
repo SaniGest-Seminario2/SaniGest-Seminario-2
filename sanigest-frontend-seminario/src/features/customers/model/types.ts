@@ -46,6 +46,41 @@ export type CustomerBody = {
   updatedAt: string | null
 }
 
+/** Contrato propuesto en docs/api/customers-list.md: si el backend cambia algo, actualizar ambos en el mismo PR. */
+
+/** Cuerpo del `PUT`: reemplaza todos los campos editables; un opcional que no se envía queda vacío. */
+export type UpdateCustomerRequest = CreateCustomerRequest & { version: number }
+
+/** Detalle (`GET` y `PUT` por id). A diferencia del alta, que rellena el país, la edición permite vaciarlo. */
+export type CustomerDetail = Omit<CustomerBody, 'country'> & {
+  country: string | null
+  /** Bloqueo optimista: se devuelve tal cual en el `PUT`. */
+  version: number
+  /** Cadena con 2 decimales; `null` hasta que exista Cuentas por cobrar. */
+  outstandingBalance: string | null
+}
+
+/** Fila de `GET /companies/{companyId}/customers`. */
+export type CustomerListItem = Pick<CustomerDetail,
+  'id' | 'customerType' | 'fullName' | 'taxId' | 'primaryPhone' | 'paymentTerm' | 'status' | 'outstandingBalance'>
+
+/** Indicadores del listado. Los de saldo son `null` hasta que exista Cuentas por cobrar. */
+export type CustomersSummary = {
+  totalCustomers: number
+  activeCustomers: number
+  customersWithBalance: number | null
+  outstandingBalance: string | null
+}
+
+export type CustomerListParams = {
+  companyId: number
+  page?: number
+  size?: number
+  q?: string
+  status?: CustomerStatus
+  sort?: 'name,asc' | 'createdAt,desc'
+}
+
 export const CUSTOMER_TYPE_LABELS: Readonly<Record<CustomerType, string>> = {
   INDIVIDUAL: 'Persona física',
   LEGAL_ENTITY: 'Persona jurídica',

@@ -2,10 +2,10 @@ import { useLocation } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
-import { ComingSoonPage } from '@/shared/components/ComingSoonPage'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatMoney } from '@/shared/lib/money'
+import type { FromList } from '@/shared/lib/recordNavigation'
 import { LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetSuppliersQuery } from './api/suppliersApi'
 import { useSuppliersAccess } from './model/suppliersAccess'
@@ -15,9 +15,6 @@ import { SuppliersGuard } from './SuppliersGuard'
 export const SUPPLIERS_PAGE_SIZE = 20
 const NOT_AVAILABLE = 'El listado de proveedores aún no está disponible.'
 const EMPTY = '—'
-
-/** Estado que lleva el alta para que "Cancelar" vuelva al listado con los mismos filtros. */
-export type FromSuppliersList = { from: string }
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Todos' },
@@ -37,26 +34,17 @@ export function SuppliersListRoute() {
   return <SuppliersGuard need="read"><SuppliersListPage /></SuppliersGuard>
 }
 
-/** Ficha y edición aún no existen: las acciones del listado llevan a "Próximamente" en vez de a un enlace roto. */
-export function SupplierComingSoonRoute({ edit = false }: { edit?: boolean }) {
-  return (
-    <SuppliersGuard need={edit ? 'create' : 'read'}>
-      <ComingSoonPage title="Proveedores" description={edit ? 'Edición del proveedor.' : 'Ficha del proveedor.'}
-        backTo="/suppliers" backLabel="Ver proveedores" />
-    </SuppliersGuard>
-  )
-}
-
 /** `pages/proveedores.html` de la maqueta: listado sin indicadores, con búsqueda y filtro del servidor. */
 export function SuppliersListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCreate } = useSuppliersAccess()
+  const { canCreate, canUpdate } = useSuppliersAccess()
   const location = useLocation()
   const list = useListQueryParams<SupplierStatus>({ statuses: SUPPLIER_STATUSES })
   const { data, error, isFetching, refetch } = useGetSuppliersQuery({
     companyId, page: list.page, size: SUPPLIERS_PAGE_SIZE, q: list.q || undefined, status: list.status,
   })
-  const from: FromSuppliersList = { from: location.pathname + location.search }
+  // Lo llevan el alta, la ficha y la edición para volver al listado con los mismos filtros.
+  const from: FromList = { from: location.pathname + location.search }
 
   return (
     <>
@@ -74,8 +62,8 @@ export function SuppliersListPage() {
         rowKey={(s) => s.id}
         actions={(s) => (
           <ListRowActions>
-            <LinkButton to={`/suppliers/${s.id}`}>Ver ficha</LinkButton>
-            {canCreate && <LinkButton to={`/suppliers/${s.id}/edit`}>Editar</LinkButton>}
+            <LinkButton to={`/suppliers/${s.id}`} state={from}>Ver ficha</LinkButton>
+            {canUpdate && <LinkButton to={`/suppliers/${s.id}/edit`} state={from}>Editar</LinkButton>}
           </ListRowActions>
         )}
         data={data}

@@ -7,6 +7,8 @@ import { selectCompany } from '@/features/company/lastCompany'
 import { useRole } from '@/features/company/usePermission'
 import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessionApi'
 import { ROLE_LABELS } from '@/shared/types/session'
+import { recordListPath } from '@/shared/lib/recordNavigation'
+import { LEAVE_CONFIRMED, runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
 import type { AppModule } from './modules'
 import styles from './AppLayout.module.css'
 
@@ -43,6 +45,7 @@ function CompanySelector() {
   const companyId = useAppSelector(selectActiveCompanyId)
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const id = useId()
   const companies = (data ?? []).filter((c) => c.membershipStatus === 'ACTIVE')
   if (companies.length === 0) return null
@@ -53,9 +56,12 @@ function CompanySelector() {
         const next = Number(event.target.value)
         if (Number.isInteger(next) && next > 0 && next !== companyId) {
           // Cambiar de empresa vacía la caché (resetApiState): se vuelve al inicio para no quedar en una pantalla
-          // de la empresa anterior.
-          selectCompany(dispatch, next)
-          navigate('/')
+          // de la empresa anterior; desde una ficha o una edición, a su listado. Si hay cambios sin guardar se
+          // pregunta antes de cambiar, y cancelar deja la empresa como estaba.
+          runAfterUnsavedCheck(() => {
+            selectCompany(dispatch, next)
+            navigate(recordListPath(pathname) ?? '/', { state: LEAVE_CONFIRMED })
+          })
         }
       }}>
         {companyId === null && <option value="" disabled>Elige una empresa</option>}
