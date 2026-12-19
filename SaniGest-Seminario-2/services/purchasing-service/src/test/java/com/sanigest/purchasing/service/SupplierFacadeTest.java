@@ -9,6 +9,7 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.dtos.CurrentUserIdentity;
+import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
 
 import java.util.UUID;
 
@@ -75,6 +76,46 @@ class SupplierFacadeTest {
     @Test
     void invalidBusinessRulesFailBeforeAnyRemoteCall() {
         assertThrows(ServiceException.class, () -> facade.create(cash(10, "123"), TOKEN));
+        verifyNoInteractions(users, permissions, service);
+    }
+
+    @Test
+    void getAuthorizesSuppliersReadBeforeQuerying() {
+        UUID id = UUID.randomUUID();
+        facade.get(10, id, TOKEN);
+
+        InOrder order = inOrder(permissions, service);
+        order.verify(permissions).requirePermission(10, "SUPPLIERS_READ", TOKEN);
+        order.verify(service).get(10, id);
+        verifyNoInteractions(users);
+    }
+
+    @Test
+    void updateAuthorizesSuppliersUpdateAndPersistsNormalizedValues() {
+        UUID id = UUID.randomUUID();
+        facade.update(new UpdateSupplierCommand(id, 3, cash(10, "4-01-00755-1")), TOKEN);
+
+        InOrder order = inOrder(permissions, service);
+        order.verify(permissions).requirePermission(10, "SUPPLIERS_UPDATE", TOKEN);
+        order.verify(service).update(new UpdateSupplierCommand(id, 3, cash(10, RNC)));
+    }
+
+    @Test
+    void deniedGetAndUpdateNeverReachTheDatabase() {
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
+            .when(permissions).requirePermission(eq(10L), any(), eq(TOKEN));
+        UUID id = UUID.randomUUID();
+
+        assertThrows(ServiceException.class, () -> facade.get(10, id, TOKEN));
+        assertThrows(ServiceException.class,
+            () -> facade.update(new UpdateSupplierCommand(id, 0, cash(10, null)), TOKEN));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void updateAppliesTheSameBusinessRulesAsCreate() {
+        assertThrows(ServiceException.class,
+            () -> facade.update(new UpdateSupplierCommand(UUID.randomUUID(), 0, cash(10, "123")), TOKEN));
         verifyNoInteractions(users, permissions, service);
     }
 }

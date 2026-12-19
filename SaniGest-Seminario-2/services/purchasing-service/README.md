@@ -1,7 +1,8 @@
 # Purchasing Service
 
 Compras: por ahora, proveedores por empresa. HTTP 8087 (solo actuator), gRPC 50054
-(`sanigest.purchasing.v1.SupplierService`). Se usa a través del gateway: `POST /companies/{companyId}/suppliers`.
+(`sanigest.purchasing.v1.SupplierService`). Se usa a través del gateway: `POST` y `GET
+/companies/{companyId}/suppliers`, `GET` y `PUT /companies/{companyId}/suppliers/{supplierId}`.
 Detalle en [docs/supplier-api.md](../../docs/supplier-api.md).
 
 ```bash

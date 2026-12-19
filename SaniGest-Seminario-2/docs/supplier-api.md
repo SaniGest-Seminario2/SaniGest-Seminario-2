@@ -1,6 +1,7 @@
 # API de proveedores (Purchasing Service)
 
-Alta de proveedores de una empresa: formulario **Proveedores → Nuevo proveedor** del frontend (`/suppliers/new`).
+Alta, listado, ficha y edición de los proveedores de una empresa. Pantallas del frontend: `/suppliers`,
+`/suppliers/new`, `/suppliers/{id}` y `/suppliers/{id}/edit`.
 
 ## Arquitectura
 
@@ -89,6 +90,40 @@ Listado paginado. Exige `SUPPLIERS_READ` (OWNER, ADMIN, PURCHASING_MANAGER, ACCO
 `outstandingBalance` (cadena con 2 decimales) corresponde a Cuentas por pagar (finance-service, planificado), no a Purchasing; hoy es siempre `null`.
 
 Errores: `400` parámetros inválidos, `401`, `403` sin permiso (mensaje único), `503`/`504`. Es una lectura: se puede reintentar.
+
+## `GET /companies/{companyId}/suppliers/{supplierId}`
+
+Ficha. Exige `SUPPLIERS_READ`. Respuesta `200`, mensaje "Proveedor obtenido". `data` = los campos de la respuesta del alta
+más:
+
+| Campo | Significado |
+|---|---|
+| `version` | Versión para el bloqueo optimista (0 al crearlo). Se devuelve tal cual en el `PUT` |
+| `outstandingBalance` | Igual que en el listado: hoy siempre `null` |
+
+`404` si el proveedor no existe en esa empresa, si es de otra o si el id no es un UUID (no se distinguen). Resto de
+errores: `401`, `403`, `503`/`504`. Es una lectura: se puede reintentar.
+
+## `PUT /companies/{companyId}/suppliers/{supplierId}`
+
+Exige `SUPPLIERS_UPDATE` (OWNER, ADMIN, PURCHASING_MANAGER). Cuerpo: el del alta, con las mismas reglas, más `version`
+(entero obligatorio). Respuesta `200`, mensaje "Proveedor actualizado correctamente", con la ficha ya actualizada.
+
+- **Reemplaza** todos los campos editables: un opcional que no se envía queda vacío; `supplyType`, `paymentTerm` y
+  `status` toman su valor por defecto. `id`, `companyId`, `createdBy` y `createdAt` no cambian (enviarlos es 400).
+- Cada cambio incrementa `version`. Guardar sin cambios responde `200` con la misma versión y no escribe.
+- La fila se bloquea (`FOR UPDATE`) durante la edición: de dos simultáneas con la misma versión solo se guarda una.
+- No se resuelve el actor en User Service: todavía no se guarda quién editó.
+
+| Situación | HTTP |
+|---|---|
+| Forma o reglas incumplidas (`version: Es obligatorio`, `version: Debe ser un número entero`, y las del alta) | 400 |
+| Sin membresía activa o sin `SUPPLIERS_UPDATE` | 403 |
+| No existe en la empresa o id mal formado | 404 |
+| `version` desactualizada, o documento de **otro** proveedor de la empresa (conservar el propio es válido) | 409 |
+| Dependencias caídas o lentas | 503 / 504 (no se reintenta: pudo guardarse, y repetirla da 409) |
+
+El gateway no revela el motivo del 409: el cliente vuelve a pedir la ficha y compara `version`.
 
 ## Datos y seguridad
 

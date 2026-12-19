@@ -7,23 +7,28 @@ import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.PageInfo;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
 import com.sanigest.contract.purchasing.v1.SupplierSummary;
+import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
 import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierQuery;
+import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.SupplierCategory;
 import com.sanigest.purchasing.enums.SupplierPaymentTerm;
 import com.sanigest.purchasing.enums.SupplierSort;
 import com.sanigest.purchasing.enums.SupplierStatus;
 import com.sanigest.purchasing.enums.SupplyType;
+import com.sanigest.purchasing.service.SupplierService;
 import com.sanigest.purchasing.utils.EmailNormalizer;
 import com.sanigest.validation.ValidationErrors;
 
 import jakarta.validation.Validator;
 
 import java.time.Instant;
+import java.util.Locale;
+import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
@@ -67,6 +72,30 @@ public class SupplierGrpcMapper {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
         return command;
+    }
+
+    /**
+     * Mismos campos, valores por defecto y validaciones que el alta.
+     *
+     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}; NOT_FOUND si el id no es un UUID
+     */
+    public UpdateSupplierCommand toCommand(UpdateSupplierRequest request) {
+        return new UpdateSupplierCommand(toSupplierId(request.getSupplierId()), request.getVersion(),
+            toCommand(request.getSupplier()));
+    }
+
+    /**
+     * Un id que no es un UUID no identifica a ningún proveedor: NOT_FOUND, como cualquier otro inexistente.
+     * {@code UUID.fromString} acepta formas abreviadas; se exige la forma canónica de 36 caracteres.
+     */
+    public UUID toSupplierId(String value) {
+        try {
+            UUID id = UUID.fromString(value);
+            if (id.toString().equals(value.toLowerCase(Locale.ROOT))) return id;
+        } catch (IllegalArgumentException ignored) {
+            // se informa abajo
+        }
+        throw new ServiceException(ErrorCode.NOT_FOUND, SupplierService.NOT_FOUND);
     }
 
     /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
@@ -135,7 +164,8 @@ public class SupplierGrpcMapper {
             .setStatus(com.sanigest.contract.purchasing.v1.SupplierStatus.valueOf(
                 "SUPPLIER_STATUS_" + supplier.getStatus().name()))
             .setNotes(orEmpty(supplier.getNotes()))
-            .setCreatedBy(supplier.getCreatedBy().toString());
+            .setCreatedBy(supplier.getCreatedBy().toString())
+            .setVersion(supplier.getVersion());
         if (supplier.getCreatedAt() != null) builder.setCreatedAt(timestamp(supplier.getCreatedAt()));
         if (supplier.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(supplier.getUpdatedAt()));
         return builder.build();

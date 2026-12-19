@@ -6,10 +6,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
+import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
 import com.sanigest.purchasing.enums.SupplierPaymentTerm;
+import com.sanigest.purchasing.enums.SupplierStatus;
+import com.sanigest.purchasing.enums.SupplyType;
 import com.sanigest.purchasing.repository.SupplierRepository;
 
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,5 +87,113 @@ class SupplierServiceIntegrationTest {
         assertThrows(Exception.class, () -> jdbc.update(INSERT, UUID.randomUUID(), null, "CREDIT", null, ACTOR));
         assertThrows(Exception.class, () -> jdbc.update(INSERT, UUID.randomUUID(), null, "BOTH", 45, ACTOR));
         assertEquals(1, jdbc.update(INSERT, UUID.randomUUID(), null, "BOTH", 90, ACTOR));
+    }
+
+    @Test
+    void getReturnsTheSupplierOnlyWithinItsCompany() {
+        var id = service.create(cash(10, RNC), ACTOR).getId();
+
+        assertEquals(RNC, service.get(10, id).getTaxId());
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, () -> service.get(20, id)).getCode());
+        assertEquals(ErrorCode.NOT_FOUND,
+            assertThrows(ServiceException.class, () -> service.get(10, UUID.randomUUID())).getCode());
+    }
+
+    @Test
+    void updateReplacesEveryEditableFieldAndIncrementsTheVersion() {
+        var created = service.create(command(10, RNC, SupplierPaymentTerm.CREDIT, 30), ACTOR);
+
+        var updated = service.update(new UpdateSupplierCommand(created.getId(), 0, new CreateSupplierCommand(10,
+            "Sol Nuevo", CEDULA, null, null, null, null, SupplyType.SERVICES, null, SupplierPaymentTerm.CASH, null,
+            SupplierStatus.INACTIVE, "Nota")));
+
+        var stored = service.get(10, created.getId());
+        assertEquals("Sol Nuevo", stored.getName());
+        assertEquals(CEDULA, stored.getTaxId());
+        assertNull(stored.getContactName());
+        assertNull(stored.getPhone());
+        assertNull(stored.getEmail());
+        assertNull(stored.getAddress());
+        assertEquals(SupplyType.SERVICES, stored.getSupplyType());
+        assertNull(stored.getCategory());
+        assertEquals(SupplierPaymentTerm.CASH, stored.getPaymentTerm());
+        assertNull(stored.getCreditTermDays());
+        assertEquals(SupplierStatus.INACTIVE, stored.getStatus());
+        assertEquals("Nota", stored.getNotes());
+        assertEquals(1, stored.getVersion());
+        assertEquals(ACTOR, stored.getCreatedBy());
+        assertEquals(created.getCreatedAt(), stored.getCreatedAt());
+        assertTrue(stored.getUpdatedAt().isAfter(created.getUpdatedAt()));
+        // Lo que devuelve el PUT es lo mismo que leerá el GET siguiente.
+        assertEquals(stored.getVersion(), updated.getVersion());
+        assertEquals(stored.getUpdatedAt(), updated.getUpdatedAt());
+    }
+
+    @Test
+    void savingWithoutChangesKeepsTheVersionAndTheOwnTaxId() {
+        var created = service.create(cash(10, RNC), ACTOR);
+        var same = service.update(new UpdateSupplierCommand(created.getId(), 0, cash(10, RNC)));
+        assertEquals(0, same.getVersion());
+        assertEquals(created.getUpdatedAt(), same.getUpdatedAt());
+    }
+
+    @Test
+    void staleVersionIsAConflictAndChangesNothing() {
+        var id = service.create(cash(10, RNC), ACTOR).getId();
+        service.update(new UpdateSupplierCommand(id, 0, cash(10, CEDULA)));
+
+        var e = assertThrows(ServiceException.class,
+            () -> service.update(new UpdateSupplierCommand(id, 0, cash(10, null))));
+        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+        assertEquals(SupplierService.VERSION_CONFLICT, e.getMessage());
+        assertEquals(CEDULA, service.get(10, id).getTaxId());
+    }
+
+    @Test
+    void taxIdOfAnotherSupplierOfTheCompanyIsAConflict() {
+        service.create(cash(10, RNC), ACTOR);
+        service.create(cash(20, CEDULA), ACTOR);
+        var id = service.create(cash(10, null), ACTOR).getId();
+
+        var e = assertThrows(ServiceException.class,
+            () -> service.update(new UpdateSupplierCommand(id, 0, cash(10, RNC))));
+        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+        assertEquals(SupplierService.DUPLICATE_TAX_ID, e.getMessage());
+        // El documento de un proveedor de otra empresa no compite.
+        assertEquals(1, service.update(new UpdateSupplierCommand(id, 0, cash(10, CEDULA))).getVersion());
+    }
+
+    @Test
+    void cannotUpdateASupplierOfAnotherCompany() {
+        var id = service.create(cash(10, RNC), ACTOR).getId();
+        var e = assertThrows(ServiceException.class,
+            () -> service.update(new UpdateSupplierCommand(id, 0, cash(20, null))));
+        assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+        assertEquals(RNC, service.get(10, id).getTaxId());
+    }
+
+    @Test
+    void onlyOneOfTwoConcurrentUpdatesWithTheSameVersionWins() throws Exception {
+        var id = service.create(cash(10, null), ACTOR).getId();
+        var start = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(concurrentUpdate(start, id, RNC));
+            var second = pool.submit(concurrentUpdate(start, id, CEDULA));
+            assertTrue(first.get() ^ second.get(), "solo una edición debe guardarse");
+        }
+        assertEquals(1, service.get(10, id).getVersion());
+    }
+
+    private Callable<Boolean> concurrentUpdate(CyclicBarrier start, UUID id, String taxId) {
+        return () -> {
+            start.await();
+            try {
+                service.update(new UpdateSupplierCommand(id, 0, cash(10, taxId)));
+                return true;
+            } catch (ServiceException e) {
+                assertEquals(SupplierService.VERSION_CONFLICT, e.getMessage());
+                return false;
+            }
+        };
     }
 }
