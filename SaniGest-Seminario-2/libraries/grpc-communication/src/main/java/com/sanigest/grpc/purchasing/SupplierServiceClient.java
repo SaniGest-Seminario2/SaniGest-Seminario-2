@@ -1,10 +1,12 @@
 package com.sanigest.grpc.purchasing;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
 import com.sanigest.contract.purchasing.v1.SupplierServiceGrpc;
+import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
@@ -21,7 +23,8 @@ import java.util.Objects;
  * configurado, el header {@code authorization} del usuario y el identificador de correlación.
  * <p>
  * No reintenta: un {@code DEADLINE_EXCEEDED} o {@code UNAVAILABLE} no garantiza que el proveedor no se haya registrado.
- * Un reintento manual con el mismo documento recibe {@code ALREADY_EXISTS}.
+ * Un reintento manual con el mismo documento recibe {@code ALREADY_EXISTS}, igual que repetir una edición
+ * con la misma versión.
  */
 public class SupplierServiceClient {
 
@@ -49,6 +52,18 @@ public class SupplierServiceClient {
     public void listSuppliers(ListSuppliersRequest request, String authorization,
             StreamObserver<ListSuppliersResponse> observer) {
         authenticatedStub(authorization).listSuppliers(request, observer);
+    }
+
+    /** Lectura de la ficha. */
+    public void getSupplier(GetSupplierRequest request, String authorization,
+            StreamObserver<SupplierResponse> observer) {
+        authenticatedStub(authorization).getSupplier(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. {@code request} es SENSIBLE y no se registra aquí. */
+    public void updateSupplier(UpdateSupplierRequest request, String authorization,
+            StreamObserver<SupplierResponse> observer) {
+        authenticatedStub(authorization).updateSupplier(request, observer);
     }
 
     private SupplierServiceGrpc.SupplierServiceStub authenticatedStub(String authorization) {

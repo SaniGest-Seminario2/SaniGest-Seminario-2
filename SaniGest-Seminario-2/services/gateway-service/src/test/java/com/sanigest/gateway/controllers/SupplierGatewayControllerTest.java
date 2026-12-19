@@ -27,8 +27,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * {@code POST} y {@code GET /companies/{companyId}/suppliers} contra un Purchasing Service gRPC simulado: forma de la solicitud,
- * valores por defecto, reenvío del header Authorization, mapeo de la respuesta y de los errores.
+ * {@code POST} y {@code GET /companies/{companyId}/suppliers}, y {@code GET} y {@code PUT} por id, contra un Purchasing
+ * Service gRPC simulado: forma de la solicitud, valores por defecto, reenvío del header Authorization, mapeo de la respuesta y de los errores.
  */
 class SupplierGatewayControllerTest {
 
@@ -36,11 +36,14 @@ class SupplierGatewayControllerTest {
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
     private static final String SUPPLIER_ID = "2c1f9a3e-5b7d-4e8f-9a0b-1c2d3e4f5a6b";
+    private static final String DETAIL = "/companies/10/suppliers/" + SUPPLIER_ID;
     private static final String USER = "16e6b328-d953-4ebc-a277-c301a0ac182d";
 
     private final List<CreateSupplierRequest> received = Collections.synchronizedList(new ArrayList<>());
     private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
     private final List<ListSuppliersRequest> listed = Collections.synchronizedList(new ArrayList<>());
+    private final List<GetSupplierRequest> read = Collections.synchronizedList(new ArrayList<>());
+    private final List<UpdateSupplierRequest> updated = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -223,12 +226,112 @@ class SupplierGatewayControllerTest {
         web.get().uri("/companies/10/suppliers").header("Authorization", TOKEN).exchange().expectStatus().isForbidden();
     }
 
+    @Test
+    void getsTheDetailWithTheVersionAtTheSameLevel() {
+        web.get().uri(DETAIL).header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Proveedor obtenido")
+            .jsonPath("$.data.id").isEqualTo(SUPPLIER_ID)
+            .jsonPath("$.data.companyId").isEqualTo(10)
+            .jsonPath("$.data.name").isEqualTo("Distribuidora Sol")
+            .jsonPath("$.data.version").isEqualTo(7)
+            .jsonPath("$.data.supplier").doesNotExist()
+            .jsonPath("$.data.outstandingBalance").isEqualTo(null);
+        assertEquals(List.of(TOKEN), receivedAuthorization);
+        assertEquals(10, read.get(0).getCompanyId());
+        assertEquals(SUPPLIER_ID, read.get(0).getSupplierId());
+    }
+
+    @Test
+    void detailMapsAuthenticationShapeAndServiceErrors() {
+        web.get().uri(DETAIL).exchange().expectStatus().isUnauthorized();
+        web.get().uri("/companies/0/suppliers/" + SUPPLIER_ID).header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        assertTrue(read.isEmpty());
+
+        failWith.set(Status.NOT_FOUND.withDescription("El proveedor no existe en la empresa"));
+        web.get().uri("/companies/10/suppliers/abc").header("Authorization", TOKEN).exchange()
+            .expectStatus().isNotFound();
+        failWith.set(Status.PERMISSION_DENIED);
+        web.get().uri(DETAIL).header("Authorization", TOKEN).exchange().expectStatus().isForbidden();
+    }
+
+    @Test
+    void updatesForwardingTheVersionAndEveryField() {
+        put(Map.of("version", 6, "name", " Distribuidora Sol ", "supplyType", "PRODUCTS", "paymentTerm", "CREDIT",
+                "creditTermDays", 30, "status", "INACTIVE"))
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Proveedor actualizado correctamente")
+            .jsonPath("$.data.version").isEqualTo(7)
+            .jsonPath("$.data.creditTermDays").isEqualTo(30);
+
+        assertEquals(List.of(TOKEN), receivedAuthorization);
+        var request = updated.get(0);
+        assertEquals(SUPPLIER_ID, request.getSupplierId());
+        assertEquals(6, request.getVersion());
+        assertEquals(10, request.getSupplier().getCompanyId());
+        assertEquals("Distribuidora Sol", request.getSupplier().getName());
+        assertEquals(SupplyType.SUPPLY_TYPE_PRODUCTS, request.getSupplier().getSupplyType());
+        assertEquals(SupplierStatus.SUPPLIER_STATUS_INACTIVE, request.getSupplier().getStatus());
+        assertEquals("", request.getSupplier().getPhone());
+    }
+
+    @Test
+    void updateRejectsInvalidShapeWithoutCallingTheService() {
+        web.put().uri(DETAIL).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
+            .expectStatus().isUnauthorized();
+        put(Map.of("createdBy", USER)).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
+            .isEqualTo("name: Es obligatorio; version: Es obligatorio; createdBy: campo no permitido");
+        for (Object version : List.of("1", 1.5, true)) {
+            put(Map.of("name", "Sol", "version", version)).expectStatus().isBadRequest().expectBody()
+                .jsonPath("$.data").isEqualTo("version: Debe ser un número entero");
+        }
+        assertTrue(updated.isEmpty());
+        // La versión solo existe en la edición.
+        post("/companies/10/suppliers", Map.of("name", "Sol", "version", 1)).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("version: campo no permitido");
+    }
+
+    @Test
+    void updateMapsServiceErrors() {
+        var body = Map.<String, Object>of("name", "Sol", "version", 0);
+        failWith.set(Status.ALREADY_EXISTS);
+        put(body).expectStatus().isEqualTo(409);
+        failWith.set(Status.NOT_FOUND);
+        put(body).expectStatus().isNotFound();
+        failWith.set(Status.PERMISSION_DENIED);
+        put(body).expectStatus().isForbidden();
+        failWith.set(Status.UNAVAILABLE);
+        put(body).expectStatus().isEqualTo(503);
+        assertEquals(4, updated.size(), "una escritura nunca se reintenta");
+    }
+
+    private WebTestClient.ResponseSpec put(Map<String, Object> body) {
+        return web.put().uri(DETAIL).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(body).exchange();
+    }
+
     private WebTestClient.ResponseSpec post(String uri, Map<String, Object> body) {
         return web.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body).exchange();
     }
 
     private final class Backend extends SupplierServiceGrpc.SupplierServiceImplBase {
+        @Override
+        public void getSupplier(GetSupplierRequest request, StreamObserver<SupplierResponse> observer) {
+            read.add(request);
+            respond(CreateSupplierRequest.newBuilder().setCompanyId(request.getCompanyId())
+                .setName("Distribuidora Sol").build(), 7, observer);
+        }
+
+        @Override
+        public void updateSupplier(UpdateSupplierRequest request, StreamObserver<SupplierResponse> observer) {
+            updated.add(request);
+            respond(request.getSupplier(), request.getVersion() + 1, observer);
+        }
+
         @Override
         public void listSuppliers(ListSuppliersRequest request, StreamObserver<ListSuppliersResponse> observer) {
             listed.add(request);
@@ -250,6 +353,10 @@ class SupplierGatewayControllerTest {
         @Override
         public void createSupplier(CreateSupplierRequest request, StreamObserver<SupplierResponse> observer) {
             received.add(request);
+            respond(request, 0, observer);
+        }
+
+        private void respond(CreateSupplierRequest request, long version, StreamObserver<SupplierResponse> observer) {
             Status failure = failWith.get();
             if (failure != null) {
                 observer.onError(failure.asRuntimeException());
@@ -264,7 +371,7 @@ class SupplierGatewayControllerTest {
                 .setTaxId("401007551").setEmail(request.getEmail()).setSupplyType(type)
                 .setCategory(request.getCategory()).setPaymentTerm(term)
                 .setCreditTermDays(request.getCreditTermDays())
-                .setStatus(SupplierStatus.SUPPLIER_STATUS_ACTIVE).setCreatedBy(USER)
+                .setStatus(SupplierStatus.SUPPLIER_STATUS_ACTIVE).setCreatedBy(USER).setVersion(version)
                 .setCreatedAt(Timestamp.newBuilder().setSeconds(1_797_256_800L))
                 .setUpdatedAt(Timestamp.newBuilder().setSeconds(1_797_256_800L))
                 .build());

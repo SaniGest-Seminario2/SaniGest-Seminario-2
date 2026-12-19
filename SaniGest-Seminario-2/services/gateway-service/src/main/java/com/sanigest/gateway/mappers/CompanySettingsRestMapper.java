@@ -44,7 +44,7 @@ public final class CompanySettingsRestMapper {
         body.onlyAllowed(json, ROOT);
         var builder = UpdateCompanySettingsRequest.newBuilder()
             .setCompanyId(companyId)
-            .setVersion(body.requiredLong(json, "version"));
+            .setVersion(shape.requiredLong(json, "version"));
 
         var g = body.section(json, "general", GENERAL);
         if (g != null) {
@@ -163,13 +163,6 @@ public final class CompanySettingsRestMapper {
             if ((value instanceof Integer || value instanceof Long) && ((Number) value).longValue() == ((Number) value).intValue()) {
                 return ((Number) value).intValue();
             }
-            shape.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser un número entero"));
-            return 0;
-        }
-
-        long requiredLong(Map<String, Object> json, String field) {
-            Object value = json.get(field);
-            if (value instanceof Integer || value instanceof Long) return ((Number) value).longValue();
             shape.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser un número entero"));
             return 0;
         }

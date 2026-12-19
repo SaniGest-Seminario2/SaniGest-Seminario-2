@@ -135,6 +135,16 @@ public final class RequestShape {
         return 0;
     }
 
+    /** Entero obligatorio de un cuerpo JSON; el rango lo valida el servicio. */
+    public long requiredLong(Map<String, Object> json, String field) {
+        Object value = json.get(field);
+        if (value instanceof Integer || value instanceof Long) {
+            return ((Number) value).longValue();
+        }
+        problems.add(field + (value == null ? ": Es obligatorio" : ": Debe ser un número entero"));
+        return 0;
+    }
+
     /** Lista obligatoria de textos de un cuerpo JSON, con tamaño entre 1 y {@code max}. */
     public List<String> requiredTextList(Map<String, Object> json, String field, int max) {
         Object value = json.get(field);

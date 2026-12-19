@@ -2,10 +2,16 @@ package com.sanigest.purchasing.repository;
 
 import com.sanigest.purchasing.entity.Supplier;
 
+import jakarta.persistence.LockModeType;
+
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /**
  * Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. Las búsquedas con
@@ -14,4 +20,14 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 public interface SupplierRepository extends JpaRepository<Supplier, UUID>, JpaSpecificationExecutor<Supplier> {
 
     boolean existsByCompanyIdAndTaxId(long companyId, String taxId);
+
+    /** Otro proveedor de la empresa con ese documento: conservar el propio no es un duplicado. */
+    boolean existsByCompanyIdAndTaxIdAndIdNot(long companyId, String taxId, UUID id);
+
+    Optional<Supplier> findByCompanyIdAndId(long companyId, UUID id);
+
+    /** {@code FOR UPDATE}: dos ediciones simultáneas se serializan y la segunda ve la versión nueva (409). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Supplier s WHERE s.companyId = :companyId AND s.id = :id")
+    Optional<Supplier> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
 }

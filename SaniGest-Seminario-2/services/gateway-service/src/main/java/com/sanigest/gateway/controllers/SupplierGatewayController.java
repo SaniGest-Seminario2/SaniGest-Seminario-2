@@ -3,12 +3,14 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.SupplierCategory;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentTerm;
 import com.sanigest.contract.purchasing.v1.SupplierSort;
 import com.sanigest.contract.purchasing.v1.SupplierStatus;
 import com.sanigest.contract.purchasing.v1.SupplyType;
+import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.SupplierRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -17,6 +19,8 @@ import com.sanigest.http.response.ApiResponse;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,12 +41,12 @@ import reactor.core.publisher.Mono;
 
 /**
  * Proveedores de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a Purchasing Service,
- * que valida el JWT, resuelve al actor y exige {@code SUPPLIERS_CREATE} en la empresa (Company Service). Aquí solo se
+ * que valida el JWT y exige el permiso de cada operación en la empresa (Company Service). Aquí solo se
  * valida la forma: tipos, obligatorios, valores de enums y propiedades permitidas. Longitudes, formato de teléfono y
  * correo, dígito verificador del documento y la regla del plazo de crédito los valida el servicio.
  * <p>
  * No se reintenta: tras un 504 el proveedor pudo haberse registrado y un nuevo intento con el mismo documento recibirá
- * 409.
+ * 409; repetir una edición con la misma versión, también.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/suppliers")
@@ -49,9 +54,13 @@ public class SupplierGatewayController {
 
     static final String CREATED_MESSAGE = "Proveedor registrado correctamente";
     static final String LISTED_MESSAGE = "Proveedores obtenidos";
+    static final String READ_MESSAGE = "Proveedor obtenido";
+    static final String UPDATED_MESSAGE = "Proveedor actualizado correctamente";
     static final int MAX_QUERY_LENGTH = 100;
     static final Set<String> CREATE_PROPERTIES = Set.of("name", "taxId", "contactName", "phone", "email", "address",
         "supplyType", "category", "paymentTerm", "creditTermDays", "status", "notes");
+    static final Set<String> UPDATE_PROPERTIES = Stream.concat(CREATE_PROPERTIES.stream(), Stream.of("version"))
+        .collect(Collectors.toUnmodifiableSet());
 
     private final SupplierServiceClient client;
 
@@ -112,30 +121,7 @@ public class SupplierGatewayController {
         return RequestShape.withJsonBody(body, json -> {
             var shape = new RequestShape();
             long id = shape.companyId(companyId);
-            String name = shape.requiredText(json, "name");
-            var request = CreateSupplierRequest.newBuilder()
-                .setCompanyId(id)
-                .setName(name == null ? "" : name)
-                .setTaxId(shape.optionalText(json, "taxId"))
-                .setContactName(shape.optionalText(json, "contactName"))
-                .setPhone(shape.optionalText(json, "phone"))
-                .setEmail(shape.optionalText(json, "email"))
-                .setAddress(shape.optionalText(json, "address"))
-                .setSupplyType(shape.enumParam("supplyType", shape.optionalText(json, "supplyType"),
-                    SupplierRestMapper::parseSupplyType, SupplyType.SUPPLY_TYPE_UNSPECIFIED,
-                    SupplierRestMapper.SUPPLY_TYPES))
-                .setCategory(shape.enumParam("category", shape.optionalText(json, "category"),
-                    SupplierRestMapper::parseCategory, SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED,
-                    SupplierRestMapper.CATEGORIES))
-                .setPaymentTerm(shape.enumParam("paymentTerm", shape.optionalText(json, "paymentTerm"),
-                    SupplierRestMapper::parsePaymentTerm, SupplierPaymentTerm.SUPPLIER_PAYMENT_TERM_UNSPECIFIED,
-                    SupplierRestMapper.PAYMENT_TERMS))
-                .setCreditTermDays(shape.optionalInt(json, "creditTermDays"))
-                .setStatus(shape.enumParam("status", shape.optionalText(json, "status"),
-                    SupplierRestMapper::parseStatus, SupplierStatus.SUPPLIER_STATUS_UNSPECIFIED,
-                    SupplierRestMapper.STATUSES))
-                .setNotes(shape.optionalText(json, "notes"))
-                .build();
+            var request = supplierRequest(id, json, shape);
             shape.onlyAllowed(json, CREATE_PROPERTIES);
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
@@ -143,6 +129,86 @@ public class SupplierGatewayController {
             return unary("CreateSupplier", observer -> client.createSupplier(request, authorization, observer),
                 HttpStatus.CREATED, CREATED_MESSAGE, SupplierRestMapper::supplier);
         });
+    }
+
+    /**
+     * Ficha; exige {@code SUPPLIERS_READ}. Un {@code supplierId} que no es un UUID es 404, como cualquier proveedor que
+     * no existe en la empresa (lo decide el servicio, después de validar al usuario). Segura de reintentar.
+     */
+    @GetMapping("/{supplierId}")
+    public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
+            @PathVariable("supplierId") String supplierId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = GetSupplierRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setSupplierId(supplierId)
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("GetSupplier", observer -> client.getSupplier(request, authorization, observer),
+            HttpStatus.OK, READ_MESSAGE, SupplierRestMapper::detail);
+    }
+
+    /**
+     * Cuerpo: el del alta más {@code version} (obligatoria, la de la última ficha leída); exige {@code SUPPLIERS_UPDATE}.
+     * Reemplaza todos los campos editables: un opcional que no se envía queda vacío y un enum, con su valor por defecto.
+     * 409 si la versión no es la vigente o si el documento es de otro proveedor de la empresa.
+     */
+    @PutMapping("/{supplierId}")
+    public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
+            @PathVariable("supplierId") String supplierId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            var request = UpdateSupplierRequest.newBuilder()
+                .setSupplierId(supplierId)
+                .setSupplier(supplierRequest(shape.companyId(companyId), json, shape))
+                .setVersion(shape.requiredLong(json, "version"))
+                .build();
+            shape.onlyAllowed(json, UPDATE_PROPERTIES);
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("UpdateSupplier", observer -> client.updateSupplier(request, authorization, observer),
+                HttpStatus.OK, UPDATED_MESSAGE, SupplierRestMapper::detail);
+        });
+    }
+
+    /** Campos comunes del alta y la edición; los problemas de forma se acumulan en {@code shape}. */
+    private static CreateSupplierRequest supplierRequest(long companyId, Map<String, Object> json, RequestShape shape) {
+        String name = shape.requiredText(json, "name");
+        return CreateSupplierRequest.newBuilder()
+            .setCompanyId(companyId)
+            .setName(name == null ? "" : name)
+            .setTaxId(shape.optionalText(json, "taxId"))
+            .setContactName(shape.optionalText(json, "contactName"))
+            .setPhone(shape.optionalText(json, "phone"))
+            .setEmail(shape.optionalText(json, "email"))
+            .setAddress(shape.optionalText(json, "address"))
+            .setSupplyType(shape.enumParam("supplyType", shape.optionalText(json, "supplyType"),
+                SupplierRestMapper::parseSupplyType, SupplyType.SUPPLY_TYPE_UNSPECIFIED,
+                SupplierRestMapper.SUPPLY_TYPES))
+            .setCategory(shape.enumParam("category", shape.optionalText(json, "category"),
+                SupplierRestMapper::parseCategory, SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED,
+                SupplierRestMapper.CATEGORIES))
+            .setPaymentTerm(shape.enumParam("paymentTerm", shape.optionalText(json, "paymentTerm"),
+                SupplierRestMapper::parsePaymentTerm, SupplierPaymentTerm.SUPPLIER_PAYMENT_TERM_UNSPECIFIED,
+                SupplierRestMapper.PAYMENT_TERMS))
+            .setCreditTermDays(shape.optionalInt(json, "creditTermDays"))
+            .setStatus(shape.enumParam("status", shape.optionalText(json, "status"),
+                SupplierRestMapper::parseStatus, SupplierStatus.SUPPLIER_STATUS_UNSPECIFIED,
+                SupplierRestMapper.STATUSES))
+            .setNotes(shape.optionalText(json, "notes"))
+            .build();
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)

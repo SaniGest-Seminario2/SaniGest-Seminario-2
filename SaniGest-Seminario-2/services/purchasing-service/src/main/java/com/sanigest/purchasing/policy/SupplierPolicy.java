@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Reglas de negocio del alta que combinan varios campos. Sin Spring ni base de datos: es código puro y probado.
+ * Reglas de negocio del alta y la edición que combinan varios campos. Sin Spring ni base de datos: es código puro y probado.
  * <ul>
  *   <li>El documento es opcional; si se informa, es una cédula (11 dígitos) o un RNC (9 dígitos) con dígito
  *       verificador válido. Un proveedor puede ser persona física o jurídica, así que se aceptan ambos.</li>
