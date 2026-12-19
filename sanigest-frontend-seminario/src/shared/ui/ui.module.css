@@ -64,6 +64,8 @@
 .field {
   display: grid;
   gap: 7px;
+  /* Si el campo vecino es más alto (ayuda o error), el espacio sobra abajo en vez de estirar el control. */
+  align-content: start;
 }
 .label {
   font-weight: 500;
@@ -81,6 +83,10 @@
   border-radius: 6px;
   background: var(--color-white);
   color: var(--color-text);
+}
+.control::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
 }
 .control:focus {
   outline: 2px solid var(--color-focus);

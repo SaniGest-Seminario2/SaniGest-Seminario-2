@@ -43,6 +43,11 @@ public final class ValidationErrors {
         }
     }
 
+    /** Agrega el error de una regla entre campos; no reemplaza uno ya detectado en ese campo. */
+    public void reject(String field, String message) {
+        errors.putIfAbsent(field, message);
+    }
+
     public boolean hasErrors() { return !errors.isEmpty(); }
 
     public String details() {

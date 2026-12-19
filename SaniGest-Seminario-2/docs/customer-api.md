@@ -26,7 +26,7 @@ Permiso: `CUSTOMERS_CREATE` (OWNER, ADMIN, BILLER; ver [company-rbac.md](company
 | `customerType` | Tipo de cliente | Sí | `INDIVIDUAL` (persona física), `LEGAL_ENTITY` (persona jurídica) |
 | `fullName` | Nombre completo | Sí | ≤ 200 |
 | `taxId` | Cédula o RNC | Según comprobante | Con o sin guiones. Física: cédula (11) o RNC (9); jurídica: RNC (9). Se valida el dígito verificador y se guarda solo con dígitos. Único por empresa |
-| `primaryPhone` | Teléfono principal | No | 7–20: dígitos, `+`, espacios, guiones, paréntesis |
+| `primaryPhone` | Teléfono principal | No | 10 dígitos con área 809, 829 u 849; extranjero con `+` y código de país (máx. 20 caracteres) |
 | `email` | Correo electrónico | No | Se guarda en minúsculas |
 | `secondaryPhone` | Teléfono alternativo | No | Como `primaryPhone` |
 | `address` | Dirección | No | ≤ 300 |

@@ -4,12 +4,14 @@ import com.sanigest.company.dtos.CompanyRequest;
 import com.sanigest.company.enums.CompanyType;
 import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.service.CompanyInvitationFacade;
+import com.sanigest.company.policy.CompanyTaxIdPolicy;
 import com.sanigest.company.service.CompanyService;
 import com.sanigest.company.client.CurrentUserResolver;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.DominicanTaxId;
 import com.sanigest.validation.ValidationErrors;
 import io.grpc.stub.StreamObserver;
 import java.time.Duration;
@@ -54,7 +56,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             var economicActivity = errors.parseEnum(EconomicActivity.class, request.getEconomicActivity(),
                     "economicActivity");
             var legalName = request.getLegalName().isBlank() ? request.getName() : request.getLegalName();
-            var dto = new CompanyRequest(request.getName(), legalName, request.getTaxId(),
+            var dto = new CompanyRequest(request.getName(), legalName, DominicanTaxId.normalize(request.getTaxId()),
                     companyType, economicActivity,
                     request.getEmail(), request.getProvince(), request.getMunicipality(), request.getCurrency(),
                     request.getAddress());
@@ -63,6 +65,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             } else {
                 errors.validate(validator, dto);
             }
+            CompanyTaxIdPolicy.violation(companyType, dto.taxId()).ifPresent(m -> errors.reject("taxId", m));
             if (errors.hasErrors()) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
             }

@@ -220,8 +220,8 @@ public class InvitationManagementService {
     }
 
     /**
-     * Invitaciones PENDING vigentes para el correo verificado del destinatario, en todas las empresas. La coincidencia
-     * por correo solo sirve para mostrarlas: aceptar sigue exigiendo el token secreto del enlace y la identidad.
+     * Invitaciones PENDING vigentes para el correo verificado del destinatario, en todas las empresas. Puede
+     * aceptarlas o rechazarlas sin el token del enlace: ambas operaciones vuelven a comprobar el correo verificado.
      *
      * @param recipient identidad resuelta con el correo del JWT ya contrastado con User Service
      */

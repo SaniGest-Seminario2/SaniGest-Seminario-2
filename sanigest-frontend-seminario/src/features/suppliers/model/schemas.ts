@@ -1,11 +1,10 @@
 import { z } from 'zod'
-import { maxLengthMessage, optionalEmail, optionalPhone, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { maxLengthMessage, optionalEmail, optionalPhone, optionalText, REQUIRED, TAX_ID_MESSAGE } from '@/shared/forms/fieldSchemas'
 import { isValidTaxId, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
 import { CREDIT_TERM_DAYS, SUPPLIER_CATEGORIES, SUPPLIER_PAYMENT_TERMS, SUPPLIER_STATUSES, SUPPLY_TYPES } from './types'
 
 export const NAME_MAX = 200
 export const NOTES_MAX = 1000
-export const TAX_ID_MESSAGE = 'Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido'
 export const CREDIT_TERM_REQUIRED = 'Selecciona el plazo de crédito'
 
 const CREDIT_TERM_VALUES = CREDIT_TERM_DAYS.map(String) as ['15', '30', '60', '90']

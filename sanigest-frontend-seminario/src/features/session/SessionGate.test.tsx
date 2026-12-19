@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
-import { logout } from '@/features/auth/keycloak'
+import { initAuth, logout, signIn } from '@/features/auth/keycloak'
 import type { MembershipStatus, MyCompanyBody } from '@/shared/types/session'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 
@@ -19,6 +19,7 @@ vi.mock('@/features/auth/keycloak', () => ({
   }),
   login: vi.fn(async () => {}),
   logout: vi.fn(async () => {}),
+  signIn: vi.fn(async () => {}),
 }))
 
 const user = { id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com', phone: null, avatarUrl: null,
@@ -66,27 +67,32 @@ describe('SessionGate', () => {
     expect(store.getState().activeCompany.companyId).toBeNull()
   })
 
-  it('con una empresa la activa automáticamente y la recuerda', async () => {
+  it('con una sola empresa también empieza en la bienvenida; al elegirla entra y se recuerda en la pestaña', async () => {
     useBackend([company(7)], { 7: ['MEMBERS_READ'] })
     const { router, store } = renderApp('/')
+    const item = await screen.findByRole('article', { name: 'Empresa 7' })
+    expect(router.state.location.pathname).toBe('/welcome')
+    expect(store.getState().activeCompany.companyId).toBeNull()
+    expect(screen.getByRole('link', { name: /Registrar otra empresa/ })).toBeTruthy()
+    await userEvent.click(within(item).getByRole('button', { name: 'Acceder a empresa' }))
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/team/))
     expect(store.getState().activeCompany.companyId).toBe(7)
-    expect(localStorage.getItem('sanigest.lastCompanyId')).toBe('7')
+    expect(sessionStorage.getItem('sanigest.lastCompanyId')).toBe('7')
     expect(await screen.findByRole('heading', { name: 'Empresa y equipo' })).toBeTruthy()
   })
 
-  it('con varias y sin recordada va a /select-company', async () => {
+  it('con varias y sin recordada va a /welcome', async () => {
     useBackend([company(1), company(2)])
     const { router, store } = renderApp('/')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/select-company'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
     expect(store.getState().activeCompany.companyId).toBeNull()
     const item = await screen.findByRole('article', { name: 'Empresa 2' })
     expect(within(item).getByText('Administrador')).toBeTruthy()
     expect(within(item).getByRole('button', { name: 'Acceder a empresa' })).toBeTruthy()
   })
 
-  it('usa la empresa recordada si sigue siendo válida', async () => {
-    localStorage.setItem('sanigest.lastCompanyId', '2')
+  it('al recargar vuelve a la empresa de la pestaña si sigue siendo válida', async () => {
+    sessionStorage.setItem('sanigest.lastCompanyId', '2')
     useBackend([company(1), company(2)], { 2: ['MEMBERS_READ'] })
     const { router, store } = renderApp('/')
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/team/))
@@ -94,19 +100,21 @@ describe('SessionGate', () => {
   })
 
   it('ignora una empresa recordada inválida', async () => {
-    localStorage.setItem('sanigest.lastCompanyId', '99')
+    sessionStorage.setItem('sanigest.lastCompanyId', '99')
     useBackend([company(1), company(2)])
     const { router, store } = renderApp('/')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/select-company'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
     expect(store.getState().activeCompany.companyId).toBeNull()
   })
 
   it('una membresía SUSPENDED no cuenta', async () => {
-    localStorage.setItem('sanigest.lastCompanyId', '2')
-    useBackend([company(1), company(2, 'SUSPENDED')], { 1: ['MEMBERS_READ'] })
+    sessionStorage.setItem('sanigest.lastCompanyId', '2')
+    useBackend([company(1), company(2, 'SUSPENDED')])
     const { router, store } = renderApp('/')
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/team/))
-    expect(store.getState().activeCompany.companyId).toBe(1)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
+    expect(await screen.findByRole('article', { name: 'Empresa 1' })).toBeTruthy()
+    expect(screen.queryByRole('article', { name: 'Empresa 2' })).toBeNull()
+    expect(store.getState().activeCompany.companyId).toBeNull()
   })
 
   it('no redirige desde /invitations/accept aunque no haya empresa', async () => {
@@ -126,6 +134,31 @@ describe('SessionGate', () => {
     expect(await screen.findByRole('button', { name: 'Aceptar invitación' })).toBeTruthy()
     expect(store.getState().activeCompany.companyId).toBeNull()
     expect(sessionStorage.getItem('sanigest.pendingInvitation')).toBeNull()
+  })
+
+  it('al abrir el enlace de una invitación ofrece crear cuenta o entrar antes de ir a Keycloak', async () => {
+    sessionStorage.setItem('sanigest.pendingInvitation', JSON.stringify({
+      invitationId: '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f', token: 'A'.repeat(43), savedAt: Date.now(),
+    }))
+    renderApp('/invitations/accept')
+    expect(screen.getByRole('heading', { name: 'Te invitaron a una empresa' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ya tengo cuenta' })).toBeTruthy()
+    expect(initAuth).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+    expect(signIn).toHaveBeenCalledWith('register')
+    // Sigue guardada para la vuelta de Keycloak.
+    expect(sessionStorage.getItem('sanigest.pendingInvitation')).not.toBeNull()
+  })
+
+  it('si no se puede ir a Keycloak desde la invitación, avisa y permite reintentar', async () => {
+    sessionStorage.setItem('sanigest.pendingInvitation', JSON.stringify({
+      invitationId: '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f', token: 'A'.repeat(43), savedAt: Date.now(),
+    }))
+    vi.mocked(signIn).mockRejectedValueOnce(new Error('sin red'))
+    renderApp('/invitations/accept')
+    await userEvent.click(screen.getByRole('button', { name: 'Ya tengo cuenta' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('No fue posible conectar')
+    expect(screen.getByRole('button', { name: 'Ya tengo cuenta' }).hasAttribute('disabled')).toBe(false)
   })
 
   it('bootstrap 409 muestra el mensaje y permite cerrar sesión', async () => {
@@ -151,12 +184,14 @@ describe('SessionGate', () => {
 
 describe('RequirePermission', () => {
   it('muestra "Sin acceso" sin el permiso', async () => {
+    sessionStorage.setItem('sanigest.lastCompanyId', '1')
     useBackend([company(1)], { 1: ['CUSTOMERS_READ'] })
     renderApp('/customers/new')
     expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
   })
 
   it('muestra la página con el permiso', async () => {
+    sessionStorage.setItem('sanigest.lastCompanyId', '1')
     useBackend([company(1)], { 1: ['CUSTOMERS_CREATE'] })
     renderApp('/customers/new')
     expect(await screen.findByRole('heading', { name: 'Nuevo cliente' })).toBeTruthy()
@@ -165,6 +200,7 @@ describe('RequirePermission', () => {
 
 describe('sesión expirada', () => {
   it('muestra el aviso con "Iniciar sesión" sin redirigir', async () => {
+    sessionStorage.setItem('sanigest.lastCompanyId', '1')
     useBackend([company(1)], { 1: ['MEMBERS_READ'] })
     const { store, router } = renderApp('/team')
     await screen.findByRole('heading', { name: 'Empresa y equipo' })

@@ -86,8 +86,8 @@ public class CompanyInvitationGrpcMapper {
     }
 
     /**
-     * Valida la forma de {@code AcceptInvitation}: {@code invitationId} UUID canónico y {@code token} con el formato
-     * de {@link InvitationTokenGenerator}. El token se copia tal cual (sin recortar ni cambiar mayúsculas). Los
+     * Valida la forma de {@code AcceptInvitation}: {@code invitationId} UUID canónico y, si viene, {@code token} con el
+     * formato de {@link InvitationTokenGenerator}. El token se copia tal cual (sin recortar ni cambiar mayúsculas). Los
      * mensajes nunca incluyen los valores recibidos. No comprueba el token contra su hash: eso es del servicio.
      *
      * @throws ServiceException INVALID_ARGUMENT con el detalle {@code campo: mensaje; ...}
@@ -106,10 +106,8 @@ public class CompanyInvitationGrpcMapper {
                 errors.put("invitationId", "Debe ser un UUID válido");
             }
         }
-        String token = request.getToken();
-        if (token.isEmpty()) {
-            errors.put("token", "Es obligatorio");
-        } else if (!InvitationTokenGenerator.isWellFormedToken(token)) {
+        String token = request.hasToken() ? request.getToken() : null;
+        if (token != null && !InvitationTokenGenerator.isWellFormedToken(token)) {
             errors.put("token", "formato inválido");
         }
         if (!errors.isEmpty()) {

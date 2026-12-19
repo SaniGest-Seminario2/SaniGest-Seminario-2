@@ -6,7 +6,6 @@ import { SuppliersRoute } from '@/features/suppliers/NewSupplierPage'
 import { SupplierComingSoonRoute, SuppliersListRoute } from '@/features/suppliers/SuppliersListPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
-import { SelectCompanyPage } from '@/features/onboarding/SelectCompanyPage'
 import { WelcomePage } from '@/features/onboarding/WelcomePage'
 import { CompanySettingsRoute } from '@/features/company-settings/CompanySettingsTab'
 import { CompanyTab } from '@/features/team/CompanyTab'
@@ -25,11 +24,10 @@ export const routes: RouteObject[] = [
       { index: true, element: <RootRedirect /> },
       // Onboarding: OnboardingLayout, sin empresa activa.
       { path: 'welcome', element: <WelcomePage /> },
-      { path: 'select-company', element: <SelectCompanyPage /> },
       { path: 'companies/new', element: <RegisterCompanyPage /> },
       { path: 'invitations', element: <MyInvitationsPage /> },
       { path: 'invitations/accept', element: <AcceptInvitationPage /> },
-      // Con empresa activa: AppLayout. (AuthLayout: solo sesión expirada y errores del arranque, en SessionGate.)
+      // Con empresa activa: AppLayout. (AuthLayout: solo lo previo a la sesión, en SessionGate.)
       {
         element: <RequireCompany />,
         children: [

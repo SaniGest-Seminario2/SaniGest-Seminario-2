@@ -4,30 +4,20 @@ import { Navigate, Outlet } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useAnyPermission, usePermission, useActivePermissions } from '@/features/company/usePermission'
-import { useGetMyCompaniesQuery } from '@/features/session/sessionApi'
 import { NoAccessPage } from '@/pages/pages'
 import { Spinner } from '@/shared/ui'
-import { LoadingScreen } from '@/shared/ui/screens'
 
-/** A dónde ir sin empresa activa: sin membresías activas, a la bienvenida; con alguna, a elegir. */
-function useNoCompanyDestination(): string | null {
-  const { data } = useGetMyCompaniesQuery()
-  if (data === undefined) return null
-  return data.some((c) => c.membershipStatus === 'ACTIVE') ? '/select-company' : '/welcome'
-}
+/** Sin empresa activa se va a la bienvenida, que lista las empresas del usuario o le ofrece registrar una. */
+const NO_COMPANY_PATH = '/welcome'
 
 export function RootRedirect() {
   const companyId = useAppSelector(selectActiveCompanyId)
-  const destination = useNoCompanyDestination()
-  if (companyId !== null) return <Navigate to="/team" replace />
-  return destination === null ? <LoadingScreen /> : <Navigate to={destination} replace />
+  return <Navigate to={companyId !== null ? '/team' : NO_COMPANY_PATH} replace />
 }
 
 export function RequireCompany() {
   const companyId = useAppSelector(selectActiveCompanyId)
-  const destination = useNoCompanyDestination()
-  if (companyId !== null) return <Outlet />
-  return destination === null ? <LoadingScreen /> : <Navigate to={destination} replace />
+  return companyId !== null ? <Outlet /> : <Navigate to={NO_COMPANY_PATH} replace />
 }
 
 /** Mientras cargan los permisos no se muestra "Sin acceso": sería un falso negativo momentáneo. */
@@ -35,7 +25,7 @@ export function RequirePermission({ permission, children }: { permission: Permis
   const allowed = usePermission(permission)
   const { isLoading } = useActivePermissions()
   if (allowed) return children
-  // Dentro del AppLayout: un spinner en línea, no la pantalla completa centrada de `LoadingScreen`.
+  // Dentro del AppLayout: un spinner en línea, no una pantalla completa de carga.
   return isLoading ? <Spinner /> : <NoAccessPage />
 }
 

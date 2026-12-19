@@ -50,6 +50,16 @@ class CompanyGrpcServiceTest {
     }
 
     @Test
+    void taxIdIsCheckedAgainstTheCompanyType() {
+        var wrongDigit = call(validRequest().toBuilder().setTaxId("401007552").build());
+        assertEquals("taxId: Debe ser un RNC válido (9 dígitos)", wrongDigit.getStatus().getDescription());
+
+        var cedula = call(validRequest().toBuilder().setTaxId("00113918205").build());
+        assertEquals("taxId: Debe ser un RNC válido (9 dígitos)", cedula.getStatus().getDescription());
+        verifyNoInteractions(resolver, service);
+    }
+
+    @Test
     void invalidDataIsRejectedBeforeResolvingIdentity() {
         var error = call(validRequest().toBuilder().setTaxId("abc").build());
 
@@ -86,7 +96,7 @@ class CompanyGrpcServiceTest {
     }
 
     static CreateCompanyRequest validRequest() {
-        return CreateCompanyRequest.newBuilder().setName("Acme").setLegalName("Acme SRL").setTaxId("123456789")
+        return CreateCompanyRequest.newBuilder().setName("Acme").setLegalName("Acme SRL").setTaxId("401007551")
             .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("SERVICIOS").setEmail("test@example.com")
             .setProvince("Santo Domingo").setMunicipality("Santo Domingo").setCurrency("DOP")
             .setAddress("Street").build();

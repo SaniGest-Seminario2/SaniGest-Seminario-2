@@ -10,11 +10,11 @@ import { RegisterCompanyPage } from './RegisterCompanyPage'
 vi.mock('@/features/auth/keycloak', () => ({ initAuth: vi.fn(), login: vi.fn(), logout: vi.fn() }))
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-beforeEach(() => localStorage.clear())
+beforeEach(() => sessionStorage.clear())
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
-async function fillValid(taxId = '1-31-23456-7') {
+async function fillValid(taxId = '4-01-00755-1') {
   const user = userEvent.setup()
   await user.type(screen.getByLabelText(/Nombre comercial/), 'Ferretería Ejemplo')
   await user.type(screen.getByLabelText(/RNC o cédula/), taxId)
@@ -34,10 +34,24 @@ describe('RegisterCompanyPage', () => {
     const user = await fillValid('1234-5678')
     await submit(user)
     const taxId = screen.getByLabelText(/RNC o cédula/)
-    expect(await screen.findByText('Debe contener 9 o 11 dígitos, sin guiones')).toBeTruthy()
+    expect(await screen.findByText('Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido')).toBeTruthy()
     expect(taxId.getAttribute('aria-invalid')).toBe('true')
     expect(taxId.getAttribute('aria-describedby')).toContain('error')
     expect(called).toBe(false)
+  })
+
+  it('una persona jurídica exige RNC; al cambiar a persona física se acepta la cédula', async () => {
+    renderPage('/companies/new', <RegisterCompanyPage />)
+    const user = await fillValid('00113918205')
+    await submit(user)
+    expect(await screen.findByText('Debe ser un RNC válido (9 dígitos)')).toBeTruthy()
+    await user.selectOptions(screen.getByLabelText(/Tipo de empresa/), 'PERSONA_FISICA')
+    await waitFor(() => expect(screen.queryByText('Debe ser un RNC válido (9 dígitos)')).toBeNull())
+  })
+
+  it('todos los campos de texto tienen placeholder', () => {
+    renderPage('/companies/new', <RegisterCompanyPage />)
+    for (const input of screen.getAllByRole('textbox')) expect(input.getAttribute('placeholder')).toBeTruthy()
   })
 
   it('envía el taxId sin guiones, activa la empresa y navega a /', async () => {
@@ -47,12 +61,12 @@ describe('RegisterCompanyPage', () => {
       return ok({ ...body, id: 42, ownerId: 'u1' }, 201)
     }))
     const { router, store } = renderPage('/companies/new', <RegisterCompanyPage />)
-    const user = await fillValid('1-31-23456-7')
+    const user = await fillValid('4-01-00755-1')
     await submit(user)
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    expect(body).toMatchObject({ taxId: '131234567', currency: 'DOP', companyType: 'PERSONA_JURIDICA', legalName: '' })
+    expect(body).toMatchObject({ taxId: '401007551', currency: 'DOP', companyType: 'PERSONA_JURIDICA', legalName: '' })
     expect(store.getState().activeCompany.companyId).toBe(42)
-    expect(localStorage.getItem('sanigest.lastCompanyId')).toBe('42')
+    expect(sessionStorage.getItem('sanigest.lastCompanyId')).toBe('42')
   })
 
   it('muestra los errores 400 del servidor en cada campo', async () => {

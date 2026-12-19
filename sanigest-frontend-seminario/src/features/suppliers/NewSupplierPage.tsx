@@ -163,15 +163,15 @@ function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) =>
         <h3 className={styles.section}>Información general</h3>
         <div className={`${styles.grid} ${styles.general}`}>
           <div className={styles.wide}>
-            <TextField label="Nombre comercial o razón social" required autoComplete="off" {...register('name')}
+            <TextField label="Nombre comercial o razón social" placeholder="Ej.: Distribuidora del Caribe SRL" required autoComplete="off" {...register('name')}
               error={errors.name?.message} />
           </div>
-          <TextField label="RNC o cédula" inputMode="numeric" autoComplete="off" {...taxIdField} error={errors.taxId?.message} />
-          <TextField label="Persona de contacto" autoComplete="off" {...register('contactName')} error={errors.contactName?.message} />
-          <TextField label="Teléfono" type="tel" autoComplete="off" {...register('phone')} error={errors.phone?.message} />
-          <TextField label="Correo electrónico" type="email" autoComplete="off" {...register('email')} error={errors.email?.message} />
+          <TextField label="RNC o cédula" placeholder="000-00000-0 o 000-0000000-0" inputMode="numeric" autoComplete="off" {...taxIdField} error={errors.taxId?.message} />
+          <TextField label="Persona de contacto" placeholder="Ej.: Laura Méndez" autoComplete="off" {...register('contactName')} error={errors.contactName?.message} />
+          <TextField label="Teléfono" placeholder="809-555-1234" type="tel" autoComplete="off" {...register('phone')} error={errors.phone?.message} />
+          <TextField label="Correo electrónico" placeholder="ventas@proveedor.com.do" type="email" autoComplete="off" {...register('email')} error={errors.email?.message} />
           <div className={styles.wide}>
-            <TextField label="Dirección" autoComplete="off" {...register('address')} error={errors.address?.message} />
+            <TextField label="Dirección" placeholder="Calle, número y sector" autoComplete="off" {...register('address')} error={errors.address?.message} />
           </div>
         </div>
 

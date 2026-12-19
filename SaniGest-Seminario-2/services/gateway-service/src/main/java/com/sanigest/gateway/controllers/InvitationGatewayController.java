@@ -48,7 +48,8 @@ import reactor.core.publisher.Mono;
  * original (el JWT del destinatario) a Company Service, que valida el JWT, resuelve la identidad interna y aplica
  * todas las reglas. Aquí solo se valida la forma de la solicitud.
  * <p>
- * El cuerpo contiene el token de invitación, un secreto:
+ * El cuerpo contiene el token de invitación, un secreto, cuando se llega desde el enlace del correo. Con {@code {}} se
+ * acepta sin token: Company Service autoriza con el correo verificado, como al rechazar.
  * <ul>
  *   <li>Solo se acepta en el cuerpo de un POST (nunca en la URL, query ni headers).</li>
  *   <li>No se registra ni el cuerpo, ni el token, ni la solicitud gRPC, ni el header {@code Authorization}. Los
@@ -93,10 +94,11 @@ public class InvitationGatewayController {
                     return Mono.just(error(400, "Error de validación", String.join("; ", problems)));
                 }
                 var request = AcceptInvitationRequest.newBuilder()
-                    .setInvitationId(invitationId)
-                    .setToken(value.token())
-                    .build();
-                return send(request, authorization);
+                    .setInvitationId(invitationId);
+                if (value.token() != null) {
+                    request.setToken(value.token());
+                }
+                return send(request.build(), authorization);
             })
             .switchIfEmpty(Mono.fromSupplier(InvitationGatewayController::invalidBody))
             .onErrorResume(ServerWebInputException.class, e -> Mono.just(invalidBody()));

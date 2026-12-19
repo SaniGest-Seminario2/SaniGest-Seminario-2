@@ -188,4 +188,19 @@ describe('AcceptInvitationPage', () => {
     // La del storage no se consumió: sigue disponible para su propio flujo.
     expect(sessionStorage.getItem('sanigest.pendingInvitation')).not.toBeNull()
   })
+
+  it('desde "mis invitaciones" acepta sin token, con un cuerpo vacío', async () => {
+    const seen: { url: string; body: unknown; authorization: string | null }[] = []
+    server.use(acceptHandler(() => ok(accepted), seen))
+    const store = makeStore()
+    store.dispatch(tokenReceived('token'))
+    const router = createMemoryRouter([{ path: '/invitations/accept', element: <AcceptInvitationPage /> }], {
+      initialEntries: [{ pathname: '/invitations/accept', state: { invitation: { invitationId: ID } } }],
+    })
+    render(<Provider store={store}><RouterProvider router={router} /></Provider>)
+    await acceptWithConsent(userEvent.setup())
+    expect(await screen.findByText('Aceptaste la invitación. Tu rol es Facturador.')).toBeTruthy()
+    expect(seen).toHaveLength(1)
+    expect(seen[0].body).toEqual({})
+  })
 })

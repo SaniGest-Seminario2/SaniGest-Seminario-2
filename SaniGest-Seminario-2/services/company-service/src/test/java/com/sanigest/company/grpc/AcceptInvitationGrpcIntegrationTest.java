@@ -243,6 +243,37 @@ class AcceptInvitationGrpcIntegrationTest {
         assertFalse(authorization.hasPermission(company.getId(), intruder.id, CompanyPermission.COMPANY_READ));
     }
 
+    // --- Sin token (desde "mis invitaciones"): autoriza el correo verificado ---
+
+    @Test
+    void withoutTokenOnlyTheVerifiedRecipientAcceptsAndReplayIsIdempotent() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var recipient = user("accountant");
+        var intruder = user("another-user");
+        var unverified = user("unverified", UserStatus.ACTIVE, false);
+        var invitation = pendingInvitation(company, owner, recipient.email, CompanyRole.ACCOUNTANT);
+        var forUnverified = pendingInvitation(company, owner, unverified.email, CompanyRole.VIEWER);
+
+        var denied = failureRaw("Bearer " + intruder.token, requestWithoutToken(invitation.id));
+        var unknown = failureRaw("Bearer " + recipient.token, requestWithoutToken(UUID.randomUUID()));
+        assertEquals(Status.Code.PERMISSION_DENIED, denied.getCode());
+        assertEquals(Status.Code.PERMISSION_DENIED, unknown.getCode());
+        assertEquals(denied.getDescription(), unknown.getDescription(), "No revela si la invitación existe");
+        assertEquals(Status.Code.PERMISSION_DENIED,
+            failureRaw("Bearer " + unverified.token, requestWithoutToken(forUnverified.id)).getCode());
+        assertPending(invitation.id);
+        assertPending(forUnverified.id);
+
+        var first = send("Bearer " + recipient.token, requestWithoutToken(invitation.id)).get(30, TimeUnit.SECONDS);
+        var replay = send("Bearer " + recipient.token, requestWithoutToken(invitation.id)).get(30, TimeUnit.SECONDS);
+
+        assertEquals("ACCEPTED", statusOf(invitation.id));
+        assertEquals("ACCOUNTANT", roleOf(company, recipient));
+        assertEquals(first, replay);
+        assertEquals(2, membershipCount(company));
+    }
+
     // --- TC-04 ---
 
     @Test
@@ -518,6 +549,10 @@ class AcceptInvitationGrpcIntegrationTest {
 
     private static AcceptInvitationRequest request(UUID invitationId, String token) {
         return AcceptInvitationRequest.newBuilder().setInvitationId(invitationId.toString()).setToken(token).build();
+    }
+
+    private static AcceptInvitationRequest requestWithoutToken(UUID invitationId) {
+        return AcceptInvitationRequest.newBuilder().setInvitationId(invitationId.toString()).build();
     }
 
     private AcceptInvitationResponse accept(String accessToken, UUID invitationId, String token) throws Exception {

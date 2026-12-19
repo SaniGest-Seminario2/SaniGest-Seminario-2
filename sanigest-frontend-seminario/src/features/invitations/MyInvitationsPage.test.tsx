@@ -81,7 +81,7 @@ describe('MyInvitationsPage', () => {
     const { router } = renderPage('/invitations', <MyInvitationsPage />)
     const token = 'Abc_-' + 'x'.repeat(38)
     await user.type(screen.getByLabelText('Pega el enlace de tu invitación'),
-      `http://localhost:3000/invitations/accept?invitationId=${ID}&token=${token}`)
+      `http://localhost:3000/invitations/accept#invitationId=${ID}&token=${token}`)
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/invitations/accept'))
     expect(router.state.location.search).toBe('')
@@ -105,13 +105,12 @@ describe('MyInvitationsPage', () => {
     expect(router.state.location.pathname).toBe('/invitations')
   })
 
-  it('"Aceptar" en una invitación enfoca el campo del enlace y explica qué hacer', async () => {
+  it('"Aceptar" lleva a la página de aceptación sin token', async () => {
     server.use(http.get(apiUrl('/users/me/invitations'), () => ok([invitation])))
     const user = userEvent.setup()
-    renderPage('/invitations', <MyInvitationsPage />)
+    const { router } = renderPage('/invitations', <MyInvitationsPage />)
     await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
-    const input = screen.getByLabelText('Pega el enlace de tu invitación')
-    expect(document.activeElement).toBe(input)
-    expect(screen.getByText('Abre el enlace del correo o pégalo aquí')).toBeTruthy()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/invitations/accept'))
+    expect(router.state.location.state).toEqual({ invitation: { invitationId: ID } })
   })
 })
