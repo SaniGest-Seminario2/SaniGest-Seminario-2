@@ -1,8 +1,8 @@
-# Proveedores: contrato (alta y listado)
+# Proveedores: contrato (alta, listado, ficha y edición)
 
-> **Estado: implementado** en purchasing-service y el gateway (ver `docs/supplier-api.md` del backend). La pantalla
-> `/suppliers` (listado) y `/suppliers/new` están encendidas por defecto (`VITE_FEATURE_SUPPLIERS`) y consume la API real. `src/mocks/suppliers.ts`
-> simula este contrato solo en los tests.
+> **Estado.** Alta, listado, ficha y edición: **implementados** en purchasing-service y el gateway (ver
+> `docs/supplier-api.md` del backend). Todo está detrás de `VITE_FEATURE_SUPPLIERS` (encendido por defecto).
+> `src/mocks/suppliers.ts` simula el contrato en los tests y, con `VITE_MOCK_SUPPLIERS=true`, en el navegador.
 > Si el backend cambia algo, actualizar este documento y `src/features/suppliers/model/types.ts` en el mismo PR.
 
 Sigue las convenciones del backend: ruta bajo `/companies/{companyId}`, respuesta `ApiResponse`, autorización en
@@ -10,7 +10,7 @@ company-service por gRPC, documento normalizado (solo dígitos) y correos compar
 
 ## Endpoint
 
-| Método | Ruta | Éxito | Permiso propuesto |
+| Método | Ruta | Éxito | Permiso |
 |---|---|---|---|
 | `POST` | `/companies/{companyId}/suppliers` | 201 `"Proveedor registrado correctamente"` → `SupplierBody` | `SUPPLIERS_CREATE` |
 
@@ -115,13 +115,41 @@ type SupplierListItem = {
 `null`** y la pantalla muestra "—". Errores: `400` con `campo: mensaje; ...`, `401`, `403`, `404` (la pantalla muestra
 "El listado de proveedores aún no está disponible."), `503`/`504` (lectura: se puede reintentar).
 
+## Ficha y edición
+
+| Método | Ruta | Éxito (200) | Permiso |
+|---|---|---|---|
+| `GET` | `/companies/{companyId}/suppliers/{id}` | `SupplierDetail` | `SUPPLIERS_READ` |
+| `PUT` | `/companies/{companyId}/suppliers/{id}` | `SupplierDetail` actualizado | `SUPPLIERS_UPDATE` |
+
+`SUPPLIERS_UPDATE` lo tienen los mismos roles que `SUPPLIERS_CREATE`; purchasing-service lo exige.
+
+```ts
+type SupplierDetail = SupplierBody & {
+  version: number                    // bloqueo optimista
+  outstandingBalance: string | null  // null hasta que exista Cuentas por pagar
+}
+
+type UpdateSupplierRequest = CreateSupplierRequest & { version: number }
+```
+
+- El `PUT` reemplaza **todos** los campos editables: un opcional que no se envía queda vacío. Los enumerados con valor
+  por defecto (`supplyType`, `paymentTerm`, `status`) lo toman si no se envían.
+- Valida con las mismas reglas que el alta. `version` es obligatoria (`Es obligatorio` · `Debe ser un número entero`) y
+  debe ser la del último detalle leído; cada cambio la incrementa (guardar sin cambios, no).
+- `id`, `companyId`, `createdBy`, `createdAt` y `outstandingBalance` no se pueden modificar.
+- `404` si el proveedor no existe en esa empresa, también si el `id` tiene un formato inválido.
+- `409` por documento de otro proveedor de la empresa **o** por `version` desactualizada. El gateway enmascara el
+  motivo: la pantalla vuelve a pedir el detalle y compara `version`. Conservar el propio documento no es un duplicado.
+- El frontend no reintenta: tras un 504 pudo guardarse, y repetirla daría 409 por la versión.
+
 ## Mock (MSW)
 
-`src/mocks/suppliers.ts` (MSW en Node, solo para los tests) implementa este contrato en memoria, por `companyId`, con 400 ms de latencia: valida con el
+`src/mocks/suppliers.ts` (MSW en Node para los tests; en el navegador, con `VITE_MOCK_SUPPLIERS=true` y `npm run dev`) implementa este contrato en memoria, por `companyId`, con 400 ms de latencia: valida con el
 mismo esquema que el formulario más las reglas propias del contrato, responde 409 si el `taxId` ya existe en la
 empresa y 401 sin header `Authorization`.
 
-El `GET` usa la misma memoria que el `POST` (un alta aparece en el listado) con la misma búsqueda, filtro, orden y
+Todas las operaciones usan la misma memoria, que guarda el detalle completo (un alta aparece en el listado y tiene ficha) con la misma búsqueda, filtro, orden y
 paginación que el servidor. Cada empresa arranca con datos deterministas: las 3 filas de la maqueta (OfiCentro
 Dominicana, Servicios Técnicos del Este, Comercial La Duarte) y 25 más, con inactivos, contactos y teléfonos vacíos y
 saldos nulos. Esos saldos existen solo en el mock, para probar la columna.

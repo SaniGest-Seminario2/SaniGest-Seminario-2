@@ -20,6 +20,9 @@ Requiere el backend en marcha (gateway en `:8082`, Keycloak en `:8080`). Ver el 
 | `VITE_KEYCLOAK_URL` | URL de Keycloak | `http://localhost:8080` |
 | `VITE_KEYCLOAK_REALM` | Realm | `sanigest` |
 | `VITE_KEYCLOAK_CLIENT_ID` | Cliente público (PKCE S256) | `sanigest-local` |
+| `VITE_FEATURE_CUSTOMERS` | Listado, ficha y edición de clientes (aún sin backend) | `false` |
+| `VITE_FEATURE_SUPPLIERS` | Proveedores | `true` |
+| `VITE_MOCK_CUSTOMERS`, `VITE_MOCK_SUPPLIERS` | Simulan esas API con MSW en el navegador; solo con `npm run dev` | `false` |
 
 ## Scripts
 

@@ -8,9 +8,9 @@ import { useSuppliersAccess } from './model/suppliersAccess'
  * Rutas de proveedores: detrás de VITE_FEATURE_SUPPLIERS (apagado responde "Página no encontrada") y del permiso
  * que pide la pantalla. El backend vuelve a autorizar; esto solo evita mostrar lo que fallaría.
  */
-export function SuppliersGuard({ need, children }: { need: 'read' | 'create'; children: ReactNode }) {
-  const { canRead, canCreate, isLoading } = useSuppliersAccess()
+export function SuppliersGuard({ need, children }: { need: 'read' | 'create' | 'update'; children: ReactNode }) {
+  const { canRead, canCreate, canUpdate, isLoading } = useSuppliersAccess()
   if (!featureFlags.suppliers) return <NotFoundPage />
-  if (need === 'read' ? canRead : canCreate) return <>{children}</>
+  if ({ read: canRead, create: canCreate, update: canUpdate }[need]) return <>{children}</>
   return isLoading ? <Spinner /> : <NoAccessPage />
 }

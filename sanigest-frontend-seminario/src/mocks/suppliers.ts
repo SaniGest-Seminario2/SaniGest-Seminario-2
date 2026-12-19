@@ -1,19 +1,22 @@
-import { delay, http, HttpResponse } from 'msw'
+import { delay, http } from 'msw'
 import { supplierFieldsSchema, type SupplierFormInput } from '@/features/suppliers/model/schemas'
 import {
-  SUPPLIER_CATEGORIES, SUPPLIER_CATEGORY_LABELS, type CreateSupplierRequest, type SupplierBody, type SupplierListItem,
+  SUPPLIER_CATEGORIES, SUPPLIER_CATEGORY_LABELS, type CreateSupplierRequest, type SupplierBody,
+  type SupplierDetail, type SupplierListItem,
 } from '@/features/suppliers/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
+import {
+  companyOf, fold, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, seedRnc, splitVersion,
+} from './support'
 
 /**
- * Backend simulado de proveedores para los tests (MSW en Node), fiel al contrato de docs/api/suppliers.md que
- * implementa purchasing-service. Valida con el mismo esquema
- * que el formulario y agrega las reglas propias del contrato (tipos, plazo prohibido con Contado). El GET busca,
- * filtra, ordena y pagina como el servidor sobre la misma memoria que el POST. Cada empresa arranca con datos de
- * ejemplo deterministas (las 3 filas de la maqueta y {@link SEED_EXTRA} más), sin `Math.random`.
+ * Backend simulado de proveedores, fiel al contrato de docs/api/suppliers.md: para los tests (MSW en Node) y, con
+ * VITE_MOCK_SUPPLIERS, en el navegador. Valida con el mismo esquema que el formulario y agrega las reglas propias del
+ * contrato (tipos, plazo prohibido con Contado). Guarda el detalle completo de cada proveedor; el listado se deriva de
+ * él. Cada empresa arranca con datos de ejemplo deterministas (las 3 filas de la maqueta y {@link SEED_EXTRA} más),
+ * sin `Math.random`.
  */
 
-export const MOCK_LATENCY_MS = 400
 /** Usuario ficticio que figura como autor de los altas simuladas. */
 export const MOCK_CREATED_BY = '00000000-0000-4000-8000-00000000500a'
 
@@ -26,12 +29,9 @@ const ALLOWED = new Set<string>([
 const TEXT = ['name', 'taxId', 'contactName', 'phone', 'email', 'address', 'notes'] as const
 const ENUMS = ['supplyType', 'category', 'paymentTerm', 'status'] as const
 
-/** El saldo no es de purchasing (lo dará Cuentas por pagar); el mock lo guarda aparte para probar la columna. */
-type MockSupplier = SupplierBody & { outstandingBalance: string | null }
-
 type SeedRow = { name: string; contactName: string | null; phone: string | null; outstandingBalance: string | null }
 
-const store = new Map<number, MockSupplier[]>()
+const store = new Map<number, SupplierDetail[]>()
 
 export const SEED_EXTRA = 25
 const SEED_BASE_TIME = Date.UTC(2026, 0, 5, 14)
@@ -47,18 +47,18 @@ const SEED_PLACES = ['del Cibao', 'Caribe', 'Santo Domingo', 'La Romana', 'Quisq
 const SEED_CONTACTS = ['Ana Pérez', 'José Rodríguez', 'Carmen Báez', 'Luis Peña', 'Rosa Tavárez']
 
 /** Datos de ejemplo de una empresa: siempre los mismos, para que los tests y las capturas sean reproducibles. */
-function seed(companyId: number): MockSupplier[] {
-  const make = (i: number, row: SeedRow, active: boolean): MockSupplier => {
+function seed(companyId: number): SupplierDetail[] {
+  const make = (i: number, row: SeedRow, active: boolean): SupplierDetail => {
     const at = new Date(SEED_BASE_TIME + i * DAY_MS).toISOString()
     return {
       id: `00000000-0000-4000-8000-${String(companyId).padStart(4, '0')}${String(i).padStart(8, '0')}`,
       companyId, createdBy: MOCK_CREATED_BY, createdAt: at, updatedAt: at,
       name: row.name, supplyType: 'BOTH', paymentTerm: 'CASH', status: active ? 'ACTIVE' : 'INACTIVE',
       category: SUPPLIER_CATEGORIES[i % SUPPLIER_CATEGORIES.length],
-      // RNC ficticios de 9 dígitos con prefijo 9: no chocan con los documentos de los tests de alta.
-      taxId: `9${String(10_000_000 + i).slice(1).padStart(8, '0')}`,
+      taxId: seedRnc(i),
       ...(row.contactName ? { contactName: row.contactName } : {}),
       ...(row.phone ? { phone: row.phone } : {}),
+      version: 0,
       outstandingBalance: row.outstandingBalance,
     }
   }
@@ -75,7 +75,7 @@ function seed(companyId: number): MockSupplier[] {
   return rows
 }
 
-function suppliersOf(companyId: number): MockSupplier[] {
+function suppliersOf(companyId: number): SupplierDetail[] {
   let rows = store.get(companyId)
   if (!rows) {
     rows = seed(companyId)
@@ -84,11 +84,8 @@ function suppliersOf(companyId: number): MockSupplier[] {
   return rows
 }
 
-/** Minúsculas y sin acentos, como la búsqueda por categoría del servidor. */
-const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-
 /** Misma semántica que `SupplierSpecifications` de purchasing-service. */
-export function matchesSupplier(s: MockSupplier, q: string): boolean {
+export function matchesSupplier(s: SupplierDetail, q: string): boolean {
   const text = q.toLowerCase()
   if ([s.name, s.contactName, s.phone].some((v) => v != null && v.toLowerCase().includes(text))) return true
   const digits = q.replace(/[-\s]/g, '')
@@ -96,27 +93,16 @@ export function matchesSupplier(s: MockSupplier, q: string): boolean {
   return s.category != null && fold(SUPPLIER_CATEGORY_LABELS[s.category]).includes(fold(q))
 }
 
-const toListItem = (s: MockSupplier): SupplierListItem => ({
+const toListItem = (s: SupplierDetail): SupplierListItem => ({
   id: s.id, name: s.name, taxId: s.taxId ?? null, contactName: s.contactName ?? null, phone: s.phone ?? null,
   category: s.category ?? null, paymentTerm: s.paymentTerm ?? 'CASH', status: s.status ?? 'ACTIVE',
   outstandingBalance: s.outstandingBalance,
 })
 
-function intParam(errors: string[], field: string, raw: string | null, min: number, max: number, fallback: number) {
-  if (raw === null || raw.trim() === '') return fallback
-  const value = Number(raw)
-  if (Number.isInteger(value) && value >= min && value <= max) return value
-  errors.push(`${field}: Debe ser un entero entre ${min} y ${max}`)
-  return fallback
-}
-
 /** Vacía la memoria (entre tests). */
 export function resetSuppliersMock(): void {
   store.clear()
 }
-
-const respond = (status: number, success: boolean, message: string, data: unknown) =>
-  HttpResponse.json({ success, message, data }, { status })
 
 /** Devuelve los errores como `campo: mensaje` (uno por campo), o el cuerpo ya con los valores por defecto. */
 export function validateCreateSupplier(raw: unknown): { errors: string[] } | { request: Required<Pick<CreateSupplierRequest, 'name' | 'supplyType' | 'paymentTerm' | 'status'>> & CreateSupplierRequest } {
@@ -171,47 +157,24 @@ export function validateCreateSupplier(raw: unknown): { errors: string[] } | { r
   return { request }
 }
 
-function parseCompanyId(raw: unknown): number | null {
-  const id = Number(raw)
-  return Number.isInteger(id) && id > 0 ? id : null
-}
-
 export function createSuppliersHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
+  const collection = `${apiBaseUrl}/companies/:companyId/suppliers`
   return [
-    http.get(`${apiBaseUrl}/companies/:companyId/suppliers`, async ({ params, request }) => {
+    http.get(collection, async ({ params, request }) => {
       await delay(latencyMs)
-      if (!request.headers.get('Authorization')) return respond(401, false, 'No autenticado', null)
-      const companyId = parseCompanyId(params.companyId)
-      const url = new URL(request.url)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
       const errors: string[] = []
-      if (companyId === null) errors.push('companyId: Debe ser un entero positivo')
-      const q = (url.searchParams.get('q') ?? '').trim()
-      if (q.length > 100) errors.push('q: No debe superar 100 caracteres')
-      const page = intParam(errors, 'page', url.searchParams.get('page'), 0, 10_000, 0)
-      const size = intParam(errors, 'size', url.searchParams.get('size'), 1, 100, 20)
-      const status = url.searchParams.get('status')
-      if (status !== null && status !== 'ACTIVE' && status !== 'INACTIVE') {
-        errors.push('status: Valor no permitido. Valores: ACTIVE, INACTIVE')
-      }
-      const sort = url.searchParams.get('sort') ?? 'name,asc'
-      if (sort !== 'name,asc' && sort !== 'createdAt,desc') errors.push('sort: Valor no permitido. Valores: name,asc, createdAt,desc')
-      if (errors.length > 0 || companyId === null) return respond(400, false, 'Error de validación', errors.join('; '))
-
+      const query = listParams(new URL(request.url), errors)
+      if (errors.length > 0) return respond(400, false, 'Error de validación', errors.join('; '))
       const matching = suppliersOf(companyId)
-        .filter((s) => (!status || s.status === status) && (!q || matchesSupplier(s, q)))
-        .sort(sort === 'name,asc'
-          ? (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase(), 'es') || a.id.localeCompare(b.id)
-          : (a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || a.id.localeCompare(b.id))
-      const items = matching.slice(page * size, (page + 1) * size).map(toListItem)
-      return respond(200, true, 'Proveedores obtenidos', {
-        items, page, size, totalElements: matching.length, totalPages: Math.ceil(matching.length / size),
-      })
+        .filter((s) => (!query.status || s.status === query.status) && (!query.q || matchesSupplier(s, query.q)))
+      return respond(200, true, 'Proveedores obtenidos', pageOf(matching, query, (s) => s.name, toListItem))
     }),
-    http.post(`${apiBaseUrl}/companies/:companyId/suppliers`, async ({ params, request }) => {
+    http.post(collection, async ({ params, request }) => {
       await delay(latencyMs)
-      if (!request.headers.get('Authorization')) return respond(401, false, 'No autenticado', null)
-      const companyId = parseCompanyId(params.companyId)
-      if (companyId === null) return respond(400, false, 'Error de validación', 'companyId: Debe ser un entero positivo')
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
 
       let body: unknown
       try {
@@ -231,9 +194,39 @@ export function createSuppliersHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const created: SupplierBody = {
         ...result.request, id: crypto.randomUUID(), companyId, createdBy: MOCK_CREATED_BY, createdAt: now, updatedAt: now,
       }
-      // El alta no tiene saldo: la respuesta sigue siendo el `SupplierBody` del contrato.
-      store.set(companyId, [...suppliers, { ...created, outstandingBalance: null }])
+      // El alta no devuelve versión ni saldo: la respuesta sigue siendo el `SupplierBody` del contrato.
+      store.set(companyId, [...suppliers, { ...created, version: 0, outstandingBalance: null }])
       return respond(201, true, 'Proveedor registrado correctamente', created)
+    }),
+    http.get(`${collection}/:id`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const supplier = suppliersOf(companyId).find((s) => s.id === params.id)
+      return supplier ? respond(200, true, 'Proveedor obtenido', supplier) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.put(`${collection}/:id`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { version, rest, errors } = splitVersion(await request.json().catch(() => null))
+      const result = validateCreateSupplier(rest)
+      if ('errors' in result) return respond(400, false, 'Error de validación', [...result.errors, ...errors].join('; '))
+      if (errors.length > 0) return respond(400, false, 'Error de validación', errors.join('; '))
+
+      const suppliers = suppliersOf(companyId)
+      const current = suppliers.find((s) => s.id === params.id)
+      if (!current) return respond(404, false, NOT_FOUND, null)
+      const { taxId } = result.request
+      const duplicated = taxId !== undefined && suppliers.some((s) => s !== current && s.taxId === taxId)
+      if (version !== current.version || duplicated) return maskedConflict()
+      // Reemplazo completo: de lo anterior solo queda lo que no es editable.
+      const updated: SupplierDetail = {
+        ...result.request, id: current.id, companyId, createdBy: current.createdBy, createdAt: current.createdAt,
+        updatedAt: new Date().toISOString(), version: current.version + 1, outstandingBalance: current.outstandingBalance,
+      }
+      store.set(companyId, suppliers.map((s) => (s === current ? updated : s)))
+      return respond(200, true, 'Proveedor actualizado correctamente', updated)
     }),
   ]
 }

@@ -1,6 +1,6 @@
-import { normalizeTaxId } from '@/shared/lib/dominicanTaxId'
-import type { CustomerFormOutput } from './schemas'
-import type { CreateCustomerRequest } from './types'
+import { formatTaxId, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
+import type { CustomerFormInput, CustomerFormOutput } from './schemas'
+import type { CreateCustomerRequest, CustomerDetail } from './types'
 
 const TEXT_FIELDS = ['primaryPhone', 'secondaryPhone', 'address', 'province', 'municipality', 'country', 'notes'] as const
 
@@ -26,4 +26,25 @@ export function toCreateCustomerRequest(values: CustomerFormOutput): CreateCusto
     if (value) request[field] = value
   }
   return request
+}
+
+/** Detalle → valores del formulario. El documento va ya formateado, para que salir del campo no cuente como cambio. */
+export function toCustomerFormValues(customer: CustomerDetail): CustomerFormInput {
+  return {
+    customerType: customer.customerType,
+    fullName: customer.fullName,
+    taxId: formatTaxId(customer.taxId),
+    primaryPhone: customer.primaryPhone ?? '',
+    email: customer.email ?? '',
+    secondaryPhone: customer.secondaryPhone ?? '',
+    address: customer.address ?? '',
+    province: customer.province ?? '',
+    municipality: customer.municipality ?? '',
+    country: customer.country ?? '',
+    fiscalReceiptType: customer.fiscalReceiptType,
+    paymentTerm: customer.paymentTerm,
+    category: customer.category,
+    status: customer.status,
+    notes: customer.notes ?? '',
+  }
 }

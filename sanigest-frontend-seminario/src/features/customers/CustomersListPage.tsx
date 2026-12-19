@@ -1,0 +1,109 @@
+import { useLocation } from 'react-router'
+import { useAppSelector } from '@/app/hooks'
+import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { getErrorMessage } from '@/shared/api'
+import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
+import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { formatMoney } from '@/shared/lib/money'
+import type { FromList } from '@/shared/lib/recordNavigation'
+import { LinkButton, PageHeader, type Column } from '@/shared/ui'
+import { useGetCustomersQuery, useGetCustomersSummaryQuery } from './api/customersApi'
+import { CustomersGuard } from './CustomersGuard'
+import { useCustomersAccess } from './model/customersAccess'
+import { STATUSES } from './model/schemas'
+import {
+  CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS, PAYMENT_TERM_LABELS, type CustomerListItem, type CustomerStatus,
+} from './model/types'
+import styles from './CustomersListPage.module.css'
+
+export const CUSTOMERS_PAGE_SIZE = 20
+const NOT_AVAILABLE = 'El listado de clientes aún no está disponible.'
+const EMPTY = '—'
+
+const STATUS_OPTIONS = [
+  { value: '', label: 'Todos' },
+  { value: 'ACTIVE', label: 'Activo' },
+  { value: 'INACTIVE', label: 'Inactivo' },
+] as const
+
+const COLUMNS: readonly Column<CustomerListItem>[] = [
+  { key: 'name', header: 'Cliente', render: (c) => c.fullName },
+  { key: 'type', header: 'Tipo', render: (c) => CUSTOMER_TYPE_LABELS[c.customerType] },
+  { key: 'phone', header: 'Teléfono', render: (c) => c.primaryPhone || EMPTY },
+  { key: 'paymentTerm', header: 'Condición de pago', render: (c) => PAYMENT_TERM_LABELS[c.paymentTerm] },
+  // Lo calculará Cuentas por cobrar; mientras no exista llega null y se muestra "—".
+  { key: 'balance', header: 'Balance pendiente', render: (c) => (c.outstandingBalance ? formatMoney(c.outstandingBalance) : EMPTY) },
+  { key: 'status', header: 'Estado', render: (c) => CUSTOMER_STATUS_LABELS[c.status] },
+]
+
+export function CustomersListRoute() {
+  return <CustomersGuard need="read"><CustomersListPage /></CustomersGuard>
+}
+
+/** `#listado-clientes` de la maqueta (pages/clientes.html): indicadores y listado con búsqueda y filtro del servidor. */
+function CustomersListPage() {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { canCreate, canUpdate } = useCustomersAccess()
+  const location = useLocation()
+  const list = useListQueryParams<CustomerStatus>({ statuses: STATUSES })
+  const { data, error, isFetching, refetch } = useGetCustomersQuery({
+    companyId, page: list.page, size: CUSTOMERS_PAGE_SIZE, q: list.q || undefined, status: list.status,
+  })
+  // Lo llevan el alta, la ficha y la edición para volver al listado con los mismos filtros.
+  const from: FromList = { from: location.pathname + location.search }
+
+  return (
+    <>
+      <PageHeader title="Clientes" description="Consulta y administra los clientes de tu empresa."
+        actions={canCreate && <LinkButton variant="primary" to="/customers/new" state={from}>+ Nuevo cliente</LinkButton>} />
+      <Summary companyId={companyId} />
+      <ListPanel
+        caption="Clientes"
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: 'Buscar cliente...', label: 'Buscar cliente' }}
+        filter={{
+          value: list.status ?? '',
+          onChange: (value) => list.setStatus(value === '' ? undefined : (value as CustomerStatus)),
+          options: STATUS_OPTIONS,
+          label: 'Estado',
+        }}
+        columns={COLUMNS}
+        rowKey={(c) => c.id}
+        actions={(c) => (
+          <ListRowActions>
+            <LinkButton to={`/customers/${c.id}`} state={from}>Ver ficha</LinkButton>
+            {canUpdate && <LinkButton to={`/customers/${c.id}/edit`} state={from}>Editar</LinkButton>}
+          </ListRowActions>
+        )}
+        data={data}
+        loading={isFetching}
+        errorMessage={error ? getErrorMessage(error, { 404: NOT_AVAILABLE }) : null}
+        onRetry={() => void refetch()}
+        onPageChange={list.setPage}
+        emptyText="Todavía no hay clientes registrados."
+        noResultsText="No hay resultados."
+        filtered={list.hasFilters}
+      />
+    </>
+  )
+}
+
+/** Indicadores de toda la empresa, sin filtros. Un fallo no impide usar el listado: quedan en "—". */
+function Summary({ companyId }: { companyId: number }) {
+  const { data } = useGetCustomersSummaryQuery(companyId)
+  const items = [
+    ['Total de clientes', data?.totalCustomers],
+    ['Clientes activos', data?.activeCustomers],
+    ['Con saldo pendiente', data?.customersWithBalance],
+    ['Balance pendiente', data?.outstandingBalance ? formatMoney(data.outstandingBalance) : null],
+  ] as const
+  return (
+    <div className={styles.summary}>
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <small>{label}</small>
+          <strong>{value ?? EMPTY}</strong>
+        </div>
+      ))}
+    </div>
+  )
+}
