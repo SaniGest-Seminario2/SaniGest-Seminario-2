@@ -81,6 +81,10 @@ sanigest:
         - client-id: sanigest-gateway-service
           methods:
             - sanigest.purchasing.v1.SupplierService/*
+        # Proveedor principal de un articulo: solo la ficha, con el permiso SUPPLIERS_READ del usuario delegado.
+        - client-id: sanigest-catalog-service
+          methods:
+            - sanigest.purchasing.v1.SupplierService/GetSupplier
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin PURCHASING_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:

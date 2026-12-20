@@ -1,4 +1,4 @@
-/** Navegación entre un listado (`/customers`, `/suppliers`), la ficha de un registro y su edición. */
+/** Navegación entre un listado (`/customers`, `/suppliers`, `/products`), la ficha de un registro y su edición. */
 
 /** Estado de navegación que lleva la URL del listado, con sus filtros y su página, para poder volver a ella. */
 export type FromList = { from: string }
@@ -14,6 +14,6 @@ export function listPathFrom(state: unknown, listPath: string): string {
 
 /** Si la ruta es de un registro concreto (ficha o edición, no el alta), su listado; si no, null. */
 export function recordListPath(pathname: string): string | null {
-  const match = /^(\/(?:customers|suppliers))\/(?!new\/?$)[^/]+(?:\/edit)?\/?$/.exec(pathname)
+  const match = /^(\/(?:customers|suppliers|products))\/(?!new\/?$)[^/]+(?:\/edit)?\/?$/.exec(pathname)
   return match ? match[1] : null
 }

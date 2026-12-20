@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -72,5 +72,18 @@ describe('Sidebar', () => {
     renderSidebar(['CUSTOMERS_READ', 'CUSTOMERS_CREATE'])
     expect((await screen.findByRole('link', { name: 'Clientes' })).getAttribute('href')).toBe('/customers')
     expect(screen.queryByRole('link', { name: 'Nuevo cliente' })).toBeNull()
+  })
+
+  it('Productos y servicios: con el flag y PRODUCTS_READ, después de Proveedores; sin el flag no aparece', async () => {
+    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
+    vi.stubEnv('VITE_FEATURE_PRODUCTS', 'true')
+    renderSidebar(['SUPPLIERS_READ', 'PRODUCTS_READ'])
+    await screen.findByRole('link', { name: 'Productos y servicios' })
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')).filter((to) => to !== '/')).toEqual(['/suppliers', '/products'])
+    cleanup()
+    vi.stubEnv('VITE_FEATURE_PRODUCTS', 'false')
+    renderSidebar(['SUPPLIERS_READ', 'PRODUCTS_READ'])
+    await screen.findByRole('link', { name: 'Proveedores' })
+    expect(screen.queryByRole('link', { name: 'Productos y servicios' })).toBeNull()
   })
 })

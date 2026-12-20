@@ -1,0 +1,300 @@
+import { delay, http } from 'msw'
+import { toCreateProductRequest } from '@/features/products/model/mappers'
+import { calculatePricing, calculateStockValue } from '@/features/products/model/pricing'
+import { productSchema, type ProductFormInput } from '@/features/products/model/schemas'
+import {
+  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_TYPES, STOCK_STATUSES, TAX_RATES, unitsOf, type CreateProductRequest,
+  type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockStatus,
+} from '@/features/products/model/types'
+import { apiBaseUrl } from '@/shared/config/env'
+import { compareQuantities, QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
+import {
+  companyOf, fold, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, splitVersion,
+} from './support'
+
+/**
+ * Backend simulado de productos y servicios, fiel al contrato de docs/api/products.md: para los tests (MSW en
+ * Node) y, con VITE_MOCK_PRODUCTS, en el navegador. Guarda lo editable y las existencias de cada artículo; el listado,
+ * el resumen y los valores calculados se derivan de ahí. Cada empresa arranca con los 6 artículos de la maqueta y
+ * {@link PRODUCTS_SEED_EXTRA} más, siempre los mismos.
+ *
+ * No conoce los proveedores (son de la API real): `mainSupplierName` es siempre `null`. Tampoco la configuración de la
+ * empresa: admite en las cantidades el máximo de decimales configurable.
+ */
+
+const MOCK_CREATED_BY = '00000000-0000-4000-8000-00000000700a'
+const ONLY_PRODUCT = 'Solo aplica a productos'
+const ONLY_TRACKED = 'Solo aplica si se controlan existencias'
+const TYPE_LOCKED = 'No se puede cambiar el tipo de artículo'
+const HAS_STOCK = 'No se puede desactivar mientras haya existencias'
+
+const TEXT = ['type', 'name', 'sku', 'category', 'barcode', 'unit', 'description', 'cost', 'price', 'taxRate',
+  'initialStock', 'minStock', 'maxStock', 'location', 'mainSupplierId', 'status'] as const
+const BOOLEANS = ['trackInventory', 'availableForSale', 'availableForPurchase'] as const
+const REQUIRED_FIELDS = ['type', 'name', 'unit', 'cost', 'price', 'taxRate', 'status', ...BOOLEANS] as const
+const TRACKED_FIELDS = ['initialStock', 'minStock', 'maxStock', 'location'] as const
+
+type StoredProduct = Omit<CreateProductRequest, 'initialStock' | 'sku'> & {
+  id: string
+  sku: string
+  currentStock: string | null
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+
+const store = new Map<number, StoredProduct[]>()
+
+export function stockStatusOf(currentStock: string, minStock: string | null | undefined): StockStatus {
+  if (compareQuantities(currentStock, '0') === 0) return 'OUT_OF_STOCK'
+  const difference = compareQuantities(currentStock, minStock ?? '0')
+  return difference < 0 ? 'LOW' : difference === 0 ? 'AT_MINIMUM' : 'AVAILABLE'
+}
+
+// === Datos de ejemplo ===
+
+export const PRODUCTS_SEED_EXTRA = 25
+const SEED_BASE_TIME = Date.UTC(2026, 0, 5, 14)
+const DAY_MS = 86_400_000
+
+type SeedRow = Pick<StoredProduct, 'type' | 'name' | 'cost' | 'price'> & Partial<StoredProduct>
+
+/** Filas de `data/ejemplos.js` con los costos y existencias de `pages/productos.js`. */
+const MOCKUP_ROWS: readonly SeedRow[] = [
+  { type: 'SERVICE', name: 'Consultoría administrativa', category: 'CONSULTING', cost: '8000.00', price: '18500.00' },
+  { type: 'SERVICE', name: 'Implementación de procesos', category: 'CONSULTING', unit: 'PROJECT', cost: '16000.00', price: '32000.00' },
+  { type: 'SERVICE', name: 'Licencia SaniGest mensual', category: 'PROFESSIONAL_SERVICES', unit: 'MONTH', cost: '1200.00', price: '3250.00' },
+  { type: 'PRODUCT', name: 'Papel bond A4', category: 'OFFICE_SUPPLIES', unit: 'PACKAGE', cost: '250.00', price: '350.00', currentStock: '120', minStock: '20' },
+  { type: 'PRODUCT', name: 'Cartucho de tinta', category: 'TECHNOLOGY', cost: '850.00', price: '1250.00', currentStock: '3', minStock: '5' },
+  { type: 'PRODUCT', name: 'Computadora portátil', category: 'TECHNOLOGY', cost: '32000.00', price: '42000.00', currentStock: '0', minStock: '2' },
+]
+const PRODUCT_NAMES = ['Archivador', 'Monitor', 'Mochila', 'Café molido', 'Silla']
+const SERVICE_NAMES = ['Asesoría fiscal', 'Mantenimiento de equipos', 'Capacitación', 'Soporte remoto']
+const VARIANTS = ['esencial', 'estándar', 'profesional', 'premium', 'integral']
+
+function extraRow(n: number): SeedRow {
+  const common: Pick<StoredProduct, 'cost' | 'price' | 'taxRate' | 'status'> = {
+    cost: `${(n + 1) * 135}.${String((n * 25) % 100).padStart(2, '0')}`,
+    // Uno de cada nueve se vende por debajo del costo.
+    price: `${(n + 1) * (n % 9 === 8 ? 120 : 210)}.00`,
+    taxRate: TAX_RATES[n % TAX_RATES.length],
+    status: n % 7 === 6 ? 'INACTIVE' : 'ACTIVE',
+  }
+  if (n % 4 === 3) {
+    const i = Math.floor(n / 4)
+    return {
+      ...common, type: 'SERVICE', name: `${SERVICE_NAMES[i % SERVICE_NAMES.length]} ${VARIANTS[i % VARIANTS.length]}`,
+      category: categoriesOf('SERVICE')[i % 4], unit: unitsOf('SERVICE')[i % 5],
+    }
+  }
+  const product: SeedRow = {
+    ...common, type: 'PRODUCT',
+    name: `${PRODUCT_NAMES[n % PRODUCT_NAMES.length]} ${VARIANTS[Math.floor(n / PRODUCT_NAMES.length) % VARIANTS.length]}`,
+    category: n % 10 === 9 ? undefined : categoriesOf('PRODUCT')[n % 5], unit: unitsOf('PRODUCT')[n % 7],
+    barcode: n % 2 === 0 ? `746000000${1000 + n}` : undefined,
+  }
+  // Disponible, en el mínimo, bajo, agotado y sin control, por turnos.
+  const currentStock = [String(40 + n), '10', '4.5', '0', undefined][n % 5]
+  if (currentStock === undefined) return product
+  const limits = n % 2 === 0 ? { maxStock: '200', location: `Pasillo ${1 + (n % 4)}` } : {}
+  return { ...product, currentStock, minStock: '10', ...limits }
+}
+
+const skuOf = (type: ProductType, number: number) => `${type === 'PRODUCT' ? 'PRO' : 'SER'}-${String(number).padStart(3, '0')}`
+
+function seed(companyId: number): StoredProduct[] {
+  const rows = [...MOCKUP_ROWS, ...Array.from({ length: PRODUCTS_SEED_EXTRA }, (_, n) => extraRow(n))]
+  return rows.map((row, i) => {
+    const at = new Date(SEED_BASE_TIME + i * DAY_MS).toISOString()
+    return {
+      unit: unitsOf(row.type)[0], taxRate: '18.00', status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
+      ...row,
+      id: `00000000-0000-4000-a000-${String(companyId).padStart(4, '0')}${String(i).padStart(8, '0')}`,
+      sku: skuOf(row.type, i + 1), trackInventory: row.currentStock !== undefined, currentStock: row.currentStock ?? null,
+      version: 0, createdAt: at, updatedAt: at,
+    }
+  })
+}
+
+function productsOf(companyId: number): StoredProduct[] {
+  let rows = store.get(companyId)
+  if (!rows) {
+    rows = seed(companyId)
+    store.set(companyId, rows)
+  }
+  return rows
+}
+
+/** Vacía la memoria (entre tests). */
+export function resetProductsMock(): void {
+  store.clear()
+}
+
+// === Respuestas derivadas ===
+
+function toDetail(companyId: number, p: StoredProduct): ProductDetail {
+  return {
+    id: p.id, companyId, type: p.type, name: p.name, sku: p.sku, category: p.category ?? null, barcode: p.barcode ?? null,
+    unit: p.unit, description: p.description ?? null, cost: p.cost, price: p.price, taxRate: p.taxRate,
+    trackInventory: p.trackInventory, minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
+    mainSupplierId: p.mainSupplierId ?? null, mainSupplierName: null, status: p.status,
+    availableForSale: p.availableForSale, availableForPurchase: p.availableForPurchase,
+    ...calculatePricing(p),
+    currentStock: p.currentStock,
+    stockStatus: p.currentStock === null ? null : stockStatusOf(p.currentStock, p.minStock),
+    stockValue: p.currentStock === null ? null : calculateStockValue(p.currentStock, p.cost),
+    version: p.version, createdBy: MOCK_CREATED_BY, createdAt: p.createdAt, updatedAt: p.updatedAt,
+  }
+}
+
+const toListItem = (p: ProductDetail): ProductListItem => ({
+  id: p.id, sku: p.sku, name: p.name, type: p.type, category: p.category, cost: p.cost, price: p.price,
+  minStock: p.minStock, currentStock: p.currentStock, stockStatus: p.stockStatus, status: p.status,
+})
+
+function summaryOf(rows: readonly ProductDetail[]): ProductSummary {
+  const products = rows.filter((p) => p.type === 'PRODUCT').length
+  // Como el indicador de la maqueta (`stock <= minimo`): en el mínimo también cuenta.
+  const lowOrOutOfStock = rows.filter((p) => p.stockStatus !== null && p.stockStatus !== 'AVAILABLE').length
+  return { total: rows.length, products, services: rows.length - products, lowOrOutOfStock }
+}
+
+function matches(p: ProductDetail, q: string): boolean {
+  const text = fold(q)
+  return [p.name, p.sku, p.category && PRODUCT_CATEGORY_LABELS[p.category]].some((v) => v != null && fold(v).includes(text))
+}
+
+// === Validación ===
+
+/** Errores `campo: mensaje` (uno por campo) o el cuerpo normalizado. `current` es el artículo que se edita. */
+export function validateProduct(
+  raw: unknown, current?: { type: ProductType; currentStock: string | null },
+): { errors: string[] } | { request: CreateProductRequest } {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
+  const body = raw as Record<string, unknown>
+  const errors = new Map<string, string>()
+  const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
+
+  const allowed = new Set<string>([...TEXT, ...BOOLEANS])
+  // La existencia solo se fija en el alta.
+  if (current) allowed.delete('initialStock')
+  for (const key of Object.keys(body)) if (!allowed.has(key)) add(key, 'campo no permitido')
+  for (const key of REQUIRED_FIELDS) if (body[key] === undefined || body[key] === null) add(key, 'Es obligatorio')
+  for (const key of TEXT) if (body[key] !== undefined && typeof body[key] !== 'string') add(key, 'Debe ser texto')
+  for (const key of BOOLEANS) if (body[key] !== undefined && typeof body[key] !== 'boolean') add(key, 'Debe ser verdadero o falso')
+
+  const input = Object.fromEntries([
+    ...TEXT.map((key) => [key, typeof body[key] === 'string' ? body[key] : '']),
+    ...BOOLEANS.map((key) => [key, body[key] === true]),
+  ]) as ProductFormInput
+  const parsed = productSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
+  for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0]), issue.message)
+
+  // Lo que el formulario omite en silencio, el servidor lo rechaza.
+  if (input.type === 'SERVICE') {
+    if (body.barcode !== undefined) add('barcode', ONLY_PRODUCT)
+    if (input.trackInventory) add('trackInventory', ONLY_PRODUCT)
+  }
+  if (!input.trackInventory) for (const key of TRACKED_FIELDS) if (body[key] !== undefined) add(key, ONLY_TRACKED)
+  if (current) {
+    if (input.type !== current.type) add('type', TYPE_LOCKED)
+    const hasStock = current.currentStock !== null && compareQuantities(current.currentStock, '0') > 0
+    if (hasStock && !input.trackInventory) add('trackInventory', HAS_STOCK)
+  }
+  if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
+  return { request: toCreateProductRequest(parsed.data) }
+}
+
+/** SKU único por empresa, sin distinguir mayúsculas. */
+const isTaken = (rows: readonly StoredProduct[], sku: string) => rows.some((p) => p.sku.toLowerCase() === sku.toLowerCase())
+
+function nextSku(rows: readonly StoredProduct[], type: ProductType): string {
+  let number = rows.length + 1
+  while (isTaken(rows, skuOf(type, number))) number++
+  return skuOf(type, number)
+}
+
+const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
+
+function enumParam<T extends string>(url: URL, name: string, values: readonly T[], errors: string[]): T | undefined {
+  const raw = url.searchParams.get(name)
+  const value = values.find((v) => v === raw)
+  if (raw !== null && value === undefined) errors.push(`${name}: Valor no permitido. Valores: ${values.join(', ')}`)
+  return value
+}
+
+export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
+  const collection = `${apiBaseUrl}/companies/:companyId/products`
+  const detailsOf = (companyId: number) => productsOf(companyId).map((p) => toDetail(companyId, p))
+  return [
+    http.get(collection, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const url = new URL(request.url)
+      const errors: string[] = []
+      const query = listParams(url, errors)
+      const type = enumParam(url, 'type', PRODUCT_TYPES, errors)
+      const stockStatus = enumParam(url, 'stockStatus', STOCK_STATUSES, errors)
+      if (errors.length > 0) return invalid(errors)
+      const matching = detailsOf(companyId).filter((p) => (!query.status || p.status === query.status)
+        && (!type || p.type === type) && (!stockStatus || p.stockStatus === stockStatus) && (!query.q || matches(p, query.q)))
+      return respond(200, true, 'Artículos obtenidos', pageOf(matching, query, (p) => p.name, toListItem))
+    }),
+    // Antes que `/:id`: "summary" no es un id.
+    http.get(`${collection}/summary`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      return respond(200, true, 'Resumen obtenido', summaryOf(detailsOf(companyId)))
+    }),
+    http.post(collection, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const result = validateProduct(await request.json().catch(() => null))
+      if ('errors' in result) return invalid(result.errors)
+      const products = productsOf(companyId)
+      const { initialStock, ...input } = result.request
+      if (input.sku !== undefined && isTaken(products, input.sku)) return maskedConflict()
+      const now = new Date().toISOString()
+      const created: StoredProduct = {
+        ...input, sku: input.sku ?? nextSku(products, input.type), id: crypto.randomUUID(),
+        currentStock: input.trackInventory ? initialStock ?? '0' : null, version: 0, createdAt: now, updatedAt: now,
+      }
+      store.set(companyId, [...products, created])
+      return respond(201, true, 'Artículo registrado correctamente', toDetail(companyId, created))
+    }),
+    http.get(`${collection}/:id`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const product = productsOf(companyId).find((p) => p.id === params.id)
+      return product ? respond(200, true, 'Artículo obtenido', toDetail(companyId, product)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.put(`${collection}/:id`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { version, rest, errors } = splitVersion(await request.json().catch(() => null))
+      const products = productsOf(companyId)
+      const current = products.find((p) => p.id === params.id)
+      if (!current) return respond(404, false, NOT_FOUND, null)
+      const result = validateProduct(rest, current)
+      if ('errors' in result) return invalid([...result.errors, ...errors])
+      if (errors.length > 0) return invalid(errors)
+
+      const input = result.request
+      const duplicated = input.sku !== undefined && isTaken(products.filter((p) => p !== current), input.sku)
+      if (version !== current.version || duplicated) return maskedConflict()
+      // Reemplazo completo: de lo anterior solo queda lo que no es editable.
+      const updated: StoredProduct = {
+        ...input, sku: input.sku ?? nextSku(products, input.type), id: current.id,
+        currentStock: input.trackInventory ? current.currentStock ?? '0' : null,
+        version: current.version + 1, createdAt: current.createdAt, updatedAt: new Date().toISOString(),
+      }
+      store.set(companyId, products.map((p) => (p === current ? updated : p)))
+      return respond(200, true, 'Artículo actualizado correctamente', toDetail(companyId, updated))
+    }),
+  ]
+}

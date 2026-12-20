@@ -60,6 +60,18 @@ public class SupplierServiceClient {
         authenticatedStub(authorization).getSupplier(request, observer);
     }
 
+    /**
+     * Variante bloqueante de la ficha para servicios con hilos bloqueantes (Spring MVC + JPA), acotada por el mismo
+     * deadline. No usar sobre event loops reactivos.
+     *
+     * @throws io.grpc.StatusRuntimeException con el código de estado devuelto o generado por gRPC
+     */
+    public SupplierResponse getSupplier(GetSupplierRequest request, String authorization) {
+        return GrpcClient.withTimeout(SupplierServiceGrpc.newBlockingStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
+            .getSupplier(request);
+    }
+
     /** Escritura: nunca se reintenta automáticamente. {@code request} es SENSIBLE y no se registra aquí. */
     public void updateSupplier(UpdateSupplierRequest request, String authorization,
             StreamObserver<SupplierResponse> observer) {

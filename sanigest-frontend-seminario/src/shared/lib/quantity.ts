@@ -1,0 +1,45 @@
+/**
+ * Cantidades (existencias, mínimos): string decimal sin ceros sobrantes (`"120"`, `"2.5"`). Como el dinero, nunca pasan
+ * por `number`. Los decimales admitidos los decide `general.quantityDecimals` de la configuración de la empresa.
+ */
+
+/** Los que se usan si la configuración no se puede leer. */
+export const DEFAULT_QUANTITY_DECIMALS = 2
+/** Máximo que admite la configuración. */
+export const QUANTITY_MAX_DECIMALS = 4
+export const QUANTITY_MAX_INTEGER_DIGITS = 12
+
+/** `" 1,250.50 "` → `"1250.5"`. Null si no es una cantidad no negativa (letras, signo, vacío, demasiados dígitos). */
+export function normalizeQuantity(input: string): string | null {
+  const match = /^(\d+)(?:\.(\d*))?$/.exec(input.replace(/[\s,]/g, ''))
+  if (!match) return null
+  const integer = match[1].replace(/^0+(?=\d)/, '')
+  if (integer.length > QUANTITY_MAX_INTEGER_DIGITS) return null
+  const fraction = (match[2] ?? '').replace(/0+$/, '')
+  return fraction ? `${integer}.${fraction}` : integer
+}
+
+/** Decimales significativos de una cantidad ya normalizada. */
+export const quantityScale = (value: string) => value.split('.')[1]?.length ?? 0
+
+/** Cantidad normalizada → entero en unidades de 10^-scale. */
+export function quantityUnits(value: string, scale: number): bigint {
+  const [integer, fraction = ''] = value.split('.')
+  return BigInt(integer + fraction.padEnd(scale, '0'))
+}
+
+/** Negativo, cero o positivo, como un comparador. Ambas ya normalizadas. */
+export function compareQuantities(a: string, b: string): number {
+  const scale = Math.max(quantityScale(a), quantityScale(b))
+  const difference = quantityUnits(a, scale) - quantityUnits(b, scale)
+  return difference < 0n ? -1 : difference > 0n ? 1 : 0
+}
+
+/** `"1250.50"` → `"1,250.5"`. Si no es válida, la devuelve tal cual. */
+export function formatQuantity(value: string): string {
+  const normalized = normalizeQuantity(value)
+  if (normalized === null) return value
+  const [integer, fraction] = normalized.split('.')
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return fraction ? `${grouped}.${fraction}` : grouped
+}

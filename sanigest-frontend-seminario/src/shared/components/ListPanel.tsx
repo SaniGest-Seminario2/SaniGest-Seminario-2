@@ -5,12 +5,14 @@ import { Alert, Button, DataTable, Panel, type Column } from '@/shared/ui'
 import styles from './ListPanel.module.css'
 
 export type ListFilterOption = { value: string; label: string }
+export type ListFilter = { value: string; onChange: (value: string) => void; options: readonly ListFilterOption[]; label?: string }
 
 type ListPanelProps<T> = {
   /** Nombre accesible de la tabla. */
   caption: string
   search: { value: string; onChange: (text: string) => void; placeholder?: string; label?: string }
-  filter: { value: string; onChange: (value: string) => void; options: readonly ListFilterOption[]; label?: string }
+  /** Uno o varios desplegables; con varios, cada uno necesita su `label`. */
+  filter: ListFilter | readonly ListFilter[]
   /** `span.filter-note` de la maqueta: aclaración junto a los filtros (vacío si no hay nada que decir). */
   note?: ReactNode
   columns: readonly Column<T>[]
@@ -38,6 +40,7 @@ const number = new Intl.NumberFormat('es-DO')
 export function ListPanel<T>({ caption, search, filter, note, columns, rowKey, actions, data, loading, errorMessage,
   onRetry, onPageChange, emptyText, noResultsText, filtered }: ListPanelProps<T>) {
   const rows = data?.items
+  const filters = 'options' in filter ? [filter] : filter
   let content: ReactNode
   if (errorMessage && !rows) {
     content = (
@@ -62,9 +65,11 @@ export function ListPanel<T>({ caption, search, filter, note, columns, rowKey, a
       <div className={styles.filters}>
         <input type="search" placeholder={search.placeholder ?? 'Buscar registros...'} aria-label={search.label ?? 'Buscar registros'}
           maxLength={LIST_SEARCH_MAX} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
-        <select aria-label={filter.label ?? 'Filtrar registros'} value={filter.value} onChange={(e) => filter.onChange(e.target.value)}>
-          {filter.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        {filters.map((f, i) => (
+          <select key={f.label ?? i} aria-label={f.label ?? 'Filtrar registros'} value={f.value} onChange={(e) => f.onChange(e.target.value)}>
+            {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        ))}
         <span className={styles.filterNote}>{note}</span>
       </div>
       {content}

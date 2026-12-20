@@ -1,0 +1,285 @@
+package com.sanigest.gateway.controllers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.google.protobuf.Timestamp;
+import com.sanigest.contract.catalog.v1.*;
+import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.catalog.ProductServiceClient;
+
+import io.grpc.*;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+/**
+ * {@code /companies/{companyId}/products} contra un Catalog Service gRPC simulado: forma de la solicitud, reenvío del
+ * header Authorization, mapeo de la respuesta y de los errores.
+ */
+class ProductGatewayControllerTest {
+
+    private static final String TOKEN = "Bearer test-token";
+    private static final Metadata.Key<String> AUTHORIZATION =
+        Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+    private static final String PRODUCT_ID = "7d0c1c46-2a53-4f0e-8a39-6a2b7d1f9e10";
+    private static final String SUPPLIER_ID = "2c1f9a3e-5b7d-4e8f-9a0b-1c2d3e4f5a6b";
+    private static final String COLLECTION = "/companies/10/products";
+    private static final String DETAIL = COLLECTION + "/" + PRODUCT_ID;
+
+    private final List<Object> received = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<Status> failWith = new AtomicReference<>();
+
+    private GrpcServer server;
+    private GrpcClient channel;
+    private WebTestClient web;
+
+    @BeforeEach
+    void start() throws Exception {
+        ServerInterceptor capture = new ServerInterceptor() {
+            @Override
+            public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers,
+                    ServerCallHandler<Q, R> next) {
+                receivedAuthorization.add(headers.get(AUTHORIZATION));
+                return next.startCall(call, headers);
+            }
+        };
+        server = new GrpcServer(0, InsecureServerCredentials.create(),
+            ServerInterceptors.intercept(new Backend(), capture)).start();
+        channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
+        web = WebTestClient.bindToController(
+                new ProductGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5))))
+            .webFilter(new CorrelationIdWebFilter())
+            .build();
+    }
+
+    @AfterEach
+    void stop() {
+        channel.close();
+        server.close();
+    }
+
+    @Test
+    void everyOperationRequiresAuthorization() {
+        web.get().uri(COLLECTION).exchange().expectStatus().isUnauthorized();
+        web.get().uri(COLLECTION + "/summary").exchange().expectStatus().isUnauthorized();
+        web.get().uri(DETAIL).exchange().expectStatus().isUnauthorized();
+        web.post().uri(COLLECTION).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
+            .expectStatus().isUnauthorized();
+        web.put().uri(DETAIL).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
+            .expectStatus().isUnauthorized();
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void createsForwardingEveryField() {
+        var body = product();
+        body.putAll(Map.of("sku", "TIN-1", "category", "TECHNOLOGY", "barcode", "746", "description", "D",
+            "initialStock", "3", "minStock", "5", "maxStock", "10", "location", "A1", "mainSupplierId", SUPPLIER_ID));
+        send("POST", COLLECTION, body).expectStatus().isCreated().expectBody()
+            .jsonPath("$.success").isEqualTo(true)
+            .jsonPath("$.message").isEqualTo("Artículo registrado correctamente")
+            .jsonPath("$.data.id").isEqualTo(PRODUCT_ID)
+            .jsonPath("$.data.companyId").isEqualTo(10)
+            .jsonPath("$.data.type").isEqualTo("PRODUCT")
+            .jsonPath("$.data.unit").isEqualTo("BOX")
+            .jsonPath("$.data.finalPrice").isEqualTo("1475.00")
+            .jsonPath("$.data.stockStatus").isEqualTo("LOW")
+            .jsonPath("$.data.version").isEqualTo(0)
+            .jsonPath("$.data.createdAt").isEqualTo("2026-12-19T14:00:00Z");
+
+        assertEquals(List.of(TOKEN), receivedAuthorization);
+        assertEquals(CreateProductRequest.newBuilder().setCompanyId(10).setType(ProductType.PRODUCT_TYPE_PRODUCT)
+            .setName("Tinta").setSku("TIN-1").setCategory(ProductCategory.PRODUCT_CATEGORY_TECHNOLOGY).setBarcode("746")
+            .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setDescription("D").setCost("850.00").setPrice("1250.00")
+            .setTaxRate("18.00").setTrackInventory(true).setInitialStock("3").setMinStock("5").setMaxStock("10")
+            .setLocation("A1").setMainSupplierId(SUPPLIER_ID).setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE)
+            .setAvailableForSale(true).build(), received.get(0));
+    }
+
+    @Test
+    void emptyOptionalsAreNull() {
+        var response = send("POST", COLLECTION, product()).expectStatus().isCreated().expectBody();
+        for (String field : List.of("category", "barcode", "description", "maxStock", "location", "mainSupplierId",
+                "mainSupplierName", "grossMargin")) {
+            response.jsonPath("$.data." + field).isEqualTo(null);
+        }
+    }
+
+    @Test
+    void rejectsInvalidShapeWithoutCallingTheService() {
+        send("POST", "/companies/abc/products", Map.of("version", 1)).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.message").isEqualTo("Error de validación")
+            .jsonPath("$.data").isEqualTo("companyId: Debe ser un identificador positivo; type: Es obligatorio; "
+                + "name: Es obligatorio; unit: Es obligatorio; cost: Es obligatorio; price: Es obligatorio; "
+                + "taxRate: Es obligatorio; trackInventory: Es obligatorio; status: Es obligatorio; "
+                + "availableForSale: Es obligatorio; availableForPurchase: Es obligatorio; version: campo no permitido");
+
+        var body = product();
+        body.putAll(Map.of("type", "UNSPECIFIED", "unit", "box", "cost", 850, "trackInventory", "true",
+            "initialStock", 3));
+        send("POST", COLLECTION, body).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
+            .isEqualTo("type: Valor no permitido. Valores: PRODUCT, SERVICE; unit: Valor no permitido. Valores: UNIT, "
+                + "BOX, PACKAGE, POUND, KILOGRAM, LITER, METER, SERVICE, HOUR, DAY, MONTH, PROJECT; "
+                + "cost: Debe ser texto; trackInventory: Debe ser verdadero o falso; initialStock: Debe ser texto");
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void listsForwardingFilters() {
+        web.get().uri(COLLECTION + "?page=1&size=5&q={q}&type=SERVICE&stockStatus=AT_MINIMUM&status=INACTIVE"
+                + "&sort=createdAt,desc", " tin ").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Artículos obtenidos")
+            .jsonPath("$.data.items[0].sku").isEqualTo("SER-001")
+            .jsonPath("$.data.items[0].type").isEqualTo("SERVICE")
+            .jsonPath("$.data.items[0].stockStatus").isEqualTo(null)
+            .jsonPath("$.data.items[0].currentStock").isEqualTo(null)
+            .jsonPath("$.data.totalElements").isEqualTo(6)
+            .jsonPath("$.data.totalPages").isEqualTo(2);
+        assertEquals(ListProductsRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5).setQuery("tin")
+            .setType(ProductType.PRODUCT_TYPE_SERVICE).setStockStatus(StockStatus.STOCK_STATUS_AT_MINIMUM)
+            .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE).setSort(ProductSort.PRODUCT_SORT_CREATED_AT_DESC).build(),
+            received.get(0));
+    }
+
+    @Test
+    void listRejectsInvalidParams() {
+        web.get().uri(COLLECTION + "?type=product&stockStatus=X&sort=sku,asc&size=101").header("Authorization", TOKEN)
+            .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data")
+            .isEqualTo("size: Debe ser un entero entre 1 y 100; type: Valor no permitido. Valores: PRODUCT, SERVICE; "
+                + "stockStatus: Valor no permitido. Valores: AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK; "
+                + "sort: Valor no permitido. Valores: name,asc, createdAt,desc");
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void summaryIsNotAProductId() {
+        web.get().uri(COLLECTION + "/summary").header("Authorization", TOKEN).exchange().expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Resumen obtenido")
+            .jsonPath("$.data.total").isEqualTo(6)
+            .jsonPath("$.data.products").isEqualTo(5)
+            .jsonPath("$.data.services").isEqualTo(1)
+            .jsonPath("$.data.lowOrOutOfStock").isEqualTo(3);
+        assertInstanceOf(GetProductSummaryRequest.class, received.get(0));
+    }
+
+    @Test
+    void readsAndUpdates() {
+        web.get().uri(DETAIL).header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Artículo obtenido")
+            .jsonPath("$.data.version").isEqualTo(7);
+        var body = product();
+        body.put("version", 7);
+        send("PUT", DETAIL, body).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Artículo actualizado correctamente")
+            .jsonPath("$.data.version").isEqualTo(8);
+        var request = (UpdateProductRequest) received.get(1);
+        assertEquals(PRODUCT_ID, request.getProductId());
+        assertEquals(7, request.getVersion());
+        assertEquals(10, request.getProduct().getCompanyId());
+
+        body.put("initialStock", "1");
+        body.remove("version");
+        send("PUT", DETAIL, body).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
+            .isEqualTo("version: Es obligatorio; initialStock: campo no permitido");
+    }
+
+    @Test
+    void mapsServiceErrorsWithoutRetrying() {
+        var body = product();
+        body.put("version", 0);
+        var expected = Map.of(Status.INVALID_ARGUMENT, 400, Status.PERMISSION_DENIED, 403, Status.NOT_FOUND, 404,
+            Status.ALREADY_EXISTS, 409, Status.UNAVAILABLE, 503, Status.DEADLINE_EXCEEDED, 504);
+        expected.forEach((status, http) -> {
+            failWith.set(status);
+            send("PUT", DETAIL, body).expectStatus().isEqualTo(http);
+        });
+        assertEquals(expected.size(), received.size(), "una escritura nunca se reintenta");
+    }
+
+    private static Map<String, Object> product() {
+        return new HashMap<>(Map.of("type", "PRODUCT", "name", " Tinta ", "unit", "BOX", "cost", "850.00",
+            "price", "1250.00", "taxRate", "18.00", "trackInventory", true, "status", "ACTIVE", "availableForSale", true,
+            "availableForPurchase", false));
+    }
+
+    private WebTestClient.ResponseSpec send(String method, String uri, Map<String, Object> body) {
+        return web.method(HttpMethod.valueOf(method)).uri(uri).header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    private final class Backend extends ProductServiceGrpc.ProductServiceImplBase {
+
+        @Override
+        public void createProduct(CreateProductRequest request, StreamObserver<ProductResponse> observer) {
+            respond(request, detail(request, 0), observer);
+        }
+
+        @Override
+        public void getProduct(GetProductRequest request, StreamObserver<ProductResponse> observer) {
+            respond(request, detail(CreateProductRequest.newBuilder().setCompanyId(request.getCompanyId())
+                .setType(ProductType.PRODUCT_TYPE_PRODUCT).setUnit(ProductUnit.PRODUCT_UNIT_BOX)
+                .setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE).build(), 7), observer);
+        }
+
+        @Override
+        public void updateProduct(UpdateProductRequest request, StreamObserver<ProductResponse> observer) {
+            respond(request, detail(request.getProduct(), request.getVersion() + 1), observer);
+        }
+
+        @Override
+        public void getProductSummary(GetProductSummaryRequest request, StreamObserver<ProductSummaryResponse> observer) {
+            respond(request, ProductSummaryResponse.newBuilder().setTotal(6).setProducts(5).setServices(1)
+                .setLowOrOutOfStock(3).build(), observer);
+        }
+
+        @Override
+        public void listProducts(ListProductsRequest request, StreamObserver<ListProductsResponse> observer) {
+            respond(request, ListProductsResponse.newBuilder()
+                .addProducts(ProductListItem.newBuilder().setId(PRODUCT_ID).setSku("SER-001").setName("Consultoría")
+                    .setType(ProductType.PRODUCT_TYPE_SERVICE).setCost("1.00").setPrice("2.00")
+                    .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE))
+                .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(6).setTotalPages(2)).build(),
+                observer);
+        }
+
+        private ProductResponse detail(CreateProductRequest p, long version) {
+            return ProductResponse.newBuilder().setId(PRODUCT_ID).setCompanyId(p.getCompanyId()).setType(p.getType())
+                .setName(p.getName()).setSku("PRO-001").setCategory(p.getCategory()).setUnit(p.getUnit())
+                .setCost(p.getCost()).setPrice(p.getPrice()).setTaxRate(p.getTaxRate())
+                .setTrackInventory(p.getTrackInventory()).setStatus(p.getStatus()).setFinalPrice("1475.00")
+                .setGrossProfit("400.00").setCurrentStock("3").setStockStatus(StockStatus.STOCK_STATUS_LOW)
+                .setStockValue("2550.00").setVersion(version)
+                .setCreatedAt(Timestamp.newBuilder().setSeconds(java.time.Instant.parse("2026-12-19T14:00:00Z")
+                    .getEpochSecond())).build();
+        }
+
+        private <T> void respond(Object request, T response, StreamObserver<T> observer) {
+            received.add(request);
+            Status failure = failWith.get();
+            if (failure != null) {
+                observer.onError(failure.asRuntimeException());
+                return;
+            }
+            observer.onNext(response);
+            observer.onCompleted();
+        }
+    }
+}

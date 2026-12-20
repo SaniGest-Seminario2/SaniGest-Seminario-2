@@ -1,0 +1,133 @@
+# Productos y servicios: contrato (listado, resumen, alta, ficha y edición)
+
+> **Estado.** **Implementado** en catalog-service y el gateway (ver `docs/product-api.md` del backend). Todo está detrás
+> de `VITE_FEATURE_PRODUCTS` (encendido por defecto). `src/mocks/products.ts` simula el contrato en los tests y, con
+> `VITE_MOCK_PRODUCTS=true` y `npm run dev`, en el navegador.
+> Si el backend cambia algo, actualizar este documento y `src/features/products/model/types.ts` en el mismo PR.
+
+Sigue las convenciones de [proveedores](suppliers.md): ruta bajo `/companies/{companyId}`, respuesta `ApiResponse`,
+`400` con `campo: mensaje; ...`, autorización en company-service y `409` sin motivo.
+
+## Endpoints
+
+| Método | Ruta | Éxito | Permiso |
+|---|---|---|---|
+| `GET` | `/companies/{companyId}/products` | 200 → `Page<ProductListItem>` | `PRODUCTS_READ` |
+| `GET` | `/companies/{companyId}/products/summary` | 200 → `ProductSummary` | `PRODUCTS_READ` |
+| `POST` | `/companies/{companyId}/products` | 201 → `ProductDetail` | `PRODUCTS_CREATE` |
+| `GET` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_READ` |
+| `PUT` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_UPDATE` |
+
+`PRODUCTS_READ` lo tienen todos los roles; `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER.
+
+## Tipos
+
+```ts
+type ProductType = 'PRODUCT' | 'SERVICE';
+type StockStatus = 'AVAILABLE' | 'AT_MINIMUM' | 'LOW' | 'OUT_OF_STOCK';
+
+type ProductInput = {
+  type: ProductType;
+  name: string;                    // obligatorio, ≤ 200
+  sku?: string;                    // ≤ 50, único por empresa; si falta, lo genera el servidor
+  category?: ProductCategory;      // debe corresponder al tipo
+  barcode?: string;                // ≤ 50, solo PRODUCT
+  unit: ProductUnit;               // debe corresponder al tipo
+  description?: string;            // ≤ 1000
+  cost: string;                    // sin ITBIS, ≥ 0, 2 decimales
+  price: string;                   // sin ITBIS, ≥ 0, 2 decimales
+  taxRate: '18.00' | '16.00' | '0.00';   // 0.00 = exento
+  trackInventory: boolean;         // siempre false en SERVICE
+  minStock?: string;               // minStock, maxStock y location: solo si trackInventory
+  maxStock?: string;               // ≥ minStock
+  location?: string;               // ≤ 150
+  mainSupplierId?: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  availableForSale: boolean;
+  availableForPurchase: boolean;
+};
+
+type CreateProductRequest = ProductInput & { initialStock?: string };  // "0" si falta
+type UpdateProductRequest = ProductInput & { version: number };
+
+type ProductDetail = ProductInput & {
+  id: string; companyId: number; sku: string; version: number;
+  finalPrice: string; grossProfit: string; grossMargin: string | null;   // calculados en el servidor
+  currentStock: string | null; stockStatus: StockStatus | null; stockValue: string | null;
+  mainSupplierName: string | null;
+  createdBy: string; createdAt: string | null; updatedAt: string | null;
+};
+
+type ProductListItem = Pick<ProductDetail, 'id' | 'sku' | 'name' | 'type' | 'category' | 'cost' | 'price'
+  | 'minStock' | 'currentStock' | 'stockStatus' | 'status'>;
+
+type ProductSummary = { total: number; products: number; services: number; lowOrOutOfStock: number };
+```
+
+En las respuestas, los opcionales sin valor son `null`.
+
+### Categorías y unidades (listas fijas)
+
+| Tipo | Categorías | Unidades |
+|---|---|---|
+| `PRODUCT` | `OFFICE_SUPPLIES` Materiales de oficina · `TECHNOLOGY` Tecnología · `MERCHANDISE` Mercancías · `FOOD_AND_BEVERAGES` Alimentos y bebidas · `OTHER` Otros | `UNIT` Unidad · `BOX` Caja · `PACKAGE` Paquete · `POUND` Libra · `KILOGRAM` Kilogramo · `LITER` Litro · `METER` Metro |
+| `SERVICE` | `CONSULTING` Consultoría · `MAINTENANCE` Mantenimiento · `PROFESSIONAL_SERVICES` Servicios profesionales · `OTHER` Otros | `SERVICE` Servicio · `HOUR` Hora · `DAY` Día · `MONTH` Mes · `PROJECT` Proyecto |
+
+## Listado y resumen
+
+| Parámetro | Valores | Por defecto |
+|---|---|---|
+| `page` | 0–10000 (base 0) | 0 |
+| `size` | 1–100 | 20 |
+| `q` | ≤ 100 caracteres. Nombre, SKU o etiqueta de la categoría, sin distinguir mayúsculas ni acentos | — |
+| `type` | `PRODUCT`, `SERVICE` | todos |
+| `stockStatus` | `AVAILABLE`, `AT_MINIMUM`, `LOW`, `OUT_OF_STOCK`. Excluye lo que no controla existencias | todos |
+| `status` | `ACTIVE`, `INACTIVE` (la pantalla aún no lo ofrece) | todos |
+| `sort` | `name,asc` \| `createdAt,desc` | `name,asc` |
+
+El resumen cuenta toda la empresa, sin filtros. `lowOrOutOfStock` incluye los que están **en el mínimo**, como el
+indicador de la maqueta (`stock <= mínimo`).
+
+## Reglas
+
+- **Dinero y cantidades viajan como string.** El dinero, con 2 decimales. Las cantidades, sin ceros sobrantes
+  (`"120"`, `"2.5"`) y con hasta 4 decimales. El límite de la empresa (`general.quantityDecimals`) lo aplica el formulario,
+  no el servidor; usa 2 si no puede leerla (solo OWNER, ADMIN y ACCOUNTANT tienen `COMPANY_SETTINGS_READ`).
+- **Cálculos**, con redondeo HALF_UP a 2 decimales: `finalPrice` = precio × (1 + ITBIS); `grossProfit` = precio − costo
+  (puede ser negativo); `grossMargin` = beneficio / precio × 100, o `null` con precio 0; `stockValue` = existencias ×
+  costo. Vender por debajo del costo se permite.
+- **Estado de stock**: 0 → `OUT_OF_STOCK`; menor que el mínimo → `LOW`; igual → `AT_MINIMUM`; mayor → `AVAILABLE`. Sin
+  mínimo se compara con 0. Sin control de inventario, `currentStock`, `stockStatus` y `stockValue` son `null`.
+- **Existencias**: `initialStock` solo se acepta en el `POST`. Después solo cambian con movimientos de inventario. Al
+  activar el control en un artículo existente, parte de 0.
+- `type` no cambia tras el alta. `trackInventory` no puede desactivarse si hay existencias. Ambos responden 400.
+- **SKU**: único por empresa sin distinguir mayúsculas. Si falta, también en el `PUT`, lo genera el servidor
+  (`PRO-007`, `SER-008`).
+- El `PUT` reemplaza **todos** los campos editables. `version` debe ser la del último detalle leído.
+- Se rechaza lo que no aplica: `barcode` en un servicio, o `initialStock`, `minStock`, `maxStock` y `location` sin
+  control de inventario.
+- `mainSupplierId` es un proveedor de la misma empresa. Puede estar inactivo: se conserva al editar. Uno que no
+  existe es 400 en `mainSupplierId`. `mainSupplierName` es `null` si el rol no tiene `SUPPLIERS_READ` o si
+  purchasing-service no responde.
+
+## Errores
+
+| Estado | Cuándo |
+|---|---|
+| 400 | Validación: `campo: mensaje; ...` |
+| 401 / 403 | Sin JWT / sin permiso |
+| 404 | El artículo no existe en esa empresa |
+| 409 | SKU duplicado o `version` desactualizada, con el mismo mensaje |
+| 503 / 504 | Un servicio no está disponible o no responde a tiempo. El frontend no reintenta las escrituras |
+
+En el alta, un 409 solo puede ser por el SKU. En la edición, la pantalla vuelve a pedir el detalle y compara `version`.
+
+El alta **no es idempotente** y, si no se envía `sku`, repetirla tras un 504 **duplica** el artículo en vez de dar 409:
+por eso el aviso pide comprobar el listado antes.
+
+## Mock (MSW)
+
+`src/mocks/products.ts` guarda los artículos en memoria por empresa; el listado, el resumen y los valores calculados
+salen del mismo almacén. Arranca con los 6 artículos de la maqueta y 25 más, siempre los mismos. Diferencias con un
+servidor real: `mainSupplierName` es siempre `null` (no conoce los proveedores; la ficha lo pide a la API real), no
+comprueba que `mainSupplierId` exista y admite 4 decimales en las cantidades (no lee la configuración).

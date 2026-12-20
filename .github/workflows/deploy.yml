@@ -33,6 +33,7 @@ jobs:
           - { name: user-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/user-service/Dockerfile }
           - { name: customer-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/customer-service/Dockerfile }
           - { name: purchasing-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/purchasing-service/Dockerfile }
+          - { name: catalog-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/catalog-service/Dockerfile }
           - { name: notification-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/notification-service/Dockerfile }
           - { name: config-service, context: SaniGest-Seminario-2/services/config-service, dockerfile: SaniGest-Seminario-2/services/config-service/Dockerfile }
           - { name: eureka-service, context: SaniGest-Seminario-2/services/eureka-service, dockerfile: SaniGest-Seminario-2/services/eureka-service/Dockerfile }

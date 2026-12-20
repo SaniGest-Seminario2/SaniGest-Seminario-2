@@ -12,10 +12,14 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_CUSTOMERS?: string
   /** `"true"` muestra proveedores (listado, alta, ficha y edición) y su menú. */
   readonly VITE_FEATURE_SUPPLIERS?: string
+  /** `"true"` muestra productos y servicios (listado, alta, ficha y edición) y su menú. */
+  readonly VITE_FEATURE_PRODUCTS?: string
   /** `"true"` simula con MSW las lecturas y la edición de clientes (solo en desarrollo). */
   readonly VITE_MOCK_CUSTOMERS?: string
   /** `"true"` simula con MSW la API de proveedores (solo en desarrollo). */
   readonly VITE_MOCK_SUPPLIERS?: string
+  /** `"true"` simula con MSW la API de productos y servicios (solo en desarrollo). */
+  readonly VITE_MOCK_PRODUCTS?: string
 }
 
 interface ImportMeta {

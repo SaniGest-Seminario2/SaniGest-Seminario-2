@@ -29,7 +29,7 @@ function EditCustomerPage({ id }: { id: string }) {
   const editor = useRecordEditor<CustomerDetail, CustomerFormInput, CustomerFormOutput>({
     query,
     fields: CUSTOMER_FORM_FIELDS,
-    taxIdField: 'taxId',
+    uniqueField: 'taxId',
     save: (values, version) => updateCustomer({ companyId, id, body: { ...toCreateCustomerRequest(values), version } }).unwrap(),
     reload: () => fetchCustomer({ companyId, id }).unwrap(),
     detailPath: `/customers/${id}`,

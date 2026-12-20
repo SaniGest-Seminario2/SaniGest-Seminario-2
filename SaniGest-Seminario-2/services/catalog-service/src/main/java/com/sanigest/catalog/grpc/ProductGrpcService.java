@@ -1,0 +1,121 @@
+package com.sanigest.catalog.grpc;
+
+import com.sanigest.catalog.mappers.ProductGrpcMapper;
+import com.sanigest.catalog.metrics.CatalogOperationMetrics;
+import com.sanigest.catalog.service.ProductFacade;
+import com.sanigest.contract.catalog.v1.CreateProductRequest;
+import com.sanigest.contract.catalog.v1.GetProductRequest;
+import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
+import com.sanigest.contract.catalog.v1.ListProductsRequest;
+import com.sanigest.contract.catalog.v1.ListProductsResponse;
+import com.sanigest.contract.catalog.v1.ProductResponse;
+import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
+import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.UpdateProductRequest;
+import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.security.grpc.GrpcSecurityContext;
+
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.function.Consumer;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * Capa de entrada gRPC. El JWT ya fue validado por {@code GrpcAuthenticationInterceptor} y el servicio llamante por
+ * {@code ServiceAuthenticationInterceptor}; aquí se reenvía ese mismo JWT a User, Company y Purchasing Service.
+ * <p>
+ * Solo se registran IDs, códigos y duración: nunca costos ni precios.
+ */
+@Component
+public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBase {
+
+    private static final Logger log = LoggerFactory.getLogger(ProductGrpcService.class);
+    private static final String CREATE = "CreateProduct";
+    private static final String LIST = "ListProducts";
+    private static final String SUMMARY = "GetProductSummary";
+    private static final String GET = "GetProduct";
+    private static final String UPDATE = "UpdateProduct";
+
+    private final ProductGrpcMapper mapper;
+    private final ProductFacade products;
+    private final CatalogOperationMetrics metrics;
+
+    public ProductGrpcService(ProductGrpcMapper mapper, ProductFacade products, CatalogOperationMetrics metrics) {
+        this.mapper = mapper;
+        this.products = products;
+        this.metrics = metrics;
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void createProduct(CreateProductRequest request, StreamObserver<ProductResponse> observer) {
+        GrpcUnaryHandler.unary(log, CREATE, observer,
+            () -> mapper.toResponse(products.create(mapper.toCommand(request), authorization())),
+            listener(CREATE, response ->
+                log.info("CreateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
+    }
+
+    @Override
+    public void listProducts(ListProductsRequest request, StreamObserver<ListProductsResponse> observer) {
+        GrpcUnaryHandler.unary(log, LIST, observer,
+            () -> mapper.toListResponse(products.list(mapper.toQuery(request), authorization(), mapper::toListItem)),
+            listener(LIST, response -> {}));
+    }
+
+    @Override
+    public void getProductSummary(GetProductSummaryRequest request, StreamObserver<ProductSummaryResponse> observer) {
+        GrpcUnaryHandler.unary(log, SUMMARY, observer,
+            () -> mapper.toResponse(products.summary(companyId(request.getCompanyId()), authorization())),
+            listener(SUMMARY, response -> {}));
+    }
+
+    /** Ficha completa, con la versión que exige la edición. */
+    @Override
+    public void getProduct(GetProductRequest request, StreamObserver<ProductResponse> observer) {
+        GrpcUnaryHandler.unary(log, GET, observer,
+            () -> mapper.toResponse(products.get(companyId(request.getCompanyId()),
+                mapper.toProductId(request.getProductId()), authorization())),
+            listener(GET, response -> {}));
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void updateProduct(UpdateProductRequest request, StreamObserver<ProductResponse> observer) {
+        GrpcUnaryHandler.unary(log, UPDATE, observer,
+            () -> mapper.toResponse(products.update(mapper.toCommand(request), authorization())),
+            listener(UPDATE, response ->
+                log.info("UpdateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
+    }
+
+    private static String authorization() {
+        return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
+    }
+
+    private static long companyId(long value) {
+        if (value <= 0) {
+            throw CommonErrors.invalidCompanyId();
+        }
+        return value;
+    }
+
+    private <T> GrpcUnaryHandler.Listener<T> listener(String operation, Consumer<T> onSuccess) {
+        return new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(T response, Duration elapsed) {
+                metrics.succeeded(operation, elapsed);
+                onSuccess.accept(response);
+            }
+
+            @Override
+            public void failed(ErrorCode code, Duration elapsed) {
+                metrics.failed(operation, code, elapsed);
+            }
+        };
+    }
+}

@@ -51,6 +51,10 @@ services:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-purchasing-service:${IMAGE_TAG}
 
+  catalog-service:
+    <<: *java-service
+    image: ${IMAGE_REGISTRY}/sanigest-catalog-service:${IMAGE_TAG}
+
   notification-service:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-notification-service:${IMAGE_TAG}
