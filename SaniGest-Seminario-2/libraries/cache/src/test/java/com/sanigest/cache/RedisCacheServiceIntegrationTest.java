@@ -27,6 +27,7 @@ class RedisCacheServiceIntegrationTest {
     record Sample(UUID id, String name) {
     }
 
+    @SuppressWarnings("resource") // Testcontainers cierra el contenedor al terminar la clase.
     @Container
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:8-alpine").withExposedPorts(6379);
 

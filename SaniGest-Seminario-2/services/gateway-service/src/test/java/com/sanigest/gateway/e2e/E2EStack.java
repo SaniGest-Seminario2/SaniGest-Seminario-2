@@ -317,7 +317,10 @@ public final class E2EStack implements AutoCloseable {
             Path file = dir.resolve(c.getDockerImageName().replaceAll("[^a-z-]", "_") + ".log");
             var out = java.nio.file.Files.newBufferedWriter(file);
             c.withLogConsumer(frame -> {
-                try { out.write(frame.getUtf8String()); out.flush(); } catch (java.io.IOException ignored) { }
+                try {
+                    if (frame.getType() == org.testcontainers.containers.output.OutputFrame.OutputType.END) { out.close(); return; }
+                    out.write(frame.getUtf8String()); out.flush();
+                } catch (java.io.IOException ignored) { }
             });
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);

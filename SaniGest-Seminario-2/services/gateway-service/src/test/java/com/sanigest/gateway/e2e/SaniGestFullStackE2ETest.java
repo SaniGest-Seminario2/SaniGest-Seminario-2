@@ -5,7 +5,6 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.util.Map;
-import java.util.UUID;
 
 import static com.sanigest.gateway.e2e.E2EHttp.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -360,7 +359,7 @@ class SaniGestFullStackE2ETest {
         assertEquals("BILLER", mem.path("data").path("role").asText());
 
         // Segunda aceptación (repetición): idempotente, no crea duplicado
-        JsonNode a2 = gatewayPost(gw(), "/invitations/" + invId + "/accept", t6.access(), Map.of("token", tok6));
+        gatewayPost(gw(), "/invitations/" + invId + "/accept", t6.access(), Map.of("token", tok6));
         // Debe ser 200 idempotente o 400/409 — en ningún caso crea segunda membresía
         JsonNode mem2 = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t6.access());
         assertEquals("BILLER", mem2.path("data").path("role").asText(), "membresía no duplicada");
