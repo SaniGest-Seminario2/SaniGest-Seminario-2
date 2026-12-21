@@ -1,0 +1,188 @@
+package com.sanigest.purchasing.service;
+
+import static com.sanigest.purchasing.support.PurchaseCommands.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.client.CatalogProductClient;
+import com.sanigest.purchasing.client.CompanyPermissionClient;
+import com.sanigest.purchasing.client.CurrentUserResolver;
+import com.sanigest.purchasing.dtos.CatalogProduct;
+import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.CurrentUserIdentity;
+import com.sanigest.purchasing.dtos.PurchaseQuery;
+import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
+import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.enums.PaymentCondition;
+import com.sanigest.purchasing.enums.PurchaseSort;
+import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.PurchaseType;
+
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Permisos por tipo: compras y activos con PURCHASES_*, gastos con EXPENSES_*. */
+class PurchaseFacadeTest {
+
+    private static final String TOKEN = "Bearer t";
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final UUID SUPPLIER = UUID.fromString("3f2504e0-4f89-41d3-9a0c-0305e82c3301");
+    private static final UUID KEY = UUID.fromString("b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d");
+    private static final UUID ID = UUID.fromString("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d");
+
+    private final CurrentUserResolver users = mock(CurrentUserResolver.class);
+    private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
+    private final CatalogProductClient products = mock(CatalogProductClient.class);
+    private final PurchaseService service = mock(PurchaseService.class);
+    private final PurchaseFacade facade = new PurchaseFacade(users, permissions, products, service);
+
+    @BeforeEach
+    void actor() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+    }
+
+    private void grant(String... granted) {
+        when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
+    }
+
+    private static PurchaseQuery query(PurchaseType type) {
+        return new PurchaseQuery(10, 0, 20, "", type, null, null, null, PurchaseSort.DOCUMENT_DATE_DESC, null);
+    }
+
+    private static Purchase stored(PurchaseType type, PurchaseStatus status) {
+        var purchase = mock(Purchase.class);
+        when(purchase.getType()).thenReturn(type);
+        when(purchase.getStatus()).thenReturn(status);
+        return purchase;
+    }
+
+    @Test
+    void expenseCreationRequiresExpensesCreate() {
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
+
+        facade.create(new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.REGISTERED), KEY), TOKEN);
+
+        verify(permissions).requirePermission(10, "EXPENSES_CREATE", TOKEN);
+        verify(service).create(any(), eq(Map.of()), eq(ACTOR));
+        verifyNoInteractions(products);
+    }
+
+    @Test
+    void purchaseCreationChecksEachProductInTheCatalog() {
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Papel", true, true)));
+
+        facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER, PurchaseStatus.DRAFT, PaymentCondition.CASH),
+            KEY), TOKEN);
+
+        verify(permissions).requirePermission(10, "PURCHASES_CREATE", TOKEN);
+        verify(service).create(any(), eq(Map.of(PRODUCT, "Papel")), eq(ACTOR));
+    }
+
+    @Test
+    void servicesAndInactiveProductsAreRejectedOnTheirLine() {
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Asesoría", false, true)));
+        var command = new CreatePurchaseCommand(purchase(10, SUPPLIER, PurchaseStatus.DRAFT, PaymentCondition.CASH),
+            KEY);
+
+        var e = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertEquals("lines[0].productId: Debe ser un producto (no un servicio)", e.getMessage());
+
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.empty());
+        e = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
+        assertEquals("lines[0].productId: El producto no existe en la empresa", e.getMessage());
+        verify(service, never()).create(any(), any(), any());
+    }
+
+    @Test
+    void reusedIdempotencyKeyReturnsTheExistingRecordWithoutWriting() {
+        var existing = stored(PurchaseType.PURCHASE, PurchaseStatus.REGISTERED);
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.of(existing));
+
+        var result = facade.create(new CreatePurchaseCommand(
+            purchase(10, SUPPLIER, PurchaseStatus.REGISTERED, PaymentCondition.CASH), KEY), TOKEN);
+
+        assertSame(existing, result);
+        verifyNoInteractions(products);
+        verify(service, never()).create(any(), any(), any());
+    }
+
+    @Test
+    void concurrentDuplicateReturnsTheWinner() {
+        var winner = stored(PurchaseType.EXPENSE, PurchaseStatus.REGISTERED);
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty(), Optional.of(winner));
+        when(service.create(any(), any(), any())).thenThrow(new DuplicateIdempotencyKeyException(null));
+
+        assertSame(winner, facade.create(new CreatePurchaseCommand(
+            expense(10, SUPPLIER, PurchaseStatus.REGISTERED), KEY), TOKEN));
+    }
+
+    @Test
+    void accountantListsOnlyExpenses() {
+        grant("EXPENSES_READ");
+
+        facade.list(query(null), TOKEN, p -> p);
+
+        verify(service).list(argThat(q -> q.visibleTypes().equals(EnumSet.of(PurchaseType.EXPENSE))), any());
+    }
+
+    @Test
+    void filteringByAnUnreadableTypeOrHavingNoReadPermissionIsDenied() {
+        grant("EXPENSES_READ");
+        var e = assertThrows(ServiceException.class, () -> facade.list(query(PurchaseType.ASSET), TOKEN, p -> p));
+        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+
+        grant();
+        e = assertThrows(ServiceException.class, () -> facade.list(query(null), TOKEN, p -> p));
+        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        verify(service, never()).list(any(), any());
+    }
+
+    @Test
+    void detailRequiresTheReadPermissionOfItsType() {
+        grant("PURCHASES_READ");
+        var expense = stored(PurchaseType.EXPENSE, PurchaseStatus.REGISTERED);
+        when(service.get(10, ID)).thenReturn(expense);
+
+        var e = assertThrows(ServiceException.class, () -> facade.get(10, ID, TOKEN));
+        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+    }
+
+    @Test
+    void changingTheTypeOfADraftRequiresBothUpdatePermissions() {
+        grant("PURCHASES_UPDATE");
+        var draft = stored(PurchaseType.PURCHASE, PurchaseStatus.DRAFT);
+        when(service.get(10, ID)).thenReturn(draft);
+        var toExpense = new UpdatePurchaseCommand(ID, 0, expense(10, SUPPLIER, PurchaseStatus.DRAFT));
+
+        var e = assertThrows(ServiceException.class, () -> facade.update(toExpense, TOKEN));
+        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+
+        grant("PURCHASES_UPDATE", "EXPENSES_UPDATE");
+        facade.update(toExpense, TOKEN);
+        verify(service).update(toExpense, Map.of());
+    }
+
+    @Test
+    void registeredRecordsAreImmutable() {
+        grant("PURCHASES_UPDATE");
+        var registered = stored(PurchaseType.ASSET, PurchaseStatus.REGISTERED);
+        when(service.get(10, ID)).thenReturn(registered);
+
+        var e = assertThrows(ServiceException.class, () -> facade.update(
+            new UpdatePurchaseCommand(ID, 0, asset(10, SUPPLIER, PurchaseStatus.REGISTERED)), TOKEN));
+        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+        verify(service, never()).update(any(), any());
+    }
+}

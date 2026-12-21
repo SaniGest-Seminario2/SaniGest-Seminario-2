@@ -50,11 +50,12 @@ operación solo-servicio; los endpoints de usuario no son invocables con un toke
 | `sanigest-gateway-service` | customer-service | `CustomerService/*` (todas) | `sanigest-customer-service` | `sanigest.customer.delegated` | Delegada |
 | `sanigest-purchasing-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-purchasing-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
-| `sanigest-gateway-service` | purchasing-service | `SupplierService/*` (todas) | `sanigest-purchasing-service` | `sanigest.purchasing.delegated` | Delegada |
+| `sanigest-gateway-service` | purchasing-service | `SupplierService/*`, `PurchaseService/*` (todas) | `sanigest-purchasing-service` | `sanigest.purchasing.delegated` | Delegada |
 | `sanigest-catalog-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-catalog-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-catalog-service` | purchasing-service | `SupplierService/GetSupplier` | `sanigest-purchasing-service` | `sanigest.purchasing.delegated` | Delegada |
 | `sanigest-gateway-service` | catalog-service | `ProductService/*` (todas) | `sanigest-catalog-service` | `sanigest.catalog.delegated` | Delegada |
+| `sanigest-purchasing-service` | catalog-service | `ProductService/GetProduct` | `sanigest-catalog-service` | `sanigest.catalog.delegated` | Delegada |
 
 La matriz está en `sanigest.security.service-auth.callers` de cada servicio destino (`config-data/user-service.yml`,
 `config-data/company-service.yml`). El comodín `Servicio/*` cubre solo los métodos de ese servicio. Un método nuevo de

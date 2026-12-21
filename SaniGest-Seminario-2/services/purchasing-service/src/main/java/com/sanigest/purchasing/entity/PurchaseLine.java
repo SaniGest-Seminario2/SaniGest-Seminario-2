@@ -1,0 +1,83 @@
+package com.sanigest.purchasing.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+/**
+ * Línea de una compra (producto del catálogo) o de un activo (descripción libre). {@code productName} es el nombre del
+ * producto al guardar: no cambia si luego se renombra en el catálogo. Los importes los calcula el servicio.
+ */
+@Embeddable
+public class PurchaseLine {
+
+    @Column(name = "product_id")
+    private UUID productId;
+
+    @Column(name = "product_name", length = 200)
+    private String productName;
+
+    @Column(length = 200)
+    private String description;
+
+    @Column(nullable = false, precision = 18, scale = 4)
+    private BigDecimal quantity;
+
+    @Column(name = "unit_cost", nullable = false, precision = 18, scale = 2)
+    private BigDecimal unitCost;
+
+    @Column(name = "discount_percent", nullable = false, precision = 5, scale = 2)
+    private BigDecimal discountPercent;
+
+    @Column(name = "itbis_rate", nullable = false, precision = 5, scale = 2)
+    private BigDecimal itbisRate;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal subtotal;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal discount;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal itbis;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal total;
+
+    protected PurchaseLine() {}
+
+    PurchaseLine(UUID productId, String productName, String description, BigDecimal quantity, BigDecimal unitCost,
+            BigDecimal discountPercent, BigDecimal itbisRate, BigDecimal subtotal, BigDecimal discount,
+            BigDecimal itbis, BigDecimal total) {
+        this.productId = productId;
+        this.productName = productName;
+        this.description = description;
+        this.quantity = quantity;
+        this.unitCost = unitCost;
+        this.discountPercent = discountPercent;
+        this.itbisRate = itbisRate;
+        this.subtotal = subtotal;
+        this.discount = discount;
+        this.itbis = itbis;
+        this.total = total;
+    }
+
+    public UUID getProductId() { return productId; }
+    public String getProductName() { return productName; }
+    public String getDescription() { return description; }
+    public BigDecimal getQuantity() { return quantity; }
+    public BigDecimal getUnitCost() { return unitCost; }
+    public BigDecimal getDiscountPercent() { return discountPercent; }
+    public BigDecimal getItbisRate() { return itbisRate; }
+    public BigDecimal getSubtotal() { return subtotal; }
+    public BigDecimal getDiscount() { return discount; }
+    public BigDecimal getItbis() { return itbis; }
+    public BigDecimal getTotal() { return total; }
+
+    /** Nombre del producto o descripción del activo. */
+    String label() {
+        return productName != null ? productName : description;
+    }
+}

@@ -62,6 +62,18 @@ class CompanyPermissionClientTest {
         assertEquals(ErrorCode.DEADLINE_EXCEEDED, e.getCode());
     }
 
+    @Test
+    void grantedPermissionsReturnsOnlyExplicitlyAllowedDecisions() {
+        when(company.checkPermissions(any(), eq(TOKEN))).thenReturn(CheckPermissionsResponse.newBuilder()
+            .setAllowed(false)
+            .addDecisions(PermissionDecision.newBuilder().setPermission("PURCHASES_READ").setAllowed(false))
+            .addDecisions(PermissionDecision.newBuilder().setPermission("EXPENSES_READ").setAllowed(true))
+            .addDecisions(PermissionDecision.newBuilder().setPermission("OTHER").setAllowed(true))
+            .build());
+        assertEquals(java.util.Set.of("EXPENSES_READ"),
+            client.grantedPermissions(10, java.util.List.of("PURCHASES_READ", "EXPENSES_READ"), TOKEN));
+    }
+
     private static CheckPermissionsResponse response(boolean allowed, String permission, boolean decision) {
         return CheckPermissionsResponse.newBuilder().setAllowed(allowed)
             .addDecisions(PermissionDecision.newBuilder().setPermission(permission).setAllowed(decision)).build();

@@ -1,0 +1,340 @@
+package com.sanigest.purchasing.entity;
+
+import com.sanigest.purchasing.dtos.PurchaseCommand;
+import com.sanigest.purchasing.dtos.PurchaseLineCommand;
+import com.sanigest.purchasing.enums.AssetCategory;
+import com.sanigest.purchasing.enums.ExpenseCategory;
+import com.sanigest.purchasing.enums.PaymentCondition;
+import com.sanigest.purchasing.enums.PaymentStatus;
+import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.enums.ReceiptType;
+import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.policy.PurchaseCalculator;
+import com.sanigest.purchasing.utils.SearchText;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+/**
+ * Compra, gasto o activo de una empresa. Pertenece siempre a un único {@code companyId}: toda consulta debe filtrar
+ * por él. Un borrador ({@code DRAFT}) se edita; un registro ({@code REGISTERED}) es inmutable.
+ * <p>
+ * Los importes los calcula {@link PurchaseCalculator} al asignar los valores. {@code supplierName} y el nombre de cada
+ * producto se guardan al escribir. {@code concept}, {@code lineCount} y {@code searchText} son derivados para el
+ * listado (evitan leer las líneas de cada fila). {@code paymentStatus} y {@code balance} los moverá Cuentas por pagar.
+ */
+@Entity
+@Table(name = "purchases")
+public class Purchase {
+
+    @Id
+    private UUID id;
+
+    @Column(name = "company_id", nullable = false, updatable = false)
+    private long companyId;
+
+    /** Correlativo por empresa ({@code CMP-000123}); se asigna en el alta y no cambia. */
+    @Column(nullable = false, updatable = false, length = 20)
+    private String number;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PurchaseType type;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PurchaseStatus status;
+
+    @Column(name = "supplier_id", nullable = false)
+    private UUID supplierId;
+
+    @Column(name = "supplier_name", nullable = false, length = 200)
+    private String supplierName;
+
+    @Column(name = "document_date", nullable = false)
+    private LocalDate documentDate;
+
+    @Column(name = "supplier_invoice_number", length = 50)
+    private String supplierInvoiceNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "receipt_type", nullable = false, length = 30)
+    private ReceiptType receiptType;
+
+    @Column(length = 13)
+    private String ncf;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_condition", nullable = false, length = 20)
+    private PaymentCondition paymentCondition;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
+    @Column(length = 1000)
+    private String notes;
+
+    @ElementCollection
+    @CollectionTable(name = "purchase_lines", joinColumns = @JoinColumn(name = "purchase_id"))
+    @OrderColumn(name = "line_index")
+    private List<PurchaseLine> lines = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reception_status", length = 20)
+    private ReceptionStatus receptionStatus;
+
+    @Column(length = 100)
+    private String warehouse;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "asset_category", length = 30)
+    private AssetCategory assetCategory;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "expense_category", length = 30)
+    private ExpenseCategory expenseCategory;
+
+    @Column(name = "expense_concept", length = 200)
+    private String expenseConcept;
+
+    @Column(name = "expense_amount", precision = 18, scale = 2)
+    private BigDecimal expenseAmount;
+
+    @Column(name = "expense_itbis_rate", precision = 5, scale = 2)
+    private BigDecimal expenseItbisRate;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal subtotal;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal discount;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal itbis;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal total;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal balance;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", length = 20)
+    private PaymentStatus paymentStatus;
+
+    /** Concepto del gasto o primera línea, para el listado. */
+    @Column(nullable = false, length = 200)
+    private String concept;
+
+    @Column(name = "line_count", nullable = false)
+    private int lineCount;
+
+    /** Número, concepto, líneas, proveedor y factura sin acentos ni mayúsculas ({@link SearchText}). */
+    @Column(name = "search_text", nullable = false, columnDefinition = "text")
+    private String searchText;
+
+    /** Clave del alta; única por empresa (índice parcial en db/purchases.sql). */
+    @Column(name = "idempotency_key", updatable = false)
+    private UUID idempotencyKey;
+
+    @Column(name = "created_by", nullable = false, updatable = false)
+    private UUID createdBy;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @Version
+    private long version;
+
+    protected Purchase() {}
+
+    /**
+     * Crea un borrador o registro a partir de un comando ya validado por {@code PurchasePolicy}.
+     *
+     * @param productNames nombre de cada producto de las líneas (compras), ya comprobados en el catálogo
+     */
+    public static Purchase create(PurchaseCommand command, String number, String supplierName,
+            Map<UUID, String> productNames, UUID idempotencyKey, UUID createdBy) {
+        Objects.requireNonNull(command, "command");
+        var purchase = new Purchase();
+        purchase.id = UUID.randomUUID();
+        purchase.companyId = command.companyId();
+        purchase.number = Objects.requireNonNull(number, "number");
+        purchase.idempotencyKey = idempotencyKey;
+        purchase.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        purchase.assign(command, supplierName, productNames);
+        return purchase;
+    }
+
+    /**
+     * Reemplaza todo lo editable de un borrador, incluido el tipo. La empresa, el número, el autor y la fecha de alta
+     * no cambian. Hibernate sube la versión solo si algún valor es distinto.
+     */
+    public void update(PurchaseCommand values, String supplierName, Map<UUID, String> productNames) {
+        if (values.companyId() != companyId) {
+            throw new IllegalArgumentException("Un registro no puede cambiar de empresa");
+        }
+        if (status != PurchaseStatus.DRAFT) {
+            throw new IllegalStateException("Un registro es inmutable");
+        }
+        assign(values, supplierName, productNames);
+    }
+
+    private void assign(PurchaseCommand c, String supplierName, Map<UUID, String> productNames) {
+        type = Objects.requireNonNull(c.type(), "type");
+        status = Objects.requireNonNull(c.status(), "status");
+        supplierId = Objects.requireNonNull(c.supplierId(), "supplierId");
+        this.supplierName = Objects.requireNonNull(supplierName, "supplierName");
+        documentDate = Objects.requireNonNull(c.documentDate(), "documentDate");
+        supplierInvoiceNumber = c.supplierInvoiceNumber();
+        receiptType = Objects.requireNonNull(c.receiptType(), "receiptType");
+        ncf = c.ncf();
+        paymentCondition = Objects.requireNonNull(c.paymentCondition(), "paymentCondition");
+        dueDate = c.dueDate();
+        notes = c.notes();
+        receptionStatus = c.receptionStatus();
+        warehouse = c.warehouse();
+        assetCategory = c.assetCategory();
+
+        var newLines = new ArrayList<PurchaseLine>();
+        for (PurchaseLineCommand line : c.lines()) {
+            var amounts = PurchaseCalculator.line(line.quantity(), line.unitCost(), line.discountPercent(),
+                line.itbisRate());
+            String productName = line.productId() == null ? null
+                : Objects.requireNonNull(productNames.get(line.productId()), "productName");
+            newLines.add(new PurchaseLine(line.productId(), productName, line.description(), line.quantity(),
+                PurchaseCalculator.round2(line.unitCost()), PurchaseCalculator.round2(line.discountPercent()),
+                PurchaseCalculator.round2(line.itbisRate()), amounts.subtotal(), amounts.discount(), amounts.itbis(),
+                amounts.total()));
+        }
+        // Reemplazar el contenido (no la lista) para que Hibernate siga la colección.
+        lines.clear();
+        lines.addAll(newLines);
+        lineCount = lines.size();
+
+        PurchaseCalculator.Amounts amounts;
+        var expense = c.expense();
+        if (expense != null) {
+            expenseCategory = expense.category();
+            expenseConcept = expense.concept();
+            expenseAmount = PurchaseCalculator.round2(expense.amount());
+            expenseItbisRate = PurchaseCalculator.round2(expense.itbisRate());
+            amounts = PurchaseCalculator.expense(expense.amount(), expense.itbisRate());
+            concept = expense.concept();
+        } else {
+            expenseCategory = null;
+            expenseConcept = null;
+            expenseAmount = null;
+            expenseItbisRate = null;
+            amounts = PurchaseCalculator.sum(newLines.stream().map(l -> new PurchaseCalculator.Amounts(
+                l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal())).toList());
+            concept = newLines.isEmpty() ? "" : newLines.getFirst().label();
+        }
+        subtotal = amounts.subtotal();
+        discount = amounts.discount();
+        itbis = amounts.itbis();
+        total = amounts.total();
+
+        // Saldo inicial; Cuentas por pagar lo moverá con los pagos. Un borrador no genera obligación.
+        if (status == PurchaseStatus.DRAFT) {
+            paymentStatus = null;
+            balance = PurchaseCalculator.ZERO;
+        } else if (paymentCondition == PaymentCondition.CASH) {
+            paymentStatus = PaymentStatus.PAID;
+            balance = PurchaseCalculator.ZERO;
+        } else {
+            paymentStatus = PaymentStatus.PENDING;
+            balance = total;
+        }
+
+        searchText = SearchText.join(Stream.concat(
+            Stream.of(number, supplierName, supplierInvoiceNumber, expenseConcept),
+            newLines.stream().map(PurchaseLine::label)));
+    }
+
+    /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
+    private static Instant now() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    @PrePersist
+    void onCreate() {
+        Instant now = now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = now();
+    }
+
+    public UUID getId() { return id; }
+    public long getCompanyId() { return companyId; }
+    public String getNumber() { return number; }
+    public PurchaseType getType() { return type; }
+    public PurchaseStatus getStatus() { return status; }
+    public UUID getSupplierId() { return supplierId; }
+    public String getSupplierName() { return supplierName; }
+    public LocalDate getDocumentDate() { return documentDate; }
+    public String getSupplierInvoiceNumber() { return supplierInvoiceNumber; }
+    public ReceiptType getReceiptType() { return receiptType; }
+    public String getNcf() { return ncf; }
+    public PaymentCondition getPaymentCondition() { return paymentCondition; }
+    public LocalDate getDueDate() { return dueDate; }
+    public String getNotes() { return notes; }
+    public List<PurchaseLine> getLines() { return Collections.unmodifiableList(lines); }
+    public ReceptionStatus getReceptionStatus() { return receptionStatus; }
+    public String getWarehouse() { return warehouse; }
+    public AssetCategory getAssetCategory() { return assetCategory; }
+    public ExpenseCategory getExpenseCategory() { return expenseCategory; }
+    public String getExpenseConcept() { return expenseConcept; }
+    public BigDecimal getExpenseAmount() { return expenseAmount; }
+    public BigDecimal getExpenseItbisRate() { return expenseItbisRate; }
+    public BigDecimal getSubtotal() { return subtotal; }
+    public BigDecimal getDiscount() { return discount; }
+    public BigDecimal getItbis() { return itbis; }
+    public BigDecimal getTotal() { return total; }
+    public BigDecimal getBalance() { return balance; }
+    public PaymentStatus getPaymentStatus() { return paymentStatus; }
+    public String getConcept() { return concept; }
+    public int getLineCount() { return lineCount; }
+    public UUID getIdempotencyKey() { return idempotencyKey; }
+    public UUID getCreatedBy() { return createdBy; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+    public long getVersion() { return version; }
+
+    /** Sin NCF, notas ni importes: un log accidental no debe registrar datos fiscales. */
+    @Override
+    public String toString() {
+        return "Purchase[id=" + id + ", companyId=" + companyId + ", status=" + status + "]";
+    }
+}

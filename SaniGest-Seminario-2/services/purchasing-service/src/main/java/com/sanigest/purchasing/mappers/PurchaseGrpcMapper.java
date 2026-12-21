@@ -1,0 +1,366 @@
+package com.sanigest.purchasing.mappers;
+
+import com.google.protobuf.Timestamp;
+import com.sanigest.contract.purchasing.v1.CreatePurchaseRequest;
+import com.sanigest.contract.purchasing.v1.Expense;
+import com.sanigest.contract.purchasing.v1.ExpenseInput;
+import com.sanigest.contract.purchasing.v1.ListPurchasesRequest;
+import com.sanigest.contract.purchasing.v1.ListPurchasesResponse;
+import com.sanigest.contract.purchasing.v1.PageInfo;
+import com.sanigest.contract.purchasing.v1.PurchaseInput;
+import com.sanigest.contract.purchasing.v1.PurchaseLineInput;
+import com.sanigest.contract.purchasing.v1.PurchasePaymentStatus;
+import com.sanigest.contract.purchasing.v1.PurchaseResponse;
+import com.sanigest.contract.purchasing.v1.PurchaseSummary;
+import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
+import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.ExpenseCommand;
+import com.sanigest.purchasing.dtos.PurchaseCommand;
+import com.sanigest.purchasing.dtos.PurchaseLineCommand;
+import com.sanigest.purchasing.dtos.PurchasePage;
+import com.sanigest.purchasing.dtos.PurchaseQuery;
+import com.sanigest.purchasing.dtos.PurchaseTotals;
+import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
+import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.entity.PurchaseLine;
+import com.sanigest.purchasing.enums.AssetCategory;
+import com.sanigest.purchasing.enums.ExpenseCategory;
+import com.sanigest.purchasing.enums.PaymentCondition;
+import com.sanigest.purchasing.enums.PurchaseListStatus;
+import com.sanigest.purchasing.enums.PurchaseSort;
+import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.enums.ReceiptType;
+import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.policy.PurchasePolicy;
+import com.sanigest.purchasing.service.PurchaseService;
+import com.sanigest.validation.ValidationErrors;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.springframework.stereotype.Component;
+
+import static com.sanigest.purchasing.utils.Texts.blankToNull;
+
+/**
+ * Traduce entre el contrato gRPC y el dominio. Interpreta la <b>forma</b> (UUID, fechas AAAA-MM-DD, decimales sin
+ * signo ni exponente, enums) y después aplica {@link PurchasePolicy}; responde un único INVALID_ARGUMENT con todos los
+ * errores ({@code campo: mensaje; ...}, rutas como {@code lines[0].quantity}). Un enum {@code UNSPECIFIED} es "sin
+ * valor"; uno desconocido, un error.
+ */
+@Component
+public class PurchaseGrpcMapper {
+
+    /** Sin signo ni exponente; el número de decimales y los rangos los valida {@link PurchasePolicy}. */
+    private static final Pattern DECIMAL = Pattern.compile("^\\d{1,18}(\\.\\d{1,10})?$");
+    static final String INVALID_UUID = "Debe ser un UUID válido";
+    static final String INVALID_DATE = "Debe ser una fecha AAAA-MM-DD";
+    static final String INVALID_DECIMAL = "Debe ser un número decimal";
+
+    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public CreatePurchaseCommand toCommand(CreatePurchaseRequest request) {
+        var errors = new ValidationErrors();
+        var values = toValues(request.getPurchase(), errors);
+        UUID key = uuid(request.getIdempotencyKey(), "idempotencyKey", errors);
+        if (key == null) errors.reject("idempotencyKey", "Es obligatorio");
+        throwIfInvalid(errors);
+        return new CreatePurchaseCommand(values, key);
+    }
+
+    /**
+     * Mismos campos y reglas que el alta.
+     *
+     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}; NOT_FOUND si el id no es un UUID
+     */
+    public UpdatePurchaseCommand toCommand(UpdatePurchaseRequest request) {
+        UUID id = toPurchaseId(request.getPurchaseId());
+        var errors = new ValidationErrors();
+        var values = toValues(request.getPurchase(), errors);
+        if (request.getVersion() < 0) errors.reject("version", "No puede ser negativa");
+        throwIfInvalid(errors);
+        return new UpdatePurchaseCommand(id, request.getVersion(), values);
+    }
+
+    /**
+     * Un id que no es un UUID no identifica a ningún registro: NOT_FOUND, como cualquier otro inexistente. Se exige la
+     * forma canónica de 36 caracteres ({@code UUID.fromString} acepta formas abreviadas).
+     */
+    public UUID toPurchaseId(String value) {
+        UUID id = canonicalUuid(value);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, PurchaseService.NOT_FOUND);
+        return id;
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public PurchaseQuery toQuery(ListPurchasesRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        if (request.getPage() < 0 || request.getPage() > PurchaseQuery.MAX_PAGE) {
+            errors.reject("page", "Debe estar entre 0 y " + PurchaseQuery.MAX_PAGE);
+        }
+        int size = request.getSize() == 0 ? PurchaseQuery.DEFAULT_SIZE : request.getSize();
+        if (size < 1 || size > PurchaseQuery.MAX_SIZE) {
+            errors.reject("size", "Debe estar entre 1 y " + PurchaseQuery.MAX_SIZE);
+        }
+        String text = request.getQuery().strip();
+        if (text.length() > PurchaseQuery.MAX_TEXT) {
+            errors.reject("query", "Debe tener como máximo " + PurchaseQuery.MAX_TEXT + " caracteres");
+        }
+        LocalDate from = date(request.getFrom(), "from", errors);
+        LocalDate to = date(request.getTo(), "to", errors);
+        if (from != null && to != null && from.isAfter(to)) {
+            errors.reject("from", "Debe ser anterior o igual a to");
+        }
+        var query = new PurchaseQuery(request.getCompanyId(), request.getPage(), size, text,
+            toDomain(PurchaseType.class, request.getType(), "PURCHASE_TYPE_", null, "type", errors),
+            toDomain(PurchaseListStatus.class, request.getStatus(), "PURCHASE_LIST_STATUS_", null, "status", errors),
+            from, to,
+            toDomain(PurchaseSort.class, request.getSort(), "PURCHASE_SORT_", PurchaseSort.DOCUMENT_DATE_DESC, "sort",
+                errors),
+            null);
+        throwIfInvalid(errors);
+        return query;
+    }
+
+    private PurchaseCommand toValues(PurchaseInput p, ValidationErrors errors) {
+        if (p.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var lines = new ArrayList<PurchaseLineCommand>();
+        for (int i = 0; i < p.getLinesCount(); i++) {
+            lines.add(line(p.getLines(i), "lines[" + i + "].", errors));
+        }
+        String ncf = blankToNull(p.getNcf());
+        var values = new PurchaseCommand(
+            p.getCompanyId(),
+            toDomain(PurchaseType.class, p.getType(), "PURCHASE_TYPE_", null, "type", errors),
+            uuid(p.getSupplierId(), "supplierId", errors),
+            date(p.getDocumentDate(), "documentDate", errors),
+            blankToNull(p.getSupplierInvoiceNumber()),
+            toDomain(ReceiptType.class, p.getReceiptType(), "RECEIPT_TYPE_", null, "receiptType", errors),
+            ncf == null ? null : ncf.toUpperCase(Locale.ROOT),
+            toDomain(PaymentCondition.class, p.getPaymentCondition(), "PAYMENT_CONDITION_", null, "paymentCondition",
+                errors),
+            date(p.getDueDate(), "dueDate", errors),
+            blankToNull(p.getNotes()),
+            toDomain(PurchaseStatus.class, p.getStatus(), "PURCHASE_STATUS_", null, "status", errors),
+            lines,
+            toDomain(ReceptionStatus.class, p.getReceptionStatus(), "RECEPTION_STATUS_", null, "receptionStatus",
+                errors),
+            blankToNull(p.getWarehouse()),
+            toDomain(AssetCategory.class, p.getAssetCategory(), "ASSET_CATEGORY_", null, "assetCategory", errors),
+            p.hasExpense() ? expense(p.getExpense(), errors) : null);
+        PurchasePolicy.validate(values, errors);
+        return values;
+    }
+
+    private static PurchaseLineCommand line(PurchaseLineInput line, String path, ValidationErrors errors) {
+        BigDecimal discount = decimal(line.getDiscountPercent(), path + "discountPercent", errors);
+        return new PurchaseLineCommand(
+            uuid(line.getProductId(), path + "productId", errors),
+            blankToNull(line.getDescription()),
+            decimal(line.getQuantity(), path + "quantity", errors),
+            decimal(line.getUnitCost(), path + "unitCost", errors),
+            // Sin descuento es 0, salvo que el valor enviado sea inválido (ya informado).
+            discount == null && line.getDiscountPercent().isBlank() ? BigDecimal.ZERO : discount,
+            decimal(line.getItbisRate(), path + "itbisRate", errors));
+    }
+
+    private static ExpenseCommand expense(ExpenseInput expense, ValidationErrors errors) {
+        return new ExpenseCommand(
+            toDomain(ExpenseCategory.class, expense.getCategory(), "EXPENSE_CATEGORY_", null, "expense.category",
+                errors),
+            blankToNull(expense.getConcept()),
+            decimal(expense.getAmount(), "expense.amount", errors),
+            decimal(expense.getItbisRate(), "expense.itbisRate", errors));
+    }
+
+    public PurchaseResponse toResponse(Purchase p) {
+        var builder = PurchaseResponse.newBuilder()
+            .setId(p.getId().toString())
+            .setCompanyId(p.getCompanyId())
+            .setNumber(p.getNumber())
+            .setType(proto(com.sanigest.contract.purchasing.v1.PurchaseType.class, "PURCHASE_TYPE_", p.getType()))
+            .setStatus(proto(com.sanigest.contract.purchasing.v1.PurchaseStatus.class, "PURCHASE_STATUS_",
+                p.getStatus()))
+            .setSupplierId(p.getSupplierId().toString())
+            .setSupplierName(p.getSupplierName())
+            .setDocumentDate(p.getDocumentDate().toString())
+            .setSupplierInvoiceNumber(orEmpty(p.getSupplierInvoiceNumber()))
+            .setReceiptType(proto(com.sanigest.contract.purchasing.v1.ReceiptType.class, "RECEIPT_TYPE_",
+                p.getReceiptType()))
+            .setNcf(orEmpty(p.getNcf()))
+            .setPaymentCondition(proto(com.sanigest.contract.purchasing.v1.PaymentCondition.class,
+                "PAYMENT_CONDITION_", p.getPaymentCondition()))
+            .setDueDate(p.getDueDate() == null ? "" : p.getDueDate().toString())
+            .setNotes(orEmpty(p.getNotes()))
+            .setWarehouse(orEmpty(p.getWarehouse()))
+            .setSubtotal(money(p.getSubtotal()))
+            .setDiscount(money(p.getDiscount()))
+            .setItbis(money(p.getItbis()))
+            .setTotal(money(p.getTotal()))
+            .setBalance(money(p.getBalance()))
+            .setPaymentStatus(paymentStatus(p))
+            .setCreatedBy(p.getCreatedBy().toString())
+            .setVersion(p.getVersion());
+        if (p.getReceptionStatus() != null) {
+            builder.setReceptionStatus(proto(com.sanigest.contract.purchasing.v1.ReceptionStatus.class,
+                "RECEPTION_STATUS_", p.getReceptionStatus()));
+        }
+        if (p.getAssetCategory() != null) {
+            builder.setAssetCategory(proto(com.sanigest.contract.purchasing.v1.AssetCategory.class, "ASSET_CATEGORY_",
+                p.getAssetCategory()));
+        }
+        for (PurchaseLine line : p.getLines()) {
+            builder.addLines(com.sanigest.contract.purchasing.v1.PurchaseLine.newBuilder()
+                .setProductId(line.getProductId() == null ? "" : line.getProductId().toString())
+                .setProductName(orEmpty(line.getProductName()))
+                .setDescription(orEmpty(line.getDescription()))
+                .setQuantity(quantity(line.getQuantity()))
+                .setUnitCost(money(line.getUnitCost()))
+                .setDiscountPercent(money(line.getDiscountPercent()))
+                .setItbisRate(money(line.getItbisRate()))
+                .setSubtotal(money(line.getSubtotal()))
+                .setDiscount(money(line.getDiscount()))
+                .setItbis(money(line.getItbis()))
+                .setTotal(money(line.getTotal())));
+        }
+        if (p.getType() == PurchaseType.EXPENSE) {
+            builder.setExpense(Expense.newBuilder()
+                .setCategory(proto(com.sanigest.contract.purchasing.v1.ExpenseCategory.class, "EXPENSE_CATEGORY_",
+                    p.getExpenseCategory()))
+                .setConcept(p.getExpenseConcept())
+                .setAmount(money(p.getExpenseAmount()))
+                .setItbisRate(money(p.getExpenseItbisRate()))
+                .setItbis(money(p.getItbis()))
+                .setTotal(money(p.getTotal())));
+        }
+        if (p.getCreatedAt() != null) builder.setCreatedAt(timestamp(p.getCreatedAt()));
+        if (p.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(p.getUpdatedAt()));
+        return builder.build();
+    }
+
+    public PurchaseSummary toSummary(Purchase p) {
+        return PurchaseSummary.newBuilder()
+            .setId(p.getId().toString())
+            .setNumber(p.getNumber())
+            .setConcept(p.getConcept())
+            .setLineCount(p.getLineCount())
+            .setSupplierId(p.getSupplierId().toString())
+            .setSupplierName(p.getSupplierName())
+            .setDocumentDate(p.getDocumentDate().toString())
+            .setType(proto(com.sanigest.contract.purchasing.v1.PurchaseType.class, "PURCHASE_TYPE_", p.getType()))
+            .setTotal(money(p.getTotal()))
+            .setBalance(money(p.getBalance()))
+            .setPaymentStatus(paymentStatus(p))
+            .setStatus(proto(com.sanigest.contract.purchasing.v1.PurchaseStatus.class, "PURCHASE_STATUS_",
+                p.getStatus()))
+            .build();
+    }
+
+    public ListPurchasesResponse toListResponse(PurchasePage<PurchaseSummary> result) {
+        var page = result.page();
+        PurchaseTotals totals = result.totals();
+        return ListPurchasesResponse.newBuilder()
+            .addAllPurchases(page.items())
+            .setPage(PageInfo.newBuilder().setPage(page.page()).setSize(page.size())
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .setSummary(com.sanigest.contract.purchasing.v1.PurchaseTotals.newBuilder()
+                .setPurchases(money(totals.purchases()))
+                .setExpenses(money(totals.expenses()))
+                .setAssets(money(totals.assets()))
+                .setOutstanding(money(totals.outstanding()))
+                .setPaid(money(totals.paid()))
+                .setTotal(money(totals.total())))
+            .build();
+    }
+
+    private static PurchasePaymentStatus paymentStatus(Purchase p) {
+        return p.getPaymentStatus() == null ? PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_UNSPECIFIED
+            : proto(PurchasePaymentStatus.class, "PURCHASE_PAYMENT_STATUS_", p.getPaymentStatus());
+    }
+
+    private static void throwIfInvalid(ValidationErrors errors) {
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+    }
+
+    /** Vacío ⇒ {@code null}; un valor que no es un UUID canónico se informa en {@code field}. */
+    private static UUID uuid(String value, String field, ValidationErrors errors) {
+        if (value == null || value.isBlank()) return null;
+        UUID id = canonicalUuid(value.strip());
+        if (id == null) errors.reject(field, INVALID_UUID);
+        return id;
+    }
+
+    private static UUID canonicalUuid(String value) {
+        try {
+            UUID id = UUID.fromString(value);
+            if (id.toString().equals(value.toLowerCase(Locale.ROOT))) return id;
+        } catch (IllegalArgumentException ignored) {
+            // inválido
+        }
+        return null;
+    }
+
+    private static LocalDate date(String value, String field, ValidationErrors errors) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return LocalDate.parse(value.strip());
+        } catch (DateTimeParseException e) {
+            errors.reject(field, INVALID_DATE);
+            return null;
+        }
+    }
+
+    private static BigDecimal decimal(String value, String field, ValidationErrors errors) {
+        if (value == null || value.isBlank()) return null;
+        String text = value.strip();
+        if (!DECIMAL.matcher(text).matches()) {
+            errors.reject(field, INVALID_DECIMAL);
+            return null;
+        }
+        return new BigDecimal(text);
+    }
+
+    /** Los enums del contrato llevan prefijo ({@code PURCHASE_TYPE_EXPENSE}); los del dominio no. */
+    private static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
+            String field, ValidationErrors errors) {
+        String name = proto.name();
+        if (name.equals(prefix + "UNSPECIFIED")) return fallback;
+        String value = name.startsWith(prefix) ? name.substring(prefix.length()) : name;
+        return errors.parseEnum(type, value, field);
+    }
+
+    private static <P extends Enum<P>> P proto(Class<P> type, String prefix, Enum<?> domain) {
+        return Enum.valueOf(type, prefix + domain.name());
+    }
+
+    /** Dinero, porcentajes y tasas: siempre con 2 decimales ({@code "18.00"}). */
+    private static String money(BigDecimal value) {
+        return value.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString();
+    }
+
+    /** Cantidad sin ceros a la derecha ({@code "2"}, {@code "2.5"}). */
+    private static String quantity(BigDecimal value) {
+        BigDecimal stripped = value.stripTrailingZeros();
+        return (stripped.scale() < 0 ? stripped.setScale(0) : stripped).toPlainString();
+    }
+
+    private static String orEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static Timestamp timestamp(Instant instant) {
+        return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
+    }
+}
