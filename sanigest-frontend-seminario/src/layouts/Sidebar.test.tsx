@@ -7,24 +7,26 @@ import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { permissionsHandler, server } from '@/test/server'
-import { APP_MODULES } from './modules'
+import { APP_MODULES, type AppModule } from './modules'
 import { Sidebar } from './Sidebar'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => { server.resetHandlers(); vi.unstubAllEnvs() })
 afterAll(() => server.close())
 
-function renderSidebar(permissions: string[]) {
+function renderSidebar(permissions: string[], path = '/', modules: readonly AppModule[] = APP_MODULES) {
   server.use(permissionsHandler({ 1: permissions }))
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
   store.dispatch(companySelected(1))
   render(
     <Provider store={store}>
-      <MemoryRouter><Sidebar id="menu" modules={APP_MODULES} open onNavigate={() => {}} /></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><Sidebar id="menu" modules={modules} open onNavigate={() => {}} /></MemoryRouter>
     </Provider>,
   )
 }
+
+const activeLinks = () => screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
 
 describe('Sidebar', () => {
   it('oculta los módulos sin permiso', async () => {
@@ -85,5 +87,46 @@ describe('Sidebar', () => {
     renderSidebar(['SUPPLIERS_READ', 'PRODUCTS_READ'])
     await screen.findByRole('link', { name: 'Proveedores' })
     expect(screen.queryByRole('link', { name: 'Productos y servicios' })).toBeNull()
+  })
+
+  it('cada módulo visible muestra su icono, oculto para lectores de pantalla', async () => {
+    vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
+    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
+    vi.stubEnv('VITE_FEATURE_PRODUCTS', 'true')
+    renderSidebar(['COMPANY_READ', 'CUSTOMERS_READ', 'SUPPLIERS_READ', 'PRODUCTS_READ'])
+    await screen.findByRole('link', { name: 'Productos y servicios' })
+    const icons: Record<string, string> = {
+      'Empresa y equipo': 'building', Clientes: 'users', Proveedores: 'truck', 'Productos y servicios': 'box',
+    }
+    for (const [name, icon] of Object.entries(icons)) {
+      const svg = screen.getByRole('link', { name }).querySelector('svg')
+      expect(svg?.getAttribute('data-icon')).toBe(icon)
+      expect(svg?.getAttribute('aria-hidden')).toBe('true')
+    }
+  })
+
+  it('tiene el logo (SaniGest / POR SANISA) y el pie fijo (SANISA / Administración & Consultoría)', async () => {
+    renderSidebar([])
+    const brand = screen.getByRole('link', { name: /SaniGest/ })
+    expect(brand.textContent).toContain('POR SANISA')
+    expect(screen.getByText('SANISA')).toBeTruthy()
+    expect(screen.getByText('Administración & Consultoría')).toBeTruthy()
+  })
+
+  it('resalta el módulo por prefijo: /suppliers/123/edit → Proveedores', async () => {
+    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
+    renderSidebar(['COMPANY_READ', 'SUPPLIERS_READ'], '/suppliers/123/edit')
+    const link = await screen.findByRole('link', { name: 'Proveedores' })
+    expect(link.getAttribute('aria-current')).toBe('page')
+    expect(activeLinks()).toEqual([link])
+  })
+
+  it('con /customers y /customers/new visibles, solo se resalta el más específico', async () => {
+    const both: AppModule[] = [{ to: '/customers', label: 'Clientes' }, { to: '/customers/new', label: 'Nuevo cliente' }]
+    renderSidebar([], '/customers/new', both)
+    expect(activeLinks().map((a) => a.textContent)).toEqual(['Nuevo cliente'])
+    cleanup()
+    renderSidebar([], '/customers/7', both)
+    expect(activeLinks().map((a) => a.textContent)).toEqual(['Clientes'])
   })
 })

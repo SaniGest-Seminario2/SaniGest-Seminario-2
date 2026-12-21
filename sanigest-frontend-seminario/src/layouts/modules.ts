@@ -1,3 +1,5 @@
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
+import { faBox, faBuilding, faTruck, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
@@ -10,7 +12,8 @@ import type { Permission } from '@/shared/types/permissions'
 export type AppModule = {
   to: string
   label: string
-  icon?: string
+  /** Icono de Font Awesome 6 (solid), el mismo de la maqueta (`components/sidebar.js`). */
+  icon?: IconDefinition
   permission?: Permission
   anyOf?: readonly Permission[]
   /** Hook de visibilidad propio (flag + acceso de la feature). Se llama en cada render, como cualquier hook. */
@@ -25,13 +28,19 @@ const useNewCustomerVisible = () => {
 const useSuppliersVisible = () => useSuppliersAccess().canRead
 const useProductsVisible = () => useProductsAccess().canRead
 
+/*
+ * Iconos de la maqueta para los módulos que aún no tienen backend (no se agregan al menú hasta que existan):
+ * Dashboard faTableCellsLarge · Facturación faReceipt · Caja y cobros faWallet · Ventas faCartShopping ·
+ * Compras y gastos faBagShopping · Cuentas por cobrar faArrowDown · Cuentas por pagar faArrowUp ·
+ * Ingresos y egresos faRightLeft · Reportes financieros faChartLine
+ */
 export const APP_MODULES: readonly AppModule[] = [
-  { to: '/team', label: 'Empresa y equipo', anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
+  { to: '/team', label: 'Empresa y equipo', icon: faBuilding, anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
   // Detrás de VITE_FEATURE_CUSTOMERS y CUSTOMERS_READ. Sin el listado, el menú lleva directo al alta.
-  { to: '/customers', label: 'Clientes', useVisible: useCustomersVisible },
-  { to: '/customers/new', label: 'Nuevo cliente', useVisible: useNewCustomerVisible },
+  { to: '/customers', label: 'Clientes', icon: faUsers, useVisible: useCustomersVisible },
+  { to: '/customers/new', label: 'Nuevo cliente', icon: faUsers, useVisible: useNewCustomerVisible },
   // Detrás de VITE_FEATURE_SUPPLIERS y SUPPLIERS_READ (lo decide `useSuppliersAccess`). `/suppliers/...` comparte la miga.
-  { to: '/suppliers', label: 'Proveedores', useVisible: useSuppliersVisible },
+  { to: '/suppliers', label: 'Proveedores', icon: faTruck, useVisible: useSuppliersVisible },
   // Detrás de VITE_FEATURE_PRODUCTS y PRODUCTS_READ (lo decide `useProductsAccess`).
-  { to: '/products', label: 'Productos y servicios', useVisible: useProductsVisible },
+  { to: '/products', label: 'Productos y servicios', icon: faBox, useVisible: useProductsVisible },
 ]

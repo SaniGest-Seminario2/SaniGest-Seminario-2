@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { faBars } from '@fortawesome/free-solid-svg-icons'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { logout } from '@/features/auth/keycloak'
@@ -17,20 +19,25 @@ type HeaderProps = {
   sidebarId: string
   menuOpen: boolean
   onToggleMenu: () => void
+  /** El layout devuelve el foco a este botón al cerrar el menú (Escape o fondo). */
+  menuButtonRef?: Ref<HTMLButtonElement>
 }
 
-export function Header({ modules, sidebarId, menuOpen, onToggleMenu }: HeaderProps) {
+/** Barra superior de la maqueta (`components/header.js`), sin campana: no hay backend de notificaciones. */
+export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonRef }: HeaderProps) {
   const { pathname } = useLocation()
   const current = modules.find((m) => pathname === m.to || pathname.startsWith(`${m.to}/`))
   return (
     <header className={styles.topbar}>
-      <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls={sidebarId}
-        onClick={onToggleMenu}>
-        Menú
-      </button>
-      <div className={styles.current}>
-        <small>MÓDULO ACTUAL</small>
-        <strong>{current?.label ?? 'SaniGest'}</strong>
+      <div className={styles.topLeft}>
+        <button ref={menuButtonRef} type="button" className={styles.menuButton} aria-expanded={menuOpen}
+          aria-controls={sidebarId} aria-label="Menú" onClick={onToggleMenu}>
+          <FontAwesomeIcon icon={faBars} aria-hidden="true" />
+        </button>
+        <div className={styles.current}>
+          <small>MÓDULO ACTUAL</small>
+          <strong>{current?.label ?? 'SaniGest'}</strong>
+        </div>
       </div>
       <div className={styles.topActions}>
         <CompanySelector />
@@ -46,13 +53,12 @@ function CompanySelector() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const id = useId()
   const companies = (data ?? []).filter((c) => c.membershipStatus === 'ACTIVE')
   if (companies.length === 0) return null
   return (
-    <div className={styles.company}>
-      <label htmlFor={id}><small>EMPRESA</small></label>
-      <select id={id} value={companyId ?? ''} onChange={(event) => {
+    <label className={styles.company}>
+      <small>EMPRESA</small>
+      <select value={companyId ?? ''} onChange={(event) => {
         const next = Number(event.target.value)
         if (Number.isInteger(next) && next > 0 && next !== companyId) {
           // Cambiar de empresa vacía la caché (resetApiState): se vuelve al inicio para no quedar en una pantalla
@@ -67,7 +73,7 @@ function CompanySelector() {
         {companyId === null && <option value="" disabled>Elige una empresa</option>}
         {companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.companyName}</option>)}
       </select>
-    </div>
+    </label>
   )
 }
 
