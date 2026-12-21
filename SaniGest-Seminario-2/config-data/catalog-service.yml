@@ -87,6 +87,10 @@ sanigest:
         - client-id: sanigest-gateway-service
           methods:
             - sanigest.catalog.v1.ProductService/*
+        # Productos de las lineas de compra: solo la ficha, con el permiso PRODUCTS_READ del usuario delegado.
+        - client-id: sanigest-purchasing-service
+          methods:
+            - sanigest.catalog.v1.ProductService/GetProduct
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin CATALOG_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:

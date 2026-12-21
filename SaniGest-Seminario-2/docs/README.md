@@ -36,6 +36,7 @@ Leer el documento del área antes de modificarla.
 
 ## Compras
 - [supplier-api.md](supplier-api.md) — API de proveedores (purchasing-service).
+- [purchase-api.md](purchase-api.md) — API de compras, gastos y activos (purchasing-service).
 
 ## Catálogo
 - [product-api.md](product-api.md) — API de productos y servicios (catalog-service).

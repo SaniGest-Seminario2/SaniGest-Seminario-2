@@ -395,6 +395,10 @@ services:
       USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
       COMPANY_GRPC_TARGET: company-service:50051
       COMPANY_GRPC_TIMEOUT: ${COMPANY_GRPC_TIMEOUT:-10s}
+      # Productos de las lineas de compra (GetProduct delegado). Sin depends_on: catalog-service ya depende de este
+      # servicio y el canal conecta bajo demanda (su caida solo impide guardar compras con productos).
+      CATALOG_GRPC_TARGET: catalog-service:50055
+      CATALOG_GRPC_TIMEOUT: ${PURCHASING_CATALOG_GRPC_TIMEOUT:-3s}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
       # keycloak-provisioner lo registra en Keycloak con el mismo valor.
       PURCHASING_SERVICE_CLIENT_ID: sanigest-purchasing-service

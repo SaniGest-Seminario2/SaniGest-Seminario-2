@@ -91,7 +91,9 @@ public class GatewaySecurityConfig {
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(properties.allowedOrigins());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, "X-Correlation-Id"));
+        // Idempotency-Key: alta idempotente de compras y gastos (POST /companies/{id}/purchases).
+        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, "X-Correlation-Id",
+            "Idempotency-Key"));
         cors.setExposedHeaders(List.of("X-Correlation-Id"));
         // Bearer token en header: el navegador no necesita enviar cookies.
         cors.setAllowCredentials(false);

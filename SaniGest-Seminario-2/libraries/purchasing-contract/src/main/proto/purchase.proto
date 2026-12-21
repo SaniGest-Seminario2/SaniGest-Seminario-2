@@ -1,0 +1,257 @@
+syntax = "proto3";
+package sanigest.purchasing.v1;
+option java_package = "com.sanigest.contract.purchasing.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "supplier.proto";
+
+// Compras, gastos y activos de una empresa. Toda operación es delegada: el actor sale del JWT reenviado y la
+// autorización se evalúa en Company Service (CheckPermissions) para company_id. Compras (PURCHASE) y activos (ASSET)
+// usan PURCHASES_*; gastos (EXPENSE), EXPENSES_*. Ver docs/purchase-api.md.
+//
+// Dinero, cantidades, porcentajes y tasas viajan como cadenas decimales ("1250.00"); las fechas de negocio, como
+// AAAA-MM-DD. Los importes los calcula el servicio (HALF_UP a 2 decimales por línea).
+service PurchaseService {
+  // Listado paginado con los totales del filtro (solo registros, no borradores). Exige PURCHASES_READ o EXPENSES_READ:
+  // con uno solo, el listado se limita a los tipos que permite. Solo lectura.
+  rpc ListPurchases(ListPurchasesRequest) returns (ListPurchasesResponse);
+  // Ficha. Exige el permiso de lectura de su tipo. NOT_FOUND si no existe en la empresa o si el id no es un UUID.
+  rpc GetPurchase(GetPurchaseRequest) returns (PurchaseResponse);
+  // Alta como borrador o registro. Exige el permiso de creación del tipo. Idempotente por idempotency_key: repetirla
+  // devuelve el registro creado la primera vez.
+  rpc CreatePurchase(CreatePurchaseRequest) returns (PurchaseResponse);
+  // Edición de un borrador (también para registrarlo). Exige el permiso de edición del tipo actual y del nuevo.
+  // ALREADY_EXISTS si version no es la vigente o si ya está registrado (un registro es inmutable). No reintentar.
+  rpc UpdatePurchase(UpdatePurchaseRequest) returns (PurchaseResponse);
+}
+
+enum PurchaseType {
+  PURCHASE_TYPE_UNSPECIFIED = 0;              // Inválido en escrituras; "todos" en el listado
+  PURCHASE_TYPE_PURCHASE = 1;                 // Compra de productos del catálogo
+  PURCHASE_TYPE_EXPENSE = 2;                  // Gasto operativo
+  PURCHASE_TYPE_ASSET = 3;                    // Activo fijo
+}
+
+enum PurchaseStatus {
+  PURCHASE_STATUS_UNSPECIFIED = 0;            // Inválido
+  PURCHASE_STATUS_DRAFT = 1;
+  PURCHASE_STATUS_REGISTERED = 2;
+}
+
+// Lo moverá Cuentas por pagar (módulo futuro). UNSPECIFIED en los borradores.
+enum PurchasePaymentStatus {
+  PURCHASE_PAYMENT_STATUS_UNSPECIFIED = 0;
+  PURCHASE_PAYMENT_STATUS_PAID = 1;
+  PURCHASE_PAYMENT_STATUS_PENDING = 2;
+  PURCHASE_PAYMENT_STATUS_PARTIAL = 3;
+}
+
+// Filtro de estado del listado: los tres primeros son registros por estado de pago; DRAFT, los borradores.
+enum PurchaseListStatus {
+  PURCHASE_LIST_STATUS_UNSPECIFIED = 0;       // Todos
+  PURCHASE_LIST_STATUS_PAID = 1;
+  PURCHASE_LIST_STATUS_PENDING = 2;
+  PURCHASE_LIST_STATUS_PARTIAL = 3;
+  PURCHASE_LIST_STATUS_DRAFT = 4;
+}
+
+enum ReceiptType {
+  RECEIPT_TYPE_UNSPECIFIED = 0;               // Inválido
+  RECEIPT_TYPE_CREDITO_FISCAL = 1;
+  RECEIPT_TYPE_CONSUMO = 2;
+  RECEIPT_TYPE_COMPRAS = 3;
+  RECEIPT_TYPE_GASTOS_MENORES = 4;
+  RECEIPT_TYPE_OTRO = 5;
+}
+
+enum PaymentCondition {
+  PAYMENT_CONDITION_UNSPECIFIED = 0;          // Inválido
+  PAYMENT_CONDITION_CASH = 1;
+  PAYMENT_CONDITION_CREDIT = 2;
+}
+
+enum ReceptionStatus {
+  RECEPTION_STATUS_UNSPECIFIED = 0;           // Sin valor (gastos y activos)
+  RECEPTION_STATUS_PENDING = 1;
+  RECEPTION_STATUS_COMPLETE = 2;
+  RECEPTION_STATUS_PARTIAL = 3;
+}
+
+enum ExpenseCategory {
+  EXPENSE_CATEGORY_UNSPECIFIED = 0;           // Inválido
+  EXPENSE_CATEGORY_ELECTRICITY = 1;
+  EXPENSE_CATEGORY_RENT = 2;
+  EXPENSE_CATEGORY_TELECOM = 3;
+  EXPENSE_CATEGORY_TRANSPORT = 4;
+  EXPENSE_CATEGORY_MAINTENANCE = 5;
+  EXPENSE_CATEGORY_ADVERTISING = 6;
+  EXPENSE_CATEGORY_PROFESSIONAL_SERVICES = 7;
+  EXPENSE_CATEGORY_OTHER = 8;
+}
+
+enum AssetCategory {
+  ASSET_CATEGORY_UNSPECIFIED = 0;             // Sin valor (compras y gastos)
+  ASSET_CATEGORY_IT_EQUIPMENT = 1;
+  ASSET_CATEGORY_FURNITURE = 2;
+  ASSET_CATEGORY_MACHINERY = 3;
+  ASSET_CATEGORY_VEHICLES = 4;
+  ASSET_CATEGORY_OTHER = 5;
+}
+
+enum PurchaseSort {
+  PURCHASE_SORT_UNSPECIFIED = 0;              // El servicio asume DOCUMENT_DATE_DESC
+  PURCHASE_SORT_DOCUMENT_DATE_DESC = 1;
+  PURCHASE_SORT_DOCUMENT_DATE_ASC = 2;
+}
+
+// Línea de compra (product_id) o de activo (description). Los importes los calcula el servicio.
+message PurchaseLineInput {
+  string product_id = 1;                      // UUID; solo compras
+  string description = 2;                     // Solo activos (máx. 200)
+  string quantity = 3;                        // > 0, hasta 4 decimales
+  string unit_cost = 4;                       // >= 0, hasta 2 decimales
+  string discount_percent = 5;                // 0-100, hasta 2 decimales; vacío = 0
+  string itbis_rate = 6;                      // 0-100, hasta 2 decimales
+}
+
+message ExpenseInput {
+  ExpenseCategory category = 1;
+  string concept = 2;                         // Obligatorio (máx. 200)
+  string amount = 3;                          // Importe sin ITBIS, >= 0, hasta 2 decimales
+  string itbis_rate = 4;                      // 0-100, hasta 2 decimales
+}
+
+// Campos editables, comunes al alta y la edición. El actor nunca viaja en el mensaje.
+message PurchaseInput {
+  int64 company_id = 1;
+  PurchaseType type = 2;
+  string supplier_id = 3;                     // UUID de un proveedor ACTIVE de la empresa
+  string document_date = 4;                   // AAAA-MM-DD
+  string supplier_invoice_number = 5;         // Opcional (máx. 50)
+  ReceiptType receipt_type = 6;
+  string ncf = 7;                             // Opcional; no se admite con RECEIPT_TYPE_OTRO
+  PaymentCondition payment_condition = 8;
+  string due_date = 9;                        // Obligatoria con CREDIT (>= document_date); no se admite con CASH
+  string notes = 10;                          // Opcional (máx. 1000)
+  PurchaseStatus status = 11;                 // DRAFT o REGISTERED
+  repeated PurchaseLineInput lines = 12;      // 1..200 en compras y activos; vacío en gastos
+  ReceptionStatus reception_status = 13;      // Obligatorio en compras
+  string warehouse = 14;                      // Opcional en compras (máx. 100)
+  AssetCategory asset_category = 15;          // Obligatorio en activos
+  ExpenseInput expense = 16;                  // Obligatorio en gastos; ausente en el resto
+}
+
+message CreatePurchaseRequest {
+  PurchaseInput purchase = 1;
+  string idempotency_key = 2;                 // UUID obligatorio, uno por intento de formulario
+}
+
+message UpdatePurchaseRequest {
+  string purchase_id = 1;
+  PurchaseInput purchase = 2;
+  int64 version = 3;                          // La de la última ficha leída
+}
+
+message GetPurchaseRequest {
+  int64 company_id = 1;
+  string purchase_id = 2;
+}
+
+message ListPurchasesRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  string query = 4;                           // Opcional (máx. 100): número, concepto, proveedor o factura; sin acentos
+  PurchaseType type = 5;
+  PurchaseListStatus status = 6;
+  string from = 7;                            // AAAA-MM-DD, inclusive; vacío = sin límite
+  string to = 8;
+  PurchaseSort sort = 9;
+}
+
+message PurchaseLine {
+  string product_id = 1;                      // Vacío en activos
+  string product_name = 2;                    // Nombre del producto al guardar; vacío en activos
+  string description = 3;                     // Vacío en compras
+  string quantity = 4;
+  string unit_cost = 5;
+  string discount_percent = 6;
+  string itbis_rate = 7;
+  string subtotal = 8;
+  string discount = 9;
+  string itbis = 10;
+  string total = 11;
+}
+
+message Expense {
+  ExpenseCategory category = 1;
+  string concept = 2;
+  string amount = 3;
+  string itbis_rate = 4;
+  string itbis = 5;
+  string total = 6;
+}
+
+message PurchaseResponse {
+  string id = 1;
+  int64 company_id = 2;
+  string number = 3;                          // CMP-000123, correlativo por empresa
+  PurchaseType type = 4;
+  PurchaseStatus status = 5;
+  string supplier_id = 6;
+  string supplier_name = 7;                   // Nombre del proveedor al guardar
+  string document_date = 8;
+  string supplier_invoice_number = 9;
+  ReceiptType receipt_type = 10;
+  string ncf = 11;
+  PaymentCondition payment_condition = 12;
+  string due_date = 13;
+  string notes = 14;
+  repeated PurchaseLine lines = 15;
+  ReceptionStatus reception_status = 16;
+  string warehouse = 17;
+  AssetCategory asset_category = 18;
+  Expense expense = 19;                       // Solo gastos
+  string subtotal = 20;
+  string discount = 21;
+  string itbis = 22;
+  string total = 23;
+  string balance = 24;                        // "0.00" en borradores
+  PurchasePaymentStatus payment_status = 25;  // UNSPECIFIED en borradores
+  string created_by = 26;                     // UUID interno del usuario (User Service)
+  google.protobuf.Timestamp created_at = 27;
+  google.protobuf.Timestamp updated_at = 28;
+  int64 version = 29;
+}
+
+message PurchaseSummary {
+  string id = 1;
+  string number = 2;
+  string concept = 3;                         // Concepto del gasto o primera línea
+  int32 line_count = 4;                       // 0 en gastos
+  string supplier_id = 5;
+  string supplier_name = 6;
+  string document_date = 7;
+  PurchaseType type = 8;
+  string total = 9;
+  string balance = 10;
+  PurchasePaymentStatus payment_status = 11;
+  PurchaseStatus status = 12;
+}
+
+// Sumas sobre todos los registros del filtro (no solo la página), sin borradores.
+message PurchaseTotals {
+  string purchases = 1;
+  string expenses = 2;
+  string assets = 3;
+  string outstanding = 4;
+  string paid = 5;
+  string total = 6;
+}
+
+message ListPurchasesResponse {
+  repeated PurchaseSummary purchases = 1;
+  PageInfo page = 2;
+  PurchaseTotals summary = 3;
+}
