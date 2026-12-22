@@ -16,7 +16,7 @@ import { usePurchasesAccess } from './model/purchasesAccess'
 import { UNCERTAIN } from './NewPurchasePage'
 
 const NOT_FOUND = 'Esta operación no existe o ya no está disponible.'
-export const ALREADY_REGISTERED = 'Esta operación ya está registrada y no puede editarse.'
+export const ALREADY_REGISTERED = 'Este registro ya fue registrado y no puede editarse.'
 
 export function EditPurchaseRoute() {
   const { purchaseId = '' } = useParams()

@@ -22,8 +22,8 @@ export type PurchaseLineInput = {
   productId: string
   quantity: string
   unitCost: string
-  /** 0–100. */
-  discountPercent: string
+  /** 0–100. Opcional: vacío no se envía. */
+  discountPercent?: string
   /** ITBIS en % (`"18.00"`). */
   itbisRate: string
 }

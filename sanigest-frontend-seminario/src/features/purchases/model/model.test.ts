@@ -146,6 +146,16 @@ describe('mappers', () => {
     })
   })
 
+  it('un descuento vacío no se envía', () => {
+    const parsed = purchaseSchema(2).parse({
+      ...purchaseFormDefaults({ documentDate: '2026-12-01', itbisRate: '18.00' }),
+      supplierId: 's1', lines: [{ ...emptyLine('18.00'), productId: 'p1' }],
+    })
+    if (parsed.type !== 'PURCHASE') throw new Error('se esperaba una compra')
+    const body = toPurchaseRequest({ ...parsed, lines: parsed.lines.map((l) => ({ ...l, discountPercent: '' })) }, 'DRAFT')
+    expect(body.type === 'PURCHASE' && 'discountPercent' in body.lines[0]).toBe(false)
+  })
+
   it('del servidor: un gasto deja las líneas con sus valores iniciales', () => {
     const detail = {
       type: 'EXPENSE', supplierId: 's', documentDate: '2026-12-01', supplierInvoiceNumber: null, receiptType: 'CONSUMO', ncf: null,

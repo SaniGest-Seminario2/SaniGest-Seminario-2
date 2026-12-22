@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
 import { useLocation, useNavigate } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
@@ -8,7 +8,7 @@ import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { LEAVE_CONFIRMED } from '@/shared/lib/unsavedChanges'
-import { Alert, LinkButton, PageHeader } from '@/shared/ui'
+import { Alert, Button, LinkButton, PageHeader } from '@/shared/ui'
 import { useCreatePurchaseMutation } from './api/purchasesApi'
 import { toPurchaseRequest } from './model/mappers'
 import { usePurchasesAccess } from './model/purchasesAccess'
@@ -34,14 +34,20 @@ function NewPurchasePage() {
   const leave = useLeaveForm('/purchases')
   const [createPurchase] = useCreatePurchaseMutation()
   const { creatableTypes } = usePurchasesAccess()
-  // Una clave por intento de formulario: el doble envío o un reintento tras un 504 no duplican la operación.
-  const [idempotencyKey] = useState(() => crypto.randomUUID())
+  // Una clave por formulario: el doble envío o un reintento tras un 504 no duplican la operación. Solo se renueva si,
+  // tras un 400, el usuario envía datos distintos (el servidor devolvería el registro de la clave anterior).
+  const key = useRef<{ value: string; body: string; renewOnChange: boolean }>({ value: crypto.randomUUID(), body: '', renewOnChange: false })
   const [notice, setNotice] = useState<ReactNode>(null)
 
-  async function submit({ values, status }: PurchaseSubmit, setError: UseFormSetError<PurchaseFormValues>) {
+  async function submit(input: PurchaseSubmit, setError: UseFormSetError<PurchaseFormValues>) {
     setNotice(null)
+    const body = toPurchaseRequest(input.values, input.status)
+    const serialized = JSON.stringify(body)
+    if (key.current.renewOnChange && serialized !== key.current.body) key.current.value = crypto.randomUUID()
+    key.current.body = serialized
+    key.current.renewOnChange = false
     try {
-      const created = await createPurchase({ companyId, body: toPurchaseRequest(values, status), idempotencyKey }).unwrap()
+      const created = await createPurchase({ companyId, body, idempotencyKey: key.current.value }).unwrap()
       // Reemplaza el alta: "atrás" desde la ficha no vuelve a un formulario ya guardado.
       void navigate(`/purchases/${created.id}`, { replace: true, state: { from: listPath, ...LEAVE_CONFIRMED, saved: true } })
     } catch (error) {
@@ -50,12 +56,14 @@ function NewPurchasePage() {
         setNotice(
           <Alert variant="error">
             <p>{UNCERTAIN}</p>
+            <Button onClick={() => void submit(input, setError)}>Reintentar</Button>
             <LinkButton to={listPath}>Revisar el listado</LinkButton>
           </Alert>,
         )
         return
       }
       const statusCode = isApiError(error) ? error.status : null
+      if (statusCode === 400) key.current.renewOnChange = true
       const message = statusCode === 403 ? FORBIDDEN
         : statusCode === 404 ? NOT_AVAILABLE
           : applyServerErrors(error, setError, PURCHASE_FORM_FIELDS)

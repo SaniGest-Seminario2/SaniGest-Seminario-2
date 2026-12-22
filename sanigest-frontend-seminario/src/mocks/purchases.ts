@@ -145,7 +145,7 @@ function names(companyId: number, request: CreatePurchaseRequest): Pick<Stored, 
 
 function toDetail(companyId: number, s: Stored): PurchaseDetail {
   const r = s.request
-  const lines: PurchaseLine[] = r.type === 'EXPENSE' ? [] : r.lines.map((line, i) => ({
+  const lines: PurchaseLine[] = r.type === 'EXPENSE' ? [] : r.lines.map((input) => ({ ...input, discountPercent: input.discountPercent ?? '0.00' })).map((line, i) => ({
     productId: 'productId' in line ? line.productId : null,
     productName: 'productId' in line ? s.productNames[i] ?? UNKNOWN_PRODUCT : null,
     description: 'description' in line ? line.description : null,
@@ -237,7 +237,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
       const l = (line ?? {}) as Record<string, unknown>
       return {
         productId: text(l.productId), description: text(l.description), quantity: text(l.quantity),
-        unitCost: text(l.unitCost), discountPercent: text(l.discountPercent), itbisRate: text(l.itbisRate),
+        unitCost: text(l.unitCost), discountPercent: l.discountPercent === undefined ? '0' : text(l.discountPercent), itbisRate: text(l.itbisRate),
       }
     }),
     receptionStatus: text(body.receptionStatus), warehouse: text(body.warehouse), assetCategory: text(body.assetCategory),

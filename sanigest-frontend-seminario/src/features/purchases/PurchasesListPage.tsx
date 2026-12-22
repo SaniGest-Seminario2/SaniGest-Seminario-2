@@ -64,8 +64,11 @@ function PurchasesListPage() {
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const { from, to } = list.dates
   const rangeError = from && to && from > to ? RANGE_ERROR : null
+  // Un tipo que el usuario no puede leer se descarta: el servidor respondería 403.
+  const type = list.filters.type && readableTypes.includes(list.filters.type) ? list.filters.type : undefined
+  const can = (t: PurchaseType) => readableTypes.includes(t)
   const { data, error, isFetching, refetch } = useGetPurchasesQuery(rangeError ? skipToken : {
-    companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, ...list.filters, from, to,
+    companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, ...list.filters, type, from, to,
   })
   const shown = rangeError ? undefined : data
   // Lo llevan el alta y la ficha para volver al listado con los mismos filtros.
@@ -77,9 +80,9 @@ function PurchasesListPage() {
       <PageHeader title={PURCHASES_TITLE} description={PURCHASES_DESCRIPTION}
         actions={canCreate && <LinkButton variant="primary" to="/purchases/new" state={fromList}>+ Registrar compra o gasto</LinkButton>} />
       <Indicators items={[
-        { label: 'Compras', value: money(shown?.summary.purchases) },
-        { label: 'Gastos operativos', value: money(shown?.summary.expenses) },
-        { label: 'Activos', value: money(shown?.summary.assets) },
+        ...(can('PURCHASE') ? [{ label: 'Compras', value: money(shown?.summary.purchases) }] : []),
+        ...(can('EXPENSE') ? [{ label: 'Gastos operativos', value: money(shown?.summary.expenses) }] : []),
+        ...(can('ASSET') ? [{ label: 'Activos', value: money(shown?.summary.assets) }] : []),
         { label: 'Saldo pendiente', value: money(shown?.summary.outstanding) },
         { label: 'Importe pagado de estas operaciones', value: money(shown?.summary.paid) },
         { label: 'Total de operaciones', value: money(shown?.summary.total) },
@@ -91,7 +94,7 @@ function PurchasesListPage() {
         }}
         filter={[
           {
-            label: 'Tipo', value: list.filters.type ?? '', options: typeOptions(readableTypes),
+            label: 'Tipo', value: type ?? '', options: typeOptions(readableTypes),
             onChange: (value) => list.setFilter('type', value === '' ? undefined : (value as PurchaseType)),
           },
           {
