@@ -9,7 +9,7 @@ export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery,
   tagTypes: ['Me', 'MyCompanies', 'MyInvitations', 'Company', 'Permissions', 'Member', 'Invitation', 'Customer', 'CompanySettings', 'Supplier',
-    'Product'],
+    'Product', 'Purchase'],
   endpoints: () => ({}),
 })
 

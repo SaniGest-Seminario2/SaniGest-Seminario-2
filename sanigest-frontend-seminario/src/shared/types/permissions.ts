@@ -25,6 +25,13 @@ export const PERMISSIONS = [
   'PRODUCTS_READ',
   'PRODUCTS_CREATE',
   'PRODUCTS_UPDATE',
+  // Compras y activos (PURCHASES_*) y gastos (EXPENSES_*): ver src/features/purchases/api/contract.md.
+  'PURCHASES_READ',
+  'PURCHASES_CREATE',
+  'PURCHASES_UPDATE',
+  'EXPENSES_READ',
+  'EXPENSES_CREATE',
+  'EXPENSES_UPDATE',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]

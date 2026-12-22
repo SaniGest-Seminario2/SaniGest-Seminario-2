@@ -1,7 +1,8 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faBox, faBuilding, faTruck, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { faBox, faBuilding, faCartShopping, faTruck, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
 import type { Permission } from '@/shared/types/permissions'
 
@@ -27,11 +28,12 @@ const useNewCustomerVisible = () => {
 }
 const useSuppliersVisible = () => useSuppliersAccess().canRead
 const useProductsVisible = () => useProductsAccess().canRead
+const usePurchasesVisible = () => usePurchasesAccess().canRead
 
 /*
  * Iconos de la maqueta para los módulos que aún no tienen backend (no se agregan al menú hasta que existan):
  * Dashboard faTableCellsLarge · Facturación faReceipt · Caja y cobros faWallet · Ventas faCartShopping ·
- * Compras y gastos faBagShopping · Cuentas por cobrar faArrowDown · Cuentas por pagar faArrowUp ·
+ * Cuentas por cobrar faArrowDown · Cuentas por pagar faArrowUp ·
  * Ingresos y egresos faRightLeft · Reportes financieros faChartLine
  */
 export const APP_MODULES: readonly AppModule[] = [
@@ -43,4 +45,6 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/suppliers', label: 'Proveedores', icon: faTruck, useVisible: useSuppliersVisible },
   // Detrás de VITE_FEATURE_PRODUCTS y PRODUCTS_READ (lo decide `useProductsAccess`).
   { to: '/products', label: 'Productos y servicios', icon: faBox, useVisible: useProductsVisible },
+  // Detrás de VITE_FEATURE_PURCHASES y PURCHASES_READ o EXPENSES_READ (lo decide `usePurchasesAccess`).
+  { to: '/purchases', label: 'Compras y gastos', icon: faCartShopping, useVisible: usePurchasesVisible },
 ]

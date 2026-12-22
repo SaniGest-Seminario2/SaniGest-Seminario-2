@@ -13,6 +13,10 @@ import { EditProductRoute } from '@/features/products/EditProductPage'
 import { NewProductRoute } from '@/features/products/NewProductPage'
 import { ProductDetailRoute } from '@/features/products/ProductDetailPage'
 import { ProductsListRoute } from '@/features/products/ProductsListPage'
+import { EditPurchaseRoute } from '@/features/purchases/EditPurchasePage'
+import { NewPurchaseRoute } from '@/features/purchases/NewPurchasePage'
+import { PurchaseDetailRoute } from '@/features/purchases/PurchaseDetailPage'
+import { PurchasesListRoute } from '@/features/purchases/PurchasesListPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
 import { WelcomePage } from '@/features/onboarding/WelcomePage'
@@ -73,6 +77,11 @@ export const routes: RouteObject[] = [
               { path: 'products/new', element: <NewProductRoute /> },
               { path: 'products/:productId', element: <ProductDetailRoute /> },
               { path: 'products/:productId/edit', element: <EditProductRoute /> },
+              // Detrás de VITE_FEATURE_PURCHASES: con el flag apagado responde "Página no encontrada".
+              { path: 'purchases', element: <PurchasesListRoute /> },
+              { path: 'purchases/new', element: <NewPurchaseRoute /> },
+              { path: 'purchases/:purchaseId', element: <PurchaseDetailRoute /> },
+              { path: 'purchases/:purchaseId/edit', element: <EditPurchaseRoute /> },
             ],
           },
         ],

@@ -129,4 +129,27 @@ describe('Sidebar', () => {
     renderSidebar([], '/customers/7', both)
     expect(activeLinks().map((a) => a.textContent)).toEqual(['Clientes'])
   })
+  it('Compras y gastos: con VITE_FEATURE_PURCHASES y PURCHASES_READ → /purchases', async () => {
+    vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
+    renderSidebar(['PURCHASES_READ'])
+    const link = await screen.findByRole('link', { name: 'Compras y gastos' })
+    expect(link.getAttribute('href')).toBe('/purchases')
+  })
+
+  it('Compras y gastos: también con solo EXPENSES_READ (contador)', async () => {
+    vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
+    renderSidebar(['EXPENSES_READ'])
+    expect(await screen.findByRole('link', { name: 'Compras y gastos' })).toBeTruthy()
+  })
+
+  it('Compras y gastos: sin el flag o sin PURCHASES_READ no aparece', async () => {
+    renderSidebar(['COMPANY_READ', 'PURCHASES_READ'])
+    expect(await screen.findByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Compras y gastos' })).toBeNull()
+    cleanup()
+    vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
+    renderSidebar(['COMPANY_READ', 'PURCHASES_CREATE'])
+    expect(await screen.findByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Compras y gastos' })).toBeNull()
+  })
 })

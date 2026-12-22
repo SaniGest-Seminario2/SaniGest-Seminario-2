@@ -125,6 +125,12 @@ function productsOf(companyId: number): StoredProduct[] {
   return rows
 }
 
+/** Para otros mocks (compras): el artículo de los datos simulados con ese id, si existe. */
+export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'name' | 'type' | 'status' | 'cost'> | null {
+  const product = productsOf(companyId).find((p) => p.id === id)
+  return product ? { name: product.name, type: product.type, status: product.status, cost: product.cost } : null
+}
+
 /** Vacía la memoria (entre tests). */
 export function resetProductsMock(): void {
   store.clear()

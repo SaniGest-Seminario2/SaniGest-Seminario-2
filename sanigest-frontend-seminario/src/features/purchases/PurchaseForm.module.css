@@ -1,0 +1,137 @@
+/* `.factura-panel`, `.factura-general`, `.factura-seccion`, `.factura-articulo`, `.factura-notas`, `.factura-totales`,
+   `.factura-total`, `.proveedor-seccion`, `#aviso-compra` y `.modal-acciones` de la maqueta (styles/main.css). */
+.panel {
+  padding: 28px;
+}
+.panel h2 {
+  margin: 0 0 6px;
+}
+.panel h3 {
+  margin: 18px 0 16px;
+  font-size: 17px;
+}
+/* `.proveedor-seccion`. */
+.panel h3.section {
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+/* `.form-grid.factura-general`. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.grid > div {
+  gap: 8px;
+}
+.grid input,
+.grid select,
+.notes textarea {
+  border-radius: 8px;
+}
+/* `.factura-seccion` (con `#editor-compra .factura-seccion { margin-top: 24px }`). */
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.sectionHeader h3 {
+  margin: 0;
+}
+/* `.factura-articulo`. */
+.line {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 18px;
+  margin: 14px 0;
+}
+.line .sectionHeader {
+  margin-top: 0;
+}
+.lineTotal {
+  margin: 16px 0 0;
+}
+.lineTotal output {
+  font-weight: 700;
+}
+.error {
+  margin: 8px 0 0;
+  color: var(--color-error-text);
+  font-size: var(--font-size-sm);
+}
+/* `.factura-notas`. */
+.notes {
+  margin: 24px 0;
+}
+.notes textarea {
+  resize: vertical;
+}
+/* `.factura-totales` y `.factura-total`. */
+.totals {
+  max-width: 420px;
+  margin: 0 0 0 auto;
+}
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+.totals dd {
+  margin: 0;
+}
+.total {
+  border-top: 1px solid var(--color-border);
+  font-size: 20px;
+  font-weight: 700;
+}
+/* `#aviso-compra`. */
+.notice {
+  margin: 16px 0 0;
+  color: var(--color-text-soft);
+}
+.hint {
+  margin: 4px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+/* Selector de producto con su búsqueda. */
+.picker {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.picker input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-white);
+  color: var(--color-text);
+}
+.pickerStatus {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+/* `.modal-acciones`. */
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 26px;
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .panel {
+    padding: 16px;
+  }
+}

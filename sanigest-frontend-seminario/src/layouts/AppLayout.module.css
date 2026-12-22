@@ -307,3 +307,18 @@
     transition: none;
   }
 }
+/* Impresión (p. ej. la ficha de una compra): solo el contenido, sin menú ni barra superior. */
+@media print {
+  .sidebar,
+  .topbar,
+  .scrim {
+    display: none !important;
+  }
+  .workspace {
+    margin: 0 !important;
+  }
+  .main {
+    max-width: none;
+    padding: 0;
+  }
+}

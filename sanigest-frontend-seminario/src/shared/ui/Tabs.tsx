@@ -14,15 +14,23 @@ export type TabItem = {
   marker?: ReactNode
   /** Reemplaza la entrada del historial en vez de agregar una. */
   replace?: boolean
+  /** Estado de navegación que conserva la pestaña (p. ej. la URL del listado de origen). */
+  state?: unknown
 }
 
-type TabsProps = { label: string; items: readonly TabItem[]; children: ReactNode }
+type TabsProps = {
+  label: string
+  items: readonly TabItem[]
+  /** Botones sueltos en forma de píldora (`.cliente-pestanas` de la maqueta) en vez de una barra. */
+  variant?: 'bar' | 'pills'
+  children: ReactNode
+}
 
 /**
  * Pestañas enlazadas a rutas (cada una tiene URL propia y sobrevive al recargar) con el patrón ARIA de pestañas:
  * `tablist`/`tab`/`tabpanel`, foco itinerante y flechas para moverse entre pestañas.
  */
-export function Tabs({ label, items, children }: TabsProps) {
+export function Tabs({ label, items, variant = 'bar', children }: TabsProps) {
   const { pathname } = useLocation()
   const baseId = useId()
   const listRef = useRef<HTMLDivElement>(null)
@@ -47,11 +55,11 @@ export function Tabs({ label, items, children }: TabsProps) {
 
   return (
     <>
-      <div ref={listRef} role="tablist" aria-label={label} className={styles.tabs} onKeyDown={onKeyDown}>
+      <div ref={listRef} role="tablist" aria-label={label} className={variant === 'pills' ? styles.pills : styles.tabs} onKeyDown={onKeyDown}>
         {items.map((item, index) => {
           const selected = index === activeIndex
           return (
-            <NavLink key={item.to} to={item.to} replace={item.replace} aria-label={item.ariaLabel} id={`${baseId}-tab-${index}`} role="tab" aria-selected={selected}
+            <NavLink key={item.to} to={item.to} replace={item.replace} state={item.state} aria-label={item.ariaLabel} id={`${baseId}-tab-${index}`} role="tab" aria-selected={selected}
               aria-controls={`${baseId}-panel`} tabIndex={selected || (activeIndex === -1 && index === 0) ? 0 : -1}
               className={selected ? `${styles.tab} ${styles.active}` : styles.tab}>
               {item.label}
