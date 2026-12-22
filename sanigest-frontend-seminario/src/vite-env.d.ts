@@ -20,6 +20,10 @@ interface ImportMetaEnv {
   readonly VITE_MOCK_SUPPLIERS?: string
   /** `"true"` simula con MSW la API de productos y servicios (solo en desarrollo). */
   readonly VITE_MOCK_PRODUCTS?: string
+  /** `"true"` muestra compras y gastos (listado, alta, ficha y edición de borradores) y su menú. */
+  readonly VITE_FEATURE_PURCHASES?: string
+  /** `"true"` simula con MSW la API de compras y gastos (solo en desarrollo). */
+  readonly VITE_MOCK_PURCHASES?: string
 }
 
 interface ImportMeta {

@@ -17,8 +17,15 @@ type Options<Detail, Input extends FieldValues, Output> = {
   /** Consulta del detalle; debe pedirse con `refetchOnMountOrArgChange` para no editar una copia vieja. */
   query: { data?: Detail; isFetching: boolean; fulfilledTimeStamp?: number }
   fields: readonly Path<Input>[]
-  /** Campo único por empresa (documento, SKU), donde se muestra el 409 por duplicado. */
-  uniqueField: Path<Input>
+  /** Campo único por empresa (documento, SKU), donde se muestra el 409 por duplicado. Sin él, todo 409 es de versión. */
+  uniqueField?: Path<Input>
+  /**
+   * Explica un 409 a partir del registro actual del servidor antes que la regla general (p. ej. "ya no es un
+   * borrador"); `null` sigue con la regla general.
+   */
+  explainConflict?: (current: Detail) => ReactNode | null
+  /** Aviso ante un 504 en vez del de la ficha. */
+  uncertainNotice?: ReactNode
   duplicateMessage?: string
   save: (values: Output, version: number) => Promise<unknown>
   /** Vuelve a pedir el detalle al servidor, sin usar la caché. */
@@ -32,7 +39,8 @@ type Options<Detail, Input extends FieldValues, Output> = {
  * formulario ni su `version`, que solo cambian con "Cargar la versión actual".
  */
 export function useRecordEditor<Detail extends { version: number }, Input extends FieldValues, Output>({
-  query, fields, uniqueField, duplicateMessage = DUPLICATE, save, reload, detailPath, from,
+  query, fields, uniqueField, duplicateMessage = DUPLICATE, save, reload, detailPath, from, explainConflict: explainOwn,
+  uncertainNotice,
 }: Options<Detail, Input, Output>) {
   const navigate = useNavigate()
   const [openedAt] = useState(() => Date.now())
@@ -57,7 +65,12 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
       setNotice(<Alert variant="error">{CONFLICT_UNKNOWN}</Alert>)
       return
     }
-    if (current.version === loaded.version) {
+    const own = explainOwn?.(current)
+    if (own) {
+      setNotice(own)
+      return
+    }
+    if (current.version === loaded.version && uniqueField) {
       setError(uniqueField, { type: 'server', message: duplicateMessage }, { shouldFocus: true })
       return
     }
@@ -80,12 +93,12 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
     } catch (error) {
       const status = isApiError(error) ? error.status : null
       if (isUncertainWrite(error)) {
-        setNotice(
+        setNotice(uncertainNotice ?? (
           <Alert variant="error">
             <p>{UNCERTAIN}</p>
             <LinkButton to={detailPath} state={from}>Ver ficha</LinkButton>
-          </Alert>,
-        )
+          </Alert>
+        ))
       } else if (status === 409) await explainConflict(record, setError)
       else if (status === 404) setIsGone(true)
       else {

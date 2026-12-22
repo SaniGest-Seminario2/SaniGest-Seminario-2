@@ -15,6 +15,12 @@ type ListPanelProps<T> = {
   filter: ListFilter | readonly ListFilter[]
   /** `span.filter-note` de la maqueta: aclaración junto a los filtros (vacío si no hay nada que decir). */
   note?: ReactNode
+  /** Controles adicionales tras los desplegables (p. ej. rango de fechas). */
+  extraFilters?: ReactNode
+  /** Aviso bajo los filtros (p. ej. un rango de fechas inválido). */
+  filterError?: string | null
+  /** El pie dice "Mostrando N de M registros" en vez de "Mostrando N registros". */
+  showTotal?: boolean
   columns: readonly Column<T>[]
   rowKey: (row: T) => string
   actions?: (row: T) => ReactNode
@@ -37,12 +43,14 @@ const number = new Intl.NumberFormat('es-DO')
  * Listado de la maqueta (`.panel.table-panel`): buscador y filtro de estado, tabla y pie con el conteo. La paginación
  * y el filtrado son del servidor; este componente solo pinta y avisa los cambios.
  */
-export function ListPanel<T>({ caption, search, filter, note, columns, rowKey, actions, data, loading, errorMessage,
+export function ListPanel<T>({ caption, search, filter, note, extraFilters, filterError, showTotal = false, columns, rowKey, actions, data, loading, errorMessage,
   onRetry, onPageChange, emptyText, noResultsText, filtered }: ListPanelProps<T>) {
   const rows = data?.items
   const filters = 'options' in filter ? [filter] : filter
   let content: ReactNode
-  if (errorMessage && !rows) {
+  if (filterError) {
+    content = null
+  } else if (errorMessage && !rows) {
     content = (
       <div className={styles.state}>
         <Alert variant="error">
@@ -70,12 +78,18 @@ export function ListPanel<T>({ caption, search, filter, note, columns, rowKey, a
             {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         ))}
+        {extraFilters}
         <span className={styles.filterNote}>{note}</span>
       </div>
+      {filterError && <div className={styles.state}><Alert variant="error">{filterError}</Alert></div>}
       {content}
       {data && (
         <footer className={styles.footer}>
-          <span aria-live="polite">Mostrando {number.format(data.items.length)} registros</span>
+          <span aria-live="polite">
+            {showTotal
+              ? `Mostrando ${number.format(data.items.length)} de ${number.format(data.totalElements)} registros`
+              : `Mostrando ${number.format(data.items.length)} registros`}
+          </span>
           {data.totalPages > 1 && (
             <nav className={styles.pageButtons} aria-label="Paginación">
               <Button variant="secondary" onClick={() => onPageChange(data.page - 1)} disabled={loading || data.page <= 0}>Anterior</Button>

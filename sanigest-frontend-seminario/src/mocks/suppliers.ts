@@ -99,6 +99,12 @@ const toListItem = (s: SupplierDetail): SupplierListItem => ({
   outstandingBalance: s.outstandingBalance,
 })
 
+/** Para otros mocks (compras): el proveedor de los datos simulados con ese id, si existe. */
+export function findMockSupplier(companyId: number, id: string): { name: string; status: string } | null {
+  const supplier = suppliersOf(companyId).find((s) => s.id === id)
+  return supplier ? { name: supplier.name, status: supplier.status ?? 'ACTIVE' } : null
+}
+
 /** Vacía la memoria (entre tests). */
 export function resetSuppliersMock(): void {
   store.clear()

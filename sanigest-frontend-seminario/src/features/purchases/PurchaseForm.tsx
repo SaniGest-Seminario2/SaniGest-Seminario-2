@@ -1,0 +1,270 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMemo, useState, type ReactNode } from 'react'
+import {
+  Controller, useFieldArray, useForm, useWatch, type Resolver, type UseFormSetError,
+} from 'react-hook-form'
+import { FormNotice } from '@/shared/components/FormNotice'
+import { SupplierPicker } from '@/features/products/SupplierPicker'
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
+import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { formatMoney } from '@/shared/lib/money'
+import {
+  Button, ConfirmDialog, MoneyInput, Panel, SelectField, TextAreaField, TextField,
+} from '@/shared/ui'
+import { addDays, todayIso, toPurchaseFormValues, trimPercent } from './model/mappers'
+import { usePurchaseDefaults } from './model/purchasesAccess'
+import {
+  CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, typeDefaults,
+  WAREHOUSE_MAX, type PurchaseFormOutput, type PurchaseFormValues,
+} from './model/schemas'
+import { calculateExpense, calculateLine, sumAmounts } from './model/totals'
+import {
+  ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS,
+  PAYMENT_CONDITIONS, PURCHASE_TYPE_OPTION_LABELS, PURCHASE_TYPES, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, RECEPTION_STATUS_LABELS,
+  RECEPTION_STATUSES, type PurchaseDetail, type PurchaseStatus, type PurchaseType,
+} from './model/types'
+import { ProductPicker } from './ProductPicker'
+import styles from './PurchaseForm.module.css'
+
+const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
+  values.map((value) => ({ value, label: labels[value] }))
+
+export const CREDIT_NOTICE = 'La obligación pendiente se gestionará en Cuentas por pagar.'
+export const CASH_NOTICE = 'El desembolso debe registrarse y confirmarse en Cuentas por pagar.'
+
+export type PurchaseSubmit = { values: PurchaseFormOutput; status: PurchaseStatus }
+
+type PurchaseFormProps = {
+  companyId: number
+  /** Borrador que se edita; sin él, es un alta. */
+  draft?: PurchaseDetail
+  /** Guarda y resuelve sus errores: los de campo con `setError` y los generales en `notice`. */
+  onSubmit: (submit: PurchaseSubmit, setError: UseFormSetError<PurchaseFormValues>) => Promise<void>
+  /** Sale del formulario; si hay cambios, `UnsavedChangesDialog` pide confirmación. */
+  onCancel: () => void
+  notice?: ReactNode
+  /** Tipos que el usuario puede guardar (permisos por tipo); el resto no se ofrece. */
+  allowedTypes: readonly PurchaseType[]
+}
+
+/** `#editor-compra` de la maqueta, sin el adjunto (ver api/contract.md): alta y edición de borradores. */
+export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, allowedTypes }: PurchaseFormProps) {
+  const defaults = usePurchaseDefaults(companyId)
+  const { itbisRate, creditTermDays, quantityDecimals } = defaults
+  // Se fijan al abrir: una configuración que llega después no cambia lo que ya se ve.
+  const [initialValues] = useState(() => (draft
+    ? toPurchaseFormValues(draft, itbisRate)
+    : purchaseFormDefaults({ documentDate: todayIso(), itbisRate, type: allowedTypes[0] })))
+  const resolver = useMemo(
+    () => zodResolver(purchaseSchema(quantityDecimals)) as unknown as Resolver<PurchaseFormValues, unknown, PurchaseFormOutput>,
+    [quantityDecimals],
+  )
+  const {
+    control, register, handleSubmit, setError, setValue, getValues, clearErrors, formState: { errors, isDirty },
+  } = useForm<PurchaseFormValues, unknown, PurchaseFormOutput>({ resolver, defaultValues: initialValues })
+  const lines = useFieldArray({ control, name: 'lines' })
+  const [send, saving] = useSingleSubmit((submit: PurchaseSubmit) => onSubmit(submit, setError))
+  const [toRegister, setToRegister] = useState<PurchaseFormOutput | null>(null)
+  const [pendingType, setPendingType] = useState<PurchaseType | null>(null)
+  const [savingAs, setSavingAs] = useState<PurchaseStatus | null>(null)
+
+  const [type, paymentCondition, receiptType] = useWatch({ control, name: ['type', 'paymentCondition', 'receiptType'] })
+  const watchedLines = useWatch({ control, name: 'lines' })
+  const expense = useWatch({ control, name: 'expense' })
+  const isExpense = type === 'EXPENSE'
+  const isAsset = type === 'ASSET'
+  const isCredit = paymentCondition === 'CREDIT'
+
+  const lineAmounts = watchedLines.map((line) => calculateLine(line))
+  const totals = isExpense ? calculateExpense(expense) : sumAmounts(lineAmounts)
+
+  // Tasas: la general de la configuración, 16% y exento; y la de un borrador guardado con otra configuración.
+  const rates = [...new Set([itbisRate, '16.00', '0.00', ...initialValues.lines.map((l) => l.itbisRate), initialValues.expense.itbisRate])]
+  const rateOptions = rates.map((rate) => ({ value: rate, label: /^0+(?:\.0+)?$/.test(rate) ? 'Sin ITBIS' : `${trimPercent(rate)}%` }))
+
+  function applyType(next: PurchaseType) {
+    const reset = typeDefaults(itbisRate)
+    setValue('type', next, { shouldDirty: true })
+    lines.replace(reset.lines)
+    for (const field of ['receptionStatus', 'warehouse', 'assetCategory', 'expense'] as const) {
+      setValue(field, reset[field], { shouldDirty: true })
+    }
+    clearErrors(['lines', 'receptionStatus', 'warehouse', 'assetCategory', 'expense'])
+  }
+
+  /** Cambiar de tipo descarta lo del tipo anterior; si ya había artículos, se pide confirmación. */
+  function changeType(next: PurchaseType) {
+    if (next === type) return
+    const current = getValues()
+    const hasData = current.type === 'EXPENSE'
+      ? current.expense.concept.trim() !== '' || current.expense.amount !== '0.00'
+      : current.lines.some(lineHasData)
+    if (hasData) setPendingType(next)
+    else applyType(next)
+  }
+
+  /** Con crédito se propone el vencimiento: fecha del documento + plazo de la configuración. */
+  function changePaymentCondition(next: string) {
+    if (next !== 'CREDIT' || getValues('dueDate') !== '') return
+    const documentDate = getValues('documentDate')
+    if (/^\d{4}-\d{2}-\d{2}$/.test(documentDate)) setValue('dueDate', addDays(documentDate, creditTermDays), { shouldDirty: true })
+  }
+
+  async function save(values: PurchaseFormOutput, status: PurchaseStatus) {
+    setSavingAs(status)
+    try {
+      await send({ values, status })
+    } finally {
+      setSavingAs(null)
+    }
+  }
+
+  const linesError = errors.lines?.root?.message ?? errors.lines?.message
+  return (
+    <Panel className={styles.panel}>
+      <FormNotice>{notice}</FormNotice>
+      {/* Enter o "Registrar operación" piden confirmación; "Guardar borrador" guarda directamente. */}
+      <form onSubmit={(event) => void handleSubmit((values) => setToRegister(values))(event)} noValidate>
+        <h2>{draft ? `Editar borrador ${draft.number}` : 'Registrar compra o gasto'}</h2>
+
+        <h3>Información general</h3>
+        <div className={styles.grid}>
+          <SelectField label="Tipo de operación" options={options(PURCHASE_TYPES.filter((t) => t === type || allowedTypes.includes(t)), PURCHASE_TYPE_OPTION_LABELS)} value={type}
+            onChange={(event) => changeType(event.target.value as PurchaseType)} error={errors.type?.message} />
+          <Controller control={control} name="supplierId" render={({ field }) => (
+            <SupplierPicker companyId={companyId} label="Proveedor" emptyLabel="Seleccionar proveedor" required
+              currentName={draft?.supplierName ?? null} {...field} error={errors.supplierId?.message} />
+          )} />
+          <TextField label="Fecha del documento" type="date" required {...register('documentDate')} error={errors.documentDate?.message} />
+          <TextField label="Factura del proveedor" autoComplete="off" maxLength={INVOICE_MAX} {...register('supplierInvoiceNumber')}
+            error={errors.supplierInvoiceNumber?.message} />
+          <SelectField label="Tipo de comprobante" options={options(RECEIPT_TYPES, RECEIPT_TYPE_LABELS)} {...register('receiptType')}
+            error={errors.receiptType?.message} />
+          <TextField label="NCF o e-NCF" autoComplete="off" disabled={receiptType === 'OTRO'} placeholder="B0100000001"
+            {...register('ncf')} error={receiptType === 'OTRO' ? undefined : errors.ncf?.message} />
+          <SelectField label="Condición de pago" options={options(PAYMENT_CONDITIONS, PAYMENT_CONDITION_LABELS)}
+            {...register('paymentCondition', { onChange: (event: { target: { value: string } }) => changePaymentCondition(event.target.value) })}
+            error={errors.paymentCondition?.message} />
+          {isCredit && (
+            <TextField label="Vencimiento" type="date" required {...register('dueDate')} error={errors.dueDate?.message} />
+          )}
+        </div>
+
+        {isExpense ? (
+          <section>
+            <h3 className={styles.section}>Detalle del gasto</h3>
+            <div className={styles.grid}>
+              <SelectField label="Categoría" options={options(EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS)} {...register('expense.category')}
+                error={errors.expense?.category?.message} />
+              <TextField label="Concepto" required autoComplete="off" maxLength={CONCEPT_MAX} {...register('expense.concept')}
+                error={errors.expense?.concept?.message} />
+              <Controller control={control} name="expense.amount" render={({ field }) => (
+                <MoneyInput label="Importe sin ITBIS (RD$)" showPrefix={false} {...field} error={errors.expense?.amount?.message} />
+              )} />
+              <SelectField label="ITBIS" options={rateOptions} {...register('expense.itbisRate')} error={errors.expense?.itbisRate?.message} />
+            </div>
+          </section>
+        ) : (
+          <section>
+            <div className={styles.sectionHeader}>
+              <h3>{isAsset ? 'Detalle de activos' : 'Productos adquiridos'}</h3>
+              <Button variant="secondary" disabled={lines.fields.length >= MAX_LINES}
+                onClick={() => lines.append(emptyLine(itbisRate))}>
+                + Agregar artículo
+              </Button>
+            </div>
+            {lines.fields.map((item, index) => {
+              const lineErrors = errors.lines?.[index]
+              return (
+                <div key={item.id} className={styles.line} role="group" aria-label={`Artículo ${index + 1}`}>
+                  <div className={styles.sectionHeader}>
+                    <strong>Artículo {index + 1}</strong>
+                    <Button variant="secondary" onClick={() => lines.remove(index)}>Eliminar</Button>
+                  </div>
+                  <div className={styles.grid}>
+                    {isAsset
+                      ? <TextField label="Descripción del activo" required autoComplete="off" {...register(`lines.${index}.description`)}
+                          error={lineErrors?.description?.message} />
+                      : <Controller control={control} name={`lines.${index}.productId`} render={({ field }) => (
+                          <ProductPicker companyId={companyId} currentName={draft?.lines[index]?.productName ?? null} {...field}
+                            error={lineErrors?.productId?.message}
+                            onChange={(id, product) => {
+                              field.onChange(id)
+                              // Se propone su costo si el catálogo lo trae; si no, 0.
+                              if (product) setValue(`lines.${index}.unitCost`, product.cost ?? '0.00', { shouldDirty: true })
+                            }} />
+                        )} />}
+                    <TextField label="Cantidad" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
+                      error={lineErrors?.quantity?.message} />
+                    <Controller control={control} name={`lines.${index}.unitCost`} render={({ field }) => (
+                      <MoneyInput label="Costo unitario (RD$)" showPrefix={false} {...field} error={lineErrors?.unitCost?.message} />
+                    )} />
+                    <TextField label="Descuento (%)" inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
+                      error={lineErrors?.discountPercent?.message} />
+                    <SelectField label="ITBIS" options={rateOptions} {...register(`lines.${index}.itbisRate`)}
+                      error={lineErrors?.itbisRate?.message} />
+                  </div>
+                  <p className={styles.lineTotal}>Total del artículo: <output>{formatMoney(lineAmounts[index]?.total ?? '0.00')}</output></p>
+                </div>
+              )
+            })}
+            {linesError && <p className={styles.error} role="alert">{linesError}</p>}
+            {isAsset ? (
+              <div className={styles.grid}>
+                <SelectField label="Categoría del activo" options={options(ASSET_CATEGORIES, ASSET_CATEGORY_LABELS)}
+                  {...register('assetCategory')} error={errors.assetCategory?.message} />
+              </div>
+            ) : (
+              <div className={styles.grid}>
+                <SelectField label="Recepción" options={options(RECEPTION_STATUSES, RECEPTION_STATUS_LABELS)} {...register('receptionStatus')}
+                  error={errors.receptionStatus?.message} />
+                <TextField label="Almacén" placeholder="Almacén principal" autoComplete="off" maxLength={WAREHOUSE_MAX}
+                  {...register('warehouse')} error={errors.warehouse?.message} />
+              </div>
+            )}
+          </section>
+        )}
+
+        <h3 className={styles.section}>Documentación</h3>
+        <div className={styles.notes}>
+          <TextAreaField label="Observaciones" rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
+        </div>
+
+        <dl className={styles.totals} aria-label="Totales">
+          <div><dt>Subtotal</dt><dd><output>{formatMoney(totals.subtotal)}</output></dd></div>
+          <div><dt>Descuentos</dt><dd><output>{formatMoney(totals.discount)}</output></dd></div>
+          <div><dt>ITBIS</dt><dd><output>{formatMoney(totals.itbis)}</output></dd></div>
+          <div className={styles.total}><dt>Total</dt><dd><output>{formatMoney(totals.total)}</output></dd></div>
+        </dl>
+        <p className={styles.notice}>{isCredit ? CREDIT_NOTICE : CASH_NOTICE}</p>
+        <p className={styles.hint}>Los importes son una vista previa: los definitivos los calcula el servidor al guardar.</p>
+
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
+          <Button variant="secondary" disabled={saving} loading={savingAs === 'DRAFT'} loadingText="Guardando…"
+            onClick={() => void handleSubmit((values) => save(values, 'DRAFT'))()}>
+            Guardar borrador
+          </Button>
+          <Button type="submit" disabled={saving} loading={savingAs === 'REGISTERED'} loadingText="Registrando…">Registrar operación</Button>
+        </div>
+      </form>
+
+      <ConfirmDialog open={toRegister !== null} title="¿Registrar la operación?" confirmLabel="Registrar operación"
+        description={<p>Una vez registrada no podrá editarse.</p>} loading={saving}
+        onConfirm={() => {
+          const values = toRegister
+          setToRegister(null)
+          if (values) void save(values, 'REGISTERED')
+        }}
+        onCancel={() => setToRegister(null)} />
+      <ConfirmDialog open={pendingType !== null} title="¿Cambiar el tipo de operación?" danger confirmLabel="Cambiar y descartar"
+        cancelLabel="Mantener el tipo" description={<p>Se descartarán los artículos o el detalle del gasto que ya cargaste.</p>}
+        onConfirm={() => {
+          if (pendingType) applyType(pendingType)
+          setPendingType(null)
+        }}
+        onCancel={() => setPendingType(null)} />
+      <UnsavedChangesDialog when={isDirty} />
+    </Panel>
+  )
+}

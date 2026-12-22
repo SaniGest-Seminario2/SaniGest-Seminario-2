@@ -49,6 +49,13 @@ export const featureFlags = {
   get products(): boolean {
     return flag(import.meta.env.VITE_FEATURE_PRODUCTS, true)
   },
+  /**
+   * Compras y gastos (rutas `/purchases/...` y menú). Apagados por defecto: aún no hay backend; el contrato propuesto
+   * está en src/features/purchases/api/contract.md.
+   */
+  get purchases(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_PURCHASES)
+  },
   /** Handlers de MSW de clientes (docs/api/customers-list.md) en el navegador. */
   get mockCustomers(): boolean {
     return flag(import.meta.env.VITE_MOCK_CUSTOMERS)
@@ -60,5 +67,9 @@ export const featureFlags = {
   /** Handlers de MSW de productos y servicios (docs/api/products.md) en el navegador. */
   get mockProducts(): boolean {
     return flag(import.meta.env.VITE_MOCK_PRODUCTS)
+  },
+  /** Handlers de MSW de compras y gastos (src/features/purchases/api/contract.md) en el navegador. */
+  get mockPurchases(): boolean {
+    return flag(import.meta.env.VITE_MOCK_PURCHASES)
   },
 }

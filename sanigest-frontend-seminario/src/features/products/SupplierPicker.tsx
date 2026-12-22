@@ -19,6 +19,10 @@ type SupplierPickerProps = {
   /** Nombre del proveedor que ya tenía el artículo, si la API de productos lo conoce. */
   currentName: string | null
   error?: string
+  label?: string
+  /** Texto de la opción vacía. */
+  emptyLabel?: string
+  required?: boolean
 }
 
 /**
@@ -26,7 +30,8 @@ type SupplierPickerProps = {
  * búsqueda en el servidor. El que ya tenía el artículo siempre es una opción, aunque esté inactivo, no salga en la
  * búsqueda, falle la carga o no haya permiso para leer proveedores.
  */
-export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, currentName, error }: SupplierPickerProps) {
+export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, currentName, error,
+  label = 'Proveedor principal', emptyLabel = 'Sin proveedor asignado', required }: SupplierPickerProps) {
   const { canRead } = useSuppliersAccess()
   const [initialId] = useState(value)
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null)
@@ -41,7 +46,7 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
   const initial = useGetSupplierQuery(canRead && initialId ? { companyId, id: initialId } : skipToken).data
 
   const found = list.data?.items ?? []
-  const options = [{ value: '', label: 'Sin proveedor asignado' }]
+  const options = [{ value: '', label: emptyLabel }]
   const isListed = (id: string) => found.some((s) => s.id === id)
   if (initialId && !isListed(initialId)) {
     const label = initial?.name ?? currentName ?? 'Proveedor actual'
@@ -56,7 +61,7 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
   const searchable = searchText !== '' || q !== '' || (list.data?.totalPages ?? 0) > 1
   return (
     <div className={styles.supplier}>
-      <SelectField label="Proveedor principal" options={options} name={name} ref={ref} value={value} disabled={!canRead}
+      <SelectField label={label} required={required} options={options} name={name} ref={ref} value={value} disabled={!canRead}
         hint={canRead ? undefined : NO_ACCESS} error={error} onBlur={onBlur}
         onChange={(event) => {
           const id = event.target.value
