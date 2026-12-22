@@ -1,3 +1,5 @@
+import type { Amounts } from '@/shared/lib/decimal'
+
 /**
  * Contrato **propuesto** de compras y gastos (aún sin backend). Ver ../api/contract.md: si cambia algo, se actualizan
  * este archivo y ese documento en el mismo PR.
@@ -54,8 +56,8 @@ export type PurchaseVariantInput =
 export type CreatePurchaseRequest = CommonInput & PurchaseVariantInput
 export type UpdatePurchaseRequest = CreatePurchaseRequest & { version: number }
 
-/** Importes que calcula el servidor (regla de redondeo en contract.md). */
-export type Amounts = { subtotal: string; discount: string; itbis: string; total: string }
+/** Importes que calcula el servidor (regla de redondeo en `@/shared/lib/decimal`). */
+export type { Amounts }
 
 export type PurchaseLine = Amounts & {
   /** Compra: el producto y su nombre guardado. Activo: `null` y `description`. */

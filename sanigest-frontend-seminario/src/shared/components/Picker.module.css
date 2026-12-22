@@ -1,0 +1,19 @@
+/* Selector de un registro con su búsqueda en el servidor (líneas de compras y facturas, cliente de una factura). */
+.picker {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.picker input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-white);
+  color: var(--color-text);
+}
+.status {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}

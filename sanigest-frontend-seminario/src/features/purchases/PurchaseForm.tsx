@@ -3,7 +3,9 @@ import { useMemo, useState, type ReactNode } from 'react'
 import {
   Controller, useFieldArray, useForm, useWatch, type Resolver, type UseFormSetError,
 } from 'react-hook-form'
+import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { FormNotice } from '@/shared/components/FormNotice'
+import { ProductPicker } from '@/features/products/ProductPicker'
 import { SupplierPicker } from '@/features/products/SupplierPicker'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
@@ -12,7 +14,6 @@ import {
   Button, ConfirmDialog, MoneyInput, Panel, SelectField, TextAreaField, TextField,
 } from '@/shared/ui'
 import { addDays, todayIso, toPurchaseFormValues, trimPercent } from './model/mappers'
-import { usePurchaseDefaults } from './model/purchasesAccess'
 import {
   CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, typeDefaults,
   WAREHOUSE_MAX, type PurchaseFormOutput, type PurchaseFormValues,
@@ -23,7 +24,6 @@ import {
   PAYMENT_CONDITIONS, PURCHASE_TYPE_OPTION_LABELS, PURCHASE_TYPES, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, RECEPTION_STATUS_LABELS,
   RECEPTION_STATUSES, type PurchaseDetail, type PurchaseStatus, type PurchaseType,
 } from './model/types'
-import { ProductPicker } from './ProductPicker'
 import styles from './PurchaseForm.module.css'
 
 const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
@@ -49,7 +49,7 @@ type PurchaseFormProps = {
 
 /** `#editor-compra` de la maqueta, sin el adjunto (ver api/contract.md): alta y edición de borradores. */
 export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, allowedTypes }: PurchaseFormProps) {
-  const defaults = usePurchaseDefaults(companyId)
+  const defaults = useDocumentDefaults(companyId)
   const { itbisRate, creditTermDays, quantityDecimals } = defaults
   // Se fijan al abrir: una configuración que llega después no cambia lo que ya se ve.
   const [initialValues] = useState(() => (draft
@@ -186,7 +186,7 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
                       ? <TextField label="Descripción del activo" required autoComplete="off" {...register(`lines.${index}.description`)}
                           error={lineErrors?.description?.message} />
                       : <Controller control={control} name={`lines.${index}.productId`} render={({ field }) => (
-                          <ProductPicker companyId={companyId} currentName={draft?.lines[index]?.productName ?? null} {...field}
+                          <ProductPicker companyId={companyId} types={['PRODUCT']} currentName={draft?.lines[index]?.productName ?? null} {...field}
                             error={lineErrors?.productId?.message}
                             onChange={(id, product) => {
                               field.onChange(id)

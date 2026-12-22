@@ -24,6 +24,10 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_PURCHASES?: string
   /** `"true"` simula con MSW la API de compras y gastos (solo en desarrollo). */
   readonly VITE_MOCK_PURCHASES?: string
+  /** `"true"` muestra facturación (listado, alta, ficha y edición de borradores) y su menú. */
+  readonly VITE_FEATURE_INVOICES?: string
+  /** `"true"` simula con MSW la API de facturas y, con ella, el listado de clientes (solo en desarrollo). */
+  readonly VITE_MOCK_INVOICES?: string
 }
 
 interface ImportMeta {

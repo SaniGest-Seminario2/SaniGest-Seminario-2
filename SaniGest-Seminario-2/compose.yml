@@ -73,6 +73,8 @@ services:
       PURCHASING_GRPC_TIMEOUT: ${PURCHASING_GRPC_TIMEOUT:-10s}
       CATALOG_GRPC_TARGET: catalog-service:50055
       CATALOG_GRPC_TIMEOUT: ${CATALOG_GRPC_TIMEOUT:-10s}
+      BILLING_GRPC_TARGET: billing-service:50056
+      BILLING_GRPC_TIMEOUT: ${BILLING_GRPC_TIMEOUT:-10s}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
       # keycloak-provisioner lo registra en Keycloak con el mismo valor.
       GATEWAY_SERVICE_CLIENT_ID: sanigest-gateway-service
@@ -107,6 +109,8 @@ services:
       purchasing-service:
         condition: service_started
       catalog-service:
+        condition: service_started
+      billing-service:
         condition: service_started
       keycloak:
         condition: service_started
@@ -454,6 +458,92 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Billing Service: facturas de venta por empresa (borrador/emision, NCF B01/B02). Interno (sin puertos hacia el
+  # host): se usa a traves del gateway. Autoriza cada operacion con Company Service (CheckPermissions), resuelve al
+  # actor con User Service y valida el cliente (Customer Service) y los productos (Catalog Service) con el JWT del
+  # usuario.
+  billing-service:
+    build:
+      context: .
+      dockerfile: services/billing-service/Dockerfile
+    environment:
+      CONFIG_SERVER_URL: http://config-service:8081
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      BILLING_DB_URL: jdbc:postgresql://billing-db:5432/sanigest_billing
+      BILLING_DB_USERNAME: billing
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD en .env}
+      # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+      REDIS_URL: redis://redis:6379
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      USER_GRPC_TARGET: user-service:50052
+      USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
+      COMPANY_GRPC_TARGET: company-service:50051
+      COMPANY_GRPC_TIMEOUT: ${COMPANY_GRPC_TIMEOUT:-10s}
+      CUSTOMER_GRPC_TARGET: customer-service:50053
+      CUSTOMER_GRPC_TIMEOUT: ${BILLING_CUSTOMER_GRPC_TIMEOUT:-3s}
+      CATALOG_GRPC_TARGET: catalog-service:50055
+      CATALOG_GRPC_TIMEOUT: ${BILLING_CATALOG_GRPC_TIMEOUT:-3s}
+      # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
+      # keycloak-provisioner lo registra en Keycloak con el mismo valor.
+      BILLING_SERVICE_CLIENT_ID: sanigest-billing-service
+      BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET en .env}
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
+      GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
+      GRPC_TLS_PRIVATE_KEY: ${GRPC_TLS_PRIVATE_KEY:-}
+      GRPC_TLS_TRUST_CERTIFICATES: ${GRPC_TLS_TRUST_CERTIFICATES:-}
+    # Las dependencias gRPC solo se ordenan: sus canales conectan bajo demanda y su caida deniega (fail-closed).
+    depends_on:
+      billing-db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      config-service:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      company-service:
+        condition: service_started
+      customer-service:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
+    # Readiness = PostgreSQL.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8089/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
+
+  billing-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_billing
+      POSTGRES_USER: billing
+      POSTGRES_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD en .env}
+    volumes:
+      - billing-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U billing -d sanigest_billing"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   # Catalog Service: productos y servicios por empresa. Interno (sin puertos hacia el host): se usa a traves del gateway.
   # Autoriza cada operacion con Company Service (CheckPermissions) y resuelve al actor con User Service. El
   # proveedor principal de un articulo se consulta en Purchasing Service.
@@ -681,6 +771,7 @@ services:
       CUSTOMER_SERVICE_CLIENT_SECRET: ${CUSTOMER_SERVICE_CLIENT_SECRET:?Define CUSTOMER_SERVICE_CLIENT_SECRET en .env}
       PURCHASING_SERVICE_CLIENT_SECRET: ${PURCHASING_SERVICE_CLIENT_SECRET:?Define PURCHASING_SERVICE_CLIENT_SECRET en .env}
       CATALOG_SERVICE_CLIENT_SECRET: ${CATALOG_SERVICE_CLIENT_SECRET:?Define CATALOG_SERVICE_CLIENT_SECRET en .env}
+      BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET en .env}
       DRY_RUN: ${KEYCLOAK_PROVISION_DRY_RUN:-false}
     volumes:
       - ./infrastructure/keycloak/provision-realm.sh:/opt/sanigest/provision-realm.sh:ro
@@ -730,3 +821,4 @@ volumes:
   customer-db-data:
   purchasing-db-data:
   catalog-db-data:
+  billing-db-data:

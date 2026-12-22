@@ -4,9 +4,12 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.customer.v1.CreateCustomerRequest;
 import com.sanigest.contract.customer.v1.CustomerCategory;
+import com.sanigest.contract.customer.v1.CustomerSort;
 import com.sanigest.contract.customer.v1.CustomerStatus;
 import com.sanigest.contract.customer.v1.CustomerType;
 import com.sanigest.contract.customer.v1.FiscalReceiptType;
+import com.sanigest.contract.customer.v1.GetCustomerRequest;
+import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.PaymentTerm;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CustomerRestMapper;
@@ -21,11 +24,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 
@@ -33,7 +38,8 @@ import reactor.core.publisher.Mono;
 
 /**
  * Clientes de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a Customer Service, que
- * valida el JWT, resuelve al actor y exige {@code CUSTOMERS_CREATE} en la empresa (Company Service). Aquí solo se
+ * valida el JWT, resuelve al actor y exige {@code CUSTOMERS_CREATE} (alta) o {@code CUSTOMERS_READ} (listado y ficha)
+ * en la empresa (Company Service). Aquí solo se
  * valida la forma: tipos, obligatorios, valores de enums y propiedades permitidas. Longitudes, formato de teléfono y
  * correo, y el dígito verificador del documento los valida el servicio.
  * <p>
@@ -45,6 +51,9 @@ import reactor.core.publisher.Mono;
 public class CustomerGatewayController {
 
     static final String CREATED_MESSAGE = "Cliente registrado correctamente";
+    static final String LISTED_MESSAGE = "Clientes obtenidos";
+    static final String READ_MESSAGE = "Cliente obtenido";
+    static final int MAX_QUERY_LENGTH = 100;
     static final Set<String> CREATE_PROPERTIES = Set.of("customerType", "fullName", "taxId", "primaryPhone", "email",
         "secondaryPhone", "address", "province", "municipality", "country", "fiscalReceiptType", "paymentTerm",
         "category", "status", "notes");
@@ -107,6 +116,67 @@ public class CustomerGatewayController {
             return unary("CreateCustomer", observer -> client.createCustomer(request, authorization, observer),
                 HttpStatus.CREATED, CREATED_MESSAGE, CustomerRestMapper::customer);
         });
+    }
+
+    /**
+     * Listado paginado; exige {@code CUSTOMERS_READ}. Filtros: {@code q} (nombre, teléfono, correo o documento),
+     * {@code status} (ACTIVE, INACTIVE), {@code sort} ({@code name,asc} por defecto o {@code createdAt,desc}). Lectura
+     * sin efectos: segura de reintentar. El texto puede ser un documento: no se registra.
+     */
+    @GetMapping
+    public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "page", required = false) String page,
+            @RequestParam(value = "size", required = false) String size,
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "sort", required = false) String sort) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        String text = q == null ? "" : q.strip();
+        if (text.length() > MAX_QUERY_LENGTH) {
+            shape.add("q: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+        }
+        var request = ListCustomersRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
+            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setQuery(text)
+            .setStatus(shape.enumParam("status", status, CustomerRestMapper::parseStatus,
+                CustomerStatus.CUSTOMER_STATUS_UNSPECIFIED, CustomerRestMapper.STATUSES))
+            .setSort(shape.enumParam("sort", sort, CustomerRestMapper::parseSort,
+                CustomerSort.CUSTOMER_SORT_UNSPECIFIED, CustomerRestMapper.SORTS))
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListCustomers", observer -> client.listCustomers(request, authorization, observer),
+            HttpStatus.OK, LISTED_MESSAGE, CustomerRestMapper::customers);
+    }
+
+    /**
+     * Ficha; exige {@code CUSTOMERS_READ}. Un {@code customerId} que no es un UUID es 404, como cualquier cliente que no
+     * existe en la empresa. {@code summary} no es un id: lo reserva el resumen del listado (aún sin implementar).
+     */
+    @GetMapping("/{customerId}")
+    public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
+            @PathVariable("customerId") String customerId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = GetCustomerRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setCustomerId(customerId)
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("GetCustomer", observer -> client.getCustomer(request, authorization, observer),
+            HttpStatus.OK, READ_MESSAGE, CustomerRestMapper::customer);
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)

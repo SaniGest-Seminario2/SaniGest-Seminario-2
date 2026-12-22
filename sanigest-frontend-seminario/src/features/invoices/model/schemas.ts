@@ -1,0 +1,106 @@
+import type { Path } from 'react-hook-form'
+import { z } from 'zod'
+import { DATE_MESSAGE, isPercent, moneyField, PERCENT_MESSAGE, percentField, quantityField } from '@/shared/forms/decimalFields'
+import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { PAYMENT_CONDITIONS, RECEIPT_TYPES, type PaymentCondition, type ReceiptType } from './types'
+
+export const MAX_LINES = 200
+export const NOTES_MAX = 1000
+
+export const CUSTOMER_REQUIRED = 'Selecciona un cliente'
+export const PRODUCT_REQUIRED = 'Selecciona un producto o servicio'
+export const DUE_DATE_REQUIRED = 'Es obligatoria con pago a crédito'
+export const DUE_BEFORE_ISSUE = 'Debe ser igual o posterior a la fecha de emisión'
+export const DUE_NOT_ALLOWED = 'No aplica con pago al contado'
+export const TAX_ID_REQUIRED = 'El cliente no tiene RNC ni cédula: el crédito fiscal lo exige. Usa Consumidor final o completa su ficha.'
+export const LINES_MIN = 'Agrega al menos un artículo'
+export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
+
+/** Valor del desplegable "ITBIS" para una operación exenta: viaja como `itbisRate: "0.00"` + `itbisExempt: true`. */
+export const EXEMPT = 'EXEMPT'
+
+/** Opciones de la maqueta: 18%, 16%, 0% (gravado a tasa 0) y Exento. */
+export const ITBIS_OPTIONS = [
+  { value: '18.00', label: '18%' },
+  { value: '16.00', label: '16%' },
+  { value: '0.00', label: '0%' },
+  { value: EXEMPT, label: 'Exento' },
+] as const
+
+/** Tasa del desplegable → la que se usa en el cálculo. */
+export const rateOf = (itbis: string) => (itbis === EXEMPT ? '0.00' : itbis)
+
+export type InvoiceLineFormValues = {
+  productId: string
+  quantity: string
+  unitPrice: string
+  discountPercent: string
+  /** `"18.00"`, `"16.00"`, `"0.00"` o {@link EXEMPT}. */
+  itbis: string
+}
+
+/**
+ * Valores del formulario. `customerTaxId` no se envía: es el RNC o cédula del cliente elegido, para validar el crédito
+ * fiscal en el cliente igual que el servidor (que lo vuelve a comprobar con su ficha).
+ */
+export type InvoiceFormValues = {
+  customerId: string
+  customerTaxId: string
+  receiptType: ReceiptType
+  paymentCondition: PaymentCondition
+  issueDate: string
+  dueDate: string
+  notes: string
+  lines: InvoiceLineFormValues[]
+}
+
+/**
+ * Reglas del contrato, compartidas por el formulario y el mock. `quantityDecimals` viene de la configuración de la
+ * empresa. Un borrador se valida igual que una factura emitida.
+ */
+export const invoiceSchema = (quantityDecimals: number) => z.object({
+  customerId: z.string().min(1, CUSTOMER_REQUIRED),
+  customerTaxId: z.string(),
+  receiptType: z.enum(RECEIPT_TYPES, { error: REQUIRED }),
+  paymentCondition: z.enum(PAYMENT_CONDITIONS, { error: REQUIRED }),
+  issueDate: z.string().refine(isIsoDate, DATE_MESSAGE),
+  dueDate: z.string().trim(),
+  notes: optionalText(NOTES_MAX),
+  lines: z.array(z.object({
+    productId: z.string().min(1, PRODUCT_REQUIRED),
+    quantity: quantityField(quantityDecimals),
+    unitPrice: moneyField(),
+    discountPercent: percentField(),
+    itbis: z.string().refine((v) => v === EXEMPT || isPercent(v), PERCENT_MESSAGE),
+  }), { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX),
+}).superRefine((v, ctx) => {
+  const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
+  if (v.paymentCondition === 'CREDIT') {
+    if (v.dueDate === '') fail('dueDate', DUE_DATE_REQUIRED)
+    else if (!isIsoDate(v.dueDate)) fail('dueDate', DATE_MESSAGE)
+    else if (isIsoDate(v.issueDate) && v.dueDate < v.issueDate) fail('dueDate', DUE_BEFORE_ISSUE)
+  } else if (v.dueDate !== '') fail('dueDate', DUE_NOT_ALLOWED)
+  if (v.receiptType === 'CREDITO_FISCAL' && v.customerId !== '' && v.customerTaxId.trim() === '') fail('receiptType', TAX_ID_REQUIRED)
+})
+
+export type InvoiceFormOutput = z.output<ReturnType<typeof invoiceSchema>>
+
+export const emptyInvoiceLine = (itbis: string): InvoiceLineFormValues => ({
+  productId: '', quantity: '1', unitPrice: '0.00', discountPercent: '0', itbis,
+})
+
+export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: string; itbisRate: string }): InvoiceFormValues {
+  return {
+    customerId: '', customerTaxId: '', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', issueDate, dueDate: '', notes: '',
+    lines: [emptyInvoiceLine(itbisRate)],
+  }
+}
+
+const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbis'] as const
+
+/** Campos que pueden recibir un error del servidor; el resto va al aviso general. */
+export const INVOICE_FORM_FIELDS = [
+  'customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', 'notes', 'lines',
+  ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),
+] as Path<InvoiceFormValues>[]

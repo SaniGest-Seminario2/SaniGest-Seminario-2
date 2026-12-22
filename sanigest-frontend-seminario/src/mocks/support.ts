@@ -1,4 +1,5 @@
 import { HttpResponse } from 'msw'
+import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 
 /** Utilidades comunes de los backends simulados: las mismas reglas de forma que el gateway. */
 
@@ -84,4 +85,29 @@ export function seedRnc(index: number): string {
   const sum = [7, 9, 8, 6, 5, 4, 3, 2].reduce((total, weight, i) => total + weight * Number(base[i]), 0)
   const remainder = sum % 11
   return `${base}${remainder === 0 ? 2 : remainder === 1 ? 1 : 11 - remainder}`
+}
+
+// === Parámetros de los listados de documentos (compras, facturas) ===
+
+export function enumParam<T extends string>(url: URL, name: string, values: readonly T[], errors: string[]): T | undefined {
+  const raw = url.searchParams.get(name)
+  const value = values.find((v) => v === raw)
+  if (raw !== null && value === undefined) errors.push(`${name}: Valor no permitido. Valores: ${values.join(', ')}`)
+  return value
+}
+
+export function queryInt(url: URL, name: string, min: number, max: number, fallback: number, errors: string[]): number {
+  const raw = url.searchParams.get(name)
+  if (raw === null || raw === '') return fallback
+  const value = Number(raw)
+  if (Number.isInteger(value) && value >= min && value <= max) return value
+  errors.push(`${name}: Debe ser un entero entre ${min} y ${max}`)
+  return fallback
+}
+
+export function dateParam(url: URL, name: string, errors: string[]): string | undefined {
+  const raw = url.searchParams.get(name)
+  if (raw === null || raw === '') return undefined
+  if (!isIsoDate(raw)) errors.push(`${name}: Debe ser una fecha AAAA-MM-DD`)
+  return raw
 }

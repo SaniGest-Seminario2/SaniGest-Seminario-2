@@ -17,6 +17,10 @@ import { EditPurchaseRoute } from '@/features/purchases/EditPurchasePage'
 import { NewPurchaseRoute } from '@/features/purchases/NewPurchasePage'
 import { PurchaseDetailRoute } from '@/features/purchases/PurchaseDetailPage'
 import { PurchasesListRoute } from '@/features/purchases/PurchasesListPage'
+import { EditInvoiceRoute } from '@/features/invoices/EditInvoicePage'
+import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
+import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
+import { NewInvoiceRoute } from '@/features/invoices/NewInvoicePage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
 import { WelcomePage } from '@/features/onboarding/WelcomePage'
@@ -82,6 +86,11 @@ export const routes: RouteObject[] = [
               { path: 'purchases/new', element: <NewPurchaseRoute /> },
               { path: 'purchases/:purchaseId', element: <PurchaseDetailRoute /> },
               { path: 'purchases/:purchaseId/edit', element: <EditPurchaseRoute /> },
+              // Detrás de VITE_FEATURE_INVOICES: con el flag apagado responde "Página no encontrada".
+              { path: 'invoices', element: <InvoicesListRoute /> },
+              { path: 'invoices/new', element: <NewInvoiceRoute /> },
+              { path: 'invoices/:invoiceId', element: <InvoiceDetailRoute /> },
+              { path: 'invoices/:invoiceId/edit', element: <EditInvoiceRoute /> },
             ],
           },
         ],

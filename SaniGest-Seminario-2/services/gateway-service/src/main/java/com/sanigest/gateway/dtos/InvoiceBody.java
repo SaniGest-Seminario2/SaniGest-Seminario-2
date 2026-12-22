@@ -1,0 +1,38 @@
+package com.sanigest.gateway.dtos;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Ficha de una factura. Dinero, cantidades y tasas son cadenas decimales; los opcionales sin valor son {@code null}.
+ * {@code ncf} y {@code paymentStatus} son {@code null} en los borradores.
+ */
+public record InvoiceBody(
+    String id,
+    long companyId,
+    String number,
+    String status,
+    String receiptType,
+    String ncf,
+    String customerId,
+    String customerName,
+    String customerTaxId,
+    String paymentCondition,
+    String issueDate,
+    String dueDate,
+    String notes,
+    List<InvoiceLineBody> lines,
+    InvoiceAmountsBody totals,
+    String balance,
+    String paymentStatus,
+    long version,
+    Instant createdAt,
+    Instant updatedAt
+) {
+
+    /** Sin NCF, documento, notas ni importes: un log accidental no debe registrar datos fiscales. */
+    @Override
+    public String toString() {
+        return "InvoiceBody[id=" + id + ", status=" + status + "]";
+    }
+}

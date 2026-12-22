@@ -56,6 +56,13 @@ export const featureFlags = {
   get purchases(): boolean {
     return flag(import.meta.env.VITE_FEATURE_PURCHASES)
   },
+  /**
+   * Facturación (rutas `/invoices/...` y menú). Apagada por defecto: aún no hay backend; el contrato propuesto está en
+   * src/features/invoices/api/contract.md.
+   */
+  get invoices(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_INVOICES)
+  },
   /** Handlers de MSW de clientes (docs/api/customers-list.md) en el navegador. */
   get mockCustomers(): boolean {
     return flag(import.meta.env.VITE_MOCK_CUSTOMERS)
@@ -71,5 +78,12 @@ export const featureFlags = {
   /** Handlers de MSW de compras y gastos (src/features/purchases/api/contract.md) en el navegador. */
   get mockPurchases(): boolean {
     return flag(import.meta.env.VITE_MOCK_PURCHASES)
+  },
+  /**
+   * Handlers de MSW de facturas (src/features/invoices/api/contract.md) en el navegador, para trabajar sin
+   * billing-service. También registra el mock de clientes: el formulario elige el cliente de ese listado.
+   */
+  get mockInvoices(): boolean {
+    return flag(import.meta.env.VITE_MOCK_INVOICES)
   },
 }

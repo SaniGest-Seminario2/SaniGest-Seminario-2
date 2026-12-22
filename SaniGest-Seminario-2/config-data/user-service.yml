@@ -85,6 +85,9 @@ sanigest:
         - client-id: sanigest-catalog-service
           methods:
             - sanigest.user.v1.UserService/GetCurrentUser
+        - client-id: sanigest-billing-service
+          methods:
+            - sanigest.user.v1.UserService/GetCurrentUser
 
 # Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
 # sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.

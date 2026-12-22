@@ -53,4 +53,25 @@ class CustomerFacadeTest {
         assertThrows(ServiceException.class, () -> facade.create(individual(10, "123"), TOKEN));
         verifyNoInteractions(users, permissions, service);
     }
+
+    @Test
+    void readingRequiresCustomersReadWithoutResolvingTheActor() {
+        UUID id = UUID.fromString("3f2504e0-4f89-41d3-9a0c-0305e82c3301");
+
+        facade.get(10, id, TOKEN);
+
+        verify(permissions).requirePermission(10, "CUSTOMERS_READ", TOKEN);
+        verify(service).get(10, id);
+        verifyNoInteractions(users);
+    }
+
+    @Test
+    void deniedReadNeverQueries() {
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
+            .when(permissions).requirePermission(10, "CUSTOMERS_READ", TOKEN);
+
+        assertThrows(ServiceException.class, () -> facade.list(new com.sanigest.customer.dtos.CustomerQuery(10, 0, 20,
+            "", null, null), TOKEN, c -> c));
+        verifyNoInteractions(service);
+    }
 }

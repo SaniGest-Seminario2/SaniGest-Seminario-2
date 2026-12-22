@@ -1,6 +1,7 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faBox, faBuilding, faCartShopping, faTruck, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { faBox, faBuilding, faCartShopping, faReceipt, faTruck, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
+import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
@@ -29,15 +30,18 @@ const useNewCustomerVisible = () => {
 const useSuppliersVisible = () => useSuppliersAccess().canRead
 const useProductsVisible = () => useProductsAccess().canRead
 const usePurchasesVisible = () => usePurchasesAccess().canRead
+const useInvoicesVisible = () => useInvoicesAccess().canRead
 
 /*
  * Iconos de la maqueta para los módulos que aún no tienen backend (no se agregan al menú hasta que existan):
- * Dashboard faTableCellsLarge · Facturación faReceipt · Caja y cobros faWallet · Ventas faCartShopping ·
+ * Dashboard faTableCellsLarge · Caja y cobros faWallet · Ventas faCartShopping ·
  * Cuentas por cobrar faArrowDown · Cuentas por pagar faArrowUp ·
  * Ingresos y egresos faRightLeft · Reportes financieros faChartLine
  */
 export const APP_MODULES: readonly AppModule[] = [
   { to: '/team', label: 'Empresa y equipo', icon: faBuilding, anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
+  // Detrás de VITE_FEATURE_INVOICES e INVOICES_READ (lo decide `useInvoicesAccess`). En la maqueta va tras el Dashboard.
+  { to: '/invoices', label: 'Facturación', icon: faReceipt, useVisible: useInvoicesVisible },
   // Detrás de VITE_FEATURE_CUSTOMERS y CUSTOMERS_READ. Sin el listado, el menú lleva directo al alta.
   { to: '/customers', label: 'Clientes', icon: faUsers, useVisible: useCustomersVisible },
   { to: '/customers/new', label: 'Nuevo cliente', icon: faUsers, useVisible: useNewCustomerVisible },

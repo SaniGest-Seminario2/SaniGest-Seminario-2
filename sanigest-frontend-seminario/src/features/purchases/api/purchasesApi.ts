@@ -1,19 +1,10 @@
-import { baseApi, companyPath, isApiError, isUncertainWrite } from '@/shared/api'
+import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
+import { toFormFieldErrors } from '@/shared/forms/fieldPaths'
 import type {
   CreatePurchaseRequest, PurchaseDetail, PurchaseListParams, PurchasesPage, UpdatePurchaseRequest,
 } from '../model/types'
 
 type PurchaseKey = { companyId: number; id: string }
-
-/**
- * Los errores por campo del contrato usan `lines[0].quantity`; el formulario, `lines.0.quantity`. Se traducen aquí
- * para que el resto de la feature no dependa del formato de la API.
- */
-export function toFormFieldErrors(error: unknown): unknown {
-  if (!isApiError(error)) return error
-  const fieldErrors = Object.fromEntries(Object.entries(error.fieldErrors).map(([field, message]) => [field.replace(/\[(\d+)\]/g, '.$1'), message]))
-  return { ...error, fieldErrors }
-}
 
 const purchasePath = ({ companyId, id }: PurchaseKey) => companyPath(companyId, `/purchases/${encodeURIComponent(id)}`)
 

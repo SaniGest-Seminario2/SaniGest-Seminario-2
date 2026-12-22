@@ -3,9 +3,14 @@ package com.sanigest.customer.service;
 import com.sanigest.customer.client.CompanyPermissionClient;
 import com.sanigest.customer.client.CurrentUserResolver;
 import com.sanigest.customer.dtos.CreateCustomerCommand;
+import com.sanigest.customer.dtos.CustomerPage;
+import com.sanigest.customer.dtos.CustomerQuery;
 import com.sanigest.customer.entity.Customer;
 import com.sanigest.customer.enums.CustomerPermission;
 import com.sanigest.customer.policy.CustomerPolicy;
+
+import java.util.UUID;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
 
@@ -37,5 +42,20 @@ public class CustomerFacade {
         permissions.requirePermission(normalized.companyId(), CustomerPermission.CUSTOMERS_CREATE.name(),
             authorization);
         return service.create(normalized, actor.userId());
+    }
+
+    /**
+     * Ficha: exige {@code CUSTOMERS_READ}. No resuelve el actor: {@code CheckPermissions} ya evalúa su membresía y la
+     * lectura no registra autoría. También la usa Billing Service (delegada) para validar el cliente de una factura.
+     */
+    public Customer get(long companyId, UUID customerId, String authorization) {
+        permissions.requirePermission(companyId, CustomerPermission.CUSTOMERS_READ.name(), authorization);
+        return service.get(companyId, customerId);
+    }
+
+    /** Listado: exige {@code CUSTOMERS_READ}. */
+    public <T> CustomerPage<T> list(CustomerQuery query, String authorization, Function<Customer, T> mapper) {
+        permissions.requirePermission(query.companyId(), CustomerPermission.CUSTOMERS_READ.name(), authorization);
+        return service.list(query, mapper);
     }
 }

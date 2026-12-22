@@ -1,0 +1,178 @@
+# API de facturas (Billing Service)
+
+Pantallas del frontend: `/invoices` (listado), `/invoices/new`, `/invoices/{id}` y `/invoices/{id}/edit` (solo
+borradores). El selector de cliente del formulario usa el listado de clientes (más abajo).
+
+## Arquitectura
+
+```
+Frontend ──REST──▶ gateway-service ──gRPC InvoiceService──▶ billing-service ──▶ PostgreSQL (invoices, invoice_lines,
+                   (forma)                                   │                     invoice_sequences, ncf_sequences)
+                                                             ├─ user-service      GetCurrentUser (autor del alta)
+                                                             ├─ company-service   CheckPermissions
+                                                             ├─ customer-service  GetCustomer (cliente de la factura)
+                                                             └─ catalog-service   GetProduct (líneas)
+```
+
+- Mismo patrón que [purchase-api.md](purchase-api.md): el gateway solo valida la forma; el servicio valida el negocio,
+  autoriza en Company Service (fail-closed) y escribe. Las llamadas remotas ocurren **fuera** de la transacción
+  (`InvoiceFacade` → `InvoiceService @Transactional`). El número interno y el NCF se asignan dentro de la
+  transacción: si se revierte, no se consumen.
+- Todas las llamadas gRPC son delegadas (JWT del usuario + client credentials del servicio). Matriz en
+  `config-data/*.yml` y [service-to-service-auth.md](service-to-service-auth.md): gateway → `InvoiceService/*`;
+  billing → customer `CustomerService/GetCustomer` (scope `sanigest.customer.delegated`) y catalog
+  `ProductService/GetProduct` (scope `sanigest.catalog.delegated`). Scope y cliente propios
+  (`sanigest.billing.delegated`, `sanigest-billing-service`) en `infrastructure/keycloak/provision-realm.sh`.
+- Contrato: `libraries/billing-contract/src/main/proto/invoice.proto`; cliente reutilizable:
+  `libraries/grpc-communication/.../billing/InvoiceServiceClient`.
+- Puertos: HTTP 8089 (solo actuator), gRPC 50056. Base de datos propia `billing-db` (`BILLING_DB_PASSWORD`).
+
+## Permisos
+
+Ya existían en Company Service ([company-rbac.md](company-rbac.md)):
+
+| Acción | Permiso | Roles |
+|---|---|---|
+| Listado y ficha | `INVOICES_READ` | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
+| Crear | `INVOICES_CREATE` | OWNER, ADMIN, BILLER |
+| Editar un borrador (y emitirlo) | `INVOICES_CREATE` | Igual que crear |
+| Anular (fuera de alcance) | `INVOICES_CANCEL` | OWNER, ADMIN |
+
+**No existe `INVOICES_UPDATE`**: quien puede crear una factura puede corregir su borrador antes de emitirla. Además,
+escribir exige `CUSTOMERS_READ` (Customer Service lo comprueba al leer el cliente) y `PRODUCTS_READ` (Catalog Service,
+al leer cada producto). Los tres roles con `INVOICES_CREATE` los tienen.
+
+## Endpoints
+
+Base: `/companies/{companyId}/invoices`. Respuestas con el envoltorio `{ success, message, data }`.
+
+| Método | Ruta | Éxito |
+|---|---|---|
+| `GET` | `/` | 200 + página con `summary` |
+| `GET` | `/{invoiceId}` | 200 + ficha |
+| `POST` | `/` (cabecera `Idempotency-Key: <UUID>` obligatoria) | 201 + ficha |
+| `PUT` | `/{invoiceId}` (cuerpo + `version`) | 200 + ficha |
+
+### Listado
+
+| Parámetro | Valores |
+|---|---|
+| `search` | ≤ 100. Número, NCF o nombre del cliente; sin acentos ni mayúsculas; `%` y `_` literales |
+| `status` | `PAID`, `PENDING`, `PARTIAL` (emitidas por estado de cobro) o `DRAFT` |
+| `paymentCondition` | `CASH`, `CREDIT` |
+| `from`, `to` | `AAAA-MM-DD` sobre `issueDate`, inclusive. `from > to` → 400 `from: Debe ser anterior o igual a to` |
+| `page`, `size` | 0–10000 y 1–100 (defecto 0 y 20) |
+| `sort` | `-issueDate` (defecto) o `issueDate`; desempata por número |
+
+```json
+{
+  "items": [{ "id": "…", "number": "FAC-000012", "customerId": "…", "customerName": "Comercial Duarte SRL",
+    "issueDate": "2026-12-20", "dueDate": "2027-01-19", "paymentCondition": "CREDIT", "total": "11800.00",
+    "balance": "11800.00", "paymentStatus": "PENDING", "status": "ISSUED" }],
+  "page": 0, "size": 20, "totalElements": 1, "totalPages": 1,
+  "summary": { "invoiced": "11800.00", "collected": "0.00", "outstanding": "11800.00", "count": 1 }
+}
+```
+
+`summary` suma **todas** las facturas emitidas del filtro (no solo la página) y **nunca** los borradores.
+`collected = invoiced − outstanding`. Filtrar por `status=DRAFT` da un `summary` en cero.
+
+### Ficha
+
+`id, companyId, number, status (DRAFT | ISSUED), receiptType, ncf, customerId, customerName, customerTaxId,
+paymentCondition, issueDate, dueDate, notes, lines[], totals { subtotal, discount, itbis, total }, balance,
+paymentStatus, version, createdAt, updatedAt`.
+
+Cada línea: `productId, productName, productType (PRODUCT | SERVICE), quantity, unitPrice, discountPercent, itbisRate,
+itbisExempt, subtotal, discount, itbis, total`. Nombre y tipo del producto, y nombre y documento del cliente, son los
+del momento de guardar.
+
+### Cuerpo de escritura
+
+| Campo | Regla |
+|---|---|
+| `customerId` | UUID de un cliente **ACTIVE** de la empresa |
+| `receiptType` | `CONSUMIDOR_FINAL` o `CREDITO_FISCAL`. Crédito fiscal exige que el cliente tenga RNC o cédula (400 en `receiptType`) |
+| `paymentCondition` | `CASH` o `CREDIT` |
+| `issueDate` | `AAAA-MM-DD` |
+| `dueDate` | Obligatoria con `CREDIT` y ≥ `issueDate`; con `CASH`, 400 `dueDate: Solo aplica con pago a crédito` |
+| `notes?` | ≤ 1000 |
+| `status` | `DRAFT` o `ISSUED` |
+| `lines` | 1–200 de `{ productId, quantity, unitPrice, discountPercent?, itbisRate, itbisExempt? }` |
+
+- Cada producto debe existir en el catálogo de la empresa, ser `PRODUCT` o `SERVICE` y estar `ACTIVE` (400 en
+  `lines[i].productId`).
+- Números como cadenas decimales sin signo: `quantity` > 0 (≤ 4 decimales), `unitPrice` ≥ 0 (≤ 2), `discountPercent`
+  e `itbisRate` 0–100 (≤ 2). `discountPercent` ausente = 0.
+- **Exento frente a tasa 0**: una línea exenta envía `itbisRate: "0.00"` e `itbisExempt: true`. `itbisExempt: true`
+  con otra tasa → 400 `lines[i].itbisRate: Una línea exenta debe tener tasa 0`. El importe es el mismo; la marca sirve
+  a los reportes fiscales (606/607).
+- **`ncf` no se admite** (400 `ncf: campo no permitido`), como cualquier otra propiedad desconocida.
+- Los borradores se validan igual que las emitidas. Errores 400 con `data: "campo: mensaje; ..."`.
+
+### Importes
+
+Los calcula el servidor: HALF_UP a 2 decimales **por línea** y los totales suman los importes ya redondeados
+(`InvoiceCalculator`, misma regla que compras y que la vista previa del frontend):
+`subtotal = round2(cantidad × precio)`, `descuento = round2(subtotal × % / 100)`,
+`itbis = round2((subtotal − descuento) × tasa / 100)`, `total = subtotal − descuento + itbis`.
+
+### Número, NCF, emisión y cobro
+
+- **Número interno** `FAC-000001`, correlativo por empresa (`invoice_sequences`); se asigna también a los borradores
+  y no cambia.
+- **NCF**: se asigna al emitir (alta con `ISSUED` o edición de un borrador a `ISSUED`) con el siguiente valor de la
+  serie del comprobante, por empresa (`ncf_sequences`): `B01` (crédito fiscal) o `B02` (consumidor final) + 8 dígitos.
+  Un borrador tiene `ncf: null`. Índice único `(company_id, ncf)` como garantía final.
+- **Rango autorizado (DGII)**: `ncf_sequences.range_end` y `expires_on` limitan la serie; fuera de ellos la emisión es
+  400 en `receiptType` (secuencia agotada o vencida) y no se consume nada. Sin valores cargados solo se limita a los 8
+  dígitos. Aún no hay API ni pantalla para cargarlos (ver Pendientes).
+- Al emitir: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `balance = total`. Un borrador tiene
+  `paymentStatus: null` y `balance: "0.00"`. `PARTIAL` y los cobros los moverá Cuentas por cobrar.
+
+### Alta idempotente
+
+`Idempotency-Key` ausente o que no es UUID → 400. La misma clave en la empresa devuelve la factura ya creada (201),
+sin volver a consultar el cliente ni el catálogo, ni gastar otro número o NCF. Dos envíos simultáneos con la misma
+clave: el índice único parcial `uk_invoices_company_idempotency_key` deja uno y el otro devuelve el ganador.
+
+### Edición
+
+Solo borradores, con su `version`. 409 si `version` no es la vigente o si la factura ya está `ISSUED` (inmutable: las
+correcciones serán notas de crédito o anulaciones). 404 si no existe en la empresa o el id no es un UUID. La fila se
+bloquea (`FOR UPDATE`) durante la edición.
+
+### Errores
+
+| Situación | HTTP |
+|---|---|
+| Sin `Authorization` | 401 |
+| Forma, reglas, cliente inexistente/inactivo, crédito fiscal sin documento, producto inválido, `ncf` enviado, secuencia de NCF agotada/vencida | 400 |
+| Sin permiso (también sin `CUSTOMERS_READ` o `PRODUCTS_READ` al escribir) | 403 |
+| No existe en la empresa | 404 |
+| Versión vieja o factura ya emitida | 409 (enmascarado) |
+| Servicios dependientes caídos o lentos | 503 / 504 |
+
+## Clientes: listado y ficha (customer-service)
+
+Agregados para el selector de clientes de la factura (antes customer-service solo tenía el alta). Exigen
+`CUSTOMERS_READ`.
+
+| Método | Ruta | Éxito |
+|---|---|---|
+| `GET` | `/companies/{companyId}/customers` | 200 + `{ items, page, size, totalElements, totalPages }` |
+| `GET` | `/companies/{companyId}/customers/{customerId}` | 200 + ficha (mismo cuerpo que el alta) |
+
+Listado: `q` (≤ 100; nombre, correo o teléfono sin mayúsculas; si son solo dígitos, ignorando guiones y espacios,
+también el documento), `status` (`ACTIVE`, `INACTIVE`), `sort` (`name,asc` por defecto o `createdAt,desc`), `page`,
+`size`. Filas: `id, customerType, fullName, taxId, primaryPhone, paymentTerm, status, outstandingBalance` (`null` hasta
+Cuentas por cobrar). La búsqueda **sí** distingue acentos (no hay columna normalizada todavía).
+
+Billing Service usa `GetCustomer` (gRPC) para validar el cliente y guardar su nombre y documento.
+
+## Pendientes (fuera de alcance)
+
+- Cobros (Cuentas por cobrar), anulación (`INVOICES_CANCEL`), notas de crédito y e-CF.
+- API/pantalla para cargar los rangos de NCF autorizados por la DGII (`ncf_sequences.range_end`, `expires_on`).
+- Clientes: `GET .../customers/summary`, `PUT .../customers/{id}`, `version` en la ficha y `creditTermDays`
+  (el frontend usa `defaultCreditTermDays` de la configuración mientras no exista).

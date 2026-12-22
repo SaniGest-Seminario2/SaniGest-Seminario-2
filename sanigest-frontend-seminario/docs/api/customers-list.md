@@ -1,7 +1,8 @@
 # Clientes: contrato propuesto (listado, resumen, ficha y edición)
 
-> **Estado: propuesto, sin backend.** customer-service solo implementa el alta (`POST`, ver `docs/customer-api.md` del
-> backend). Estas pantallas están detrás de `VITE_FEATURE_CUSTOMERS` (apagado por defecto) y `src/mocks/customers.ts`
+> **Estado: parcial.** customer-service implementa el alta (`POST`), el listado (`GET .../customers`) y la ficha
+> (`GET .../customers/{id}`, sin `version` ni `outstandingBalance` todavía); ver `docs/invoice-api.md` del backend. El
+> resumen y la edición siguen sin backend. Estas pantallas están detrás de `VITE_FEATURE_CUSTOMERS` (apagado por defecto) y `src/mocks/customers.ts`
 > simula el contrato en los tests y, con `VITE_MOCK_CUSTOMERS=true`, en el navegador.
 > Si algo cambia, actualizar este documento y `src/features/customers/model/types.ts` en el mismo PR.
 
