@@ -29,9 +29,12 @@ export function usePurchasesAccess(): PurchasesAccess {
   const expenses = {
     read: usePermission('EXPENSES_READ'), create: usePermission('EXPENSES_CREATE'), update: usePermission('EXPENSES_UPDATE'),
   }
+  // Una compra lee cada producto en Catalog Service: sin PRODUCTS_READ no se puede crear ni editar.
+  const products = usePermission('PRODUCTS_READ')
   const { isLoading } = useActivePermissions()
   const types = (action: 'read' | 'create' | 'update') => (featureFlags.purchases
-    ? PURCHASE_TYPES.filter((type) => (type === 'EXPENSE' ? expenses : purchases)[action])
+    ? PURCHASE_TYPES.filter((type) => (type === 'EXPENSE' ? expenses : purchases)[action]
+      && (type !== 'PURCHASE' || action === 'read' || products))
     : [])
   const readableTypes = types('read')
   const creatableTypes = types('create')

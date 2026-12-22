@@ -22,7 +22,7 @@ export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseSt
   }
   const amounts = (line: { quantity: string; unitCost: string; discountPercent: string; itbisRate: string }) => ({
     quantity: quantityText(line.quantity), unitCost: line.unitCost,
-    discountPercent: percentText(line.discountPercent), itbisRate: percentText(line.itbisRate),
+    ...(line.discountPercent.trim() ? { discountPercent: percentText(line.discountPercent) } : {}), itbisRate: percentText(line.itbisRate),
   })
   switch (values.type) {
     case 'PURCHASE':

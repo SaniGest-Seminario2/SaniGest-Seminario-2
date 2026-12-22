@@ -206,6 +206,30 @@ describe('acceso', () => {
     expect(labels).toEqual(['Todas las operaciones', 'Gasto'])
   })
 
+  it('por rol: indicadores de los tipos legibles y un tipo no permitido en la URL se descarta', async () => {
+    const MANAGER = ['PURCHASES_READ', 'PURCHASES_CREATE', 'PURCHASES_UPDATE', 'SUPPLIERS_READ', 'PRODUCTS_READ']
+    const VIEWER = ['PURCHASES_READ', 'EXPENSES_READ', 'SUPPLIERS_READ', 'PRODUCTS_READ']
+    const types: (string | null)[] = []
+    server.use(http.get(PURCHASES_URL, ({ request }) => { types.push(new URL(request.url).searchParams.get('type')) }))
+    setup('/purchases?type=EXPENSE', { permissions: MANAGER })
+    await screen.findByRole('table')
+    expect(screen.queryByText('Gastos operativos')).toBeNull()
+    expect(screen.getByText('Activos')).toBeTruthy()
+    expect(screen.getByRole('link', { name: '+ Registrar compra o gasto' })).toBeTruthy()
+    expect(types.every((t) => t === null)).toBe(true)
+    cleanup()
+    setup('/purchases', { permissions: VIEWER })
+    await screen.findByRole('table')
+    expect(screen.getByText('Gastos operativos')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: '+ Registrar compra o gasto' })).toBeNull()
+  })
+
+  it('sin PRODUCTS_READ no se ofrece "Compra" en el alta', async () => {
+    setup('/purchases/new', { permissions: ALL.filter((p) => p !== 'PRODUCTS_READ') })
+    const type = await screen.findByRole('combobox', { name: 'Tipo de operación' }) as HTMLSelectElement
+    expect(Array.from(type.options).map((o) => o.value)).toEqual(['EXPENSE', 'ASSET'])
+  })
+
   it('con solo EXPENSES_CREATE el alta abre como gasto y no ofrece compras ni activos', async () => {
     setup({ pathname: '/purchases/new', state: { from: '/purchases' } }, { permissions: ACCOUNTANT })
     await screen.findByRole('heading', { name: 'Registrar compra o gasto' })
@@ -372,7 +396,7 @@ describe('formulario', () => {
     expect(screen.getByRole('link', { name: 'Revisar el listado' }).getAttribute('href')).toBe('/purchases')
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(keys).toHaveLength(1)
-    await userEvent.click(button('Guardar borrador'))
+    await userEvent.click(button('Reintentar'))
     await screen.findByText('Operación guardada')
     expect(keys).toHaveLength(2)
     expect(keys[1]).toBe(keys[0])
@@ -385,6 +409,25 @@ describe('formulario', () => {
     await fillPurchase()
     await userEvent.click(button('Guardar borrador'))
     expect(await within(line(1)).findByText('Excede la existencia permitida')).toBeTruthy()
+  })
+
+  it('tras un 400 la clave se renueva solo si cambian los datos', async () => {
+    const keys: (string | null)[] = []
+    await openNew()
+    server.use(http.post(PURCHASES_URL, ({ request }) => {
+      keys.push(request.headers.get('Idempotency-Key'))
+      return keys.length < 3 ? fail(400, 'Error de validación', 'notes: Inválido') : undefined
+    }))
+    await fillPurchase()
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Inválido')
+    await userEvent.click(button('Guardar borrador'))
+    await waitFor(() => expect(keys).toHaveLength(2))
+    expect(keys[1]).toBe(keys[0])
+    await userEvent.type(field('Observaciones'), 'Otra')
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Operación guardada')
+    expect(keys[2]).not.toBe(keys[0])
   })
 })
 
