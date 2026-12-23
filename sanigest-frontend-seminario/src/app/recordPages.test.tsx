@@ -23,6 +23,8 @@ import { makeStore } from './store'
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
+  // La edición de clientes aún no tiene backend: estos casos la prueban contra el mock.
+  vi.stubEnv('VITE_FEATURE_CUSTOMERS_EDIT', 'true')
   vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
 })
 afterEach(() => {
@@ -364,15 +366,30 @@ describe.each(MODULES)('$resource: edición', (m) => {
 describe('customers: pestañas de la ficha', () => {
   const path = `/customers/${CUSTOMER_ID(0)}`
 
-  it('Información: orden de la maqueta, sin límite de crédito', async () => {
+  it('Información: orden de la maqueta, sin límite de crédito; sin Cuentas por cobrar el balance es "Sin información"', async () => {
     setup(path)
     await screen.findByRole('heading', { level: 2, name: 'Sarai Rodríguez' })
     expect(screen.getByText('Persona física · Activo')).toBeTruthy()
     const labels = [...document.querySelectorAll('article small')].map((e) => e.textContent)
     expect(labels).toEqual(['Teléfono', 'Correo', 'Condición de pago', 'Balance pendiente', 'Cédula o RNC', 'Teléfono alternativo',
       'Dirección', 'Provincia', 'Municipio', 'País', 'Comprobante habitual', 'Categoría', 'Observaciones'])
-    expect(screen.getByText('RD$ 84,500.00')).toBeTruthy()
+    const balance = screen.getByText('Balance pendiente').parentElement as HTMLElement
+    expect(within(balance).getByText('Sin información')).toBeTruthy()
     expect(screen.queryByText(/Límite de crédito|Crédito disponible/)).toBeNull()
+  })
+
+  it('ficha real (mismo cuerpo que el alta): sin version ni saldo y con los vacíos omitidos', async () => {
+    setup(path)
+    server.use(http.get(apiUrl(`/companies/1/customers/${CUSTOMER_ID(0)}`), () => ok({
+      id: CUSTOMER_ID(0), companyId: 1, customerType: 'LEGAL_ENTITY', fullName: 'Comercial Duarte SRL', taxId: '130000002',
+      country: 'República Dominicana', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'CREDIT', category: 'REGULAR',
+      status: 'ACTIVE', createdBy: 'u1', createdAt: '2026-12-14T14:00:00Z', updatedAt: '2026-12-14T14:00:00Z',
+    })))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Comercial Duarte SRL' })).toBeTruthy()
+    expect(screen.getByText('Persona jurídica · Activo')).toBeTruthy()
+    expect(screen.getByText('Crédito fiscal')).toBeTruthy()
+    const phone = screen.getByText('Teléfono').parentElement as HTMLElement
+    expect(within(phone).getByText('Sin información')).toBeTruthy()
   })
 
   it('la pestaña va en la URL y no pierde los filtros del listado', async () => {
@@ -381,10 +398,10 @@ describe('customers: pestañas de la ficha', () => {
     expect(button('Pagos').getAttribute('aria-pressed')).toBe('true')
     await userEvent.click(button('Facturas'))
     expect(router.state.location.search).toBe('?tab=invoices')
-    expect(screen.getByText('Las facturas estarán disponibles cuando se habilite Facturación.')).toBeTruthy()
+    expect(screen.getByText('Las facturas del cliente estarán disponibles próximamente.')).toBeTruthy()
     await userEvent.click(button('Estado de cuenta'))
     expect(router.state.location.search).toBe('?tab=statement')
-    expect(screen.getByText('RD$ 84,500.00')).toBeTruthy()
+    expect(screen.getByText('Sin información')).toBeTruthy()
     expect(screen.getByText('El detalle estará disponible cuando se habilite Cuentas por cobrar.')).toBeTruthy()
     await userEvent.click(button('Información'))
     expect(router.state.location.search).toBe('')
@@ -395,6 +412,61 @@ describe('customers: pestañas de la ficha', () => {
   it('sin balance: "Sin información" en Estado de cuenta', async () => {
     setup(`/customers/${CUSTOMER_ID(5)}?tab=statement`)
     expect(await screen.findByText('Sin información')).toBeTruthy()
+  })
+})
+
+describe('customers: listado y ficha reales, sin edición ni resumen (VITE_FEATURE_CUSTOMERS_EDIT apagado)', () => {
+  beforeEach(() => vi.stubEnv('VITE_FEATURE_CUSTOMERS_EDIT', 'false'))
+
+  it('listado: sin indicadores ni "Editar"; el saldo null es "—"', async () => {
+    let summaryCalls = 0
+    setup('/customers')
+    server.use(http.get(apiUrl('/companies/1/customers/summary'), () => { summaryCalls++ }))
+    const row = (await screen.findByRole('cell', { name: 'Ana Pérez 1' })).closest('tr') as HTMLElement
+    expect(within(row).getByRole('link', { name: 'Ver ficha' })).toBeTruthy()
+    expect(within(row).queryByRole('link', { name: 'Editar' })).toBeNull()
+    expect(within(row).getAllByRole('cell').map((c) => c.textContent)).toContain('—')
+    expect(screen.queryByText('Total de clientes')).toBeNull()
+    expect(summaryCalls).toBe(0)
+    expect(screen.getByPlaceholderText('Busca por nombre, documento o teléfono')).toBeTruthy()
+  })
+
+  it('los filtros van en la URL y se envían como q y status; sin resultados, estado vacío', async () => {
+    const requests: URL[] = []
+    const { router } = setup('/customers')
+    server.events.on('request:start', ({ request }) => {
+      const url = new URL(request.url)
+      if (url.pathname === '/companies/1/customers') requests.push(url)
+    })
+    await screen.findByRole('cell', { name: 'Ana Pérez 1' })
+    await userEvent.selectOptions(screen.getByLabelText('Estado'), 'ACTIVE')
+    await userEvent.type(screen.getByRole('searchbox'), 'zzz')
+    expect(await screen.findByText('No hay resultados.')).toBeTruthy()
+    expect(new URLSearchParams(router.state.location.search)).toEqual(new URLSearchParams('status=ACTIVE&q=zzz'))
+    expect(Object.fromEntries(requests.at(-1)?.searchParams ?? [])).toMatchObject({ q: 'zzz', status: 'ACTIVE' })
+    server.events.removeAllListeners()
+  })
+
+  it('la búsqueda distingue acentos, como customer-service', async () => {
+    const { router } = setup('/customers?q=vasquez')
+    expect(await screen.findByText('No hay resultados.')).toBeTruthy()
+    await act(() => router.navigate('/customers?q=V%C3%A1squez'))
+    expect(await screen.findByRole('cell', { name: 'Joan Manuel Vásquez' })).toBeTruthy()
+  })
+
+  it('ficha sin "Editar"; la ruta de edición responde "Página no encontrada"', async () => {
+    const { router } = setup(`/customers/${CUSTOMER_ID(0)}`)
+    await screen.findByRole('heading', { level: 2, name: 'Sarai Rodríguez' })
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+    await act(() => router.navigate(`/customers/${CUSTOMER_ID(0)}/edit`))
+    expect(await screen.findByText('Página no encontrada')).toBeTruthy()
+  })
+
+  it('con VITE_MOCK_CUSTOMERS (todo simulado) vuelven "Editar" y los indicadores', async () => {
+    vi.stubEnv('VITE_MOCK_CUSTOMERS', 'true')
+    setup('/customers')
+    expect(await screen.findByText('Total de clientes')).toBeTruthy()
+    expect((await screen.findAllByRole('link', { name: 'Editar' })).length).toBeGreaterThan(0)
   })
 })
 

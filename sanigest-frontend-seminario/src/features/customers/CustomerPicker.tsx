@@ -6,11 +6,13 @@ import { LIST_SEARCH_DEBOUNCE_MS, LIST_SEARCH_MAX } from '@/shared/hooks/useList
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { Button, SelectField } from '@/shared/ui'
 import { useGetCustomersQuery } from './api/customersApi'
+import { CUSTOMER_SEARCH_PLACEHOLDER } from './model/types'
 
 const PAGE_SIZE = 20
 const NO_ACCESS = 'No tienes permiso para consultar los clientes.'
 
-export type PickedCustomer = { id: string; name: string; taxId: string | null; creditTermDays: number | null }
+/** Los clientes aún no tienen plazo de crédito: el vencimiento usa `defaultCreditTermDays` de la configuración. */
+export type PickedCustomer = { id: string; name: string; taxId: string | null }
 
 type CustomerPickerProps = {
   companyId: number
@@ -26,9 +28,9 @@ type CustomerPickerProps = {
 }
 
 /**
- * Cliente de un documento, del listado de clientes (docs/api/customers-list.md; simulado hasta que exista): solo los
- * activos y, si no caben en una página, búsqueda en el servidor. Solo exige `CUSTOMERS_READ`: el flag de las pantallas
- * de clientes no aplica, porque aquí solo se lee el listado.
+ * Cliente de un documento, del listado real de clientes (`GET /customers`): solo los activos, 20 por página y, si no
+ * caben, búsqueda en el servidor con debounce. Solo exige `CUSTOMERS_READ`: el flag de las pantallas de clientes no
+ * aplica, porque aquí solo se lee el listado. La búsqueda distingue acentos (limitación de customer-service).
  */
 export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, currentName, error }: CustomerPickerProps) {
   const canRead = usePermission('CUSTOMERS_READ')
@@ -61,13 +63,13 @@ export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, 
           const id = event.target.value
           const row = found.find((c) => c.id === id)
           const chosen = row
-            ? { id, name: row.fullName, taxId: row.taxId, creditTermDays: row.creditTermDays ?? null }
+            ? { id, name: row.fullName, taxId: row.taxId }
             : picked?.id === id ? picked : null
           setPicked(chosen)
           onChange(id, id === '' ? null : chosen ?? undefined)
         }} />
       {searchable && (
-        <input type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre o documento..." autoComplete="off"
+        <input type="search" aria-label="Buscar cliente" placeholder={CUSTOMER_SEARCH_PLACEHOLDER} autoComplete="off"
           maxLength={LIST_SEARCH_MAX} value={searchText} onChange={(event) => setSearchText(event.target.value)}
           // Enter enviaría el formulario.
           onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />

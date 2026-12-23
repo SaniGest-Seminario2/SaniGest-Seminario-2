@@ -60,7 +60,7 @@ const LINE_COLUMNS: readonly Column<InvoiceLine>[] = [
 ]
 
 function InvoiceCard({ invoice: i, listPath }: { invoice: InvoiceDetail; listPath: string }) {
-  const { canUpdate } = useInvoicesAccess()
+  const { canUpdate, createBlockedReason } = useInvoicesAccess()
   const from: FromList = { from: listPath }
   const isDraft = i.status === 'DRAFT'
   return (
@@ -101,6 +101,7 @@ function InvoiceCard({ invoice: i, listPath }: { invoice: InvoiceDetail; listPat
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
         {isDraft && canUpdate && <LinkButton variant="primary" to={`/invoices/${i.id}/edit`} state={from}>Editar</LinkButton>}
+        {isDraft && createBlockedReason && <p role="note">{createBlockedReason}</p>}
       </div>
     </Panel>
   )

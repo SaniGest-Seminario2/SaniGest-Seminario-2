@@ -13,7 +13,8 @@ import { CustomersGuard } from './CustomersGuard'
 import { useCustomersAccess } from './model/customersAccess'
 import { STATUSES } from './model/schemas'
 import {
-  CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS, PAYMENT_TERM_LABELS, type CustomerListItem, type CustomerStatus,
+  CUSTOMER_SEARCH_PLACEHOLDER, CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS, PAYMENT_TERM_LABELS,
+  type CustomerListItem, type CustomerStatus,
 } from './model/types'
 
 export const CUSTOMERS_PAGE_SIZE = 20
@@ -43,7 +44,7 @@ export function CustomersListRoute() {
 /** `#listado-clientes` de la maqueta (pages/clientes.html): indicadores y listado con búsqueda y filtro del servidor. */
 function CustomersListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCreate, canUpdate } = useCustomersAccess()
+  const { canCreate, canUpdate, showSummary } = useCustomersAccess()
   const location = useLocation()
   const list = useListQueryParams<CustomerStatus>({ statuses: STATUSES })
   const { data, error, isFetching, refetch } = useGetCustomersQuery({
@@ -56,10 +57,11 @@ function CustomersListPage() {
     <>
       <PageHeader title="Clientes" description="Consulta y administra los clientes de tu empresa."
         actions={canCreate && <LinkButton variant="primary" to="/customers/new" state={from}>+ Nuevo cliente</LinkButton>} />
-      <Summary companyId={companyId} />
+      {/* El resumen aún no existe en el backend: solo con datos simulados, para no mezclarlos con los reales. */}
+      {showSummary && <Summary companyId={companyId} />}
       <ListPanel
         caption="Clientes"
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: 'Buscar cliente...', label: 'Buscar cliente' }}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: CUSTOMER_SEARCH_PLACEHOLDER, label: 'Buscar cliente' }}
         filter={{
           value: list.status ?? '',
           onChange: (value) => list.setStatus(value === '' ? undefined : (value as CustomerStatus)),

@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
+import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel } from '@/shared/components/ListPanel'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
@@ -16,14 +17,18 @@ import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { useInvoicesAccess } from './model/invoicesAccess'
 import {
   PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, STATUS_FILTER_LABELS, STATUS_FILTERS,
-  type InvoiceStatusFilter, type InvoiceSummary, type PaymentCondition,
+  type InvoicesTotals, type InvoiceStatusFilter, type InvoiceSummary, type PaymentCondition,
 } from './model/types'
+import styles from './InvoicesListPage.module.css'
 
 export const INVOICES_TITLE = 'Facturación'
 export const INVOICES_DESCRIPTION = 'Consulta la información de facturación.'
 export const MOCK_BADGE = 'Datos de prueba'
 export const EMPTY = 'No hay facturas para mostrar'
 export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
+/** El servidor busca en el número, el NCF y el nombre del cliente, sin acentos ni mayúsculas. */
+export const SEARCH_PLACEHOLDER = 'Buscar número, NCF o cliente'
+export const DRAFTS_DONT_COUNT = 'Los borradores no suman'
 const PAGE_SIZE = 20
 const NOT_AVAILABLE = 'El listado de facturas aún no está disponible.'
 
@@ -50,7 +55,7 @@ export function InvoicesListRoute() {
 /** `#facturacion` de la maqueta (pages/facturacion.html): listado paginado y filtrado en el servidor. */
 function InvoicesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCreate } = useInvoicesAccess()
+  const { canCreate, createBlockedReason } = useInvoicesAccess()
   const location = useLocation()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const { from, to } = list.dates
@@ -64,10 +69,11 @@ function InvoicesListPage() {
   return (
     <>
       <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION}
-        actions={canCreate && <LinkButton variant="primary" to="/invoices/new" state={fromList}>+ Nueva factura</LinkButton>} />
+        actions={<CreateAction canCreate={canCreate} blockedReason={createBlockedReason} fromList={fromList} />} />
+      <Summary summary={rangeError ? undefined : data?.summary} draftsOnly={list.filters.status === 'DRAFT'} />
       <ListPanel
         caption="Facturas"
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: 'Buscar número o cliente', label: 'Buscar' }}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar' }}
         filter={[
           {
             label: 'Estado', value: list.filters.status ?? '', options: STATUS_OPTIONS,
@@ -102,6 +108,36 @@ function InvoicesListPage() {
         filtered={list.hasFilters}
         showTotal
       />
+    </>
+  )
+}
+
+/**
+ * "+ Nueva factura". Con `INVOICES_CREATE` pero sin poder leer clientes o productos, no se ofrece y se explica por qué
+ * (el servidor respondería 403 al guardar).
+ */
+function CreateAction({ canCreate, blockedReason, fromList }: { canCreate: boolean; blockedReason: string | null; fromList: FromList }) {
+  if (canCreate) return <LinkButton variant="primary" to="/invoices/new" state={fromList}>+ Nueva factura</LinkButton>
+  return blockedReason ? <p className={styles.blocked} role="note">{blockedReason}</p> : null
+}
+
+/**
+ * Indicadores de **todas** las facturas emitidas del filtro (no solo la página). Los borradores no suman: con
+ * `status=DRAFT` llegan en cero, y se muestran atenuados con la nota.
+ */
+function Summary({ summary, draftsOnly }: { summary: InvoicesTotals | undefined; draftsOnly: boolean }) {
+  const money = (value: string | undefined) => value && formatMoney(value)
+  return (
+    <>
+      <div className={draftsOnly ? styles.muted : undefined} aria-describedby={draftsOnly ? 'borradores-no-suman' : undefined}>
+        <Indicators items={[
+          { label: 'Facturado', value: money(summary?.invoiced) },
+          { label: 'Cobrado', value: money(summary?.collected) },
+          { label: 'Pendiente', value: money(summary?.outstanding) },
+          { label: 'Facturas emitidas', value: summary?.count },
+        ]} />
+      </div>
+      {draftsOnly && <p id="borradores-no-suman" className={styles.note}>{DRAFTS_DONT_COUNT}</p>}
     </>
   )
 }

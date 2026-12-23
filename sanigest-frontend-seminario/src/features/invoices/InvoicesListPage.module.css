@@ -1,0 +1,16 @@
+/* Indicadores con el filtro "Borrador": llegan en cero porque los borradores no suman. */
+.muted {
+  opacity: 0.55;
+}
+.note {
+  margin: -12px 0 20px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+/* Por qué no aparece "+ Nueva factura". */
+.blocked {
+  margin: 0;
+  max-width: 360px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}

@@ -31,9 +31,20 @@ export const featureFlags = {
   get companySettings(): boolean {
     return flag(import.meta.env.VITE_FEATURE_COMPANY_SETTINGS, true)
   },
-  /** Listado, ficha y edición de clientes. Apagados por defecto: el backend solo implementa el alta. */
+  /**
+   * Listado y ficha de clientes (rutas `/customers` y `/customers/:id`, y su menú). Encendidos por defecto: los
+   * implementa customer-service (docs/invoice-api.md del backend, sección de clientes).
+   */
   get customers(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_CUSTOMERS)
+    return flag(import.meta.env.VITE_FEATURE_CUSTOMERS, true)
+  },
+  /**
+   * Edición de clientes (`PUT /customers/{id}`, ruta `/customers/:id/edit` y botón "Editar") e indicadores del listado
+   * (`GET /customers/summary`). El backend aún no los tiene: solo se muestran con su flag o con VITE_MOCK_CUSTOMERS,
+   * que simula todo el módulo, para no mezclar datos reales con datos de prueba en la misma pantalla.
+   */
+  get customersEdit(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_CUSTOMERS_EDIT) || flag(import.meta.env.VITE_MOCK_CUSTOMERS)
   },
   /**
    * Proveedores (rutas `/suppliers/...` y menú). Encendidos por defecto: los implementa purchasing-service
@@ -57,13 +68,16 @@ export const featureFlags = {
     return flag(import.meta.env.VITE_FEATURE_PURCHASES)
   },
   /**
-   * Facturación (rutas `/invoices/...` y menú). Apagada por defecto: aún no hay backend; el contrato propuesto está en
-   * src/features/invoices/api/contract.md.
+   * Facturación (rutas `/invoices/...` y menú). Sin valor queda apagada; `.env.example` la enciende: la implementa
+   * billing-service (docs/invoice-api.md del backend).
    */
   get invoices(): boolean {
     return flag(import.meta.env.VITE_FEATURE_INVOICES)
   },
-  /** Handlers de MSW de clientes (docs/api/customers-list.md) en el navegador. */
+  /**
+   * Handlers de MSW de clientes (listado, ficha, resumen y edición) en el navegador. Enciende también
+   * `customersEdit`: con el mock todo el módulo es simulado.
+   */
   get mockCustomers(): boolean {
     return flag(import.meta.env.VITE_MOCK_CUSTOMERS)
   },

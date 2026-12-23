@@ -9,8 +9,8 @@ type InvoiceKey = { companyId: number; id: string }
 const invoicePath = ({ companyId, id }: InvoiceKey) => companyPath(companyId, `/invoices/${encodeURIComponent(id)}`)
 
 /**
- * Contrato propuesto: ./contract.md. Cuando exista el backend solo debería cambiar esta carpeta. Las escrituras no se
- * reintentan: tras un 504 pudieron guardarse. El alta lleva `Idempotency-Key` para que repetirla no duplique.
+ * billing-service; contrato oficial en docs/invoice-api.md del backend (notas en ./contract.md). Las escrituras no se
+ * reintentan solas: tras un 504 pudieron guardarse. El alta lleva `Idempotency-Key` para que repetirla no duplique.
  */
 export const invoicesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({

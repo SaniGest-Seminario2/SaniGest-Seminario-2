@@ -6,8 +6,10 @@ import {
 } from 'react-hook-form'
 import { Link } from 'react-router'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
+import { usePermission } from '@/features/company/usePermission'
+import { useGetCustomerQuery } from '@/features/customers/api/customersApi'
 import { CustomerPicker } from '@/features/customers/CustomerPicker'
-import { useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
+import { useGetProductQuery, useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductPicker } from '@/features/products/ProductPicker'
 import { FormNotice } from '@/shared/components/FormNotice'
@@ -23,7 +25,8 @@ import {
   itbisOfProduct, previewLine, previewTotals, proposeDueDate, toInvoiceFormValues,
 } from './model/mappers'
 import {
-  emptyInvoiceLine, invoiceFormDefaults, invoiceSchema, ITBIS_OPTIONS, MAX_LINES, NOTES_MAX,
+  emptyInvoiceLine, inactiveCustomerNote, inactiveProductNote, invoiceFormDefaults, invoiceSchema, ITBIS_OPTIONS, MAX_LINES,
+  NOTES_MAX,
   type InvoiceFormOutput, type InvoiceFormValues,
 } from './model/schemas'
 import {
@@ -39,6 +42,25 @@ export const EMPTY_CATALOG = 'No hay productos o servicios activos.'
 export const ISSUE_WARNING = 'Se asignará un NCF y la factura no podrá editarse.'
 
 export type InvoiceSubmit = { values: InvoiceFormOutput; status: InvoiceStatus }
+
+/** 404 (ya no existe) o `INACTIVE`: el servidor rechazará la factura con ese cliente o producto. */
+const isGone = (status: string | undefined, error: unknown) =>
+  status === 'INACTIVE' || (typeof error === 'object' && error !== null && 'status' in error && error.status === 404)
+
+/** El borrador guardó un cliente que ya no está activo: se muestra su nombre guardado y se pide cambiarlo. */
+function InactiveCustomerNote({ companyId, id, name }: { companyId: number; id: string; name: string }) {
+  const canRead = usePermission('CUSTOMERS_READ')
+  const { data, error } = useGetCustomerQuery(canRead ? { companyId, id } : skipToken)
+  if (!isGone(data?.status, error)) return null
+  return <p className={styles.error} role="status">{inactiveCustomerNote(name)}</p>
+}
+
+function InactiveProductNote({ companyId, id, name }: { companyId: number; id: string; name: string }) {
+  const { canRead } = useProductsAccess()
+  const { data, error } = useGetProductQuery(canRead ? { companyId, id } : skipToken)
+  if (!isGone(data?.status, error)) return null
+  return <p className={styles.error} role="status">{inactiveProductNote(name)}</p>
+}
 
 type InvoiceFormProps = {
   companyId: number
@@ -69,8 +91,6 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
   const [send, saving] = useSingleSubmit((submit: InvoiceSubmit) => onSubmit(submit, setError))
   const [toIssue, setToIssue] = useState<InvoiceFormOutput | null>(null)
   const [savingAs, setSavingAs] = useState<InvoiceStatus | null>(null)
-  // Plazo del cliente elegido, para proponer el vencimiento.
-  const [customerTerm, setCustomerTerm] = useState<number | null>(null)
   const [fetchProduct] = useLazyGetProductQuery()
   const products = useProductsAccess()
   const catalog = useGetProductsQuery(products.canRead ? { companyId, status: 'ACTIVE', size: 1 } : skipToken)
@@ -104,7 +124,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
     }
     const issue = getValues('issueDate')
     if (getValues('dueDate') === '' && /^\d{4}-\d{2}-\d{2}$/.test(issue)) {
-      setValue('dueDate', proposeDueDate(issue, customerTerm, creditTermDays), { shouldDirty: true })
+      setValue('dueDate', proposeDueDate(issue, creditTermDays), { shouldDirty: true })
     }
   }
 
@@ -151,7 +171,6 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
                 field.onChange(id)
                 if (customer === undefined) return
                 setValue('customerTaxId', customer?.taxId ?? '', { shouldDirty: true })
-                setCustomerTerm(customer?.creditTermDays ?? null)
                 // Sin documento no hay crédito fiscal: se pasa a consumidor final (el aviso explica por qué).
                 if (customer && !customer.taxId && getValues('receiptType') === 'CREDITO_FISCAL') {
                   setValue('receiptType', 'CONSUMIDOR_FINAL', { shouldDirty: true })
@@ -159,6 +178,9 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
                 clearErrors('receiptType')
               }} />
           )} />
+          {draft && customerId === draft.customerId && (
+            <InactiveCustomerNote companyId={companyId} id={draft.customerId} name={draft.customerName} />
+          )}
           <SelectField label="Tipo de comprobante" options={receiptOptions} {...register('receiptType')}
             hint={noTaxId ? NO_TAX_ID_HINT : undefined} error={errors.receiptType?.message} />
           <SelectField label="Condición de pago" options={PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] }))}
@@ -184,6 +206,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
         {lines.fields.map((item, index) => {
           const lineErrors = errors.lines?.[index]
           const amounts = lineAmounts[index]
+          const savedLine = draft?.lines[index]
           return (
             <div key={item.id} className={styles.line} role="group" aria-label={`Artículo ${index + 1}`}>
               <div className={styles.lineRow}>
@@ -200,6 +223,9 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
                     if (product) void pickProduct(index, id, product.price)
                   }} />
               )} />
+              {savedLine && watchedLines[index]?.productId === savedLine.productId && (
+                <InactiveProductNote companyId={companyId} id={savedLine.productId} name={savedLine.productName} />
+              )}
               <div className={styles.fields}>
                 <TextField label="Cantidad" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
                   error={lineErrors?.quantity?.message} />

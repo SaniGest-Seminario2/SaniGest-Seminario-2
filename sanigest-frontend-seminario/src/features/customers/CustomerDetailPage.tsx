@@ -74,10 +74,12 @@ function CustomerCard({ customer, listPath }: { customer: CustomerDetail; listPa
 }
 
 function TabContent({ tab, customer: c }: { tab: TabId; customer: CustomerDetail }) {
-  const balance = c.outstandingBalance && formatMoney(c.outstandingBalance)
+  // `null` (o ausente) hasta que exista Cuentas por cobrar: "Sin información".
+  const balance = c.outstandingBalance ? formatMoney(c.outstandingBalance) : null
   switch (tab) {
+    // Facturas, pagos y estado de cuenta dependen de módulos que aún no exponen datos por cliente: estado vacío.
     case 'invoices':
-      return <p>Las facturas estarán disponibles cuando se habilite Facturación.</p>
+      return <p>Las facturas del cliente estarán disponibles próximamente.</p>
     case 'payments':
       return <p>El historial de pagos estará disponible cuando se habilite Caja y cobros.</p>
     case 'statement':

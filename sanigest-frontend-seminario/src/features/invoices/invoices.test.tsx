@@ -10,14 +10,15 @@ import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
-import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
+import { createInvoicesHandlers, EXEMPT_RATE, exhaustNcfSequence, NCF_EXHAUSTED, resetInvoicesMock } from '@/mocks/invoices'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { ALREADY_ISSUED } from './EditInvoicePage'
 import { DRAFT_NOTE, NCF_PENDING } from './InvoiceDetailPage'
 import { EMPTY_CATALOG, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE } from './InvoiceForm'
-import { EMPTY, MOCK_BADGE, RANGE_ERROR } from './InvoicesListPage'
-import { TAX_ID_REQUIRED } from './model/schemas'
+import { DRAFTS_DONT_COUNT, EMPTY, MOCK_BADGE, RANGE_ERROR } from './InvoicesListPage'
+import { NEEDS_CUSTOMERS_AND_PRODUCTS } from './model/invoicesAccess'
+import { inactiveCustomerNote, inactiveProductNote, TAX_ID_REQUIRED } from './model/schemas'
 import { UNCERTAIN } from './NewInvoicePage'
 
 /** Pantallas de facturación sobre las rutas reales, con el menú y los mocks de clientes y productos. */
@@ -117,7 +118,7 @@ describe('listado', () => {
     expect(screen.getByText('Consulta la información de facturación.')).toBeTruthy()
     expect(screen.getByRole('link', { name: '+ Nueva factura' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Facturación' }).getAttribute('href')).toBe('/invoices')
-    expect(screen.getByPlaceholderText('Buscar número o cliente')).toBeTruthy()
+    expect(screen.getByPlaceholderText('Buscar número, NCF o cliente')).toBeTruthy()
     expect(optionsOf(select('Estado'))).toEqual(['Todos', 'Borrador', 'Pagada', 'Pendiente', 'Parcial'])
     expect(optionsOf(select('Condición'))).toEqual(['Todas las condiciones', 'Contado', 'Crédito'])
     expect(field('Desde').type).toBe('date')
@@ -164,6 +165,19 @@ describe('listado', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
+  it('indicadores del filtro (sin borradores); con "Borrador" en cero, atenuados y con la nota', async () => {
+    setup('/invoices')
+    await waitFor(() => expect(indicator('Facturas emitidas')).toBe('10'))
+    expect(indicator('Facturado')).toMatch(/^RD\$ [\d,]+\.\d{2}$/)
+    expect(screen.queryByText(DRAFTS_DONT_COUNT)).toBeNull()
+    await userEvent.selectOptions(select('Estado'), 'Borrador')
+    expect(await screen.findByText(DRAFTS_DONT_COUNT)).toBeTruthy()
+    await waitFor(() => expect(indicator('Facturas emitidas')).toBe('0'))
+    expect(indicator('Facturado')).toBe('RD$ 0.00')
+    const cards = screen.getByText('Facturado', { selector: 'small' }).closest('[aria-describedby]') as HTMLElement
+    expect(cards.getAttribute('aria-describedby')).toBe('borradores-no-suman')
+  })
+
   it('los filtros de la URL se aplican al abrir; sin coincidencias, el estado vacío', async () => {
     const { router } = setup('/invoices?q=angel&status=PAID')
     await waitFor(() => expect(screen.getByText('Mostrando 2 de 2 registros')).toBeTruthy())
@@ -200,14 +214,41 @@ describe('acceso', () => {
     expect(await screen.findByText(/no tienes acceso|sin acceso/i)).toBeTruthy()
   })
 
-  it('sin PRODUCTS_READ o CUSTOMERS_READ tampoco se puede crear', async () => {
-    setup('/invoices', { permissions: BILLER.filter((p) => p !== 'PRODUCTS_READ') })
+  it.each(['PRODUCTS_READ', 'CUSTOMERS_READ'])('sin %s no se puede crear ni editar, y se explica por qué', async (missing) => {
+    const permissions = BILLER.filter((p) => p !== missing)
+    setup('/invoices', { permissions })
     await screen.findByRole('table')
     expect(screen.queryByRole('link', { name: '+ Nueva factura' })).toBeNull()
+    expect(screen.getByRole('note').textContent).toBe(NEEDS_CUSTOMERS_AND_PRODUCTS)
     cleanup()
-    setup('/invoices', { permissions: BILLER.filter((p) => p !== 'CUSTOMERS_READ') })
+    setup(DRAFT, { permissions })
+    await screen.findByRole('heading', { name: 'FAC-000011 · Sarai Rodríguez' })
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+    expect(screen.getByText(NEEDS_CUSTOMERS_AND_PRODUCTS)).toBeTruthy()
+    cleanup()
+    setup(`${DRAFT}/edit`, { permissions })
+    expect(await screen.findByText(/no tienes acceso|sin acceso/i)).toBeTruthy()
+  })
+
+  it('BILLER crea y edita borradores', async () => {
+    setup('/invoices')
+    expect(await screen.findByRole('link', { name: '+ Nueva factura' })).toBeTruthy()
+    expect(screen.queryByRole('note')).toBeNull()
+    cleanup()
+    setup(DRAFT)
+    expect(await screen.findByRole('link', { name: 'Editar' })).toBeTruthy()
+  })
+
+  // Permisos de CompanyRolePermissions: los tres leen facturas, clientes y productos, pero no tienen INVOICES_CREATE.
+  it.each([['CASHIER', CASHIER], ['ACCOUNTANT', CASHIER], ['VIEWER', CASHIER]])('%s solo lee: sin alta ni "Editar" y sin nota', async (_role, permissions) => {
+    setup('/invoices', { permissions })
     await screen.findByRole('table')
     expect(screen.queryByRole('link', { name: '+ Nueva factura' })).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
+    cleanup()
+    setup(DRAFT, { permissions })
+    await screen.findByRole('heading', { name: 'FAC-000011 · Sarai Rodríguez' })
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
   })
 })
 
@@ -353,6 +394,18 @@ describe('formulario', () => {
     expect(await screen.findByText(TAX_ID_REQUIRED)).toBeTruthy()
   })
 
+  it('400 de secuencia de NCF agotada: en "Tipo de comprobante" y sin reintentar', async () => {
+    const { writes } = await openNew()
+    exhaustNcfSequence(1, 'CONSUMIDOR_FINAL')
+    await fillMinimal()
+    await userEvent.click(button('Emitir factura'))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Emitir factura' }))
+    expect(await screen.findByText(NCF_EXHAUSTED)).toBeTruthy()
+    expect(select('Tipo de comprobante').getAttribute('aria-invalid')).toBe('true')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(writes).toHaveLength(1)
+  })
+
   it('400 en una línea (`lines[0].quantity`) se muestra en su campo', async () => {
     await openNew()
     server.use(http.post(INVOICES_URL, () => fail(400, 'Error de validación', 'lines[0].quantity: Excede la existencia')))
@@ -423,6 +476,22 @@ describe('edición de borradores', () => {
     await userEvent.type(field('Observaciones'), 'Mío')
     await userEvent.click(button('Guardar borrador'))
     expect(await screen.findByText(ALREADY_ISSUED)).toBeTruthy()
+  })
+
+  it('cliente o producto que ya no están activos: nombre guardado y aviso para cambiarlos', async () => {
+    const productId = '00000000-0000-4000-a000-000100000000'
+    setup(`${DRAFT}/edit`)
+    server.use(
+      http.get(apiUrl(`/companies/1/customers/${customerId(0)}`), () => ok({ id: customerId(0), fullName: 'Sarai Rodríguez', status: 'INACTIVE' })),
+      http.get(apiUrl(`/companies/1/products/${productId}`), () => fail(404)),
+    )
+    await screen.findByRole('heading', { name: 'Editar factura' })
+    expect(await screen.findByText(inactiveCustomerNote('Sarai Rodríguez'))).toBeTruthy()
+    expect(await within(line(1)).findByText(inactiveProductNote('Consultoría administrativa'))).toBeTruthy()
+    expect(select(/^Cliente/).selectedOptions[0].text).toBe('Sarai Rodríguez')
+    // Al cambiar de cliente el aviso desaparece.
+    await userEvent.selectOptions(select(/^Cliente/), ANGEL)
+    expect(screen.queryByText(inactiveCustomerNote('Sarai Rodríguez'))).toBeNull()
   })
 
   it('una factura emitida no abre el formulario', async () => {
@@ -502,6 +571,23 @@ describe('API simulada', () => {
     expect(await post(body({ customerId: ANGEL }))).toMatchObject({ status: 400, json: { data: `receiptType: ${TAX_ID_REQUIRED}` } })
     expect(await post(body({ dueDate: '2027-01-01' }))).toMatchObject({ status: 400, json: { data: expect.stringContaining('dueDate:') } })
     expect((await callApi('POST', '/invoices', body())).status).toBe(400)
+  })
+
+  it('exento exige tasa 0; la secuencia agotada es 400 en receiptType y no consume NCF', async () => {
+    const exempt = { productId: '00000000-0000-4000-a000-000100000000', quantity: '1', unitPrice: '100.00', itbisRate: '18.00', itbisExempt: true }
+    expect(await post(body({ lines: [exempt] }))).toMatchObject({ status: 400, json: { data: `lines[0].itbisRate: ${EXEMPT_RATE}` } })
+    exhaustNcfSequence(1, 'CREDITO_FISCAL')
+    expect(await post(body())).toMatchObject({ status: 400, json: { data: `receiptType: ${NCF_EXHAUSTED}` } })
+    // Los borradores no consumen NCF: se siguen guardando.
+    expect((await post(body({ status: 'DRAFT' }))).status).toBe(201)
+  })
+
+  it('409 enmascarado: versión vieja y factura ya emitida', async () => {
+    const created = (await post(body({ status: 'DRAFT' }))).json.data as Json
+    const put = (changes: Json) => callApi('PUT', `/invoices/${String(created.id)}`, body({ status: 'DRAFT', ...changes }))
+    expect((await put({ version: 5 })).status).toBe(409)
+    expect((await put({ version: 0, status: 'ISSUED' })).status).toBe(200)
+    expect((await put({ version: 1 })).status).toBe(409)
   })
 
   it('idempotencia: la misma clave devuelve la misma factura sin gastar otro NCF', async () => {

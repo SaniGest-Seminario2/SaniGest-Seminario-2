@@ -21,7 +21,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setupDom.ts'],
     // Los flags no dependen del .env.local de cada uno: apagados, y cada test los enciende con `vi.stubEnv`.
     env: {
-      VITE_FEATURE_COMPANY_SETTINGS: 'false', VITE_FEATURE_CUSTOMERS: 'false', VITE_FEATURE_SUPPLIERS: 'false',
+      VITE_FEATURE_COMPANY_SETTINGS: 'false', VITE_FEATURE_CUSTOMERS: 'false', VITE_FEATURE_CUSTOMERS_EDIT: 'false',
+      VITE_FEATURE_SUPPLIERS: 'false',
       VITE_FEATURE_PRODUCTS: 'false', VITE_MOCK_PRODUCTS: 'false',
       VITE_MOCK_CUSTOMERS: 'false', VITE_MOCK_SUPPLIERS: 'false',
       VITE_FEATURE_PURCHASES: 'false', VITE_MOCK_PURCHASES: 'false',

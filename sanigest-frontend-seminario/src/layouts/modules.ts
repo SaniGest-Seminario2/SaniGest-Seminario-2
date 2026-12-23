@@ -42,7 +42,7 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/team', label: 'Empresa y equipo', icon: faBuilding, anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
   // Detrás de VITE_FEATURE_INVOICES e INVOICES_READ (lo decide `useInvoicesAccess`). En la maqueta va tras el Dashboard.
   { to: '/invoices', label: 'Facturación', icon: faReceipt, useVisible: useInvoicesVisible },
-  // Detrás de VITE_FEATURE_CUSTOMERS y CUSTOMERS_READ. Sin el listado, el menú lleva directo al alta.
+  // Detrás de VITE_FEATURE_CUSTOMERS (encendido por defecto) y CUSTOMERS_READ. Sin el listado, el menú lleva directo al alta.
   { to: '/customers', label: 'Clientes', icon: faUsers, useVisible: useCustomersVisible },
   { to: '/customers/new', label: 'Nuevo cliente', icon: faUsers, useVisible: useNewCustomerVisible },
   // Detrás de VITE_FEATURE_SUPPLIERS y SUPPLIERS_READ (lo decide `useSuppliersAccess`). `/suppliers/...` comparte la miga.

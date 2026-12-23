@@ -18,16 +18,21 @@ import {
 } from './support'
 
 /**
- * Backend simulado de facturación, fiel al contrato propuesto (src/features/invoices/api/contract.md): para los tests
- * (MSW en Node) y, con VITE_MOCK_INVOICES, en el navegador. Guarda el cuerpo de escritura de cada factura y deriva de
- * ahí los importes (con la misma regla que la vista previa), el listado y los indicadores.
+ * Backend simulado de facturación, fiel al contrato oficial (docs/invoice-api.md del backend): para los tests (MSW en
+ * Node) y, con VITE_MOCK_INVOICES, en el navegador. Guarda el cuerpo de escritura de cada factura y deriva de ahí los
+ * importes (con la misma regla que `InvoiceCalculator`), el listado y los indicadores. Simula: 400 por `ncf`, por
+ * exento con tasa distinta de 0, por crédito fiscal sin documento y por secuencia agotada (`exhaustNcfSequence`); 409
+ * enmascarado por versión o por factura ya emitida; e idempotencia del alta por `Idempotency-Key`.
  *
- * Los clientes salen del mock de clientes (el listado de clientes solo existe simulado): un cliente que ese mock no
+ * Los clientes salen del mock de clientes (con VITE_MOCK_INVOICES se registra también): un cliente que ese mock no
  * conoce se rechaza. Los productos pueden venir del catálogo real, que el mock no ve: por eso las facturas de ejemplo
  * guardan sus nombres, y una línea con un id desconocido se acepta con un nombre genérico.
  */
 
 const UNKNOWN_PRODUCT = 'Producto (nombre no disponible)'
+/** Mensajes de billing-service (`InvoicePolicy`, `NcfSequence`). */
+export const EXEMPT_RATE = 'Una línea exenta debe tener tasa 0'
+export const NCF_EXHAUSTED = 'La secuencia de NCF autorizada para este comprobante está agotada'
 const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', 'notes', 'status', 'lines']
@@ -55,6 +60,8 @@ type CompanyStore = {
   nextNumber: number
   /** Último correlativo de cada serie de NCF. */
   ncf: Record<ReceiptType, number>
+  /** Último correlativo autorizado (`ncf_sequences.range_end`); sin valor, solo el límite de 8 dígitos. */
+  ncfRangeEnd: Partial<Record<ReceiptType, number>>
   idempotency: Map<string, string>
 }
 
@@ -125,7 +132,9 @@ function nextNcf(current: CompanyStore, receiptType: ReceiptType): string {
 }
 
 function seed(companyId: number): CompanyStore {
-  const current: CompanyStore = { rows: [], nextNumber: 1, ncf: { CREDITO_FISCAL: 0, CONSUMIDOR_FINAL: 0 }, idempotency: new Map() }
+  const current: CompanyStore = {
+    rows: [], nextNumber: 1, ncf: { CREDITO_FISCAL: 0, CONSUMIDOR_FINAL: 0 }, ncfRangeEnd: {}, idempotency: new Map(),
+  }
   seedRows(companyId).forEach(({ request, partial }, i) => {
     const at = new Date(SEED_BASE_TIME + i * 3 * DAY_MS).toISOString()
     const customer = findMockCustomer(companyId, request.customerId)
@@ -156,6 +165,18 @@ function companyStore(companyId: number): CompanyStore {
 export function resetInvoicesMock(): void {
   store.clear()
 }
+
+/** Agota la serie del comprobante: la próxima emisión con ese tipo responde 400 en `receiptType` (tests). */
+export function exhaustNcfSequence(companyId: number, receiptType: ReceiptType): void {
+  const current = companyStore(companyId)
+  current.ncfRangeEnd[receiptType] = current.ncf[receiptType]
+}
+
+/** Fuera del rango autorizado no se emite ni se consume nada. */
+const isExhausted = (current: CompanyStore, receiptType: ReceiptType) =>
+  current.ncf[receiptType] >= (current.ncfRangeEnd[receiptType] ?? 99_999_999)
+
+const exhausted = () => invalid([`receiptType: ${NCF_EXHAUSTED}`])
 
 // === Respuestas derivadas ===
 
@@ -226,7 +247,7 @@ export function validateInvoice(companyId: number, raw: unknown):
     const l = line as Record<string, unknown>
     for (const key of Object.keys(l)) if (!LINE_FIELDS.includes(key)) add(`lines[${i}].${key}`, NOT_ALLOWED)
     if (l.itbisExempt !== undefined && typeof l.itbisExempt !== 'boolean') add(`lines[${i}].itbisExempt`, 'Debe ser booleano')
-    if (l.itbisExempt === true && l.itbisRate !== '0.00') add(`lines[${i}].itbisRate`, 'Una línea exenta lleva 0.00')
+    if (l.itbisExempt === true && l.itbisRate !== '0.00') add(`lines[${i}].itbisRate`, EXEMPT_RATE)
     return l
   })
 
@@ -317,6 +338,7 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       if (previous) return respond(201, true, 'Factura registrada correctamente', toDetail(companyId, previous))
       const result = validateInvoice(companyId, body)
       if ('errors' in result) return invalid(result.errors)
+      if (result.request.status === 'ISSUED' && isExhausted(current, result.request.receiptType)) return exhausted()
       const now = new Date().toISOString()
       const created: Stored = {
         id: crypto.randomUUID(), number: numberOf(current.nextNumber), request: result.request,
@@ -349,6 +371,7 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       if (errors.length > 0) return invalid(errors)
       // Una factura emitida es inmutable; un borrador solo se edita con su versión actual.
       if (found.request.status === 'ISSUED' || version !== found.version) return maskedConflict()
+      if (result.request.status === 'ISSUED' && isExhausted(current, result.request.receiptType)) return exhausted()
       const updated: Stored = {
         ...found, request: result.request, customerName: result.customer.fullName, customerTaxId: result.customer.taxId,
         products: productsOf(companyId, result.request),
