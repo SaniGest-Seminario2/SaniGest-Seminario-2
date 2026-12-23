@@ -4,6 +4,7 @@ import { useForm, useWatch, type UseFormSetError } from 'react-hook-form'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { countryOptions } from '@/shared/lib/countries'
 import { formatTaxId, isValidRnc, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import { Button, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import {
@@ -97,7 +98,8 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
           </div>
           <TextField label="Provincia" placeholder="Ej.: Santiago" {...register('province')} error={errors.province?.message} />
           <TextField label="Municipio" placeholder="Ej.: Santiago de los Caballeros" {...register('municipality')} error={errors.municipality?.message} />
-          <TextField label="País" placeholder="Ej.: República Dominicana" {...register('country')} error={errors.country?.message} />
+          {/* Sin opción vacía: el contrato usa República Dominicana si el país no se envía. */}
+          <SelectField label="País" options={countryOptions(defaultValues.country)} {...register('country')} error={errors.country?.message} />
         </div>
 
         <h3 className={styles.section}>Información fiscal y comercial</h3>
