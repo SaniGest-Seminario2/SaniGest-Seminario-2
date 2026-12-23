@@ -46,6 +46,9 @@ class InvoiceServiceIntegrationTest {
 
     @BeforeEach
     void clean() {
+        // Los cobros referencian facturas (FK): otra clase de prueba puede haberlos dejado.
+        jdbc.update("DELETE FROM invoice_payments");
+        jdbc.update("DELETE FROM payment_sequences");
         repository.deleteAll();
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
