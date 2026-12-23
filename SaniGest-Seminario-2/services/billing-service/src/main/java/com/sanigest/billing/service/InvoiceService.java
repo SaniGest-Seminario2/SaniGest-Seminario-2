@@ -4,11 +4,13 @@ import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoicePage;
 import com.sanigest.billing.dtos.InvoiceQuery;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.messaging.InvoiceMailOutbox;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
@@ -38,7 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Las entidades devueltas llevan las líneas ya cargadas: se convierten fuera de la transacción.
  * <p>
  * Emitir una factura (al crearla o desde un borrador) registra en el outbox, en la misma transacción, la salida de
- * existencias de sus productos ({@link InvoiceStockOutbox}).
+ * existencias de sus productos ({@link InvoiceStockOutbox}) y, si se pidió, el correo al cliente
+ * ({@link InvoiceMailOutbox}).
  */
 @Service
 public class InvoiceService {
@@ -52,22 +55,38 @@ public class InvoiceService {
     private final InvoiceNumberSequence numbers;
     private final NcfSequence ncfs;
     private final InvoiceStockOutbox stockOutbox;
+    private final InvoiceMailOutbox mailOutbox;
 
     public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs,
-            InvoiceStockOutbox stockOutbox) {
+            InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox) {
         this.repository = repository;
         this.numbers = numbers;
         this.ncfs = ncfs;
         this.stockOutbox = stockOutbox;
+        this.mailOutbox = mailOutbox;
+    }
+
+    /** Sin correo al cliente. Transaccional también: la llamada interna no pasa por el proxy. */
+    @Transactional
+    public Invoice create(CreateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
+            UUID actorId) {
+        return create(command, customer, products, actorId, null);
+    }
+
+    /** Sin correo al cliente. */
+    @Transactional
+    public Invoice update(UpdateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
+        return update(command, customer, products, null);
     }
 
     /**
      * Alta idempotente. La comprobación previa de la clave cubre el reintento habitual; el índice único parcial
      * {@code uk_invoices_company_idempotency_key} cubre dos envíos simultáneos ({@link DuplicateIdempotencyKeyException}).
      */
+    /** @param mailing correo al cliente si la factura se emite; {@code null} para no enviarlo */
     @Transactional
     public Invoice create(CreateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
-            UUID actorId) {
+            UUID actorId, InvoiceMailing mailing) {
         var existing = repository.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
             return loaded(existing.get());
@@ -81,9 +100,7 @@ public class InvoiceService {
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
         }
-        if (saved.getStatus() == InvoiceStatus.ISSUED) {
-            stockOutbox.issued(saved);
-        }
+        issued(saved, mailing);
         return loaded(saved);
     }
 
@@ -102,7 +119,8 @@ public class InvoiceService {
      * una factura emitida es inmutable. Emitir el borrador consume el siguiente NCF de la serie.
      */
     @Transactional
-    public Invoice update(UpdateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
+    public Invoice update(UpdateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
+            InvoiceMailing mailing) {
         var invoice = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
             .orElseThrow(InvoiceService::notFound);
         if (invoice.getVersion() != command.expectedVersion()) {
@@ -114,9 +132,7 @@ public class InvoiceService {
         var values = command.values();
         invoice.update(values, ncfIfIssued(values), customer, products);
         var saved = repository.saveAndFlush(invoice);
-        if (saved.getStatus() == InvoiceStatus.ISSUED) {
-            stockOutbox.issued(saved);
-        }
+        issued(saved, mailing);
         return loaded(saved);
     }
 
@@ -132,6 +148,16 @@ public class InvoiceService {
         var page = repository.findAll(InvoiceSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
         return new InvoicePage<>(PageResult.of(page, mapper), repository.totals(query));
+    }
+
+    private void issued(Invoice saved, InvoiceMailing mailing) {
+        if (saved.getStatus() != InvoiceStatus.ISSUED) {
+            return;
+        }
+        stockOutbox.issued(saved);
+        if (mailing != null) {
+            mailOutbox.issued(saved, mailing);
+        }
     }
 
     static ServiceException alreadyIssued() {

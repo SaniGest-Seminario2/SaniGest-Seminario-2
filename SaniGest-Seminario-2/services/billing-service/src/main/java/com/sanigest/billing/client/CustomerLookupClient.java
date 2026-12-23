@@ -37,8 +37,9 @@ public class CustomerLookupClient {
             var customer = client.getCustomer(GetCustomerRequest.newBuilder()
                 .setCompanyId(companyId).setCustomerId(customerId.toString()).build(), authorization);
             String taxId = customer.getTaxId().isBlank() ? null : customer.getTaxId();
+            String email = customer.getEmail().isBlank() ? null : customer.getEmail().strip();
             return Optional.of(new InvoiceCustomer(customerId, customer.getFullName(), taxId,
-                customer.getStatus() == CustomerStatus.CUSTOMER_STATUS_ACTIVE));
+                customer.getStatus() == CustomerStatus.CUSTOMER_STATUS_ACTIVE, email));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();

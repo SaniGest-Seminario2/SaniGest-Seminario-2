@@ -145,3 +145,5 @@ sanigest.outbox:
 
 billing.events:
   stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
+  # Correo de factura emitida (Notification Service). Solo si la empresa lo activo y el cliente tiene correo.
+  invoice-notifications-topic: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:billing.invoice-notifications.v1}

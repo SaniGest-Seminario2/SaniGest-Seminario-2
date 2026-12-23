@@ -9,6 +9,8 @@
         <dependency><groupId>com.sanigest</groupId><artifactId>validation</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <!-- Contrato CompanyInvitationCreatedEvent; trae kafka-messaging (consumidor compartido) y kafka-clients. -->
         <dependency><groupId>com.sanigest</groupId><artifactId>company-event-contract</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
+        <!-- Contrato InvoiceIssuedEvent (correo de factura emitida). -->
+        <dependency><groupId>com.sanigest</groupId><artifactId>billing-event-contract</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <dependency><groupId>com.sanigest</groupId><artifactId>kafka-messaging</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <!-- Solo para Actuator (health/info); el servicio no publica endpoints de negocio. -->
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
