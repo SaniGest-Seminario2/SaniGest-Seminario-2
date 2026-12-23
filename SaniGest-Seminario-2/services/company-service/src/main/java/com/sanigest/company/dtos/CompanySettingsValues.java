@@ -55,9 +55,12 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
     public record Inventory(String mainWarehouseName, InventoryValuationMethod valuationMethod, boolean lowStockAlert,
             boolean blockSalesWithoutStock) {}
 
-    /** {@code invoiceDisplayName} vacío = se usa el nombre comercial. */
+    /**
+     * {@code invoiceDisplayName} vacío = se usa el nombre comercial. {@code emailInvoiceOnIssue}: Billing Service envía
+     * la factura por correo al cliente (si tiene correo) al emitirla.
+     */
     public record Documents(String invoiceDisplayName, String invoiceFooter, String quotePrefix, String receiptPrefix,
-            boolean showLogo, boolean showContact) {}
+            boolean showLogo, boolean showContact, boolean emailInvoiceOnIssue) {}
 
     /**
      * Valores por defecto de una empresa que nunca guardó su configuración (los de la maqueta): ITBIS 18 %, ejercicio
@@ -70,7 +73,7 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
             new Fiscal(new BigDecimal("18"), InvoicingMode.UNSET, List.of()),
             new Finance(null, zero, zero, zero, zero, 30),
             new Inventory("Almacén general", InventoryValuationMethod.UNSET, true, true),
-            new Documents(companyName == null ? "" : companyName, "Gracias por su compra.", "COT-", "REC-", true, true));
+            new Documents(companyName == null ? "" : companyName, "Gracias por su compra.", "COT-", "REC-", true, true, false));
     }
 
     /** Escala 2 sin redondeo implícito: el validador ya rechazó más de 2 decimales. */

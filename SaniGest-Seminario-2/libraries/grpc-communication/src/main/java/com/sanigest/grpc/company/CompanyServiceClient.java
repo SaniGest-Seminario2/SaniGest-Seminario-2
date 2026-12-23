@@ -85,6 +85,22 @@ public class CompanyServiceClient {
             .checkPermissions(request);
     }
 
+    /**
+     * Remitente de las facturas (Billing Service), variante bloqueante. Delegada: exige el JWT del usuario.
+     *
+     * @throws io.grpc.StatusRuntimeException con el código devuelto o generado por gRPC
+     */
+    public InvoiceSenderResponse getInvoiceSender(GetInvoiceSenderRequest request, String authorization) {
+        return GrpcClient.withTimeout(CompanyServiceGrpc.newBlockingStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
+            .getInvoiceSender(request);
+    }
+
+    public void getInvoiceSender(GetInvoiceSenderRequest request, String authorization,
+            StreamObserver<InvoiceSenderResponse> observer) {
+        authenticatedStub(authorization).getInvoiceSender(request, observer);
+    }
+
     public void checkPermissions(CheckPermissionsRequest request, String authorization,
             StreamObserver<CheckPermissionsResponse> observer) {
         authenticatedStub(authorization).checkPermissions(request, observer);

@@ -537,6 +537,38 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(Status.Code.UNAUTHENTICATED, failure("", client::getCompanySettings, get).getCode());
     }
 
+    @Test
+    void invoiceSenderIsReadableByAnyMemberAndExposesOnlyWhatAnInvoiceNeeds() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var cashier = user("cashier");
+        var stranger = user("stranger");
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+        var get = GetInvoiceSenderRequest.newBuilder().setCompanyId(company.getId()).build();
+        Rpc<GetInvoiceSenderRequest, InvoiceSenderResponse> sender = client::getInvoiceSender;
+
+        // Sin configuración guardada: nombre comercial y envío desactivado.
+        var defaults = call(cashier, sender, get);
+        assertEquals("Comercial del Caribe", defaults.getDisplayName());
+        assertEquals("contacto@example.com", defaults.getEmail());
+        assertFalse(defaults.getEmailInvoiceOnIssue());
+
+        call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
+            .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol").setInvoiceFooter("Gracias")
+                .setQuotePrefix("COT-").setReceiptPrefix("REC-").setEmailInvoiceOnIssue(true)).build());
+        // El cajero no lee la configuración, pero sí el remitente de sus facturas.
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(cashier, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build()).getCode());
+        var saved = call(cashier, sender, get);
+        assertEquals("Ferretería Sol", saved.getDisplayName());
+        assertTrue(saved.getEmailInvoiceOnIssue());
+        assertEquals("Gracias", saved.getInvoiceFooter());
+        assertTrue(call(owner, client::getCompanySettings, GetCompanySettingsRequest.newBuilder()
+            .setCompanyId(company.getId()).build()).getDocuments().getEmailInvoiceOnIssue());
+
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(stranger, sender, get).getCode());
+    }
+
     private Rpc<CheckPermissionsRequest, CheckPermissionsResponse> checkPermissions() {
         return client::checkPermissions;
     }

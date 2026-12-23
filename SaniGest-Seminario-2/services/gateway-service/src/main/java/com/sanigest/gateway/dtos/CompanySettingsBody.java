@@ -32,7 +32,7 @@ public record CompanySettingsBody(
         boolean blockSalesWithoutStock) {}
 
     public record Documents(String invoiceDisplayName, String invoiceFooter, String quotePrefix, String receiptPrefix,
-        boolean showLogo, boolean showContact) {}
+        boolean showLogo, boolean showContact, boolean emailInvoiceOnIssue) {}
 
     /** Sin saldos ni nombres: un log accidental no debe registrar datos financieros de la empresa. */
     @Override

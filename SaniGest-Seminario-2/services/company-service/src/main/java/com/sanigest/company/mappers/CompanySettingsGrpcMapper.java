@@ -105,7 +105,8 @@ public final class CompanySettingsGrpcMapper {
                 .setBlockSalesWithoutStock(i.blockSalesWithoutStock()))
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName(d.invoiceDisplayName())
                 .setInvoiceFooter(d.invoiceFooter()).setQuotePrefix(d.quotePrefix()).setReceiptPrefix(d.receiptPrefix())
-                .setShowLogo(d.showLogo()).setShowContact(d.showContact()))
+                .setShowLogo(d.showLogo()).setShowContact(d.showContact())
+                .setEmailInvoiceOnIssue(d.emailInvoiceOnIssue()))
             .setUpdatedBy(view.updatedBy() == null ? "" : view.updatedBy().toString());
         if (view.updatedAt() != null) {
             builder.setUpdatedAt(toTimestamp(view.updatedAt()));
@@ -172,7 +173,8 @@ public final class CompanySettingsGrpcMapper {
 
     private static CompanySettingsValues.Documents documents(DocumentSettings d) {
         return new CompanySettingsValues.Documents(d.getInvoiceDisplayName().strip(), d.getInvoiceFooter().strip(),
-            d.getQuotePrefix().strip(), d.getReceiptPrefix().strip(), d.getShowLogo(), d.getShowContact());
+            d.getQuotePrefix().strip(), d.getReceiptPrefix().strip(), d.getShowLogo(), d.getShowContact(),
+            d.getEmailInvoiceOnIssue());
     }
 
     // ---------------------------------------------------------------- conversiones

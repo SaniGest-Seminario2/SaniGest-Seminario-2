@@ -120,10 +120,12 @@ sanigest:
         - client-id: sanigest-catalog-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
-        # Igual para billing-service (facturas).
+        # Igual para billing-service (facturas), mas el remitente de la factura.
         - client-id: sanigest-billing-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
+            # Remitente de la factura (nombre, correo, envio al emitir): exige COMPANY_READ del usuario delegado.
+            - sanigest.company.v1.CompanyService/GetInvoiceSender
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin COMPANY_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:

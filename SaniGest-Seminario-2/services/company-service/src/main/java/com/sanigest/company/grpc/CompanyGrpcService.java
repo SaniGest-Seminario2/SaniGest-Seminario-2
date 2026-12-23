@@ -280,6 +280,17 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             management.getSettings(managementMapper.companyId(request.getCompanyId()))));
     }
 
+    @Override
+    public void getInvoiceSender(GetInvoiceSenderRequest request, StreamObserver<InvoiceSenderResponse> observer) {
+        unary("GetInvoiceSender", observer, () -> {
+            var sender = management.getInvoiceSender(managementMapper.companyId(request.getCompanyId()));
+            return InvoiceSenderResponse.newBuilder().setCompanyId(sender.companyId())
+                .setDisplayName(sender.displayName()).setEmail(sender.email())
+                .setEmailInvoiceOnIssue(sender.emailInvoiceOnIssue())
+                .setInvoiceFooter(sender.invoiceFooter() == null ? "" : sender.invoiceFooter()).build();
+        });
+    }
+
     /** No registra el mensaje: trae saldos de apertura y datos de la empresa. Solo la versión resultante. */
     @Override
     public void updateCompanySettings(UpdateCompanySettingsRequest request,

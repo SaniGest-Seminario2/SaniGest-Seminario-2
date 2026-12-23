@@ -61,7 +61,7 @@ class CompanySettingsValidatorTest {
         var base = CompanySettingsValues.defaults("");
         var values = new CompanySettingsValues(base.general(), base.fiscal(), base.finance(), base.inventory(),
             new CompanySettingsValues.Documents(d.invoiceDisplayName(), d.invoiceFooter(), prefix == null ? "" : prefix,
-                d.receiptPrefix(), d.showLogo(), d.showContact()));
+                d.receiptPrefix(), d.showLogo(), d.showContact(), d.emailInvoiceOnIssue()));
         assertEquals(message, errorsOf(values).get("documents.quotePrefix"));
     }
 

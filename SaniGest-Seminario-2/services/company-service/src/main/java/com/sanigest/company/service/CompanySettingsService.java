@@ -2,6 +2,7 @@ package com.sanigest.company.service;
 
 import com.sanigest.company.dtos.CompanySettingsValues;
 import com.sanigest.company.dtos.CompanySettingsView;
+import com.sanigest.company.dtos.InvoiceSenderView;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 import com.sanigest.company.entity.CompanySettings;
 import com.sanigest.company.enums.AuditAction;
@@ -81,6 +82,23 @@ public class CompanySettingsService {
         settings.flush();
         audited(existing, actorId);
         return view(existing);
+    }
+
+    /**
+     * Remitente de las facturas. Exige {@code COMPANY_READ} (todo miembro ACTIVE) y no {@code COMPANY_SETTINGS_READ}:
+     * expone solo lo que una factura muestra o necesita, nunca saldos ni el resto de la configuración.
+     */
+    @Transactional(readOnly = true)
+    public InvoiceSenderView invoiceSender(Long companyId, UUID actorId) {
+        authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
+        var company = companies.findById(companyId)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
+        var documents = settings.findById(companyId).map(CompanySettings::toValues)
+            .orElseGet(() -> CompanySettingsValues.defaults(company.getName())).documents();
+        String displayName = documents.invoiceDisplayName() == null || documents.invoiceDisplayName().isBlank()
+            ? company.getName() : documents.invoiceDisplayName();
+        return new InvoiceSenderView(companyId, displayName, company.getEmail() == null ? "" : company.getEmail(),
+            documents.emailInvoiceOnIssue(), documents.invoiceFooter());
     }
 
     private CompanySettingsView defaults(Long companyId) {
