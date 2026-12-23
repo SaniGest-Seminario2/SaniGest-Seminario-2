@@ -35,6 +35,15 @@ export function compareQuantities(a: string, b: string): number {
   return difference < 0n ? -1 : difference > 0n ? 1 : 0
 }
 
+/** Suma de cantidades ya normalizadas, normalizada. */
+export function addQuantities(...values: readonly string[]): string {
+  const scale = Math.max(0, ...values.map(quantityScale))
+  const units = values.reduce((sum, v) => sum + quantityUnits(v, scale), 0n).toString().padStart(scale + 1, '0')
+  const integer = scale === 0 ? units : units.slice(0, -scale)
+  const fraction = scale === 0 ? '' : units.slice(-scale).replace(/0+$/, '')
+  return fraction ? `${integer}.${fraction}` : integer
+}
+
 /** `"1250.50"` → `"1,250.5"`. Si no es válida, la devuelve tal cual. */
 export function formatQuantity(value: string): string {
   const normalized = normalizeQuantity(value)

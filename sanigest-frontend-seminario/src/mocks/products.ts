@@ -126,10 +126,11 @@ function productsOf(companyId: number): StoredProduct[] {
 }
 
 /** Para otros mocks (compras, facturas): el artículo de los datos simulados con ese id, si existe. */
-export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate'> | null {
+export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'currentStock'> | null {
   const product = productsOf(companyId).find((p) => p.id === id)
   return product
-    ? { name: product.name, type: product.type, status: product.status, cost: product.cost, price: product.price, taxRate: product.taxRate }
+    ? { name: product.name, type: product.type, status: product.status, cost: product.cost, price: product.price, taxRate: product.taxRate,
+        currentStock: product.currentStock }
     : null
 }
 

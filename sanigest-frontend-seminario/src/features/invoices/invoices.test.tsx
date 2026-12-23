@@ -12,12 +12,14 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, EXEMPT_RATE, exhaustNcfSequence, NCF_EXHAUSTED, resetInvoicesMock } from '@/mocks/invoices'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
+import { OUT_OF_STOCK_SUFFIX } from '@/features/products/ProductPicker'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { ALREADY_ISSUED } from './EditInvoicePage'
 import { DRAFT_NOTE, NCF_PENDING } from './InvoiceDetailPage'
 import { EMPTY_CATALOG, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE } from './InvoiceForm'
 import { DRAFTS_DONT_COUNT, EMPTY, MOCK_BADGE, RANGE_ERROR } from './InvoicesListPage'
 import { NEEDS_CUSTOMERS_AND_PRODUCTS } from './model/invoicesAccess'
+import { availableHint, insufficientStock } from './model/stock'
 import { inactiveCustomerNote, inactiveProductNote, TAX_ID_REQUIRED } from './model/schemas'
 import { UNCERTAIN } from './NewInvoicePage'
 
@@ -412,6 +414,36 @@ describe('formulario', () => {
     await fillMinimal()
     await userEvent.click(button('Guardar borrador'))
     expect(await within(line(1)).findByText('Excede la existencia')).toBeTruthy()
+  })
+
+  it('existencias: muestra lo disponible y marca los productos sin existencias', async () => {
+    await openNew()
+    await chooseProduct(1, 'Cartucho de tinta')
+    expect(await within(line(1)).findByText(availableHint('3'))).toBeTruthy()
+    expect(optionsOf(productOf(1))).toContain(`Computadora portátil${OUT_OF_STOCK_SUFFIX}`)
+  })
+
+  it('existencias: emitir más de lo disponible se avisa en la cantidad, sin enviar ni confirmar', async () => {
+    const { writes } = await openNew()
+    await fillMinimal()
+    await userEvent.clear(within(line(1)).getByLabelText(/^Cantidad/))
+    await userEvent.type(within(line(1)).getByLabelText(/^Cantidad/), '5')
+    expect(await within(line(1)).findByText(insufficientStock('3'))).toBeTruthy()
+
+    await userEvent.click(button('Emitir factura'))
+    await waitFor(() => expect(within(line(1)).getByLabelText(/^Cantidad/).getAttribute('aria-invalid')).toBe('true'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes).toHaveLength(0)
+  })
+
+  it('existencias: un borrador sí admite más de lo disponible', async () => {
+    const { writes } = await openNew()
+    await fillMinimal()
+    await userEvent.clear(within(line(1)).getByLabelText(/^Cantidad/))
+    await userEvent.type(within(line(1)).getByLabelText(/^Cantidad/), '5')
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Factura guardada')
+    expect(writes).toHaveLength(1)
   })
 
   it('504: "No sabemos si se guardó", sin reintento automático; "Reintentar" usa la misma clave', async () => {
