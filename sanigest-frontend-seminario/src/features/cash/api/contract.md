@@ -1,87 +1,53 @@
 # Caja y cobros: contrato
 
-Implementado en billing-service: el contrato de referencia es `docs/cash-api.md` del backend (SaniGest-Seminario-2).
-Estas notas son su resumen para el frontend. Mismas convenciones que `docs/receivable-api.md`: envoltorio `{ success, message, data }`, `Idempotency-Key` (UUID) en
-las escrituras, dinero como string con 2 decimales, 400 con `data` = `campo: mensaje; …`, 409 enmascarado
-("La operación entra en conflicto con el estado actual de los datos"), 503/504 del gateway y "hoy" en
-`America/Santo_Domingo`.
+El contrato oficial es [`docs/cash-api.md`](../../../../../SaniGest-Seminario-2/docs/cash-api.md) del backend
+(SaniGest-Seminario-2), implementado en billing-service. Referencias: `CashSessionGatewayController.java` y
+`libraries/billing-contract/src/main/proto/cash.proto`. Si algo de aquí lo contradice, manda la doc.
 
-Las pantallas van detrás de `VITE_FEATURE_CASH=true`. `src/mocks/cash.ts` simula este contrato para los tests y, con
-`VITE_MOCK_CASH=true`, en el navegador. Si el contrato cambia, actualiza `model/types.ts`, el mock y estas notas en el
-mismo PR.
-
-## Modelo
-
-- **Turno de caja** (`cashSession`): un usuario abre **su** turno con un fondo inicial. Hay un solo turno abierto por
-  usuario y empresa. Se cierra con un arqueo: efectivo contado frente a esperado, con la diferencia.
-- **Cobro en caja** (`collection`): se aplica a una cuenta por cobrar, es decir, una factura emitida a crédito con
-  saldo. Admite de 1 a 5 medios de pago. Lo aplicado es `min(recibido, saldo)`. El excedente solo se entrega como
-  cambio en efectivo y no puede superar el efectivo recibido.
-- En el backend, cada cobro crea, en la misma transacción, un **pago de factura** (`REC-…`) por cada medio que aplica
-  importe. El cambio se descuenta del efectivo. El cobro en caja lleva su propio número (`RCJ-000001`) y cada medio
-  devuelve el `paymentId` del pago que creó.
-
-## Endpoints (`/companies/{companyId}/cash-sessions`)
-
-| Método y ruta | Cuerpo | Respuesta | Errores |
-|---|---|---|---|
-| `GET /current` | — | 200 el turno abierto del usuario | 404 si no hay |
-| `POST /` + `Idempotency-Key` | `{ openingFloat }` (≥ 0) | 201 turno | 400; 409 si ya tiene uno abierto |
-| `POST /{id}/close` + `Idempotency-Key` | `{ countedCash, notes?, version }` | 200 turno cerrado | 400 (`notes` obligatoria si la diferencia ≠ 0); 409 si ya está cerrado o la versión no es la vigente |
-| `GET /{id}` | — | 200 turno + `collections[]` (del más reciente al más antiguo) | 404 |
-| `GET /?status&from&to&cashierId&page&size` | — | 200 página de turnos (por `openedAt` descendente) | 400 |
-| `POST /{id}/collections` + `Idempotency-Key` | ver abajo | 201 | 400, 404 (turno ajeno o factura que no es una cuenta por cobrar), 409 |
-
-**Turno**: `id, number (CAJ-000001), cashierId, openedBy, openedAt, openingFloat, status (OPEN|CLOSED), version,
-totals { collected, cash, cashChange, netCash, otherMethods, expectedCash, count }`. Cuando está cerrado también trae
-`countedCash, difference, closedAt, closedBy, notes`.
-
-- `netCash` = `cash − cashChange`.
-- `expectedCash` = `openingFloat + cash − cashChange`.
-- `difference` = `countedCash − expectedCash`. Es negativa si falta efectivo.
-
-**Cobro**: el cuerpo es `{ invoiceId, invoiceVersion, tenders: [{ method (CASH|CARD|TRANSFER|CHECK), amount, reference? }],
-notes?, sessionVersion }`.
-
-- Debe tener entre 1 y 5 medios, y cada `amount` debe ser > 0.
-- `reference` es obligatoria con TRANSFER y CHECK, y tiene como máximo 50 caracteres.
-- Si `recibido − saldo` supera el efectivo total, responde 400 `tenders: El excedente no puede superar el efectivo
-  recibido`.
-- El turno debe estar abierto y ser del usuario. Si no es suyo, responde 404.
-- Responde 409 si la factura ya está pagada o cambió de versión, o si el turno cambió de versión o está cerrado. El
-  conflicto se evalúa antes que el saldo.
-- La respuesta 201 es `{ collection { id, number (RCJ-…), invoiceId, invoiceNumber, customerName, received, applied,
-  change, tenders[{ method, amount, reference, paymentId }], notes, createdAt }, invoice { balance, paymentStatus, invoiceVersion }, session { totals, version } }`.
+Las pantallas van detrás de `VITE_FEATURE_CASH=true` (encendido en `.env.example`). `VITE_MOCK_CASH=false`: el mock
+(`src/mocks/cash.ts`) queda para los tests. Si el contrato cambia, actualiza `model/types.ts`, el mock y estas notas en
+el mismo PR.
 
 ## Notas del frontend
 
-- **Acceso** (`model/cashAccess.ts`): `PAYMENTS_CREATE` permite operar la caja en `/cash`. Ver el historial de todos los
-  cajeros exige `CASH_SESSIONS_READ` (OWNER, ADMIN y ACCOUNTANT); sin él, el backend solo devuelve los turnos propios.
-  El listado de facturas pendientes exige `RECEIVABLES_READ`. El menú "Caja" lleva a `/cash` si el usuario
-  opera; si solo ve el historial (ACCOUNTANT), lleva a `/cash/sessions`.
-- **Facturas pendientes**: salen de la API real de cuentas por cobrar, `GET /receivables` (sin `includePaid`, así que solo las PENDING, PARTIAL y OVERDUE)
-  con `search` y paginación. El editor lee `GET /receivables/{id}` para obtener el saldo y `invoiceVersion`.
-- **Idempotencia**: el editor de cobro y cada apertura del diálogo de turno usan una clave cada uno.
+- **Acceso** (`model/cashAccess.ts`, el único sitio que lo decide; solo oculta, el servidor autoriza):
+  - `PAYMENTS_CREATE` (OWNER, ADMIN, CASHIER): abrir, cobrar, cerrar y ver los turnos propios en `/cash`.
+  - `CASH_SESSIONS_READ` (OWNER, ADMIN, ACCOUNTANT): ver los turnos de todos. Sustituye a `FINANCE_READ`, que caja ya
+    no usa.
+  - Menú "Caja" con `PAYMENTS_CREATE` o `CASH_SESSIONS_READ`. Sin `PAYMENTS_CREATE` lleva a `/cash/sessions`, y `/cash`
+    redirige allí.
+  - El filtro "Cajero" de `/cash/sessions` solo aparece con `CASH_SESSIONS_READ` (sin él, el backend ignora
+    `cashierId`). Sus opciones salen de los 100 turnos más recientes: ACCOUNTANT no puede leer los miembros.
+  - El detalle (`/cash/sessions/:id`) solo ofrece "Ir a caja" si es el turno abierto del usuario. Solo el dueño cobra y
+    cierra.
+  - Las facturas pendientes exigen `RECEIVABLES_READ`.
+- **`GET /current`**: el 404 ("No tienes un turno de caja abierto") es la caja cerrada, sin aviso. Otros errores (403,
+  5xx) sí se muestran.
+- **Detalle**: el 404 de un turno ajeno o inexistente se muestra igual, "Turno no encontrado".
+- **Listado**: del más reciente al más antiguo; no hay parámetro de orden. `size` ≤ 100.
+- **Cuerpos exactos** (el backend rechaza propiedades desconocidas): `notes: null` si está vacía; `reference` solo si
+  tiene valor y nunca en efectivo.
+- **Cambio** (`model/cashMath.ts`): mismas reglas que `CashPolicy.split`. `appliedByTender` descuenta el cambio del
+  **último** medio en efectivo. Tras cobrar, el recibo muestra los importes del servidor.
+- **Recibo**: el número es `RCJ-…`. Cada medio con `paymentId` muestra su cobro de factura `REC-…`, leído del
+  historial de la cuenta por cobrar.
+- **Idempotencia**: cada editor de cobro y cada apertura del diálogo de turno tienen su clave.
   - 504: "Reintentar" con la misma clave.
-  - 409: clave nueva, relectura de la factura y del turno, y un aviso. Si la factura ya está pagada, el editor se
-    cierra con "Esta factura ya está pagada".
+  - 409: clave nueva y relectura de `/current` y de la factura. Si el turno ya no está abierto, vuelve a "Caja cerrada"
+    con un aviso. Si la factura quedó saldada, se cierra el editor con "Esta factura ya fue saldada". Si no, el editor
+    sigue con las versiones y el saldo nuevos.
+  - 409 al abrir: se lee `/current` y, si hay turno abierto (otra pestaña), se muestra ese turno.
   - 400: la clave se renueva si cambia el cuerpo.
-- **Invalidaciones tras un cobro**: `CashSession`, `Receivable` (listado, detalle y `summary`), `Invoice` y `Customer`.
-  Los totales y la versión del turno se aplican desde la respuesta.
-- **Tarjeta**: la maqueta distingue crédito y débito, pero el backend solo tiene `CARD`. Se muestra una sola opción,
-  "Tarjeta".
-- **Mock de caja** (`src/mocks/cash.ts`):
-  - Solo simula los turnos y **no** responde `/receivables`. Las facturas pendientes, el saldo y los pagos son los de
-    cuentas por cobrar: billing-service real, o su mock con `VITE_MOCK_RECEIVABLES`.
-  - Cada cobro hace lo que hará el backend: un `POST /invoices/{id}/payments` por medio con su importe aplicado (el
-    cambio se descuenta del efectivo), con el token del usuario. Contra el backend real, esos pagos son reales.
-  - Los turnos son por usuario (según el token) y viven en memoria: se pierden al recargar. Cada usuario empieza con un
-    turno cerrado previo con −RD$ 150.00.
-  - La hora se puede inyectar (`createCashHandlers({ now })`).
-  - Con el mock activo se muestra "Datos de prueba" junto al estado de la caja.
+- **Tras un cobro**: la respuesta (`session`, `invoice`) se aplica a la caché del turno, de la cuenta por cobrar
+  (detalle y filas) y de la factura (ficha y filas). Luego se invalidan `CashSession`, `Receivable` (listado, detalle,
+  `summary` y los `REC-` del historial), `Invoice` y `Customer`.
+- **Tarjeta**: el backend solo tiene `CARD`; una sola opción, "Tarjeta".
+- **Mock** (`src/mocks/cash.ts`): solo simula los turnos. Las facturas y los pagos son los de cuentas por cobrar (su
+  mock en los tests): cada cobro hace un `POST /invoices/{id}/payments` por medio con importe aplicado. Turnos por
+  usuario (token), uno cerrado previo por usuario y otro de "Luisa Gómez" por empresa. `readAll` simula
+  `CASH_SESSIONS_READ`. Hora inyectable (`now`).
 
 ## Preguntas abiertas
 
-1. **Tarjeta de crédito frente a débito**: ¿se añaden `CREDIT_CARD` y `DEBIT_CARD` al método de pago, o se queda `CARD`?
-2. **Facturas de contado**: nacen pagadas, así que hoy no pasan por caja. ¿Debe la caja cobrar las facturas de contado,
-   es decir, emitirlas sin pago y cobrarlas en el turno?
+1. **Tarjeta de crédito frente a débito**: ¿se añaden `CREDIT_CARD` y `DEBIT_CARD`, o se queda `CARD`?
+2. **Facturas de contado**: nacen pagadas y no pasan por caja. ¿Debe la caja cobrarlas?

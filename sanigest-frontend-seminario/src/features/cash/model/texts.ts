@@ -15,9 +15,12 @@ export const NO_COLLECTIONS = 'Aún no hay cobros en este turno'
 export const OPENING_PROMPT = 'Introduce el fondo inicial del turno.'
 
 export const SESSION_CHANGED = 'El turno cambió; revisa los datos y vuelve a confirmar.'
-export const ALREADY_OPEN = 'Ya tienes un turno abierto.'
+export const ALREADY_OPEN = 'Ya tienes un turno abierto; se muestra ese turno.'
 export const INVOICE_CHANGED = 'La factura o el turno cambiaron; revisa el saldo y vuelve a confirmar.'
-export const ALREADY_PAID = 'Esta factura ya está pagada.'
+export const ALREADY_PAID = 'Esta factura ya fue saldada'
+/** Tras un 409 al cobrar, el turno ya no estaba abierto (se cerró en otra pestaña, por ejemplo). */
+export const SESSION_NOT_OPEN = 'El turno de caja ya no está abierto.'
+export const SESSION_NOT_FOUND = 'Turno no encontrado'
 export const UNCERTAIN = 'No sabemos si se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
 
 /** `"2026-12-23T12:03:00Z"` → `"08:03"` en Santo Domingo. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cashDifference, closingNotesRequired, collectionTotals, differenceTone, EXCESS_OVER_CASH, REFERENCE_REQUIRED, TENDERS_RANGE,
+  appliedByTender, cashDifference, closingNotesRequired, collectionTotals, differenceTone, EXCESS_OVER_CASH, REFERENCE_REQUIRED, TENDERS_RANGE,
   toTenders, validateCollection, type TenderDraft,
 } from './cashMath'
 
@@ -49,12 +49,14 @@ describe('cobro en caja: recibido, aplicado, cambio y nuevo saldo', () => {
     expect(validateCollection('100.00', Array.from({ length: 6 }, () => t('CASH', '1.00')), '').errors.tenders).toBe(TENDERS_RANGE)
   })
 
-  it('al cuerpo: referencia recortada, y null en efectivo o vacía', () => {
-    expect(toTenders([t('CASH', '1.00', 'x'), t('TRANSFER', '2.00', ' T-1 '), t('CARD', '3.00')])).toEqual([
-      { method: 'CASH', amount: '1.00', reference: null },
+  it('al cuerpo: referencia recortada, y solo si tiene valor (nunca en efectivo)', () => {
+    const body = toTenders([t('CASH', '1.00', 'x'), t('TRANSFER', '2.00', ' T-1 '), t('CARD', '3.00', '  ')])
+    expect(body).toEqual([
+      { method: 'CASH', amount: '1.00' },
       { method: 'TRANSFER', amount: '2.00', reference: 'T-1' },
-      { method: 'CARD', amount: '3.00', reference: null },
+      { method: 'CARD', amount: '3.00' },
     ])
+    expect(body.map((b) => Object.keys(b))).toEqual([['method', 'amount'], ['method', 'amount', 'reference'], ['method', 'amount']])
   })
 })
 
@@ -72,5 +74,33 @@ describe('arqueo', () => {
     expect(closingNotesRequired('-0.01')).toBe(true)
     expect(closingNotesRequired('5.00')).toBe(true)
     expect(closingNotesRequired(null)).toBe(false)
+  })
+})
+
+/** Ejemplos de docs/cash-api.md y casos de `CashPolicy.split` del servidor. */
+describe('paridad con el servidor', () => {
+  it('ejemplo de la doc: 2000 en efectivo + 1000 con tarjeta sobre 2624 → aplicado 2624.00, cambio 376.00', () => {
+    const tenders = [t('CASH', '2000.00'), t('CARD', '1000.00', '4412')]
+    const r = validateCollection('2624.00', tenders, '')
+    expect(r.valid).toBe(true)
+    expect(r.totals).toMatchObject({ received: '3000.00', cash: '2000.00', applied: '2624.00', change: '376.00', newBalance: '0.00' })
+    // Lo que cada medio aplica: el cambio sale del efectivo.
+    expect(appliedByTender('2624.00', tenders)).toEqual(['1624.00', '1000.00'])
+  })
+
+  it('el cambio se toma del último efectivo y, si no alcanza, de los anteriores', () => {
+    expect(appliedByTender('2950.00', [t('CASH', '2000.00'), t('CARD', '500.00'), t('CASH', '600.00')])).toEqual(['2000.00', '500.00', '450.00'])
+    // Cambio 500: el último efectivo (100) no alcanza; el resto sale del anterior.
+    expect(appliedByTender('2000.00', [t('CASH', '1500.00'), t('CASH', '100.00'), t('CARD', '900.00')])).toEqual(['1100.00', '0.00', '900.00'])
+  })
+
+  it('sin cambio, cada medio aplica su importe; pago parcial igual', () => {
+    expect(appliedByTender('5000.00', [t('CASH', '100.00'), t('TRANSFER', '200.00', 'T')])).toEqual(['100.00', '200.00'])
+  })
+
+  it('excedente ≤ efectivo: igualarlo es válido, superarlo no (400 del servidor)', () => {
+    expect(validateCollection('100.00', [t('CASH', '50.00'), t('CARD', '100.00')], '').valid).toBe(true)
+    expect(appliedByTender('100.00', [t('CASH', '50.00'), t('CARD', '100.00')])).toEqual(['0.00', '100.00'])
+    expect(validateCollection('100.00', [t('CASH', '49.99'), t('CARD', '100.01')], '').errors.tenders).toBe(EXCESS_OVER_CASH)
   })
 })

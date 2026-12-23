@@ -5,6 +5,7 @@ import { useGetReceivableQuery } from '@/features/receivables/api/receivablesApi
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Button, MoneyInput, Panel, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
 import { useCreateCollectionMutation, useGetCurrentSessionQuery } from './api/cashApi'
@@ -31,6 +32,8 @@ type Props = {
   onCollected: (result: CreateCollectionResponse) => void
   /** Al releerla tras un 409, la factura ya estaba pagada. */
   onAlreadyPaid: () => void
+  /** Al releerlo tras un 409, el turno ya no estaba abierto. */
+  onSessionClosed: () => void
 }
 
 /** `#editor-cobro` de la maqueta: varios medios de pago, cambio solo en efectivo y cálculo decimal exacto. */
@@ -51,7 +54,7 @@ export function CollectionEditor(props: Props) {
 type Invoice = NonNullable<ReturnType<typeof useGetReceivableQuery>['data']>
 type FormProps = Props & { invoice: Invoice; refreshing: boolean; refetchInvoice: () => PromiseLike<{ data?: Invoice }> }
 
-function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, onCollected, onAlreadyPaid }: FormProps) {
+function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, onCollected, onAlreadyPaid, onSessionClosed }: FormProps) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { refetch: refetchSession } = useGetCurrentSessionQuery({ companyId })
   const [createCollection] = useCreateCollectionMutation()
@@ -75,12 +78,12 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
       const failure = result.error
       if (isUncertainWrite(failure)) setNotice({ text: UNCERTAIN, retry: body })
       else if (isApiError(failure) && failure.status === 409) {
-        // Otro intento: la clave anterior quedó asociada al rechazo.
+        // Otro intento: la clave anterior quedó asociada al rechazo. El editor sigue con las versiones y el saldo nuevos.
         idempotency.renew()
         setNotice({ text: INVOICE_CHANGED })
-        void refetchSession()
-        const { data: freshInvoice } = await refetchInvoice()
-        if (freshInvoice && freshInvoice.paymentStatus === 'PAID') onAlreadyPaid()
+        const [{ data: freshSession, error: sessionError }, { data: freshInvoice }] = await Promise.all([refetchSession(), refetchInvoice()])
+        if (!sessionError && (!freshSession || freshSession.id !== session.id || freshSession.status !== 'OPEN')) onSessionClosed()
+        else if (freshInvoice && (freshInvoice.paymentStatus === 'PAID' || toCents(freshInvoice.balance) === 0n)) onAlreadyPaid()
       } else {
         if (isApiError(failure) && failure.status === 400) idempotency.rejected()
         setNotice({ text: getErrorMessage(failure) })

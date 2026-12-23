@@ -1,6 +1,6 @@
 import { delay, http } from 'msw'
 import {
-  cashDifference, closingNotesRequired, collectionTotals, NOTES_MAX, NOTES_REQUIRED, toTenders, validateCollection,
+  appliedByTender, cashDifference, closingNotesRequired, collectionTotals, NOTES_MAX, NOTES_REQUIRED, toTenders, validateCollection,
 } from '@/features/cash/model/cashMath'
 import {
   SESSION_STATUSES, TENDER_METHODS, type CashSession, type CashSessionDetail, type Collection, type CreateCollectionResponse,
@@ -11,27 +11,37 @@ import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
-import { companyOf, dateParam, enumParam, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
+import { companyOf, dateParam, enumParam, maskedConflict, MOCK_LATENCY_MS, queryInt, respond } from './support'
 
 /**
- * Backend simulado de caja y cobros (contrato propuesto en src/features/cash/api/contract.md): para los tests (MSW en
- * Node) y, con VITE_MOCK_CASH, en el navegador.
+ * Backend simulado de caja y cobros (docs/cash-api.md del backend): para los tests (MSW en Node) y, con VITE_MOCK_CASH,
+ * en el navegador.
  *
  * Solo simula los turnos: **no** responde `/receivables`. Las facturas son las de cuentas por cobrar (billing-service real
- * o su mock) y cada cobro se registra como hace el backend propuesto: un `POST /invoices/{id}/payments` por medio,
- * con el cambio descontado del efectivo, reenviando el token. Los turnos son por usuario (el token de la petición) y empresa; cada usuario empieza con un turno cerrado previo con diferencia negativa. Aplica todas las
- * reglas del contrato: un turno abierto por usuario, excedente frente al efectivo, referencias, 409 enmascarado e
- * idempotencia por `Idempotency-Key`. La hora sale de `now` (inyectable).
+ * o su mock) y cada cobro se registra como el backend: un `POST /invoices/{id}/payments` por medio con importe
+ * aplicado, con el cambio descontado del **último** efectivo, reenviando el token. Los turnos son por usuario (el token
+ * de la petición) y empresa; cada usuario empieza con un turno cerrado previo con diferencia negativa, y la empresa con
+ * uno de otra cajera. Sin `readAll` (`CASH_SESSIONS_READ`), el listado y el detalle se limitan a los turnos propios,
+ * `cashierId` se ignora y un turno ajeno responde 404. Aplica todas las reglas del contrato: un turno abierto por
+ * usuario, excedente frente al efectivo, referencias, propiedades desconocidas (400), 409 enmascarado e idempotencia
+ * por `Idempotency-Key`. La hora sale de `now` (inyectable).
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const MOCK_CASHIER = 'Usuario de prueba'
+/** La cajera del turno ajeno sembrado en cada empresa. */
+export const OTHER_CASHIER = 'Luisa Gómez'
+export const OTHER_CASHIER_ID = '00000000-0000-4000-e000-000000000001'
+export const NO_OPEN_SESSION = 'No tienes un turno de caja abierto'
+export const SESSION_NOT_FOUND = 'El turno de caja no existe en la empresa'
 
 type Session = Omit<CashSession, 'totals'> & { collections: Collection[] }
 type CompanyStore = {
   sessions: Session[]
   /** Usuarios ya sembrados (con su turno cerrado previo). */
   seeded: Set<string>
+  /** Token → id del usuario (UUID). */
+  users: Map<string, string>
   nextSession: number
   nextCollection: number
   /** `método:clave` → respuesta del primer intento con ella. */
@@ -46,7 +56,7 @@ const pad = (n: number, width: number) => String(n).padStart(width, '0')
 function companyStore(companyId: number): CompanyStore {
   let current = store.get(companyId)
   if (!current) {
-    current = { sessions: [], seeded: new Set(), nextSession: 1, nextCollection: 1, idempotency: new Map() }
+    current = { sessions: [], seeded: new Set(), users: new Map(), nextSession: 1, nextCollection: 1, idempotency: new Map() }
     store.set(companyId, current)
   }
   return current
@@ -79,6 +89,7 @@ const sessionNumber = (n: number) => `CAJ-${pad(n, 6)}`
 /** Turno cerrado previo del usuario: un cobro en efectivo y un faltante de RD$ 150.00. */
 function seedUser(current: CompanyStore, userKey: string, user: string, now: Date) {
   if (current.seeded.has(userKey)) return
+  const first = current.seeded.size === 0
   current.seeded.add(userKey)
   const openedAt = new Date(now.getTime() - 26 * 3_600_000).toISOString()
   const closedAt = new Date(now.getTime() - 17 * 3_600_000).toISOString()
@@ -89,11 +100,31 @@ function seedUser(current: CompanyStore, userKey: string, user: string, now: Dat
     tenders: [{ method: 'CASH', amount: '1500.00', reference: null }], notes: null, createdAt: openedAt,
   }
   const session: Session = {
-    id: crypto.randomUUID(), number: sessionNumber(n), cashierId: userKey, openedBy: user, openedAt, openingFloat: '2000.00',
+    id: crypto.randomUUID(), number: sessionNumber(n), cashierId: userId(current, userKey), openedBy: user, openedAt, openingFloat: '2000.00',
     status: 'CLOSED', version: 3, countedCash: '3350.00', difference: '-150.00', closedAt, closedBy: user,
     notes: 'Faltante por cambio mal entregado', collections: [collection],
   }
   current.sessions.push(session)
+  if (first) seedOther(current, now)
+}
+
+/** Turno cerrado de otra cajera, de hace dos días, que cuadró. */
+function seedOther(current: CompanyStore, now: Date) {
+  current.sessions.push({
+    id: crypto.randomUUID(), number: sessionNumber(current.nextSession++), cashierId: OTHER_CASHIER_ID, openedBy: OTHER_CASHIER,
+    openedAt: new Date(now.getTime() - 50 * 3_600_000).toISOString(), openingFloat: '1000.00', status: 'CLOSED', version: 1,
+    countedCash: '1000.00', difference: '0.00', closedAt: new Date(now.getTime() - 42 * 3_600_000).toISOString(),
+    closedBy: OTHER_CASHIER, notes: null, collections: [],
+  })
+}
+
+function userId(current: CompanyStore, userKey: string): string {
+  let id = current.users.get(userKey)
+  if (!id) {
+    id = crypto.randomUUID()
+    current.users.set(userKey, id)
+  }
+  return id
 }
 
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
@@ -105,9 +136,15 @@ function unknownFields(body: Record<string, unknown>, allowed: readonly string[]
 const asObject = (raw: unknown) => (raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : null)
 const isVersion = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
 
-type Options = { latencyMs?: number; now?: () => Date; user?: string }
+type Options = {
+  latencyMs?: number
+  now?: () => Date
+  user?: string
+  /** El usuario tiene `CASH_SESSIONS_READ`: ve los turnos de todos. Por defecto, sí. */
+  readAll?: boolean | ((request: Request) => boolean)
+}
 
-export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_CASHIER }: Options = {}) {
+export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_CASHIER, readAll = true }: Options = {}) {
   const base = `${apiBaseUrl}/companies/:companyId`
 
   /** Empresa, usuario (por su token) y almacén; o la respuesta de error. */
@@ -117,7 +154,8 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
     const userKey = request.headers.get('Authorization') ?? ''
     const current = companyStore(companyId)
     seedUser(current, userKey, user, now())
-    return { companyId, current, userKey } as const
+    const all = typeof readAll === 'function' ? readAll(request) : readAll
+    return { companyId, current, userKey, cashierId: userId(current, userKey), readAll: all } as const
   }
 
   /** Mismo método y clave → la primera respuesta. */
@@ -138,8 +176,8 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       await delay(latencyMs)
       const ctx = context(request, params.companyId)
       if ('error' in ctx) return ctx.error
-      const open = ctx.current.sessions.find((s) => s.cashierId === ctx.userKey && s.status === 'OPEN')
-      return open ? respond(200, true, 'Turno obtenido', toSession(open)) : respond(404, false, NOT_FOUND, null)
+      const open = ctx.current.sessions.find((s) => s.cashierId === ctx.cashierId && s.status === 'OPEN')
+      return open ? respond(200, true, 'Turno de caja obtenido', toSession(open)) : respond(404, false, NO_OPEN_SESSION, null)
     }),
     http.get(`${base}/cash-sessions`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -151,7 +189,8 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const from = dateParam(url, 'from', errors)
       const to = dateParam(url, 'to', errors)
       if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
-      const cashierId = url.searchParams.get('cashierId') ?? undefined
+      // Sin CASH_SESSIONS_READ, solo los propios y `cashierId` se ignora.
+      const cashierId = ctx.readAll ? url.searchParams.get('cashierId') || undefined : ctx.cashierId
       const page = queryInt(url, 'page', 0, 10_000, 0, errors)
       const size = queryInt(url, 'size', 1, 100, 20, errors)
       if (errors.length > 0) return invalid(errors)
@@ -168,8 +207,9 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       await delay(latencyMs)
       const ctx = context(request, params.companyId)
       if ('error' in ctx) return ctx.error
-      const found = ctx.current.sessions.find((s) => s.id === params.sessionId)
-      return found ? respond(200, true, 'Turno obtenido', toDetail(found)) : respond(404, false, NOT_FOUND, null)
+      // Uno ajeno, sin CASH_SESSIONS_READ, responde como uno inexistente.
+      const found = ctx.current.sessions.find((s) => s.id === params.sessionId && (ctx.readAll || s.cashierId === ctx.cashierId))
+      return found ? respond(200, true, 'Turno de caja obtenido', toDetail(found)) : respond(404, false, SESSION_NOT_FOUND, null)
     }),
     http.post(`${base}/cash-sessions`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -185,9 +225,9 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const openingFloat = body.openingFloat
       if (typeof openingFloat !== 'string' || !NORMALIZED_MONEY.test(openingFloat)) errors.push('openingFloat: Debe ser un monto ≥ 0 con 2 decimales')
       if (errors.length > 0) return invalid(errors)
-      if (ctx.current.sessions.some((s) => s.cashierId === ctx.userKey && s.status === 'OPEN')) return maskedConflict()
+      if (ctx.current.sessions.some((s) => s.cashierId === ctx.cashierId && s.status === 'OPEN')) return maskedConflict()
       const session: Session = {
-        id: crypto.randomUUID(), number: sessionNumber(ctx.current.nextSession++), cashierId: ctx.userKey, openedBy: user,
+        id: crypto.randomUUID(), number: sessionNumber(ctx.current.nextSession++), cashierId: ctx.cashierId, openedBy: user,
         openedAt: now().toISOString(), openingFloat: openingFloat as string, status: 'OPEN', version: 0, countedCash: null,
         difference: null, closedAt: null, closedBy: null, notes: null, collections: [],
       }
@@ -202,8 +242,8 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const memo = remembered(ctx.current, 'close', request.headers.get('Idempotency-Key'))
       if ('error' in memo) return memo.error
       if ('replay' in memo) return memo.replay
-      const found = ctx.current.sessions.find((s) => s.id === params.sessionId && s.cashierId === ctx.userKey)
-      if (!found) return respond(404, false, NOT_FOUND, null)
+      const found = ctx.current.sessions.find((s) => s.id === params.sessionId && s.cashierId === ctx.cashierId)
+      if (!found) return respond(404, false, SESSION_NOT_FOUND, null)
       if (!body) return invalid(['body: Debe ser un objeto JSON'])
       const errors = unknownFields(body, ['countedCash', 'notes', 'version'])
       const { countedCash, notes, version } = body
@@ -240,10 +280,10 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
     }),
   ]
 
-  async function collect(ctx: { companyId: number; current: CompanyStore; userKey: string }, memoId: string,
+  async function collect(ctx: { companyId: number; current: CompanyStore; userKey: string; cashierId: string }, memoId: string,
     body: Record<string, unknown> | null, sessionId: unknown) {
-      const session = ctx.current.sessions.find((s) => s.id === sessionId && s.cashierId === ctx.userKey)
-      if (!session) return respond(404, false, NOT_FOUND, null)
+      const session = ctx.current.sessions.find((s) => s.id === sessionId && s.cashierId === ctx.cashierId)
+      if (!session) return respond(404, false, SESSION_NOT_FOUND, null)
       if (!body) return invalid(['body: Debe ser un objeto JSON'])
       const errors = unknownFields(body, ['invoiceId', 'invoiceVersion', 'tenders', 'notes', 'sessionVersion'])
       if (!isVersion(body.invoiceVersion)) errors.push('invoiceVersion: Es obligatorio y debe ser un entero')
@@ -254,6 +294,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
         method: t.method as TenderMethod, amount: typeof t.amount === 'string' ? t.amount : '',
         reference: typeof t.reference === 'string' ? t.reference : '',
       }))
+      for (const [i, t] of (rawTenders ?? []).entries()) if (t) errors.push(...unknownFields(t, ['method', 'amount', 'reference']).map((e) => `tenders[${i}].${e}`))
       tenders.forEach((t, i) => { if (!TENDER_METHODS.includes(t.method)) errors.push(`tenders[${i}].method: Valor no permitido. Valores: ${TENDER_METHODS.join(', ')}`) })
       const notes = typeof body.notes === 'string' ? body.notes : ''
       if (errors.length > 0) return invalid(errors)
@@ -274,13 +315,10 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
         return invalid([...(check.errors.tenders ? [`tenders: ${check.errors.tenders}`] : []), ...lineErrors, ...(check.errors.notes ? [`notes: ${check.errors.notes}`] : [])])
       }
       const totals = collectionTotals(invoice.balance, tenders)
-      // Un pago de factura por medio con su importe aplicado: el cambio se descuenta del efectivo.
-      let change = toCents(totals.change)
-      const payments = toTenders(tenders).map((t) => {
-        let cents = toCents(t.amount)
-        if (t.method === 'CASH' && change > 0n) { const used = change < cents ? change : cents; cents -= used; change -= used }
-        return { ...t, applied: cents }
-      })
+      // Un pago de factura por medio con su importe aplicado: el cambio se descuenta del último efectivo.
+      const applied = appliedByTender(invoice.balance, tenders)
+      const sent = toTenders(tenders).map((t) => ({ ...t, reference: t.reference ?? null }))
+      const payments = sent.map((t, i) => ({ ...t, applied: toCents(applied[i]) }))
       const paymentIds: (string | null)[] = payments.map(() => null)
       let version = invoice.invoiceVersion
       let last: { balance: string; paymentStatus: 'PENDING' | 'PARTIAL' | 'PAID'; invoiceVersion: number } | null = null
@@ -303,7 +341,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const collection: Collection = {
         id: crypto.randomUUID(), number: `RCJ-${pad(ctx.current.nextCollection++, 6)}`, invoiceId,
         invoiceNumber: invoice.invoiceNumber, customerName: invoice.customerName, received: totals.received, applied: totals.applied,
-        change: totals.change, tenders: toTenders(tenders).map((t, i) => ({ ...t, paymentId: paymentIds[i] })), notes: notes.trim() || null,
+        change: totals.change, tenders: sent.map((t, i) => ({ ...t, paymentId: paymentIds[i] })), notes: notes.trim() || null,
         createdAt: now().toISOString(),
       }
       session.collections.push(collection)

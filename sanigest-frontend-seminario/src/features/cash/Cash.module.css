@@ -175,3 +175,10 @@
     display: none;
   }
 }
+
+/* Medios del recibo: uno por línea, con su cobro de factura `REC-…` como dato secundario. */
+.tenders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
