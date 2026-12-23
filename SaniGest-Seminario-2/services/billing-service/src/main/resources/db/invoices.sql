@@ -33,6 +33,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_invoices_company_idempotency_key
 CREATE INDEX IF NOT EXISTS ix_invoices_company_issue_date
     ON invoices (company_id, issue_date DESC, number DESC);
 
+-- Ventas (docs/sale-api.md): solo emitidas, por fecha de emision.
+CREATE INDEX IF NOT EXISTS ix_invoices_company_sales
+    ON invoices (company_id, issue_date DESC, number DESC)
+    WHERE status = 'ISSUED';
+
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_company_id_positive;
 ALTER TABLE invoices ADD CONSTRAINT ck_invoices_company_id_positive CHECK (company_id > 0);
 

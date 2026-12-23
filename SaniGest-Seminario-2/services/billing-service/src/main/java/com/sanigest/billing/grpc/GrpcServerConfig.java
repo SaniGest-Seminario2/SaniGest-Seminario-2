@@ -51,6 +51,7 @@ public class GrpcServerConfig {
         @Value("${billing.grpc.port:50056}") int port,
         InvoiceGrpcService invoices,
         ReceivableGrpcService receivables,
+        SaleGrpcService sales,
         CashSessionGrpcService cash,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
@@ -65,6 +66,7 @@ public class GrpcServerConfig {
             // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
             ServerInterceptors.intercept(invoices, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(receivables, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(sales, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(cash, auth, serviceAuth, CorrelationId.serverInterceptor())
         );
 

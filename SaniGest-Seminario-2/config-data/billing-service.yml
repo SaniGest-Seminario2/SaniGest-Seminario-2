@@ -94,6 +94,7 @@ sanigest:
           methods:
             - sanigest.billing.v1.InvoiceService/*
             - sanigest.billing.v1.ReceivableService/*
+            - sanigest.billing.v1.SaleService/*
             - sanigest.billing.v1.CashSessionService/*
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin BILLING_SERVICE_CLIENT_SECRET el servicio no arranca.

@@ -1,0 +1,79 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+import "invoice.proto";
+
+// Ventas de una empresa: consulta de solo lectura de las facturas EMITIDAS (nunca borradores), cobradas o no, de
+// contado o a crédito. Toda operación es delegada: el actor sale del JWT reenviado y la autorización se evalúa en
+// Company Service (CheckPermissions). Exige SALES_READ. Ver docs/sale-api.md.
+//
+// Dinero como cadena decimal con 2 decimales; fechas de negocio AAAA-MM-DD (America/Santo_Domingo).
+service SaleService {
+  // Listado paginado con los totales del filtro completo. Solo lectura.
+  rpc ListSales(ListSalesRequest) returns (ListSalesResponse);
+  // Una venta. NOT_FOUND si la factura no existe en la empresa o es un borrador.
+  rpc GetSale(GetSaleRequest) returns (SaleResponse);
+}
+
+enum SaleSort {
+  SALE_SORT_UNSPECIFIED = 0;                  // El servicio asume ISSUE_DATE_DESC
+  SALE_SORT_ISSUE_DATE_DESC = 1;
+  SALE_SORT_ISSUE_DATE_ASC = 2;
+  SALE_SORT_TOTAL_DESC = 3;
+}
+
+message ListSalesRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  string query = 4;                           // Opcional (máx. 100): número, NCF o cliente; sin acentos
+  string from = 5;                            // AAAA-MM-DD sobre issue_date, inclusive; vacío = sin límite
+  string to = 6;
+  InvoicePaymentCondition payment_condition = 7;  // UNSPECIFIED = todas
+  InvoicePaymentStatus payment_status = 8;        // UNSPECIFIED = todos
+  string customer_id = 9;                     // UUID; vacío = todos
+  SaleSort sort = 10;
+}
+
+message GetSaleRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+}
+
+// SENSIBLE: datos fiscales (NCF, importes).
+message SaleSummary {
+  string invoice_id = 1;
+  string number = 2;
+  string ncf = 3;
+  InvoiceReceiptType receipt_type = 4;
+  string customer_id = 5;
+  string customer_name = 6;
+  string issue_date = 7;
+  InvoicePaymentCondition payment_condition = 8;
+  string total = 9;
+  string collected = 10;                      // total − balance
+  string balance = 11;
+  InvoicePaymentStatus payment_status = 12;
+}
+
+message SaleResponse {
+  SaleSummary sale = 1;
+}
+
+// Sumas sobre todas las ventas del filtro (no solo la página).
+message SaleTotals {
+  string total = 1;
+  string cash = 2;                            // Total de las de contado
+  string credit = 3;                          // Total de las de crédito
+  int64 count = 4;
+  string average_ticket = 5;                  // total / count, HALF_UP a 2 decimales; "0.00" sin ventas
+  string outstanding = 6;                     // Suma de saldos
+}
+
+message ListSalesResponse {
+  repeated SaleSummary sales = 1;
+  InvoicePageInfo page = 2;
+  SaleTotals summary = 3;
+}

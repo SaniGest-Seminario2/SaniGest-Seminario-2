@@ -12,9 +12,11 @@ package com.sanigest.billing.enums;
  * {@code PAYMENTS_CREATE} (registrar un cobro). {@code RECEIVABLES_MANAGE} y {@code PAYMENTS_CANCEL} aún no tienen
  * operaciones.
  * <p>
+ * Ventas: {@code SALES_READ} (consulta de las facturas emitidas; docs/sale-api.md).
+ * <p>
  * Caja: operar el turno propio (abrir, cerrar y cobrar) exige {@code PAYMENTS_CREATE}; {@code CASH_SESSIONS_READ} permite
  * ver los turnos de todos los cajeros (sin él, solo los propios).
  */
 public enum BillingPermission {
-    INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, RECEIVABLES_READ, PAYMENTS_READ, PAYMENTS_CREATE, CASH_SESSIONS_READ
+    INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, SALES_READ, RECEIVABLES_READ, PAYMENTS_READ, PAYMENTS_CREATE, CASH_SESSIONS_READ
 }

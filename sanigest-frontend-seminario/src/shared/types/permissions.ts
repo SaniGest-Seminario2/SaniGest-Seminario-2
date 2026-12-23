@@ -32,6 +32,8 @@ export const PERMISSIONS = [
   'EXPENSES_READ',
   'EXPENSES_CREATE',
   'EXPENSES_UPDATE',
+  // Ventas (src/features/sales/api/contract.md): consulta de facturas emitidas.
+  'SALES_READ',
   // Facturación: Company Service no define INVOICES_UPDATE; editar un borrador exige INVOICES_CREATE
   // (src/features/invoices/api/contract.md). INVOICES_CANCEL es de la anulación, que aún no existe.
   'INVOICES_READ',

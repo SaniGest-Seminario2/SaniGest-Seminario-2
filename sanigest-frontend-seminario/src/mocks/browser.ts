@@ -8,7 +8,8 @@ import { featureFlags } from '@/shared/config/env'
 export async function startMocks(): Promise<void> {
   const handlers: RequestHandler[] = []
   // El mock de facturas solo conoce los clientes simulados: con él, todo clientes es simulado (no se mezclan datos).
-  if (featureFlags.mockCustomers || featureFlags.mockInvoices || featureFlags.mockReceivables) handlers.push(...(await import('./customers')).createCustomersHandlers())
+  if (featureFlags.mockCustomers || featureFlags.mockInvoices || featureFlags.mockReceivables
+    || featureFlags.mockSales) handlers.push(...(await import('./customers')).createCustomersHandlers())
   // El mock de cuentas por pagar usa los proveedores simulados.
   if (featureFlags.mockSuppliers || featureFlags.mockPayables) handlers.push(...(await import('./suppliers')).createSuppliersHandlers())
   if (featureFlags.mockProducts) handlers.push(...(await import('./products')).createProductsHandlers())
@@ -17,6 +18,7 @@ export async function startMocks(): Promise<void> {
   // Solo turnos: las facturas y los pagos son los de cuentas por cobrar (real o su mock).
   if (featureFlags.mockCash) handlers.push(...(await import('./cash')).createCashHandlers())
   if (featureFlags.mockReceivables) handlers.push(...(await import('./receivables')).createReceivablesHandlers())
+  if (featureFlags.mockSales) handlers.push(...(await import('./sales')).createSalesHandlers())
   if (featureFlags.mockPayables) handlers.push(...(await import('./payables')).createPayablesHandlers())
   if (handlers.length === 0) return
   const { setupWorker } = await import('msw/browser')
