@@ -44,10 +44,19 @@ public class InvoiceMailOutbox {
             InvoiceIssuedEvent.PaymentCondition.valueOf(invoice.getPaymentCondition().name()),
             amount(invoice.getSubtotal()), amount(invoice.getDiscount()), amount(invoice.getItbis()),
             amount(invoice.getTotal()), invoice.getCustomerName(), mailing.recipientEmail(), sender.companyName(),
-            sender.email(), sender.invoiceFooter());
+            sender.email(), oneLine(sender.invoiceFooter()));
         var event = InvoiceIssuedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             InvoiceIssuedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
+    }
+
+    /** El pie puede tener saltos de línea; el correo lo muestra en una línea (sin caracteres de control). */
+    private static String oneLine(String text) {
+        if (text == null) {
+            return null;
+        }
+        String line = text.replaceAll("[\\s\\p{Cntrl}]+", " ").strip();
+        return line.isEmpty() ? null : line;
     }
 
     private static String date(LocalDate date) {

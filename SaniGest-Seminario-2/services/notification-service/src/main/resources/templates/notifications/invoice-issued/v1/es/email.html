@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!--/*
+  invoice-issued v1 (es). Plantilla controlada por el equipo de SaniGest: versionada, empaquetada en el JAR.
+  Reglas: datos externos SOLO con th:text (escapa). Nunca th:utext, nunca preprocesado (__...__).
+  Variables: applicationName, companyName, customerName, invoiceNumber, fiscalReceipt, issueDate, paymentTerms,
+  subtotal, discount, itbis, total, contact, footer.
+  Compatibilidad: tablas + CSS inline, ancho máximo 600 px, fuentes del sistema, sin JavaScript, imágenes,
+  hojas externas, fuentes remotas, formularios ni recursos de seguimiento.
+*/-->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title th:text="'Factura ' + ${invoiceNumber}">Factura</title>
+  <style>
+    @media only screen and (max-width: 620px) {
+      .sg-container { width: 100% !important; }
+      .sg-pad { padding-left: 24px !important; padding-right: 24px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#F3F5F8; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
+  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#F3F5F8;">
+    Factura <span th:text="${invoiceNumber}">FAC-000001</span> por <span th:text="${total}">RD$ 1,180.00</span>.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F3F5F8;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <table role="presentation" class="sg-container" width="600" cellpadding="0" cellspacing="0" border="0"
+               style="width:600px; max-width:600px; background-color:#FFFFFF; border:1px solid #E5E7EB; border-radius:8px;">
+
+          <tr>
+            <td class="sg-pad" style="background-color:#14254D; padding:24px 40px; border-radius:8px 8px 0 0;">
+              <span style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:22px; line-height:28px; font-weight:700; color:#FFFFFF;"
+                    th:text="${companyName}">Ferretería Central</span>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" style="padding:36px 40px 8px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#1F2937;">
+              <h1 style="margin:0 0 24px 0; font-size:22px; line-height:30px; font-weight:700; color:#14254D;">
+                Factura <span th:text="${invoiceNumber}">FAC-000001</span>
+              </h1>
+              <p style="margin:0 0 16px 0; font-size:16px; line-height:24px;">
+                Hola, <span th:text="${customerName}">Comercial Duarte SRL</span>:
+              </p>
+              <p style="margin:0 0 16px 0; font-size:16px; line-height:24px;">
+                <strong th:text="${companyName}">Ferretería Central</strong> emitió a su nombre la factura
+                <strong th:text="${invoiceNumber}">FAC-000001</strong>.
+              </p>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" style="padding:8px 40px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="background-color:#F3F5F8; border:1px solid #E5E7EB; border-radius:6px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#1F2937;">
+                <tr><td style="padding:16px 20px 4px 20px; color:#64748B;">Comprobante</td>
+                    <td align="right" style="padding:16px 20px 4px 20px;" th:text="${fiscalReceipt}">NCF B0100000001</td></tr>
+                <tr><td style="padding:4px 20px; color:#64748B;">Fecha de emisión</td>
+                    <td align="right" style="padding:4px 20px;" th:text="${issueDate}">23 de diciembre de 2026</td></tr>
+                <tr><td style="padding:4px 20px 16px 20px; color:#64748B;">Condición de pago</td>
+                    <td align="right" style="padding:4px 20px 16px 20px;" th:text="${paymentTerms}">Contado</td></tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" style="padding:16px 40px 8px 40px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#1F2937;">
+                <tr><td style="padding:4px 0;">Subtotal</td><td align="right" th:text="${subtotal}">RD$ 1,000.00</td></tr>
+                <tr><td style="padding:4px 0;">Descuento</td><td align="right" th:text="${discount}">RD$ 0.00</td></tr>
+                <tr><td style="padding:4px 0;">ITBIS</td><td align="right" th:text="${itbis}">RD$ 180.00</td></tr>
+                <tr><td style="padding:12px 0 4px 0; border-top:1px solid #E5E7EB; font-size:16px; font-weight:700; color:#14254D;">Total</td>
+                    <td align="right" style="padding:12px 0 4px 0; border-top:1px solid #E5E7EB; font-size:16px; font-weight:700; color:#14254D;"
+                        th:text="${total}">RD$ 1,180.00</td></tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" style="padding:16px 40px 32px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#1F2937;">
+              <p style="margin:0 0 12px 0; overflow-wrap:anywhere;" th:text="${contact}">Si tiene alguna consulta sobre esta factura, escriba a ventas@example.com.</p>
+              <p style="margin:0; color:#64748B;" th:text="${footer}">Gracias por su preferencia.</p>
+            </td>
+          </tr>
+        </table>
+
+        <table role="presentation" class="sg-container" width="600" cellpadding="0" cellspacing="0" border="0"
+               style="width:600px; max-width:600px;">
+          <tr>
+            <td class="sg-pad" align="center" style="padding:20px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#64748B;">
+              Enviado por <span th:text="${applicationName}">SaniGest</span> en nombre de
+              <span th:text="${companyName}">Ferretería Central</span>.<br>
+              Este es un mensaje automático; no respondas a este correo.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

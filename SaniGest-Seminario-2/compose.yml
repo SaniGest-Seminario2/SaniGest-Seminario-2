@@ -52,6 +52,10 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        # Facturas emitidas que se envian por correo (Billing -> Notification). Clave = invoiceId.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
     restart: "no"
 
   gateway-service:
@@ -481,6 +485,7 @@ services:
       # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
+      BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
       BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD en .env}
       # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
@@ -669,6 +674,7 @@ services:
       # el consumidor reintenta la conexion en su propio hilo y la liveness no depende del broker.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
+      BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
       NOTIFICATION_KAFKA_ENABLED: ${NOTIFICATION_KAFKA_ENABLED:-true}
       NOTIFICATION_KAFKA_GROUP_ID: ${NOTIFICATION_KAFKA_GROUP_ID:-sanigest-notification-service-v1}
       # Descifrado de tokens de invitacion (uso interno, sin endpoints). Solo company-service (cifra) y este servicio
