@@ -28,6 +28,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,7 +56,9 @@ class CashSessionServiceIntegrationTest {
     @Autowired private PaymentRepository paymentRepository;
     @Autowired private JdbcTemplate jdbc;
 
+    /** Antes y después: las FK de caja a invoices e invoice_payments bloquearían la limpieza de las otras pruebas. */
     @BeforeEach
+    @AfterEach
     void clean() {
         collectionRepository.deleteAll();
         sessionRepository.deleteAll();
