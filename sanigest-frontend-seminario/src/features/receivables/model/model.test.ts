@@ -1,40 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { agingOf, daysOverdue, isOverdue } from './aging'
 import {
   AMOUNT_OVER_BALANCE, AMOUNT_POSITIVE, AMOUNT_REQUIRED, balanceAfter, DATE_BEFORE_ISSUE, DATE_IN_FUTURE, paymentSchema,
   REFERENCE_REQUIRED, toPaymentRequest, type PaymentFormValues,
 } from './schemas'
 
 const TODAY = '2026-12-23'
-
-describe('antigüedad y vencida', () => {
-  it.each([
-    { label: 'vence hoy', due: '2026-12-23', days: 0, bucket: 'CURRENT', overdue: false },
-    { label: 'vence mañana', due: '2026-12-24', days: 0, bucket: 'CURRENT', overdue: false },
-    { label: 'venció ayer', due: '2026-12-22', days: 1, bucket: 'D1_30', overdue: true },
-    { label: '30 días', due: '2026-11-23', days: 30, bucket: 'D1_30', overdue: true },
-    { label: '31 días', due: '2026-11-22', days: 31, bucket: 'D31_60', overdue: true },
-    { label: '60 días', due: '2026-10-24', days: 60, bucket: 'D31_60', overdue: true },
-    { label: '61 días', due: '2026-10-23', days: 61, bucket: 'D61_90', overdue: true },
-    { label: '90 días', due: '2026-09-24', days: 90, bucket: 'D61_90', overdue: true },
-    { label: '91 días', due: '2026-09-23', days: 91, bucket: 'D90_PLUS', overdue: true },
-  ])('$label → $days días, $bucket', ({ due, days, bucket, overdue }) => {
-    expect(daysOverdue(due, '100.00', TODAY)).toBe(days)
-    expect(agingOf(due, '100.00', TODAY)).toBe(bucket)
-    expect(isOverdue(due, '100.00', TODAY)).toBe(overdue)
-  })
-
-  it('cruza años y meses sin depender de la zona del navegador', () => {
-    expect(daysOverdue('2026-12-31', '1.00', '2027-01-01')).toBe(1)
-    expect(daysOverdue('2026-02-28', '1.00', '2026-03-01')).toBe(1)
-  })
-
-  it('sin saldo no hay atraso ni tramo', () => {
-    expect(daysOverdue('2026-01-01', '0.00', TODAY)).toBe(0)
-    expect(agingOf('2026-01-01', '0.00', TODAY)).toBeNull()
-    expect(isOverdue('2026-01-01', '0.00', TODAY)).toBe(false)
-  })
-})
 
 describe('esquema del cobro', () => {
   const context = { balance: '1500.50', issueDate: '2026-12-01', today: TODAY }
@@ -71,9 +41,15 @@ describe('esquema del cobro', () => {
     expect(issues(valid({ paymentDate: '2026-02-30' }))[0].path).toBe('paymentDate')
   })
 
-  it('payload: sin referencia ni notas vacías, con invoiceVersion', () => {
+  it('payload: solo las propiedades del contrato; referencia y notas vacías van null', () => {
     const parsed = paymentSchema(context).parse(valid({ notes: '  ' }))
-    expect(toPaymentRequest(parsed, 3)).toEqual({ amount: '1500.50', paymentDate: TODAY, method: 'CASH', invoiceVersion: 3 })
+    expect(toPaymentRequest(parsed, 3)).toEqual({
+      amount: '1500.50', paymentDate: TODAY, method: 'CASH', reference: null, notes: null, invoiceVersion: 3,
+    })
+    const withReference = paymentSchema(context).parse(valid({ method: 'TRANSFER', reference: ' TRX-1 ', notes: 'ok' }))
+    expect(toPaymentRequest(withReference, 4)).toEqual({
+      amount: '1500.50', paymentDate: TODAY, method: 'TRANSFER', reference: 'TRX-1', notes: 'ok', invoiceVersion: 4,
+    })
   })
 })
 

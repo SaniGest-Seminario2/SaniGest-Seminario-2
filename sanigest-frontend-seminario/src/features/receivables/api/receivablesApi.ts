@@ -1,12 +1,23 @@
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
+import { fromCents, toCents } from '@/shared/lib/decimal'
 import type {
   CreatePaymentRequest, CreatePaymentResponse, ReceivableDetail, ReceivableListParams, ReceivablesPage,
 } from '../model/types'
 
+/** La cuenta tras el cobro: saldo, estado y versión del servidor; el cobro se suma al historial si se muestra. */
+export function applyPayment(draft: ReceivableDetail, { payment, balance, paymentStatus, invoiceVersion }: CreatePaymentResponse): void {
+  draft.collected = fromCents(toCents(draft.total) - toCents(balance))
+  draft.balance = balance
+  draft.paymentStatus = paymentStatus
+  draft.invoiceVersion = invoiceVersion
+  if (toCents(balance) === 0n) draft.daysOverdue = 0
+  if (!draft.payments.some((p) => p.id === payment.id)) draft.payments.push(payment)
+}
+
 type ReceivableKey = { companyId: number; invoiceId: string }
 
 /**
- * Cuentas por cobrar y cobros; contrato propuesto en ./contract.md (aún sin backend). El cobro lleva
+ * Cuentas por cobrar y cobros de billing-service (docs/receivable-api.md del backend; notas en ./contract.md). El cobro lleva
  * `Idempotency-Key`: repetirlo tras un 504 no lo duplica. No se reintenta solo.
  */
 export const receivablesApi = baseApi.injectEndpoints({
@@ -33,6 +44,15 @@ export const receivablesApi = baseApi.injectEndpoints({
         method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
       }),
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Receivable', 'Invoice', 'Customer']),
+      // El detalle refleja el cobro con la respuesta, antes de que lleguen las relecturas de lo invalidado.
+      async onQueryStarted({ companyId, invoiceId }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          dispatch(receivablesApi.util.updateQueryData('getReceivable', { companyId, invoiceId }, (draft) => applyPayment(draft, data)))
+        } catch {
+          // El error lo muestra el modal.
+        }
+      },
     }),
   }),
 })

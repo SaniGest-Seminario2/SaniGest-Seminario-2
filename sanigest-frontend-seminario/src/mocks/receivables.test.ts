@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { agingOf, daysOverdue, isOverdue } from '@/features/receivables/model/aging'
 import { AMOUNT_OVER_BALANCE, REFERENCE_REQUIRED } from '@/features/receivables/model/schemas'
 import { apiUrl, server } from '@/test/server'
 import { resetCustomersMock } from './customers'
@@ -120,5 +121,35 @@ describe('mock de cuentas por cobrar', () => {
     expect(b.data).toEqual(a.data)
     expect((await detail(1)).payments).toHaveLength(1)
     expect((await call('POST', `/invoices/${idOf(1)}/payments`, { body, key: null })).status).toBe(400)
+  })
+})
+
+/** El servidor calcula la antigüedad; el mock la replica con esta lógica (la pantalla no la usa). */
+describe('antigüedad y vencida', () => {
+  it.each([
+    { label: 'vence hoy', due: '2026-12-23', days: 0, bucket: 'CURRENT', overdue: false },
+    { label: 'vence mañana', due: '2026-12-24', days: 0, bucket: 'CURRENT', overdue: false },
+    { label: 'venció ayer', due: '2026-12-22', days: 1, bucket: 'D1_30', overdue: true },
+    { label: '30 días', due: '2026-11-23', days: 30, bucket: 'D1_30', overdue: true },
+    { label: '31 días', due: '2026-11-22', days: 31, bucket: 'D31_60', overdue: true },
+    { label: '60 días', due: '2026-10-24', days: 60, bucket: 'D31_60', overdue: true },
+    { label: '61 días', due: '2026-10-23', days: 61, bucket: 'D61_90', overdue: true },
+    { label: '90 días', due: '2026-09-24', days: 90, bucket: 'D61_90', overdue: true },
+    { label: '91 días', due: '2026-09-23', days: 91, bucket: 'D90_PLUS', overdue: true },
+  ])('$label → $days días, $bucket', ({ due, days, bucket, overdue }) => {
+    expect(daysOverdue(due, '100.00', TODAY)).toBe(days)
+    expect(agingOf(due, '100.00', TODAY)).toBe(bucket)
+    expect(isOverdue(due, '100.00', TODAY)).toBe(overdue)
+  })
+
+  it('cruza años y meses sin depender de la zona del navegador', () => {
+    expect(daysOverdue('2026-12-31', '1.00', '2027-01-01')).toBe(1)
+    expect(daysOverdue('2026-02-28', '1.00', '2026-03-01')).toBe(1)
+  })
+
+  it('sin saldo no hay atraso ni tramo', () => {
+    expect(daysOverdue('2026-01-01', '0.00', TODAY)).toBe(0)
+    expect(agingOf('2026-01-01', '0.00', TODAY)).toBeNull()
+    expect(isOverdue('2026-01-01', '0.00', TODAY)).toBe(false)
   })
 })
