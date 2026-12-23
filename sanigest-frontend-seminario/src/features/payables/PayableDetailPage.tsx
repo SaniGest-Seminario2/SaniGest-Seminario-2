@@ -30,6 +30,8 @@ import { ALREADY_PAID, PAY_TITLE, RegisterSupplierPaymentModal } from './Registe
 export const NO_PAYMENTS = 'Aún no hay pagos registrados'
 /** 404 del backend: no existe, es borrador, de contado o de otra empresa. */
 export const NOT_A_PAYABLE = 'No es una cuenta por pagar'
+/** 403 del backend: el usuario no puede leer el tipo (p. ej. un gasto sin EXPENSES_READ). */
+export const NO_TYPE_ACCESS = 'No tienes acceso a este tipo de registro'
 
 export function PayableDetailRoute() {
   const { purchaseId = '' } = useParams()
@@ -48,7 +50,11 @@ function PayableDetailPage({ purchaseId }: { purchaseId: string }) {
         ? <PayableCard payable={data} listPath={listPath} />
         : !isFetching && isApiError(error) && error.status === 404
           ? <NotAPayable purchaseId={purchaseId} listPath={listPath} />
-          : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
+          : !isFetching && isApiError(error) && error.status === 403
+            ? <Panel as="article" className={styles.panel}>
+                <EmptyState title={NO_TYPE_ACCESS} action={<LinkButton to={listPath}>Volver al listado</LinkButton>} />
+              </Panel>
+            : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
               notFoundText={NOT_A_PAYABLE} />}
     </>
   )

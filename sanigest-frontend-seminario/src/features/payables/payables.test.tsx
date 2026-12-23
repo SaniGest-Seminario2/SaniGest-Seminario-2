@@ -16,7 +16,7 @@ import { createPayablesHandlers, payableIdOf, resetPayablesMock } from '@/mocks/
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { NO_PAYMENTS, NOT_A_PAYABLE } from './PayableDetailPage'
+import { NO_PAYMENTS, NO_TYPE_ACCESS, NOT_A_PAYABLE } from './PayableDetailPage'
 import { INCLUDE_PAID, MOCK_BADGE } from './PayablesListPage'
 import { MOCK_LINK_HINT } from './PurchaseLink'
 import { ALREADY_PAID, CHANGED, UNCERTAIN } from './RegisterSupplierPaymentModal'
@@ -218,6 +218,32 @@ describe('ficha', () => {
     setup(`/payables/${CASH}`)
     expect(await screen.findByText(NOT_A_PAYABLE)).toBeTruthy()
     expect((await screen.findByRole('link', { name: 'Ver compra' })).getAttribute('href')).toBe(`/purchases/${CASH}`)
+  })
+})
+
+describe('ficha: errores y nulos', () => {
+  it('403 por tipo: "No tienes acceso a este tipo de registro"', async () => {
+    setup(`/payables/${EXPENSE}`, { permissions: PURCHASING_MANAGER })
+    server.use(http.get(apiUrl(`/companies/1/payables/${EXPENSE}`), () => fail(403, 'Sin permiso')))
+    expect(await screen.findByText(NO_TYPE_ACCESS)).toBeTruthy()
+  })
+
+  const dd = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
+
+  it('factura del proveedor null: "—" en la ficha y sin línea en el listado', async () => {
+    setup(`/payables/${PARTIAL}`)
+    await screen.findByRole('heading', { name: /CMP-900003/ })
+    expect(dd('Factura del proveedor')).toBe('—')
+    cleanup()
+    setup('/payables')
+    const row = (await screen.findByText('CMP-900003')).closest('tr') as HTMLElement
+    expect(within(row).queryByText(/ · /)).toBeNull()
+  })
+
+  it('NCF null: "—" en la ficha', async () => {
+    setup(`/payables/${EXPENSE}`)
+    await screen.findByRole('heading', { name: /CMP-900002/ })
+    expect(dd('NCF')).toBe('—')
   })
 })
 
