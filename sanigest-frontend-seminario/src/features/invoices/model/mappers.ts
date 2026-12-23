@@ -1,0 +1,62 @@
+import { percentText, quantityText } from '@/shared/forms/decimalFields'
+import { addDays, trimPercent } from '@/shared/lib/businessDate'
+import { calculateLineAmounts, sumAmounts, type Amounts } from '@/shared/lib/decimal'
+import { emptyInvoiceLine, EXEMPT, rateOf, type InvoiceFormOutput, type InvoiceFormValues, type InvoiceLineFormValues } from './schemas'
+import type { CreateInvoiceRequest, InvoiceDetail, InvoiceLineInput, InvoiceStatus } from './types'
+
+/** Formulario ya validado → cuerpo del `POST`/`PUT`. Nunca lleva `ncf`; no envía lo vacío ni lo que no aplica. */
+export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatus): CreateInvoiceRequest {
+  return {
+    customerId: values.customerId,
+    receiptType: values.receiptType,
+    paymentCondition: values.paymentCondition,
+    issueDate: values.issueDate,
+    status,
+    ...(values.paymentCondition === 'CREDIT' ? { dueDate: values.dueDate } : {}),
+    ...(values.notes ? { notes: values.notes } : {}),
+    lines: values.lines.map((line): InvoiceLineInput => ({
+      productId: line.productId,
+      quantity: quantityText(line.quantity),
+      unitPrice: line.unitPrice,
+      ...(line.discountPercent.trim() ? { discountPercent: percentText(line.discountPercent) } : {}),
+      itbisRate: percentText(rateOf(line.itbis)),
+      ...(line.itbis === EXEMPT ? { itbisExempt: true as const } : {}),
+    })),
+  }
+}
+
+/** Borrador guardado → valores del formulario. */
+export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): InvoiceFormValues {
+  return {
+    customerId: detail.customerId,
+    customerTaxId: detail.customerTaxId ?? '',
+    receiptType: detail.receiptType,
+    paymentCondition: detail.paymentCondition,
+    issueDate: detail.issueDate,
+    dueDate: detail.dueDate ?? '',
+    notes: detail.notes ?? '',
+    lines: detail.lines.length === 0 ? [emptyInvoiceLine(itbisRate)] : detail.lines.map((line) => ({
+      productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice,
+      discountPercent: trimPercent(line.discountPercent), itbis: line.itbisExempt ? EXEMPT : line.itbisRate,
+    })),
+  }
+}
+
+/** Vista previa de una línea del formulario, con la misma regla que el servidor. */
+export const previewLine = (line: InvoiceLineFormValues): Amounts =>
+  calculateLineAmounts({ quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: rateOf(line.itbis) })
+
+export const previewTotals = (lines: readonly InvoiceLineFormValues[]) => sumAmounts(lines.map(previewLine))
+
+/**
+ * Vencimiento propuesto al elegir crédito: la emisión más el plazo del cliente o, si no tiene, el de la configuración
+ * (`defaultCreditTermDays`).
+ */
+export const proposeDueDate = (issueDate: string, customerTermDays: number | null, defaultTermDays: number) =>
+  addDays(issueDate, customerTermDays ?? defaultTermDays)
+
+/** Tasa del catálogo → opción del desplegable: en el catálogo `0.00` significa exento (docs/api/products.md). */
+export const itbisOfProduct = (taxRate: string | null | undefined, fallback: string) => {
+  if (!taxRate) return fallback
+  return /^0+(?:\.0+)?$/.test(taxRate) ? EXEMPT : taxRate
+}

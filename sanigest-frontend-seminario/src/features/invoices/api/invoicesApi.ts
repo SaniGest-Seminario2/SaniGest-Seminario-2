@@ -1,0 +1,56 @@
+import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
+import { toFormFieldErrors } from '@/shared/forms/fieldPaths'
+import type {
+  CreateInvoiceRequest, InvoiceDetail, InvoiceListParams, InvoicesPage, UpdateInvoiceRequest,
+} from '../model/types'
+
+type InvoiceKey = { companyId: number; id: string }
+
+const invoicePath = ({ companyId, id }: InvoiceKey) => companyPath(companyId, `/invoices/${encodeURIComponent(id)}`)
+
+/**
+ * Contrato propuesto: ./contract.md. Cuando exista el backend solo debería cambiar esta carpeta. Las escrituras no se
+ * reintentan: tras un 504 pudieron guardarse. El alta lleva `Idempotency-Key` para que repetirla no duplique.
+ */
+export const invoicesApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    /** Solo se envían los parámetros con valor: los valores por defecto los decide el servidor. */
+    getInvoices: build.query<InvoicesPage, InvoiceListParams>({
+      query: ({ companyId, ...params }) => ({
+        url: companyPath(companyId, '/invoices'),
+        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+      }),
+      providesTags: ['Invoice'],
+    }),
+    getInvoice: build.query<InvoiceDetail, InvoiceKey>({
+      query: invoicePath,
+      providesTags: ['Invoice'],
+    }),
+    createInvoice: build.mutation<InvoiceDetail, { companyId: number; body: CreateInvoiceRequest; idempotencyKey: string }>({
+      query: ({ companyId, body, idempotencyKey }) => ({
+        url: companyPath(companyId, '/invoices'), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
+      }),
+      transformErrorResponse: toFormFieldErrors,
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice']),
+    }),
+    /** Solo borradores: una factura `ISSUED` responde 409. */
+    updateInvoice: build.mutation<InvoiceDetail, InvoiceKey & { body: UpdateInvoiceRequest }>({
+      query: ({ body, ...key }) => ({ url: invoicePath(key), method: 'PUT', body }),
+      transformErrorResponse: toFormFieldErrors,
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice']),
+      // La ficha se abre con lo guardado, sin mostrar un instante los datos anteriores.
+      async onQueryStarted({ companyId, id }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          dispatch(invoicesApi.util.updateQueryData('getInvoice', { companyId, id }, () => data))
+        } catch {
+          // El error lo muestra la pantalla.
+        }
+      },
+    }),
+  }),
+})
+
+export const {
+  useCreateInvoiceMutation, useGetInvoiceQuery, useGetInvoicesQuery, useLazyGetInvoiceQuery, useUpdateInvoiceMutation,
+} = invoicesApi

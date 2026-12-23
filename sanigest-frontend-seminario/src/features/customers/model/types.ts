@@ -62,7 +62,13 @@ export type CustomerDetail = Omit<CustomerBody, 'country'> & {
 
 /** Fila de `GET /companies/{companyId}/customers`. */
 export type CustomerListItem = Pick<CustomerDetail,
-  'id' | 'customerType' | 'fullName' | 'taxId' | 'primaryPhone' | 'paymentTerm' | 'status' | 'outstandingBalance'>
+  'id' | 'customerType' | 'fullName' | 'taxId' | 'primaryPhone' | 'paymentTerm' | 'status' | 'outstandingBalance'> & {
+  /**
+   * Plazo de crédito del cliente en días. **Propuesto** para facturación (vencimiento sugerido); aún no está en
+   * docs/api/customers-list.md. Ausente o `null`: se usa `defaultCreditTermDays` de la configuración.
+   */
+  creditTermDays?: number | null
+}
 
 /** Indicadores del listado. Los de saldo son `null` hasta que exista Cuentas por cobrar. */
 export type CustomersSummary = {

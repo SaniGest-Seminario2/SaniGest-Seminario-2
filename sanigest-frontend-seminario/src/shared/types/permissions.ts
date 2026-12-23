@@ -32,6 +32,10 @@ export const PERMISSIONS = [
   'EXPENSES_READ',
   'EXPENSES_CREATE',
   'EXPENSES_UPDATE',
+  // Facturación: Company Service no define INVOICES_UPDATE; editar un borrador exige INVOICES_CREATE
+  // (src/features/invoices/api/contract.md). INVOICES_CANCEL es de la anulación, que aún no existe.
+  'INVOICES_READ',
+  'INVOICES_CREATE',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]

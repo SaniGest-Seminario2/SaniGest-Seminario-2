@@ -47,8 +47,9 @@ const MOCKUP_ROWS: ReadonlyArray<Partial<Editable> & { outstandingBalance: strin
     fullName: 'Joan Manuel Vásquez', primaryPhone: '(829) 555-0147', email: 'joan@example.com', paymentTerm: 'CREDIT',
     outstandingBalance: '32750.00',
   },
+  // Sin cédula: como consumidor final no la necesita (facturación no le permite crédito fiscal).
   {
-    fullName: 'Ángel Manuel Francis Santana', primaryPhone: '(849) 555-0129', email: 'angel@example.com',
+    fullName: 'Ángel Manuel Francis Santana', primaryPhone: '(849) 555-0129', email: 'angel@example.com', taxId: null,
     outstandingBalance: '0.00',
   },
 ]
@@ -87,6 +88,12 @@ function customersOf(companyId: number): CustomerDetail[] {
     store.set(companyId, rows)
   }
   return rows
+}
+
+/** Para otros mocks (facturas): el cliente de los datos simulados con ese id, si existe. */
+export function findMockCustomer(companyId: number, id: string): Pick<CustomerDetail, 'fullName' | 'taxId' | 'status'> | null {
+  const customer = customersOf(companyId).find((c) => c.id === id)
+  return customer ? { fullName: customer.fullName, taxId: customer.taxId, status: customer.status } : null
 }
 
 /** Vacía la memoria (entre tests). */

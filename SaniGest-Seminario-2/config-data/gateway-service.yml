@@ -84,3 +84,8 @@ catalog:
   grpc:
     target: ${CATALOG_GRPC_TARGET:localhost:50055}
     timeout: ${CATALOG_GRPC_TIMEOUT:10s}
+
+billing:
+  grpc:
+    target: ${BILLING_GRPC_TARGET:localhost:50056}
+    timeout: ${BILLING_GRPC_TIMEOUT:10s}

@@ -65,6 +65,11 @@
         </dependency>
         <dependency>
             <groupId>com.sanigest</groupId>
+            <artifactId>billing-contract</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
             <artifactId>http-response</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>

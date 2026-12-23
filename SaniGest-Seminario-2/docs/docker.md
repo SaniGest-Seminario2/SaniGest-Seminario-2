@@ -18,10 +18,10 @@ Rellena en `.env` los valores obligatorios (no tienen default; Compose se niega 
 
 | Variable | Cómo generarla |
 |---|---|
-| `KEYCLOAK_DB_PASSWORD`, `COMPANY_DB_PASSWORD`, `USER_DB_PASSWORD`, `CUSTOMER_DB_PASSWORD`, `PURCHASING_DB_PASSWORD`, `CATALOG_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD` | Cualquier contraseña local |
+| `KEYCLOAK_DB_PASSWORD`, `COMPANY_DB_PASSWORD`, `USER_DB_PASSWORD`, `CUSTOMER_DB_PASSWORD`, `PURCHASING_DB_PASSWORD`, `CATALOG_DB_PASSWORD`, `BILLING_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD` | Cualquier contraseña local |
 | `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD` | Credenciales de la consola de Keycloak |
 | `INVITATION_ENCRYPTION_KEY` | `openssl rand -base64 32` (no regenerarla si hay invitaciones pendientes) |
-| `GATEWAY_SERVICE_CLIENT_SECRET`, `COMPANY_SERVICE_CLIENT_SECRET`, `CUSTOMER_SERVICE_CLIENT_SECRET`, `PURCHASING_SERVICE_CLIENT_SECRET`, `CATALOG_SERVICE_CLIENT_SECRET` | `openssl rand -hex 32` (mínimo 32 caracteres) |
+| `GATEWAY_SERVICE_CLIENT_SECRET`, `COMPANY_SERVICE_CLIENT_SECRET`, `CUSTOMER_SERVICE_CLIENT_SECRET`, `PURCHASING_SERVICE_CLIENT_SECRET`, `CATALOG_SERVICE_CLIENT_SECRET`, `BILLING_SERVICE_CLIENT_SECRET` | `openssl rand -hex 32` (mínimo 32 caracteres) |
 
 Después:
 
@@ -44,8 +44,9 @@ El primer arranque tarda varios minutos: Maven compila cada servicio dentro de s
 | `customer-service` | `services/customer-service/Dockerfile` | — (interno) | Clientes |
 | `purchasing-service` | `services/purchasing-service/Dockerfile` | — (interno) | Compras: proveedores |
 | `catalog-service` | `services/catalog-service/Dockerfile` | — (interno) | Catálogo: productos y servicios |
+| `billing-service` | `services/billing-service/Dockerfile` | — (interno) | Facturación: facturas de venta y NCF |
 | `notification-service` | `services/notification-service/Dockerfile` | — (interno) | Correos (consumidor Kafka) |
-| `company-db`, `user-db`, `customer-db`, `purchasing-db`, `catalog-db`, `notification-db`, `keycloak-db` | `postgres:17` | — (interno) | Una base de datos por servicio |
+| `company-db`, `user-db`, `customer-db`, `purchasing-db`, `catalog-db`, `billing-db`, `notification-db`, `keycloak-db` | `postgres:17` | — (interno) | Una base de datos por servicio |
 | `kafka` | `apache/kafka:4.1.1` (KRaft, sin ZooKeeper) | 9092 | Broker de eventos |
 | `kafka-init` | `apache/kafka:4.1.1` | — | Crea el topic `company.invitation.delivery.v1` y termina |
 | `keycloak` | `quay.io/keycloak/keycloak:26.8.2` | 8080 | Identidad; importa `infrastructure/keycloak/realm-sanigest.json` |
@@ -61,7 +62,7 @@ Compose respeta las dependencias mediante healthchecks (readiness de Actuator):
 1. Bases de datos, Kafka, Mailpit.
 2. `config-service` y `eureka-service` (obligatorios para los demás).
 3. `keycloak` → `keycloak-provisioner`.
-4. `user-service`, `company-service`, `customer-service`, `purchasing-service`, `catalog-service`, `notification-service`.
+4. `user-service`, `company-service`, `customer-service`, `purchasing-service`, `catalog-service`, `billing-service`, `notification-service`.
 5. `gateway-service`.
 
 Kafka y Mailpit no bloquean el arranque de los servicios: el outbox y el worker de entrega reintentan cuando estén disponibles.
@@ -80,7 +81,7 @@ docker compose run --rm -e DRY_RUN=true keycloak-provisioner   # ver el plan de 
 
 ## Datos persistentes
 
-Volúmenes con nombre: `company-db-data`, `user-db-data`, `customer-db-data`, `purchasing-db-data`, `catalog-db-data`, `notification-db-data`, `keycloak-db-data`, `kafka-data`, `mailpit-data`.
+Volúmenes con nombre: `company-db-data`, `user-db-data`, `customer-db-data`, `purchasing-db-data`, `catalog-db-data`, `billing-db-data`, `notification-db-data`, `keycloak-db-data`, `kafka-data`, `mailpit-data`.
 
 Las contraseñas de PostgreSQL se aplican solo al crear el volumen: si cambias una en `.env`, borra el volumen (`docker compose down -v`) o ejecuta `ALTER USER` en la base de datos.
 

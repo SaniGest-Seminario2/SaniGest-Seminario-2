@@ -1,0 +1,155 @@
+package com.sanigest.billing.service;
+
+import com.sanigest.billing.client.CatalogProductClient;
+import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.billing.client.CustomerLookupClient;
+import com.sanigest.billing.dtos.CatalogItem;
+import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoicePage;
+import com.sanigest.billing.dtos.InvoiceQuery;
+import com.sanigest.billing.dtos.UpdateInvoiceCommand;
+import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.ValidationErrors;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * Orquesta los casos de uso de facturas: identidad del actor (User Service), autorización (Company Service), cliente
+ * (Customer Service) y productos (Catalog Service) <b>fuera</b> de la transacción, y después delega en
+ * {@link InvoiceService}.
+ * <p>
+ * <b>Permisos</b>: lectura {@code INVOICES_READ}; alta y edición de borradores {@code INVOICES_CREATE} (no existe
+ * {@code INVOICES_UPDATE}). El cliente y los productos se leen con el JWT del usuario, así que además se exigen sus
+ * {@code CUSTOMERS_READ} y {@code PRODUCTS_READ}. La autorización remota no es atómica con la escritura (igual que en
+ * compras).
+ */
+@Component
+public class InvoiceFacade {
+
+    static final String CUSTOMER_NOT_FOUND = "El cliente no existe en la empresa";
+    static final String CUSTOMER_INACTIVE = "El cliente está inactivo";
+    static final String TAX_ID_REQUIRED = "El crédito fiscal exige que el cliente tenga RNC o cédula";
+    static final String PRODUCT_NOT_FOUND = "El producto no existe en la empresa";
+    static final String PRODUCT_TYPE = "Debe ser un producto o un servicio";
+    static final String PRODUCT_INACTIVE = "El producto está inactivo";
+    static final String DUPLICATE_SUBMISSION = "La factura ya se está registrando; recargue el listado";
+
+    private final CurrentUserResolver currentUser;
+    private final CompanyPermissionClient permissions;
+    private final CustomerLookupClient customers;
+    private final CatalogProductClient products;
+    private final InvoiceService service;
+
+    public InvoiceFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
+            CustomerLookupClient customers, CatalogProductClient products, InvoiceService service) {
+        this.currentUser = currentUser;
+        this.permissions = permissions;
+        this.customers = customers;
+        this.products = products;
+        this.service = service;
+    }
+
+    /**
+     * Alta. Una clave de idempotencia ya usada devuelve la factura existente sin volver a consultar el cliente ni el
+     * catálogo, ni gastar otro NCF. Si dos envíos con la misma clave compiten, el segundo devuelve el del primero.
+     */
+    public Invoice create(CreateInvoiceCommand command, String authorization) {
+        var values = command.values();
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(values.companyId(), BillingPermission.INVOICES_CREATE.name(), authorization);
+        var existing = service.findByIdempotencyKey(values.companyId(), command.idempotencyKey());
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        var references = references(values, authorization);
+        try {
+            return service.create(command, references.customer(), references.products(), actor.userId());
+        } catch (DuplicateIdempotencyKeyException e) {
+            return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+        }
+    }
+
+    /**
+     * Listado con los totales del filtro. No resuelve el actor: {@code CheckPermissions} ya evalúa su membresía y la
+     * lectura no registra autoría.
+     */
+    public <T> InvoicePage<T> list(InvoiceQuery query, String authorization, Function<Invoice, T> mapper) {
+        permissions.requirePermission(query.companyId(), BillingPermission.INVOICES_READ.name(), authorization);
+        return service.list(query, mapper);
+    }
+
+    public Invoice get(long companyId, UUID invoiceId, String authorization) {
+        permissions.requirePermission(companyId, BillingPermission.INVOICES_READ.name(), authorization);
+        return service.get(companyId, invoiceId);
+    }
+
+    /**
+     * Edición de un borrador (también para emitirlo). Una factura emitida se rechaza antes de consultar el cliente y el
+     * catálogo; {@link InvoiceService#update} lo vuelve a comprobar con la fila bloqueada.
+     */
+    public Invoice update(UpdateInvoiceCommand command, String authorization) {
+        var values = command.values();
+        permissions.requirePermission(values.companyId(), BillingPermission.INVOICES_CREATE.name(), authorization);
+        var current = service.get(values.companyId(), command.invoiceId());
+        if (current.getStatus() != InvoiceStatus.DRAFT) {
+            throw InvoiceService.alreadyIssued();
+        }
+        var references = references(values, authorization);
+        return service.update(command, references.customer(), references.products());
+    }
+
+    private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> products) {}
+
+    /**
+     * Cliente y productos de la factura, comprobados en sus servicios. Todos los errores se informan juntos: el cliente
+     * en {@code customerId} o {@code receiptType}, cada producto en las líneas que lo usan.
+     */
+    private References references(InvoiceCommand values, String authorization) {
+        var errors = new ValidationErrors();
+        var customer = customers.find(values.companyId(), values.customerId(), authorization);
+        if (customer.isEmpty()) {
+            errors.reject("customerId", CUSTOMER_NOT_FOUND);
+        } else if (!customer.get().active()) {
+            errors.reject("customerId", CUSTOMER_INACTIVE);
+        } else if (values.receiptType().requiresCustomerTaxId() && customer.get().taxId() == null) {
+            errors.reject("receiptType", TAX_ID_REQUIRED);
+        }
+
+        var lineIndexes = new LinkedHashMap<UUID, List<Integer>>();
+        for (int i = 0; i < values.lines().size(); i++) {
+            lineIndexes.computeIfAbsent(values.lines().get(i).productId(), id -> new ArrayList<>()).add(i);
+        }
+        var items = new LinkedHashMap<UUID, CatalogItem>();
+        lineIndexes.forEach((productId, indexes) -> {
+            var item = products.find(values.companyId(), productId, authorization);
+            String problem = item.isEmpty() ? PRODUCT_NOT_FOUND
+                : item.get().type() == null ? PRODUCT_TYPE
+                : !item.get().active() ? PRODUCT_INACTIVE
+                : null;
+            if (problem == null) {
+                items.put(productId, item.get());
+            } else {
+                indexes.forEach(i -> errors.reject("lines[" + i + "].productId", problem));
+            }
+        });
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+        return new References(customer.get(), items);
+    }
+}

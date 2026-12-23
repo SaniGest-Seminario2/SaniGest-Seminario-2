@@ -1,0 +1,274 @@
+package com.sanigest.billing.entity;
+
+import com.sanigest.billing.dtos.CatalogItem;
+import com.sanigest.billing.dtos.InvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoiceLineCommand;
+import com.sanigest.billing.enums.InvoiceReceiptType;
+import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.PaymentStatus;
+import com.sanigest.billing.policy.InvoiceCalculator;
+import com.sanigest.billing.utils.SearchText;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+/**
+ * Factura de venta de una empresa. Pertenece siempre a un único {@code companyId}: toda consulta debe filtrar por él.
+ * Un borrador ({@code DRAFT}) se edita; una emitida ({@code ISSUED}) es inmutable y tiene NCF.
+ * <p>
+ * Los importes los calcula {@link InvoiceCalculator} al asignar los valores. El nombre y el documento del cliente, y el
+ * nombre y tipo de cada producto, se guardan al escribir. {@code searchText} es derivado para el listado.
+ * {@code paymentStatus} y {@code balance} los moverá Cuentas por cobrar.
+ */
+@Entity
+@Table(name = "invoices")
+public class Invoice {
+
+    @Id
+    private UUID id;
+
+    @Column(name = "company_id", nullable = false, updatable = false)
+    private long companyId;
+
+    /** Correlativo por empresa ({@code FAC-000123}); se asigna en el alta (también a borradores) y no cambia. */
+    @Column(nullable = false, updatable = false, length = 20)
+    private String number;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private InvoiceStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "receipt_type", nullable = false, length = 30)
+    private InvoiceReceiptType receiptType;
+
+    /** Se asigna al emitir ({@code B01}/{@code B02} + 8 dígitos); {@code null} en borradores. */
+    @Column(length = 13)
+    private String ncf;
+
+    @Column(name = "customer_id", nullable = false)
+    private UUID customerId;
+
+    @Column(name = "customer_name", nullable = false, length = 200)
+    private String customerName;
+
+    @Column(name = "customer_tax_id", length = 11)
+    private String customerTaxId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_condition", nullable = false, length = 20)
+    private PaymentCondition paymentCondition;
+
+    @Column(name = "issue_date", nullable = false)
+    private LocalDate issueDate;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
+    @Column(length = 1000)
+    private String notes;
+
+    @ElementCollection
+    @CollectionTable(name = "invoice_lines", joinColumns = @JoinColumn(name = "invoice_id"))
+    @OrderColumn(name = "line_index")
+    private List<InvoiceLine> lines = new ArrayList<>();
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal subtotal;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal discount;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal itbis;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal total;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal balance;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", length = 20)
+    private PaymentStatus paymentStatus;
+
+    /** Número, NCF y cliente sin acentos ni mayúsculas ({@link SearchText}). */
+    @Column(name = "search_text", nullable = false, columnDefinition = "text")
+    private String searchText;
+
+    /** Clave del alta; única por empresa (índice parcial en db/invoices.sql). */
+    @Column(name = "idempotency_key", updatable = false)
+    private UUID idempotencyKey;
+
+    @Column(name = "created_by", nullable = false, updatable = false)
+    private UUID createdBy;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @Version
+    private long version;
+
+    protected Invoice() {}
+
+    /**
+     * Crea un borrador o una factura emitida a partir de un comando ya validado por {@code InvoicePolicy}.
+     *
+     * @param ncf      NCF asignado si se emite; {@code null} para un borrador
+     * @param products artículo del catálogo de cada producto de las líneas, ya comprobados
+     */
+    public static Invoice create(InvoiceCommand command, String number, String ncf, InvoiceCustomer customer,
+            Map<UUID, CatalogItem> products, UUID idempotencyKey, UUID createdBy) {
+        Objects.requireNonNull(command, "command");
+        var invoice = new Invoice();
+        invoice.id = UUID.randomUUID();
+        invoice.companyId = command.companyId();
+        invoice.number = Objects.requireNonNull(number, "number");
+        invoice.idempotencyKey = idempotencyKey;
+        invoice.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        invoice.assign(command, ncf, customer, products);
+        return invoice;
+    }
+
+    /**
+     * Reemplaza todo lo editable de un borrador (también para emitirlo). La empresa, el número, el autor y la fecha de
+     * alta no cambian. Hibernate sube la versión solo si algún valor es distinto.
+     */
+    public void update(InvoiceCommand values, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
+        if (values.companyId() != companyId) {
+            throw new IllegalArgumentException("Una factura no puede cambiar de empresa");
+        }
+        if (status != InvoiceStatus.DRAFT) {
+            throw new IllegalStateException("Una factura emitida es inmutable");
+        }
+        assign(values, ncf, customer, products);
+    }
+
+    private void assign(InvoiceCommand c, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
+        status = Objects.requireNonNull(c.status(), "status");
+        if ((status == InvoiceStatus.ISSUED) != (ncf != null)) {
+            throw new IllegalArgumentException("Solo una factura emitida tiene NCF");
+        }
+        this.ncf = ncf;
+        receiptType = Objects.requireNonNull(c.receiptType(), "receiptType");
+        customerId = Objects.requireNonNull(c.customerId(), "customerId");
+        customerName = Objects.requireNonNull(customer, "customer").name();
+        customerTaxId = customer.taxId();
+        paymentCondition = Objects.requireNonNull(c.paymentCondition(), "paymentCondition");
+        issueDate = Objects.requireNonNull(c.issueDate(), "issueDate");
+        dueDate = c.dueDate();
+        notes = c.notes();
+
+        var newLines = new ArrayList<InvoiceLine>();
+        for (InvoiceLineCommand line : c.lines()) {
+            var amounts = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(),
+                line.itbisRate());
+            CatalogItem item = Objects.requireNonNull(products.get(line.productId()), "product");
+            newLines.add(new InvoiceLine(line.productId(), item.name(), item.type(), line.quantity(),
+                InvoiceCalculator.round2(line.unitPrice()), InvoiceCalculator.round2(line.discountPercent()),
+                InvoiceCalculator.round2(line.itbisRate()), line.itbisExempt(), amounts.subtotal(),
+                amounts.discount(), amounts.itbis(), amounts.total()));
+        }
+        // Reemplazar el contenido (no la lista) para que Hibernate siga la colección.
+        lines.clear();
+        lines.addAll(newLines);
+
+        var amounts = InvoiceCalculator.sum(newLines.stream().map(l -> new InvoiceCalculator.Amounts(
+            l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal())).toList());
+        subtotal = amounts.subtotal();
+        discount = amounts.discount();
+        itbis = amounts.itbis();
+        total = amounts.total();
+
+        // Saldo inicial; Cuentas por cobrar lo moverá con los cobros. Un borrador no genera cuenta por cobrar.
+        if (status == InvoiceStatus.DRAFT) {
+            paymentStatus = null;
+            balance = InvoiceCalculator.ZERO;
+        } else if (paymentCondition == PaymentCondition.CASH) {
+            paymentStatus = PaymentStatus.PAID;
+            balance = InvoiceCalculator.ZERO;
+        } else {
+            paymentStatus = PaymentStatus.PENDING;
+            balance = total;
+        }
+
+        searchText = SearchText.join(Stream.of(number, ncf, customerName));
+    }
+
+    /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
+    private static Instant now() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    @PrePersist
+    void onCreate() {
+        Instant now = now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = now();
+    }
+
+    public UUID getId() { return id; }
+    public long getCompanyId() { return companyId; }
+    public String getNumber() { return number; }
+    public InvoiceStatus getStatus() { return status; }
+    public InvoiceReceiptType getReceiptType() { return receiptType; }
+    public String getNcf() { return ncf; }
+    public UUID getCustomerId() { return customerId; }
+    public String getCustomerName() { return customerName; }
+    public String getCustomerTaxId() { return customerTaxId; }
+    public PaymentCondition getPaymentCondition() { return paymentCondition; }
+    public LocalDate getIssueDate() { return issueDate; }
+    public LocalDate getDueDate() { return dueDate; }
+    public String getNotes() { return notes; }
+    public List<InvoiceLine> getLines() { return Collections.unmodifiableList(lines); }
+    public BigDecimal getSubtotal() { return subtotal; }
+    public BigDecimal getDiscount() { return discount; }
+    public BigDecimal getItbis() { return itbis; }
+    public BigDecimal getTotal() { return total; }
+    public BigDecimal getBalance() { return balance; }
+    public PaymentStatus getPaymentStatus() { return paymentStatus; }
+    public UUID getIdempotencyKey() { return idempotencyKey; }
+    public UUID getCreatedBy() { return createdBy; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+    public long getVersion() { return version; }
+
+    /** Sin NCF, cliente, notas ni importes: un log accidental no debe registrar datos fiscales. */
+    @Override
+    public String toString() {
+        return "Invoice[id=" + id + ", companyId=" + companyId + ", status=" + status + "]";
+    }
+}

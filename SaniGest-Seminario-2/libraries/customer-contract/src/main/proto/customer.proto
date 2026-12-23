@@ -11,6 +11,10 @@ service CustomerService {
   // Registra un cliente en la empresa. Exige CUSTOMERS_CREATE. El documento (cédula o RNC) es único por empresa:
   // repetirlo devuelve ALREADY_EXISTS. Operación de escritura: el cliente no debe reintentarla automáticamente.
   rpc CreateCustomer(CreateCustomerRequest) returns (CustomerResponse);
+  // Ficha. Exige CUSTOMERS_READ. NOT_FOUND si no existe en la empresa o si el id no es un UUID. Solo lectura.
+  rpc GetCustomer(GetCustomerRequest) returns (CustomerResponse);
+  // Listado paginado (selector de clientes de facturación y listado de clientes). Exige CUSTOMERS_READ. Solo lectura.
+  rpc ListCustomers(ListCustomersRequest) returns (ListCustomersResponse);
 }
 
 enum CustomerType {
@@ -92,4 +96,47 @@ message CustomerResponse {
   string created_by = 18;                     // UUID interno del usuario (User Service)
   google.protobuf.Timestamp created_at = 19;
   google.protobuf.Timestamp updated_at = 20;
+}
+
+message GetCustomerRequest {
+  int64 company_id = 1;
+  string customer_id = 2;
+}
+
+enum CustomerSort {
+  CUSTOMER_SORT_UNSPECIFIED = 0;              // El servicio asume NAME_ASC
+  CUSTOMER_SORT_NAME_ASC = 1;
+  CUSTOMER_SORT_CREATED_AT_DESC = 2;
+}
+
+message ListCustomersRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  string query = 4;                           // Opcional (máx. 100): nombre, teléfono, correo o documento
+  CustomerStatus status = 5;                  // UNSPECIFIED = todos
+  CustomerSort sort = 6;
+}
+
+// SENSIBLE: documento y teléfono.
+message CustomerSummary {
+  string id = 1;
+  CustomerType customer_type = 2;
+  string full_name = 3;
+  string tax_id = 4;                          // Vacío si no tiene
+  string primary_phone = 5;
+  PaymentTerm payment_term = 6;
+  CustomerStatus status = 7;
+}
+
+message CustomerPageInfo {
+  int32 page = 1;
+  int32 size = 2;
+  int64 total_elements = 3;
+  int32 total_pages = 4;
+}
+
+message ListCustomersResponse {
+  repeated CustomerSummary customers = 1;
+  CustomerPageInfo page = 2;
 }

@@ -1,0 +1,79 @@
+package com.sanigest.grpc.billing;
+
+import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
+import com.sanigest.contract.billing.v1.GetInvoiceRequest;
+import com.sanigest.contract.billing.v1.ListInvoicesRequest;
+import com.sanigest.contract.billing.v1.ListInvoicesResponse;
+import com.sanigest.contract.billing.v1.InvoiceResponse;
+import com.sanigest.contract.billing.v1.InvoiceServiceGrpc;
+import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
+import com.sanigest.grpc.CorrelationId;
+import com.sanigest.grpc.GrpcClient;
+
+import io.grpc.ClientInterceptor;
+import io.grpc.Metadata;
+import io.grpc.stub.MetadataUtils;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.Objects;
+
+/**
+ * Cliente reutilizable del contrato gRPC de facturas (billing-service). El canal pertenece al llamador; cada
+ * llamada lleva el deadline configurado, el header {@code authorization} del usuario y el identificador de correlación.
+ * <p>
+ * No reintenta. El alta es idempotente por {@code idempotency_key}: un reintento <b>manual</b> con la misma clave tras
+ * un {@code DEADLINE_EXCEEDED} devuelve la factura ya creada (sin gastar otro NCF). Repetir una edición con la misma versión recibe
+ * {@code ALREADY_EXISTS}.
+ */
+public class InvoiceServiceClient {
+
+    private static final Metadata.Key<String> AUTHORIZATION =
+        Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+
+    private final GrpcClient client;
+    private final Duration timeout;
+
+    public InvoiceServiceClient(GrpcClient client, Duration timeout) {
+        this.client = Objects.requireNonNull(client, "client");
+        this.timeout = Objects.requireNonNull(timeout, "timeout");
+        if (timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("timeout must be positive");
+        }
+    }
+
+    /** Lectura. {@code request} puede llevar texto de búsqueda: no se registra aquí. */
+    public void listInvoices(ListInvoicesRequest request, String authorization,
+            StreamObserver<ListInvoicesResponse> observer) {
+        authenticatedStub(authorization).listInvoices(request, observer);
+    }
+
+    /** Lectura de la ficha. */
+    public void getInvoice(GetInvoiceRequest request, String authorization,
+            StreamObserver<InvoiceResponse> observer) {
+        authenticatedStub(authorization).getInvoice(request, observer);
+    }
+
+    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    public void createInvoice(CreateInvoiceRequest request, String authorization,
+            StreamObserver<InvoiceResponse> observer) {
+        authenticatedStub(authorization).createInvoice(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. */
+    public void updateInvoice(UpdateInvoiceRequest request, String authorization,
+            StreamObserver<InvoiceResponse> observer) {
+        authenticatedStub(authorization).updateInvoice(request, observer);
+    }
+
+    private InvoiceServiceGrpc.InvoiceServiceStub authenticatedStub(String authorization) {
+        return GrpcClient.withTimeout(InvoiceServiceGrpc.newStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor());
+    }
+
+    private static ClientInterceptor authorizationInterceptor(String authorization) {
+        var metadata = new Metadata();
+        metadata.put(AUTHORIZATION, Objects.requireNonNull(authorization, "authorization"));
+        return MetadataUtils.newAttachHeadersInterceptor(metadata);
+    }
+}

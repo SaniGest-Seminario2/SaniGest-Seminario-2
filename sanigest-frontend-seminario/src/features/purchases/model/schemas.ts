@@ -2,9 +2,9 @@ import type { Path } from 'react-hook-form'
 import { z } from 'zod'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
-import { NORMALIZED_MONEY } from '@/shared/lib/money'
-import { normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
-import { toCents } from './totals'
+import {
+  DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, moneyField, PERCENT_MESSAGE, percentField, QUANTITY_MESSAGE, quantityField,
+} from '@/shared/forms/decimalFields'
 import {
   ASSET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_CONDITIONS, RECEIPT_TYPES, RECEPTION_STATUSES,
   type AssetCategory, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type ReceptionStatus,
@@ -17,32 +17,19 @@ export const WAREHOUSE_MAX = 100
 export const DESCRIPTION_MAX = 200
 export const CONCEPT_MAX = 200
 
-export const MONEY_MESSAGE = 'Debe ser un monto válido, mayor o igual que 0, con 2 decimales'
-export const PERCENT_MESSAGE = 'Debe estar entre 0 y 100, con hasta 2 decimales'
-export const QUANTITY_MESSAGE = 'Debe ser una cantidad mayor que 0'
-export const DATE_MESSAGE = 'Debe ser una fecha válida'
+export { DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, PERCENT_MESSAGE, QUANTITY_MESSAGE }
 export const DUE_DATE_REQUIRED = 'Es obligatorio con pago a crédito'
 export const DUE_BEFORE_DOCUMENT = 'Debe ser igual o posterior a la fecha del documento'
 export const NCF_MESSAGE = 'Debe ser un NCF (B + 2 dígitos + 8 dígitos) o un e-NCF (E + 2 dígitos + 10 dígitos)'
 export const LINES_MIN = 'Agrega al menos un artículo'
 export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
 export const PRODUCT_REQUIRED = 'Selecciona un producto'
-export const decimalsMessage = (n: number) =>
-  n === 0 ? 'Debe ser un número entero' : `Debe tener como máximo ${n} ${n === 1 ? 'decimal' : 'decimales'}`
 
 /** NCF tradicional (`B01` + 8) o electrónico (`E31` + 10). */
 export const NCF_PATTERN = /^(?:B\d{2}\d{8}|E\d{2}\d{10})$/
-const PERCENT = /^\d{1,3}(?:\.\d{1,2})?$/
-
-export const isPercent = (value: string) => PERCENT.test(value) && toCents(value) <= 10_000n
-
-const money = z.string().refine((v) => NORMALIZED_MONEY.test(v), MONEY_MESSAGE)
-const percent = z.string().trim().refine(isPercent, PERCENT_MESSAGE)
-const quantity = (decimals: number) => z.string().trim().superRefine((value, ctx) => {
-  const normalized = normalizeQuantity(value)
-  if (normalized === null || /^0(?:\.0*)?$/.test(normalized)) ctx.addIssue({ code: 'custom', message: QUANTITY_MESSAGE })
-  else if (quantityScale(normalized) > decimals) ctx.addIssue({ code: 'custom', message: decimalsMessage(decimals) })
-})
+const money = moneyField()
+const percent = percentField()
+const quantity = quantityField
 const lineAmounts = (decimals: number) => ({
   quantity: quantity(decimals), unitCost: money, discountPercent: percent, itbisRate: percent,
 })

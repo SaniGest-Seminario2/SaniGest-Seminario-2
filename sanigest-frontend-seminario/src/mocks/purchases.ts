@@ -13,7 +13,9 @@ import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import { findMockProduct } from './products'
 import { findMockSupplier } from './suppliers'
-import { companyOf, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, respond, splitVersion } from './support'
+import {
+  companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond, splitVersion,
+} from './support'
 
 /**
  * Backend simulado de compras y gastos, fiel al contrato propuesto (src/features/purchases/api/contract.md): para los
@@ -262,29 +264,6 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
 
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
 
-function enumParam<T extends string>(url: URL, name: string, values: readonly T[], errors: string[]): T | undefined {
-  const raw = url.searchParams.get(name)
-  const value = values.find((v) => v === raw)
-  if (raw !== null && value === undefined) errors.push(`${name}: Valor no permitido. Valores: ${values.join(', ')}`)
-  return value
-}
-
-function intParam(url: URL, name: string, min: number, max: number, fallback: number, errors: string[]): number {
-  const raw = url.searchParams.get(name)
-  if (raw === null || raw === '') return fallback
-  const value = Number(raw)
-  if (Number.isInteger(value) && value >= min && value <= max) return value
-  errors.push(`${name}: Debe ser un entero entre ${min} y ${max}`)
-  return fallback
-}
-
-function dateParam(url: URL, name: string, errors: string[]): string | undefined {
-  const raw = url.searchParams.get(name)
-  if (raw === null || raw === '') return undefined
-  if (!isIsoDate(raw)) errors.push(`${name}: Debe ser una fecha AAAA-MM-DD`)
-  return raw
-}
-
 export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
   const collection = `${apiBaseUrl}/companies/:companyId/purchases`
   return [
@@ -302,8 +281,8 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const from = dateParam(url, 'from', errors)
       const to = dateParam(url, 'to', errors)
       if (from && to && isIsoDate(from) && isIsoDate(to) && from > to) errors.push('from: Debe ser anterior o igual a to')
-      const page = intParam(url, 'page', 0, 10_000, 0, errors)
-      const size = intParam(url, 'size', 1, 100, 20, errors)
+      const page = queryInt(url, 'page', 0, 10_000, 0, errors)
+      const size = queryInt(url, 'size', 1, 100, 20, errors)
       if (errors.length > 0) return invalid(errors)
 
       const matching = companyStore(companyId).rows.map((s) => toDetail(companyId, s)).filter((d) =>

@@ -1,14 +1,21 @@
 package com.sanigest.customer.service;
 
 import com.sanigest.customer.dtos.CreateCustomerCommand;
+import com.sanigest.customer.dtos.CustomerPage;
+import com.sanigest.customer.dtos.CustomerQuery;
 import com.sanigest.customer.entity.Customer;
+import com.sanigest.customer.enums.CustomerSort;
 import com.sanigest.customer.repository.CustomerRepository;
+import com.sanigest.customer.repository.CustomerSpecifications;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CustomerService {
 
+    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+    public static final String NOT_FOUND = "El cliente no existe en la empresa";
     static final String DUPLICATE_TAX_ID = "Ya existe un cliente con ese documento en la empresa";
 
     private final CustomerRepository repository;
@@ -41,5 +50,23 @@ public class CustomerService {
         } catch (DataIntegrityViolationException e) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public Customer get(long companyId, UUID customerId) {
+        return repository.findByCompanyIdAndId(companyId, customerId)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
+    }
+
+    /** Página ya convertida con {@code mapper} dentro de la transacción. Desempata por {@code id}. */
+    @Transactional(readOnly = true)
+    public <T> CustomerPage<T> list(CustomerQuery query, Function<Customer, T> mapper) {
+        Sort sort = query.sort() == CustomerSort.CREATED_AT_DESC
+            ? Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"))
+            : Sort.by(Sort.Order.asc("fullName").ignoreCase(), Sort.Order.asc("id"));
+        var page = repository.findAll(CustomerSpecifications.matching(query),
+            PageRequest.of(query.page(), query.size(), sort));
+        return new CustomerPage<>(page.getContent().stream().map(mapper).toList(), page.getNumber(), page.getSize(),
+            page.getTotalElements(), page.getTotalPages());
     }
 }

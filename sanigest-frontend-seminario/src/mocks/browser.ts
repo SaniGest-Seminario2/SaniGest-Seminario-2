@@ -7,10 +7,12 @@ import { featureFlags } from '@/shared/config/env'
  */
 export async function startMocks(): Promise<void> {
   const handlers: RequestHandler[] = []
-  if (featureFlags.mockCustomers) handlers.push(...(await import('./customers')).createCustomersHandlers())
+  // Facturas necesita el listado de clientes, que solo existe simulado.
+  if (featureFlags.mockCustomers || featureFlags.mockInvoices) handlers.push(...(await import('./customers')).createCustomersHandlers())
   if (featureFlags.mockSuppliers) handlers.push(...(await import('./suppliers')).createSuppliersHandlers())
   if (featureFlags.mockProducts) handlers.push(...(await import('./products')).createProductsHandlers())
   if (featureFlags.mockPurchases) handlers.push(...(await import('./purchases')).createPurchasesHandlers())
+  if (featureFlags.mockInvoices) handlers.push(...(await import('./invoices')).createInvoicesHandlers())
   if (handlers.length === 0) return
   const { setupWorker } = await import('msw/browser')
   await setupWorker(...handlers).start({ onUnhandledFrame: 'bypass', quiet: true })

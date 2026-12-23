@@ -12,7 +12,7 @@ libraries/
   security             Configuración JWT HTTP e interceptores gRPC
   grpc-communication   Clientes y servidor gRPC
   kafka-messaging      MessagingService
-  *-contract           Contratos proto gRPC (company, user, customer, purchasing, catalog)
+  *-contract           Contratos proto gRPC (company, user, customer, purchasing, catalog, billing)
   company-event-contract  Eventos Kafka y cifrado de tokens de invitación
 services/
   config-service       Configuración centralizada (lee config-data/)
@@ -23,6 +23,7 @@ services/
   customer-service     Clientes
   purchasing-service   Compras: proveedores
   catalog-service      Catálogo: productos y servicios
+  billing-service      Facturación: facturas de venta y NCF
   notification-service Correos (inbox Kafka + envío SMTP)
 config-data/           YAML de cada servicio
 infrastructure/        Realm de Keycloak
@@ -40,6 +41,7 @@ docs/                  Documentación de diseño
 | customer-service | 8086 | 50053 |
 | purchasing-service | 8087 | 50054 |
 | catalog-service | 8088 | 50055 |
+| billing-service | 8089 | 50056 |
 | config / eureka | 8081 / 8761 | — |
 | Keycloak / Mailpit / Kafka | 8080 / 8025 (SMTP 1025) / 9092 | — |
 
