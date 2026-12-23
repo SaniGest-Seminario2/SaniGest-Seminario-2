@@ -92,7 +92,7 @@ que la vista previa del frontend): `subtotal = round2(qty × costo)`, `descuento
 `itbis = round2((subtotal − descuento) × tasa / 100)`. Gasto: `itbis = round2(importe × tasa / 100)`.
 
 Al registrar: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `balance = total`. Un borrador tiene
-`paymentStatus: null` y `balance: "0.00"`. `PARTIAL` y los pagos los moverá Cuentas por pagar (módulo pendiente).
+`paymentStatus: null` y `balance: "0.00"`. `PARTIAL` y `PAID` de las de crédito los mueven los pagos ([payable-api.md](payable-api.md)).
 
 ### Alta idempotente y número
 
@@ -120,7 +120,7 @@ serán notas de crédito o anulaciones). 404 si no existe en la empresa o el id 
 ## Fuera de alcance (sin backend todavía)
 
 Las pestañas **Recepciones**, **Pagos** y **Documentos** de la ficha no tienen API: dependen de inventario
-(recepciones), Cuentas por pagar (pagos parciales, `PARTIAL`, `balance`) y almacenamiento de archivos (documento de
+(recepciones), Cuentas por pagar (los pagos ya tienen API en [payable-api.md](payable-api.md); falta mostrarlos en la ficha) y almacenamiento de archivos (documento de
 soporte). Anulaciones y notas de crédito, tampoco.
 
 ## Datos

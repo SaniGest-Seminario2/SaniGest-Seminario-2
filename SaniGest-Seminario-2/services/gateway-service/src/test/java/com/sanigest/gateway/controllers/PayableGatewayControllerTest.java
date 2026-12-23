@@ -1,0 +1,237 @@
+package com.sanigest.gateway.controllers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.purchasing.v1.*;
+import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.purchasing.PayableServiceClient;
+
+import io.grpc.*;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+/** Cuentas por pagar y pagos contra un Purchasing Service gRPC simulado: filtros, forma del pago y errores. */
+class PayableGatewayControllerTest {
+
+    private static final String TOKEN = "Bearer test-token";
+    private static final String PURCHASE = "00000000-0000-4000-c000-000100000010";
+    private static final String SUPPLIER = "00000000-0000-4000-b000-000000000001";
+    private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
+
+    private final List<ListPayablesRequest> listed = Collections.synchronizedList(new ArrayList<>());
+    private final List<RegisterSupplierPaymentRequest> registered = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<Status> failWith = new AtomicReference<>();
+
+    private GrpcServer server;
+    private GrpcClient channel;
+    private WebTestClient web;
+
+    @BeforeEach
+    void start() throws Exception {
+        server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
+        channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
+        web = WebTestClient.bindToController(
+                new PayableGatewayController(new PayableServiceClient(channel, Duration.ofSeconds(5))))
+            .webFilter(new CorrelationIdWebFilter())
+            .build();
+    }
+
+    @AfterEach
+    void stop() {
+        channel.close();
+        server.close();
+    }
+
+    private static Map<String, Object> paymentBody() {
+        var body = new HashMap<String, Object>();
+        body.put("amount", "500.00");
+        body.put("paymentDate", "2027-01-10");
+        body.put("method", "CHECK");
+        body.put("reference", "CHK-1");
+        body.put("purchaseVersion", 3);
+        return body;
+    }
+
+    private WebTestClient.ResponseSpec pay(Map<String, Object> body, String key) {
+        var spec = web.post().uri("/companies/10/purchases/" + PURCHASE + "/payments").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON);
+        if (key != null) spec = spec.header("Idempotency-Key", key);
+        return spec.bodyValue(body).exchange();
+    }
+
+    @Test
+    void requiresAuthorization() {
+        web.get().uri("/companies/10/payables").exchange().expectStatus().isUnauthorized();
+        pay(paymentBody(), KEY);
+        assertTrue(listed.isEmpty());
+    }
+
+    @Test
+    void listsTranslatingFiltersAndSummary() {
+        web.get().uri("/companies/10/payables?status=OVERDUE&aging=D1_30&type=EXPENSE&supplierId=" + SUPPLIER
+                + "&includePaid=true&sort=-balance&page=1&size=5&search=luz&from=2027-01-01&to=2027-01-31")
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Cuentas por pagar obtenidas")
+            .jsonPath("$.data.items[0].type").isEqualTo("EXPENSE")
+            .jsonPath("$.data.items[0].paymentStatus").isEqualTo("PARTIAL")
+            .jsonPath("$.data.items[0].supplierInvoiceNumber").isEqualTo("F-77")
+            .jsonPath("$.data.items[0].ncf").doesNotExist()
+            .jsonPath("$.data.items[0].daysOverdue").isEqualTo(6)
+            .jsonPath("$.data.summary.d1_30").isEqualTo("1624.00")
+            .jsonPath("$.data.summary.paidInRange").isEqualTo("1000.00")
+            .jsonPath("$.data.totalElements").isEqualTo(1);
+
+        var request = listed.getFirst();
+        assertEquals(PayableStatusFilter.PAYABLE_STATUS_FILTER_OVERDUE, request.getStatus());
+        assertEquals(PayableAging.PAYABLE_AGING_D1_30, request.getAging());
+        assertEquals(PurchaseType.PURCHASE_TYPE_EXPENSE, request.getType());
+        assertEquals(PayableSort.PAYABLE_SORT_BALANCE_DESC, request.getSort());
+        assertEquals(SUPPLIER, request.getSupplierId());
+        assertTrue(request.getIncludePaid());
+        assertEquals("luz", request.getQuery());
+        assertEquals(1, request.getPage());
+    }
+
+    @Test
+    void rejectsUnknownFilterValues() {
+        web.get().uri("/companies/10/payables?status=overdue&type=SERVICE&sort=balance&supplierId=x")
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        assertTrue(listed.isEmpty());
+    }
+
+    @Test
+    void readsTheDetailWithVersionAndPayments() {
+        web.get().uri("/companies/10/payables/" + PURCHASE).header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.purchaseVersion").isEqualTo(4)
+            .jsonPath("$.data.payments[0].number").isEqualTo("PAG-000001")
+            .jsonPath("$.data.payments[0].reference").doesNotExist();
+    }
+
+    @Test
+    void registersAPaymentForwardingKeyAndVersion() {
+        pay(paymentBody(), KEY)
+            .expectStatus().isCreated()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Pago registrado correctamente")
+            .jsonPath("$.data.payment.number").isEqualTo("PAG-000002")
+            .jsonPath("$.data.payment.method").isEqualTo("CHECK")
+            .jsonPath("$.data.payment.notes").doesNotExist()
+            .jsonPath("$.data.paymentStatus").isEqualTo("PARTIAL")
+            .jsonPath("$.data.purchaseVersion").isEqualTo(4);
+
+        var request = registered.getFirst();
+        assertEquals(KEY, request.getIdempotencyKey());
+        assertEquals(3, request.getPurchaseVersion());
+        assertEquals(SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_CHECK, request.getMethod());
+    }
+
+    @Test
+    void thePaymentNeedsAKeyKnownFieldsAndAVersion() {
+        pay(paymentBody(), null).expectStatus().isBadRequest();
+        pay(paymentBody(), "no-uuid").expectStatus().isBadRequest();
+        var extra = paymentBody();
+        extra.put("invoiceVersion", 3);
+        pay(extra, KEY).expectStatus().isBadRequest();
+        var noVersion = paymentBody();
+        noVersion.remove("purchaseVersion");
+        pay(noVersion, KEY).expectStatus().isBadRequest();
+        var badMethod = paymentBody();
+        badMethod.put("method", "BITCOIN");
+        pay(badMethod, KEY).expectStatus().isBadRequest();
+        assertTrue(registered.isEmpty());
+    }
+
+    @Test
+    void mapsServiceErrors() {
+        failWith.set(Status.ALREADY_EXISTS.withDescription("La compra ya está pagada"));
+        pay(paymentBody(), KEY).expectStatus().isEqualTo(409);
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("amount: Supera el saldo pendiente"));
+        pay(paymentBody(), KEY).expectStatus().isBadRequest();
+        failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permiso"));
+        pay(paymentBody(), KEY).expectStatus().isForbidden();
+        failWith.set(Status.NOT_FOUND.withDescription("La cuenta por pagar no existe en la empresa"));
+        web.get().uri("/companies/10/payables/" + PURCHASE).header("Authorization", TOKEN).exchange()
+            .expectStatus().isNotFound();
+    }
+
+    private static PayableSummary summary() {
+        return PayableSummary.newBuilder().setPurchaseId(PURCHASE).setPurchaseNumber("CMP-000010")
+            .setType(PurchaseType.PURCHASE_TYPE_EXPENSE).setConcept("Factura de luz").setSupplierId(SUPPLIER)
+            .setSupplierName("Edesur").setSupplierInvoiceNumber("F-77").setDocumentDate("2026-12-20")
+            .setDueDate("2027-01-19").setTotal("2624.00").setPaid("1000.00").setBalance("1624.00")
+            .setPaymentStatus(PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_PARTIAL).setDaysOverdue(6).build();
+    }
+
+    private static SupplierPayment.Builder payment(String number) {
+        return SupplierPayment.newBuilder().setId(KEY).setNumber(number).setAmount("1000.00")
+            .setPaymentDate("2027-01-05").setMethod(SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_CASH)
+            .setCreatedBy("Carla Contable");
+    }
+
+    private final class Backend extends PayableServiceGrpc.PayableServiceImplBase {
+
+        private boolean failed(StreamObserver<?> observer) {
+            Status failure = failWith.get();
+            if (failure != null) {
+                observer.onError(failure.asRuntimeException());
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public void listPayables(ListPayablesRequest request, StreamObserver<ListPayablesResponse> observer) {
+            listed.add(request);
+            if (failed(observer)) return;
+            observer.onNext(ListPayablesResponse.newBuilder().addPayables(summary())
+                .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize())
+                    .setTotalElements(1).setTotalPages(1))
+                .setSummary(PayableTotals.newBuilder().setOutstanding("1624.00").setOverdue("1624.00")
+                    .setCurrent("0.00").setD130("1624.00").setD3160("0.00").setD6190("0.00").setD90Plus("0.00")
+                    .setPaidInRange("1000.00"))
+                .build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getPayable(GetPayableRequest request, StreamObserver<PayableResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(PayableResponse.newBuilder().setPayable(summary()).setPurchaseVersion(4)
+                .addPayments(payment("PAG-000001")).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void registerSupplierPayment(RegisterSupplierPaymentRequest request,
+                StreamObserver<RegisterSupplierPaymentResponse> observer) {
+            registered.add(request);
+            if (failed(observer)) return;
+            observer.onNext(RegisterSupplierPaymentResponse.newBuilder()
+                .setPayment(payment("PAG-000002").setAmount(request.getAmount()).setMethod(request.getMethod())
+                    .setReference(request.getReference()))
+                .setBalance("1124.00").setPaymentStatus(PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_PARTIAL)
+                .setPurchaseVersion(request.getPurchaseVersion() + 1).build());
+            observer.onCompleted();
+        }
+    }
+}

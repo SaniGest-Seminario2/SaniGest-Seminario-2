@@ -1,6 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router'
+import { useLocation } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission } from '@/features/company/usePermission'
@@ -15,18 +15,20 @@ import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Badge, Button, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetReceivablesQuery } from './api/receivablesApi'
+import { AgingIndicators } from '@/features/shared-ledger/AgingIndicators'
+import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
+import { useUuidParam } from '@/features/shared-ledger/useUuidParam'
 import { InvoiceLink } from './InvoiceLink'
-import { AGING_SUMMARY_FIELD, hasBalance } from './model/aging'
+import { hasBalance } from './model/aging'
 import { useReceivablesAccess } from './model/receivablesAccess'
 import {
   AGING_BUCKETS, AGING_LABELS, STATUS_FILTER_LABELS, STATUS_FILTERS,
-  type AgingBucket, type ReceivablesTotals, type ReceivableStatusFilter, type ReceivableSummary,
+  type AgingBucket, type ReceivableStatusFilter, type ReceivableSummary,
 } from './model/types'
 import { overdueText, registeredToast } from './model/texts'
-import { ReceivableStatusBadge } from './ReceivableStatusBadge'
 import { ReceivablesGuard } from './ReceivablesGuard'
 import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
-import styles from './Receivables.module.css'
+import styles from '@/features/shared-ledger/Ledger.module.css'
 
 export const RECEIVABLES_TITLE = 'Cuentas por cobrar'
 export const RECEIVABLES_DESCRIPTION = 'Consulta la información de cuentas por cobrar.'
@@ -56,7 +58,7 @@ function ReceivablesListPage() {
   const canPickCustomer = usePermission('CUSTOMERS_READ')
   const location = useLocation()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
-  const [customerId, setCustomerId] = useCustomerParam()
+  const [customerId, setCustomerId] = useUuidParam('customerId')
   const { from, to } = list.dates
   const { status, aging, includePaid } = list.filters
   const rangeError = from && to && from > to ? RANGE_ERROR : null
@@ -82,13 +84,14 @@ function ReceivablesListPage() {
     },
     { key: 'total', header: 'Monto original', render: (r) => formatMoney(r.total) },
     { key: 'balance', header: 'Saldo', render: (r) => formatMoney(r.balance) },
-    { key: 'status', header: 'Estado', render: (r) => <ReceivableStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} /> },
+    { key: 'status', header: 'Estado', render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} /> },
   ]
 
   return (
     <>
       <PageHeader title={RECEIVABLES_TITLE} description={RECEIVABLES_DESCRIPTION} />
-      <Summary summary={rangeError ? undefined : data?.summary} aging={aging}
+      <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel="Cobrado en el período"
+        paidInRange={rangeError ? undefined : data?.summary.collectedInRange} aging={aging}
         onAging={(bucket) => list.setFilter('aging', bucket === aging ? undefined : bucket)} />
       <ListPanel
         caption="Cuentas por cobrar"
@@ -151,56 +154,5 @@ function ReceivablesListPage() {
         onAlreadyPaid={() => showToast(ALREADY_PAID)} />
       {toast}
     </>
-  )
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/**
- * `customerId` en la URL. No cabe en `useListQueryParams` (sus filtros son listas cerradas): se lee aparte y, al
- * cambiar, vuelve a la primera página igual que los demás filtros. Un valor que no es UUID se ignora.
- */
-function useCustomerParam(): [string | undefined, (id: string | undefined) => void] {
-  const [params, setParams] = useSearchParams()
-  const raw = params.get('customerId')
-  return [raw && UUID.test(raw) ? raw : undefined, (id) => setParams((current) => {
-    const next = new URLSearchParams(current)
-    if (id) next.set('customerId', id)
-    else next.delete('customerId')
-    next.delete('page')
-    return next
-  })]
-}
-
-const money = (value: string | undefined) => value && formatMoney(value)
-
-/**
- * Indicadores de **todas** las cuentas del filtro (no solo la página). Los tramos de antigüedad son botones: aplican
- * ese filtro (y lo quitan si ya estaba).
- */
-function Summary({ summary, aging, onAging }: {
-  summary: ReceivablesTotals | undefined; aging: AgingBucket | undefined; onAging: (bucket: AgingBucket) => void
-}) {
-  const overdue = summary && hasBalance(summary.overdue)
-  const tramo = (bucket: Exclude<AgingBucket, 'CURRENT'>) => (
-    <button key={bucket} type="button" aria-pressed={aging === bucket} onClick={() => onAging(bucket)}>
-      <small>{AGING_LABELS[bucket]}</small>
-      <strong>{money(summary?.[AGING_SUMMARY_FIELD[bucket]]) ?? '—'}</strong>
-    </button>
-  )
-  return (
-    <div className={styles.summary} role="group" aria-label="Indicadores">
-      <div><small>Saldo pendiente</small><strong>{money(summary?.outstanding) ?? '—'}</strong></div>
-      <div><small>Vencido</small><strong className={overdue ? styles.danger : undefined}>{money(summary?.overdue) ?? '—'}</strong></div>
-      <button type="button" aria-pressed={aging === 'CURRENT'} onClick={() => onAging('CURRENT')}>
-        <small>Por vencer</small>
-        <strong>{money(summary?.current) ?? '—'}</strong>
-      </button>
-      {tramo('D1_30')}
-      {tramo('D31_60')}
-      {tramo('D61_90')}
-      {tramo('D90_PLUS')}
-      <div><small>Cobrado en el período</small><strong>{money(summary?.collectedInRange) ?? '—'}</strong></div>
-    </div>
   )
 }

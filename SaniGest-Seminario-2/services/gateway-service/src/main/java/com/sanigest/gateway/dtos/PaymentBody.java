@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import java.time.Instant;
 
-/** Cobro registrado (inmutable). {@code createdBy} es el nombre visible de quien lo registró. */
+/** Cobro o pago a proveedor registrado (inmutable). {@code createdBy} es el nombre visible de quien lo registró. */
 public record PaymentBody(
     String id,
     String number,

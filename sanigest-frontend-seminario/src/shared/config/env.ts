@@ -82,6 +82,13 @@ export const featureFlags = {
     return flag(import.meta.env.VITE_FEATURE_RECEIVABLES)
   },
   /**
+   * Cuentas por pagar (rutas `/payables/...` y menú). Apagadas por defecto: aún no hay backend; el contrato propuesto
+   * está en src/features/payables/api/contract.md.
+   */
+  get payables(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_PAYABLES)
+  },
+  /**
    * Handlers de MSW de clientes (listado, ficha, resumen y edición) en el navegador. Enciende también
    * `customersEdit`: con el mock todo el módulo es simulado.
    */
@@ -114,5 +121,13 @@ export const featureFlags = {
    */
   get mockReceivables(): boolean {
     return flag(import.meta.env.VITE_MOCK_RECEIVABLES)
+  },
+  /**
+   * Handlers de MSW de cuentas por pagar y pagos (src/features/payables/api/contract.md) en el navegador. Mock autónomo,
+   * con sus propias compras (`CMP-9xxxxx`) y los proveedores del mock de proveedores: lo registra también y desactiva
+   * los enlaces a las compras, que no existen en purchasing-service.
+   */
+  get mockPayables(): boolean {
+    return flag(import.meta.env.VITE_MOCK_PAYABLES)
   },
 }

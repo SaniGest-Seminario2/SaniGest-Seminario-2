@@ -1,7 +1,8 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faBox, faBuilding, faCartShopping, faReceipt, faTruck, faUsers, faWallet } from '@fortawesome/free-solid-svg-icons'
+import { faBox, faBuilding, faCartShopping, faFileInvoiceDollar, faReceipt, faTruck, faUsers, faWallet } from '@fortawesome/free-solid-svg-icons'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
 import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
@@ -33,10 +34,11 @@ const useProductsVisible = () => useProductsAccess().canRead
 const usePurchasesVisible = () => usePurchasesAccess().canRead
 const useInvoicesVisible = () => useInvoicesAccess().canRead
 const useReceivablesVisible = () => useReceivablesAccess().canRead
+const usePayablesVisible = () => usePayablesAccess().canRead
 
 /*
  * Iconos de la maqueta para los módulos que aún no tienen backend (no se agregan al menú hasta que existan):
- * Dashboard faTableCellsLarge · Ventas faCartShopping · Cuentas por pagar faArrowUp ·
+ * Dashboard faTableCellsLarge · Ventas faCartShopping ·
  * Ingresos y egresos faRightLeft · Reportes financieros faChartLine
  */
 export const APP_MODULES: readonly AppModule[] = [
@@ -45,6 +47,8 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/invoices', label: 'Facturación', icon: faReceipt, useVisible: useInvoicesVisible },
   // Detrás de VITE_FEATURE_RECEIVABLES y RECEIVABLES_READ (lo decide `useReceivablesAccess`).
   { to: '/receivables', label: 'Cuentas por cobrar', icon: faWallet, useVisible: useReceivablesVisible },
+  // Detrás de VITE_FEATURE_PAYABLES y PAYABLES_READ. La maqueta usa faArrowUp; faWallet ya es de Cobrar.
+  { to: '/payables', label: 'Cuentas por pagar', icon: faFileInvoiceDollar, useVisible: usePayablesVisible },
   // Detrás de VITE_FEATURE_CUSTOMERS (encendido por defecto) y CUSTOMERS_READ. Sin el listado, el menú lleva directo al alta.
   { to: '/customers', label: 'Clientes', icon: faUsers, useVisible: useCustomersVisible },
   { to: '/customers/new', label: 'Nuevo cliente', icon: faUsers, useVisible: useNewCustomerVisible },

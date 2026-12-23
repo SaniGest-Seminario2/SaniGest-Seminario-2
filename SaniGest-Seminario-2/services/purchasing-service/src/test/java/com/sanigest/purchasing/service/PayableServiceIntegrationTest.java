@@ -1,0 +1,220 @@
+package com.sanigest.purchasing.service;
+
+import static com.sanigest.purchasing.support.PurchaseCommands.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.config.PostgreSqlTestConfig;
+import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.PayableQuery;
+import com.sanigest.purchasing.dtos.PurchaseCommand;
+import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.enums.PayableAging;
+import com.sanigest.purchasing.enums.PayableStatusFilter;
+import com.sanigest.purchasing.enums.PaymentCondition;
+import com.sanigest.purchasing.enums.PaymentStatus;
+import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.repository.PurchaseRepository;
+import com.sanigest.purchasing.repository.SupplierPaymentRepository;
+import com.sanigest.purchasing.repository.SupplierRepository;
+import com.sanigest.purchasing.support.SupplierCommands;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Pagos a proveedores y cuentas por pagar en PostgreSQL real, con db/purchases.sql y db/payables.sql. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class PayableServiceIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel bond carta");
+    /** Documento del 2026-03-10, vence el 2026-04-09: el 2026-04-15 lleva 6 días vencida. */
+    private static final LocalDate TODAY = LocalDate.parse("2026-04-15");
+    private static final BigDecimal TOTAL = new BigDecimal("212.40");
+    private static final Set<PurchaseType> ALL = EnumSet.allOf(PurchaseType.class);
+
+    @Autowired private PurchaseService purchases;
+    @Autowired private PayableService service;
+    @Autowired private PurchaseRepository purchaseRepository;
+    @Autowired private SupplierPaymentRepository paymentRepository;
+    @Autowired private SupplierRepository suppliers;
+    @Autowired private JdbcTemplate jdbc;
+
+    private UUID supplier;
+
+    @BeforeEach
+    void clean() {
+        reset();
+        supplier = suppliers.save(com.sanigest.purchasing.entity.Supplier.create(SupplierCommands.cash(10, null),
+            ACTOR)).getId();
+    }
+
+    /** Los pagos tienen FK a las compras: se borran antes, y también al terminar, para las otras clases de prueba. */
+    @AfterEach
+    void reset() {
+        paymentRepository.deleteAll();
+        purchaseRepository.deleteAll();
+        suppliers.deleteAll();
+        jdbc.update("DELETE FROM purchase_sequences");
+        jdbc.update("DELETE FROM supplier_payment_sequences");
+    }
+
+    private Purchase create(PurchaseCommand values) {
+        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), NAMES, ACTOR);
+    }
+
+    private Purchase credit(long companyId) {
+        return create(purchase(companyId, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT));
+    }
+
+    private static RegisterSupplierPaymentCommand pay(Purchase p, long version, String amount, UUID key) {
+        return new RegisterSupplierPaymentCommand(p.getCompanyId(), p.getId(), new BigDecimal(amount),
+            LocalDate.parse("2026-03-20"), SupplierPaymentMethod.TRANSFER, "TRX-1", null, version, key);
+    }
+
+    private static PayableQuery query(PayableStatusFilter status, PayableAging aging, boolean includePaid) {
+        return new PayableQuery(10, 0, 20, null, status, aging, null, null, null, null, includePaid, null, TODAY, ALL);
+    }
+
+    @Test
+    void partialThenFullPaymentUpdatesBalanceStatusAndVersion() {
+        var purchase = credit(10);
+
+        var first = service.register(pay(purchase, purchase.getVersion(), "100.00", UUID.randomUUID()), ALL, ACTOR,
+            "Carla Contable", TODAY);
+        assertEquals("PAG-000001", first.payment().getNumber());
+        assertEquals("Carla Contable", first.payment().getCreatedByName());
+        assertEquals(PaymentStatus.PARTIAL, first.purchase().getPaymentStatus());
+        assertEquals(new BigDecimal("112.40"), first.purchase().getBalance());
+        assertTrue(first.purchase().getVersion() > purchase.getVersion());
+
+        var second = service.register(pay(purchase, first.purchase().getVersion(), "112.40", UUID.randomUUID()), ALL,
+            ACTOR, "Carla Contable", TODAY);
+        assertEquals("PAG-000002", second.payment().getNumber());
+        assertEquals(PaymentStatus.PAID, second.purchase().getPaymentStatus());
+        assertEquals(0, second.purchase().getBalance().signum());
+
+        // La ficha de compras ve el saldo y el estado que movieron los pagos.
+        var stored = purchases.get(10, purchase.getId());
+        assertEquals(PaymentStatus.PAID, stored.getPaymentStatus());
+        assertEquals(2, service.get(10, purchase.getId(), TODAY).payments().size());
+    }
+
+    @Test
+    void conflictsAndValidations() {
+        var purchase = credit(10);
+
+        var stale = assertThrows(ServiceException.class, () -> service.register(
+            pay(purchase, purchase.getVersion() + 1, "10.00", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY));
+        assertEquals(ErrorCode.ALREADY_EXISTS, stale.getCode());
+        assertEquals(PayableService.VERSION_CONFLICT, stale.getMessage());
+
+        var tooMuch = assertThrows(ServiceException.class, () -> service.register(
+            pay(purchase, purchase.getVersion(), "212.41", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, tooMuch.getCode());
+        assertTrue(tooMuch.getMessage().contains("Supera el saldo pendiente"));
+
+        var early = new RegisterSupplierPaymentCommand(10, purchase.getId(), BigDecimal.TEN, DATE.minusDays(1),
+            SupplierPaymentMethod.CASH, null, null, purchase.getVersion(), UUID.randomUUID());
+        var before = assertThrows(ServiceException.class, () -> service.register(early, ALL, ACTOR, "Ana", TODAY));
+        assertTrue(before.getMessage().contains("No puede ser anterior a la fecha del documento"));
+
+        var future = new RegisterSupplierPaymentCommand(10, purchase.getId(), BigDecimal.TEN, TODAY.plusDays(1),
+            SupplierPaymentMethod.CASH, null, null, purchase.getVersion(), UUID.randomUUID());
+        var after = assertThrows(ServiceException.class, () -> service.register(future, ALL, ACTOR, "Ana", TODAY));
+        assertTrue(after.getMessage().contains("No puede ser posterior a hoy"));
+
+        var paid = service.register(pay(purchase, purchase.getVersion(), "212.40", UUID.randomUUID()), ALL, ACTOR,
+            "Ana", TODAY);
+        var again = assertThrows(ServiceException.class, () -> service.register(
+            pay(purchase, paid.purchase().getVersion(), "1.00", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY));
+        assertEquals(PayableService.ALREADY_PAID, again.getMessage());
+    }
+
+    @Test
+    void payingATypeTheUserCannotReadIsDenied() {
+        var purchase = credit(10);
+
+        var e = assertThrows(ServiceException.class, () -> service.register(
+            pay(purchase, purchase.getVersion(), "10.00", UUID.randomUUID()), EnumSet.of(PurchaseType.EXPENSE), ACTOR,
+            "Ana", TODAY));
+        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        assertTrue(paymentRepository.findAll().isEmpty());
+    }
+
+    @Test
+    void cashDraftsAndOtherCompaniesAreNotPayables() {
+        var cash = create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CASH));
+        var draft = create(purchase(10, supplier, PurchaseStatus.DRAFT, PaymentCondition.CREDIT));
+        var otherSupplier = suppliers.save(com.sanigest.purchasing.entity.Supplier.create(
+            SupplierCommands.cash(11, null), ACTOR)).getId();
+        var foreign = create(purchase(11, otherSupplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT));
+
+        for (var p : new Purchase[] {cash, draft}) {
+            var e = assertThrows(ServiceException.class, () -> service.get(10, p.getId(), TODAY));
+            assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+            assertThrows(ServiceException.class, () -> service.register(pay(p, p.getVersion(), "1.00",
+                UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY));
+        }
+        assertThrows(ServiceException.class, () -> service.get(10, foreign.getId(), TODAY));
+        assertEquals(0, service.list(query(null, null, true), p -> p).page().totalElements());
+    }
+
+    @Test
+    void theSameKeyReturnsTheSamePayment() {
+        var purchase = credit(10);
+        var key = UUID.randomUUID();
+        var first = service.register(pay(purchase, purchase.getVersion(), "100.00", key), ALL, ACTOR, "Ana", TODAY);
+
+        var repeated = service.register(pay(purchase, purchase.getVersion(), "100.00", key), ALL, ACTOR, "Ana", TODAY);
+
+        assertEquals(first.payment().getId(), repeated.payment().getId());
+        assertEquals(1, paymentRepository.count());
+        assertTrue(service.findByIdempotencyKey(11, key).isEmpty());
+    }
+
+    @Test
+    void listsFiltersByStatusAgingAndTypeAndSumsTotals() {
+        var overdue = credit(10);
+        var paid = credit(10);
+        service.register(pay(paid, paid.getVersion(), "212.40", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY);
+
+        var open = service.list(query(null, null, false), p -> p);
+        assertEquals(1, open.page().totalElements());
+        assertEquals(overdue.getId(), open.page().items().get(0).getId());
+        assertEquals(TOTAL, open.totals().outstanding());
+        assertEquals(TOTAL, open.totals().overdue());
+        assertEquals(TOTAL, open.totals().d1To30());
+        assertEquals(0, open.totals().current().signum());
+        assertEquals(TOTAL, open.totals().paidInRange());
+
+        assertEquals(2, service.list(query(null, null, true), p -> p).page().totalElements());
+        assertEquals(1, service.list(query(PayableStatusFilter.PAID, null, false), p -> p).page().totalElements());
+        assertEquals(1, service.list(query(PayableStatusFilter.OVERDUE, null, false), p -> p).page().totalElements());
+        assertEquals(1, service.list(query(null, PayableAging.D1_30, false), p -> p).page().totalElements());
+        assertEquals(0, service.list(query(null, PayableAging.CURRENT, false), p -> p).page().totalElements());
+        // Sin PURCHASES_READ, las compras no aparecen.
+        assertEquals(0, service.list(query(null, null, true).withVisibleTypes(EnumSet.of(PurchaseType.EXPENSE)),
+            p -> p).page().totalElements());
+    }
+}

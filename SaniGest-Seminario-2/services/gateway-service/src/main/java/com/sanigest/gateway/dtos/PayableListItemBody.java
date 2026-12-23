@@ -1,0 +1,24 @@
+package com.sanigest.gateway.dtos;
+
+/**
+ * Fila del listado de cuentas por pagar (una compra, un gasto o un activo registrado a crédito). Dinero como string
+ * con 2 decimales; {@code supplierInvoiceNumber} y {@code ncf} son {@code null} si no tienen.
+ */
+public record PayableListItemBody(
+    String purchaseId,
+    String purchaseNumber,
+    String type,
+    String concept,
+    int lineCount,
+    String supplierId,
+    String supplierName,
+    String supplierInvoiceNumber,
+    String ncf,
+    String documentDate,
+    String dueDate,
+    String total,
+    String paid,
+    String balance,
+    String paymentStatus,
+    int daysOverdue
+) {}

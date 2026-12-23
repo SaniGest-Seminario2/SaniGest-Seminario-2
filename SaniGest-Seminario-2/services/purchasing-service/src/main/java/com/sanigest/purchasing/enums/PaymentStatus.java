@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Estado de pago de un registro. Lo moverá Cuentas por pagar (módulo futuro); los borradores no tienen. */
+/** Estado de pago de un registro. Lo mueven los pagos de Cuentas por pagar; los borradores no tienen. */
 public enum PaymentStatus {
     PAID, PENDING, PARTIAL
 }

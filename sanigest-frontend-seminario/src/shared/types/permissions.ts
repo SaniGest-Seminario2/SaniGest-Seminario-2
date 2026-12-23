@@ -42,6 +42,10 @@ export const PERMISSIONS = [
   'RECEIVABLES_MANAGE',
   'PAYMENTS_READ',
   'PAYMENTS_CREATE',
+  // Cuentas por pagar y pagos a proveedores (src/features/payables/api/contract.md). PAYABLES_MANAGE registra pagos
+  // (propuesta: no hay un PAYMENTS_* del lado de proveedores).
+  'PAYABLES_READ',
+  'PAYABLES_MANAGE',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]

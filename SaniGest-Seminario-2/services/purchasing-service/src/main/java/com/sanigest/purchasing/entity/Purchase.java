@@ -45,7 +45,8 @@ import java.util.stream.Stream;
  * <p>
  * Los importes los calcula {@link PurchaseCalculator} al asignar los valores. {@code supplierName} y el nombre de cada
  * producto se guardan al escribir. {@code concept}, {@code lineCount} y {@code searchText} son derivados para el
- * listado (evitan leer las líneas de cada fila). {@code paymentStatus} y {@code balance} los moverá Cuentas por pagar.
+ * listado (evitan leer las líneas de cada fila). {@code paymentStatus} y {@code balance} los mueven los pagos de Cuentas
+ * por pagar ({@link #applyPayment}).
  */
 @Entity
 @Table(name = "purchases")
@@ -262,7 +263,7 @@ public class Purchase {
         itbis = amounts.itbis();
         total = amounts.total();
 
-        // Saldo inicial; Cuentas por pagar lo moverá con los pagos. Un borrador no genera obligación.
+        // Saldo inicial; lo mueven los pagos (applyPayment). Un borrador no genera obligación.
         if (status == PurchaseStatus.DRAFT) {
             paymentStatus = null;
             balance = PurchaseCalculator.ZERO;
@@ -277,6 +278,26 @@ public class Purchase {
         searchText = SearchText.join(Stream.concat(
             Stream.of(number, supplierName, supplierInvoiceNumber, expenseConcept),
             newLines.stream().map(PurchaseLine::label)));
+    }
+
+    /** Cuenta por pagar: un registro a crédito. Los borradores no generan obligación y los de contado nacen pagados. */
+    public boolean isPayable() {
+        return status == PurchaseStatus.REGISTERED && paymentCondition == PaymentCondition.CREDIT;
+    }
+
+    /**
+     * Baja el saldo con un pago ya validado ({@code 0 < amount <= balance}) y actualiza el estado de pago: PARTIAL si
+     * queda saldo, PAID si llega a cero. Hibernate sube la versión: una lectura previa queda desactualizada.
+     */
+    public void applyPayment(BigDecimal amount) {
+        if (!isPayable()) {
+            throw new IllegalStateException("Solo un registro a crédito recibe pagos");
+        }
+        if (amount == null || amount.signum() <= 0 || amount.compareTo(balance) > 0) {
+            throw new IllegalArgumentException("El pago debe ser mayor que 0 y no superar el saldo");
+        }
+        balance = PurchaseCalculator.round2(balance.subtract(amount));
+        paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
     }
 
     /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */

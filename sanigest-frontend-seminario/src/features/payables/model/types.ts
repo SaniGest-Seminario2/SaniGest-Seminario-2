@@ -1,0 +1,87 @@
+import type { PurchaseType } from '@/features/purchases/model/types'
+import type {
+  AgingBucket, AgingTotals, LedgerPayment, LedgerPaymentFields, LedgerSort, LedgerStatusFilter, PaymentStatus,
+} from '@/features/shared-ledger/model/types'
+
+/**
+ * Contrato de cuentas por pagar y pagos a proveedores (../api/contract.md, oficial en docs/payable-api.md). Si cambia
+ * algo, se actualizan este archivo, el mock (src/mocks/payables.ts) y ese documento en el mismo PR.
+ */
+
+export type { AgingBucket, PaymentStatus, PurchaseType }
+export type PayableStatusFilter = LedgerStatusFilter
+export type PayablesSort = LedgerSort
+
+/** Una cuenta por pagar es una compra, un gasto o un activo registrado a crédito. Dinero: string con 2 decimales. */
+export type PayableSummary = {
+  purchaseId: string
+  /** `CMP-000123`. */
+  purchaseNumber: string
+  type: PurchaseType
+  /** Concepto del gasto, o la primera línea de una compra o un activo. */
+  concept: string
+  /** Líneas de la compra o el activo (0 en los gastos): el listado muestra "+N" con las demás. */
+  lineCount: number
+  supplierId: string
+  supplierName: string
+  supplierInvoiceNumber: string | null
+  ncf: string | null
+  documentDate: string
+  dueDate: string
+  total: string
+  paid: string
+  balance: string
+  paymentStatus: PaymentStatus
+  /** Días desde el vencimiento con saldo > 0; 0 si está al día o pagada. */
+  daysOverdue: number
+}
+
+/** Indicadores sobre **todo** el filtro (no solo la página). */
+export type PayablesTotals = AgingTotals & {
+  /** Pagos con `paymentDate` entre `from` y `to` de las cuentas que cumplen la búsqueda, el tipo y el proveedor. */
+  paidInRange: string
+}
+
+export type PayablesPage = {
+  items: PayableSummary[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  summary: PayablesTotals
+}
+
+export type PayableListParams = {
+  companyId: number
+  page?: number
+  size?: number
+  search?: string
+  status?: PayableStatusFilter
+  aging?: AgingBucket
+  type?: PurchaseType
+  supplierId?: string
+  /** Sobre el vencimiento. */
+  from?: string
+  to?: string
+  /** Sin `status`, las pagadas se excluyen salvo con `includePaid=true`. */
+  includePaid?: boolean
+  sort?: PayablesSort
+}
+
+/** Pago a proveedor: `PAG-000001`, correlativo de la empresa. */
+export type SupplierPayment = LedgerPayment
+
+export type PayableDetail = PayableSummary & {
+  /** Versión de la compra: el pago la envía para detectar cambios entre la lectura y el registro. */
+  purchaseVersion: number
+  payments: SupplierPayment[]
+}
+
+export type CreateSupplierPaymentRequest = LedgerPaymentFields & { purchaseVersion: number }
+
+export type CreateSupplierPaymentResponse = {
+  payment: SupplierPayment
+  balance: string
+  paymentStatus: PaymentStatus
+  purchaseVersion: number
+}

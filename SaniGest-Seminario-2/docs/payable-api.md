@@ -1,0 +1,102 @@
+# API de cuentas por pagar y pagos a proveedores (Purchasing Service)
+
+Pantallas del frontend: `/payables` (listado con indicadores y antigüedad) y `/payables/{purchaseId}` (ficha,
+historial y "Registrar pago"). Espejo de [receivable-api.md](receivable-api.md).
+
+## Modelo
+
+Una **cuenta por pagar** es una compra, un gasto o un activo **registrado a crédito** (`status=REGISTERED`,
+`paymentCondition=CREDIT`). Las de contado nacen pagadas y los borradores no cuentan. Cada **pago**
+(`purchase_payments`, inmutable, número `PAG-000001` por empresa) baja el `balance` de la compra en la misma
+transacción; `paymentStatus` pasa de `PENDING` a `PARTIAL` y a `PAID`, y la `version` de la compra sube. Purchasing
+Service es el único dueño de `balance` y `paymentStatus`: la ficha de compras ([purchase-api.md](purchase-api.md))
+muestra los valores que movieron los pagos.
+
+"Hoy" es la fecha de `America/Santo_Domingo` (`BusinessCalendar`), fijada una vez por solicitud: filtros, totales y
+`daysOverdue` usan la misma. Vencida = saldo > 0 y `dueDate` < hoy.
+
+## Arquitectura
+
+```
+Frontend ──REST──▶ gateway-service ──gRPC PayableService──▶ purchasing-service ──▶ PostgreSQL (purchases,
+                   (forma)                                   │                       purchase_payments,
+                                                             │                       supplier_payment_sequences)
+                                                             ├─ user-service     GetCurrentUser (autor del pago)
+                                                             └─ company-service  CheckPermissions
+```
+
+- Mismo patrón que cuentas por cobrar: el gateway (`PayableGatewayController`) valida la forma, `PayableFacade`
+  autoriza fuera de la transacción con una sola llamada a `CheckPermissions`, y `PayableService @Transactional`
+  bloquea la compra (`SELECT ... FOR UPDATE`), valida (`SupplierPaymentPolicy`) y escribe.
+- Contrato: `libraries/purchasing-contract/src/main/proto/payable.proto`; cliente:
+  `libraries/grpc-communication/.../purchasing/PayableServiceClient`. Matriz service-auth: gateway →
+  `sanigest.purchasing.v1.PayableService/*` (`config-data/purchasing-service.yml`).
+- Esquema: Hibernate más `db/payables.sql` (secuencia por empresa, índices únicos de número e `Idempotency-Key`, FK a
+  `purchases`, y el check que ata `paymentStatus` al saldo).
+
+## Permisos
+
+Ya existían en Company Service ([company-rbac.md](company-rbac.md)). Además del permiso de la acción, cada registro
+exige el de lectura de su tipo: `PURCHASES_READ` para compras y activos, `EXPENSES_READ` para gastos. El listado
+muestra solo los tipos legibles (un `PURCHASING_MANAGER` no ve gastos); una ficha de un tipo no legible responde 403.
+
+| Acción | Permiso | Roles |
+|---|---|---|
+| Listado, indicadores, ficha e historial | `PAYABLES_READ` | OWNER, ADMIN, PURCHASING_MANAGER, ACCOUNTANT, VIEWER |
+| Registrar un pago | `PAYABLES_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
+
+## Endpoints
+
+Todas exigen `Authorization: Bearer <JWT>` y responden con el sobre `ApiResponse` (`success`, `message`, `data`).
+Dinero como string con 2 decimales; fechas `AAAA-MM-DD`.
+
+### `GET /companies/{companyId}/payables`
+
+| Parámetro | Valores |
+|---|---|
+| `search` | Número, factura del proveedor, NCF, proveedor o concepto (≤ 100) |
+| `status` | `PENDING`, `PARTIAL`, `PAID`, `OVERDUE` |
+| `aging` | `CURRENT`, `D1_30`, `D31_60`, `D61_90`, `D90_PLUS` |
+| `type` | `PURCHASE`, `EXPENSE`, `ASSET` (sin él, todos los legibles) |
+| `supplierId` | UUID |
+| `from`, `to` | Rango sobre `dueDate` (también acota `paidInRange` por fecha de pago) |
+| `includePaid` | `true`/`false` (por defecto, sin `status`, las pagadas no aparecen) |
+| `sort` | `dueDate` (por defecto), `-dueDate`, `-balance` |
+| `page`, `size` | Base 0 |
+
+`data`: `{items[], page, size, totalElements, totalPages, summary}`. Cada fila: `purchaseId, purchaseNumber, type,
+concept, lineCount, supplierId, supplierName, supplierInvoiceNumber, ncf, documentDate, dueDate, total, paid, balance,
+paymentStatus, daysOverdue` (`supplierInvoiceNumber` y `ncf` son `null` si no tienen). `summary` (sobre todo el
+filtro, no solo la página): `outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus, paidInRange`.
+
+### `GET /companies/{companyId}/payables/{purchaseId}`
+
+Los campos de la fila más `purchaseVersion` y `payments[]` (`id, number, amount, paymentDate, method, reference, notes,
+createdBy` (nombre), `createdAt`), del más antiguo al más reciente. 404 si no existe, es borrador, de contado o de otra
+empresa.
+
+### `POST /companies/{companyId}/purchases/{purchaseId}/payments`
+
+Header `Idempotency-Key: <UUID>` obligatorio. Body (solo estas propiedades):
+
+```json
+{ "amount": "500.00", "paymentDate": "2027-01-10", "method": "TRANSFER", "reference": "TRX-1",
+  "notes": null, "purchaseVersion": 3 }
+```
+
+`method`: `CASH`, `TRANSFER`, `CARD`, `CHECK` (`reference` obligatoria con `TRANSFER` y `CHECK`, ≤ 50; `notes` ≤ 500).
+201 con `{payment, balance, paymentStatus, purchaseVersion}`. Repetir con la misma clave (p. ej. tras un 504) devuelve
+el mismo pago sin duplicarlo.
+
+| Caso | Respuesta |
+|---|---|
+| Forma inválida, `amount` ≤ 0 o mayor que el saldo, fecha anterior al documento o futura | 400 con `campo: mensaje` |
+| Sin permiso (`PAYABLES_MANAGE` o lectura del tipo) | 403 |
+| Compra inexistente o que no es cuenta por pagar | 404 |
+| Ya pagada o `purchaseVersion` no vigente | 409 (el frontend vuelve a pedir la ficha) |
+| Servicios dependientes caídos o lentos | 503 / 504 |
+
+## Pendientes
+
+- Anular un pago y el saldo pendiente por proveedor (`outstandingBalance` de la ficha del proveedor sigue en `null`).
+- Exportar el listado y el estado de cuenta por proveedor.

@@ -18,7 +18,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/suppliers.sql,classpath:db/purchases.sql
+      schema-locations: classpath:db/suppliers.sql,classpath:db/purchases.sql,classpath:db/payables.sql
 
   security:
     oauth2:
@@ -88,6 +88,7 @@ sanigest:
           methods:
             - sanigest.purchasing.v1.SupplierService/*
             - sanigest.purchasing.v1.PurchaseService/*
+            - sanigest.purchasing.v1.PayableService/*
         # Proveedor principal de un articulo: solo la ficha, con el permiso SUPPLIERS_READ del usuario delegado.
         - client-id: sanigest-catalog-service
           methods:

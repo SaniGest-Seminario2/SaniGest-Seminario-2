@@ -1,0 +1,218 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect, useState } from 'react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
+import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
+import { applyServerErrors } from '@/shared/forms/applyServerErrors'
+import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
+import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
+import { formatMoney } from '@/shared/lib/money'
+import { Actions, Alert, Button, Modal, MoneyInput, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
+import {
+  AMOUNT_OVER_BALANCE, balanceAfter, ledgerPaymentSchema, NOTES_MAX, PAYMENT_FORM_FIELDS, paymentFormDefaults, REFERENCE_MAX,
+  toLedgerPaymentFields, type LedgerPaymentMessages, type PaymentFormOutput, type PaymentFormValues,
+} from './model/schemas'
+import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type LedgerPaymentFields, type PaymentStatus } from './model/types'
+import styles from './Ledger.module.css'
+
+const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
+
+/** Lo que el modal necesita de la cuenta, sea factura o compra. */
+export type LedgerAccount = {
+  /** `FAC-000123` o `CMP-000123`. */
+  number: string
+  /** Cliente o proveedor. */
+  party: string
+  balance: string
+  /** La fecha mínima del pago: la emisión de la factura o la fecha del documento de la compra. */
+  minDate: string
+  version: number
+  paymentStatus: PaymentStatus
+}
+
+/** Textos propios del módulo (cobro o pago). */
+export type PaymentModalTexts = {
+  /** Título del modal y del botón: "Registrar cobro" o "Registrar pago". */
+  title: string
+  /** "Saldo después del cobro". */
+  afterLabel: string
+  /** 409 con la cuenta aún abierta. */
+  changed: string
+  /** 409 con la cuenta ya pagada. */
+  alreadyPaid: string
+  /** 504: puede haberse registrado. */
+  uncertain: string
+  /** Ayuda de la fecha, con la mínima ya formateada. */
+  dateHint: (minDate: string) => string
+  messages: LedgerPaymentMessages
+}
+
+type QueryState<D> = {
+  data?: D
+  error?: unknown
+  isFetching: boolean
+  /** Relee la cuenta; resuelve con la ficha nueva (o sin datos si falló). */
+  refetch: () => PromiseLike<{ data?: D }>
+}
+
+type CreateResult = { data?: { payment: { number: string } }; error?: unknown }
+
+/** El módulo: cómo leer la cuenta, cómo armar el cuerpo y cómo registrarlo. */
+export type PaymentModalConfig<D, B> = {
+  texts: PaymentModalTexts
+  /** Hook: se llama siempre en el mismo orden, como cualquier hook. */
+  useAccount: (id: string) => QueryState<D>
+  describe: (account: D) => LedgerAccount
+  toRequest: (fields: LedgerPaymentFields, version: number) => B
+  /** Hook que devuelve la función de registro. */
+  useCreate: () => (id: string, body: B, idempotencyKey: string) => PromiseLike<CreateResult>
+}
+
+type Props<D, B> = {
+  config: PaymentModalConfig<D, B>
+  /** `null` = cerrado. */
+  accountId: string | null
+  onClose: () => void
+  /** Tras el registro, con el número del recibo o comprobante. */
+  onRegistered: (number: string) => void
+  /** El modal se cerró porque, al releerla tras un 409, la cuenta ya estaba pagada. */
+  onAlreadyPaid: () => void
+}
+
+/**
+ * "Registrar cobro" o "Registrar pago": modal accesible (foco atrapado, Escape y devolución del foco los da `Modal`).
+ * Lee la cuenta para conocer el saldo, la fecha mínima y la versión. El cuerpo se monta en cada apertura: una
+ * `Idempotency-Key` por apertura, que se conserva al reintentar tras un 504; un 409 la renueva.
+ */
+export function PaymentModal<D, B>({ config, accountId, onClose, onRegistered, onAlreadyPaid }: Props<D, B>) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Modal open={accountId !== null} title={config.texts.title} onClose={onClose} busy={busy}>
+      {accountId !== null && (
+        <PaymentBody config={config} accountId={accountId} onClose={onClose} onRegistered={onRegistered} onAlreadyPaid={onAlreadyPaid}
+          onBusy={setBusy} />
+      )}
+    </Modal>
+  )
+}
+
+type BodyProps<D, B> = Omit<Props<D, B>, 'accountId'> & { accountId: string; onBusy: (busy: boolean) => void }
+
+function PaymentBody<D, B>({ config, accountId, ...rest }: BodyProps<D, B>) {
+  const { data, error, refetch, isFetching } = config.useAccount(accountId)
+  if (data) {
+    return <PaymentForm config={config} accountId={accountId} data={data} refetch={refetch} refreshing={isFetching} {...rest} />
+  }
+  if (error) {
+    return (
+      <Alert variant="error">
+        <p>{getErrorMessage(error)}</p>
+        <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+      </Alert>
+    )
+  }
+  return <Spinner />
+}
+
+type FormProps<D, B> = BodyProps<D, B> & { data: D; refetch: QueryState<D>['refetch']; refreshing: boolean }
+
+function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClose, onRegistered, onAlreadyPaid, onBusy }: FormProps<D, B>) {
+  const { texts } = config
+  const a = config.describe(data)
+  const [today] = useState(() => todayIso())
+  const { control, register, handleSubmit, setError, setValue, trigger, getValues, formState: { errors } } = useForm<PaymentFormValues, unknown, PaymentFormOutput>({
+    resolver: zodResolver(ledgerPaymentSchema({ balance: a.balance, minDate: a.minDate, today }, texts.messages)),
+    defaultValues: paymentFormDefaults({ balance: a.balance, today }),
+    mode: 'onChange',
+  })
+  const [amount, method] = useWatch({ control, name: ['amount', 'method'] })
+  const after = balanceAfter(a.balance, amount)
+  const idempotency = useIdempotencyKey()
+  const create = config.useCreate()
+  const [notice, setNotice] = useState<{ text: string; retry?: B } | null>(null)
+  const paid = a.paymentStatus === 'PAID'
+  // Con el saldo nuevo (tras un 409) el monto escrito se conserva, pero se revalida contra ese saldo.
+  useEffect(() => {
+    if (getValues('amount') !== '') void trigger('amount')
+  }, [a.balance, getValues, trigger])
+
+  async function send(body: B) {
+    const key = idempotency.keyFor(body)
+    onBusy(true)
+    try {
+      const result = await create(accountId, body, key)
+      if (result.data) {
+        onBusy(false)
+        onRegistered(result.data.payment.number)
+        onClose()
+        return
+      }
+      const failure = result.error
+      if (isUncertainWrite(failure)) {
+        setNotice({ text: texts.uncertain, retry: body })
+      } else if (isApiError(failure) && failure.status === 409) {
+        // Ya es otro intento: la clave anterior quedó asociada al rechazo.
+        idempotency.renew()
+        setNotice({ text: texts.changed })
+        const { data: fresh } = await refetch()
+        if (fresh && config.describe(fresh).paymentStatus === 'PAID') {
+          onClose()
+          onAlreadyPaid()
+        }
+      } else {
+        if (isApiError(failure) && failure.status === 400) idempotency.rejected()
+        setNotice(null)
+        const other = applyServerErrors(failure, setError, PAYMENT_FORM_FIELDS)
+        if (other) setNotice({ text: other })
+      }
+    } finally {
+      onBusy(false)
+    }
+  }
+
+  const [submit, saving] = useSingleSubmit(send)
+  const onSubmit = handleSubmit((values) => submit(config.toRequest(toLedgerPaymentFields(values), a.version)))
+  const needsReference = METHODS_WITH_REFERENCE.includes(method)
+
+  return (
+    <form onSubmit={(event) => void onSubmit(event)} noValidate className={styles.paymentForm}>
+      <p className={styles.paymentInvoice}>
+        <strong>{a.number}</strong> · {a.party}<br />
+        Saldo pendiente: <strong>{formatMoney(a.balance)}</strong>
+      </p>
+      {paid && <Alert variant="info">{texts.alreadyPaid}</Alert>}
+      {notice && (
+        <Alert variant={notice.text === texts.changed ? 'info' : 'error'}>
+          <p>{notice.text}</p>
+          {notice.retry !== undefined && (
+            <Button variant="link" onClick={() => void submit(notice.retry as B)} disabled={saving}>Reintentar</Button>
+          )}
+        </Alert>
+      )}
+      <div className={styles.amountRow}>
+        <Controller control={control} name="amount" render={({ field, fieldState }) => (
+          <MoneyInput label="Monto" required allowEmpty value={field.value} onChange={field.onChange} onBlur={field.onBlur}
+            name={field.name} ref={field.ref} error={fieldState.error?.message} disabled={paid} />
+        )} />
+        <Button variant="link" disabled={paid}
+          onClick={() => setValue('amount', a.balance, { shouldValidate: true, shouldDirty: true })}>Saldo completo</Button>
+      </div>
+      <p className={after?.negative ? styles.afterError : styles.after} aria-live="polite">
+        {texts.afterLabel}: <strong>{after ? formatMoney(after.value) : '—'}</strong>
+      </p>
+      <TextField label="Fecha" type="date" required min={a.minDate} max={today} disabled={paid}
+        hint={texts.dateHint(formatBusinessDate(a.minDate))} error={errors.paymentDate?.message} {...register('paymentDate')} />
+      <SelectField label="Método" required options={METHOD_OPTIONS} disabled={paid} error={errors.method?.message} {...register('method')} />
+      <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} disabled={paid} autoComplete="off"
+        hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.reference?.message} {...register('reference')} />
+      <TextAreaField label="Notas" maxLength={NOTES_MAX} rows={3} disabled={paid} error={errors.notes?.message} {...register('notes')} />
+      <Actions>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
+        <Button type="submit" loading={saving} loadingText="Registrando…"
+          disabled={paid || refreshing || errors.amount?.message === AMOUNT_OVER_BALANCE || after?.negative === true}>
+          {texts.title}
+        </Button>
+      </Actions>
+    </form>
+  )
+}

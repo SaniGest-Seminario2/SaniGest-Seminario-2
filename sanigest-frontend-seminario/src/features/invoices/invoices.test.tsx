@@ -489,7 +489,9 @@ describe('edición de borradores', () => {
     expect(await screen.findByText(inactiveCustomerNote('Sarai Rodríguez'))).toBeTruthy()
     expect(await within(line(1)).findByText(inactiveProductNote('Consultoría administrativa'))).toBeTruthy()
     expect(select(/^Cliente/).selectedOptions[0].text).toBe('Sarai Rodríguez')
-    // Al cambiar de cliente el aviso desaparece.
+    // Al cambiar de cliente el aviso desaparece. Antes hay que esperar a la lista de activos: hasta entonces el
+    // select solo tiene el cliente guardado.
+    await waitFor(() => expect([...select(/^Cliente/).options].some((o) => o.value === ANGEL)).toBe(true))
     await userEvent.selectOptions(select(/^Cliente/), ANGEL)
     expect(screen.queryByText(inactiveCustomerNote('Sarai Rodríguez'))).toBeNull()
   })
