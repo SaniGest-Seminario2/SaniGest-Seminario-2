@@ -10,7 +10,8 @@ export type ListFilter = { value: string; onChange: (value: string) => void; opt
 type ListPanelProps<T> = {
   /** Nombre accesible de la tabla. */
   caption: string
-  search: { value: string; onChange: (text: string) => void; placeholder?: string; label?: string }
+  /** Sin buscador si el listado no busca por texto. */
+  search?: { value: string; onChange: (text: string) => void; placeholder?: string; label?: string }
   /** Uno o varios desplegables; con varios, cada uno necesita su `label`. */
   filter: ListFilter | readonly ListFilter[]
   /** `span.filter-note` de la maqueta: aclaración junto a los filtros (vacío si no hay nada que decir). */
@@ -24,6 +25,8 @@ type ListPanelProps<T> = {
   columns: readonly Column<T>[]
   rowKey: (row: T) => string
   actions?: (row: T) => ReactNode
+  /** Encabezado de la columna de acciones ("Acciones" por defecto). */
+  actionsHeader?: string
   /** Página actual; `undefined` mientras no hay datos. */
   data: Page<T> | undefined
   loading: boolean
@@ -43,7 +46,7 @@ const number = new Intl.NumberFormat('es-DO')
  * Listado de la maqueta (`.panel.table-panel`): buscador y filtro de estado, tabla y pie con el conteo. La paginación
  * y el filtrado son del servidor; este componente solo pinta y avisa los cambios.
  */
-export function ListPanel<T>({ caption, search, filter, note, extraFilters, filterError, showTotal = false, columns, rowKey, actions, data, loading, errorMessage,
+export function ListPanel<T>({ caption, search, filter, note, extraFilters, filterError, showTotal = false, columns, rowKey, actions, actionsHeader, data, loading, errorMessage,
   onRetry, onPageChange, emptyText, noResultsText, filtered }: ListPanelProps<T>) {
   const rows = data?.items
   const filters = 'options' in filter ? [filter] : filter
@@ -64,15 +67,17 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
   } else {
     content = (
       <DataTable bare caption={caption} columns={columns} rows={rows} rowKey={rowKey} loading={loading}
-        actions={actions} />
+        actions={actions} actionsHeader={actionsHeader} />
     )
   }
 
   return (
     <Panel as="article" className={styles.panel}>
       <div className={styles.filters}>
-        <input type="search" placeholder={search.placeholder ?? 'Buscar registros...'} aria-label={search.label ?? 'Buscar registros'}
-          maxLength={LIST_SEARCH_MAX} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
+        {search && (
+          <input type="search" placeholder={search.placeholder ?? 'Buscar registros...'} aria-label={search.label ?? 'Buscar registros'}
+            maxLength={LIST_SEARCH_MAX} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
+        )}
         {filters.map((f, i) => (
           <select key={f.label ?? i} aria-label={f.label ?? 'Filtrar registros'} value={f.value} onChange={(e) => f.onChange(e.target.value)}>
             {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

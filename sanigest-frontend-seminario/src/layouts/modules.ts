@@ -1,5 +1,6 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faBox, faBuilding, faCartShopping, faFileInvoiceDollar, faReceipt, faTruck, faUsers, faWallet } from '@fortawesome/free-solid-svg-icons'
+import { faBox, faBuilding, faCashRegister, faCartShopping, faFileInvoiceDollar, faReceipt, faTruck, faUsers, faWallet } from '@fortawesome/free-solid-svg-icons'
+import { useCashAccess } from '@/features/cash/model/cashAccess'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
@@ -35,6 +36,12 @@ const usePurchasesVisible = () => usePurchasesAccess().canRead
 const useInvoicesVisible = () => useInvoicesAccess().canRead
 const useReceivablesVisible = () => useReceivablesAccess().canRead
 const usePayablesVisible = () => usePayablesAccess().canRead
+const useCashVisible = () => useCashAccess().canOperate
+/** Sin operar caja (ACCOUNTANT): el menú lleva directo al historial de turnos. */
+const useCashSessionsVisible = () => {
+  const { canOperate, canReadAll } = useCashAccess()
+  return canReadAll && !canOperate
+}
 
 /*
  * Iconos de la maqueta para los módulos que aún no tienen backend (no se agregan al menú hasta que existan):
@@ -49,6 +56,9 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/receivables', label: 'Cuentas por cobrar', icon: faWallet, useVisible: useReceivablesVisible },
   // Detrás de VITE_FEATURE_PAYABLES y PAYABLES_READ. La maqueta usa faArrowUp; faWallet ya es de Cobrar.
   { to: '/payables', label: 'Cuentas por pagar', icon: faFileInvoiceDollar, useVisible: usePayablesVisible },
+  // Detrás de VITE_FEATURE_CASH y PAYMENTS_CREATE o el historial de todos (lo decide `useCashAccess`).
+  { to: '/cash', label: 'Caja', icon: faCashRegister, useVisible: useCashVisible },
+  { to: '/cash/sessions', label: 'Caja', icon: faCashRegister, useVisible: useCashSessionsVisible },
   // Detrás de VITE_FEATURE_CUSTOMERS (encendido por defecto) y CUSTOMERS_READ. Sin el listado, el menú lleva directo al alta.
   { to: '/customers', label: 'Clientes', icon: faUsers, useVisible: useCustomersVisible },
   { to: '/customers/new', label: 'Nuevo cliente', icon: faUsers, useVisible: useNewCustomerVisible },

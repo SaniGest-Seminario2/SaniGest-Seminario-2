@@ -1,0 +1,110 @@
+import type { Page } from '@/shared/api'
+
+/**
+ * Contrato propuesto de caja y cobros (../api/contract.md): aún no hay backend. Si cambia algo, se actualizan este
+ * archivo, el mock (src/mocks/cash.ts) y ese documento en el mismo PR. Dinero: string con 2 decimales.
+ */
+
+/** El backend solo tiene `CARD`: la maqueta separa crédito y débito, aquí es una sola opción "Tarjeta". */
+export type TenderMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'CHECK'
+export type SessionStatus = 'OPEN' | 'CLOSED'
+
+export const TENDER_METHODS = ['CASH', 'CARD', 'TRANSFER', 'CHECK'] as const satisfies readonly TenderMethod[]
+export const SESSION_STATUSES = ['OPEN', 'CLOSED'] as const satisfies readonly SessionStatus[]
+export const TENDER_METHOD_LABELS: Readonly<Record<TenderMethod, string>> = {
+  CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia', CHECK: 'Cheque',
+}
+export const SESSION_STATUS_LABELS: Readonly<Record<SessionStatus, string>> = { OPEN: 'Abierto', CLOSED: 'Cerrado' }
+/** Medios que exigen referencia (número de la transferencia o del cheque). */
+export const TENDERS_WITH_REFERENCE: readonly TenderMethod[] = ['TRANSFER', 'CHECK']
+
+/** Totales del turno, calculados por el servidor. */
+export type SessionTotals = {
+  /** Suma de lo aplicado a facturas. */
+  collected: string
+  /** Efectivo recibido (antes del cambio). */
+  cash: string
+  /** Cambio entregado. */
+  cashChange: string
+  /** `cash − cashChange`. */
+  netCash: string
+  /** Tarjeta, transferencia y cheque. */
+  otherMethods: string
+  /** `openingFloat + cash − cashChange`. */
+  expectedCash: string
+  /** Número de cobros. */
+  count: number
+}
+
+/** Turno de caja: `CAJ-000001`, correlativo de la empresa. Un único turno abierto por usuario y empresa. */
+export type CashSession = {
+  id: string
+  number: string
+  cashierId: string
+  /** Nombre visible de quien lo abrió. */
+  openedBy: string
+  openedAt: string
+  openingFloat: string
+  status: SessionStatus
+  version: number
+  totals: SessionTotals
+  /** Solo en los cerrados. */
+  countedCash: string | null
+  /** `countedCash − expectedCash`; negativa si falta efectivo. */
+  difference: string | null
+  closedAt: string | null
+  closedBy: string | null
+  notes: string | null
+}
+
+export type Tender = { method: TenderMethod; amount: string; reference: string | null }
+
+/** Cobro en caja: `REC-000001`. En el backend crea un pago de factura por medio, con el cambio descontado del efectivo. */
+export type Collection = {
+  id: string
+  number: string
+  invoiceId: string
+  invoiceNumber: string
+  customerName: string
+  received: string
+  applied: string
+  change: string
+  tenders: Tender[]
+  notes: string | null
+  createdAt: string
+}
+
+export type CashSessionDetail = CashSession & {
+  /** Del más reciente al más antiguo. */
+  collections: Collection[]
+}
+
+export type CashSessionsPage = Page<CashSession>
+
+export type CashSessionsParams = {
+  companyId: number
+  status?: SessionStatus
+  /** Sobre la fecha de apertura (America/Santo_Domingo). */
+  from?: string
+  to?: string
+  cashierId?: string
+  page?: number
+  size?: number
+}
+
+export type OpenSessionRequest = { openingFloat: string }
+export type CloseSessionRequest = { countedCash: string; notes: string | null; version: number }
+
+export type CreateCollectionRequest = {
+  invoiceId: string
+  invoiceVersion: number
+  tenders: Tender[]
+  notes: string | null
+  sessionVersion: number
+}
+
+export type CreateCollectionResponse = {
+  collection: Collection
+  invoice: { balance: string; paymentStatus: 'PENDING' | 'PARTIAL' | 'PAID'; invoiceVersion: number }
+  session: { totals: SessionTotals; version: number }
+}

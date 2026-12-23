@@ -46,6 +46,9 @@ export const PERMISSIONS = [
   // (propuesta: no hay un PAYMENTS_* del lado de proveedores).
   'PAYABLES_READ',
   'PAYABLES_MANAGE',
+  // Caja (src/features/cash/api/contract.md): historial de turnos de todos, provisional hasta tener un permiso propio.
+  'FINANCE_READ',
+  'FINANCE_MANAGE',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]
