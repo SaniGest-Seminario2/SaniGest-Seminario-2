@@ -2,8 +2,17 @@ package com.sanigest.billing.dtos;
 
 import com.sanigest.billing.enums.ProductType;
 
+import java.math.BigDecimal;
+
 /**
- * Lo que una línea de factura necesita de un artículo del catálogo: nombre y tipo (se guardan) y si está activo.
- * {@code type} es {@code null} si Catalog Service devolvió un tipo desconocido.
+ * Lo que una línea de factura necesita de un artículo del catálogo: nombre y tipo (se guardan), si está activo y sus
+ * existencias. {@code type} es {@code null} si Catalog Service devolvió un tipo desconocido. {@code stock} es
+ * {@code null} si el artículo no controla existencias (servicios y productos sin inventario): entonces no se limita.
  */
-public record CatalogItem(String name, ProductType type, boolean active) {}
+public record CatalogItem(String name, ProductType type, boolean active, BigDecimal stock) {
+
+    /** Artículo sin control de existencias. */
+    public CatalogItem(String name, ProductType type, boolean active) {
+        this(name, type, active, null);
+    }
+}

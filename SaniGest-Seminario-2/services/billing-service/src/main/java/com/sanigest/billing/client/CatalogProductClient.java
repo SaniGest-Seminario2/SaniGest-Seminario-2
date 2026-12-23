@@ -6,9 +6,13 @@ import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
+import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,12 +47,27 @@ public class CatalogProductClient {
                 default -> null;
             };
             return Optional.of(new CatalogItem(product.getName(), type,
-                product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE));
+                product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE, stock(product.getCurrentStock())));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
             throw RemoteErrors.translate(e.getStatus(), "catálogo");
+        }
+    }
+
+    /**
+     * Vacío = no controla existencias. Fail-closed: un valor que no es un número no se interpreta como "sin límite"
+     * (permitiría vender sin stock), sino que impide guardar la factura.
+     */
+    static BigDecimal stock(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.strip());
+        } catch (NumberFormatException e) {
+            throw new ServiceException(ErrorCode.INTERNAL, "No se pudieron comprobar las existencias en el catálogo");
         }
     }
 }

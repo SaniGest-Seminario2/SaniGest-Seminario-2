@@ -22,6 +22,19 @@ No producen movimiento los borradores, los gastos, los activos, las facturas con
 recepción `PENDING` o `PARTIAL`. Una recepción parcial no dice qué cantidades llegaron y el registro es inmutable.
 Cuando exista un módulo de recepciones, ese módulo producirá los movimientos parciales.
 
+## Validación de existencias al emitir
+
+`InvoiceFacade` (Billing) rechaza con `INVALID_ARGUMENT` la emisión de una factura si un producto que controla
+inventario no tiene existencias suficientes. Suma todas las líneas del mismo producto y reporta el error en
+`lines[i].quantity` con el mensaje `Existencias insuficientes: disponibles N`. Las existencias salen de la misma
+llamada `GetProduct` que ya valida el producto, antes de abrir la transacción.
+
+- Los borradores no se limitan. Se comprueba de nuevo al emitirlos.
+- Los servicios y los productos sin control de inventario no se limitan.
+- Si Catalog devuelve un valor de stock que no es numérico, la factura no se guarda (fail-closed).
+- La comprobación no reserva stock. Dos emisiones simultáneas por las últimas unidades pueden pasar ambas, y Catalog
+  registra entonces la sobreventa en `clamped_lines`. Cerrar ese caso exige una reserva síncrona en Catalog.
+
 ## Contrato
 
 `libraries/inventory-event-contract`: `StockMovementEvent` (`inventory.stock.movement` v1).
@@ -57,7 +70,8 @@ librería es un paso aparte.
 - **Alcance**: solo mueve productos de la empresa del evento que controlan inventario. Los demás se omiten y quedan
   contados en `skipped_lines`.
 - **Sobreventa**: si una salida supera las existencias, el stock queda en 0 (la tabla exige `current_stock >= 0`) y el
-  caso se cuenta en `clamped_lines`. La venta ya ocurrió, así que no se puede rechazar en este punto.
+  caso se cuenta en `clamped_lines`. Es solo una red de seguridad: Billing ya rechaza la emisión sin stock (ver abajo).
+  Solo ocurre si dos facturas se emiten a la vez por las últimas unidades.
 - **Concurrencia**: bloquea las filas en orden de id e incrementa `version`. Una edición simultánea desde la ficha del
   producto falla por concurrencia optimista y no sobrescribe el stock.
 - **Mensajes inválidos** (JSON roto, tipo o versión desconocidos, `eventId` distinto de la cabecera): se guardan en

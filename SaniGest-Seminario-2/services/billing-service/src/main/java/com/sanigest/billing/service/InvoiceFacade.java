@@ -14,10 +14,12 @@ import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.ProductType;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,6 +48,7 @@ public class InvoiceFacade {
     static final String PRODUCT_NOT_FOUND = "El producto no existe en la empresa";
     static final String PRODUCT_TYPE = "Debe ser un producto o un servicio";
     static final String PRODUCT_INACTIVE = "El producto está inactivo";
+    static final String INSUFFICIENT_STOCK = "Existencias insuficientes: disponibles ";
     static final String DUPLICATE_SUBMISSION = "La factura ya se está registrando; recargue el listado";
 
     private final CurrentUserResolver currentUser;
@@ -147,9 +150,36 @@ public class InvoiceFacade {
                 indexes.forEach(i -> errors.reject("lines[" + i + "].productId", problem));
             }
         });
+        if (values.status() == InvoiceStatus.ISSUED) {
+            rejectInsufficientStock(values, lineIndexes, items, errors);
+        }
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
         return new References(customer.get(), items);
+    }
+
+    /**
+     * Emitir exige existencias suficientes de cada producto que las controla, sumando todas sus líneas. Los borradores
+     * no se limitan: no mueven stock hasta emitirse, y entonces se comprueba de nuevo.
+     * <p>
+     * La comprobación usa las existencias leídas del catálogo antes de la transacción: dos emisiones simultáneas por
+     * las últimas unidades pueden pasar ambas. Catalog Service deja entonces el stock en 0 y registra la sobreventa
+     * ({@code processed_stock_movements.clamped_lines}); ver docs/stock-movements.md.
+     */
+    private static void rejectInsufficientStock(InvoiceCommand values, Map<UUID, List<Integer>> lineIndexes,
+            Map<UUID, CatalogItem> items, ValidationErrors errors) {
+        lineIndexes.forEach((productId, indexes) -> {
+            var item = items.get(productId);
+            if (item == null || item.type() != ProductType.PRODUCT || item.stock() == null) {
+                return;
+            }
+            BigDecimal requested = indexes.stream().map(i -> values.lines().get(i).quantity())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (requested.compareTo(item.stock()) > 0) {
+                String message = INSUFFICIENT_STOCK + item.stock().stripTrailingZeros().toPlainString();
+                indexes.forEach(i -> errors.reject("lines[" + i + "].quantity", message));
+            }
+        });
     }
 }
