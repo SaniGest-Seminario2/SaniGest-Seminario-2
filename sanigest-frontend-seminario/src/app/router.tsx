@@ -21,6 +21,8 @@ import { EditInvoiceRoute } from '@/features/invoices/EditInvoicePage'
 import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
 import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
 import { NewInvoiceRoute } from '@/features/invoices/NewInvoicePage'
+import { SaleDetailRoute } from '@/features/sales/SaleDetailPage'
+import { SalesListRoute } from '@/features/sales/SalesListPage'
 import { CashRoute } from '@/features/cash/CashPage'
 import { CashSessionDetailRoute } from '@/features/cash/CashSessionDetailPage'
 import { CashSessionsRoute } from '@/features/cash/CashSessionsPage'
@@ -93,6 +95,9 @@ export const routes: RouteObject[] = [
               { path: 'purchases/new', element: <NewPurchaseRoute /> },
               { path: 'purchases/:purchaseId', element: <PurchaseDetailRoute /> },
               { path: 'purchases/:purchaseId/edit', element: <EditPurchaseRoute /> },
+              // Detrás de VITE_FEATURE_SALES y SALES_READ: con el flag apagado responde "Página no encontrada".
+              { path: 'sales', element: <SalesListRoute /> },
+              { path: 'sales/:invoiceId', element: <SaleDetailRoute /> },
               // Detrás de VITE_FEATURE_INVOICES: con el flag apagado responde "Página no encontrada".
               { path: 'invoices', element: <InvoicesListRoute /> },
               { path: 'invoices/new', element: <NewInvoiceRoute /> },

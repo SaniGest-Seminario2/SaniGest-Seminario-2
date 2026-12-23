@@ -1,0 +1,4 @@
+/* Ventas (`#ventas` de la maqueta): el listado y el panel usan las piezas de cuentas por cobrar (`Ledger.module.css`). */
+.notice {
+  margin-top: 12px;
+}

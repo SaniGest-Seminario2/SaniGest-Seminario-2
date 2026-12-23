@@ -75,6 +75,21 @@ export const featureFlags = {
     return flag(import.meta.env.VITE_FEATURE_INVOICES)
   },
   /**
+   * Ventas (rutas `/sales` y `/sales/:invoiceId`, y su menú): consulta de solo lectura de las facturas emitidas. La
+   * implementa billing-service (docs/sale-api.md del backend; notas en src/features/sales/api/contract.md).
+   */
+  get sales(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_SALES)
+  },
+  /**
+   * Handlers de MSW de ventas (docs/sale-api.md del backend) en el navegador; apagados por defecto, el mock queda para
+   * los tests. Mock autónomo, con sus propias facturas (`FAC-95xxxx`): registra también el mock de clientes y "Ver
+   * detalle" abre la ficha de la venta (esas facturas no existen en billing-service).
+   */
+  get mockSales(): boolean {
+    return flag(import.meta.env.VITE_MOCK_SALES)
+  },
+  /**
    * Cuentas por cobrar (rutas `/receivables/...` y menú), servidas por billing-service; contrato en
    * src/features/receivables/api/contract.md.
    */

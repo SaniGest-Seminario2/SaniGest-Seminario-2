@@ -31,7 +31,10 @@ export function InvoiceDetailRoute() {
 function InvoiceDetailPage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()
-  const listPath = listPathFrom(state, '/invoices')
+  // Desde Ventas se vuelve a ese listado, con sus filtros.
+  const salesPath = listPathFrom(state, '/sales')
+  const fromSales = salesPath !== '/sales' || (state as Partial<FromList> | null)?.from === '/sales'
+  const listPath = fromSales ? salesPath : listPathFrom(state, '/invoices')
   const saved = useSavedNotice()
   const { data, error, isFetching, refetch } = useGetInvoiceQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
   return (
@@ -41,7 +44,7 @@ function InvoiceDetailPage({ id }: { id: string }) {
       </div>
       {saved && <Alert variant="success">Factura guardada</Alert>}
       {data && !error
-        ? <InvoiceCard invoice={data} listPath={listPath} />
+        ? <InvoiceCard invoice={data} listPath={listPath} backLabel={fromSales ? BACK_TO_SALES : undefined} />
         : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
             notFoundText="Esta factura no existe o ya no está disponible." />}
     </>
@@ -59,7 +62,10 @@ const LINE_COLUMNS: readonly Column<InvoiceLine>[] = [
   { key: 'total', header: 'Total', render: (l) => formatMoney(l.total) },
 ]
 
-function InvoiceCard({ invoice: i, listPath }: { invoice: InvoiceDetail; listPath: string }) {
+/** Mismo texto que la ficha de una venta (`features/sales/SaleDetailPage.tsx`). */
+export const BACK_TO_SALES = 'Volver a ventas'
+
+function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
   const { canUpdate, createBlockedReason } = useInvoicesAccess()
   const from: FromList = { from: listPath }
   const isDraft = i.status === 'DRAFT'
@@ -67,7 +73,7 @@ function InvoiceCard({ invoice: i, listPath }: { invoice: InvoiceDetail; listPat
     <Panel as="article" className={styles.panel}>
       <div className={styles.header}>
         <h2>{i.number} · {i.customerName}</h2>
-        <LinkButton to={listPath} className={styles.screenOnly}>Volver al listado</LinkButton>
+        <LinkButton to={listPath} className={styles.screenOnly}>{backLabel}</LinkButton>
       </div>
       <div className={styles.status}>
         <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} />
