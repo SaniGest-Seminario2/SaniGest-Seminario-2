@@ -5,15 +5,17 @@ import type { PaymentStatus } from '@/features/invoices/model/types'
  * actualizan este archivo, el mock (src/mocks/receivables.ts) y ese documento en el mismo PR.
  */
 
+import type { AgingBucket, AgingTotals, LedgerPayment, LedgerPaymentFields, LedgerStatusFilter, LedgerSort } from '@/features/shared-ledger/model/types'
+
 export type { PaymentStatus }
+export type { AgingBucket, PaymentMethod } from '@/features/shared-ledger/model/types'
+export {
+  AGING_BUCKETS, AGING_LABELS, METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, SORTS, STATUS_FILTER_LABELS, STATUS_FILTERS,
+} from '@/features/shared-ledger/model/types'
 
 /** Filtro "Estado": el de pago, o `OVERDUE` (saldo > 0 y vencimiento anterior a hoy, calculado por el servidor). */
-export type ReceivableStatusFilter = PaymentStatus | 'OVERDUE'
-/** Tramos de antigüedad por días de atraso. `CURRENT` = por vencer (vence hoy o después). */
-export type AgingBucket = 'CURRENT' | 'D1_30' | 'D31_60' | 'D61_90' | 'D90_PLUS'
-export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD' | 'CHECK'
-export type ReceivablesSort = 'dueDate' | '-dueDate' | '-balance'
-
+export type ReceivableStatusFilter = LedgerStatusFilter
+export type ReceivablesSort = LedgerSort
 /** Una cuenta por cobrar es una factura emitida a crédito. Dinero: string con 2 decimales. */
 export type ReceivableSummary = {
   invoiceId: string
@@ -32,14 +34,7 @@ export type ReceivableSummary = {
 }
 
 /** Indicadores sobre **todo** el filtro (no solo la página). */
-export type ReceivablesTotals = {
-  outstanding: string
-  overdue: string
-  current: string
-  d1_30: string
-  d31_60: string
-  d61_90: string
-  d90Plus: string
+export type ReceivablesTotals = AgingTotals & {
   /** Cobros con `paymentDate` entre `from` y `to` de las cuentas que cumplen la búsqueda y el cliente. */
   collectedInRange: string
 }
@@ -69,19 +64,8 @@ export type ReceivableListParams = {
   sort?: ReceivablesSort
 }
 
-export type Payment = {
-  id: string
-  /** `REC-000001`: correlativo de la empresa. */
-  number: string
-  amount: string
-  paymentDate: string
-  method: PaymentMethod
-  reference: string | null
-  notes: string | null
-  /** Nombre visible de quien lo registró. */
-  createdBy: string
-  createdAt: string
-}
+/** Cobro: `REC-000001`, correlativo de la empresa. */
+export type Payment = LedgerPayment
 
 export type ReceivableDetail = ReceivableSummary & {
   /** Versión de la factura: el cobro la envía para detectar cambios entre la lectura y el registro. */
@@ -90,15 +74,7 @@ export type ReceivableDetail = ReceivableSummary & {
   payments: Payment[]
 }
 
-export type CreatePaymentRequest = {
-  amount: string
-  paymentDate: string
-  method: PaymentMethod
-  /** `null` si está vacía. */
-  reference: string | null
-  notes: string | null
-  invoiceVersion: number
-}
+export type CreatePaymentRequest = LedgerPaymentFields & { invoiceVersion: number }
 
 export type CreatePaymentResponse = {
   payment: Payment
@@ -106,20 +82,3 @@ export type CreatePaymentResponse = {
   paymentStatus: PaymentStatus
   invoiceVersion: number
 }
-
-export const STATUS_FILTERS = ['PENDING', 'PARTIAL', 'OVERDUE', 'PAID'] as const satisfies readonly ReceivableStatusFilter[]
-export const AGING_BUCKETS = ['CURRENT', 'D1_30', 'D31_60', 'D61_90', 'D90_PLUS'] as const satisfies readonly AgingBucket[]
-export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'CARD', 'CHECK'] as const satisfies readonly PaymentMethod[]
-export const SORTS = ['dueDate', '-dueDate', '-balance'] as const satisfies readonly ReceivablesSort[]
-
-export const STATUS_FILTER_LABELS: Readonly<Record<ReceivableStatusFilter, string>> = {
-  PENDING: 'Pendiente', PARTIAL: 'Parcial', OVERDUE: 'Vencida', PAID: 'Pagada',
-}
-export const AGING_LABELS: Readonly<Record<AgingBucket, string>> = {
-  CURRENT: 'Por vencer', D1_30: '1–30 días', D31_60: '31–60 días', D61_90: '61–90 días', D90_PLUS: '+90 días',
-}
-export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
-  CASH: 'Efectivo', TRANSFER: 'Transferencia', CARD: 'Tarjeta', CHECK: 'Cheque',
-}
-/** Métodos que exigen referencia (número de transferencia o de cheque). */
-export const METHODS_WITH_REFERENCE: readonly PaymentMethod[] = ['TRANSFER', 'CHECK']

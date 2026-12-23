@@ -1,4 +1,3 @@
-/** "vencida hace 3 días" (en rojo bajo el vencimiento). */
-export const overdueText = (days: number) => `vencida hace ${days} ${days === 1 ? 'día' : 'días'}`
+export { overdueText } from '@/features/shared-ledger/model/texts'
 /** Toast tras registrar un cobro. */
 export const registeredToast = (number: string) => `Cobro ${number} registrado`

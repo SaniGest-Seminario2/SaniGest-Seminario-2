@@ -1,4 +1,4 @@
-/* Cuentas por cobrar: `#cobrar` de la maqueta (`.table-panel`, `.filters`) y, para la ficha y el cobro, las mismas
+/* Cuentas por cobrar y por pagar: `#cobrar` y `#pagar` de la maqueta (`.table-panel`, `.filters`) y, para la ficha y el cobro, las mismas
    piezas que Facturación y Compras (`.cliente-indicadores`, `.factura-panel`, `.modal-acciones`). */
 
 /* Indicadores: 8 tarjetas en dos filas de `.cliente-indicadores`. Los tramos de antigüedad son botones (filtran). */

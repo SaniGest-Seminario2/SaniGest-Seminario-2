@@ -33,6 +33,8 @@ interface ImportMetaEnv {
   /** Cuentas por cobrar (contrato propuesto) y su mock autónomo. */
   readonly VITE_FEATURE_RECEIVABLES?: string
   readonly VITE_MOCK_RECEIVABLES?: string
+  readonly VITE_FEATURE_PAYABLES?: string
+  readonly VITE_MOCK_PAYABLES?: string
 }
 
 interface ImportMeta {

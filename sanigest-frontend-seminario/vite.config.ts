@@ -27,6 +27,7 @@ export default defineConfig({
       VITE_MOCK_CUSTOMERS: 'false', VITE_MOCK_SUPPLIERS: 'false',
       VITE_FEATURE_PURCHASES: 'false', VITE_MOCK_PURCHASES: 'false',
       VITE_FEATURE_RECEIVABLES: 'false', VITE_MOCK_RECEIVABLES: 'false',
+      VITE_FEATURE_PAYABLES: 'false', VITE_MOCK_PAYABLES: 'false',
     },
   },
 })

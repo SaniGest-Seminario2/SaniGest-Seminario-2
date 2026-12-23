@@ -7,23 +7,24 @@ import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
+import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
+import { PaymentHistory } from '@/features/shared-ledger/PaymentHistory'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { useGetInvoiceQuery } from '@/features/invoices/api/invoicesApi'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { isApiError } from '@/shared/api'
-import { Actions, Alert, Button, DataTable, DetailList, EmptyState, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
+import { Actions, Button, DetailList, EmptyState, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetReceivableQuery } from './api/receivablesApi'
 import { MOCK_LINK_HINT, NO_INVOICES_ACCESS } from './InvoiceLink'
 import { hasBalance } from './model/aging'
 import { useReceivablesAccess } from './model/receivablesAccess'
-import { PAYMENT_METHOD_LABELS, type Payment, type ReceivableDetail } from './model/types'
-import { ReceivableStatusBadge } from './ReceivableStatusBadge'
+import type { ReceivableDetail } from './model/types'
 import { registeredToast } from './model/texts'
 import { RECEIVABLES_DESCRIPTION, RECEIVABLES_TITLE } from './ReceivablesListPage'
 import { ReceivablesGuard } from './ReceivablesGuard'
 import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
-import styles from './Receivables.module.css'
+import styles from '@/features/shared-ledger/Ledger.module.css'
 
 export const NO_PAYMENTS = 'Aún no hay cobros registrados'
 export const NO_PAYMENTS_ACCESS = 'No tienes acceso al historial de cobros.'
@@ -70,15 +71,6 @@ function NotAReceivable({ invoiceId, listPath }: { invoiceId: string; listPath: 
   )
 }
 
-const PAYMENT_COLUMNS: readonly Column<Payment>[] = [
-  { key: 'number', header: 'Recibo', render: (p) => p.number },
-  { key: 'date', header: 'Fecha', render: (p) => formatBusinessDate(p.paymentDate) },
-  { key: 'method', header: 'Método', render: (p) => PAYMENT_METHOD_LABELS[p.method] },
-  { key: 'reference', header: 'Referencia', render: (p) => p.reference ?? '—' },
-  { key: 'amount', header: 'Monto', render: (p) => formatMoney(p.amount) },
-  { key: 'createdBy', header: 'Registrado por', render: (p) => p.createdBy },
-]
-
 function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDetail; listPath: string }) {
   const { canCollect, canReadPayments } = useReceivablesAccess()
   const { canRead: canReadInvoices } = useInvoicesAccess()
@@ -91,7 +83,7 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
         <h2>{r.invoiceNumber} · {r.customerName}</h2>
         <LinkButton to={listPath}>Volver al listado</LinkButton>
       </div>
-      <div className={styles.status}><ReceivableStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} /></div>
+      <div className={styles.status}><LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} /></div>
       <Indicators items={[
         { label: 'Total', value: formatMoney(r.total) },
         { label: 'Cobrado', value: formatMoney(r.collected) },
@@ -108,13 +100,8 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
             : <LinkButton to={`/invoices/${r.invoiceId}`} state={from}>Ver factura</LinkButton>,
         },
       ]} />
-      <div className={styles.section}>
-        <h3>Historial de cobros</h3>
-        {canReadPayments
-          ? <DataTable caption="Historial de cobros" columns={PAYMENT_COLUMNS} rows={r.payments} rowKey={(p) => p.id}
-              emptyState={<p>{NO_PAYMENTS}</p>} />
-          : <Alert variant="info">{NO_PAYMENTS_ACCESS}</Alert>}
-      </div>
+      <PaymentHistory title="Historial de cobros" numberHeader="Recibo" payments={r.payments} canRead={canReadPayments}
+        emptyText={NO_PAYMENTS} noAccessText={NO_PAYMENTS_ACCESS} />
       {canCollect && hasBalance(r.balance) && (
         <div className={styles.actions}>
           <Button onClick={() => setPaying(true)}>Registrar cobro</Button>

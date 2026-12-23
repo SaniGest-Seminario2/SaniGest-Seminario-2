@@ -1,0 +1,67 @@
+import type { PaymentStatus } from '@/features/invoices/model/types'
+
+/**
+ * Piezas comunes de Cuentas por cobrar y Cuentas por pagar: un documento a crédito con saldo, sus pagos (cobros o
+ * pagos a proveedores) y la antigüedad del saldo. Cada módulo define sus filas y su versión del documento.
+ */
+
+export type { PaymentStatus }
+
+/** Filtro "Estado": el de pago, o `OVERDUE` (saldo > 0 y vencimiento anterior a hoy, calculado por el servidor). */
+export type LedgerStatusFilter = PaymentStatus | 'OVERDUE'
+/** Tramos de antigüedad por días de atraso. `CURRENT` = por vencer (vence hoy o después). */
+export type AgingBucket = 'CURRENT' | 'D1_30' | 'D31_60' | 'D61_90' | 'D90_PLUS'
+export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD' | 'CHECK'
+export type LedgerSort = 'dueDate' | '-dueDate' | '-balance'
+
+/** Saldos por antigüedad sobre **todo** el filtro (no solo la página). */
+export type AgingTotals = {
+  outstanding: string
+  overdue: string
+  current: string
+  d1_30: string
+  d31_60: string
+  d61_90: string
+  d90Plus: string
+}
+
+/** Un cobro o un pago: inmutable, con número correlativo de la empresa (`REC-000001` o `PAG-000001`). */
+export type LedgerPayment = {
+  id: string
+  number: string
+  amount: string
+  paymentDate: string
+  method: PaymentMethod
+  reference: string | null
+  notes: string | null
+  /** Nombre visible de quien lo registró. */
+  createdBy: string
+  createdAt: string
+}
+
+/** Cuerpo del pago sin la versión del documento (cada módulo agrega la suya). */
+export type LedgerPaymentFields = {
+  amount: string
+  paymentDate: string
+  method: PaymentMethod
+  /** `null` si está vacía. */
+  reference: string | null
+  notes: string | null
+}
+
+export const STATUS_FILTERS = ['PENDING', 'PARTIAL', 'OVERDUE', 'PAID'] as const satisfies readonly LedgerStatusFilter[]
+export const AGING_BUCKETS = ['CURRENT', 'D1_30', 'D31_60', 'D61_90', 'D90_PLUS'] as const satisfies readonly AgingBucket[]
+export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'CARD', 'CHECK'] as const satisfies readonly PaymentMethod[]
+export const SORTS = ['dueDate', '-dueDate', '-balance'] as const satisfies readonly LedgerSort[]
+
+export const STATUS_FILTER_LABELS: Readonly<Record<LedgerStatusFilter, string>> = {
+  PENDING: 'Pendiente', PARTIAL: 'Parcial', OVERDUE: 'Vencida', PAID: 'Pagada',
+}
+export const AGING_LABELS: Readonly<Record<AgingBucket, string>> = {
+  CURRENT: 'Por vencer', D1_30: '1–30 días', D31_60: '31–60 días', D61_90: '61–90 días', D90_PLUS: '+90 días',
+}
+export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
+  CASH: 'Efectivo', TRANSFER: 'Transferencia', CARD: 'Tarjeta', CHECK: 'Cheque',
+}
+/** Métodos que exigen referencia (número de transferencia o de cheque). */
+export const METHODS_WITH_REFERENCE: readonly PaymentMethod[] = ['TRANSFER', 'CHECK']

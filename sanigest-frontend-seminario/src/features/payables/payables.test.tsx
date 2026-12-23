@@ -1,0 +1,397 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { delay, http } from 'msw'
+import { Provider } from 'react-redux'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '@/app/router'
+import { makeStore } from '@/app/store'
+import { tokenReceived } from '@/features/auth/authSlice'
+import { companySelected } from '@/features/company/activeCompanySlice'
+import { purchasesApi } from '@/features/purchases/api/purchasesApi'
+import { suppliersApi } from '@/features/suppliers/api/suppliersApi'
+import { AMOUNT_OVER_BALANCE } from '@/features/shared-ledger/model/schemas'
+import { createPayablesHandlers, payableIdOf, resetPayablesMock } from '@/mocks/payables'
+import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
+import { todayIso } from '@/shared/lib/businessDate'
+import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
+import { NO_PAYMENTS, NOT_A_PAYABLE } from './PayableDetailPage'
+import { INCLUDE_PAID, MOCK_BADGE } from './PayablesListPage'
+import { MOCK_LINK_HINT } from './PurchaseLink'
+import { ALREADY_PAID, CHANGED, UNCERTAIN } from './RegisterSupplierPaymentModal'
+
+/** Pantallas de cuentas por pagar sobre las rutas reales, con el menú y los mocks de proveedores y cuentas por pagar. */
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => {
+  vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
+  // Los enlaces a compras exigen el módulo de compras activo; no depender de .env.local.
+  vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
+  vi.stubEnv('VITE_MOCK_PAYABLES', 'false')
+  // El filtro Proveedor usa el listado real de proveedores.
+  vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
+})
+afterEach(() => {
+  server.resetHandlers()
+  resetPayablesMock()
+  resetSuppliersMock()
+  vi.unstubAllEnvs()
+})
+afterAll(() => server.close())
+
+const ACCOUNTANT = ['PAYABLES_READ', 'PAYABLES_MANAGE', 'PURCHASES_READ', 'EXPENSES_READ', 'SUPPLIERS_READ']
+const PURCHASING_MANAGER = ['PAYABLES_READ', 'PURCHASES_READ', 'SUPPLIERS_READ', 'PRODUCTS_READ']
+const VIEWER = ['PAYABLES_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'SUPPLIERS_READ']
+const idOf = (i: number) => payableIdOf(1, i)
+/** CMP-900001: OfiCentro Dominicana, RD$ 21,450.00 pendientes, vence en 20 días, 3 líneas. */
+const FIRST = idOf(0)
+/** CMP-900003: Comercial La Duarte, parcial, vence hoy. */
+const PARTIAL = idOf(2)
+/** CMP-900002: gasto de Servicios Técnicos del Este. */
+const EXPENSE = idOf(1)
+const PAYMENTS_URL = apiUrl(`/companies/1/purchases/${FIRST}/payments`)
+
+function setup(entry: string, { permissions = ACCOUNTANT } = {}) {
+  server.use(
+    permissionsHandler({ 1: permissions }),
+    http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
+    http.get(apiUrl('/users/me/companies'), () => ok([
+      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'ACCOUNTANT', membershipStatus: 'ACTIVE', joinedAt: null },
+    ])),
+    ...createPayablesHandlers({ latencyMs: 0 }),
+    ...createSuppliersHandlers({ latencyMs: 0 }),
+  )
+  const store = makeStore()
+  store.dispatch(tokenReceived('t'))
+  store.dispatch(companySelected(1))
+  const router = createMemoryRouter(routes[0].children ?? [], { initialEntries: [entry] })
+  render(<Provider store={store}><RouterProvider router={router} /></Provider>)
+  return { router, store, user: userEvent.setup() }
+}
+
+/** Otra sesión registra un pago directamente en la API. */
+async function payElsewhere(purchaseId: string, amount: string) {
+  const headers = { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }
+  const d = await (await fetch(apiUrl(`/companies/1/payables/${purchaseId}`), { headers })).json() as { data: { purchaseVersion: number } }
+  const response = await fetch(apiUrl(`/companies/1/purchases/${purchaseId}/payments`), {
+    method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify({ amount, paymentDate: todayIso(), method: 'CASH', purchaseVersion: d.data.purchaseVersion }),
+  })
+  expect(response.status).toBe(201)
+}
+
+const select = (label: string) => screen.getByLabelText(label) as HTMLSelectElement
+const optionsOf = (element: HTMLSelectElement) => [...element.options].map((o) => o.text)
+const indicator = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+const search = (router: ReturnType<typeof setup>['router']) => new URLSearchParams(router.state.location.search)
+const dialog = () => screen.getByRole('dialog', { name: 'Registrar pago' })
+
+describe('listado', () => {
+  it('encabezado, menú, indicadores, filtros y columnas de la maqueta, sin "Sin conexión al backend"', async () => {
+    setup('/payables')
+    await screen.findByRole('table')
+    expect(screen.getByRole('heading', { level: 1, name: 'Cuentas por pagar' })).toBeTruthy()
+    expect(screen.getByText('Consulta la información de cuentas por pagar.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Cuentas por pagar' }).getAttribute('href')).toBe('/payables')
+    expect(screen.getByPlaceholderText('Buscar proveedor, documento o concepto')).toBeTruthy()
+    expect(optionsOf(select('Estado'))).toEqual(['Todos', 'Pendiente', 'Parcial', 'Vencida', 'Pagada'])
+    expect(optionsOf(select('Antigüedad'))).toEqual(['Toda la antigüedad', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días'])
+    expect(optionsOf(select('Tipo'))).toEqual(['Todos los tipos', 'Compra', 'Gasto', 'Activo'])
+    expect(screen.getByLabelText('Proveedor')).toBeTruthy()
+    expect(screen.queryByLabelText('Filtrar registros')).toBeNull()
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
+      .toEqual(['Proveedor', 'Concepto', 'Vencimiento', 'Monto original', 'Saldo', 'Estado', 'Acciones'])
+    expect(await screen.findByText('Mostrando 13 de 13 registros')).toBeTruthy()
+    for (const label of ['Saldo pendiente', 'Vencido', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días', 'Pagado en el período']) {
+      expect(indicator(label)).toMatch(/^RD\$ /)
+    }
+    expect(screen.getByText('Vencido', { selector: 'small' }).nextElementSibling?.className).toMatch(/danger/)
+    expect(screen.queryByText('Sin conexión al backend')).toBeNull()
+    expect(screen.queryByText(MOCK_BADGE)).toBeNull()
+  })
+
+  it('concepto con "+N", número y factura del proveedor debajo; vencida en rojo', async () => {
+    setup('/payables')
+    const first = (await screen.findByText('CMP-900001')).closest('tr') as HTMLElement
+    expect(within(first).getByText('Resma de papel bond 8½ × 11 +2')).toBeTruthy()
+    expect(within(first).getByText(/F-10234/)).toBeTruthy()
+    const old = screen.getByText('CMP-900011').closest('tr') as HTMLElement
+    expect(within(old).getByText(/^vencida hace 130 días$/)).toBeTruthy()
+    expect(within(old).getByText('Vencida')).toBeTruthy()
+  })
+
+  it('filtros en la URL: estado, tramo, tipo e "Incluir pagadas"', async () => {
+    const { router, user } = setup('/payables')
+    await screen.findByText('Mostrando 13 de 13 registros')
+    await user.selectOptions(select('Estado'), 'Vencida')
+    expect(search(router).get('status')).toBe('OVERDUE')
+    expect((screen.getByLabelText(INCLUDE_PAID) as HTMLInputElement).disabled).toBe(true)
+    await user.selectOptions(select('Estado'), 'Todos')
+
+    const tramo = screen.getByRole('button', { name: /31–60 días/ })
+    await user.click(tramo)
+    expect(search(router).get('aging')).toBe('D31_60')
+    expect(tramo.getAttribute('aria-pressed')).toBe('true')
+    expect(await screen.findByText('Mostrando 2 de 2 registros')).toBeTruthy()
+    await user.click(tramo)
+    expect(search(router).get('aging')).toBeNull()
+
+    await user.selectOptions(select('Tipo'), 'Gasto')
+    expect(search(router).get('type')).toBe('EXPENSE')
+    expect(await screen.findByText('Mostrando 4 de 4 registros')).toBeTruthy()
+    await user.selectOptions(select('Tipo'), 'Todos los tipos')
+
+    await user.click(screen.getByLabelText(INCLUDE_PAID))
+    expect(search(router).get('includePaid')).toBe('true')
+    expect(await screen.findByText('Mostrando 15 de 15 registros')).toBeTruthy()
+  })
+
+  it('al abrir con filtros en la URL, los aplica (proveedor incluido)', async () => {
+    setup('/payables?supplierId=00000000-0000-4000-8000-000100000000&status=PENDING')
+    expect(await screen.findByText('Mostrando 3 de 3 registros')).toBeTruthy()
+    expect(screen.getAllByRole('row').slice(1).every((tr) => within(tr).queryByText('OfiCentro Dominicana'))).toBe(true)
+  })
+
+  it('"Ver detalle" lleva a la ficha', async () => {
+    const { router, user } = setup('/payables')
+    const row = (await screen.findByText('CMP-900001')).closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('link', { name: 'Ver detalle' }))
+    expect(router.state.location.pathname).toBe(`/payables/${FIRST}`)
+    expect(await screen.findByRole('heading', { name: 'CMP-900001 · OfiCentro Dominicana' })).toBeTruthy()
+  })
+})
+
+describe('filtro Tipo según los permisos de lectura', () => {
+  it('solo PURCHASES_READ: Compra y Activo', async () => {
+    setup('/payables', { permissions: PURCHASING_MANAGER })
+    await screen.findByRole('table')
+    expect(optionsOf(select('Tipo'))).toEqual(['Todos los tipos', 'Compra', 'Activo'])
+  })
+
+  it('solo EXPENSES_READ: Gasto; un tipo no legible en la URL se ignora', async () => {
+    const urls: URL[] = []
+    setup('/payables?type=PURCHASE', { permissions: ['PAYABLES_READ', 'EXPENSES_READ'] })
+    server.use(http.get(apiUrl('/companies/1/payables'), ({ request }) => { urls.push(new URL(request.url)) }))
+    await screen.findByRole('table')
+    expect(optionsOf(select('Tipo'))).toEqual(['Todos los tipos', 'Gasto'])
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0))
+    expect(urls.at(-1)?.searchParams.has('type')).toBe(false)
+  })
+})
+
+describe('ficha', () => {
+  it('indicadores, datos, historial y enlace a la compra (con backend real)', async () => {
+    setup(`/payables/${PARTIAL}`)
+    await screen.findByRole('heading', { name: 'CMP-900003 · Comercial La Duarte' })
+    expect(indicator('Total')).toBe('RD$ 12,200.00')
+    expect(indicator('Pagado')).toBe('RD$ 4,066.66')
+    expect(indicator('Saldo')).toBe('RD$ 8,133.34')
+    expect(screen.getByText('Parcial')).toBeTruthy()
+    const dd = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
+    expect(dd('Tipo')).toBe('Compra')
+    expect(dd('Días de atraso')).toBe('0')
+    expect(dd('Factura del proveedor')).toBe('—')
+    expect(screen.getByRole('link', { name: 'Ver compra' }).getAttribute('href')).toBe(`/purchases/${PARTIAL}`)
+    const history = screen.getByRole('region', { name: 'Historial de pagos' })
+    expect(within(history).getAllByRole('columnheader').map((th) => th.textContent))
+      .toEqual(['Comprobante', 'Fecha', 'Método', 'Referencia', 'Monto', 'Registrado por'])
+    expect(within(history).getByText('PAG-000001')).toBeTruthy()
+    expect(within(history).getByText('Transferencia')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Volver al listado' }).getAttribute('href')).toBe('/payables')
+  })
+
+  it('sin pagos: "Aún no hay pagos registrados"', async () => {
+    setup(`/payables/${FIRST}`)
+    expect(await screen.findByText(NO_PAYMENTS)).toBeTruthy()
+  })
+
+  it('"Ver compra" exige el permiso del tipo: un gasto sin EXPENSES_READ va deshabilitado', async () => {
+    setup(`/payables/${EXPENSE}`, { permissions: PURCHASING_MANAGER })
+    await screen.findByRole('heading', { name: /CMP-900002/ })
+    expect((screen.getByRole('button', { name: 'Ver compra' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('404: "No es una cuenta por pagar" (contado o borrador), con "Ver compra" si existe en compras', async () => {
+    const CASH = idOf(15)
+    server.use(http.get(apiUrl(`/companies/1/purchases/${CASH}`), () => ok({ id: CASH })))
+    setup(`/payables/${CASH}`)
+    expect(await screen.findByText(NOT_A_PAYABLE)).toBeTruthy()
+    expect((await screen.findByRole('link', { name: 'Ver compra' })).getAttribute('href')).toBe(`/purchases/${CASH}`)
+  })
+})
+
+describe('mock autónomo', () => {
+  it('marca "Datos de prueba" y deshabilita los enlaces a las compras', async () => {
+    vi.stubEnv('VITE_MOCK_PAYABLES', 'true')
+    const { user } = setup('/payables')
+    const number = await screen.findByText('CMP-900001')
+    expect(screen.getByText(MOCK_BADGE)).toBeTruthy()
+    expect(number.tagName).toBe('SPAN')
+    expect(number.getAttribute('aria-disabled')).toBe('true')
+    expect(number.getAttribute('title')).toBe(MOCK_LINK_HINT)
+    expect(screen.queryAllByRole('link').some((a) => a.getAttribute('href')?.startsWith('/purchases/'))).toBe(false)
+    await user.click(within(number.closest('tr') as HTMLElement).getByRole('link', { name: 'Ver detalle' }))
+    const viewPurchase = await screen.findByRole('button', { name: 'Ver compra' }) as HTMLButtonElement
+    expect(viewPurchase.disabled).toBe(true)
+    expect(viewPurchase.title).toBe(MOCK_LINK_HINT)
+  })
+
+  it('con el backend real, el número enlaza a la compra', async () => {
+    setup('/payables')
+    expect((await screen.findByRole('link', { name: 'CMP-900001' })).getAttribute('href')).toBe(`/purchases/${FIRST}`)
+  })
+})
+
+describe('registrar pago', () => {
+  async function openFromDetail(user: ReturnType<typeof userEvent.setup>) {
+    await screen.findByRole('heading', { name: 'CMP-900001 · OfiCentro Dominicana' })
+    const opener = screen.getByRole('button', { name: 'Registrar pago' })
+    await user.click(opener)
+    await within(dialog()).findByLabelText(/^Monto/)
+    return opener
+  }
+  const amount = () => within(dialog()).getByLabelText(/^Monto/) as HTMLInputElement
+  const submit = () => within(dialog()).getByRole('button', { name: 'Registrar pago' }) as HTMLButtonElement
+
+  it('el mismo modal que el cobro: saldo completo, "Saldo después del pago" y tope en el saldo', async () => {
+    const { user } = setup(`/payables/${FIRST}`)
+    await openFromDetail(user)
+    expect(amount().value).toBe('21450.00')
+    const date = within(dialog()).getByLabelText(/^Fecha/) as HTMLInputElement
+    expect(date.value).toBe(todayIso())
+    expect(date.min).toBe(screen.getByText('Fecha del documento', { selector: 'dt' }).nextElementSibling?.textContent?.split('/').reverse().join('-'))
+    expect(within(dialog()).getByText(/Saldo después del pago/).textContent).toBe('Saldo después del pago: RD$ 0.00')
+    await user.clear(amount())
+    await user.type(amount(), '21450.01')
+    expect(await within(dialog()).findByText(AMOUNT_OVER_BALANCE)).toBeTruthy()
+    expect(submit().disabled).toBe(true)
+  })
+
+  it('cuerpo exacto del POST: solo el contrato, con purchaseVersion y null en lo vacío; toast y caché', async () => {
+    const bodies: unknown[] = []
+    const { user } = setup(`/payables/${FIRST}`)
+    server.use(http.post(PAYMENTS_URL, async ({ request }) => { bodies.push(await request.clone().json()) }))
+    await openFromDetail(user)
+    await user.clear(amount())
+    await user.type(amount(), '500')
+    await user.dblClick(submit())
+    expect(await screen.findByText('Pago PAG-000007 registrado')).toBeTruthy()
+    expect(bodies).toEqual([{ amount: '500.00', paymentDate: todayIso(), method: 'CASH', reference: null, notes: null, purchaseVersion: 1 }])
+    await waitFor(() => expect(indicator('Saldo')).toBe('RD$ 20,950.00'))
+    expect(screen.getByText('PAG-000007')).toBeTruthy()
+  })
+
+  it('la respuesta actualiza el detalle sin esperar la relectura e invalida la compra y el proveedor', async () => {
+    let purchaseReads = 0
+    let supplierReads = 0
+    const SUPPLIER = '00000000-0000-4000-8000-000100000000'
+    const { store, user } = setup(`/payables/${FIRST}`)
+    server.use(
+      http.get(apiUrl(`/companies/1/purchases/${FIRST}`), () => { purchaseReads += 1; return ok({ id: FIRST }) }),
+      http.get(apiUrl(`/companies/1/suppliers/${SUPPLIER}`), () => { supplierReads += 1; return ok({ id: SUPPLIER }) }),
+    )
+    const purchase = store.dispatch(purchasesApi.endpoints.getPurchase.initiate({ companyId: 1, id: FIRST }))
+    const supplier = store.dispatch(suppliersApi.endpoints.getSupplier.initiate({ companyId: 1, id: SUPPLIER }))
+    await waitFor(() => expect(purchaseReads).toBe(1))
+    await waitFor(() => expect(supplierReads).toBe(1))
+    await openFromDetail(user)
+    server.use(http.get(apiUrl(`/companies/1/payables/${FIRST}`), () => delay('infinite')))
+    await user.clear(amount())
+    await user.type(amount(), '500')
+    await user.click(submit())
+    await screen.findByText('Pago PAG-000007 registrado')
+    await waitFor(() => expect(indicator('Saldo')).toBe('RD$ 20,950.00'))
+    expect(indicator('Pagado')).toBe('RD$ 500.00')
+    expect(screen.getByText('Parcial')).toBeTruthy()
+    await waitFor(() => expect(purchaseReads).toBe(2))
+    await waitFor(() => expect(supplierReads).toBe(2))
+    purchase.unsubscribe()
+    supplier.unsubscribe()
+  })
+
+  it('409 por versión: relee, avisa y reintenta con una clave nueva', async () => {
+    const keys: (string | null)[] = []
+    const { user } = setup(`/payables/${FIRST}`)
+    await openFromDetail(user)
+    await payElsewhere(FIRST, '1450.00')
+    server.use(http.post(PAYMENTS_URL, ({ request }) => { keys.push(request.headers.get('Idempotency-Key')) }))
+    await user.clear(amount())
+    await user.type(amount(), '100')
+    await user.click(submit())
+    expect(await within(dialog()).findByText(CHANGED)).toBeTruthy()
+    expect(await within(dialog()).findByText('RD$ 20,000.00')).toBeTruthy()
+    expect(amount().value).toBe('100.00')
+    await user.click(submit())
+    expect(await screen.findByText('Pago PAG-000008 registrado')).toBeTruthy()
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).not.toBe(keys[0])
+  })
+
+  it('409 con la compra ya pagada: cierra el modal y avisa "Esta compra ya está pagada"', async () => {
+    const { user } = setup(`/payables/${FIRST}`)
+    await openFromDetail(user)
+    await payElsewhere(FIRST, '21450.00')
+    await user.click(submit())
+    expect(await screen.findByText(ALREADY_PAID)).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('504: "Reintentar" repite el pago con la misma Idempotency-Key, sin duplicarlo', async () => {
+    const keys: (string | null)[] = []
+    const { user } = setup(`/payables/${FIRST}`)
+    server.use(http.post(PAYMENTS_URL, ({ request }) => {
+      keys.push(request.headers.get('Idempotency-Key'))
+      if (keys.length === 1) return fail(504)
+    }))
+    await openFromDetail(user)
+    await user.click(submit())
+    expect(await within(dialog()).findByText(UNCERTAIN)).toBeTruthy()
+    await user.click(within(dialog()).getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('Pago PAG-000007 registrado')).toBeTruthy()
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it('desde el listado: solo en filas con saldo', async () => {
+    const { user } = setup('/payables?includePaid=true')
+    await screen.findByText('Mostrando 15 de 15 registros')
+    const paidRow = within(screen.getByRole('table')).getAllByText('Pagada')[0].closest('tr') as HTMLElement
+    expect(within(paidRow).queryByRole('button', { name: 'Registrar pago' })).toBeNull()
+    const row = screen.getByText('CMP-900001').closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: 'Registrar pago' }))
+    await within(dialog()).findByLabelText(/^Monto/)
+    await user.click(submit())
+    expect(await screen.findByText('Pago PAG-000007 registrado')).toBeTruthy()
+  })
+})
+
+describe('permisos', () => {
+  it('ACCOUNTANT: ve y paga', async () => {
+    setup(`/payables/${FIRST}`, { permissions: ACCOUNTANT })
+    expect(await screen.findByRole('button', { name: 'Registrar pago' })).toBeTruthy()
+  })
+
+  it.each([['PURCHASING_MANAGER', PURCHASING_MANAGER], ['VIEWER', VIEWER]])('%s: ve el listado y la ficha, pero no paga', async (_role, permissions) => {
+    setup('/payables', { permissions })
+    await screen.findByRole('table')
+    expect(screen.queryByRole('button', { name: 'Registrar pago' })).toBeNull()
+    cleanup()
+    setup(`/payables/${FIRST}`, { permissions })
+    await screen.findByRole('heading', { name: 'CMP-900001 · OfiCentro Dominicana' })
+    expect(screen.queryByRole('button', { name: 'Registrar pago' })).toBeNull()
+    expect(screen.getByText(NO_PAYMENTS)).toBeTruthy()
+  })
+
+  it('sin PAYABLES_READ: sin menú y "Sin acceso"', async () => {
+    setup('/payables', { permissions: ['PURCHASES_READ'] })
+    expect(await screen.findByRole('heading', { name: /acceso/i })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Cuentas por pagar' })).toBeNull()
+  })
+
+  it('con el flag apagado, la ruta no existe', async () => {
+    vi.stubEnv('VITE_FEATURE_PAYABLES', 'false')
+    setup('/payables')
+    expect(await screen.findByText(/no encontrada/i)).toBeTruthy()
+  })
+})

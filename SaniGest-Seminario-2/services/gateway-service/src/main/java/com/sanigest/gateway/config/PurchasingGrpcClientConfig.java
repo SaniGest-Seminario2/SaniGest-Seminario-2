@@ -1,6 +1,7 @@
 package com.sanigest.gateway.config;
 
 import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.purchasing.PayableServiceClient;
 import com.sanigest.grpc.purchasing.PurchaseServiceClient;
 import com.sanigest.grpc.purchasing.SupplierServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
@@ -16,7 +17,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 /**
- * Canal gRPC hacia Purchasing Service (proveedores, compras y gastos). Cada llamada lleva la credencial client credentials del Gateway (su token incluye
+ * Canal gRPC hacia Purchasing Service (proveedores, compras, gastos y cuentas por pagar). Cada llamada lleva la credencial client credentials del Gateway (su token incluye
  * la audiencia {@code sanigest-purchasing-service}) y el header {@code authorization} original del usuario. El canal
  * conecta bajo demanda: una caída de Purchasing Service no impide arrancar al Gateway.
  */
@@ -48,5 +49,13 @@ public class PurchasingGrpcClientConfig {
         @Value("${purchasing.grpc.timeout:10s}") Duration timeout
     ) {
         return new PurchaseServiceClient(client, timeout);
+    }
+
+    @Bean
+    PayableServiceClient payableServiceClient(
+        @Qualifier("purchasingGrpcClient") GrpcClient client,
+        @Value("${purchasing.grpc.timeout:10s}") Duration timeout
+    ) {
+        return new PayableServiceClient(client, timeout);
     }
 }

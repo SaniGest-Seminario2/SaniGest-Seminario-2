@@ -283,19 +283,19 @@ public class PurchaseGrpcMapper {
             .build();
     }
 
-    private static PurchasePaymentStatus paymentStatus(Purchase p) {
+    static PurchasePaymentStatus paymentStatus(Purchase p) {
         return p.getPaymentStatus() == null ? PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_UNSPECIFIED
             : proto(PurchasePaymentStatus.class, "PURCHASE_PAYMENT_STATUS_", p.getPaymentStatus());
     }
 
-    private static void throwIfInvalid(ValidationErrors errors) {
+    static void throwIfInvalid(ValidationErrors errors) {
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
     }
 
     /** Vacío ⇒ {@code null}; un valor que no es un UUID canónico se informa en {@code field}. */
-    private static UUID uuid(String value, String field, ValidationErrors errors) {
+    static UUID uuid(String value, String field, ValidationErrors errors) {
         if (value == null || value.isBlank()) return null;
         UUID id = canonicalUuid(value.strip());
         if (id == null) errors.reject(field, INVALID_UUID);
@@ -312,7 +312,7 @@ public class PurchaseGrpcMapper {
         return null;
     }
 
-    private static LocalDate date(String value, String field, ValidationErrors errors) {
+    static LocalDate date(String value, String field, ValidationErrors errors) {
         if (value == null || value.isBlank()) return null;
         try {
             return LocalDate.parse(value.strip());
@@ -322,7 +322,7 @@ public class PurchaseGrpcMapper {
         }
     }
 
-    private static BigDecimal decimal(String value, String field, ValidationErrors errors) {
+    static BigDecimal decimal(String value, String field, ValidationErrors errors) {
         if (value == null || value.isBlank()) return null;
         String text = value.strip();
         if (!DECIMAL.matcher(text).matches()) {
@@ -333,7 +333,7 @@ public class PurchaseGrpcMapper {
     }
 
     /** Los enums del contrato llevan prefijo ({@code PURCHASE_TYPE_EXPENSE}); los del dominio no. */
-    private static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
+    static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
             String field, ValidationErrors errors) {
         String name = proto.name();
         if (name.equals(prefix + "UNSPECIFIED")) return fallback;
@@ -341,12 +341,12 @@ public class PurchaseGrpcMapper {
         return errors.parseEnum(type, value, field);
     }
 
-    private static <P extends Enum<P>> P proto(Class<P> type, String prefix, Enum<?> domain) {
+    static <P extends Enum<P>> P proto(Class<P> type, String prefix, Enum<?> domain) {
         return Enum.valueOf(type, prefix + domain.name());
     }
 
     /** Dinero, porcentajes y tasas: siempre con 2 decimales ({@code "18.00"}). */
-    private static String money(BigDecimal value) {
+    static String money(BigDecimal value) {
         return value.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString();
     }
 
@@ -356,11 +356,11 @@ public class PurchaseGrpcMapper {
         return (stripped.scale() < 0 ? stripped.setScale(0) : stripped).toPlainString();
     }
 
-    private static String orEmpty(String value) {
+    static String orEmpty(String value) {
         return value == null ? "" : value;
     }
 
-    private static Timestamp timestamp(Instant instant) {
+    static Timestamp timestamp(Instant instant) {
         return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
     }
 }

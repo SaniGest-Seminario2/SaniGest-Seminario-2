@@ -51,6 +51,7 @@ public class GrpcServerConfig {
         @Value("${purchasing.grpc.port:50054}") int port,
         SupplierGrpcService suppliers,
         PurchaseGrpcService purchases,
+        PayableGrpcService payables,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -63,7 +64,8 @@ public class GrpcServerConfig {
             GrpcTransportCredentials.server(tls),
             // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
             ServerInterceptors.intercept(suppliers, auth, serviceAuth, CorrelationId.serverInterceptor()),
-            ServerInterceptors.intercept(purchases, auth, serviceAuth, CorrelationId.serverInterceptor())
+            ServerInterceptors.intercept(purchases, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(payables, auth, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {

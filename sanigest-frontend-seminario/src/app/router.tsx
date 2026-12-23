@@ -21,6 +21,8 @@ import { EditInvoiceRoute } from '@/features/invoices/EditInvoicePage'
 import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
 import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
 import { NewInvoiceRoute } from '@/features/invoices/NewInvoicePage'
+import { PayableDetailRoute } from '@/features/payables/PayableDetailPage'
+import { PayablesListRoute } from '@/features/payables/PayablesListPage'
 import { ReceivableDetailRoute } from '@/features/receivables/ReceivableDetailPage'
 import { ReceivablesListRoute } from '@/features/receivables/ReceivablesListPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
@@ -96,6 +98,9 @@ export const routes: RouteObject[] = [
               // Detrás de VITE_FEATURE_RECEIVABLES: con el flag apagado responde "Página no encontrada".
               { path: 'receivables', element: <ReceivablesListRoute /> },
               { path: 'receivables/:invoiceId', element: <ReceivableDetailRoute /> },
+              // Detrás de VITE_FEATURE_PAYABLES: con el flag apagado responde "Página no encontrada".
+              { path: 'payables', element: <PayablesListRoute /> },
+              { path: 'payables/:purchaseId', element: <PayableDetailRoute /> },
             ],
           },
         ],
