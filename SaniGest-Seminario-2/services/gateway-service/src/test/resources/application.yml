@@ -32,3 +32,6 @@ sanigest:
       client-id: sanigest-gateway-service
       client-secret: test-only-not-a-secret
       token-uri: http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/token
+
+# Sin Redis en las pruebas de contexto: el limite se prueba aparte (RateLimitWebFilterTest, RedisRequestCounterIntegrationTest).
+management.health.redis.enabled: false
