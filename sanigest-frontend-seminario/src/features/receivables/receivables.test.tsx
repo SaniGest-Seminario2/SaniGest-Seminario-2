@@ -23,7 +23,12 @@ import { ALREADY_PAID, CHANGED, UNCERTAIN } from './RegisterPaymentModal'
 /** Pantallas de cuentas por cobrar sobre las rutas reales, con el menú y los mocks de clientes y cuentas por cobrar. */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-beforeEach(() => vi.stubEnv('VITE_FEATURE_RECEIVABLES', 'true'))
+beforeEach(() => {
+  vi.stubEnv('VITE_FEATURE_RECEIVABLES', 'true')
+  // Los enlaces a facturas exigen el módulo de facturación activo; no depender de .env.local.
+  vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
+  vi.stubEnv('VITE_MOCK_RECEIVABLES', 'false')
+})
 afterEach(() => {
   server.resetHandlers()
   resetReceivablesMock()
