@@ -14,7 +14,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/invoices.sql
+      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql
 eureka:
   client:
     enabled: false
@@ -32,7 +32,7 @@ sanigest:
       required-scope: sanigest.billing.delegated
       callers:
         - client-id: sanigest-gateway-service
-          methods: [sanigest.billing.v1.InvoiceService/*]
+          methods: [sanigest.billing.v1.InvoiceService/*, sanigest.billing.v1.ReceivableService/*]
     service-client:
       client-id: sanigest-billing-service
       client-secret: test-only-not-a-secret

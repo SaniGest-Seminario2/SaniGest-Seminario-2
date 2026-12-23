@@ -1,0 +1,28 @@
+import { useActivePermissions, usePermission } from '@/features/company/usePermission'
+import { featureFlags } from '@/shared/config/env'
+
+export type ReceivablesAccess = {
+  /** El flag está activo y la membresía tiene `RECEIVABLES_READ`. */
+  canRead: boolean
+  /** Puede ver el historial de cobros (`PAYMENTS_READ`). */
+  canReadPayments: boolean
+  /** Puede registrar cobros (`PAYMENTS_CREATE`: OWNER, ADMIN y CASHIER). */
+  canCollect: boolean
+  /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
+  isLoading: boolean
+}
+
+/**
+ * Único lugar que decide el acceso a cuentas por cobrar (`CompanyRolePermissions` de company-service):
+ * `RECEIVABLES_READ` (todos los roles con acceso a ventas), `PAYMENTS_READ` y `PAYMENTS_CREATE` (OWNER, ADMIN y
+ * CASHIER; BILLER y ACCOUNTANT ven pero no cobran). `RECEIVABLES_MANAGE` aún no tiene pantalla. Solo oculta: el
+ * servidor autoriza cada operación.
+ */
+export function useReceivablesAccess(): ReceivablesAccess {
+  const read = usePermission('RECEIVABLES_READ')
+  const payments = usePermission('PAYMENTS_READ')
+  const collect = usePermission('PAYMENTS_CREATE')
+  const { isLoading } = useActivePermissions()
+  const canRead = featureFlags.receivables && read
+  return { canRead, canReadPayments: canRead && payments, canCollect: canRead && collect, isLoading }
+}

@@ -8,11 +8,12 @@ import { featureFlags } from '@/shared/config/env'
 export async function startMocks(): Promise<void> {
   const handlers: RequestHandler[] = []
   // El mock de facturas solo conoce los clientes simulados: con él, todo clientes es simulado (no se mezclan datos).
-  if (featureFlags.mockCustomers || featureFlags.mockInvoices) handlers.push(...(await import('./customers')).createCustomersHandlers())
+  if (featureFlags.mockCustomers || featureFlags.mockInvoices || featureFlags.mockReceivables) handlers.push(...(await import('./customers')).createCustomersHandlers())
   if (featureFlags.mockSuppliers) handlers.push(...(await import('./suppliers')).createSuppliersHandlers())
   if (featureFlags.mockProducts) handlers.push(...(await import('./products')).createProductsHandlers())
   if (featureFlags.mockPurchases) handlers.push(...(await import('./purchases')).createPurchasesHandlers())
   if (featureFlags.mockInvoices) handlers.push(...(await import('./invoices')).createInvoicesHandlers())
+  if (featureFlags.mockReceivables) handlers.push(...(await import('./receivables')).createReceivablesHandlers())
   if (handlers.length === 0) return
   const { setupWorker } = await import('msw/browser')
   await setupWorker(...handlers).start({ onUnhandledFrame: 'bypass', quiet: true })

@@ -1,0 +1,162 @@
+/* Cuentas por cobrar: `#cobrar` de la maqueta (`.table-panel`, `.filters`) y, para la ficha y el cobro, las mismas
+   piezas que Facturación y Compras (`.cliente-indicadores`, `.factura-panel`, `.modal-acciones`). */
+
+/* Indicadores: 8 tarjetas en dos filas de `.cliente-indicadores`. Los tramos de antigüedad son botones (filtran). */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.summary > div,
+.summary > button {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 18px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+.summary > button {
+  cursor: pointer;
+}
+.summary > button:hover {
+  border-color: var(--color-focus);
+}
+.summary > button[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+.summary small {
+  display: block;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+.summary strong {
+  display: block;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.danger {
+  color: var(--color-error-text);
+}
+@media (max-width: 900px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Filtros extra dentro de `.filters`. */
+.customerFilter {
+  min-width: 220px;
+}
+.customerFilter label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-soft);
+}
+
+/* Celdas del listado. */
+.sub {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.overdue {
+  display: block;
+  color: var(--color-error-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.disabledLink {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+/* Ficha (`.factura-panel`). */
+.panel {
+  padding: 28px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.header h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0 20px;
+}
+.section {
+  margin-top: 24px;
+}
+.section h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 26px;
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .panel {
+    padding: 16px;
+  }
+}
+
+/* Modal de cobro. */
+.paymentForm {
+  display: grid;
+  gap: 4px;
+}
+.paymentInvoice {
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+.amountRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.amountRow > :first-child {
+  flex: 1;
+}
+.amountRow > button {
+  margin-bottom: 18px;
+}
+.after,
+.afterError {
+  margin: 0 0 12px;
+  font-size: var(--font-size-sm);
+}
+.afterError {
+  color: var(--color-error-text);
+}

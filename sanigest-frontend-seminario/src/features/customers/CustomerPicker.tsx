@@ -25,6 +25,9 @@ type CustomerPickerProps = {
   /** Nombre guardado en el borrador, por si el cliente ya no sale en el listado. */
   currentName: string | null
   error?: string
+  /** En un formulario es obligatorio; como filtro de un listado, no (la opción vacía es "Todos los clientes"). */
+  required?: boolean
+  emptyLabel?: string
 }
 
 /**
@@ -32,7 +35,8 @@ type CustomerPickerProps = {
  * caben, búsqueda en el servidor con debounce. Solo exige `CUSTOMERS_READ`: el flag de las pantallas de clientes no
  * aplica, porque aquí solo se lee el listado. La búsqueda distingue acentos (limitación de customer-service).
  */
-export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, currentName, error }: CustomerPickerProps) {
+export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, currentName, error, required = true,
+  emptyLabel = 'Seleccionar cliente' }: CustomerPickerProps) {
   const canRead = usePermission('CUSTOMERS_READ')
   const [initial] = useState(value ? { id: value, name: currentName ?? 'Cliente actual' } : null)
   const [picked, setPicked] = useState<PickedCustomer | null>(null)
@@ -48,7 +52,7 @@ export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, 
     : skipToken)
   const found = list.data?.items ?? []
   const isListed = (id: string) => found.some((c) => c.id === id)
-  const options = [{ value: '', label: 'Seleccionar cliente' }]
+  const options = [{ value: '', label: emptyLabel }]
   if (initial && !isListed(initial.id)) options.push({ value: initial.id, label: initial.name })
   // El elegido sigue a la vista aunque se busque otro.
   if (picked && picked.id === value && picked.id !== initial?.id && !isListed(picked.id)) options.push({ value: picked.id, label: picked.name })
@@ -57,7 +61,7 @@ export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, 
   const searchable = searchText !== '' || q !== '' || (list.data?.totalPages ?? 0) > 1
   return (
     <div className={styles.picker}>
-      <SelectField label="Cliente" required options={options} name={name} ref={ref} value={value} disabled={!canRead}
+      <SelectField label="Cliente" required={required} options={options} name={name} ref={ref} value={value} disabled={!canRead}
         hint={canRead ? undefined : NO_ACCESS} error={error} onBlur={onBlur}
         onChange={(event) => {
           const id = event.target.value

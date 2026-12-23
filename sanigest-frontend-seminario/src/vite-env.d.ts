@@ -30,6 +30,9 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_INVOICES?: string
   /** `"true"` simula con MSW la API de facturas y, con ella, el listado de clientes (solo en desarrollo). */
   readonly VITE_MOCK_INVOICES?: string
+  /** Cuentas por cobrar (contrato propuesto) y su mock autónomo. */
+  readonly VITE_FEATURE_RECEIVABLES?: string
+  readonly VITE_MOCK_RECEIVABLES?: string
 }
 
 interface ImportMeta {

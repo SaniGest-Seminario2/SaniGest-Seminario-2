@@ -1,0 +1,73 @@
+package com.sanigest.grpc.billing;
+
+import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesResponse;
+import com.sanigest.contract.billing.v1.ReceivableResponse;
+import com.sanigest.contract.billing.v1.ReceivableServiceGrpc;
+import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
+import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
+import com.sanigest.grpc.CorrelationId;
+import com.sanigest.grpc.GrpcClient;
+
+import io.grpc.ClientInterceptor;
+import io.grpc.Metadata;
+import io.grpc.stub.MetadataUtils;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.Objects;
+
+/**
+ * Cliente reutilizable del contrato gRPC de cuentas por cobrar y cobros (billing-service). El canal pertenece al
+ * llamador; cada llamada lleva el deadline configurado, el header {@code authorization} del usuario y el identificador
+ * de correlación.
+ * <p>
+ * No reintenta. El cobro es idempotente por {@code idempotency_key}: un reintento <b>manual</b> con la misma clave tras un
+ * {@code DEADLINE_EXCEEDED} devuelve el cobro ya registrado, sin duplicarlo.
+ */
+public class ReceivableServiceClient {
+
+    private static final Metadata.Key<String> AUTHORIZATION =
+        Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+
+    private final GrpcClient client;
+    private final Duration timeout;
+
+    public ReceivableServiceClient(GrpcClient client, Duration timeout) {
+        this.client = Objects.requireNonNull(client, "client");
+        this.timeout = Objects.requireNonNull(timeout, "timeout");
+        if (timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("timeout must be positive");
+        }
+    }
+
+    /** Lectura. {@code request} puede llevar texto de búsqueda: no se registra aquí. */
+    public void listReceivables(ListReceivablesRequest request, String authorization,
+            StreamObserver<ListReceivablesResponse> observer) {
+        authenticatedStub(authorization).listReceivables(request, observer);
+    }
+
+    /** Lectura de la ficha con el historial de cobros. */
+    public void getReceivable(GetReceivableRequest request, String authorization,
+            StreamObserver<ReceivableResponse> observer) {
+        authenticatedStub(authorization).getReceivable(request, observer);
+    }
+
+    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    public void registerPayment(RegisterPaymentRequest request, String authorization,
+            StreamObserver<RegisterPaymentResponse> observer) {
+        authenticatedStub(authorization).registerPayment(request, observer);
+    }
+
+    private ReceivableServiceGrpc.ReceivableServiceStub authenticatedStub(String authorization) {
+        return GrpcClient.withTimeout(ReceivableServiceGrpc.newStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor());
+    }
+
+    private static ClientInterceptor authorizationInterceptor(String authorization) {
+        var metadata = new Metadata();
+        metadata.put(AUTHORIZATION, Objects.requireNonNull(authorization, "authorization"));
+        return MetadataUtils.newAttachHeadersInterceptor(metadata);
+    }
+}

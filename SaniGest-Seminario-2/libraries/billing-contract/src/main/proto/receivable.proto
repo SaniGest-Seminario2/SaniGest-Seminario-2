@@ -1,0 +1,151 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "invoice.proto";
+
+// Cuentas por cobrar y cobros de una empresa. Una cuenta por cobrar es una factura EMITIDA a CRÉDITO; los cobros bajan
+// su saldo y mueven su estado de pago (PENDING → PARTIAL → PAID) en la misma transacción. Toda operación es delegada:
+// el actor sale del JWT reenviado y la autorización se evalúa en Company Service (CheckPermissions). Lectura:
+// RECEIVABLES_READ (el historial de cobros exige además PAYMENTS_READ); registrar un cobro: PAYMENTS_CREATE.
+// Ver docs/receivable-api.md.
+//
+// Dinero como cadena decimal con 2 decimales; fechas de negocio AAAA-MM-DD. "Hoy" es la fecha en la zona horaria de la
+// empresa (America/Santo_Domingo).
+service ReceivableService {
+  // Listado paginado con los totales del filtro. Exige RECEIVABLES_READ. Solo lectura.
+  rpc ListReceivables(ListReceivablesRequest) returns (ListReceivablesResponse);
+  // Ficha con el historial de cobros (vacío sin PAYMENTS_READ). Exige RECEIVABLES_READ. NOT_FOUND si la factura no
+  // existe en la empresa, si es un borrador o si es de contado.
+  rpc GetReceivable(GetReceivableRequest) returns (ReceivableResponse);
+  // Registra un cobro. Exige PAYMENTS_CREATE. Idempotente por idempotency_key: repetirlo devuelve el cobro registrado
+  // la primera vez. ALREADY_EXISTS si la factura ya está pagada o si invoice_version no es la vigente.
+  rpc RegisterPayment(RegisterPaymentRequest) returns (RegisterPaymentResponse);
+}
+
+// Filtro de estado: los tres de pago, u OVERDUE (saldo > 0 y vencimiento anterior a hoy).
+enum ReceivableStatusFilter {
+  RECEIVABLE_STATUS_FILTER_UNSPECIFIED = 0;   // Abiertas (saldo > 0), o todas con include_paid
+  RECEIVABLE_STATUS_FILTER_PENDING = 1;
+  RECEIVABLE_STATUS_FILTER_PARTIAL = 2;
+  RECEIVABLE_STATUS_FILTER_PAID = 3;
+  RECEIVABLE_STATUS_FILTER_OVERDUE = 4;
+}
+
+// Tramo por días de atraso (hoy − vencimiento), solo con saldo > 0.
+enum ReceivableAging {
+  RECEIVABLE_AGING_UNSPECIFIED = 0;           // Todos
+  RECEIVABLE_AGING_CURRENT = 1;               // Por vencer: vence hoy o después
+  RECEIVABLE_AGING_D1_30 = 2;
+  RECEIVABLE_AGING_D31_60 = 3;
+  RECEIVABLE_AGING_D61_90 = 4;
+  RECEIVABLE_AGING_D90_PLUS = 5;
+}
+
+enum ReceivableSort {
+  RECEIVABLE_SORT_UNSPECIFIED = 0;            // El servicio asume DUE_DATE_ASC
+  RECEIVABLE_SORT_DUE_DATE_ASC = 1;
+  RECEIVABLE_SORT_DUE_DATE_DESC = 2;
+  RECEIVABLE_SORT_BALANCE_DESC = 3;
+}
+
+enum PaymentMethod {
+  PAYMENT_METHOD_UNSPECIFIED = 0;             // Inválido
+  PAYMENT_METHOD_CASH = 1;
+  PAYMENT_METHOD_TRANSFER = 2;                // Exige referencia
+  PAYMENT_METHOD_CARD = 3;
+  PAYMENT_METHOD_CHECK = 4;                   // Exige referencia
+}
+
+message ListReceivablesRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  string query = 4;                           // Opcional (máx. 100): número, NCF o cliente; sin acentos
+  ReceivableStatusFilter status = 5;
+  ReceivableAging aging = 6;
+  string customer_id = 7;                     // UUID; vacío = todos
+  string from = 8;                            // AAAA-MM-DD sobre due_date, inclusive; vacío = sin límite
+  string to = 9;
+  bool include_paid = 10;                     // Solo sin status: incluye las pagadas
+  ReceivableSort sort = 11;
+}
+
+message GetReceivableRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+}
+
+message RegisterPaymentRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+  string amount = 3;                          // > 0 y <= saldo, 2 decimales
+  string payment_date = 4;                    // >= issue_date y <= hoy
+  PaymentMethod method = 5;
+  string reference = 6;                       // Obligatoria con TRANSFER y CHECK (máx. 50)
+  string notes = 7;                           // Opcional (máx. 500)
+  int64 invoice_version = 8;                  // La de la última ficha leída
+  string idempotency_key = 9;                 // UUID obligatorio, uno por intento
+}
+
+// SENSIBLE: datos fiscales (NCF, importes).
+message ReceivableSummary {
+  string invoice_id = 1;
+  string invoice_number = 2;
+  string ncf = 3;
+  string customer_id = 4;
+  string customer_name = 5;
+  string issue_date = 6;
+  string due_date = 7;
+  string total = 8;
+  string collected = 9;                       // total − balance
+  string balance = 10;
+  InvoicePaymentStatus payment_status = 11;
+  int32 days_overdue = 12;                    // 0 si está al día o pagada
+}
+
+// Cobros: inmutables. created_by es el nombre visible del usuario al registrarlo.
+message Payment {
+  string id = 1;
+  string number = 2;                          // REC-000001, correlativo por empresa
+  string amount = 3;
+  string payment_date = 4;
+  PaymentMethod method = 5;
+  string reference = 6;                       // Vacío si no tiene
+  string notes = 7;
+  string created_by = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message ReceivableResponse {
+  ReceivableSummary receivable = 1;
+  int64 invoice_version = 2;
+  repeated Payment payments = 3;              // Del más antiguo al más reciente; vacío sin PAYMENTS_READ
+}
+
+message RegisterPaymentResponse {
+  Payment payment = 1;
+  string balance = 2;
+  InvoicePaymentStatus payment_status = 3;
+  int64 invoice_version = 4;
+}
+
+// Sumas sobre todas las cuentas del filtro (no solo la página).
+message ReceivableTotals {
+  string outstanding = 1;
+  string overdue = 2;                         // outstanding − current
+  string current = 3;
+  string d1_30 = 4;
+  string d31_60 = 5;
+  string d61_90 = 6;
+  string d90_plus = 7;
+  string collected_in_range = 8;              // Cobros con payment_date entre from y to (búsqueda y cliente)
+}
+
+message ListReceivablesResponse {
+  repeated ReceivableSummary receivables = 1;
+  InvoicePageInfo page = 2;
+  ReceivableTotals summary = 3;
+}

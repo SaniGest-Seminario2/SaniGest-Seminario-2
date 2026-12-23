@@ -43,7 +43,7 @@ import java.util.stream.Stream;
  * <p>
  * Los importes los calcula {@link InvoiceCalculator} al asignar los valores. El nombre y el documento del cliente, y el
  * nombre y tipo de cada producto, se guardan al escribir. {@code searchText} es derivado para el listado.
- * {@code paymentStatus} y {@code balance} los moverá Cuentas por cobrar.
+ * {@code paymentStatus} y {@code balance} los mueven los cobros ({@link #applyPayment}).
  */
 @Entity
 @Table(name = "invoices")
@@ -208,7 +208,7 @@ public class Invoice {
         itbis = amounts.itbis();
         total = amounts.total();
 
-        // Saldo inicial; Cuentas por cobrar lo moverá con los cobros. Un borrador no genera cuenta por cobrar.
+        // Saldo inicial; lo mueven los cobros (applyPayment). Un borrador no genera cuenta por cobrar.
         if (status == InvoiceStatus.DRAFT) {
             paymentStatus = null;
             balance = InvoiceCalculator.ZERO;
@@ -221,6 +221,26 @@ public class Invoice {
         }
 
         searchText = SearchText.join(Stream.of(number, ncf, customerName));
+    }
+
+    /** Cuenta por cobrar: factura emitida a crédito. Las de contado nacen pagadas y los borradores no generan cuenta. */
+    public boolean isReceivable() {
+        return status == InvoiceStatus.ISSUED && paymentCondition == PaymentCondition.CREDIT;
+    }
+
+    /**
+     * Baja el saldo con un cobro ya validado ({@code 0 < amount <= balance}) y actualiza el estado de pago: PARTIAL si
+     * queda saldo, PAID si llega a cero. Hibernate sube la versión: una lectura previa queda desactualizada.
+     */
+    public void applyPayment(BigDecimal amount) {
+        if (!isReceivable()) {
+            throw new IllegalStateException("Solo una factura emitida a crédito recibe cobros");
+        }
+        if (amount == null || amount.signum() <= 0 || amount.compareTo(balance) > 0) {
+            throw new IllegalArgumentException("El cobro debe ser mayor que 0 y no superar el saldo");
+        }
+        balance = InvoiceCalculator.round2(balance.subtract(amount));
+        paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
     }
 
     /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */

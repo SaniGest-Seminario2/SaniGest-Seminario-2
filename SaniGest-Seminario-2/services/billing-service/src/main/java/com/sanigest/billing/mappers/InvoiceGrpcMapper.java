@@ -66,7 +66,7 @@ public class InvoiceGrpcMapper {
     private static final String STATUS = "INVOICE_STATUS_";
     private static final String RECEIPT_TYPE = "INVOICE_RECEIPT_TYPE_";
     private static final String PAYMENT_CONDITION = "INVOICE_PAYMENT_CONDITION_";
-    private static final String PAYMENT_STATUS = "INVOICE_PAYMENT_STATUS_";
+    static final String PAYMENT_STATUS = "INVOICE_PAYMENT_STATUS_";
     private static final String PRODUCT_TYPE = "INVOICE_PRODUCT_TYPE_";
 
     /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
@@ -242,26 +242,27 @@ public class InvoiceGrpcMapper {
             .build();
     }
 
-    private static InvoicePaymentStatus paymentStatus(Invoice i) {
+    /** Compartidos con {@link ReceivableGrpcMapper}: mismas reglas de forma en todo el servicio. */
+    static InvoicePaymentStatus paymentStatus(Invoice i) {
         return i.getPaymentStatus() == null ? InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED
             : proto(InvoicePaymentStatus.class, PAYMENT_STATUS, i.getPaymentStatus());
     }
 
-    private static void throwIfInvalid(ValidationErrors errors) {
+    static void throwIfInvalid(ValidationErrors errors) {
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
     }
 
     /** Vacío ⇒ {@code null}; un valor que no es un UUID canónico se informa en {@code field}. */
-    private static UUID uuid(String value, String field, ValidationErrors errors) {
+    static UUID uuid(String value, String field, ValidationErrors errors) {
         if (value == null || value.isBlank()) return null;
         UUID id = canonicalUuid(value.strip());
         if (id == null) errors.reject(field, INVALID_UUID);
         return id;
     }
 
-    private static UUID canonicalUuid(String value) {
+    static UUID canonicalUuid(String value) {
         if (value == null) return null;
         try {
             UUID id = UUID.fromString(value);
@@ -272,7 +273,7 @@ public class InvoiceGrpcMapper {
         return null;
     }
 
-    private static LocalDate date(String value, String field, ValidationErrors errors) {
+    static LocalDate date(String value, String field, ValidationErrors errors) {
         if (value == null || value.isBlank()) return null;
         try {
             return LocalDate.parse(value.strip());
@@ -282,7 +283,7 @@ public class InvoiceGrpcMapper {
         }
     }
 
-    private static BigDecimal decimal(String value, String field, ValidationErrors errors) {
+    static BigDecimal decimal(String value, String field, ValidationErrors errors) {
         if (value == null || value.isBlank()) return null;
         String text = value.strip();
         if (!DECIMAL.matcher(text).matches()) {
@@ -293,7 +294,7 @@ public class InvoiceGrpcMapper {
     }
 
     /** Los enums del contrato llevan prefijo ({@code INVOICE_STATUS_DRAFT}); los del dominio no. */
-    private static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
+    static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
             String field, ValidationErrors errors) {
         String name = proto.name();
         if (name.equals(prefix + "UNSPECIFIED")) return fallback;
@@ -301,12 +302,12 @@ public class InvoiceGrpcMapper {
         return errors.parseEnum(type, value, field);
     }
 
-    private static <P extends Enum<P>> P proto(Class<P> type, String prefix, Enum<?> domain) {
+    static <P extends Enum<P>> P proto(Class<P> type, String prefix, Enum<?> domain) {
         return Enum.valueOf(type, prefix + domain.name());
     }
 
     /** Dinero, porcentajes y tasas: siempre con 2 decimales ({@code "18.00"}). */
-    private static String money(BigDecimal value) {
+    static String money(BigDecimal value) {
         return value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
@@ -316,11 +317,11 @@ public class InvoiceGrpcMapper {
         return (stripped.scale() < 0 ? stripped.setScale(0) : stripped).toPlainString();
     }
 
-    private static String orEmpty(String value) {
+    static String orEmpty(String value) {
         return value == null ? "" : value;
     }
 
-    private static Timestamp timestamp(Instant instant) {
+    static Timestamp timestamp(Instant instant) {
         return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
     }
 }
