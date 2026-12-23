@@ -1,6 +1,6 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
-import { DATE_MESSAGE, isPercent, moneyField, PERCENT_MESSAGE, percentField, quantityField } from '@/shared/forms/decimalFields'
+import { DATE_MESSAGE, isPercent, moneyField, PERCENT_MESSAGE, quantityField } from '@/shared/forms/decimalFields'
 import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { PAYMENT_CONDITIONS, RECEIPT_TYPES, type PaymentCondition, type ReceiptType } from './types'
@@ -71,7 +71,8 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
     productId: z.string().min(1, PRODUCT_REQUIRED),
     quantity: quantityField(quantityDecimals),
     unitPrice: moneyField(),
-    discountPercent: percentField(),
+    // Vacío = sin descuento: el payload lo omite (el servidor lo toma como 0).
+    discountPercent: z.string().trim().refine((v) => v === '' || isPercent(v), PERCENT_MESSAGE),
     itbis: z.string().refine((v) => v === EXEMPT || isPercent(v), PERCENT_MESSAGE),
   }), { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX),
 }).superRefine((v, ctx) => {
@@ -85,6 +86,10 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
 })
 
 export type InvoiceFormOutput = z.output<ReturnType<typeof invoiceSchema>>
+
+/** Borrador con un cliente o producto que ya no está activo: el servidor lo rechazaría al emitir. */
+export const inactiveCustomerNote = (name: string) => `El cliente "${name}" ya no está activo: cámbialo antes de emitir.`
+export const inactiveProductNote = (name: string) => `"${name}" ya no está activo en el catálogo: cámbialo antes de emitir.`
 
 export const emptyInvoiceLine = (itbis: string): InvoiceLineFormValues => ({
   productId: '', quantity: '1', unitPrice: '0.00', discountPercent: '0', itbis,

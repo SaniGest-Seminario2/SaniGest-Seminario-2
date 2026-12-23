@@ -1,9 +1,18 @@
 # Clientes: contrato propuesto (listado, resumen, ficha y edición)
 
 > **Estado: parcial.** customer-service implementa el alta (`POST`), el listado (`GET .../customers`) y la ficha
-> (`GET .../customers/{id}`, sin `version` ni `outstandingBalance` todavía); ver `docs/invoice-api.md` del backend. El
-> resumen y la edición siguen sin backend. Estas pantallas están detrás de `VITE_FEATURE_CUSTOMERS` (apagado por defecto) y `src/mocks/customers.ts`
-> simula el contrato en los tests y, con `VITE_MOCK_CUSTOMERS=true`, en el navegador.
+> (`GET .../customers/{id}`, el mismo cuerpo que el alta: sin `version` ni `outstandingBalance`). Para esos dos
+> endpoints manda `docs/invoice-api.md` del backend; este documento queda como contrato **propuesto** de lo que falta:
+> el resumen (`GET .../customers/summary`), la edición (`PUT`), `version` y `creditTermDays`.
+>
+> Flags: `VITE_FEATURE_CUSTOMERS` (encendido por defecto) muestra el listado y la ficha contra el backend real.
+> `VITE_FEATURE_CUSTOMERS_EDIT` (apagado) muestra "Editar", la ruta de edición y los indicadores; `VITE_MOCK_CUSTOMERS`
+> también los enciende, porque con él todo el módulo es simulado. Sin ninguno de los dos no se mezclan datos reales con
+> datos de prueba. `src/mocks/customers.ts` simula todo en los tests.
+>
+> **Filtros del listado en la URL**: `q`, `status` (`ACTIVE`, `INACTIVE`) y `page`, los mismos nombres que el API; no
+> se perdió ninguno. `sort` no se expone en la pantalla (el servidor usa `name,asc`). La búsqueda distingue acentos
+> ("vasquez" no encuentra "Vásquez"): limitación del backend, pendiente de una columna normalizada.
 > Si algo cambia, actualizar este documento y `src/features/customers/model/types.ts` en el mismo PR.
 
 Sigue las convenciones del backend: rutas bajo `/companies/{companyId}`, respuesta `ApiResponse`, autorización en

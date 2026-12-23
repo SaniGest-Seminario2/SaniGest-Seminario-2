@@ -46,31 +46,36 @@ export type CustomerBody = {
   updatedAt: string | null
 }
 
-/** Contrato propuesto en docs/api/customers-list.md: si el backend cambia algo, actualizar ambos en el mismo PR. */
+/**
+ * Listado y ficha: contrato oficial en docs/invoice-api.md del backend (sección de clientes). Edición, `version` y
+ * resumen siguen siendo el contrato propuesto de docs/api/customers-list.md: solo existen en el mock.
+ */
 
-/** Cuerpo del `PUT`: reemplaza todos los campos editables; un opcional que no se envía queda vacío. */
+/** Cuerpo del `PUT` (propuesto): reemplaza todos los campos editables; un opcional que no se envía queda vacío. */
 export type UpdateCustomerRequest = CreateCustomerRequest & { version: number }
 
-/** Detalle (`GET` y `PUT` por id). A diferencia del alta, que rellena el país, la edición permite vaciarlo. */
+/**
+ * Ficha (`GET` por id): el mismo cuerpo que el alta. El servidor puede omitir los campos vacíos en lugar de enviarlos
+ * como `null`; también por eso los textos opcionales pueden faltar.
+ */
 export type CustomerDetail = Omit<CustomerBody, 'country'> & {
   country: string | null
-  /** Bloqueo optimista: se devuelve tal cual en el `PUT`. */
+  /**
+   * Bloqueo optimista del `PUT` propuesto. **El backend real aún no lo devuelve**: solo se lee en la edición, que existe
+   * únicamente con `featureFlags.customersEdit` (mock).
+   */
   version: number
-  /** Cadena con 2 decimales; `null` hasta que exista Cuentas por cobrar. */
+  /** Cadena con 2 decimales; `null` o ausente hasta que exista Cuentas por cobrar. */
+  outstandingBalance?: string | null
+}
+
+/** Fila de `GET /companies/{companyId}/customers`. `outstandingBalance` es `null` hasta Cuentas por cobrar. */
+export type CustomerListItem = Pick<CustomerBody,
+  'id' | 'customerType' | 'fullName' | 'taxId' | 'primaryPhone' | 'paymentTerm' | 'status'> & {
   outstandingBalance: string | null
 }
 
-/** Fila de `GET /companies/{companyId}/customers`. */
-export type CustomerListItem = Pick<CustomerDetail,
-  'id' | 'customerType' | 'fullName' | 'taxId' | 'primaryPhone' | 'paymentTerm' | 'status' | 'outstandingBalance'> & {
-  /**
-   * Plazo de crédito del cliente en días. **Propuesto** para facturación (vencimiento sugerido); aún no está en
-   * docs/api/customers-list.md. Ausente o `null`: se usa `defaultCreditTermDays` de la configuración.
-   */
-  creditTermDays?: number | null
-}
-
-/** Indicadores del listado. Los de saldo son `null` hasta que exista Cuentas por cobrar. */
+/** Indicadores del listado (propuesto, solo en el mock). Los de saldo son `null` hasta que exista Cuentas por cobrar. */
 export type CustomersSummary = {
   totalCustomers: number
   activeCustomers: number
@@ -86,6 +91,12 @@ export type CustomerListParams = {
   status?: CustomerStatus
   sort?: 'name,asc' | 'createdAt,desc'
 }
+
+/**
+ * `q` busca en nombre, correo y teléfono y, si son solo dígitos, en el documento. Distingue acentos ("Angel" no
+ * encuentra "Ángel"): limitación de customer-service (no hay columna normalizada). TODO(backend): búsqueda sin acentos.
+ */
+export const CUSTOMER_SEARCH_PLACEHOLDER = 'Busca por nombre, documento o teléfono'
 
 export const CUSTOMER_TYPE_LABELS: Readonly<Record<CustomerType, string>> = {
   INDIVIDUAL: 'Persona física',

@@ -42,6 +42,22 @@ describe('cálculo: misma regla que compras', () => {
       .toEqual({ subtotal: '3750.00', discount: '3750.00', itbis: '0.00', total: '0.00' })
   })
 
+  // Regla de InvoiceCalculator (billing-service). Su primer vector (3 × 33.335) usa un precio de 3 decimales que el API
+  // rechaza (`unitPrice` ≤ 2): aquí el equivalente con datos válidos.
+  it('paridad con InvoiceCalculator: HALF_UP (no HALF_EVEN) por línea', () => {
+    // 0.5 × 0.01 = 0.005 → 0.01; 10% de 0.01 = 0.001 → 0.00; 18% de 0.01 = 0.0018 → 0.00.
+    expect(calculateLineAmounts({ quantity: '0.5', unitPrice: '0.01', discountPercent: '10', itbisRate: '18' }))
+      .toEqual({ subtotal: '0.01', discount: '0.00', itbis: '0.00', total: '0.01' })
+    // 3 × 33.34 = 100.02; 10% = 10.002 → 10.00; 18% de 90.02 = 16.2036 → 16.20.
+    expect(calculateLineAmounts({ quantity: '3', unitPrice: '33.34', discountPercent: '10', itbisRate: '18' }))
+      .toEqual({ subtotal: '100.02', discount: '10.00', itbis: '16.20', total: '106.22' })
+  })
+
+  it('paridad con InvoiceCalculator: los totales suman importes ya redondeados (2 × 0.05 al 18%)', () => {
+    const line = { productId: 'p', quantity: '1', unitPrice: '0.05', discountPercent: '0', itbis: '18.00' }
+    expect(previewTotals([line, line])).toMatchObject({ itbis: '0.02', total: '0.12' })
+  })
+
   it('exento: ITBIS 0, igual que la tasa 0', () => {
     const exempt = previewLine({ productId: 'p', quantity: '2', unitPrice: '3250.00', discountPercent: '0', itbis: EXEMPT })
     expect(exempt).toEqual({ subtotal: '6500.00', discount: '0.00', itbis: '0.00', total: '6500.00' })
@@ -101,6 +117,19 @@ describe('payload', () => {
     expect(body.lines).toEqual([{ productId: 'p1', quantity: '1.5', unitPrice: '10.00', discountPercent: '0.00', itbisRate: '0.00', itbisExempt: true }])
   })
 
+  it('una línea exenta frente a una de tasa 0: solo la exenta lleva itbisExempt; descuento vacío se omite', () => {
+    const body = toInvoiceRequest(parse(valid({
+      lines: [
+        { productId: 'p1', quantity: '1', unitPrice: '10.00', discountPercent: '', itbis: EXEMPT },
+        { productId: 'p2', quantity: '1', unitPrice: '10.00', discountPercent: '', itbis: '0.00' },
+      ],
+    })), 'ISSUED')
+    expect(body.lines).toEqual([
+      { productId: 'p1', quantity: '1', unitPrice: '10.00', itbisRate: '0.00', itbisExempt: true },
+      { productId: 'p2', quantity: '1', unitPrice: '10.00', itbisRate: '0.00' },
+    ])
+  })
+
   it('un borrador vuelve al formulario: exento, porcentaje sin ceros y vencimiento', () => {
     const detail = {
       customerId: 'c1', customerTaxId: null, receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CREDIT', issueDate: '2026-12-01',
@@ -115,9 +144,9 @@ describe('payload', () => {
 })
 
 describe('valores propuestos', () => {
-  it('vencimiento: emisión + plazo del cliente o, sin él, el de la configuración', () => {
-    expect(proposeDueDate('2026-12-15', 45, 30)).toBe('2027-01-29')
-    expect(proposeDueDate('2026-12-15', null, 30)).toBe('2027-01-14')
+  it('vencimiento: emisión + defaultCreditTermDays de la configuración', () => {
+    expect(proposeDueDate('2026-12-15', 45)).toBe('2027-01-29')
+    expect(proposeDueDate('2026-12-15', 30)).toBe('2027-01-14')
   })
 
   it('ITBIS del producto: 0.00 del catálogo es exento; sin tasa, el de la configuración', () => {

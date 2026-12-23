@@ -44,16 +44,17 @@ export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): I
 
 /** Vista previa de una línea del formulario, con la misma regla que el servidor. */
 export const previewLine = (line: InvoiceLineFormValues): Amounts =>
-  calculateLineAmounts({ quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: rateOf(line.itbis) })
+  calculateLineAmounts({
+    quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent.trim() || '0', itbisRate: rateOf(line.itbis),
+  })
 
 export const previewTotals = (lines: readonly InvoiceLineFormValues[]) => sumAmounts(lines.map(previewLine))
 
 /**
- * Vencimiento propuesto al elegir crédito: la emisión más el plazo del cliente o, si no tiene, el de la configuración
- * (`defaultCreditTermDays`).
+ * Vencimiento propuesto al elegir crédito: la emisión más `defaultCreditTermDays` de la configuración de la empresa.
+ * Los clientes aún no tienen plazo propio (`creditTermDays`, pendiente en customer-service).
  */
-export const proposeDueDate = (issueDate: string, customerTermDays: number | null, defaultTermDays: number) =>
-  addDays(issueDate, customerTermDays ?? defaultTermDays)
+export const proposeDueDate = (issueDate: string, defaultTermDays: number) => addDays(issueDate, defaultTermDays)
 
 /** Tasa del catálogo → opción del desplegable: en el catálogo `0.00` significa exento (docs/api/products.md). */
 export const itbisOfProduct = (taxRate: string | null | undefined, fallback: string) => {

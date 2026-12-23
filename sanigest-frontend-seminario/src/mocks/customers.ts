@@ -3,13 +3,14 @@ import { CUSTOMER_FORM_DEFAULTS, customerSchema, type CustomerFormInput } from '
 import type { CustomerDetail, CustomerListItem, CustomersSummary } from '@/features/customers/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import {
-  companyOf, fold, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, seedRnc, splitVersion,
+  companyOf, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, seedRnc, splitVersion,
 } from './support'
 
 /**
- * Backend simulado del contrato propuesto en docs/api/customers-list.md: listado, resumen, detalle y edición, para los
- * tests (MSW en Node) y, con VITE_MOCK_CUSTOMERS, en el navegador. Guarda el detalle completo de cada cliente; el
- * listado y el resumen se derivan de él.
+ * Backend simulado de clientes para los tests (MSW en Node) y, con VITE_MOCK_CUSTOMERS o VITE_MOCK_INVOICES, en el
+ * navegador. Listado y ficha siguen el contrato oficial (docs/invoice-api.md del backend: `q`, `status`, `sort`,
+ * `outstandingBalance: null`); resumen, edición y `version` siguen el propuesto (docs/api/customers-list.md), que el
+ * backend aún no tiene. Guarda el detalle completo de cada cliente; el listado y el resumen se derivan de él.
  *
  * El alta no se simula: `POST /customers` ya tiene backend y sigue yendo al real. Por eso un cliente creado allí no
  * existe aquí y su ficha simulada responde 404.
@@ -37,33 +38,27 @@ const EMPTY_CUSTOMER: Editable = {
 }
 
 /** Las 3 filas de la maqueta (data/ejemplos.js): las dos primeras a crédito, como en clientes.js. */
-const MOCKUP_ROWS: ReadonlyArray<Partial<Editable> & { outstandingBalance: string }> = [
+const MOCKUP_ROWS: ReadonlyArray<Partial<Editable>> = [
   {
     fullName: 'Sarai Rodríguez', primaryPhone: '(809) 555-0182', email: 'sarai@example.com', paymentTerm: 'CREDIT',
     address: 'Calle El Sol 45, Centro', province: 'Santiago', municipality: 'Santiago de los Caballeros',
-    outstandingBalance: '84500.00',
   },
-  {
-    fullName: 'Joan Manuel Vásquez', primaryPhone: '(829) 555-0147', email: 'joan@example.com', paymentTerm: 'CREDIT',
-    outstandingBalance: '32750.00',
-  },
+  { fullName: 'Joan Manuel Vásquez', primaryPhone: '(829) 555-0147', email: 'joan@example.com', paymentTerm: 'CREDIT' },
   // Sin cédula: como consumidor final no la necesita (facturación no le permite crédito fiscal).
-  {
-    fullName: 'Ángel Manuel Francis Santana', primaryPhone: '(849) 555-0129', email: 'angel@example.com', taxId: null,
-    outstandingBalance: '0.00',
-  },
+  { fullName: 'Ángel Manuel Francis Santana', primaryPhone: '(849) 555-0129', email: 'angel@example.com', taxId: null },
 ]
 const SEED_PEOPLE = ['Ana Pérez', 'José Rodríguez', 'Carmen Báez', 'Luis Peña', 'Rosa Tavárez']
 const SEED_FIRMS = ['Colmado', 'Farmacia', 'Constructora', 'Cafetería', 'Transporte']
 
 /** Datos de ejemplo de una empresa: siempre los mismos, para que los tests y las capturas sean reproducibles. */
 function seed(companyId: number): CustomerDetail[] {
-  const make = (i: number, row: Partial<Editable> & { outstandingBalance: string | null }): CustomerDetail => {
+  // Saldo `null`: no hay Cuentas por cobrar (tampoco en el backend).
+  const make = (i: number, row: Partial<Editable>): CustomerDetail => {
     const at = new Date(SEED_BASE_TIME + i * DAY_MS).toISOString()
     return {
       ...EMPTY_CUSTOMER, taxId: seedRnc(i), ...row,
       id: `00000000-0000-4000-9000-${String(companyId).padStart(4, '0')}${String(i).padStart(8, '0')}`,
-      companyId, createdBy: MOCK_CREATED_BY, createdAt: at, updatedAt: at, version: 0,
+      companyId, createdBy: MOCK_CREATED_BY, createdAt: at, updatedAt: at, version: 0, outstandingBalance: null,
     }
   }
   const rows = MOCKUP_ROWS.map((row, i) => make(i, row))
@@ -75,7 +70,6 @@ function seed(companyId: number): CustomerDetail[] {
       primaryPhone: n % 5 === 4 ? null : `(809) 555-${String(3000 + n * 37).padStart(4, '0')}`,
       fiscalReceiptType: isFirm ? 'TAX_CREDIT' : 'FINAL_CONSUMER',
       status: n % 6 === 5 ? 'INACTIVE' : 'ACTIVE',
-      outstandingBalance: n % 3 === 2 ? null : `${(n + 1) * 950}.${String((n * 7) % 100).padStart(2, '0')}`,
     }))
   }
   return rows
@@ -101,15 +95,21 @@ export function resetCustomersMock(): void {
   store.clear()
 }
 
+/**
+ * Como `CustomerSpecifications`: sin mayúsculas pero **con** acentos ("angel" no encuentra "Ángel") en nombre, correo
+ * y teléfono; si son solo dígitos (sin guiones ni espacios), también en el documento y en el teléfono.
+ */
 function matchesCustomer(c: CustomerDetail, q: string): boolean {
-  if ([c.fullName, c.primaryPhone, c.email].some((v) => v !== null && fold(v).includes(fold(q)))) return true
-  const digits = q.replace(/[-\s]/g, '')
-  return /^[0-9]+$/.test(digits) && c.taxId !== null && c.taxId.includes(digits)
+  const text = q.toLowerCase()
+  if ([c.fullName, c.primaryPhone, c.email].some((v) => v != null && v.toLowerCase().includes(text))) return true
+  const digits = text.replace(/[-\s]/g, '')
+  return /^[0-9]+$/.test(digits) && [c.taxId, c.primaryPhone].some((v) => v != null && v.includes(digits))
 }
 
+/** `outstandingBalance` siempre `null`, como customer-service hasta que exista Cuentas por cobrar. */
 const toListItem = (c: CustomerDetail): CustomerListItem => ({
   id: c.id, customerType: c.customerType, fullName: c.fullName, taxId: c.taxId, primaryPhone: c.primaryPhone,
-  paymentTerm: c.paymentTerm, status: c.status, outstandingBalance: c.outstandingBalance,
+  paymentTerm: c.paymentTerm, status: c.status, outstandingBalance: null,
 })
 
 /** Suma en centavos enteros, sin pasar los montos por decimales binarios. */
