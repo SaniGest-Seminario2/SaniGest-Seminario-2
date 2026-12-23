@@ -21,6 +21,8 @@ import { EditInvoiceRoute } from '@/features/invoices/EditInvoicePage'
 import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
 import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
 import { NewInvoiceRoute } from '@/features/invoices/NewInvoicePage'
+import { CashRoute } from '@/features/cash/CashPage'
+import { CashSessionsRoute } from '@/features/cash/CashSessionsPage'
 import { PayableDetailRoute } from '@/features/payables/PayableDetailPage'
 import { PayablesListRoute } from '@/features/payables/PayablesListPage'
 import { ReceivableDetailRoute } from '@/features/receivables/ReceivableDetailPage'
@@ -101,6 +103,9 @@ export const routes: RouteObject[] = [
               // Detrás de VITE_FEATURE_PAYABLES: con el flag apagado responde "Página no encontrada".
               { path: 'payables', element: <PayablesListRoute /> },
               { path: 'payables/:purchaseId', element: <PayableDetailRoute /> },
+              // Detrás de VITE_FEATURE_CASH: con el flag apagado responde "Página no encontrada".
+              { path: 'cash', element: <CashRoute /> },
+              { path: 'cash/sessions', element: <CashSessionsRoute /> },
             ],
           },
         ],

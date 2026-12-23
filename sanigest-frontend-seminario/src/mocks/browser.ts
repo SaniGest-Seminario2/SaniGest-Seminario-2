@@ -14,6 +14,8 @@ export async function startMocks(): Promise<void> {
   if (featureFlags.mockProducts) handlers.push(...(await import('./products')).createProductsHandlers())
   if (featureFlags.mockPurchases) handlers.push(...(await import('./purchases')).createPurchasesHandlers())
   if (featureFlags.mockInvoices) handlers.push(...(await import('./invoices')).createInvoicesHandlers())
+  // Solo turnos: las facturas y los pagos son los de cuentas por cobrar (real o su mock).
+  if (featureFlags.mockCash) handlers.push(...(await import('./cash')).createCashHandlers())
   if (featureFlags.mockReceivables) handlers.push(...(await import('./receivables')).createReceivablesHandlers())
   if (featureFlags.mockPayables) handlers.push(...(await import('./payables')).createPayablesHandlers())
   if (handlers.length === 0) return

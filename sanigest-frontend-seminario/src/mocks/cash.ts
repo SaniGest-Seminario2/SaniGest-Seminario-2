@@ -1,0 +1,315 @@
+import { delay, http } from 'msw'
+import {
+  cashDifference, closingNotesRequired, collectionTotals, NOTES_MAX, NOTES_REQUIRED, toTenders, validateCollection,
+} from '@/features/cash/model/cashMath'
+import {
+  SESSION_STATUSES, TENDER_METHODS, type CashSession, type CashSessionDetail, type Collection, type CreateCollectionResponse,
+  type SessionTotals, type TenderMethod,
+} from '@/features/cash/model/types'
+import type { ReceivableDetail } from '@/features/receivables/model/types'
+import { apiBaseUrl } from '@/shared/config/env'
+import { todayIso } from '@/shared/lib/businessDate'
+import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
+import { NORMALIZED_MONEY } from '@/shared/lib/money'
+import { companyOf, dateParam, enumParam, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
+
+/**
+ * Backend simulado de caja y cobros (contrato propuesto en src/features/cash/api/contract.md): para los tests (MSW en
+ * Node) y, con VITE_MOCK_CASH, en el navegador.
+ *
+ * Solo simula los turnos: **no** responde `/receivables`. Las facturas son las de cuentas por cobrar (billing-service real
+ * o su mock) y cada cobro se registra como hace el backend propuesto: un `POST /invoices/{id}/payments` por medio,
+ * con el cambio descontado del efectivo, reenviando el token. Los turnos son por usuario (el token de la petición) y empresa; cada usuario empieza con un turno cerrado previo con diferencia negativa. Aplica todas las
+ * reglas del contrato: un turno abierto por usuario, excedente frente al efectivo, referencias, 409 enmascarado e
+ * idempotencia por `Idempotency-Key`. La hora sale de `now` (inyectable).
+ */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const MOCK_CASHIER = 'Usuario de prueba'
+
+type Session = Omit<CashSession, 'totals'> & { collections: Collection[] }
+type CompanyStore = {
+  sessions: Session[]
+  /** Usuarios ya sembrados (con su turno cerrado previo). */
+  seeded: Set<string>
+  nextSession: number
+  nextCollection: number
+  /** `método:clave` → respuesta del primer intento con ella. */
+  idempotency: Map<string, { status: number; data: unknown }>
+}
+
+const store = new Map<number, CompanyStore>()
+/** Claves de cobro en curso. */
+const inflight = new Set<string>()
+const pad = (n: number, width: number) => String(n).padStart(width, '0')
+
+function companyStore(companyId: number): CompanyStore {
+  let current = store.get(companyId)
+  if (!current) {
+    current = { sessions: [], seeded: new Set(), nextSession: 1, nextCollection: 1, idempotency: new Map() }
+    store.set(companyId, current)
+  }
+  return current
+}
+
+/** Vacía la memoria (entre tests). */
+export function resetCashMock(): void {
+  store.clear()
+}
+
+// === Derivados ===
+
+function totalsOf(s: Session): SessionTotals {
+  const tenders = s.collections.flatMap((c) => c.tenders)
+  const cash = addMoney(...tenders.filter((t) => t.method === 'CASH').map((t) => t.amount))
+  const cashChange = addMoney(...s.collections.map((c) => c.change))
+  const netCash = subtractMoney(cash, cashChange)
+  return {
+    collected: addMoney(...s.collections.map((c) => c.applied)), cash, cashChange, netCash,
+    otherMethods: addMoney(...tenders.filter((t) => t.method !== 'CASH').map((t) => t.amount)),
+    expectedCash: addMoney(s.openingFloat, netCash), count: s.collections.length,
+  }
+}
+
+const toSession = ({ collections: _c, ...s }: Session): CashSession => ({ ...s, totals: totalsOf({ ...s, collections: _c }) })
+const toDetail = (s: Session): CashSessionDetail => ({ ...toSession(s), collections: [...s.collections].reverse() })
+
+const sessionNumber = (n: number) => `CAJ-${pad(n, 6)}`
+
+/** Turno cerrado previo del usuario: un cobro en efectivo y un faltante de RD$ 150.00. */
+function seedUser(current: CompanyStore, userKey: string, user: string, now: Date) {
+  if (current.seeded.has(userKey)) return
+  current.seeded.add(userKey)
+  const openedAt = new Date(now.getTime() - 26 * 3_600_000).toISOString()
+  const closedAt = new Date(now.getTime() - 17 * 3_600_000).toISOString()
+  const n = current.nextSession++
+  const collection: Collection = {
+    id: crypto.randomUUID(), number: `REC-${pad(current.nextCollection++, 6)}`, invoiceId: '00000000-0000-4000-c000-000000000000',
+    invoiceNumber: 'FAC-000001', customerName: 'Cliente de contado', received: '1500.00', applied: '1500.00', change: '0.00',
+    tenders: [{ method: 'CASH', amount: '1500.00', reference: null }], notes: null, createdAt: openedAt,
+  }
+  const session: Session = {
+    id: crypto.randomUUID(), number: sessionNumber(n), cashierId: userKey, openedBy: user, openedAt, openingFloat: '2000.00',
+    status: 'CLOSED', version: 3, countedCash: '3350.00', difference: '-150.00', closedAt, closedBy: user,
+    notes: 'Faltante por cambio mal entregado', collections: [collection],
+  }
+  current.sessions.push(session)
+}
+
+const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
+
+function unknownFields(body: Record<string, unknown>, allowed: readonly string[]): string[] {
+  return Object.keys(body).filter((k) => !allowed.includes(k)).map((k) => `${k}: campo no permitido`)
+}
+
+const asObject = (raw: unknown) => (raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : null)
+const isVersion = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
+
+type Options = { latencyMs?: number; now?: () => Date; user?: string }
+
+export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_CASHIER }: Options = {}) {
+  const base = `${apiBaseUrl}/companies/:companyId`
+
+  /** Empresa, usuario (por su token) y almacén; o la respuesta de error. */
+  function context(request: Request, rawCompanyId: unknown) {
+    const companyId = companyOf(request, rawCompanyId)
+    if (typeof companyId !== 'number') return { error: companyId } as const
+    const userKey = request.headers.get('Authorization') ?? ''
+    const current = companyStore(companyId)
+    seedUser(current, userKey, user, now())
+    return { companyId, current, userKey } as const
+  }
+
+  /** Mismo método y clave → la primera respuesta. */
+  function remembered(current: CompanyStore, scope: string, key: string | null) {
+    if (!key || !UUID.test(key)) return { error: invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID']) } as const
+    const hit = current.idempotency.get(`${scope}:${key}`)
+    return hit ? { replay: respond(hit.status, true, 'Operación repetida', hit.data) } as const : { id: `${scope}:${key}` } as const
+  }
+
+  function store201(current: CompanyStore, id: string, status: number, message: string, data: unknown) {
+    current.idempotency.set(id, { status, data })
+    return respond(status, true, message, data)
+  }
+
+  return [
+    // --- Turnos ---
+    http.get(`${base}/cash-sessions/current`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const ctx = context(request, params.companyId)
+      if ('error' in ctx) return ctx.error
+      const open = ctx.current.sessions.find((s) => s.cashierId === ctx.userKey && s.status === 'OPEN')
+      return open ? respond(200, true, 'Turno obtenido', toSession(open)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.get(`${base}/cash-sessions`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const ctx = context(request, params.companyId)
+      if ('error' in ctx) return ctx.error
+      const url = new URL(request.url)
+      const errors: string[] = []
+      const status = enumParam(url, 'status', SESSION_STATUSES, errors)
+      const from = dateParam(url, 'from', errors)
+      const to = dateParam(url, 'to', errors)
+      if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
+      const cashierId = url.searchParams.get('cashierId') ?? undefined
+      const page = queryInt(url, 'page', 0, 10_000, 0, errors)
+      const size = queryInt(url, 'size', 1, 100, 20, errors)
+      if (errors.length > 0) return invalid(errors)
+      const rows = ctx.current.sessions
+        .filter((s) => (!status || s.status === status) && (!cashierId || s.cashierId === cashierId))
+        .filter((s) => { const day = todayIso(new Date(s.openedAt)); return (!from || day >= from) && (!to || day <= to) })
+        .sort((a, b) => b.openedAt.localeCompare(a.openedAt) || b.number.localeCompare(a.number))
+        .map(toSession)
+      return respond(200, true, 'Turnos obtenidos', {
+        items: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size),
+      })
+    }),
+    http.get(`${base}/cash-sessions/:sessionId`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const ctx = context(request, params.companyId)
+      if ('error' in ctx) return ctx.error
+      const found = ctx.current.sessions.find((s) => s.id === params.sessionId)
+      return found ? respond(200, true, 'Turno obtenido', toDetail(found)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.post(`${base}/cash-sessions`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const ctx = context(request, params.companyId)
+      if ('error' in ctx) return ctx.error
+      const body = asObject(await request.json().catch(() => null))
+      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      const memo = remembered(ctx.current, 'open', request.headers.get('Idempotency-Key'))
+      if ('error' in memo) return memo.error
+      if ('replay' in memo) return memo.replay
+      if (!body) return invalid(['body: Debe ser un objeto JSON'])
+      const errors = unknownFields(body, ['openingFloat'])
+      const openingFloat = body.openingFloat
+      if (typeof openingFloat !== 'string' || !NORMALIZED_MONEY.test(openingFloat)) errors.push('openingFloat: Debe ser un monto ≥ 0 con 2 decimales')
+      if (errors.length > 0) return invalid(errors)
+      if (ctx.current.sessions.some((s) => s.cashierId === ctx.userKey && s.status === 'OPEN')) return maskedConflict()
+      const session: Session = {
+        id: crypto.randomUUID(), number: sessionNumber(ctx.current.nextSession++), cashierId: ctx.userKey, openedBy: user,
+        openedAt: now().toISOString(), openingFloat: openingFloat as string, status: 'OPEN', version: 0, countedCash: null,
+        difference: null, closedAt: null, closedBy: null, notes: null, collections: [],
+      }
+      ctx.current.sessions.push(session)
+      return store201(ctx.current, memo.id, 201, 'Caja abierta', toSession(session))
+    }),
+    http.post(`${base}/cash-sessions/:sessionId/close`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const ctx = context(request, params.companyId)
+      if ('error' in ctx) return ctx.error
+      const body = asObject(await request.json().catch(() => null))
+      const memo = remembered(ctx.current, 'close', request.headers.get('Idempotency-Key'))
+      if ('error' in memo) return memo.error
+      if ('replay' in memo) return memo.replay
+      const found = ctx.current.sessions.find((s) => s.id === params.sessionId && s.cashierId === ctx.userKey)
+      if (!found) return respond(404, false, NOT_FOUND, null)
+      if (!body) return invalid(['body: Debe ser un objeto JSON'])
+      const errors = unknownFields(body, ['countedCash', 'notes', 'version'])
+      const { countedCash, notes, version } = body
+      if (typeof countedCash !== 'string' || !NORMALIZED_MONEY.test(countedCash)) errors.push('countedCash: Debe ser un monto ≥ 0 con 2 decimales')
+      if (notes !== undefined && notes !== null && (typeof notes !== 'string' || notes.trim().length > NOTES_MAX)) errors.push(`notes: No debe superar ${NOTES_MAX} caracteres`)
+      if (!isVersion(version)) errors.push('version: Es obligatorio y debe ser un entero')
+      if (errors.length > 0) return invalid(errors)
+      if (found.status !== 'OPEN' || version !== found.version) return maskedConflict()
+      const expected = totalsOf(found).expectedCash
+      const difference = cashDifference(countedCash as string, expected) as string
+      const text = typeof notes === 'string' ? notes.trim() : ''
+      if (closingNotesRequired(difference) && text === '') return invalid([`notes: ${NOTES_REQUIRED}`])
+      Object.assign(found, {
+        status: 'CLOSED', countedCash, difference, closedAt: now().toISOString(), closedBy: user, notes: text || null, version: found.version + 1,
+      })
+      return store201(ctx.current, memo.id, 200, 'Caja cerrada', toSession(found))
+    }),
+    http.post(`${base}/cash-sessions/:sessionId/collections`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const ctx = context(request, params.companyId)
+      if ('error' in ctx) return ctx.error
+      const body = asObject(await request.json().catch(() => null))
+      const memo = remembered(ctx.current, 'collect', request.headers.get('Idempotency-Key'))
+      if ('error' in memo) return memo.error
+      if ('replay' in memo) return memo.replay
+      // Este alta espera a cuentas por cobrar: la misma clave en curso no registra otro cobro.
+      if (inflight.has(memo.id)) return maskedConflict()
+      inflight.add(memo.id)
+      try {
+        return await collect(ctx, memo.id, body, params.sessionId)
+      } finally {
+        inflight.delete(memo.id)
+      }
+    }),
+  ]
+
+  async function collect(ctx: { companyId: number; current: CompanyStore; userKey: string }, memoId: string,
+    body: Record<string, unknown> | null, sessionId: unknown) {
+      const session = ctx.current.sessions.find((s) => s.id === sessionId && s.cashierId === ctx.userKey)
+      if (!session) return respond(404, false, NOT_FOUND, null)
+      if (!body) return invalid(['body: Debe ser un objeto JSON'])
+      const errors = unknownFields(body, ['invoiceId', 'invoiceVersion', 'tenders', 'notes', 'sessionVersion'])
+      if (!isVersion(body.invoiceVersion)) errors.push('invoiceVersion: Es obligatorio y debe ser un entero')
+      if (!isVersion(body.sessionVersion)) errors.push('sessionVersion: Es obligatorio y debe ser un entero')
+      const rawTenders = Array.isArray(body.tenders) ? body.tenders.map(asObject) : null
+      if (!rawTenders || rawTenders.some((t) => !t)) errors.push('tenders: Debe ser una lista de medios de pago')
+      const tenders = (rawTenders ?? []).filter((t) => t !== null).map((t) => ({
+        method: t.method as TenderMethod, amount: typeof t.amount === 'string' ? t.amount : '',
+        reference: typeof t.reference === 'string' ? t.reference : '',
+      }))
+      tenders.forEach((t, i) => { if (!TENDER_METHODS.includes(t.method)) errors.push(`tenders[${i}].method: Valor no permitido. Valores: ${TENDER_METHODS.join(', ')}`) })
+      const notes = typeof body.notes === 'string' ? body.notes : ''
+      if (errors.length > 0) return invalid(errors)
+      const invoiceId = String(body.invoiceId ?? '')
+      if (!UUID.test(invoiceId)) return invalid(['invoiceId: Debe ser un UUID'])
+      const headers = { Authorization: ctx.userKey, 'Content-Type': 'application/json' }
+      const receivableUrl = `${apiBaseUrl}/companies/${ctx.companyId}/receivables/${invoiceId}`
+      const read = await fetch(receivableUrl, { headers })
+      if (read.status === 404) return invalid(['invoiceId: No es una cuenta por cobrar'])
+      if (!read.ok) return respond(read.status, false, 'No se pudo leer la cuenta por cobrar', null)
+      const invoice = (await read.json() as { data: ReceivableDetail }).data
+      // El conflicto se decide antes que el saldo: con la factura ya pagada, el motivo es el 409, no el monto.
+      if (session.status !== 'OPEN' || body.sessionVersion !== session.version || toCents(invoice.balance) === 0n
+        || body.invoiceVersion !== invoice.invoiceVersion) return maskedConflict()
+      const check = validateCollection(invoice.balance, tenders, notes)
+      if (!check.valid) {
+        const lineErrors = check.errors.lines.flatMap((l, i) => Object.entries(l).map(([field, message]) => `tenders[${i}].${field}: ${message}`))
+        return invalid([...(check.errors.tenders ? [`tenders: ${check.errors.tenders}`] : []), ...lineErrors, ...(check.errors.notes ? [`notes: ${check.errors.notes}`] : [])])
+      }
+      const totals = collectionTotals(invoice.balance, tenders)
+      // Un pago de factura por medio con su importe aplicado: el cambio se descuenta del efectivo.
+      let change = toCents(totals.change)
+      const payments = toTenders(tenders).map((t) => {
+        let cents = toCents(t.amount)
+        if (t.method === 'CASH' && change > 0n) { const used = change < cents ? change : cents; cents -= used; change -= used }
+        return { ...t, applied: cents }
+      }).filter((t) => t.applied > 0n)
+      let version = invoice.invoiceVersion
+      let last: { balance: string; paymentStatus: 'PENDING' | 'PARTIAL' | 'PAID'; invoiceVersion: number } | null = null
+      for (const p of payments) {
+        const paid = await fetch(`${apiBaseUrl}/companies/${ctx.companyId}/invoices/${invoiceId}/payments`, {
+          method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
+          body: JSON.stringify({
+            amount: fromCents(p.applied), paymentDate: todayIso(now()), method: p.method, reference: p.reference,
+            notes: notes.trim() || null, invoiceVersion: version,
+          }),
+        })
+        const json = await paid.json().catch(() => null) as { message?: string; data: unknown } | null
+        if (!paid.ok) return respond(paid.status, false, json?.message ?? 'No se pudo registrar el pago', json?.data ?? null)
+        const result = json?.data as { balance: string; paymentStatus: 'PENDING' | 'PARTIAL' | 'PAID'; invoiceVersion: number }
+        version = result.invoiceVersion
+        last = result
+      }
+      const collection: Collection = {
+        id: crypto.randomUUID(), number: `REC-${pad(ctx.current.nextCollection++, 6)}`, invoiceId,
+        invoiceNumber: invoice.invoiceNumber, customerName: invoice.customerName, received: totals.received, applied: totals.applied,
+        change: totals.change, tenders: toTenders(tenders), notes: notes.trim() || null, createdAt: now().toISOString(),
+      }
+      session.collections.push(collection)
+      session.version += 1
+      const response: CreateCollectionResponse = {
+        collection,
+        invoice: last ?? { balance: invoice.balance, paymentStatus: invoice.paymentStatus, invoiceVersion: invoice.invoiceVersion },
+        session: { totals: totalsOf(session), version: session.version },
+      }
+      return store201(ctx.current, memoId, 201, 'Cobro registrado correctamente', response)
+  }
+}
+

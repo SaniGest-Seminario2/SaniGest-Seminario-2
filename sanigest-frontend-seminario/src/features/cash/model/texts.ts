@@ -1,0 +1,29 @@
+import { formatMoney } from '@/shared/lib/money'
+
+export const CASH_TITLE = 'Caja y cobros'
+export const CASH_DESCRIPTION = 'Consulta facturas y prepara cobros de clientes.'
+export const SESSIONS_TITLE = 'Historial de turnos'
+export const MOCK_BADGE = 'Datos de prueba'
+export const OPEN_LABEL = 'Abrir caja'
+export const CLOSE_LABEL = 'Arqueo y cierre'
+export const CLOSED_STATUS = 'Caja cerrada'
+export const OPEN_FIRST = 'Abre la caja primero'
+export const SEARCH_PLACEHOLDER = 'Buscar factura o cliente'
+export const NO_PENDING = 'Sin facturas pendientes'
+export const NO_PENDING_RESULTS = 'No hay facturas pendientes que coincidan'
+export const NO_COLLECTIONS = 'Aún no hay cobros en este turno'
+export const OPENING_PROMPT = 'Introduce el fondo inicial del turno.'
+
+export const SESSION_CHANGED = 'El turno cambió; revisa los datos y vuelve a confirmar.'
+export const ALREADY_OPEN = 'Ya tienes un turno abierto.'
+export const INVOICE_CHANGED = 'La factura o el turno cambiaron; revisa el saldo y vuelve a confirmar.'
+export const ALREADY_PAID = 'Esta factura ya está pagada.'
+export const UNCERTAIN = 'No sabemos si se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
+
+/** `"2026-12-23T12:03:00Z"` → `"08:03"` en Santo Domingo. */
+const time = new Intl.DateTimeFormat('es-DO', { timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+export const formatTime = (iso: string) => time.format(new Date(iso))
+
+export const openStatus = (number: string, openedAt: string, openingFloat: string) =>
+  `Caja abierta · ${number} desde ${formatTime(openedAt)} · Fondo ${formatMoney(openingFloat)}`
+export const closingPrompt = (expected: string) => `Efectivo esperado: ${formatMoney(expected)}. Introduce el efectivo contado.`
