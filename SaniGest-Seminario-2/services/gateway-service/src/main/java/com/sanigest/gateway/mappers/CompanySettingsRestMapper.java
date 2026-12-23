@@ -34,7 +34,7 @@ public final class CompanySettingsRestMapper {
     static final Set<String> INVENTORY = Set.of("mainWarehouseName", "valuationMethod", "lowStockAlert",
         "blockSalesWithoutStock");
     static final Set<String> DOCUMENTS = Set.of("invoiceDisplayName", "invoiceFooter", "quotePrefix", "receiptPrefix",
-        "showLogo", "showContact");
+        "showLogo", "showContact", "emailInvoiceOnIssue");
     static final int MAX_RECEIPT_TYPES = 10;
 
     private CompanySettingsRestMapper() {}
@@ -86,7 +86,9 @@ public final class CompanySettingsRestMapper {
                 .setInvoiceDisplayName(s.optionalText(d, "invoiceDisplayName"))
                 .setInvoiceFooter(s.optionalText(d, "invoiceFooter"))
                 .setQuotePrefix(s.text(d, "quotePrefix")).setReceiptPrefix(s.text(d, "receiptPrefix"))
-                .setShowLogo(s.bool(d, "showLogo")).setShowContact(s.bool(d, "showContact")));
+                .setShowLogo(s.bool(d, "showLogo")).setShowContact(s.bool(d, "showContact"))
+                // Opcional: un cliente anterior a este campo no lo envía y el envío queda desactivado.
+                .setEmailInvoiceOnIssue(s.optionalBool(d, "emailInvoiceOnIssue")));
         }
         return builder.build();
     }
@@ -107,7 +109,7 @@ public final class CompanySettingsRestMapper {
             new CompanySettingsBody.Inventory(i.getMainWarehouseName(), i.getValuationMethod(), i.getLowStockAlert(),
                 i.getBlockSalesWithoutStock()),
             new CompanySettingsBody.Documents(d.getInvoiceDisplayName(), d.getInvoiceFooter(), d.getQuotePrefix(),
-                d.getReceiptPrefix(), d.getShowLogo(), d.getShowContact()),
+                d.getReceiptPrefix(), d.getShowLogo(), d.getShowContact(), d.getEmailInvoiceOnIssue()),
             r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
             blankToNull(r.getUpdatedBy()));
     }
@@ -165,6 +167,11 @@ public final class CompanySettingsRestMapper {
             }
             shape.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser un número entero"));
             return 0;
+        }
+
+        /** Ausente = {@code false}; presente, debe ser booleano. */
+        boolean optionalBool(Map<String, Object> json, String field) {
+            return json.get(field) == null ? false : bool(json, field);
         }
 
         boolean bool(Map<String, Object> json, String field) {

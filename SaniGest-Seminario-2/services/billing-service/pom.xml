@@ -128,6 +128,12 @@
             <artifactId>inventory-event-contract</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
+        <!-- Factura emitida, para el correo al cliente (Notification Service). -->
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>billing-event-contract</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
         <!-- JPA integration testing -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -9,7 +9,10 @@ package com.sanigest.notification.enums;
 public enum NotificationType {
 
     /** Invitación a una empresa: companyId, referenceId (id de la invitación) y expiración obligatorios. */
-    COMPANY_INVITATION(true, true, true);
+    COMPANY_INVITATION(true, true, true),
+
+    /** Factura emitida enviada al cliente: companyId y referenceId (id de la factura) obligatorios; no vence. */
+    INVOICE_ISSUED(true, true, false);
 
     private final boolean requiresCompany;
     private final boolean requiresReference;

@@ -1,6 +1,7 @@
 package com.sanigest.company.service;
 
 import com.sanigest.company.dtos.CompanySettingsView;
+import com.sanigest.company.dtos.InvoiceSenderView;
 import com.sanigest.company.dtos.DeclinedInvitation;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 
@@ -190,6 +191,10 @@ public class CompanyManagementFacade {
 
     public CompanySettingsView getSettings(Long companyId) {
         return run("get_company_settings", actor -> settings.get(companyId, actor.userId()));
+    }
+
+    public InvoiceSenderView getInvoiceSender(Long companyId) {
+        return run("get_invoice_sender", actor -> settings.invoiceSender(companyId, actor.userId()));
     }
 
     public CompanySettingsView updateSettings(Long companyId, UpdateCompanySettingsCommand command) {

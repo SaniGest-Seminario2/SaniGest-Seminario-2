@@ -277,7 +277,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
     }
   })
 
-  const checkbox = (label: string, name: 'inventory.lowStockAlert' | 'inventory.blockSalesWithoutStock' | 'documents.showLogo' | 'documents.showContact') => (
+  const checkbox = (label: string, name: 'inventory.lowStockAlert' | 'inventory.blockSalesWithoutStock' | 'documents.showLogo' | 'documents.showContact' | 'documents.emailInvoiceOnIssue') => (
     <label className={styles.checkLabel}>
       {label}
       <input type="checkbox" {...register(name)} />
@@ -353,6 +353,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
                   error={err('documents.receiptPrefix')} {...upperCase('documents.receiptPrefix')} />
                 {checkbox('Mostrar logo', 'documents.showLogo')}
                 {checkbox('Mostrar contacto', 'documents.showContact')}
+                {checkbox('Enviar factura por correo al emitir', 'documents.emailInvoiceOnIssue')}
               </div>
             </section>
           </fieldset>

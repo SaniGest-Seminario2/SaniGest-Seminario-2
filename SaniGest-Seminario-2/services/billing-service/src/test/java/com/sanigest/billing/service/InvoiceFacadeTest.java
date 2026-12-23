@@ -9,6 +9,9 @@ import com.sanigest.billing.client.CatalogProductClient;
 import com.sanigest.billing.client.CompanyPermissionClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.CustomerLookupClient;
+import com.sanigest.billing.client.InvoiceSenderClient;
+import com.sanigest.billing.dtos.InvoiceMailing;
+import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.CurrentUserIdentity;
@@ -40,8 +43,9 @@ class InvoiceFacadeTest {
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
     private final CustomerLookupClient customers = mock(CustomerLookupClient.class);
     private final CatalogProductClient products = mock(CatalogProductClient.class);
+    private final InvoiceSenderClient senders = mock(InvoiceSenderClient.class);
     private final InvoiceService service = mock(InvoiceService.class);
-    private final InvoiceFacade facade = new InvoiceFacade(users, permissions, customers, products, service);
+    private final InvoiceFacade facade = new InvoiceFacade(users, permissions, customers, products, senders, service);
 
     @BeforeEach
     void defaults() {
@@ -59,14 +63,49 @@ class InvoiceFacadeTest {
     private ServiceException invalid(InvoiceReceiptType receiptType) {
         var e = assertThrows(ServiceException.class, () -> facade.create(create(receiptType), TOKEN));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        verify(service, never()).create(any(), any(), any(), any());
+        verify(service, never()).create(any(), any(), any(), any(), any());
         return e;
+    }
+
+    private static final InvoiceCustomer WITH_EMAIL = new InvoiceCustomer(CUSTOMER, "Comercial Duarte SRL",
+        WITH_TAX_ID.taxId(), true, "compras@duarte.example");
+
+    @Test
+    void issuingSendsTheInvoiceByEmailWhenTheCompanyEnabledItAndTheCustomerHasEmail() {
+        when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITH_EMAIL));
+        var sender = new InvoiceSender("Ferretería Central", "ventas@central.example", true, null);
+        when(senders.get(10, TOKEN)).thenReturn(sender);
+
+        facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
+
+        verify(service).create(any(), eq(WITH_EMAIL), eq(ITEMS), eq(ACTOR),
+            eq(new InvoiceMailing("compras@duarte.example", sender)));
+    }
+
+    @Test
+    void noEmailWhenTheCompanyDisabledIt() {
+        when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITH_EMAIL));
+        when(senders.get(10, TOKEN)).thenReturn(new InvoiceSender("Ferretería Central", null, false, null));
+
+        facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
+
+        verify(service).create(any(), eq(WITH_EMAIL), eq(ITEMS), eq(ACTOR), isNull());
+    }
+
+    @Test
+    void companyIsNotQueriedWhenTheCustomerHasNoEmailOrTheInvoiceIsADraft() {
+        facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
+        when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITH_EMAIL));
+        facade.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CASH), KEY), TOKEN);
+
+        verify(senders, never()).get(anyLong(), any());
     }
 
     @Test
     void createsWithTheCheckedCustomerAndProducts() {
         var created = mock(Invoice.class);
-        when(service.create(any(), eq(WITH_TAX_ID), eq(ITEMS), eq(ACTOR))).thenReturn(created);
+        when(service.create(any(), eq(WITH_TAX_ID), eq(ITEMS), eq(ACTOR), isNull())).thenReturn(created);
 
         assertSame(created, facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN));
         verify(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
@@ -88,7 +127,7 @@ class InvoiceFacadeTest {
 
         assertSame(existing, facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN));
         verifyNoInteractions(customers, products);
-        verify(service, never()).create(any(), any(), any(), any());
+        verify(service, never()).create(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -104,7 +143,7 @@ class InvoiceFacadeTest {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITHOUT_TAX_ID));
 
         facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
-        verify(service).create(any(), eq(WITHOUT_TAX_ID), eq(ITEMS), eq(ACTOR));
+        verify(service).create(any(), eq(WITHOUT_TAX_ID), eq(ITEMS), eq(ACTOR), isNull());
     }
 
     @Test
@@ -158,7 +197,7 @@ class InvoiceFacadeTest {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(ITEMS.get(PRODUCT)));
         facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
 
-        verify(service, times(2)).create(any(), any(), any(), any());
+        verify(service, times(2)).create(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -180,7 +219,7 @@ class InvoiceFacadeTest {
         var draft = new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), KEY);
 
         facade.create(draft, TOKEN);
-        verify(service).create(any(), any(), any(), any());
+        verify(service).create(any(), any(), any(), any(), any());
     }
 
     private static CatalogItem tracked(String stock) {

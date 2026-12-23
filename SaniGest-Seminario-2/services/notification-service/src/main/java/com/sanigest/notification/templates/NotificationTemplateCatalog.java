@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import com.sanigest.notification.dtos.TemplateIdentifier;
 import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
+import com.sanigest.notification.handlers.InvoiceIssuedEventHandler;
 
 /**
  * Catálogo cerrado de plantillas: qué plantilla corresponde a cada {@link NotificationType}, con qué versiones, idiomas
@@ -39,6 +40,11 @@ public class NotificationTemplateCatalog {
     /** Variables de {@code company-invitation} v1 (todas obligatorias, todas texto). */
     public static final Set<String> COMPANY_INVITATION_VARIABLES = Set.of(
         "applicationName", "companyName", "recipientEmail", "roleDisplayName", "invitationLink", "formattedExpiration");
+
+    /** Variables de {@code invoice-issued} v1 (todas obligatorias, todas texto ya formateado). */
+    public static final Set<String> INVOICE_ISSUED_VARIABLES = Set.of(
+        "applicationName", "companyName", "customerName", "invoiceNumber", "fiscalReceipt", "issueDate",
+        "paymentTerms", "subtotal", "discount", "itbis", "total", "contact", "footer");
 
     private static final Pattern RESOURCE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*/v[1-9][0-9]{0,3}/[a-z]{2,3}/email\\.(?:html|txt)");
 
@@ -72,8 +78,11 @@ public class NotificationTemplateCatalog {
     private final Map<NotificationType, Definition> definitions;
 
     public NotificationTemplateCatalog() {
-        this(Map.of(NotificationType.COMPANY_INVITATION, new Definition(NotificationType.COMPANY_INVITATION,
-            CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COMPANY_INVITATION_VARIABLES)));
+        this(Map.of(
+            NotificationType.COMPANY_INVITATION, new Definition(NotificationType.COMPANY_INVITATION,
+                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COMPANY_INVITATION_VARIABLES),
+            NotificationType.INVOICE_ISSUED, new Definition(NotificationType.INVOICE_ISSUED,
+                InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", INVOICE_ISSUED_VARIABLES)));
     }
 
     NotificationTemplateCatalog(Map<NotificationType, Definition> definitions) {

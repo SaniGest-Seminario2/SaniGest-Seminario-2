@@ -4,10 +4,12 @@ import com.sanigest.billing.client.CatalogProductClient;
 import com.sanigest.billing.client.CompanyPermissionClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.CustomerLookupClient;
+import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoicePage;
 import com.sanigest.billing.dtos.InvoiceQuery;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
@@ -55,14 +57,17 @@ public class InvoiceFacade {
     private final CompanyPermissionClient permissions;
     private final CustomerLookupClient customers;
     private final CatalogProductClient products;
+    private final InvoiceSenderClient senders;
     private final InvoiceService service;
 
     public InvoiceFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
-            CustomerLookupClient customers, CatalogProductClient products, InvoiceService service) {
+            CustomerLookupClient customers, CatalogProductClient products, InvoiceSenderClient senders,
+            InvoiceService service) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.customers = customers;
         this.products = products;
+        this.senders = senders;
         this.service = service;
     }
 
@@ -80,7 +85,8 @@ public class InvoiceFacade {
         }
         var references = references(values, authorization);
         try {
-            return service.create(command, references.customer(), references.products(), actor.userId());
+            return service.create(command, references.customer(), references.products(), actor.userId(),
+                mailing(values, references.customer(), authorization));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
@@ -113,7 +119,20 @@ public class InvoiceFacade {
             throw InvoiceService.alreadyIssued();
         }
         var references = references(values, authorization);
-        return service.update(command, references.customer(), references.products());
+        return service.update(command, references.customer(), references.products(),
+            mailing(values, references.customer(), authorization));
+    }
+
+    /**
+     * Correo de la factura al cliente: solo al emitir, si el cliente tiene correo y la empresa lo activó. La consulta a
+     * Company Service se hace solo en ese caso; si falla, la emisión falla (fail-closed) en lugar de omitir el correo.
+     */
+    private InvoiceMailing mailing(InvoiceCommand values, InvoiceCustomer customer, String authorization) {
+        if (values.status() != InvoiceStatus.ISSUED || customer.email() == null) {
+            return null;
+        }
+        var sender = senders.get(values.companyId(), authorization);
+        return sender.emailOnIssue() ? new InvoiceMailing(customer.email(), sender) : null;
     }
 
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> products) {}

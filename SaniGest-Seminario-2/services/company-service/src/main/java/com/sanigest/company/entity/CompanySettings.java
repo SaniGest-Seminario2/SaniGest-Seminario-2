@@ -71,6 +71,9 @@ public class CompanySettings {
     @Column(name = "receipt_prefix", nullable = false, length = 10) private String receiptPrefix;
     @Column(name = "show_logo", nullable = false) private boolean showLogo;
     @Column(name = "show_contact", nullable = false) private boolean showContact;
+    // DEFAULT: ddl-auto=update añade la columna a filas existentes sin romper el NOT NULL.
+    @Column(name = "email_invoice_on_issue", nullable = false, columnDefinition = "boolean default false not null")
+    private boolean emailInvoiceOnIssue;
 
     /** UUID interno (User Service) de quien guardó por última vez. */
     @Column(name = "updated_by", nullable = false) private UUID updatedBy;
@@ -145,6 +148,7 @@ public class CompanySettings {
         receiptPrefix = d.receiptPrefix();
         showLogo = d.showLogo();
         showContact = d.showContact();
+        emailInvoiceOnIssue = d.emailInvoiceOnIssue();
 
         updatedBy = Objects.requireNonNull(actorId, "actorId");
     }
@@ -159,7 +163,7 @@ public class CompanySettings {
                 openingCardsReceivable, defaultCreditTermDays),
             new CompanySettingsValues.Inventory(mainWarehouseName, valuationMethod, lowStockAlert, blockSalesWithoutStock),
             new CompanySettingsValues.Documents(invoiceDisplayName, invoiceFooter, quotePrefix, receiptPrefix, showLogo,
-                showContact));
+                showContact, emailInvoiceOnIssue));
     }
 
     public Long getCompanyId() { return companyId; }

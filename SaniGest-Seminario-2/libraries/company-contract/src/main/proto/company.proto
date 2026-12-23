@@ -71,6 +71,9 @@ service CompanyService {
   // Exige COMPANY_SETTINGS_UPDATE. Reemplaza las 5 secciones. Concurrencia optimista: si `version` no es la vigente
   // responde ALREADY_EXISTS (409) sin aplicar nada. Operación de escritura: no se reintenta automáticamente.
   rpc UpdateCompanySettings(UpdateCompanySettingsRequest) returns (CompanySettingsResponse);
+  // Remitente de los documentos de venta (Billing Service, delegado). Exige COMPANY_READ, que tiene todo miembro
+  // ACTIVE: un facturador o cajero no puede leer la configuración completa, pero sí lo que necesita su factura.
+  rpc GetInvoiceSender(GetInvoiceSenderRequest) returns (InvoiceSenderResponse);
 }
 message CreateCompanyRequest {
   string name = 1; string legal_name = 2; string tax_id = 3; string company_type = 4;
@@ -369,6 +372,7 @@ message DocumentSettings {
   string receipt_prefix = 4;                  // 1..10, [A-Z0-9-]
   bool show_logo = 5;
   bool show_contact = 6;
+  bool email_invoice_on_issue = 7;            // enviar la factura por correo al cliente al emitirla (por defecto false)
 }
 
 message GetCompanySettingsRequest { int64 company_id = 1; }
@@ -382,6 +386,16 @@ message UpdateCompanySettingsRequest {
   FinanceSettings finance = 5;
   InventorySettings inventory = 6;
   DocumentSettings documents = 7;
+}
+
+message GetInvoiceSenderRequest { int64 company_id = 1; }
+
+message InvoiceSenderResponse {
+  int64 company_id = 1;
+  string display_name = 2;                    // documents.invoice_display_name o, si está vacío, el nombre comercial
+  string email = 3;                           // correo de la empresa; vacío si no tiene
+  bool email_invoice_on_issue = 4;            // documents.email_invoice_on_issue
+  string invoice_footer = 5;                  // documents.invoice_footer
 }
 
 message CompanySettingsResponse {

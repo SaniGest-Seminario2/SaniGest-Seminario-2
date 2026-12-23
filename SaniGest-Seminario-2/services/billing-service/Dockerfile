@@ -43,6 +43,8 @@ RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests
 
 COPY libraries/inventory-event-contract ./libraries/inventory-event-contract
 RUN mvn -B -ntp -f libraries/inventory-event-contract/pom.xml install -DskipTests
+COPY libraries/billing-event-contract ./libraries/billing-event-contract
+RUN mvn -B -ntp -f libraries/billing-event-contract/pom.xml install -DskipTests
 
 COPY libraries/outbox ./libraries/outbox
 RUN mvn -B -ntp -f libraries/outbox/pom.xml install -DskipTests
