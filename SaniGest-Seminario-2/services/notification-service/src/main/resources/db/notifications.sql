@@ -90,3 +90,10 @@ ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS ck_notifications_smtp_message_id,
     ADD CONSTRAINT ck_notifications_smtp_message_id
         CHECK (smtp_message_id IS NULL OR (status IN ('SENT', 'DELIVERY_UNKNOWN') AND btrim(smtp_message_id) <> ''));
+
+-- Tipos de notificacion. Hibernate genera notifications_type_check al crear la tabla con los valores del enum de ese
+-- momento y ddl-auto: update nunca lo actualiza: una base creada antes de INVOICE_ISSUED rechazaria esas filas.
+-- Al anadir un valor a NotificationType, anadirlo tambien aqui.
+ALTER TABLE notifications
+    DROP CONSTRAINT IF EXISTS notifications_type_check,
+    ADD CONSTRAINT notifications_type_check CHECK (type IN ('COMPANY_INVITATION', 'INVOICE_ISSUED'));
