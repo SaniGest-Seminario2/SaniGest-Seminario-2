@@ -39,6 +39,7 @@ Leer el documento del área antes de modificarla.
 - [purchase-api.md](purchase-api.md) — API de compras, gastos y activos (purchasing-service).
 - [invoice-api.md](invoice-api.md) — API de facturas (billing-service) y listado/ficha de clientes.
 - [receivable-api.md](receivable-api.md) — Cuentas por cobrar y cobros (billing-service).
+- [cash-api.md](cash-api.md) — Caja: turnos, cobros en caja, arqueo y cierre (billing-service).
 - [payable-api.md](payable-api.md) — Cuentas por pagar y pagos a proveedores (purchasing-service).
 
 ## Catálogo

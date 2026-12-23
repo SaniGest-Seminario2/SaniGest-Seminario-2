@@ -101,10 +101,11 @@ Generada a partir de `CompanyRolePermissions`.
 | `RECEIVABLES_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
 | `PAYABLES_READ` | ✔ | ✔ |  |  | ✔ | ✔ | ✔ |
 | `PAYABLES_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
+| `CASH_SESSIONS_READ` | ✔ | ✔ |  |  |  | ✔ |  |
 | `REPORTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
 | `REPORTS_EXPORT` | ✔ | ✔ |  |  |  | ✔ |  |
 
-Totales: OWNER 52, ADMIN 50, BILLER 13, CASHIER 10, PURCHASING_MANAGER 14, ACCOUNTANT 20, VIEWER 14.
+Totales: OWNER 53, ADMIN 51, BILLER 13, CASHIER 10, PURCHASING_MANAGER 14, ACCOUNTANT 21, VIEWER 14.
 
 Notas sobre la política:
 
