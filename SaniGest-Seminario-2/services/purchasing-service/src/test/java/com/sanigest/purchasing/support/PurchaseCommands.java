@@ -27,12 +27,18 @@ public final class PurchaseCommands {
     /** 2 × 100.00 con 10 % de descuento y 18 % de ITBIS: subtotal 200.00, descuento 20.00, ITBIS 32.40, total 212.40. */
     public static PurchaseCommand purchase(long companyId, UUID supplierId, PurchaseStatus status,
             PaymentCondition condition) {
+        return purchase(companyId, supplierId, status, condition, ReceptionStatus.PENDING);
+    }
+
+    /** Igual que {@link #purchase(long, UUID, PurchaseStatus, PaymentCondition)} con la recepción indicada. */
+    public static PurchaseCommand purchase(long companyId, UUID supplierId, PurchaseStatus status,
+            PaymentCondition condition, ReceptionStatus reception) {
         return new PurchaseCommand(companyId, PurchaseType.PURCHASE, supplierId, DATE, "F-001",
             ReceiptType.CREDITO_FISCAL, "B0100000001", condition,
             condition == PaymentCondition.CREDIT ? DATE.plusDays(30) : null, null, status,
             List.of(new PurchaseLineCommand(PRODUCT, null, new BigDecimal("2"), new BigDecimal("100.00"),
                 new BigDecimal("10"), new BigDecimal("18"))),
-            ReceptionStatus.PENDING, "Principal", null, null);
+            reception, "Principal", null, null);
     }
 
     /** 1000.00 + 18 % = 1180.00. */

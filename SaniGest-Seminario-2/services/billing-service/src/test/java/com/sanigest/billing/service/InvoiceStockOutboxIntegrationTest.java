@@ -1,0 +1,105 @@
+package com.sanigest.billing.service;
+
+import static com.sanigest.billing.support.Invoices.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.billing.config.PostgreSqlTestConfig;
+import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.UpdateInvoiceCommand;
+import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.contract.inventory.event.StockMovementEvent;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** La emisión de una factura registra en el outbox, en la misma transacción, la salida de sus productos. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class InvoiceStockOutboxIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired private InvoiceService service;
+    @Autowired private InvoiceRepository repository;
+    @Autowired private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void clean() {
+        jdbc.update("DELETE FROM invoice_payments");
+        jdbc.update("DELETE FROM payment_sequences");
+        repository.deleteAll();
+        jdbc.update("DELETE FROM invoice_sequences");
+        jdbc.update("DELETE FROM ncf_sequences");
+        jdbc.update("TRUNCATE outbox_events");
+    }
+
+    @Test
+    void issuingOnCreateRegistersOneOutMovementWithOnlyProducts() {
+        var key = UUID.randomUUID();
+        var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS,
+            ACTOR);
+        // Reintento con la misma clave: devuelve la factura existente y no registra otro movimiento.
+        service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS, ACTOR);
+
+        var rows = outbox();
+        assertEquals(1, rows.size());
+        var row = rows.getFirst();
+        assertEquals("PENDING", row.get("status"));
+        assertEquals(StockMovementEvent.DEFAULT_TOPIC, row.get("topic"));
+        assertEquals("10", row.get("partition_key"));
+        assertEquals(invoice.getId().toString(), row.get("aggregate_id"));
+
+        var event = JSON.readValue((String) row.get("payload"), StockMovementEvent.class);
+        assertEquals(StockMovementEvent.Direction.OUT, event.direction());
+        assertEquals(10, event.companyId());
+        assertEquals(StockMovementEvent.SourceType.SALES_INVOICE, event.source().type());
+        assertEquals(invoice.getNumber(), event.source().documentNumber());
+        // El servicio (Instalación) no mueve existencias.
+        assertEquals(1, event.lines().size());
+        assertEquals(PRODUCT, event.lines().getFirst().productId());
+        assertEquals(0, event.lines().getFirst().quantity().compareTo(new java.math.BigDecimal("2")));
+        assertEquals(row.get("id").toString(), event.id());
+    }
+
+    @Test
+    void draftRegistersNothingUntilItIsIssued() {
+        var draft = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID()),
+            WITH_TAX_ID, ITEMS, ACTOR);
+        assertTrue(outbox().isEmpty());
+
+        service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED)),
+            WITH_TAX_ID, ITEMS);
+
+        assertEquals(1, outbox().size());
+    }
+
+    @Test
+    void invoiceWithOnlyServicesRegistersNothing() {
+        var onlyService = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER,
+            com.sanigest.billing.enums.InvoiceReceiptType.CONSUMIDOR_FINAL, com.sanigest.billing.enums.PaymentCondition.CASH,
+            ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)));
+        service.create(new CreateInvoiceCommand(onlyService, UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+
+        assertTrue(outbox().isEmpty());
+    }
+
+    private List<Map<String, Object>> outbox() {
+        return jdbc.queryForList("SELECT id, status, topic, partition_key, aggregate_id, payload::text AS payload "
+            + "FROM outbox_events");
+    }
+}

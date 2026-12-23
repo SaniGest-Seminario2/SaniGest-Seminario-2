@@ -1,0 +1,59 @@
+package com.sanigest.contract.inventory.event;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
+import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
+import com.sanigest.contract.inventory.event.StockMovementEvent.Source;
+import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+class StockMovementEventTest {
+
+    private static final UUID DOC = UUID.fromString("0c7d8f8e-8b7b-4f57-9a43-1f1f6a0b2c3d");
+    private static final UUID P1 = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID P2 = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final Instant NOW = Instant.parse("2026-12-23T10:00:00Z");
+
+    @Test
+    void groupsLinesOfTheSameProduct() {
+        var event = StockMovementEvent.of(NOW, 7, new Source(SourceType.SALES_INVOICE, DOC, "FAC-1"), Direction.OUT,
+            List.of(new Line(P1, new BigDecimal("2")), new Line(P2, BigDecimal.ONE), new Line(P1, new BigDecimal("1.5"))));
+
+        assertEquals(List.of(new Line(P1, new BigDecimal("3.5")), new Line(P2, BigDecimal.ONE)), event.lines());
+        assertEquals(StockMovementEvent.EVENT_TYPE, event.eventType());
+        assertEquals("7", event.partitionKey());
+    }
+
+    @Test
+    void eventIdIsStablePerDocumentAndDifferentPerSource() {
+        var invoice = new Source(SourceType.SALES_INVOICE, DOC, "FAC-1");
+        assertEquals(StockMovementEvent.eventIdFor(invoice),
+            StockMovementEvent.eventIdFor(new Source(SourceType.SALES_INVOICE, DOC, "otro número")));
+        assertNotEquals(StockMovementEvent.eventIdFor(invoice),
+            StockMovementEvent.eventIdFor(new Source(SourceType.PURCHASE, DOC, "FAC-1")));
+        assertEquals(event(invoice).id(), StockMovementEvent.eventIdFor(invoice).toString());
+    }
+
+    @Test
+    void rejectsInvalidQuantitiesAndEmptyMovements() {
+        assertThrows(IllegalArgumentException.class, () -> new Line(P1, BigDecimal.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> new Line(P1, new BigDecimal("-1")));
+        assertThrows(IllegalArgumentException.class, () -> new Line(P1, new BigDecimal("0.00001")));
+        assertDoesNotThrow(() -> new Line(P1, new BigDecimal("1.50000")));
+        var source = new Source(SourceType.PURCHASE, DOC, "C-1");
+        assertThrows(IllegalArgumentException.class, () -> StockMovementEvent.of(NOW, 7, source, Direction.IN, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> StockMovementEvent.of(NOW, 0, source, Direction.IN,
+            List.of(new Line(P1, BigDecimal.ONE))));
+    }
+
+    private static StockMovementEvent event(Source source) {
+        return StockMovementEvent.of(NOW, 7, source, Direction.OUT, List.of(new Line(P1, BigDecimal.ONE)));
+    }
+}

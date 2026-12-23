@@ -1,0 +1,114 @@
+package com.sanigest.purchasing.service;
+
+import static com.sanigest.purchasing.support.PurchaseCommands.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.inventory.event.StockMovementEvent;
+import com.sanigest.purchasing.config.PostgreSqlTestConfig;
+import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.PurchaseCommand;
+import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
+import com.sanigest.purchasing.enums.PaymentCondition;
+import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.repository.PurchaseRepository;
+import com.sanigest.purchasing.repository.SupplierRepository;
+import com.sanigest.purchasing.support.SupplierCommands;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** Registrar una compra recibida registra en el outbox, en la misma transacción, la entrada de sus productos. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class PurchaseStockOutboxIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel bond carta");
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired private PurchaseService service;
+    @Autowired private PurchaseRepository repository;
+    @Autowired private SupplierRepository suppliers;
+    @Autowired private JdbcTemplate jdbc;
+
+    private UUID supplier;
+
+    @BeforeEach
+    void clean() {
+        repository.deleteAll();
+        suppliers.deleteAll();
+        jdbc.update("DELETE FROM purchase_sequences");
+        jdbc.update("TRUNCATE outbox_events");
+        supplier = suppliers.save(com.sanigest.purchasing.entity.Supplier.create(SupplierCommands.cash(10, null),
+            ACTOR)).getId();
+    }
+
+    private PurchaseCommand received(PurchaseStatus status, ReceptionStatus reception) {
+        return purchase(10, supplier, status, PaymentCondition.CASH, reception);
+    }
+
+    @Test
+    void registeredAndFullyReceivedPurchaseRegistersOneInMovement() {
+        var key = UUID.randomUUID();
+        var purchase = service.create(new CreatePurchaseCommand(received(PurchaseStatus.REGISTERED,
+            ReceptionStatus.COMPLETE), key), NAMES, ACTOR);
+        service.create(new CreatePurchaseCommand(received(PurchaseStatus.REGISTERED, ReceptionStatus.COMPLETE), key),
+            NAMES, ACTOR);
+
+        var rows = outbox();
+        assertEquals(1, rows.size());
+        var event = JSON.readValue((String) rows.getFirst().get("payload"), StockMovementEvent.class);
+        assertEquals(StockMovementEvent.Direction.IN, event.direction());
+        assertEquals(StockMovementEvent.SourceType.PURCHASE, event.source().type());
+        assertEquals(purchase.getId(), event.source().documentId());
+        assertEquals(1, event.lines().size());
+        assertEquals(PRODUCT, event.lines().getFirst().productId());
+        assertEquals(0, event.lines().getFirst().quantity().compareTo(new BigDecimal("2")));
+    }
+
+    @Test
+    void pendingOrPartialReceptionDraftsExpensesAndAssetsRegisterNothing() {
+        service.create(new CreatePurchaseCommand(received(PurchaseStatus.REGISTERED, ReceptionStatus.PENDING),
+            UUID.randomUUID()), NAMES, ACTOR);
+        service.create(new CreatePurchaseCommand(received(PurchaseStatus.REGISTERED, ReceptionStatus.PARTIAL),
+            UUID.randomUUID()), NAMES, ACTOR);
+        service.create(new CreatePurchaseCommand(received(PurchaseStatus.DRAFT, ReceptionStatus.COMPLETE),
+            UUID.randomUUID()), NAMES, ACTOR);
+        service.create(new CreatePurchaseCommand(expense(10, supplier, PurchaseStatus.REGISTERED), UUID.randomUUID()),
+            NAMES, ACTOR);
+        service.create(new CreatePurchaseCommand(asset(10, supplier, PurchaseStatus.REGISTERED), UUID.randomUUID()),
+            NAMES, ACTOR);
+
+        assertTrue(outbox().isEmpty());
+    }
+
+    @Test
+    void registeringADraftRegistersTheMovement() {
+        var draft = service.create(new CreatePurchaseCommand(received(PurchaseStatus.DRAFT, ReceptionStatus.COMPLETE),
+            UUID.randomUUID()), NAMES, ACTOR);
+
+        service.update(new UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
+            received(PurchaseStatus.REGISTERED, ReceptionStatus.COMPLETE)), NAMES);
+
+        assertEquals(1, outbox().size());
+    }
+
+    private List<Map<String, Object>> outbox() {
+        return jdbc.queryForList("SELECT id, payload::text AS payload FROM outbox_events");
+    }
+}

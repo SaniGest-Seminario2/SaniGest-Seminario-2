@@ -14,7 +14,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/products.sql
+      schema-locations: classpath:db/products.sql,classpath:db/stock-movements.sql
 eureka:
   client:
     enabled: false
@@ -37,3 +37,7 @@ sanigest:
       client-id: sanigest-catalog-service
       client-secret: test-only-not-a-secret
       token-uri: http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/token
+
+# Sin cliente Kafka en las pruebas: el consumidor se prueba llamando a onRecord.
+catalog.kafka:
+  enabled: false

@@ -18,7 +18,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/products.sql
+      schema-locations: classpath:db/products.sql,classpath:db/stock-movements.sql
 
   security:
     oauth2:
@@ -55,6 +55,13 @@ management:
 catalog:
   grpc:
     port: ${CATALOG_GRPC_PORT:50055}
+  # Movimientos de stock de Billing (facturas emitidas) y Purchasing (compras recibidas). Kafka no forma parte de
+  # readiness: el consumidor se reintenta en su propio hilo y el inbox (processed_stock_movements) deduplica.
+  kafka:
+    enabled: ${CATALOG_KAFKA_ENABLED:true}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    group-id: ${CATALOG_KAFKA_GROUP_ID:sanigest-catalog-service-v1}
+    stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
 
 # Dependencias gRPC (fuera de la transaccion): identidad del actor y autorizacion (CheckPermissions).
 user:

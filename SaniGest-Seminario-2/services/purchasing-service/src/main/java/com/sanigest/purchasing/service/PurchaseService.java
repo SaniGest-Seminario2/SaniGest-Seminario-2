@@ -9,6 +9,7 @@ import com.sanigest.purchasing.dtos.PurchaseQuery;
 import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PurchaseSort;
+import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.SupplierStatus;
 import com.sanigest.purchasing.repository.PurchaseNumberSequence;
@@ -33,6 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
  * aquí, en la misma transacción que la escritura.
  * <p>
  * Las entidades devueltas llevan las líneas ya cargadas: se convierten fuera de la transacción.
+ * <p>
+ * Registrar una compra con la mercancía recibida registra en el outbox, en la misma transacción, la entrada de
+ * existencias de sus productos ({@link PurchaseStockOutbox}).
  */
 @Service
 public class PurchaseService {
@@ -47,12 +51,14 @@ public class PurchaseService {
     private final PurchaseRepository repository;
     private final SupplierRepository suppliers;
     private final PurchaseNumberSequence numbers;
+    private final PurchaseStockOutbox stockOutbox;
 
     public PurchaseService(PurchaseRepository repository, SupplierRepository suppliers,
-            PurchaseNumberSequence numbers) {
+            PurchaseNumberSequence numbers, PurchaseStockOutbox stockOutbox) {
         this.repository = repository;
         this.suppliers = suppliers;
         this.numbers = numbers;
+        this.stockOutbox = stockOutbox;
     }
 
     /**
@@ -71,11 +77,16 @@ public class PurchaseService {
         String supplierName = activeSupplierName(values.companyId(), values.supplierId());
         var purchase = Purchase.create(values, numbers.next(values.companyId()), supplierName, productNames,
             command.idempotencyKey(), actorId);
+        Purchase saved;
         try {
-            return loaded(repository.saveAndFlush(purchase));
+            saved = repository.saveAndFlush(purchase);
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
         }
+        if (saved.getStatus() == PurchaseStatus.REGISTERED) {
+            stockOutbox.registered(saved);
+        }
+        return loaded(saved);
     }
 
     @Transactional(readOnly = true)
@@ -104,7 +115,11 @@ public class PurchaseService {
         }
         var values = command.values();
         purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), productNames);
-        return loaded(repository.saveAndFlush(purchase));
+        var saved = repository.saveAndFlush(purchase);
+        if (saved.getStatus() == PurchaseStatus.REGISTERED) {
+            stockOutbox.registered(saved);
+        }
+        return loaded(saved);
     }
 
     /**
