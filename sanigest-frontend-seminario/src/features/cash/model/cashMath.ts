@@ -76,9 +76,31 @@ export function validateCollection(balance: string, tenders: readonly TenderDraf
   return { valid, errors, totals }
 }
 
-/** Formulario → medios del `POST`: la referencia vacía (o del efectivo) va `null`. */
+/**
+ * Lo que cada medio aplica a la factura, como `CashPolicy.split` del servidor: el cambio se descuenta de los medios en
+ * efectivo, empezando por el **último**. Cada medio con importe aplicado crea un cobro de factura (`REC-…`).
+ */
+export function appliedByTender(balance: string, tenders: readonly Pick<TenderDraft, 'method' | 'amount'>[]): string[] {
+  const byTender = tenders.map((t) => centsOf(t.amount))
+  let pending = toCents(collectionTotals(balance, tenders).change)
+  for (let i = tenders.length - 1; i >= 0 && pending > 0n; i--) {
+    if (tenders[i].method !== 'CASH') continue
+    const used = pending < byTender[i] ? pending : byTender[i]
+    byTender[i] -= used
+    pending -= used
+  }
+  return byTender.map(fromCents)
+}
+
+/**
+ * Formulario → medios del `POST`. `reference` solo va si tiene valor (nunca en efectivo): el backend rechaza propiedades
+ * desconocidas, y una referencia vacía no aporta nada.
+ */
 export const toTenders = (tenders: readonly TenderDraft[]): Tender[] =>
-  tenders.map((t) => ({ method: t.method, amount: t.amount, reference: t.method === 'CASH' || t.reference.trim() === '' ? null : t.reference.trim() }))
+  tenders.map((t) => {
+    const reference = t.method === 'CASH' ? '' : t.reference.trim()
+    return reference === '' ? { method: t.method, amount: t.amount } : { method: t.method, amount: t.amount, reference }
+  })
 
 /** Diferencia del arqueo, `contado − esperado`; `null` si aún no hay monto. */
 export function cashDifference(countedCash: string, expectedCash: string): string | null {

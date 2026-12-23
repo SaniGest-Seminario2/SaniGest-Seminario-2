@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
@@ -21,6 +23,9 @@ export const OWN_ONLY = 'Solo tus turnos'
 const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
 const STATUS_OPTIONS = [{ value: '', label: 'Todos' }, ...SESSION_STATUSES.map((value) => ({ value, label: SESSION_STATUS_LABELS[value] }))]
 const DATES = ['from', 'to'] as const
+export const CASHIER_FILTER = 'Cajero'
+/** El servidor admite hasta 100 por página. */
+const CASHIERS_SIZE = 100
 
 export function CashSessionsRoute() {
   return <CashGuard need="see"><CashSessionsPage /></CashGuard>
@@ -28,19 +33,37 @@ export function CashSessionsRoute() {
 
 const money = (v: string | null) => (v === null ? '—' : formatMoney(v))
 
-/** `/cash/sessions`: historial de turnos. Sin el permiso de ver todos, el servidor solo devuelve los propios. */
+/**
+ * `/cash/sessions`: historial de turnos, del más reciente al más antiguo (el servidor no admite otro orden). Sin
+ * `CASH_SESSIONS_READ` el servidor solo devuelve los propios e ignora `cashierId`, así que el filtro "Cajero" no se
+ * muestra.
+ */
 function CashSessionsPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canOperate, canReadAll } = useCashAccess()
   const list = useListQueryParams<SessionStatus, Record<never, string>, (typeof DATES)[number]>({ statuses: SESSION_STATUSES, dates: DATES })
   const { from, to } = list.dates
   const rangeError = from && to && from > to ? RANGE_ERROR : null
+  const [cashierId, setCashierId] = useState('')
   const { data, error, isFetching, refetch } = useGetSessionsQuery(rangeError ? skipToken : {
-    companyId, status: list.status, from, to, page: list.page, size: 20,
+    companyId, status: list.status, from, to, cashierId: canReadAll && cashierId ? cashierId : undefined, page: list.page, size: 20,
   })
+  // No hay listado de cajeros que ACCOUNTANT pueda leer: las opciones salen de los turnos más recientes.
+  const { data: recent } = useGetSessionsQuery(canReadAll ? { companyId, size: CASHIERS_SIZE } : skipToken)
+  const cashiers = new Map((recent?.items ?? []).map((s) => [s.cashierId, s.openedBy]))
+  for (const s of data?.items ?? []) cashiers.set(s.cashierId, s.openedBy)
+  const statusFilter = {
+    label: 'Estado', value: list.status ?? '', options: STATUS_OPTIONS,
+    onChange: (value: string) => list.setStatus(value === '' ? undefined : (value as SessionStatus)),
+  }
+  const cashierFilter = {
+    label: CASHIER_FILTER, value: cashierId,
+    options: [{ value: '', label: 'Todos' }, ...[...cashiers].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))],
+    onChange: (value: string) => { setCashierId(value); list.setPage(0) },
+  }
 
   const columns: readonly Column<CashSession>[] = [
-    { key: 'number', header: 'Turno', render: (s) => s.number },
+    { key: 'number', header: 'Turno', render: (s) => <Link to={`/cash/sessions/${s.id}`}>{s.number}</Link> },
     { key: 'cashier', header: 'Cajero', render: (s) => s.openedBy },
     { key: 'openedAt', header: 'Apertura', render: (s) => formatDateTime(s.openedAt) },
     { key: 'closedAt', header: 'Cierre', render: (s) => formatDateTime(s.closedAt) },
@@ -60,10 +83,7 @@ function CashSessionsPage() {
         actions={canOperate ? <LinkButton to="/cash">Volver a caja</LinkButton> : undefined} />
       <ListPanel
         caption="Turnos de caja"
-        filter={{
-          label: 'Estado', value: list.status ?? '', options: STATUS_OPTIONS,
-          onChange: (value) => list.setStatus(value === '' ? undefined : (value as SessionStatus)),
-        }}
+        filter={canReadAll ? [statusFilter, cashierFilter] : statusFilter}
         extraFilters={(
           <>
             <label>Desde <input type="date" value={from ?? ''} max={to} onChange={(e) => list.setDate('from', e.target.value || undefined)} /></label>
@@ -81,7 +101,7 @@ function CashSessionsPage() {
         onPageChange={list.setPage}
         emptyText="Aún no hay turnos de caja"
         noResultsText="No hay turnos para mostrar"
-        filtered={list.hasFilters}
+        filtered={list.hasFilters || (canReadAll && cashierId !== '')}
         showTotal
       />
     </>

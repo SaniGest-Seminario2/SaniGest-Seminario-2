@@ -23,21 +23,23 @@ type Props = {
   mode: 'open' | CashSession | null
   onClose: () => void
   onOpened: () => void
+  /** Al abrir, el 409 era un turno ya abierto (otra pestaña, por ejemplo): se muestra ese turno. */
+  onAlreadyOpen: () => void
   onClosed: (session: CashSession) => void
 }
 
 /** `#panel-turno` de la maqueta dentro del modal accesible: apertura con fondo inicial, o arqueo con confirmación. */
-export function SessionDialog({ mode, onClose, onOpened, onClosed }: Props) {
+export function SessionDialog({ mode, onClose, onOpened, onAlreadyOpen, onClosed }: Props) {
   const [busy, setBusy] = useState(false)
   return (
     <Modal open={mode !== null} title={mode === 'open' ? OPEN_TITLE : CLOSE_TITLE} onClose={onClose} busy={busy}>
-      {mode === 'open' && <OpenForm onClose={onClose} onOpened={onOpened} onBusy={setBusy} />}
+      {mode === 'open' && <OpenForm onClose={onClose} onOpened={onOpened} onAlreadyOpen={onAlreadyOpen} onBusy={setBusy} />}
       {mode !== null && mode !== 'open' && <CloseForm session={mode} onClose={onClose} onClosed={onClosed} onBusy={setBusy} />}
     </Modal>
   )
 }
 
-function OpenForm({ onClose, onOpened, onBusy }: { onClose: () => void; onOpened: () => void; onBusy: (b: boolean) => void }) {
+function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onClose' | 'onOpened' | 'onAlreadyOpen'> & { onBusy: (b: boolean) => void }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const [openSession] = useOpenSessionMutation()
   const { refetch } = useGetCurrentSessionQuery({ companyId })
@@ -59,8 +61,9 @@ function OpenForm({ onClose, onOpened, onBusy }: { onClose: () => void; onOpened
       if (isUncertainWrite(failure)) setNotice({ text: UNCERTAIN, retry: openingFloat })
       else if (isApiError(failure) && failure.status === 409) {
         idempotency.renew()
-        setNotice({ text: ALREADY_OPEN })
-        void refetch()
+        const { data: current } = await refetch()
+        if (current && current.status === 'OPEN') onAlreadyOpen()
+        else setNotice({ text: getErrorMessage(failure) })
       } else {
         if (isApiError(failure) && failure.status === 400) idempotency.rejected()
         const fields = isApiError(failure) ? parseFieldErrors(failure.detail) : {}

@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
-import { useGetReceivablesQuery } from '@/features/receivables/api/receivablesApi'
+import { useGetReceivableQuery, useGetReceivablesQuery } from '@/features/receivables/api/receivablesApi'
 import type { ReceivableSummary } from '@/features/receivables/model/types'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
@@ -17,11 +17,11 @@ import { CashGuard } from './CashGuard'
 import { CollectionEditor } from './CollectionEditor'
 import { useCashAccess } from './model/cashAccess'
 import {
-  ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, formatTime, MOCK_BADGE, NO_COLLECTIONS,
-  NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER,
+  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, formatTime, MOCK_BADGE, NO_COLLECTIONS,
+  NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER, SESSION_NOT_OPEN,
 } from './model/texts'
 import { differenceTone } from './model/cashMath'
-import { TENDER_METHOD_LABELS, type CashSession, type Collection, type CreateCollectionResponse } from './model/types'
+import { TENDER_METHOD_LABELS, type CashSession, type CreateCollectionResponse } from './model/types'
 import { SessionDialog } from './SessionDialog'
 import styles from './Cash.module.css'
 
@@ -45,7 +45,6 @@ function printSection(ref: RefObject<HTMLDivElement | null>) {
   setTimeout(done, 1000)
 }
 
-const tendersText = (c: Collection) => c.tenders.map((t) => `${TENDER_METHOD_LABELS[t.method]}: ${formatMoney(t.amount)}`).join(' · ')
 
 /** `#caja` de la maqueta (pages/caja.html): turno, facturas pendientes, cobro con varios medios, recibo y arqueo. */
 function CashPage() {
@@ -93,6 +92,7 @@ function CashPage() {
       ]} />
       <SessionDialog mode={dialog} onClose={() => setDialog(null)}
         onOpened={() => { setDialog(null); setReceipt(null); showToast('Caja abierta') }}
+        onAlreadyOpen={() => { setDialog(null); setReceipt(null); showToast(ALREADY_OPEN) }}
         onClosed={(result) => { setDialog(null); setEditing(null); setReceipt(null); setClosed(result) }} />
       {closed && <ClosingResult session={closed} onDismiss={() => setClosed(null)} />}
       {canReadReceivables && (
@@ -122,7 +122,8 @@ function CashPage() {
       {open && editing && (
         <CollectionEditor key={editing} invoiceId={editing} session={open} onCancel={() => setEditing(null)}
           onCollected={(result) => { setEditing(null); setReceipt(result) }}
-          onAlreadyPaid={() => { setEditing(null); showToast(ALREADY_PAID) }} />
+          onAlreadyPaid={() => { setEditing(null); showToast(ALREADY_PAID) }}
+          onSessionClosed={() => { setEditing(null); setReceipt(null); showToast(SESSION_NOT_OPEN) }} />
       )}
       {receipt && <Receipt result={receipt} />}
       {open && <SessionHistory session={open} />}
@@ -141,15 +142,34 @@ function Pairs({ items }: { items: readonly [string, ReactNode][] }) {
   return <dl className={styles.receipt}>{items.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }
 
-/** `#recibo-caja`. */
+/**
+ * `#recibo-caja`: el recibo de caja es `RCJ-…`. Cada medio que aplicó importe creó un cobro de factura `REC-…`
+ * (`tenders[].paymentId`), que se muestra como dato secundario con su número del historial de la cuenta por cobrar.
+ * Los importes son los del servidor.
+ */
 function Receipt({ result: { collection: c, invoice } }: { result: CreateCollectionResponse }) {
   const ref = useRef<HTMLDivElement>(null)
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { canReadReceivables } = useCashAccess()
+  const { data: receivable } = useGetReceivableQuery({ companyId, invoiceId: c.invoiceId }, { skip: !canReadReceivables })
+  const numberOf = (paymentId: string) => receivable?.payments.find((p) => p.id === paymentId)?.number ?? null
+  const tenders = (
+    <ul className={styles.tenders} aria-label="Medios del cobro">
+      {c.tenders.map((t, i) => (
+        <li key={i}>
+          {TENDER_METHOD_LABELS[t.method]}: {formatMoney(t.amount)}
+          {t.reference && <span className={styles.muted}> · Ref. {t.reference}</span>}
+          {t.paymentId && <span className={styles.muted}> · Cobro {numberOf(t.paymentId) ?? '…'}</span>}
+        </li>
+      ))}
+    </ul>
+  )
   return (
     <div ref={ref}><Panel as="article" className={styles.panel} aria-labelledby="cash-receipt-title">
       <h2 id="cash-receipt-title">{RECEIPT_TITLE}</h2>
       <Pairs items={[
         ['Recibo', c.number], ['Factura', c.invoiceNumber], ['Cliente', c.customerName],
-        ['Medios', tendersText(c)], ['Recibido', formatMoney(c.received)], ['Aplicado', formatMoney(c.applied)],
+        ['Medios', tenders], ['Recibido', formatMoney(c.received)], ['Aplicado', formatMoney(c.applied)],
         ['Cambio', formatMoney(c.change)], ['Nuevo saldo', formatMoney(invoice.balance)],
       ]} />
       <Button variant="secondary" onClick={() => printSection(ref)}>Imprimir recibo</Button>

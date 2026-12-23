@@ -89,14 +89,15 @@ export const featureFlags = {
     return flag(import.meta.env.VITE_FEATURE_PAYABLES)
   },
   /**
-   * Caja y cobros (rutas `/cash` y `/cash/sessions`, y su menú). Apagada por defecto: aún no hay backend; el contrato
-   * propuesto está en src/features/cash/api/contract.md.
+   * Caja y cobros (rutas `/cash` y `/cash/sessions`, y su menú). Los implementa billing-service: contrato en
+   * docs/cash-api.md del backend (notas en src/features/cash/api/contract.md).
    */
   get cash(): boolean {
     return flag(import.meta.env.VITE_FEATURE_CASH)
   },
   /**
-   * Handlers de MSW de los turnos de caja (src/features/cash/api/contract.md) en el navegador. No toca `/receivables`:
+   * Handlers de MSW de los turnos de caja (docs/cash-api.md del backend) en el navegador; apagados por defecto, el mock
+   * queda para los tests. No toca `/receivables`:
    * cada cobro se registra como pagos de factura en cuentas por cobrar (real o su mock).
    */
   get mockCash(): boolean {

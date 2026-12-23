@@ -1,8 +1,8 @@
 import type { Page } from '@/shared/api'
 
 /**
- * Contrato propuesto de caja y cobros (../api/contract.md): aún no hay backend. Si cambia algo, se actualizan este
- * archivo, el mock (src/mocks/cash.ts) y ese documento en el mismo PR. Dinero: string con 2 decimales.
+ * Caja y cobros de billing-service (docs/cash-api.md del backend; notas en ../api/contract.md). Si cambia algo, se
+ * actualizan este archivo, el mock (src/mocks/cash.ts) y esas notas en el mismo PR. Dinero: string con 2 decimales.
  */
 
 /** El backend solo tiene `CARD`: la maqueta separa crédito y débito, aquí es una sola opción "Tarjeta". */
@@ -60,7 +60,8 @@ export type CashSession = {
 export type Tender = {
   method: TenderMethod
   amount: string
-  reference: string | null
+  /** En el cuerpo del `POST`, solo si tiene valor; en las respuestas, `null` si no hay. */
+  reference?: string | null
   /** Solo en respuestas: el cobro de factura (`REC-…`) que creó este medio; `null` si no aplicó importe. */
   paymentId?: string | null
 }
