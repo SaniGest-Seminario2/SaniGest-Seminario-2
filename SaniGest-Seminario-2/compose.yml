@@ -48,6 +48,10 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        # Movimientos de stock (Billing/Purchasing -> Catalog). Clave = companyId; 7 dias de retencion.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
     restart: "no"
 
   gateway-service:
@@ -389,6 +393,9 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       PURCHASING_DB_URL: jdbc:postgresql://purchasing-db:5432/sanigest_purchasing
       PURCHASING_DB_USERNAME: purchasing
+      # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
@@ -471,6 +478,9 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       BILLING_DB_URL: jdbc:postgresql://billing-db:5432/sanigest_billing
       BILLING_DB_USERNAME: billing
+      # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD en .env}
       # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
@@ -556,6 +566,9 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       CATALOG_DB_URL: jdbc:postgresql://catalog-db:5432/sanigest_catalog
       CATALOG_DB_USERNAME: catalog
+      # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379

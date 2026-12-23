@@ -130,6 +130,63 @@ class InvoiceFacadeTest {
         assertTrue(e.getMessage().contains("lines[1].productId: " + InvoiceFacade.PRODUCT_INACTIVE), e.getMessage());
     }
 
+    // === Existencias al emitir ===
+
+    @Test
+    void issuingRejectsAProductWithoutEnoughStock() {
+        // La línea pide 2 unidades.
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("1.5")));
+
+        var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
+        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK + "1.5", e.getMessage());
+    }
+
+    @Test
+    void outOfStockProductCannotBeIssued() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("0")));
+
+        var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
+        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK + "0", e.getMessage());
+    }
+
+    @Test
+    void issuingAllowsExactStockAndUntrackedProducts() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("2.0000")));
+        facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
+
+        // Sin control de existencias (stock null): no se limita.
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(ITEMS.get(PRODUCT)));
+        facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
+
+        verify(service, times(2)).create(any(), any(), any(), any());
+    }
+
+    @Test
+    void stockIsCheckedAgainstTheSumOfAllLinesOfTheProduct() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("3")));
+        var lines = new java.util.ArrayList<>(lines());
+        lines.add(lines.getFirst()); // 2 + 2 = 4 > 3
+        var values = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER, InvoiceReceiptType.CONSUMIDOR_FINAL,
+            PaymentCondition.CASH, ISSUE_DATE, null, null, InvoiceStatus.ISSUED, lines);
+
+        var e = assertThrows(ServiceException.class, () -> facade.create(new CreateInvoiceCommand(values, KEY), TOKEN));
+        assertTrue(e.getMessage().contains("lines[0].quantity"), e.getMessage());
+        assertTrue(e.getMessage().contains("lines[2].quantity"), e.getMessage());
+    }
+
+    @Test
+    void draftsAreNotLimitedByStock() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("0")));
+        var draft = new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), KEY);
+
+        facade.create(draft, TOKEN);
+        verify(service).create(any(), any(), any(), any());
+    }
+
+    private static CatalogItem tracked(String stock) {
+        return new CatalogItem("Resma papel carta", ProductType.PRODUCT, true, new java.math.BigDecimal(stock));
+    }
+
     @Test
     void readingRequiresInvoicesRead() {
         facade.get(10, ID, TOKEN);

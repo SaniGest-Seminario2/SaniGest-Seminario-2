@@ -13,7 +13,10 @@ import {
 } from '@/shared/ui'
 import { useGetCompanySettingsQuery, useUpdateCompanySettingsMutation } from './api/companySettingsApi'
 import { MESSAGES } from './model/messages'
-import { DATE_FORMAT_OPTIONS, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, LANGUAGE_OPTIONS, VALUATION_OPTIONS } from './model/options'
+import {
+  creditTermOptions, DATE_FORMAT_OPTIONS, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, LANGUAGE_OPTIONS, QUANTITY_DECIMALS_OPTIONS,
+  VALUATION_OPTIONS,
+} from './model/options'
 import {
   companySettingsFormSchema, sectionOf, SETTINGS_FIELDS, toFormValues, type CompanySettingsForm,
   type CompanySettingsFormOutput, type SettingsField,
@@ -295,7 +298,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
                 <SelectField label="Inicio ejercicio fiscal" options={FISCAL_YEAR_OPTIONS} error={err('general.fiscalYearStartMonth')}
                   {...register('general.fiscalYearStartMonth', numeric)} />
                 <SelectField label="Formato de fecha" options={DATE_FORMAT_OPTIONS} error={err('general.dateFormat')} {...register('general.dateFormat')} />
-                <TextField label="Decimales" placeholder="Ej.: 2" type="number" min={0} max={4} step={1} error={err('general.quantityDecimals')}
+                <SelectField label="Decimales" options={QUANTITY_DECIMALS_OPTIONS} error={err('general.quantityDecimals')}
                   {...register('general.quantityDecimals', numeric)} />
               </div>
             </section>
@@ -322,7 +325,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
                       onChange={field.onChange} onBlur={field.onBlur} ref={field.ref} error={fieldState.error?.message} />
                   )} />
                 ))}
-                <TextField label="Plazo habitual de crédito (días)" placeholder="Ej.: 30" type="number" min={1} max={365} step={1}
+                <SelectField label="Plazo habitual de crédito" options={creditTermOptions(initial.finance.defaultCreditTermDays)}
                   error={err('finance.defaultCreditTermDays')} {...register('finance.defaultCreditTermDays', numeric)} />
               </div>
               <p className={styles.note}>{FINANCE_NOTE}</p>

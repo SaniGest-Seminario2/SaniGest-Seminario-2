@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   Controller, useFieldArray, useForm, useWatch, type Resolver, type UseFormSetError,
 } from 'react-hook-form'
@@ -33,6 +33,7 @@ import {
   PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, RECEIPT_TYPE_LABELS, RECEIPT_TYPES,
   type InvoiceDetail, type InvoiceStatus, type PaymentCondition,
 } from './model/types'
+import { availableHint, insufficientStock, linesOverStock, type StockByProduct } from './model/stock'
 import styles from './InvoiceForm.module.css'
 
 export const PRELIMINARY_NOTE = 'Cálculos preliminares; el servidor confirma los importes al guardar.'
@@ -60,6 +61,16 @@ function InactiveProductNote({ companyId, id, name }: { companyId: number; id: s
   const { data, error } = useGetProductQuery(canRead ? { companyId, id } : skipToken)
   if (!isGone(data?.status, error)) return null
   return <p className={styles.error} role="status">{inactiveProductNote(name)}</p>
+}
+
+/** Lee las existencias de un producto de las líneas (ficha en caché de RTK Query) y las comunica al formulario. */
+function StockReader({ companyId, id, onStock }: { companyId: number; id: string; onStock: (id: string, stock: string | null) => void }) {
+  const { canRead } = useProductsAccess()
+  const { data } = useGetProductQuery(canRead ? { companyId, id } : skipToken)
+  useEffect(() => {
+    if (data) onStock(id, data.type === 'PRODUCT' ? data.currentStock : null)
+  }, [data, id, onStock])
+  return null
 }
 
 type InvoiceFormProps = {
@@ -99,6 +110,22 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
     control, name: ['customerId', 'customerTaxId', 'paymentCondition', 'issueDate'],
   })
   const watchedLines = useWatch({ control, name: 'lines' })
+  const [stocks, setStocks] = useState<StockByProduct>({})
+  const onStock = useCallback((id: string, stock: string | null) => {
+    setStocks((current) => (current[id] === stock ? current : { ...current, [id]: stock }))
+  }, [])
+  const productIds = [...new Set(watchedLines.map((l) => l.productId).filter(Boolean))]
+  const overStock = new Map(linesOverStock(watchedLines, stocks).map((o) => [o.index, o.available]))
+
+  /**
+   * Emitir exige existencias para la suma de las líneas de cada producto. Se avisa en el campo antes de enviar; el
+   * servidor lo comprueba de nuevo (las existencias pueden cambiar mientras se edita). Los borradores no se limitan.
+   */
+  function rejectOverStock(values: InvoiceFormOutput) {
+    const over = linesOverStock(values.lines, stocks)
+    over.forEach(({ index, available }) => setError(`lines.${index}.quantity`, { message: insufficientStock(available) }))
+    return over.length > 0
+  }
   const isCredit = paymentCondition === 'CREDIT'
   const noTaxId = customerId !== '' && customerTaxId.trim() === ''
 
@@ -152,12 +179,20 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
     }
   }
 
+  /** Existencias del producto de la línea; si lo pedido no alcanza, el aviso (que bloqueará la emisión). */
+  function stockHint(index: number) {
+    const available = stocks[watchedLines[index]?.productId ?? '']
+    if (available == null) return undefined
+    const over = overStock.get(index)
+    return over === undefined ? availableHint(available) : insufficientStock(over)
+  }
+
   const linesError = errors.lines?.root?.message ?? errors.lines?.message
   return (
     <Panel className={styles.panel}>
       <FormNotice>{notice}</FormNotice>
       {/* Enter o "Emitir factura" piden confirmación; "Guardar borrador" guarda directamente. */}
-      <form onSubmit={(event) => void handleSubmit((values) => setToIssue(values))(event)} noValidate>
+      <form onSubmit={(event) => void handleSubmit((values) => { if (!rejectOverStock(values)) setToIssue(values) })(event)} noValidate>
         <div className={styles.heading}>
           <h2>{draft ? 'Editar factura' : 'Nueva factura'}</h2>
           <Badge tone="neutral">Borrador</Badge>
@@ -203,6 +238,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
             {products.canCreate && <Link to="/products/new">Crear un producto o servicio</Link>}
           </p>
         )}
+        {productIds.map((id) => <StockReader key={id} companyId={companyId} id={id} onStock={onStock} />)}
         {lines.fields.map((item, index) => {
           const lineErrors = errors.lines?.[index]
           const amounts = lineAmounts[index]
@@ -214,7 +250,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
                 <Button variant="secondary" onClick={() => lines.remove(index)}>Eliminar</Button>
               </div>
               <Controller control={control} name={`lines.${index}.productId`} render={({ field }) => (
-                <ProductPicker companyId={companyId} types={['PRODUCT', 'SERVICE']} label="Producto o servicio"
+                <ProductPicker companyId={companyId} types={['PRODUCT', 'SERVICE']} label="Producto o servicio" markOutOfStock
                   emptyLabel="Seleccionar producto o servicio" currentName={draft?.lines[index]?.productName ?? null} {...field}
                   error={lineErrors?.productId?.message}
                   onChange={(id, product) => {
@@ -228,7 +264,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
               )}
               <div className={styles.fields}>
                 <TextField label="Cantidad" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
-                  error={lineErrors?.quantity?.message} />
+                  hint={stockHint(index)} error={lineErrors?.quantity?.message} />
                 <Controller control={control} name={`lines.${index}.unitPrice`} render={({ field }) => (
                   <MoneyInput label="Precio unitario (RD$)" showPrefix={false} {...field} error={lineErrors?.unitPrice?.message} />
                 )} />

@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useEffect, useState, type Ref } from 'react'
 import { LIST_SEARCH_DEBOUNCE_MS, LIST_SEARCH_MAX } from '@/shared/hooks/useListQueryParams'
+import { compareQuantities, normalizeQuantity } from '@/shared/lib/quantity'
 import { Button, SelectField } from '@/shared/ui'
 import { useGetProductsQuery } from './api/productsApi'
 import { useProductsAccess } from './model/productsAccess'
@@ -12,6 +13,10 @@ const NO_ACCESS = 'No tienes permiso para consultar el catálogo.'
 
 /** Lo que trae la fila del listado: el costo (compras) y el precio de venta (facturas), sin ITBIS. */
 export type PickedProduct = { id: string; name: string; type: ProductType | null; cost: string | null; price: string | null }
+
+/** Sufijo de la opción de un producto con control de inventario y sin existencias. */
+export const OUT_OF_STOCK_SUFFIX = ' (sin existencias)'
+const isOutOfStock = (stock: string | null) => stock !== null && compareQuantities(normalizeQuantity(stock) ?? '0', '0') <= 0
 
 type ProductPickerProps = {
   companyId: number
@@ -28,6 +33,8 @@ type ProductPickerProps = {
   error?: string
   label?: string
   emptyLabel?: string
+  /** Marca los productos sin existencias (facturas: no se pueden emitir). No los deshabilita: un borrador sí los admite. */
+  markOutOfStock?: boolean
 }
 
 /**
@@ -35,7 +42,7 @@ type ProductPickerProps = {
  * una búsqueda en el servidor. El que ya tenía la línea siempre es una opción.
  */
 export function ProductPicker({ companyId, types, value, onChange, onBlur, name, ref, currentName, error,
-  label = 'Producto del catálogo', emptyLabel = 'Seleccionar artículo' }: ProductPickerProps) {
+  label = 'Producto del catálogo', emptyLabel = 'Seleccionar artículo', markOutOfStock = false }: ProductPickerProps) {
   const { canRead } = useProductsAccess()
   const [initial] = useState(value ? { id: value, name: currentName ?? 'Artículo actual' } : null)
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null)
@@ -57,7 +64,9 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
   if (initial && !isListed(initial.id)) options.push({ value: initial.id, label: initial.name })
   // El elegido sigue a la vista aunque se busque otro.
   if (picked && picked.id === value && picked.id !== initial?.id && !isListed(picked.id)) options.push({ value: picked.id, label: picked.name })
-  options.push(...found.map((p) => ({ value: p.id, label: p.name })))
+  options.push(...found.map((p) => ({
+    value: p.id, label: markOutOfStock && isOutOfStock(p.currentStock) ? p.name + OUT_OF_STOCK_SUFFIX : p.name,
+  })))
 
   const searchable = searchText !== '' || q !== '' || (list.data?.totalPages ?? 0) > 1
   return (
@@ -68,7 +77,7 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
           const id = event.target.value
           const product = found.find((p) => p.id === id)
           const chosen = id
-            ? { id, name: event.target.selectedOptions[0].text, type: product?.type ?? null, cost: product?.cost ?? null, price: product?.price ?? null }
+            ? { id, name: product?.name ?? event.target.selectedOptions[0].text, type: product?.type ?? null, cost: product?.cost ?? null, price: product?.price ?? null }
             : null
           setPicked(chosen)
           onChange(id, chosen)

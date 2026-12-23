@@ -18,7 +18,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql
+      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/sanigest-outbox.sql
 
   security:
     oauth2:
@@ -127,3 +127,21 @@ management.health.redis.enabled: false
 # Identidad del actor (issuer, sub) -> UUID interno. El TTL es lo que tarda una suspension en surtir efecto aqui.
 billing.current-user-cache:
   ttl: ${BILLING_CURRENT_USER_CACHE_TTL:60s}
+
+# Transactional Outbox (libraries/outbox): movimientos de stock hacia Catalog Service. Kafka no forma parte de
+# readiness: sin broker los eventos esperan en outbox_events y se publican despues (at-least-once).
+# publish-timeout > kafka.max-block + kafka.delivery-timeout y lease-duration >= 2 x publish-timeout (se valida al arrancar).
+sanigest.outbox:
+  enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
+  batch-size: ${OUTBOX_BATCH_SIZE:50}
+  lease-duration: ${OUTBOX_LEASE_DURATION:2m}
+  publish-timeout: ${OUTBOX_PUBLISH_TIMEOUT:15s}
+  max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+  initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
+  max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+billing.events:
+  stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}

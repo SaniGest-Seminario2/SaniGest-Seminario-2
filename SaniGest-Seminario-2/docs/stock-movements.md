@@ -1,0 +1,104 @@
+# Movimientos de stock por Kafka
+
+Billing Service y Purchasing Service publican los movimientos de existencias que provocan sus documentos. Catalog
+Service los aplica a `products.current_stock`. La comunicación es asíncrona: emitir una factura o registrar una compra
+no depende de que Catalog Service o Kafka estén disponibles.
+
+```
+Billing (factura emitida) ──┐                                   ┌─> Catalog: processed_stock_movements (inbox)
+                            ├─> outbox_events ─> Kafka ─────────┤          + products.current_stock
+Purchasing (compra recibida)┘   (misma tx)     inventory.stock-   └─> rejected_stock_messages (cuarentena)
+                                               movements.v1
+```
+
+## Qué produce un movimiento
+
+| Origen | Condición | Sentido |
+|---|---|---|
+| Factura (`SALES_INVOICE`) | Pasa a `ISSUED` (al crearla o desde un borrador). Solo cuentan las líneas `PRODUCT` | `OUT` |
+| Compra (`PURCHASE`) | Tipo `PURCHASE`, pasa a `REGISTERED` y tiene `receptionStatus = COMPLETE` | `IN` |
+
+No producen movimiento los borradores, los gastos, los activos, las facturas con solo servicios ni las compras con
+recepción `PENDING` o `PARTIAL`. Una recepción parcial no dice qué cantidades llegaron y el registro es inmutable.
+Cuando exista un módulo de recepciones, ese módulo producirá los movimientos parciales.
+
+## Validación de existencias al emitir
+
+`InvoiceFacade` (Billing) rechaza con `INVALID_ARGUMENT` la emisión de una factura si un producto que controla
+inventario no tiene existencias suficientes. Suma todas las líneas del mismo producto y reporta el error en
+`lines[i].quantity` con el mensaje `Existencias insuficientes: disponibles N`. Las existencias salen de la misma
+llamada `GetProduct` que ya valida el producto, antes de abrir la transacción.
+
+- Los borradores no se limitan. Se comprueba de nuevo al emitirlos.
+- Los servicios y los productos sin control de inventario no se limitan.
+- Si Catalog devuelve un valor de stock que no es numérico, la factura no se guarda (fail-closed).
+- La comprobación no reserva stock. Dos emisiones simultáneas por las últimas unidades pueden pasar ambas, y Catalog
+  registra entonces la sobreventa en `clamped_lines`. Cerrar ese caso exige una reserva síncrona en Catalog.
+
+## Contrato
+
+`libraries/inventory-event-contract`: `StockMovementEvent` (`inventory.stock.movement` v1).
+
+- Clave de partición: `companyId`, para que los movimientos de cada empresa lleguen en orden.
+- `eventId`: lo deriva el documento (`StockMovementEvent.eventIdFor`). Cada documento produce como máximo un
+  movimiento.
+- Las líneas se agrupan por producto. Cada cantidad es positiva, con hasta 4 decimales, y el sentido lo da `direction`.
+- El evento lleva solo identificadores y cantidades. No incluye precios, clientes ni proveedores.
+
+## Productor: `libraries/outbox`
+
+Es un Transactional Outbox reutilizable (auto-configuración de Spring Boot). Para usarlo, un servicio:
+
+1. Agrega `classpath:db/sanigest-outbox.sql` a `spring.sql.init.schema-locations`.
+2. Llama a `OutboxWriter.append(...)` dentro de la transacción de negocio. Fuera de una transacción, la llamada falla.
+3. Configura `sanigest.outbox.kafka.bootstrap-servers`.
+
+`OutboxRelay` reclama lotes con `FOR UPDATE SKIP LOCKED`, lease y `claim_id`. Publica el JSON almacenado y registra el
+resultado condicionado al `claim_id`. Los reintentos usan backoff exponencial con jitter y, cuando un evento agota sus
+intentos, pasa a `FAILED`. La entrega es at-least-once. Sin broker, los eventos esperan en `PENDING` y el servicio sigue
+operando, porque Kafka no forma parte de readiness.
+
+Company Service mantiene por ahora su propio outbox, con métricas y concurrencia más elaboradas. Migrarlo a la
+librería es un paso aparte.
+
+## Consumidor: Catalog Service
+
+`StockMovementConsumer` usa `kafka-messaging` (`subscribeRecords`) con el grupo `sanigest-catalog-service-v1`.
+
+- **Idempotencia**: en una sola transacción inserta el `eventId` en `processed_stock_movements` y actualiza el stock.
+  Una reentrega no cambia nada.
+- **Alcance**: solo mueve productos de la empresa del evento que controlan inventario. Los demás se omiten y quedan
+  contados en `skipped_lines`.
+- **Sobreventa**: si una salida supera las existencias, el stock queda en 0 (la tabla exige `current_stock >= 0`) y el
+  caso se cuenta en `clamped_lines`. Es solo una red de seguridad: Billing ya rechaza la emisión sin stock (ver abajo).
+  Solo ocurre si dos facturas se emiten a la vez por las últimas unidades.
+- **Concurrencia**: bloquea las filas en orden de id e incrementa `version`. Una edición simultánea desde la ficha del
+  producto falla por concurrencia optimista y no sobrescribe el stock.
+- **Mensajes inválidos** (JSON roto, tipo o versión desconocidos, `eventId` distinto de la cabecera): se guardan en
+  `rejected_stock_messages` y el offset avanza. Ante un error transitorio, el consumidor lanza la excepción y el
+  registro se reintenta.
+
+## Configuración
+
+| Variable | Servicio | Por defecto |
+|---|---|---|
+| `KAFKA_BOOTSTRAP_SERVERS` | billing, purchasing, catalog | `localhost:9092` |
+| `INVENTORY_STOCK_MOVEMENTS_TOPIC` | billing, purchasing, catalog | `inventory.stock-movements.v1` |
+| `OUTBOX_PUBLISHER_ENABLED` | billing, purchasing | `true` |
+| `CATALOG_KAFKA_ENABLED` / `CATALOG_KAFKA_GROUP_ID` | catalog | `true` / `sanigest-catalog-service-v1` |
+
+En Docker Compose, `kafka-init` crea el topic con 3 particiones y 7 días de retención.
+
+## Operación
+
+```sql
+-- Productor (billing / purchasing): eventos atascados o fallidos
+SELECT id, event_type, status, attempts, last_error FROM outbox_events WHERE status <> 'PUBLISHED';
+-- Catalog: movimientos aplicados con omisiones o sobreventa, y mensajes en cuarentena
+SELECT * FROM processed_stock_movements WHERE skipped_lines > 0 OR clamped_lines > 0;
+SELECT * FROM rejected_stock_messages;
+```
+
+Para reintentar un evento `FAILED`, ejecuta
+`UPDATE outbox_events SET status = 'PENDING', attempts = 0, next_attempt_at = now() WHERE id = ...`. El inbox de
+Catalog evita que se aplique dos veces.

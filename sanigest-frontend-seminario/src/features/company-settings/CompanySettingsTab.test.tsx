@@ -84,7 +84,7 @@ describe('CompanySettingsTab', () => {
     expect(field('Tasa general ITBIS (%)').value).toBe('18')
     expect(field('Comprobantes autorizados').value).toBe('')
     expect(field('Caja general (RD$)').value).toBe('0')
-    expect(field('Plazo habitual de crédito (días)').value).toBe('30')
+    expect(field('Plazo habitual de crédito').value).toBe('30')
     expect(field('Almacén principal').value).toBe('Almacén general')
     expect(field('Nombre en facturas').value).toBe('Ferretería Sol')
     expect(field('Prefijo cotizaciones').value).toBe('COT-')
@@ -341,14 +341,23 @@ describe('CompanySettingsTab', () => {
     expect(field('Comprobantes autorizados').value).toBe('B01, B02')
   })
 
-  it('valida decimales, ITBIS y plazo en el cliente', async () => {
+  it('decimales y plazo se eligen de una lista y se envían como números', async () => {
     setup()
+    const puts: { general: { quantityDecimals: number }; finance: { defaultCreditTermDays: number } }[] = []
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'PUT') void request.clone().json().then((b) => puts.push(b))
+    })
     renderSettings('/team/settings?section=finance')
     await loaded()
-    await userEvent.clear(field('Plazo habitual de crédito (días)'))
-    await userEvent.type(field('Plazo habitual de crédito (días)'), '400')
+    const plazo = screen.getByLabelText('Plazo habitual de crédito') as HTMLSelectElement
+    expect([...plazo.options].map((o) => o.value)).toEqual(['15', '30', '45', '60', '90'])
+    await userEvent.selectOptions(plazo, '45')
+    await userEvent.selectOptions(screen.getByLabelText('Decimales'), '4')
     await save()
-    expect(await screen.findByText('Debe ser un número entero entre 1 y 365')).toBeTruthy()
+    expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
+    server.events.removeAllListeners()
+    expect(puts[0].finance.defaultCreditTermDays).toBe(45)
+    expect(puts[0].general.quantityDecimals).toBe(4)
   })
 })
 

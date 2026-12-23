@@ -38,6 +38,15 @@ RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
 COPY libraries/cache ./libraries/cache
 RUN mvn -B -ntp -f libraries/cache/pom.xml install -DskipTests
 
+COPY libraries/kafka-messaging ./libraries/kafka-messaging
+RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests
+
+COPY libraries/inventory-event-contract ./libraries/inventory-event-contract
+RUN mvn -B -ntp -f libraries/inventory-event-contract/pom.xml install -DskipTests
+
+COPY libraries/outbox ./libraries/outbox
+RUN mvn -B -ntp -f libraries/outbox/pom.xml install -DskipTests
+
 WORKDIR /workspace/services/purchasing-service
 
 COPY services/purchasing-service/pom.xml ./

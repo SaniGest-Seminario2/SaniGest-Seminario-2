@@ -12,6 +12,7 @@ import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { addMoney, calculateLineAmounts, halfOf, subtractMoney, sumAmounts } from '@/shared/lib/decimal'
 import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import { findMockCustomer } from './customers'
+import { insufficientStock, linesOverStock } from '@/features/invoices/model/stock'
 import { findMockProduct } from './products'
 import {
   companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond, splitVersion,
@@ -277,6 +278,14 @@ export function validateInvoice(companyId: number, raw: unknown):
     const product = findMockProduct(companyId, line.productId)
     if (product && product.status !== 'ACTIVE') add(`lines[${i}].productId`, 'Debe ser un producto o servicio activo del catálogo')
   })
+  // Como Billing Service: emitir exige existencias para la suma de las líneas de cada producto.
+  if (parsed.success && body.status === 'ISSUED') {
+    const stocks = Object.fromEntries(input.lines.map((l) => {
+      const product = findMockProduct(companyId, l.productId)
+      return [l.productId, product?.type === 'PRODUCT' ? product.currentStock ?? null : null]
+    }))
+    for (const { index, available } of linesOverStock(input.lines, stocks)) add(`lines[${index}].quantity`, insufficientStock(available))
+  }
   if (errors.size > 0 || !parsed.success || !customer) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
   return { request: toInvoiceRequest(parsed.data, body.status as InvoiceStatus), customer }
 }

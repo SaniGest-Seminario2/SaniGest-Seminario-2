@@ -9,6 +9,7 @@ import com.sanigest.billing.dtos.InvoiceQuery;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceNumberSequence;
@@ -35,6 +36,9 @@ import org.springframework.transaction.annotation.Transactional;
  * misma transacción que la escritura: si se revierte, no se consumen.
  * <p>
  * Las entidades devueltas llevan las líneas ya cargadas: se convierten fuera de la transacción.
+ * <p>
+ * Emitir una factura (al crearla o desde un borrador) registra en el outbox, en la misma transacción, la salida de
+ * existencias de sus productos ({@link InvoiceStockOutbox}).
  */
 @Service
 public class InvoiceService {
@@ -47,11 +51,14 @@ public class InvoiceService {
     private final InvoiceRepository repository;
     private final InvoiceNumberSequence numbers;
     private final NcfSequence ncfs;
+    private final InvoiceStockOutbox stockOutbox;
 
-    public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs) {
+    public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs,
+            InvoiceStockOutbox stockOutbox) {
         this.repository = repository;
         this.numbers = numbers;
         this.ncfs = ncfs;
+        this.stockOutbox = stockOutbox;
     }
 
     /**
@@ -68,11 +75,16 @@ public class InvoiceService {
         var values = command.values();
         var invoice = Invoice.create(values, numbers.next(values.companyId()), ncfIfIssued(values), customer,
             products, command.idempotencyKey(), actorId);
+        Invoice saved;
         try {
-            return loaded(repository.saveAndFlush(invoice));
+            saved = repository.saveAndFlush(invoice);
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
         }
+        if (saved.getStatus() == InvoiceStatus.ISSUED) {
+            stockOutbox.issued(saved);
+        }
+        return loaded(saved);
     }
 
     @Transactional(readOnly = true)
@@ -101,7 +113,11 @@ public class InvoiceService {
         }
         var values = command.values();
         invoice.update(values, ncfIfIssued(values), customer, products);
-        return loaded(repository.saveAndFlush(invoice));
+        var saved = repository.saveAndFlush(invoice);
+        if (saved.getStatus() == InvoiceStatus.ISSUED) {
+            stockOutbox.issued(saved);
+        }
+        return loaded(saved);
     }
 
     /**
