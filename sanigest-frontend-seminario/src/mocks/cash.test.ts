@@ -78,7 +78,7 @@ describe('mock de caja', () => {
     // FAC-900012: RD$ 2,950.00.
     const r = await collect(id, 11, [{ method: 'CARD', amount: '2000.00' }, { method: 'CASH', amount: '1000.00' }], { notes: 'ok' })
     expect(r.status).toBe(201)
-    expect(r.data.collection).toMatchObject({ received: '3000.00', applied: '2950.00', change: '50.00', number: 'REC-000002' })
+    expect(r.data.collection).toMatchObject({ received: '3000.00', applied: '2950.00', change: '50.00', number: 'RCJ-000002' })
     expect(r.data.invoice).toMatchObject({ balance: '0.00', paymentStatus: 'PAID' })
     expect(r.data.session).toMatchObject({
       version: 1, totals: { collected: '2950.00', cash: '1000.00', cashChange: '50.00', netCash: '950.00', otherMethods: '2000.00', expectedCash: '2950.00', count: 1 },

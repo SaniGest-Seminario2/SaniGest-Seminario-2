@@ -83,6 +83,9 @@ class CompanyRolePermissionsTest {
         "PURCHASING_MANAGER, INVENTORY_MANAGE",
         "ACCOUNTANT, FINANCE_MANAGE",
         "ACCOUNTANT, PAYABLES_MANAGE",
+        // Caja: ver los turnos de todos.
+        "ACCOUNTANT, CASH_SESSIONS_READ",
+        "ADMIN, CASH_SESSIONS_READ",
         "ACCOUNTANT, REPORTS_EXPORT",
         // Permisos compartidos: no hace falta acumular roles para leer.
         "CASHIER, PRODUCTS_READ",
@@ -101,6 +104,10 @@ class CompanyRolePermissionsTest {
         "BILLER, MEMBERS_INVITE",
         "BILLER, INVOICES_CANCEL",
         "BILLER, FINANCE_READ",
+        // Caja: el cajero solo ve sus turnos (PAYMENTS_CREATE); VIEWER no ve la caja.
+        "CASHIER, CASH_SESSIONS_READ",
+        "VIEWER, CASH_SESSIONS_READ",
+        "BILLER, CASH_SESSIONS_READ",
         "CASHIER, MEMBERS_INVITE",
         "CASHIER, PAYMENTS_CANCEL",
         "CASHIER, SALES_CANCEL",

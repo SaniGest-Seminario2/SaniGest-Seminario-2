@@ -84,7 +84,7 @@ function seedUser(current: CompanyStore, userKey: string, user: string, now: Dat
   const closedAt = new Date(now.getTime() - 17 * 3_600_000).toISOString()
   const n = current.nextSession++
   const collection: Collection = {
-    id: crypto.randomUUID(), number: `REC-${pad(current.nextCollection++, 6)}`, invoiceId: '00000000-0000-4000-c000-000000000000',
+    id: crypto.randomUUID(), number: `RCJ-${pad(current.nextCollection++, 6)}`, invoiceId: '00000000-0000-4000-c000-000000000000',
     invoiceNumber: 'FAC-000001', customerName: 'Cliente de contado', received: '1500.00', applied: '1500.00', change: '0.00',
     tenders: [{ method: 'CASH', amount: '1500.00', reference: null }], notes: null, createdAt: openedAt,
   }
@@ -262,7 +262,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const headers = { Authorization: ctx.userKey, 'Content-Type': 'application/json' }
       const receivableUrl = `${apiBaseUrl}/companies/${ctx.companyId}/receivables/${invoiceId}`
       const read = await fetch(receivableUrl, { headers })
-      if (read.status === 404) return invalid(['invoiceId: No es una cuenta por cobrar'])
+      if (read.status === 404) return respond(404, false, 'La cuenta por cobrar no existe en la empresa', null)
       if (!read.ok) return respond(read.status, false, 'No se pudo leer la cuenta por cobrar', null)
       const invoice = (await read.json() as { data: ReceivableDetail }).data
       // El conflicto se decide antes que el saldo: con la factura ya pagada, el motivo es el 409, no el monto.
@@ -280,10 +280,12 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
         let cents = toCents(t.amount)
         if (t.method === 'CASH' && change > 0n) { const used = change < cents ? change : cents; cents -= used; change -= used }
         return { ...t, applied: cents }
-      }).filter((t) => t.applied > 0n)
+      })
+      const paymentIds: (string | null)[] = payments.map(() => null)
       let version = invoice.invoiceVersion
       let last: { balance: string; paymentStatus: 'PENDING' | 'PARTIAL' | 'PAID'; invoiceVersion: number } | null = null
-      for (const p of payments) {
+      for (const [i, p] of payments.entries()) {
+        if (p.applied === 0n) continue
         const paid = await fetch(`${apiBaseUrl}/companies/${ctx.companyId}/invoices/${invoiceId}/payments`, {
           method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
           body: JSON.stringify({
@@ -293,14 +295,16 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
         })
         const json = await paid.json().catch(() => null) as { message?: string; data: unknown } | null
         if (!paid.ok) return respond(paid.status, false, json?.message ?? 'No se pudo registrar el pago', json?.data ?? null)
-        const result = json?.data as { balance: string; paymentStatus: 'PENDING' | 'PARTIAL' | 'PAID'; invoiceVersion: number }
+        const result = json?.data as { balance: string; paymentStatus: 'PENDING' | 'PARTIAL' | 'PAID'; invoiceVersion: number; payment?: { id: string } }
+        paymentIds[i] = result.payment?.id ?? null
         version = result.invoiceVersion
-        last = result
+        last = { balance: result.balance, paymentStatus: result.paymentStatus, invoiceVersion: result.invoiceVersion }
       }
       const collection: Collection = {
-        id: crypto.randomUUID(), number: `REC-${pad(ctx.current.nextCollection++, 6)}`, invoiceId,
+        id: crypto.randomUUID(), number: `RCJ-${pad(ctx.current.nextCollection++, 6)}`, invoiceId,
         invoiceNumber: invoice.invoiceNumber, customerName: invoice.customerName, received: totals.received, applied: totals.applied,
-        change: totals.change, tenders: toTenders(tenders), notes: notes.trim() || null, createdAt: now().toISOString(),
+        change: totals.change, tenders: toTenders(tenders).map((t, i) => ({ ...t, paymentId: paymentIds[i] })), notes: notes.trim() || null,
+        createdAt: now().toISOString(),
       }
       session.collections.push(collection)
       session.version += 1

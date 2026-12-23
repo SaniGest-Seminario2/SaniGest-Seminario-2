@@ -41,6 +41,7 @@ public final class CompanyRolePermissions {
         FINANCE_READ, FINANCE_MANAGE,
         RECEIVABLES_READ, RECEIVABLES_MANAGE,
         PAYABLES_READ, PAYABLES_MANAGE,
+        CASH_SESSIONS_READ,
         REPORTS_READ, REPORTS_EXPORT);
 
     private static final Map<CompanyRole, Set<CompanyPermission>> POLICY = build();
@@ -92,6 +93,7 @@ public final class CompanyRolePermissions {
             FINANCE_READ, FINANCE_MANAGE,
             RECEIVABLES_READ, RECEIVABLES_MANAGE,
             PAYABLES_READ, PAYABLES_MANAGE,
+            CASH_SESSIONS_READ,
             REPORTS_READ, REPORTS_EXPORT));
 
         policy.put(CompanyRole.VIEWER, READ_ONLY);

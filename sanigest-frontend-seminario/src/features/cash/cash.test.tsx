@@ -45,8 +45,8 @@ afterEach(() => {
 afterAll(() => server.close())
 
 const CASHIER = ['PAYMENTS_READ', 'PAYMENTS_CREATE', 'RECEIVABLES_READ', 'INVOICES_READ', 'CUSTOMERS_READ']
-const ACCOUNTANT = ['PAYMENTS_READ', 'RECEIVABLES_READ', 'RECEIVABLES_MANAGE', 'INVOICES_READ', 'FINANCE_READ', 'FINANCE_MANAGE']
-const VIEWER = ['PAYMENTS_READ', 'RECEIVABLES_READ', 'INVOICES_READ', 'FINANCE_READ']
+const ACCOUNTANT = ['PAYMENTS_READ', 'RECEIVABLES_READ', 'RECEIVABLES_MANAGE', 'INVOICES_READ', 'CASH_SESSIONS_READ']
+const VIEWER = ['PAYMENTS_READ', 'RECEIVABLES_READ', 'INVOICES_READ']
 
 function setup(entry = '/cash', permissions = CASHIER) {
   server.use(
@@ -149,13 +149,13 @@ describe('pantalla de caja', () => {
     await user.click(confirm())
 
     const receipt = await screen.findByRole('article', { name: RECEIPT_TITLE })
-    for (const text of ['REC-000002', 'FAC-900012', CARMEN, 'Tarjeta: RD$ 2,000.00 · Efectivo: RD$ 1,000.00', 'RD$ 50.00']) {
+    for (const text of ['RCJ-000002', 'FAC-900012', CARMEN, 'Tarjeta: RD$ 2,000.00 · Efectivo: RD$ 1,000.00', 'RD$ 50.00']) {
       expect(within(receipt).getByText(text)).toBeTruthy()
     }
     await user.click(within(receipt).getByRole('button', { name: 'Imprimir recibo' }))
     expect(print).toHaveBeenCalled()
     const history = await screen.findByRole('list', { name: 'Cobros del turno' })
-    expect(within(history).getByText('REC-000002')).toBeTruthy()
+    expect(within(history).getByText('RCJ-000002')).toBeTruthy()
     expect(within(history).getByText('Tarjeta, Efectivo')).toBeTruthy()
     await waitFor(() => expect(indicator('Cobros del turno')).toBe('RD$ 2,950.00'))
     expect(indicator('Efectivo neto')).toBe('RD$ 950.00')

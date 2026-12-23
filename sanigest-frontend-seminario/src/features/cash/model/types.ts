@@ -57,9 +57,15 @@ export type CashSession = {
   notes: string | null
 }
 
-export type Tender = { method: TenderMethod; amount: string; reference: string | null }
+export type Tender = {
+  method: TenderMethod
+  amount: string
+  reference: string | null
+  /** Solo en respuestas: el cobro de factura (`REC-…`) que creó este medio; `null` si no aplicó importe. */
+  paymentId?: string | null
+}
 
-/** Cobro en caja: `REC-000001`. En el backend crea un pago de factura por medio, con el cambio descontado del efectivo. */
+/** Cobro en caja: `RCJ-000001`. En el backend crea un pago de factura por medio, con el cambio descontado del efectivo. */
 export type Collection = {
   id: string
   number: string

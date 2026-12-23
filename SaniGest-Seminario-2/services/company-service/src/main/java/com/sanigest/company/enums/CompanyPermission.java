@@ -97,6 +97,10 @@ public enum CompanyPermission {
     PAYABLES_READ,
     PAYABLES_MANAGE,
 
+    // Caja
+    /** Ver los turnos de caja de todos los cajeros. Operar el turno propio exige PAYMENTS_CREATE. */
+    CASH_SESSIONS_READ,
+
     // Reportes
     REPORTS_READ,
     REPORTS_EXPORT

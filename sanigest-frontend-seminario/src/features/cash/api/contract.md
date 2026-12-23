@@ -1,7 +1,7 @@
-# Caja y cobros: contrato propuesto
+# Caja y cobros: contrato
 
-**No hay backend.** Este archivo es la propuesta. Copia las convenciones de `docs/receivable-api.md` del backend
-(SaniGest-Seminario-2), que es el contrato real: envoltorio `{ success, message, data }`, `Idempotency-Key` (UUID) en
+Implementado en billing-service: el contrato de referencia es `docs/cash-api.md` del backend (SaniGest-Seminario-2).
+Estas notas son su resumen para el frontend. Mismas convenciones que `docs/receivable-api.md`: envoltorio `{ success, message, data }`, `Idempotency-Key` (UUID) en
 las escrituras, dinero como string con 2 decimales, 400 con `data` = `campo: mensaje; …`, 409 enmascarado
 ("La operación entra en conflicto con el estado actual de los datos"), 503/504 del gateway y "hoy" en
 `America/Santo_Domingo`.
@@ -17,8 +17,9 @@ mismo PR.
 - **Cobro en caja** (`collection`): se aplica a una cuenta por cobrar, es decir, una factura emitida a crédito con
   saldo. Admite de 1 a 5 medios de pago. Lo aplicado es `min(recibido, saldo)`. El excedente solo se entrega como
   cambio en efectivo y no puede superar el efectivo recibido.
-- En el backend, cada cobro crea los **pagos de factura reales** de billing (`POST /invoices/{id}/payments`), uno por
-  medio. Cada pago lleva el importe aplicado y el cambio se descuenta del efectivo. Esos pagos quedan asociados al turno.
+- En el backend, cada cobro crea, en la misma transacción, un **pago de factura** (`REC-…`) por cada medio que aplica
+  importe. El cambio se descuenta del efectivo. El cobro en caja lleva su propio número (`RCJ-000001`) y cada medio
+  devuelve el `paymentId` del pago que creó.
 
 ## Endpoints (`/companies/{companyId}/cash-sessions`)
 
@@ -29,7 +30,7 @@ mismo PR.
 | `POST /{id}/close` + `Idempotency-Key` | `{ countedCash, notes?, version }` | 200 turno cerrado | 400 (`notes` obligatoria si la diferencia ≠ 0); 409 si ya está cerrado o la versión no es la vigente |
 | `GET /{id}` | — | 200 turno + `collections[]` (del más reciente al más antiguo) | 404 |
 | `GET /?status&from&to&cashierId&page&size` | — | 200 página de turnos (por `openedAt` descendente) | 400 |
-| `POST /{id}/collections` + `Idempotency-Key` | ver abajo | 201 | 400, 404, 409 |
+| `POST /{id}/collections` + `Idempotency-Key` | ver abajo | 201 | 400, 404 (turno ajeno o factura que no es una cuenta por cobrar), 409 |
 
 **Turno**: `id, number (CAJ-000001), cashierId, openedBy, openedAt, openingFloat, status (OPEN|CLOSED), version,
 totals { collected, cash, cashChange, netCash, otherMethods, expectedCash, count }`. Cuando está cerrado también trae
@@ -49,14 +50,14 @@ notes?, sessionVersion }`.
 - El turno debe estar abierto y ser del usuario. Si no es suyo, responde 404.
 - Responde 409 si la factura ya está pagada o cambió de versión, o si el turno cambió de versión o está cerrado. El
   conflicto se evalúa antes que el saldo.
-- La respuesta 201 es `{ collection { id, number (REC-…), invoiceId, invoiceNumber, customerName, received, applied,
-  change, tenders[], notes, createdAt }, invoice { balance, paymentStatus, invoiceVersion }, session { totals, version } }`.
+- La respuesta 201 es `{ collection { id, number (RCJ-…), invoiceId, invoiceNumber, customerName, received, applied,
+  change, tenders[{ method, amount, reference, paymentId }], notes, createdAt }, invoice { balance, paymentStatus, invoiceVersion }, session { totals, version } }`.
 
 ## Notas del frontend
 
 - **Acceso** (`model/cashAccess.ts`): `PAYMENTS_CREATE` permite operar la caja en `/cash`. Ver el historial de todos los
-  cajeros exige `FINANCE_READ` + `FINANCE_MANAGE`, porque VIEWER tiene `FINANCE_READ` y no debe ver el módulo (ver los
-  tickets). El listado de facturas pendientes exige `RECEIVABLES_READ`. El menú "Caja" lleva a `/cash` si el usuario
+  cajeros exige `CASH_SESSIONS_READ` (OWNER, ADMIN y ACCOUNTANT); sin él, el backend solo devuelve los turnos propios.
+  El listado de facturas pendientes exige `RECEIVABLES_READ`. El menú "Caja" lleva a `/cash` si el usuario
   opera; si solo ve el historial (ACCOUNTANT), lleva a `/cash/sessions`.
 - **Facturas pendientes**: salen de la API real de cuentas por cobrar, `GET /receivables` (sin `includePaid`, así que solo las PENDING, PARTIAL y OVERDUE)
   con `search` y paginación. El editor lee `GET /receivables/{id}` para obtener el saldo y `invoiceVersion`.
@@ -79,15 +80,8 @@ notes?, sessionVersion }`.
   - La hora se puede inyectar (`createCashHandlers({ now })`).
   - Con el mock activo se muestra "Datos de prueba" junto al estado de la caja.
 
-## Pendiente en el backend (tickets)
+## Preguntas abiertas
 
-1. **API de turnos y de cobros en caja** (billing-service o un servicio de caja), enlazada a los pagos de billing:
-   cada cobro crea un pago de factura por medio y los asocia al turno.
-2. **Permisos de caja**: no existen en `CompanyPermission`.
-   - Propuesta: abrir, cerrar y cobrar con `PAYMENTS_CREATE` (OWNER, ADMIN, CASHIER).
-   - Historial de todos: un permiso propio (p. ej. `CASH_SESSIONS_READ`: OWNER, ADMIN, ACCOUNTANT). `FINANCE_READ` no
-     sirve, porque VIEWER lo tiene.
-   - Sin ese permiso, `GET /cash-sessions` solo devuelve los turnos propios.
-3. **Tarjeta de crédito frente a débito**: ¿se añaden `CREDIT_CARD` y `DEBIT_CARD` al método de pago, o se queda `CARD`?
-4. **Facturas de contado**: nacen pagadas, así que hoy no pasan por caja. ¿Debe la caja cobrar las facturas de contado,
+1. **Tarjeta de crédito frente a débito**: ¿se añaden `CREDIT_CARD` y `DEBIT_CARD` al método de pago, o se queda `CARD`?
+2. **Facturas de contado**: nacen pagadas, así que hoy no pasan por caja. ¿Debe la caja cobrar las facturas de contado,
    es decir, emitirlas sin pago y cobrarlas en el turno?
