@@ -64,11 +64,13 @@ function InactiveProductNote({ companyId, id, name }: { companyId: number; id: s
 }
 
 /** Lee las existencias de un producto de las líneas (ficha en caché de RTK Query) y las comunica al formulario. */
-function StockReader({ companyId, id, onStock }: { companyId: number; id: string; onStock: (id: string, stock: string | null) => void }) {
+function StockReader({ companyId, id, onStock }: {
+  companyId: number; id: string; onStock: (id: string, stock: string | null, price: string) => void
+}) {
   const { canRead } = useProductsAccess()
   const { data } = useGetProductQuery(canRead ? { companyId, id } : skipToken)
   useEffect(() => {
-    if (data) onStock(id, data.type === 'PRODUCT' ? data.currentStock : null)
+    if (data) onStock(id, data.type === 'PRODUCT' ? data.currentStock : null, data.price)
   }, [data, id, onStock])
   return null
 }
@@ -111,9 +113,15 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
   })
   const watchedLines = useWatch({ control, name: 'lines' })
   const [stocks, setStocks] = useState<StockByProduct>({})
-  const onStock = useCallback((id: string, stock: string | null) => {
+  const onStock = useCallback((id: string, stock: string | null, price: string) => {
     setStocks((current) => (current[id] === stock ? current : { ...current, [id]: stock }))
-  }, [])
+    // El precio es siempre el del catálogo (Billing lo vuelve a tomar al guardar): un borrador antiguo se actualiza.
+    getValues('lines').forEach((line, index) => {
+      if (line.productId === id && line.unitPrice !== price) {
+        setValue(`lines.${index}.unitPrice`, price, { shouldDirty: false })
+      }
+    })
+  }, [getValues, setValue])
   const productIds = [...new Set(watchedLines.map((l) => l.productId).filter(Boolean))]
   const overStock = new Map(linesOverStock(watchedLines, stocks).map((o) => [o.index, o.available]))
 
@@ -255,7 +263,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
                   error={lineErrors?.productId?.message}
                   onChange={(id, product) => {
                     field.onChange(id)
-                    // Se propone el precio de venta del catálogo y su ITBIS.
+                    // Precio de venta del catálogo (no editable) y su ITBIS.
                     if (product) void pickProduct(index, id, product.price)
                   }} />
               )} />
@@ -266,7 +274,8 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
                 <TextField label="Cantidad" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
                   hint={stockHint(index)} error={lineErrors?.quantity?.message} />
                 <Controller control={control} name={`lines.${index}.unitPrice`} render={({ field }) => (
-                  <MoneyInput label="Precio unitario (RD$)" showPrefix={false} {...field} error={lineErrors?.unitPrice?.message} />
+                  <MoneyInput label="Precio unitario (RD$)" showPrefix={false} {...field} disabled
+                    hint="Precio del catálogo. Para rebajarlo, usa el descuento." error={lineErrors?.unitPrice?.message} />
                 )} />
                 <TextField label="Descuento (%)" inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
                   error={lineErrors?.discountPercent?.message} />

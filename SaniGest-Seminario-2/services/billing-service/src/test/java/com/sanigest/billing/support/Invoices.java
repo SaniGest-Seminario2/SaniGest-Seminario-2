@@ -27,8 +27,8 @@ public final class Invoices {
         "131000001", true);
     public static final InvoiceCustomer WITHOUT_TAX_ID = new InvoiceCustomer(CUSTOMER, "Ángel Pérez", null, true);
     public static final Map<UUID, CatalogItem> ITEMS = Map.of(
-        PRODUCT, new CatalogItem("Resma papel carta", ProductType.PRODUCT, true),
-        SERVICE, new CatalogItem("Instalación", ProductType.SERVICE, true));
+        PRODUCT, new CatalogItem("Resma papel carta", ProductType.PRODUCT, true, null, new BigDecimal("1000.00")),
+        SERVICE, new CatalogItem("Instalación", ProductType.SERVICE, true, null, new BigDecimal("500")));
 
     private Invoices() {}
 

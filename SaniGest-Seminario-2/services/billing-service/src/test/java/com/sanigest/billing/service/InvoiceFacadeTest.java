@@ -103,6 +103,33 @@ class InvoiceFacadeTest {
     }
 
     @Test
+    void unitPriceComesFromTheCatalogNotFromTheRequest() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(
+            new CatalogItem("Resma papel carta", ProductType.PRODUCT, true, null, new java.math.BigDecimal("1250.00"))));
+        var tampered = create(InvoiceReceiptType.CREDITO_FISCAL).values().withUnitPrices(
+            java.util.Map.of(PRODUCT, new java.math.BigDecimal("1.00"), SERVICE, new java.math.BigDecimal("1.00")));
+
+        facade.create(new CreateInvoiceCommand(tampered, KEY), TOKEN);
+
+        var captor = org.mockito.ArgumentCaptor.forClass(CreateInvoiceCommand.class);
+        verify(service).create(captor.capture(), any(), any(), any(), any());
+        var lines = captor.getValue().values().lines();
+        assertEquals(0, lines.get(0).unitPrice().compareTo(new java.math.BigDecimal("1250.00")));
+        assertEquals(0, lines.get(1).unitPrice().compareTo(new java.math.BigDecimal("500")));
+        // El resto de la línea (descuento incluido) es el del usuario.
+        assertEquals(0, lines.get(0).discountPercent().compareTo(new java.math.BigDecimal("10")));
+    }
+
+    @Test
+    void itemWithoutCatalogPriceIsNotSaved() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(
+            new CatalogItem("Resma papel carta", ProductType.PRODUCT, true)));
+        var e = assertThrows(ServiceException.class, () -> facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN));
+        assertEquals(ErrorCode.INTERNAL, e.getCode());
+        verify(service, never()).create(any(), any(), any(), any(), any());
+    }
+
+    @Test
     void createsWithTheCheckedCustomerAndProducts() {
         var created = mock(Invoice.class);
         when(service.create(any(), eq(WITH_TAX_ID), eq(ITEMS), eq(ACTOR), isNull())).thenReturn(created);
@@ -223,7 +250,8 @@ class InvoiceFacadeTest {
     }
 
     private static CatalogItem tracked(String stock) {
-        return new CatalogItem("Resma papel carta", ProductType.PRODUCT, true, new java.math.BigDecimal(stock));
+        return new CatalogItem("Resma papel carta", ProductType.PRODUCT, true, new java.math.BigDecimal(stock),
+            new java.math.BigDecimal("1000.00"));
     }
 
     @Test

@@ -17,6 +17,7 @@ import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
@@ -84,8 +85,9 @@ public class InvoiceFacade {
             return existing.get();
         }
         var references = references(values, authorization);
+        var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey());
         try {
-            return service.create(command, references.customer(), references.products(), actor.userId(),
+            return service.create(priced, references.customer(), references.products(), actor.userId(),
                 mailing(values, references.customer(), authorization));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
@@ -119,7 +121,8 @@ public class InvoiceFacade {
             throw InvoiceService.alreadyIssued();
         }
         var references = references(values, authorization);
-        return service.update(command, references.customer(), references.products(),
+        var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values());
+        return service.update(priced, references.customer(), references.products(),
             mailing(values, references.customer(), authorization));
     }
 
@@ -135,7 +138,8 @@ public class InvoiceFacade {
         return sender.emailOnIssue() ? new InvoiceMailing(customer.email(), sender) : null;
     }
 
-    private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> products) {}
+    /** @param values los campos de la factura con el precio unitario del catálogo en cada línea */
+    private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> products, InvoiceCommand values) {}
 
     /**
      * Cliente y productos de la factura, comprobados en sus servicios. Todos los errores se informan juntos: el cliente
@@ -175,7 +179,29 @@ public class InvoiceFacade {
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
-        return new References(customer.get(), items);
+        var priced = withCatalogPrices(values, items);
+        return new References(customer.get(), items, priced);
+    }
+
+    /**
+     * El precio unitario de cada línea es el del catálogo, no el que envía el cliente: quien factura no puede cambiarlo
+     * (para rebajar está el descuento por línea). Con los precios del catálogo se vuelven a comprobar los máximos.
+     */
+    private static InvoiceCommand withCatalogPrices(InvoiceCommand values, Map<UUID, CatalogItem> items) {
+        var prices = new LinkedHashMap<UUID, BigDecimal>();
+        items.forEach((id, item) -> {
+            if (item.price() == null) {
+                throw new ServiceException(ErrorCode.INTERNAL, "No se pudo obtener el precio del artículo en el catálogo");
+            }
+            prices.put(id, item.price());
+        });
+        var priced = values.withUnitPrices(prices);
+        var errors = new ValidationErrors();
+        InvoicePolicy.validate(priced, errors);
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+        return priced;
     }
 
     /**
