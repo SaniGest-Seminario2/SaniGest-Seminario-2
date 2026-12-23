@@ -173,7 +173,7 @@ function validatePayment(raw: unknown, s: Stored, todayDate: string): { errors: 
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
   for (const key of Object.keys(body)) if (!PAYMENT_FIELDS.includes(key)) add(key, 'campo no permitido')
   for (const key of ['amount', 'paymentDate', 'method', 'reference', 'notes']) {
-    if (body[key] !== undefined && typeof body[key] !== 'string') add(key, 'Debe ser texto')
+    if (body[key] !== undefined && body[key] !== null && typeof body[key] !== 'string') add(key, 'Debe ser texto')
   }
   if (!PAYMENT_METHODS.includes(body.method as PaymentMethod)) add('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
   const version = body.invoiceVersion

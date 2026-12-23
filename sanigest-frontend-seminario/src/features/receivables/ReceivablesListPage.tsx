@@ -25,7 +25,7 @@ import {
 import { overdueText, registeredToast } from './model/texts'
 import { ReceivableStatusBadge } from './ReceivableStatusBadge'
 import { ReceivablesGuard } from './ReceivablesGuard'
-import { RegisterPaymentModal } from './RegisterPaymentModal'
+import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
 import styles from './Receivables.module.css'
 
 export const RECEIVABLES_TITLE = 'Cuentas por cobrar'
@@ -147,7 +147,8 @@ function ReceivablesListPage() {
         filtered={list.hasFilters || customerId !== undefined}
         showTotal
       />
-      <RegisterPaymentModal invoiceId={paying} onClose={() => setPaying(null)} onRegistered={(n) => showToast(registeredToast(n))} />
+      <RegisterPaymentModal invoiceId={paying} onClose={() => setPaying(null)} onRegistered={(n) => showToast(registeredToast(n))}
+        onAlreadyPaid={() => showToast(ALREADY_PAID)} />
       {toast}
     </>
   )

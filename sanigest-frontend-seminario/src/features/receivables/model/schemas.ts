@@ -57,12 +57,12 @@ export const paymentFormDefaults = ({ balance, today }: { balance: string; today
   amount: balance, paymentDate: today, method: 'CASH', reference: '', notes: '',
 })
 
-/** Formulario validado → cuerpo del `POST`. No envía la referencia ni las notas vacías. */
+/** Formulario validado → cuerpo del `POST`: solo las propiedades del contrato; la referencia y las notas vacías van `null`. */
 export function toPaymentRequest(values: PaymentFormOutput, invoiceVersion: number): CreatePaymentRequest {
   return {
     amount: values.amount, paymentDate: values.paymentDate, method: values.method,
-    ...(values.reference ? { reference: values.reference } : {}),
-    ...(values.notes ? { notes: values.notes } : {}),
+    reference: values.reference || null,
+    notes: values.notes || null,
     invoiceVersion,
   }
 }

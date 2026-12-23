@@ -20,5 +20,10 @@ export function useIdempotencyKey() {
     rejected(): void {
       key.current.renewOnChange = true
     },
+    /** Otro intento (p. ej. tras un 409): el próximo envío va con clave nueva aunque el cuerpo sea igual. */
+    renew(): void {
+      key.current.value = crypto.randomUUID()
+      key.current.renewOnChange = false
+    },
   }
 }

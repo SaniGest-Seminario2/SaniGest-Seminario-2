@@ -94,8 +94,9 @@ export type CreatePaymentRequest = {
   amount: string
   paymentDate: string
   method: PaymentMethod
-  reference?: string
-  notes?: string
+  /** `null` si está vacía. */
+  reference: string | null
+  notes: string | null
   invoiceVersion: number
 }
 

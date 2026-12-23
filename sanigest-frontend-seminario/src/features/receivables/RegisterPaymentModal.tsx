@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
@@ -29,6 +29,8 @@ type Props = {
   onClose: () => void
   /** Tras el registro, con el número del recibo. */
   onRegistered: (receiptNumber: string) => void
+  /** El modal se cerró porque, al releerla tras un 409, la factura ya estaba pagada. */
+  onAlreadyPaid: () => void
 }
 
 /**
@@ -36,19 +38,22 @@ type Props = {
  * conocer el saldo, la emisión y `invoiceVersion`. El cuerpo se monta en cada apertura: una `Idempotency-Key` por
  * apertura, que se conserva al reintentar tras un 504.
  */
-export function RegisterPaymentModal({ invoiceId, onClose, onRegistered }: Props) {
+export function RegisterPaymentModal({ invoiceId, onClose, onRegistered, onAlreadyPaid }: Props) {
   const [busy, setBusy] = useState(false)
   return (
     <Modal open={invoiceId !== null} title="Registrar cobro" onClose={onClose} busy={busy}>
-      {invoiceId !== null && <PaymentBody invoiceId={invoiceId} onClose={onClose} onRegistered={onRegistered} onBusy={setBusy} />}
+      {invoiceId !== null && <PaymentBody invoiceId={invoiceId} onClose={onClose} onRegistered={onRegistered} onAlreadyPaid={onAlreadyPaid} onBusy={setBusy} />}
     </Modal>
   )
 }
 
-function PaymentBody({ invoiceId, onClose, onRegistered, onBusy }: Omit<Props, 'invoiceId'> & { invoiceId: string; onBusy: (busy: boolean) => void }) {
+function PaymentBody({ invoiceId, onClose, onRegistered, onAlreadyPaid, onBusy }: Omit<Props, 'invoiceId'> & { invoiceId: string; onBusy: (busy: boolean) => void }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data, error, refetch, isFetching } = useGetReceivableQuery({ companyId, invoiceId })
-  if (data) return <PaymentForm receivable={data} refetch={refetch} refreshing={isFetching} onClose={onClose} onRegistered={onRegistered} onBusy={onBusy} />
+  if (data) {
+    return <PaymentForm receivable={data} refetch={refetch} refreshing={isFetching} onClose={onClose} onRegistered={onRegistered}
+      onAlreadyPaid={onAlreadyPaid} onBusy={onBusy} />
+  }
   if (error) {
     return (
       <Alert variant="error">
@@ -62,16 +67,17 @@ function PaymentBody({ invoiceId, onClose, onRegistered, onBusy }: Omit<Props, '
 
 type FormProps = Omit<Props, 'invoiceId'> & {
   receivable: ReceivableDetail
-  refetch: () => unknown
+  /** Relee la cuenta; resuelve con la ficha nueva (o sin datos si falló). */
+  refetch: () => PromiseLike<{ data?: ReceivableDetail }>
   refreshing: boolean
   onBusy: (busy: boolean) => void
 }
 
-function PaymentForm({ receivable: r, refetch, refreshing, onClose, onRegistered, onBusy }: FormProps) {
+function PaymentForm({ receivable: r, refetch, refreshing, onClose, onRegistered, onAlreadyPaid, onBusy }: FormProps) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const [today] = useState(() => todayIso())
   const context = { balance: r.balance, issueDate: r.issueDate, today }
-  const { control, register, handleSubmit, setError, setValue, formState: { errors } } = useForm<PaymentFormValues, unknown, PaymentFormOutput>({
+  const { control, register, handleSubmit, setError, setValue, trigger, getValues, formState: { errors } } = useForm<PaymentFormValues, unknown, PaymentFormOutput>({
     resolver: zodResolver(paymentSchema(context)),
     defaultValues: paymentFormDefaults({ balance: r.balance, today }),
     mode: 'onChange',
@@ -82,6 +88,10 @@ function PaymentForm({ receivable: r, refetch, refreshing, onClose, onRegistered
   const [createPayment] = useCreatePaymentMutation()
   const [notice, setNotice] = useState<{ text: string; retry?: CreatePaymentRequest } | null>(null)
   const paid = r.paymentStatus === 'PAID'
+  // Con el saldo nuevo (tras un 409) el monto escrito se conserva, pero se revalida contra ese saldo.
+  useEffect(() => {
+    if (getValues('amount') !== '') void trigger('amount')
+  }, [r.balance, getValues, trigger])
 
   async function send(body: CreatePaymentRequest) {
     const key = idempotency.keyFor(body)
@@ -98,9 +108,14 @@ function PaymentForm({ receivable: r, refetch, refreshing, onClose, onRegistered
       if (isUncertainWrite(failure)) {
         setNotice({ text: UNCERTAIN, retry: body })
       } else if (isApiError(failure) && failure.status === 409) {
-        idempotency.rejected()
+        // Ya es otro intento: la clave anterior quedó asociada al rechazo.
+        idempotency.renew()
         setNotice({ text: CHANGED })
-        void refetch()
+        const { data: fresh } = await refetch()
+        if (fresh?.paymentStatus === 'PAID') {
+          onClose()
+          onAlreadyPaid()
+        }
       } else {
         if (isApiError(failure) && failure.status === 400) idempotency.rejected()
         setNotice(null)

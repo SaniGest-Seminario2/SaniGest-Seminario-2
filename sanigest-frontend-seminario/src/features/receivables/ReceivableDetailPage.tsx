@@ -9,9 +9,12 @@ import { featureFlags } from '@/shared/config/env'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
+import { useGetInvoiceQuery } from '@/features/invoices/api/invoicesApi'
+import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { isApiError } from '@/shared/api'
+import { Actions, Alert, Button, DataTable, DetailList, EmptyState, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
 import { useGetReceivableQuery } from './api/receivablesApi'
-import { MOCK_LINK_HINT } from './InvoiceLink'
+import { MOCK_LINK_HINT, NO_INVOICES_ACCESS } from './InvoiceLink'
 import { hasBalance } from './model/aging'
 import { useReceivablesAccess } from './model/receivablesAccess'
 import { PAYMENT_METHOD_LABELS, type Payment, type ReceivableDetail } from './model/types'
@@ -19,11 +22,13 @@ import { ReceivableStatusBadge } from './ReceivableStatusBadge'
 import { registeredToast } from './model/texts'
 import { RECEIVABLES_DESCRIPTION, RECEIVABLES_TITLE } from './ReceivablesListPage'
 import { ReceivablesGuard } from './ReceivablesGuard'
-import { RegisterPaymentModal } from './RegisterPaymentModal'
+import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
 import styles from './Receivables.module.css'
 
 export const NO_PAYMENTS = 'Aún no hay cobros registrados'
-export const NO_PAYMENTS_ACCESS = 'No tienes permiso para consultar el historial de cobros.'
+export const NO_PAYMENTS_ACCESS = 'No tienes acceso al historial de cobros.'
+/** 404 del backend: no existe, es borrador, de contado o de otra empresa. */
+export const NOT_A_RECEIVABLE = 'No es una cuenta por cobrar'
 
 export function ReceivableDetailRoute() {
   const { invoiceId = '' } = useParams()
@@ -40,9 +45,28 @@ function ReceivableDetailPage({ invoiceId }: { invoiceId: string }) {
       <PageHeader title={RECEIVABLES_TITLE} description={RECEIVABLES_DESCRIPTION} />
       {data && !error
         ? <ReceivableCard receivable={data} listPath={listPath} />
-        : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
-            notFoundText="Esta cuenta por cobrar no existe o ya no está disponible." />}
+        : !isFetching && isApiError(error) && error.status === 404
+          ? <NotAReceivable invoiceId={invoiceId} listPath={listPath} />
+          : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
+              notFoundText={NOT_A_RECEIVABLE} />}
     </>
+  )
+}
+
+/** El id puede ser una factura de contado o un borrador: si existe en facturación, se ofrece su ficha. */
+function NotAReceivable({ invoiceId, listPath }: { invoiceId: string; listPath: string }) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { canRead: canReadInvoices } = useInvoicesAccess()
+  const { data: invoice } = useGetInvoiceQuery({ companyId, id: invoiceId }, { skip: !canReadInvoices || featureFlags.mockReceivables })
+  return (
+    <Panel as="article" className={styles.panel}>
+      <EmptyState title={NOT_A_RECEIVABLE} action={
+        <Actions>
+          {invoice && <LinkButton to={`/invoices/${invoiceId}`}>Ver factura</LinkButton>}
+          <LinkButton to={listPath}>Volver al listado</LinkButton>
+        </Actions>
+      } />
+    </Panel>
   )
 }
 
@@ -57,6 +81,7 @@ const PAYMENT_COLUMNS: readonly Column<Payment>[] = [
 
 function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDetail; listPath: string }) {
   const { canCollect, canReadPayments } = useReceivablesAccess()
+  const { canRead: canReadInvoices } = useInvoicesAccess()
   const [paying, setPaying] = useState(false)
   const [toast, showToast] = useToast()
   const from: FromList = { from: `/receivables/${r.invoiceId}` }
@@ -78,8 +103,8 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
         { label: 'Fecha de vencimiento', value: formatBusinessDate(r.dueDate) },
         { label: 'Días de atraso', value: String(r.daysOverdue) },
         {
-          label: 'Factura', value: featureFlags.mockReceivables
-            ? <Button variant="link" disabled title={MOCK_LINK_HINT}>Ver factura</Button>
+          label: 'Factura', value: featureFlags.mockReceivables || !canReadInvoices
+            ? <Button variant="link" disabled title={featureFlags.mockReceivables ? MOCK_LINK_HINT : NO_INVOICES_ACCESS}>Ver factura</Button>
             : <LinkButton to={`/invoices/${r.invoiceId}`} state={from}>Ver factura</LinkButton>,
         },
       ]} />
@@ -96,7 +121,8 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
         </div>
       )}
       <RegisterPaymentModal invoiceId={paying ? r.invoiceId : null} onClose={() => setPaying(false)}
-        onRegistered={(n) => showToast(registeredToast(n))} />
+        onRegistered={(n) => showToast(registeredToast(n))}
+        onAlreadyPaid={() => showToast(ALREADY_PAID)} />
       {toast}
     </Panel>
   )

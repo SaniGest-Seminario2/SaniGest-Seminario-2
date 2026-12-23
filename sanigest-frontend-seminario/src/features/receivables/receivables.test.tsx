@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
+import { delay, http } from 'msw'
 import { Provider } from 'react-redux'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/router'
+import { invoicesApi } from '@/features/invoices/api/invoicesApi'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
@@ -15,9 +16,9 @@ import { todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { MOCK_LINK_HINT } from './InvoiceLink'
 import { AMOUNT_OVER_BALANCE } from './model/schemas'
-import { NO_PAYMENTS, NO_PAYMENTS_ACCESS } from './ReceivableDetailPage'
+import { NO_PAYMENTS, NO_PAYMENTS_ACCESS, NOT_A_RECEIVABLE } from './ReceivableDetailPage'
 import { INCLUDE_PAID, MOCK_BADGE } from './ReceivablesListPage'
-import { CHANGED, UNCERTAIN } from './RegisterPaymentModal'
+import { ALREADY_PAID, CHANGED, UNCERTAIN } from './RegisterPaymentModal'
 
 /** Pantallas de cuentas por cobrar sobre las rutas reales, con el menú y los mocks de clientes y cuentas por cobrar. */
 
@@ -33,6 +34,7 @@ afterAll(() => server.close())
 
 const CASHIER = ['RECEIVABLES_READ', 'PAYMENTS_READ', 'PAYMENTS_CREATE', 'INVOICES_READ', 'CUSTOMERS_READ']
 const BILLER = ['RECEIVABLES_READ', 'PAYMENTS_READ', 'INVOICES_READ', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'PRODUCTS_READ']
+const VIEWER = ['RECEIVABLES_READ', 'PAYMENTS_READ', 'INVOICES_READ', 'CUSTOMERS_READ']
 const ACCOUNTANT = ['RECEIVABLES_READ', 'RECEIVABLES_MANAGE', 'PAYMENTS_READ', 'INVOICES_READ', 'CUSTOMERS_READ']
 const idOf = (i: number) => `00000000-0000-4000-d000-0001${String(i).padStart(8, '0')}`
 /** FAC-900001: Sarai Rodríguez, RD$ 18,500.00 pendientes, vence en 20 días. */
@@ -56,7 +58,7 @@ function setup(entry: string, { permissions = CASHIER } = {}) {
   store.dispatch(companySelected(1))
   const router = createMemoryRouter(routes[0].children ?? [], { initialEntries: [entry] })
   render(<Provider store={store}><RouterProvider router={router} /></Provider>)
-  return { router, user: userEvent.setup() }
+  return { router, store, user: userEvent.setup() }
 }
 
 /** Otra sesión registra un cobro directamente en la API. */
@@ -249,18 +251,77 @@ describe('registrar cobro', () => {
     expect(screen.getByText('Usuario de prueba')).toBeTruthy()
   })
 
-  it('409: relee la cuenta y avisa que la factura cambió', async () => {
+  it('409 por versión: relee, avisa, conserva el monto y reintenta con una clave nueva', async () => {
+    const keys: (string | null)[] = []
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
     await payElsewhere(FIRST, '8500.00')
+    server.use(http.post(PAYMENTS_URL, ({ request }) => { keys.push(request.headers.get('Idempotency-Key')) }))
     await user.clear(amount())
     await user.type(amount(), '100')
     await user.click(submit())
     expect(await within(dialog()).findByText(CHANGED)).toBeTruthy()
     // El saldo nuevo llega con la relectura; con él (y la versión nueva) el cobro ya pasa.
     expect(await within(dialog()).findByText('RD$ 10,000.00')).toBeTruthy()
+    expect(amount().value).toBe('100.00')
     await user.click(submit())
     expect(await screen.findByText('Cobro REC-000008 registrado')).toBeTruthy()
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).not.toBe(keys[0])
+  })
+
+  it('409 con la factura ya pagada: cierra el modal y avisa', async () => {
+    const { user } = setup(`/receivables/${FIRST}`)
+    await openFromDetail(user)
+    await payElsewhere(FIRST, '18500.00')
+    await user.click(submit())
+    expect(await screen.findByText(ALREADY_PAID)).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('409: el monto escrito se revalida contra el saldo nuevo', async () => {
+    const { user } = setup(`/receivables/${FIRST}`)
+    await openFromDetail(user)
+    await payElsewhere(FIRST, '8500.00')
+    await user.clear(amount())
+    await user.type(amount(), '15000')
+    await user.click(submit())
+    expect(await within(dialog()).findByText(CHANGED)).toBeTruthy()
+    expect(await within(dialog()).findByText(AMOUNT_OVER_BALANCE)).toBeTruthy()
+    expect(submit().disabled).toBe(true)
+  })
+
+  it('cuerpo exacto del POST: solo el contrato, con invoiceVersion y null en lo vacío', async () => {
+    const bodies: unknown[] = []
+    const { user } = setup(`/receivables/${FIRST}`)
+    server.use(http.post(PAYMENTS_URL, async ({ request }) => { bodies.push(await request.clone().json()) }))
+    await openFromDetail(user)
+    await user.clear(amount())
+    await user.type(amount(), '500')
+    await user.click(submit())
+    await screen.findByText('Cobro REC-000007 registrado')
+    expect(bodies).toEqual([{ amount: '500.00', paymentDate: todayIso(), method: 'CASH', reference: null, notes: null, invoiceVersion: expect.any(Number) as number }])
+  })
+
+  it('la respuesta del POST actualiza el detalle en caché sin esperar la relectura, e invalida la factura', async () => {
+    let invoiceReads = 0
+    const { store, user } = setup(`/receivables/${FIRST}`)
+    server.use(http.get(apiUrl(`/companies/1/invoices/${FIRST}`), () => { invoiceReads += 1; return ok({ id: FIRST }) }))
+    const invoice = store.dispatch(invoicesApi.endpoints.getInvoice.initiate({ companyId: 1, id: FIRST }))
+    await waitFor(() => expect(invoiceReads).toBe(1))
+    await openFromDetail(user)
+    // A partir de aquí la relectura del detalle no llega: lo que se ve sale de la respuesta del POST.
+    server.use(http.get(apiUrl(`/companies/1/receivables/${FIRST}`), () => delay('infinite')))
+    await user.clear(amount())
+    await user.type(amount(), '500')
+    await user.click(submit())
+    await screen.findByText('Cobro REC-000007 registrado')
+    await waitFor(() => expect(indicator('Saldo')).toBe('RD$ 18,000.00'))
+    expect(indicator('Cobrado')).toBe('RD$ 500.00')
+    expect(screen.getByText('REC-000007')).toBeTruthy()
+    expect(screen.getByText('Parcial')).toBeTruthy()
+    await waitFor(() => expect(invoiceReads).toBe(2))
+    invoice.unsubscribe()
   })
 
   it('504: "Reintentar" repite el cobro con la misma Idempotency-Key, sin duplicarlo', async () => {
@@ -328,7 +389,7 @@ describe('permisos', () => {
     expect(screen.getByText(NO_PAYMENTS)).toBeTruthy()
   })
 
-  it.each([['BILLER', BILLER], ['ACCOUNTANT', ACCOUNTANT]])('%s: ve el listado y la ficha, pero no cobra', async (_role, permissions) => {
+  it.each([['BILLER', BILLER], ['ACCOUNTANT', ACCOUNTANT], ['VIEWER', VIEWER]])('%s: ve el listado y la ficha, pero no cobra', async (_role, permissions) => {
     setup('/receivables', { permissions })
     await screen.findByText('Mostrando 13 de 13 registros')
     expect(screen.queryByRole('button', { name: 'Registrar cobro' })).toBeNull()
@@ -354,6 +415,71 @@ describe('permisos', () => {
     vi.stubEnv('VITE_FEATURE_RECEIVABLES', 'false')
     setup('/receivables')
     expect(await screen.findByText(/no encontrada/i)).toBeTruthy()
+  })
+})
+
+describe('contrato del backend', () => {
+  const LIST_URL = apiUrl('/companies/1/receivables')
+
+  it('includePaid solo sin status; los filtros van a la petición', async () => {
+    const urls: URL[] = []
+    const { user } = setup('/receivables?includePaid=true&aging=D1_30')
+    server.use(http.get(LIST_URL, ({ request }) => { urls.push(new URL(request.url)) }))
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0))
+    expect(urls.at(-1)?.searchParams.get('includePaid')).toBe('true')
+    expect(urls.at(-1)?.searchParams.get('aging')).toBe('D1_30')
+    await user.selectOptions(select('Estado'), 'Pagada')
+    await waitFor(() => expect(urls.at(-1)?.searchParams.get('status')).toBe('PAID'))
+    expect(urls.at(-1)?.searchParams.has('includePaid')).toBe(false)
+    await user.click(screen.getByRole('button', { name: /61–90 días/ }))
+    await waitFor(() => expect(urls.at(-1)?.searchParams.get('aging')).toBe('D61_90'))
+  })
+
+  it('muestra daysOverdue y los tramos del servidor sin recalcularlos', async () => {
+    const zero = '0.00'
+    setup('/receivables')
+    server.use(http.get(LIST_URL, () => ok({
+      items: [{
+        invoiceId: FIRST, invoiceNumber: 'FAC-000777', ncf: 'B0100000777', customerId: 'c1', customerName: 'Cliente Servidor',
+        // Vence en el futuro según el navegador, pero el servidor dice 7 días de atraso: manda el servidor.
+        issueDate: '2026-01-01', dueDate: '2099-01-01', total: '777.00', collected: zero, balance: '777.00',
+        paymentStatus: 'PENDING', daysOverdue: 7,
+      }],
+      page: 0, size: 20, totalElements: 1, totalPages: 1,
+      summary: { outstanding: '777.00', overdue: '777.00', current: zero, d1_30: zero, d31_60: zero, d61_90: '777.00', d90Plus: zero, collectedInRange: zero },
+    })))
+    const row = (await screen.findByText('FAC-000777')).closest('tr') as HTMLElement
+    expect(within(row).getByText('vencida hace 7 días')).toBeTruthy()
+    expect(indicator('61–90 días')).toBe('RD$ 777.00')
+    expect(indicator('1–30 días')).toBe('RD$ 0.00')
+  })
+
+  it('404: "No es una cuenta por cobrar", con "Ver factura" si existe en facturación', async () => {
+    const CASH_INVOICE = '00000000-0000-4000-a000-00000000cafe'
+    server.use(http.get(apiUrl(`/companies/1/invoices/${CASH_INVOICE}`), () => ok({ id: CASH_INVOICE })))
+    setup(`/receivables/${CASH_INVOICE}`)
+    expect(await screen.findByText(NOT_A_RECEIVABLE)).toBeTruthy()
+    expect((await screen.findByRole('link', { name: 'Ver factura' })).getAttribute('href')).toBe(`/invoices/${CASH_INVOICE}`)
+  })
+
+  it('404 de un id que tampoco es factura: sin "Ver factura"', async () => {
+    const MISSING = '00000000-0000-4000-a000-00000000dead'
+    server.use(http.get(apiUrl(`/companies/1/invoices/${MISSING}`), () => fail(404)))
+    setup(`/receivables/${MISSING}`)
+    expect(await screen.findByText(NOT_A_RECEIVABLE)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Ver factura' })).toBeNull()
+  })
+
+  it('sin INVOICES_READ el número de documento no enlaza', async () => {
+    setup('/receivables', { permissions: ['RECEIVABLES_READ', 'PAYMENTS_READ', 'CUSTOMERS_READ'] })
+    const number = await screen.findByText('FAC-900001')
+    expect(number.closest('a')).toBeNull()
+  })
+
+  it('sin PAYMENTS_READ, aunque payments llegue vacío, el aviso es de permiso y no el estado vacío', async () => {
+    setup(`/receivables/${FIRST}`, { permissions: ['RECEIVABLES_READ', 'INVOICES_READ'] })
+    expect(await screen.findByText(NO_PAYMENTS_ACCESS)).toBeTruthy()
+    expect(screen.queryByText(NO_PAYMENTS)).toBeNull()
   })
 })
 
