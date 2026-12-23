@@ -1,0 +1,286 @@
+import { delay, http } from 'msw'
+import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/features/receivables/model/aging'
+import { paymentSchema, toPaymentRequest, AMOUNT_OVER_BALANCE } from '@/features/receivables/model/schemas'
+import {
+  AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type CreatePaymentRequest, type CreatePaymentResponse, type Payment, type PaymentMethod,
+  type PaymentStatus, type ReceivableDetail, type ReceivableSummary, type ReceivablesTotals,
+} from '@/features/receivables/model/types'
+import { apiBaseUrl } from '@/shared/config/env'
+import { addDays, todayIso } from '@/shared/lib/businessDate'
+import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
+import { findMockCustomer } from './customers'
+import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
+
+/**
+ * Backend simulado de cuentas por cobrar y cobros (contrato propuesto en src/features/receivables/api/contract.md):
+ * para los tests (MSW en Node) y, con VITE_MOCK_RECEIVABLES, en el navegador.
+ *
+ * Es **autónomo**: las facturas reales de billing-service no se pueden modificar desde aquí, así que usa facturas
+ * propias (`FAC-9xxxxx`, que no existen en `/invoices`) y los clientes del mock de clientes. Los cobros recalculan el
+ * saldo y el estado en memoria, con las validaciones del contrato: monto > saldo, referencia según el método, fechas,
+ * 409 enmascarado (factura pagada o `invoiceVersion` vieja) e idempotencia por `Idempotency-Key`.
+ *
+ * "Hoy" sale de `now` (inyectable): los datos de ejemplo se fechan respecto de él y `daysOverdue`, la antigüedad y
+ * `OVERDUE` se calculan con él, para que los tests sean deterministas.
+ */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'reference', 'notes', 'invoiceVersion']
+export const MOCK_USER = 'Usuario de prueba'
+
+type Stored = {
+  invoiceId: string
+  invoiceNumber: string
+  ncf: string
+  customerId: string
+  customerName: string
+  issueDate: string
+  dueDate: string
+  total: string
+  payments: Payment[]
+  invoiceVersion: number
+}
+
+type CompanyStore = {
+  rows: Stored[]
+  nextPayment: number
+  /** Clave → respuesta del primer cobro con ella. */
+  idempotency: Map<string, CreatePaymentResponse>
+}
+
+const store = new Map<number, CompanyStore>()
+
+// === Datos de ejemplo ===
+
+export const RECEIVABLES_SEED = 15
+
+/**
+ * Clientes del mock de clientes: 0 Sarai Rodríguez, 1 Joan Manuel Vásquez, 2 Ángel Manuel Francis Santana,
+ * 3 Ana Pérez 1, 4 Farmacia 2 y 5 Carmen Báez 3. `due` es el vencimiento en días respecto de hoy; cada factura se
+ * emite 30 días antes. `paid` son los cobros ya registrados (fracción del total, días respecto de hoy).
+ */
+const SEED: readonly { customer: number; due: number; total: string; paid?: readonly { share: 'half' | 'third' | 'all'; at: number; method: PaymentMethod }[] }[] = [
+  { customer: 0, due: 20, total: '18500.00' },
+  { customer: 1, due: 5, total: '4130.00' },
+  { customer: 3, due: 0, total: '11505.00', paid: [{ share: 'third', at: -10, method: 'TRANSFER' }] },
+  { customer: 0, due: -10, total: '3835.00' },
+  { customer: 4, due: -25, total: '49560.00', paid: [{ share: 'half', at: -20, method: 'CHECK' }] },
+  { customer: 1, due: -40, total: '37760.00' },
+  { customer: 5, due: -55, total: '5900.00' },
+  { customer: 0, due: -70, total: '21830.00', paid: [{ share: 'third', at: -80, method: 'CASH' }] },
+  { customer: 2, due: -85, total: '1475.00' },
+  { customer: 1, due: -100, total: '9440.00' },
+  { customer: 4, due: -130, total: '16240.00' },
+  { customer: 5, due: 12, total: '2950.00' },
+  { customer: 3, due: -3, total: '7316.50' },
+  { customer: 0, due: -15, total: '12980.00', paid: [{ share: 'all', at: -20, method: 'TRANSFER' }] },
+  { customer: 1, due: 10, total: '826.00', paid: [{ share: 'half', at: -15, method: 'CARD' }, { share: 'half', at: -5, method: 'CASH' }] },
+]
+
+const pad = (n: number, width: number) => String(n).padStart(width, '0')
+const customerIdOf = (companyId: number, index: number) => `00000000-0000-4000-9000-${pad(companyId, 4)}${pad(index, 8)}`
+const receiptNumber = (n: number) => `REC-${pad(n, 6)}`
+/** La mitad o el tercio exactos en centavos (el último cobro de una pagada completa el total). */
+const shareOf = (total: string, share: 'half' | 'third') => fromCents(toCents(total) / (share === 'half' ? 2n : 3n))
+
+function seed(companyId: number, today: string): CompanyStore {
+  const current: CompanyStore = { rows: [], nextPayment: 1, idempotency: new Map() }
+  SEED.forEach((row, i) => {
+    const dueDate = addDays(today, row.due)
+    const issueDate = addDays(dueDate, -30)
+    const stored: Stored = {
+      invoiceId: `00000000-0000-4000-d000-${pad(companyId, 4)}${pad(i, 8)}`,
+      invoiceNumber: `FAC-9${pad(i + 1, 5)}`, ncf: `B01${pad(90_000 + i + 1, 8)}`,
+      customerId: customerIdOf(companyId, row.customer),
+      customerName: findMockCustomer(companyId, customerIdOf(companyId, row.customer))?.fullName ?? 'Cliente',
+      issueDate, dueDate, total: row.total, payments: [], invoiceVersion: 1,
+    }
+    for (const p of row.paid ?? []) {
+      const balance = balanceOf(stored)
+      const amount = p.share === 'all' ? balance : shareOf(row.total, p.share)
+      const paymentDate = addDays(today, p.at)
+      stored.payments.push({
+        id: `00000000-0000-4000-e000-${pad(companyId, 4)}${pad(current.nextPayment, 8)}`, number: receiptNumber(current.nextPayment),
+        amount: toCents(amount) > toCents(balance) ? balance : amount, paymentDate, method: p.method,
+        reference: p.method === 'TRANSFER' || p.method === 'CHECK' ? `REF-${pad(current.nextPayment, 4)}` : null,
+        notes: null, createdBy: MOCK_USER, createdAt: `${paymentDate}T14:00:00.000Z`,
+      })
+      stored.invoiceVersion += 1
+      current.nextPayment += 1
+    }
+    current.rows.push(stored)
+  })
+  return current
+}
+
+function companyStore(companyId: number, today: string): CompanyStore {
+  let current = store.get(companyId)
+  if (!current) {
+    current = seed(companyId, today)
+    store.set(companyId, current)
+  }
+  return current
+}
+
+/** Vacía la memoria (entre tests). */
+export function resetReceivablesMock(): void {
+  store.clear()
+}
+
+// === Respuestas derivadas ===
+
+const collectedOf = (s: Stored) => addMoney(...s.payments.map((p) => p.amount))
+const balanceOf = (s: Stored) => subtractMoney(s.total, collectedOf(s))
+
+function statusOf(s: Stored): PaymentStatus {
+  const balance = balanceOf(s)
+  if (!hasBalance(balance)) return 'PAID'
+  return balance === s.total ? 'PENDING' : 'PARTIAL'
+}
+
+function toSummary(s: Stored, today: string): ReceivableSummary {
+  const balance = balanceOf(s)
+  return {
+    invoiceId: s.invoiceId, invoiceNumber: s.invoiceNumber, ncf: s.ncf, customerId: s.customerId, customerName: s.customerName,
+    issueDate: s.issueDate, dueDate: s.dueDate, total: s.total, collected: collectedOf(s), balance, paymentStatus: statusOf(s),
+    daysOverdue: daysOverdue(s.dueDate, balance, today),
+  }
+}
+
+const toDetail = (s: Stored, today: string): ReceivableDetail => ({ ...toSummary(s, today), invoiceVersion: s.invoiceVersion, payments: [...s.payments] })
+
+function totalsOf(rows: readonly ReceivableSummary[], payments: readonly Payment[], todayDate: string): ReceivablesTotals {
+  const sum = (filter: (r: ReceivableSummary) => boolean) => addMoney(...rows.filter(filter).map((r) => r.balance))
+  const buckets = Object.fromEntries(AGING_BUCKETS.map((b) => [AGING_SUMMARY_FIELD[b], sum((r) => agingOf(r.dueDate, r.balance, todayDate) === b)]))
+  return {
+    outstanding: sum(() => true), overdue: sum((r) => r.daysOverdue > 0), ...buckets,
+    collectedInRange: addMoney(...payments.map((p) => p.amount)),
+  } as ReceivablesTotals
+}
+
+const matches = (r: ReceivableSummary, search: string) =>
+  [r.invoiceNumber, r.ncf, r.customerName].some((v) => fold(v).includes(fold(search)))
+
+const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
+
+// === Validación del cobro ===
+
+/** Errores `campo: mensaje` del cuerpo del cobro, o la solicitud normalizada. El saldo se compara aparte. */
+function validatePayment(raw: unknown, s: Stored, todayDate: string): { errors: string[] } | { request: CreatePaymentRequest } {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
+  const body = raw as Record<string, unknown>
+  const errors = new Map<string, string>()
+  const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
+  for (const key of Object.keys(body)) if (!PAYMENT_FIELDS.includes(key)) add(key, 'campo no permitido')
+  for (const key of ['amount', 'paymentDate', 'method', 'reference', 'notes']) {
+    if (body[key] !== undefined && typeof body[key] !== 'string') add(key, 'Debe ser texto')
+  }
+  if (!PAYMENT_METHODS.includes(body.method as PaymentMethod)) add('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
+  const version = body.invoiceVersion
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) add('invoiceVersion', 'Es obligatorio y debe ser un entero')
+  const text = (v: unknown) => (typeof v === 'string' ? v : '')
+  // El saldo se valida después del 409: con la factura ya pagada, el motivo es el conflicto, no el monto.
+  const parsed = paymentSchema({ balance: '9999999999999.99', issueDate: s.issueDate, today: todayDate }).safeParse({
+    amount: text(body.amount), paymentDate: text(body.paymentDate), method: body.method, reference: text(body.reference), notes: text(body.notes),
+  })
+  for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0] ?? 'body'), issue.message)
+  if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
+  return { request: toPaymentRequest(parsed.data, version as number) }
+}
+
+type Options = { latencyMs?: number; now?: () => Date; user?: string }
+
+export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_USER }: Options = {}) {
+  const base = `${apiBaseUrl}/companies/:companyId`
+  return [
+    http.get(`${base}/receivables`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const todayDate = todayIso(now())
+      const url = new URL(request.url)
+      const errors: string[] = []
+      const search = (url.searchParams.get('search') ?? '').trim()
+      if (search.length > 100) errors.push('search: No debe superar 100 caracteres')
+      const status = enumParam(url, 'status', STATUS_FILTERS, errors)
+      const aging = enumParam(url, 'aging', AGING_BUCKETS, errors)
+      const sort = enumParam(url, 'sort', SORTS, errors) ?? 'dueDate'
+      const includePaid = enumParam(url, 'includePaid', ['true', 'false'] as const, errors) === 'true'
+      const customerId = url.searchParams.get('customerId') ?? undefined
+      if (customerId !== undefined && !UUID.test(customerId)) errors.push('customerId: Debe ser un UUID')
+      const from = dateParam(url, 'from', errors)
+      const to = dateParam(url, 'to', errors)
+      if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
+      const page = queryInt(url, 'page', 0, 10_000, 0, errors)
+      const size = queryInt(url, 'size', 1, 100, 20, errors)
+      if (errors.length > 0) return invalid(errors)
+
+      const current = companyStore(companyId, todayDate)
+      // Búsqueda y cliente acotan también "Cobrado en el período"; estado, antigüedad y vencimiento, solo las filas.
+      const scope = current.rows.filter((s) => (!customerId || s.customerId === customerId) && (!search || matches(toSummary(s, todayDate), search)))
+      const matching = scope.map((s) => toSummary(s, todayDate)).filter((r) => {
+        const open = hasBalance(r.balance)
+        if (status === 'OVERDUE') { if (!isOverdue(r.dueDate, r.balance, todayDate)) return false }
+        else if (status) { if (r.paymentStatus !== status) return false }
+        else if (!includePaid && !open) return false
+        if (aging && agingOf(r.dueDate, r.balance, todayDate) !== aging) return false
+        return (!from || r.dueDate >= from) && (!to || r.dueDate <= to)
+      })
+      const compare = {
+        dueDate: (a: ReceivableSummary, b: ReceivableSummary) => a.dueDate.localeCompare(b.dueDate),
+        '-dueDate': (a: ReceivableSummary, b: ReceivableSummary) => b.dueDate.localeCompare(a.dueDate),
+        '-balance': (a: ReceivableSummary, b: ReceivableSummary) => Number(toCents(b.balance) - toCents(a.balance)),
+      }[sort]
+      matching.sort((a, b) => compare(a, b) || a.invoiceNumber.localeCompare(b.invoiceNumber))
+      const payments = scope.flatMap((s) => s.payments).filter((p) => (!from || p.paymentDate >= from) && (!to || p.paymentDate <= to))
+      return respond(200, true, 'Cuentas por cobrar obtenidas', {
+        items: matching.slice(page * size, (page + 1) * size),
+        page, size, totalElements: matching.length, totalPages: Math.ceil(matching.length / size),
+        summary: totalsOf(matching, payments, todayDate),
+      })
+    }),
+    http.get(`${base}/receivables/:invoiceId`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const todayDate = todayIso(now())
+      const found = companyStore(companyId, todayDate).rows.find((s) => s.invoiceId === params.invoiceId)
+      return found ? respond(200, true, 'Cuenta por cobrar obtenida', toDetail(found, todayDate)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.post(`${base}/invoices/:invoiceId/payments`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const key = request.headers.get('Idempotency-Key')
+      if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
+      const body: unknown = await request.json().catch(() => null)
+      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      const todayDate = todayIso(now())
+      const current = companyStore(companyId, todayDate)
+      // La misma clave devuelve el primer resultado, sin registrar otro cobro.
+      const repeated = current.idempotency.get(key)
+      if (repeated) return respond(201, true, 'Cobro registrado correctamente', repeated)
+      const found = current.rows.find((s) => s.invoiceId === params.invoiceId)
+      if (!found) return respond(404, false, NOT_FOUND, null)
+      const result = validatePayment(body, found, todayDate)
+      if ('errors' in result) return invalid(result.errors)
+      const balance = balanceOf(found)
+      if (!hasBalance(balance) || result.request.invoiceVersion !== found.invoiceVersion) return maskedConflict()
+      if (toCents(result.request.amount) > toCents(balance)) return invalid([`amount: ${AMOUNT_OVER_BALANCE}`])
+      const n = current.nextPayment
+      const payment: Payment = {
+        id: crypto.randomUUID(), number: receiptNumber(n), amount: result.request.amount, paymentDate: result.request.paymentDate,
+        method: result.request.method, reference: result.request.reference ?? null, notes: result.request.notes ?? null,
+        createdBy: user, createdAt: now().toISOString(),
+      }
+      current.nextPayment += 1
+      found.payments.push(payment)
+      found.invoiceVersion += 1
+      const response: CreatePaymentResponse = {
+        payment, balance: balanceOf(found), paymentStatus: statusOf(found), invoiceVersion: found.invoiceVersion,
+      }
+      current.idempotency.set(key, response)
+      return respond(201, true, 'Cobro registrado correctamente', response)
+    }),
+  ]
+}

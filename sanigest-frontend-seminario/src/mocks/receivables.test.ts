@@ -1,0 +1,124 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { AMOUNT_OVER_BALANCE, REFERENCE_REQUIRED } from '@/features/receivables/model/schemas'
+import { apiUrl, server } from '@/test/server'
+import { resetCustomersMock } from './customers'
+import { createReceivablesHandlers, RECEIVABLES_SEED, resetReceivablesMock } from './receivables'
+
+/** Fecha fija: el mock fecha sus datos y calcula la antigüedad respecto de ella. */
+const NOW = new Date('2026-12-23T15:00:00Z')
+const TODAY = '2026-12-23'
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => server.use(...createReceivablesHandlers({ latencyMs: 0, now: () => NOW })))
+afterEach(() => {
+  server.resetHandlers()
+  resetReceivablesMock()
+  resetCustomersMock()
+})
+afterAll(() => server.close())
+
+type Json = Record<string, unknown>
+type Row = Json & { invoiceId: string; balance: string; paymentStatus: string; daysOverdue: number; dueDate: string; customerId: string }
+const SARAI = '00000000-0000-4000-9000-000100000000'
+const idOf = (i: number) => `00000000-0000-4000-d000-0001${String(i).padStart(8, '0')}`
+
+async function call(method: string, path: string, { body, key }: { body?: unknown; key?: string | null } = {}) {
+  const headers: Record<string, string> = { Authorization: 'Bearer t', 'Content-Type': 'application/json' }
+  if (method === 'POST' && key !== null) headers['Idempotency-Key'] = key ?? crypto.randomUUID()
+  const response = await fetch(apiUrl(`/companies/1${path}`), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  return { status: response.status, ...(await response.json() as { data: unknown }) }
+}
+const list = async (query = '') => (await call('GET', `/receivables${query}`)).data as { items: Row[]; totalElements: number; summary: Record<string, string> }
+const detail = async (i: number) => (await call('GET', `/receivables/${idOf(i)}`)).data as Row & { invoiceVersion: number; payments: Json[] }
+const pay = (i: number, body: Json, key?: string) => call('POST', `/invoices/${idOf(i)}/payments`, { body, key })
+
+describe('mock de cuentas por cobrar', () => {
+  it('15 cuentas: por vencer, vencidas en cada tramo, 3 parciales y 2 pagadas; clientes repetidos', async () => {
+    const all = await list('?includePaid=true&size=100')
+    expect(all.totalElements).toBe(RECEIVABLES_SEED)
+    const byStatus = (s: string) => all.items.filter((r) => r.paymentStatus === s).length
+    expect(byStatus('PARTIAL')).toBe(3)
+    expect(byStatus('PAID')).toBe(2)
+    for (const aging of ['CURRENT', 'D1_30', 'D31_60', 'D61_90', 'D90_PLUS']) {
+      expect((await list(`?aging=${aging}`)).totalElements, aging).toBeGreaterThanOrEqual(2)
+    }
+    expect(all.items.filter((r) => r.customerId === SARAI).length).toBeGreaterThan(1)
+    // Por vencimiento ascendente.
+    const dates = all.items.map((r) => r.dueDate)
+    expect(dates).toEqual([...dates].sort())
+  })
+
+  it('por defecto excluye las pagadas; OVERDUE es saldo > 0 y vencimiento anterior a hoy', async () => {
+    expect((await list()).totalElements).toBe(13)
+    expect((await list('?status=PAID')).totalElements).toBe(2)
+    const overdue = await list('?status=OVERDUE')
+    expect(overdue.items.every((r) => r.daysOverdue > 0 && r.dueDate < TODAY)).toBe(true)
+    // La que vence hoy está al día.
+    const dueToday = (await list('?size=100')).items.find((r) => r.dueDate === TODAY)
+    expect(dueToday?.daysOverdue).toBe(0)
+  })
+
+  it('summary: sobre todo el filtro y cuadrado (outstanding = tramos, overdue = outstanding − current)', async () => {
+    const whole = (await list('?size=100')).summary
+    expect((await list('?size=2')).summary).toEqual(whole)
+    const cents = (v: string) => Math.round(Number(v) * 100)
+    expect(cents(whole.outstanding)).toBe(['current', 'd1_30', 'd31_60', 'd61_90', 'd90Plus'].reduce((a, k) => a + cents(whole[k]), 0))
+    expect(cents(whole.overdue)).toBe(cents(whole.outstanding) - cents(whole.current))
+  })
+
+  it('filtros: cliente, búsqueda y rango de vencimiento; parámetros inválidos → 400', async () => {
+    expect((await list(`?customerId=${SARAI}`)).items.every((r) => r.customerId === SARAI)).toBe(true)
+    expect((await list('?search=fac-900004')).items.map((r) => r.invoiceNumber)).toEqual(['FAC-900004'])
+    expect((await list(`?from=${TODAY}&to=${TODAY}`)).items.map((r) => r.dueDate)).toEqual([TODAY])
+    expect((await call('GET', '/receivables?status=X')).status).toBe(400)
+    expect((await call('GET', '/receivables?from=2026-12-02&to=2026-12-01')).status).toBe(400)
+  })
+
+  it('un cobro baja el saldo y pasa a PARTIAL y luego a PAID', async () => {
+    const before = await detail(0)
+    expect(before.paymentStatus).toBe('PENDING')
+    const first = await pay(0, { amount: '500.25', paymentDate: TODAY, method: 'CASH', invoiceVersion: before.invoiceVersion })
+    expect(first.status).toBe(201)
+    expect(first.data).toMatchObject({ balance: '17999.75', paymentStatus: 'PARTIAL', payment: { number: 'REC-000007', amount: '500.25' } })
+    const middle = await detail(0)
+    const second = await pay(0, { amount: middle.balance, paymentDate: TODAY, method: 'CARD', invoiceVersion: middle.invoiceVersion })
+    expect(second.data).toMatchObject({ balance: '0.00', paymentStatus: 'PAID' })
+    expect((await detail(0)).payments).toHaveLength(2)
+  })
+
+  it('validaciones: monto > saldo, referencia, fechas y campos no permitidos', async () => {
+    const d = await detail(0)
+    const base = { paymentDate: TODAY, method: 'CASH', invoiceVersion: d.invoiceVersion }
+    const errorOf = async (body: Json) => {
+      const r = await pay(0, body)
+      expect(r.status).toBe(400)
+      return r.data as string
+    }
+    expect(await errorOf({ ...base, amount: '18500.01' })).toBe(`amount: ${AMOUNT_OVER_BALANCE}`)
+    expect(await errorOf({ ...base, amount: '0.00' })).toMatch(/^amount: /)
+    expect(await errorOf({ ...base, amount: '1.00', method: 'TRANSFER' })).toBe(`reference: ${REFERENCE_REQUIRED}`)
+    expect(await errorOf({ ...base, amount: '1.00', paymentDate: '2026-12-24' })).toMatch(/^paymentDate: /)
+    expect(await errorOf({ ...base, amount: '1.00', paymentDate: '2026-01-01' })).toMatch(/^paymentDate: /)
+    expect(await errorOf({ ...base, amount: '1.00', extra: 1 })).toMatch(/^extra: /)
+  })
+
+  it('409 enmascarado si la factura ya está pagada o si su versión cambió', async () => {
+    const paid = await detail(13)
+    expect(paid.paymentStatus).toBe('PAID')
+    expect((await pay(13, { amount: '1.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: paid.invoiceVersion })).status).toBe(409)
+    const d = await detail(1)
+    expect((await pay(1, { amount: '1.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: d.invoiceVersion + 1 })).status).toBe(409)
+  })
+
+  it('idempotencia: la misma clave devuelve el primer cobro sin registrar otro; sin clave → 400', async () => {
+    const d = await detail(1)
+    const key = crypto.randomUUID()
+    const body = { amount: '100.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: d.invoiceVersion }
+    const a = await pay(1, body, key)
+    const b = await pay(1, body, key)
+    expect(b.status).toBe(201)
+    expect(b.data).toEqual(a.data)
+    expect((await detail(1)).payments).toHaveLength(1)
+    expect((await call('POST', `/invoices/${idOf(1)}/payments`, { body, key: null })).status).toBe(400)
+  })
+})

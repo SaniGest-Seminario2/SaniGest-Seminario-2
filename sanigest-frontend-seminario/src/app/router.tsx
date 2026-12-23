@@ -21,6 +21,8 @@ import { EditInvoiceRoute } from '@/features/invoices/EditInvoicePage'
 import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
 import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
 import { NewInvoiceRoute } from '@/features/invoices/NewInvoicePage'
+import { ReceivableDetailRoute } from '@/features/receivables/ReceivableDetailPage'
+import { ReceivablesListRoute } from '@/features/receivables/ReceivablesListPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
 import { WelcomePage } from '@/features/onboarding/WelcomePage'
@@ -91,6 +93,9 @@ export const routes: RouteObject[] = [
               { path: 'invoices/new', element: <NewInvoiceRoute /> },
               { path: 'invoices/:invoiceId', element: <InvoiceDetailRoute /> },
               { path: 'invoices/:invoiceId/edit', element: <EditInvoiceRoute /> },
+              // Detrás de VITE_FEATURE_RECEIVABLES: con el flag apagado responde "Página no encontrada".
+              { path: 'receivables', element: <ReceivablesListRoute /> },
+              { path: 'receivables/:invoiceId', element: <ReceivableDetailRoute /> },
             ],
           },
         ],

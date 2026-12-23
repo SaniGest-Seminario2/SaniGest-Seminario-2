@@ -36,6 +36,12 @@ export const PERMISSIONS = [
   // (src/features/invoices/api/contract.md). INVOICES_CANCEL es de la anulación, que aún no existe.
   'INVOICES_READ',
   'INVOICES_CREATE',
+  // Cuentas por cobrar y cobros (src/features/receivables/api/contract.md). RECEIVABLES_MANAGE aún no tiene pantalla;
+  // PAYMENTS_CANCEL (anular cobros) queda fuera de alcance.
+  'RECEIVABLES_READ',
+  'RECEIVABLES_MANAGE',
+  'PAYMENTS_READ',
+  'PAYMENTS_CREATE',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]

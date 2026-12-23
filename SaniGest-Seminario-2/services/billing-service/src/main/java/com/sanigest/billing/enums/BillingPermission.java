@@ -7,7 +7,11 @@ package com.sanigest.billing.enums;
  * <p>
  * No existe {@code INVOICES_UPDATE}: editar un borrador exige {@code INVOICES_CREATE} (quien puede crearlo puede
  * corregirlo antes de emitir). {@code INVOICES_CANCEL} queda para la anulación (fuera de alcance).
+ * <p>
+ * Cuentas por cobrar: {@code RECEIVABLES_READ} (listado y ficha), {@code PAYMENTS_READ} (historial de cobros) y
+ * {@code PAYMENTS_CREATE} (registrar un cobro). {@code RECEIVABLES_MANAGE} y {@code PAYMENTS_CANCEL} aún no tienen
+ * operaciones.
  */
 public enum BillingPermission {
-    INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL
+    INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, RECEIVABLES_READ, PAYMENTS_READ, PAYMENTS_CREATE
 }

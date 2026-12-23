@@ -34,7 +34,12 @@ public class CompanyPermissionClient {
 
     /** @throws ServiceException PERMISSION_DENIED con mensaje genérico si el permiso no está concedido */
     public void requirePermission(long companyId, String permission, String authorization) {
-        if (!grantedPermissions(companyId, Set.of(permission), authorization).contains(permission)) {
+        require(grantedPermissions(companyId, Set.of(permission), authorization), permission);
+    }
+
+    /** Sobre el resultado de {@link #grantedPermissions}: PERMISSION_DENIED genérico si falta {@code permission}. */
+    public static void require(Set<String> granted, String permission) {
+        if (!granted.contains(permission)) {
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, RemoteErrors.DENIED);
         }
     }

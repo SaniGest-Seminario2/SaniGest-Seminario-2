@@ -75,6 +75,13 @@ export const featureFlags = {
     return flag(import.meta.env.VITE_FEATURE_INVOICES)
   },
   /**
+   * Cuentas por cobrar (rutas `/receivables/...` y menú), servidas por billing-service; contrato en
+   * src/features/receivables/api/contract.md.
+   */
+  get receivables(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_RECEIVABLES)
+  },
+  /**
    * Handlers de MSW de clientes (listado, ficha, resumen y edición) en el navegador. Enciende también
    * `customersEdit`: con el mock todo el módulo es simulado.
    */
@@ -99,5 +106,13 @@ export const featureFlags = {
    */
   get mockInvoices(): boolean {
     return flag(import.meta.env.VITE_MOCK_INVOICES)
+  },
+  /**
+   * Handlers de MSW de cuentas por cobrar y cobros (src/features/receivables/api/contract.md) en el navegador. Es un
+   * mock autónomo, con sus propias facturas (`FAC-9xxxxx`): registra también el mock de clientes y desactiva los
+   * enlaces a las facturas, que no existen en billing-service.
+   */
+  get mockReceivables(): boolean {
+    return flag(import.meta.env.VITE_MOCK_RECEIVABLES)
   },
 }

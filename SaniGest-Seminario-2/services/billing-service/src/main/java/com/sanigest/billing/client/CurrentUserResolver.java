@@ -106,7 +106,8 @@ public class CurrentUserResolver {
         if (!user.getEmailVerified()) {
             throw CommonErrors.emailNotVerified();
         }
-        return new CurrentUserIdentity(parseUserId(user.getId()));
+        String name = (user.getFirstName().strip() + " " + user.getLastName().strip()).strip();
+        return new CurrentUserIdentity(parseUserId(user.getId()), name.isEmpty() ? null : name);
     }
 
     private static UUID parseUserId(String id) {

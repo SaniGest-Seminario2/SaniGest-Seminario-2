@@ -128,7 +128,7 @@ Los calcula el servidor: HALF_UP a 2 decimales **por línea** y los totales suma
   400 en `receiptType` (secuencia agotada o vencida) y no se consume nada. Sin valores cargados solo se limita a los 8
   dígitos. Aún no hay API ni pantalla para cargarlos (ver Pendientes).
 - Al emitir: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `balance = total`. Un borrador tiene
-  `paymentStatus: null` y `balance: "0.00"`. `PARTIAL` y los cobros los moverá Cuentas por cobrar.
+  `paymentStatus: null` y `balance: "0.00"`. `PARTIAL` y `PAID` de las de crédito los mueven los cobros ([receivable-api.md](receivable-api.md)).
 
 ### Alta idempotente
 
@@ -172,7 +172,7 @@ Billing Service usa `GetCustomer` (gRPC) para validar el cliente y guardar su no
 
 ## Pendientes (fuera de alcance)
 
-- Cobros (Cuentas por cobrar), anulación (`INVOICES_CANCEL`), notas de crédito y e-CF.
+- Anulación (`INVOICES_CANCEL`), notas de crédito y e-CF.
 - API/pantalla para cargar los rangos de NCF autorizados por la DGII (`ncf_sequences.range_end`, `expires_on`).
 - Clientes: `GET .../customers/summary`, `PUT .../customers/{id}`, `version` en la ficha y `creditTermDays`
   (el frontend usa `defaultCreditTermDays` de la configuración mientras no exista).
