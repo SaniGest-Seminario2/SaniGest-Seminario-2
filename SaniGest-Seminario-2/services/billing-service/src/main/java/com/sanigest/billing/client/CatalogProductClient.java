@@ -47,13 +47,30 @@ public class CatalogProductClient {
                 default -> null;
             };
             return Optional.of(new CatalogItem(product.getName(), type,
-                product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE, stock(product.getCurrentStock())));
+                product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE, stock(product.getCurrentStock()),
+                price(product.getPrice())));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
             throw RemoteErrors.translate(e.getStatus(), "catálogo");
         }
+    }
+
+    /**
+     * Precio de venta sin ITBIS: es el que usa la factura. Fail-closed: si falta o no es un importe válido, la factura no
+     * se guarda (nunca se toma el precio que envía el cliente).
+     */
+    static BigDecimal price(String value) {
+        try {
+            var price = new BigDecimal(value == null ? "" : value.strip());
+            if (price.signum() >= 0) {
+                return price;
+            }
+        } catch (NumberFormatException e) {
+            // cae al error común
+        }
+        throw new ServiceException(ErrorCode.INTERNAL, "No se pudo obtener el precio del artículo en el catálogo");
     }
 
     /**

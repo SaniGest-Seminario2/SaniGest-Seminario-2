@@ -23,4 +23,13 @@ class CatalogProductClientStockTest {
         var e = assertThrows(ServiceException.class, () -> CatalogProductClient.stock("n/a"));
         assertEquals(ErrorCode.INTERNAL, e.getCode());
     }
+
+    @Test
+    void priceIsParsedAndMissingOrInvalidPriceFailsClosed() {
+        assertEquals(new BigDecimal("1250.00"), CatalogProductClient.price(" 1250.00 "));
+        for (String bad : new String[] {"", null, "gratis", "-1"}) {
+            var e = assertThrows(ServiceException.class, () -> CatalogProductClient.price(bad));
+            assertEquals(ErrorCode.INTERNAL, e.getCode());
+        }
+    }
 }

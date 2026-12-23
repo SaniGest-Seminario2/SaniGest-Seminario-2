@@ -28,6 +28,21 @@ public record InvoiceCommand(
         lines = lines == null ? List.of() : List.copyOf(lines);
     }
 
+    /**
+     * Las mismas líneas con el precio unitario del catálogo: el precio no lo decide quien factura (para rebajar está el
+     * descuento). Los productos que no estén en {@code prices} conservan la línea tal cual (ya tienen su error).
+     */
+    public InvoiceCommand withUnitPrices(java.util.Map<UUID, java.math.BigDecimal> prices) {
+        var priced = lines.stream()
+            .map(l -> prices.containsKey(l.productId())
+                ? new InvoiceLineCommand(l.productId(), l.quantity(), prices.get(l.productId()), l.discountPercent(),
+                    l.itbisRate(), l.itbisExempt())
+                : l)
+            .toList();
+        return new InvoiceCommand(companyId, customerId, receiptType, paymentCondition, issueDate, dueDate, notes,
+            status, priced);
+    }
+
     /** Sin notas: un log accidental no debe registrar datos fiscales. */
     @Override
     public String toString() {

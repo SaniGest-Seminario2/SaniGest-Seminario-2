@@ -597,8 +597,16 @@ describe('API simulada', () => {
     expect((await post(body())).json.data).toMatchObject({ ncf: 'B0100000007', paymentStatus: 'PAID', balance: '0.00' })
     expect((await post(body({ customerId: ANGEL, receiptType: 'CONSUMIDOR_FINAL' }))).json.data).toMatchObject({ ncf: 'B0200000005' })
     const credit = await post(body({ paymentCondition: 'CREDIT', dueDate: '2027-01-19' }))
-    expect(credit.json.data).toMatchObject({ ncf: 'B0100000008', paymentStatus: 'PENDING', balance: '118.00' })
+    expect(credit.json.data).toMatchObject({ ncf: 'B0100000008', paymentStatus: 'PENDING' })
+    // Saldo = total, calculado con el precio del catálogo (no con el que envía el cuerpo).
+    expect((credit.json.data as Json).balance).toBe(((credit.json.data as Json).totals as Json).total)
     expect(await post(body({ ncf: 'B0100009999' }))).toMatchObject({ status: 400, json: { data: 'ncf: campo no permitido' } })
+  })
+
+  it('el precio unitario es el del catálogo aunque el cuerpo envíe otro', async () => {
+    const line = (body().lines as Json[])[0]
+    const created = (await post(body({ lines: [{ ...line, unitPrice: '0.01' }] }))).json.data as { lines: { unitPrice: string }[] }
+    expect(created.lines[0]?.unitPrice).not.toBe('0.01')
   })
 
   it('validaciones: crédito fiscal sin RNC, vencimiento con contado, clave ausente', async () => {

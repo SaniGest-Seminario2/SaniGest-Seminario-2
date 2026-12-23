@@ -105,6 +105,7 @@ del momento de guardar.
 - **Existencias**: al emitir (`status: ISSUED`), cada producto que controla inventario debe tener existencias para la
   suma de sus líneas (400 en `lines[i].quantity: Existencias insuficientes: disponibles N`). Los borradores y los
   servicios no se limitan ([stock-movements.md](stock-movements.md)).
+- **Precio unitario del catálogo:** Billing reemplaza el `unitPrice` de cada línea por el precio de venta (sin ITBIS) que tiene el artículo en Catalog Service al guardar, también al emitir un borrador. El valor enviado solo se valida por formato. Para rebajar un precio se usa `discountPercent`. Si Catalog Service no devuelve un precio válido, la factura no se guarda (500).
 - Números como cadenas decimales sin signo: `quantity` > 0 (≤ 4 decimales), `unitPrice` ≥ 0 (≤ 2), `discountPercent`
   e `itbisRate` 0–100 (≤ 2). `discountPercent` ausente = 0.
 - **Exento frente a tasa 0**: una línea exenta envía `itbisRate: "0.00"` e `itbisExempt: true`. `itbisExempt: true`

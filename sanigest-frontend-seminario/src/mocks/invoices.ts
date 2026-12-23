@@ -287,7 +287,13 @@ export function validateInvoice(companyId: number, raw: unknown):
     for (const { index, available } of linesOverStock(input.lines, stocks)) add(`lines[${index}].quantity`, insufficientStock(available))
   }
   if (errors.size > 0 || !parsed.success || !customer) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
-  return { request: toInvoiceRequest(parsed.data, body.status as InvoiceStatus), customer }
+  // Como Billing Service: el precio unitario es el del catálogo, no el que envía el formulario.
+  const request = toInvoiceRequest(parsed.data, body.status as InvoiceStatus)
+  const priced = {
+    ...request,
+    lines: request.lines.map((l) => ({ ...l, unitPrice: findMockProduct(companyId, l.productId)?.price ?? l.unitPrice })),
+  }
+  return { request: priced, customer }
 }
 
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
