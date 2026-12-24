@@ -1,0 +1,123 @@
+syntax = "proto3";
+package sanigest.analytics.v1;
+option java_package = "com.sanigest.contract.analytics.v1";
+option java_multiple_files = true;
+
+// Analítica de una empresa para el dashboard: resúmenes de ventas y compras calculados por Analytics Service a partir
+// de los eventos billing.sales.v1 y purchasing.purchases.v1 (docs/analytics-events.md). Solo lectura.
+//
+// Toda operación es delegada: el actor sale del JWT reenviado y la autorización se evalúa en Company Service
+// (CheckPermissions). Exige REPORTS_READ. Ver docs/analytics-api.md.
+//
+// Rango de fechas: from/to en AAAA-MM-DD, inclusivos, sobre la fecha del documento (America/Santo_Domingo). Vacíos =
+// últimos 30 días hasta hoy; con uno solo se completa el otro con 30 días. Máximo 366 días; from > to es
+// INVALID_ARGUMENT. Dinero como cadena decimal con 2 decimales; cantidades como cadena decimal.
+//
+// Los datos son eventualmente consistentes: un documento recién emitido puede tardar unos segundos en aparecer.
+service AnalyticsService {
+  // Totales de ventas y compras del rango.
+  rpc GetSummary(AnalyticsRangeRequest) returns (SummaryResponse);
+  // Ventas por día del rango (solo los días con ventas).
+  rpc GetDailySales(AnalyticsRangeRequest) returns (DailySalesResponse);
+  // Compras por día y tipo del rango (solo los días con compras).
+  rpc GetDailyPurchases(AnalyticsRangeRequest) returns (DailyPurchasesResponse);
+  // Productos y servicios más vendidos del rango, por importe.
+  rpc GetTopProducts(TopProductsRequest) returns (TopProductsResponse);
+}
+
+message AnalyticsRangeRequest {
+  int64 company_id = 1;
+  string from = 2;
+  string to = 3;
+}
+
+// Rango efectivo usado por el servicio (con los valores por defecto ya aplicados).
+message DateRange {
+  string from = 1;
+  string to = 2;
+}
+
+message SalesTotals {
+  int64 count = 1;
+  string subtotal = 2;
+  string discount = 3;
+  string itbis = 4;
+  string total = 5;
+  string cash = 6;                            // Total de las de contado
+  string credit = 7;                          // Total de las de crédito
+  string average_ticket = 8;                  // total / count, HALF_UP a 2 decimales; "0.00" sin ventas
+}
+
+message PurchaseTotals {
+  int64 count = 1;
+  string total = 2;
+  string purchases = 3;                       // Total de las de tipo PURCHASE
+  string expenses = 4;                        // Total de los gastos (EXPENSE)
+  string assets = 5;                          // Total de los activos (ASSET)
+}
+
+message SummaryResponse {
+  DateRange range = 1;
+  SalesTotals sales = 2;
+  PurchaseTotals purchases = 3;
+  string net = 4;                             // sales.total − purchases.total
+}
+
+message DailySales {
+  string day = 1;                             // AAAA-MM-DD
+  int64 count = 2;
+  string total = 3;
+  string cash = 4;
+  string credit = 5;
+}
+
+message DailySalesResponse {
+  DateRange range = 1;
+  repeated DailySales days = 2;               // Orden ascendente por día
+}
+
+enum PurchaseType {
+  PURCHASE_TYPE_UNSPECIFIED = 0;
+  PURCHASE_TYPE_PURCHASE = 1;
+  PURCHASE_TYPE_EXPENSE = 2;
+  PURCHASE_TYPE_ASSET = 3;
+}
+
+message DailyPurchases {
+  string day = 1;
+  PurchaseType type = 2;
+  int64 count = 3;
+  string total = 4;
+}
+
+message DailyPurchasesResponse {
+  DateRange range = 1;
+  repeated DailyPurchases days = 2;           // Orden ascendente por día y tipo
+}
+
+enum ItemType {
+  ITEM_TYPE_UNSPECIFIED = 0;                  // En el filtro: productos y servicios
+  ITEM_TYPE_PRODUCT = 1;
+  ITEM_TYPE_SERVICE = 2;
+}
+
+message TopProductsRequest {
+  int64 company_id = 1;
+  string from = 2;
+  string to = 3;
+  int32 limit = 4;                            // 0 = 10; máximo 50
+  ItemType item_type = 5;
+}
+
+message TopProduct {
+  string product_id = 1;
+  string product_name = 2;                    // Nombre en la venta más reciente del rango
+  ItemType item_type = 3;
+  string quantity = 4;
+  string total = 5;
+}
+
+message TopProductsResponse {
+  DateRange range = 1;
+  repeated TopProduct products = 2;           // Orden descendente por total
+}

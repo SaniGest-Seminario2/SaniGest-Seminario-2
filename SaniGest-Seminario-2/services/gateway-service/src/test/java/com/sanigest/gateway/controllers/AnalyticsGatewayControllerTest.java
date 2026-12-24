@@ -1,0 +1,208 @@
+package com.sanigest.gateway.controllers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.analytics.v1.*;
+import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.analytics.AnalyticsServiceClient;
+
+import io.grpc.*;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+/** Analítica contra un Analytics Service gRPC simulado: parámetros, forma de la respuesta y errores. */
+class AnalyticsGatewayControllerTest {
+
+    private static final String TOKEN = "Bearer test-token";
+    private static final String PRODUCT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    private static final DateRange RANGE = DateRange.newBuilder().setFrom("2026-12-01").setTo("2026-12-31").build();
+
+    private final List<AnalyticsRangeRequest> ranges = Collections.synchronizedList(new ArrayList<>());
+    private final List<TopProductsRequest> tops = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<Status> failWith = new AtomicReference<>();
+
+    private GrpcServer server;
+    private GrpcClient channel;
+    private WebTestClient web;
+
+    @BeforeEach
+    void start() throws Exception {
+        server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
+        channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
+        web = WebTestClient.bindToController(
+                new AnalyticsGatewayController(new AnalyticsServiceClient(channel, Duration.ofSeconds(5))))
+            .webFilter(new CorrelationIdWebFilter())
+            .build();
+    }
+
+    @AfterEach
+    void stop() {
+        channel.close();
+        server.close();
+    }
+
+    @Test
+    void requiresAuthorization() {
+        for (String path : List.of("summary", "sales/daily", "purchases/daily", "products/top")) {
+            web.get().uri("/companies/10/analytics/" + path).exchange().expectStatus().isUnauthorized();
+        }
+        assertTrue(ranges.isEmpty());
+        assertTrue(tops.isEmpty());
+    }
+
+    @Test
+    void summaryForwardsTheRange() {
+        web.get().uri("/companies/10/analytics/summary?from=2026-12-01&to=2026-12-31")
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Resumen obtenido")
+            .jsonPath("$.data.range.from").isEqualTo("2026-12-01")
+            .jsonPath("$.data.sales.count").isEqualTo(3)
+            .jsonPath("$.data.sales.total").isEqualTo("7872.00")
+            .jsonPath("$.data.sales.averageTicket").isEqualTo("2624.00")
+            .jsonPath("$.data.purchases.expenses").isEqualTo("1180.00")
+            .jsonPath("$.data.net").isEqualTo("5512.00");
+        var request = ranges.getFirst();
+        assertEquals(10, request.getCompanyId());
+        assertEquals("2026-12-01", request.getFrom());
+        assertEquals("2026-12-31", request.getTo());
+    }
+
+    @Test
+    void withoutRangeSendsEmptyDates() {
+        web.get().uri("/companies/10/analytics/sales/daily").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.days[0].day").isEqualTo("2026-12-20")
+            .jsonPath("$.data.days[0].credit").isEqualTo("2624.00");
+        assertEquals("", ranges.getFirst().getFrom());
+        assertEquals("", ranges.getFirst().getTo());
+    }
+
+    @Test
+    void dailyPurchasesUseDomainNames() {
+        web.get().uri("/companies/10/analytics/purchases/daily").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.days[0].type").isEqualTo("EXPENSE")
+            .jsonPath("$.data.days[0].total").isEqualTo("1180.00");
+    }
+
+    @Test
+    void topProductsTranslatesFilters() {
+        web.get().uri("/companies/10/analytics/products/top?limit=5&itemType=PRODUCT")
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Productos más vendidos obtenidos")
+            .jsonPath("$.data.products[0].productId").isEqualTo(PRODUCT)
+            .jsonPath("$.data.products[0].itemType").isEqualTo("PRODUCT")
+            .jsonPath("$.data.products[0].quantity").isEqualTo("6");
+        assertEquals(5, tops.getFirst().getLimit());
+        assertEquals(ItemType.ITEM_TYPE_PRODUCT, tops.getFirst().getItemType());
+
+        web.get().uri("/companies/10/analytics/products/top").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk();
+        assertEquals(0, tops.get(1).getLimit());
+        assertEquals(ItemType.ITEM_TYPE_UNSPECIFIED, tops.get(1).getItemType());
+    }
+
+    @Test
+    void rejectsInvalidShape() {
+        for (String query : List.of("limit=0", "limit=51", "limit=abc", "itemType=product", "itemType=OTHER")) {
+            web.get().uri("/companies/10/analytics/products/top?" + query).header("Authorization", TOKEN)
+                .exchange().expectStatus().isBadRequest();
+        }
+        web.get().uri("/companies/abc/analytics/summary").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        assertTrue(ranges.isEmpty());
+        assertTrue(tops.isEmpty());
+    }
+
+    @Test
+    void mapsServiceErrors() {
+        failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permiso para ver los reportes"));
+        web.get().uri("/companies/10/analytics/summary").header("Authorization", TOKEN).exchange()
+            .expectStatus().isForbidden();
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("from: No puede ser posterior a to"));
+        web.get().uri("/companies/10/analytics/summary?from=2026-12-31&to=2026-12-01").header("Authorization", TOKEN)
+            .exchange().expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("from: No puede ser posterior a to");
+        failWith.set(Status.UNAVAILABLE);
+        web.get().uri("/companies/10/analytics/sales/daily").header("Authorization", TOKEN).exchange()
+            .expectStatus().isEqualTo(503);
+    }
+
+    private final class Backend extends AnalyticsServiceGrpc.AnalyticsServiceImplBase {
+
+        private boolean failed(StreamObserver<?> observer) {
+            Status failure = failWith.get();
+            if (failure != null) {
+                observer.onError(failure.asRuntimeException());
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public void getSummary(AnalyticsRangeRequest request, StreamObserver<SummaryResponse> observer) {
+            ranges.add(request);
+            if (failed(observer)) return;
+            observer.onNext(SummaryResponse.newBuilder().setRange(RANGE)
+                .setSales(SalesTotals.newBuilder().setCount(3).setSubtotal("7500.00").setDiscount("600.00")
+                    .setItbis("972.00").setTotal("7872.00").setCash("5248.00").setCredit("2624.00")
+                    .setAverageTicket("2624.00"))
+                .setPurchases(PurchaseTotals.newBuilder().setCount(2).setTotal("2360.00").setPurchases("1180.00")
+                    .setExpenses("1180.00").setAssets("0.00"))
+                .setNet("5512.00").build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getDailySales(AnalyticsRangeRequest request, StreamObserver<DailySalesResponse> observer) {
+            ranges.add(request);
+            if (failed(observer)) return;
+            observer.onNext(DailySalesResponse.newBuilder().setRange(RANGE)
+                .addDays(DailySales.newBuilder().setDay("2026-12-20").setCount(2).setTotal("5248.00")
+                    .setCash("2624.00").setCredit("2624.00"))
+                .build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getDailyPurchases(AnalyticsRangeRequest request,
+                StreamObserver<DailyPurchasesResponse> observer) {
+            ranges.add(request);
+            if (failed(observer)) return;
+            observer.onNext(DailyPurchasesResponse.newBuilder().setRange(RANGE)
+                .addDays(DailyPurchases.newBuilder().setDay("2026-12-20").setType(PurchaseType.PURCHASE_TYPE_EXPENSE)
+                    .setCount(1).setTotal("1180.00"))
+                .build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getTopProducts(TopProductsRequest request, StreamObserver<TopProductsResponse> observer) {
+            tops.add(request);
+            if (failed(observer)) return;
+            observer.onNext(TopProductsResponse.newBuilder().setRange(RANGE)
+                .addProducts(TopProduct.newBuilder().setProductId(PRODUCT).setProductName("Resma papel carta")
+                    .setItemType(ItemType.ITEM_TYPE_PRODUCT).setQuantity("6").setTotal("6372.00"))
+                .build());
+            observer.onCompleted();
+        }
+    }
+}
