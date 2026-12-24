@@ -101,11 +101,12 @@ class EventConsumer:
                 self.running = False
                 await consumer.stop()
             await asyncio.sleep(delay)
-            delay = min(delay * 2, 60.0)
+            delay = min(delay * 2, self._settings.kafka_reconnect_max_backoff)
 
     async def _consume(self, consumer: AIOKafkaConsumer) -> None:
         while True:
-            batch = await consumer.getmany(timeout_ms=1000, max_records=200)
+            batch = await consumer.getmany(timeout_ms=self._settings.kafka_poll_timeout_ms,
+                                           max_records=self._settings.kafka_max_records)
             for _tp, messages in batch.items():
                 for msg in messages:
                     await self._process_with_retry(msg.topic, msg.value)
@@ -113,7 +114,7 @@ class EventConsumer:
                 await consumer.commit()
 
     async def _process_with_retry(self, topic: str, payload: bytes | None) -> None:
-        delay = 0.5
+        delay = self._settings.retry_initial_backoff
         while True:
             try:
                 await process(self._pool, self._handlers[topic], topic, payload)
@@ -123,4 +124,4 @@ class EventConsumer:
             except Exception:
                 log.exception("No se pudo aplicar un evento de %s; reintento en %.1fs", topic, delay)
                 await asyncio.sleep(delay)
-                delay = min(delay * 2, 30.0)
+                delay = min(delay * 2, self._settings.retry_max_backoff)

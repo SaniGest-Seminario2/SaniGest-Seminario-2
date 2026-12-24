@@ -25,8 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         pool = create_pool(settings)
-        # wait=True + timeout: sin base el arranque falla y el contenedor se reinicia (como los servicios Spring).
-        await pool.open(wait=True, timeout=30)
+        await pool.open(wait=True, timeout=settings.db_startup_timeout)
         async with pool.connection() as conn:
             await migrate(conn)
         consumer = EventConsumer(settings, pool)
@@ -34,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             consumer.start()
         app.state.pool = pool
         app.state.consumer = consumer
+        app.state.settings = settings
         try:
             yield
         finally:

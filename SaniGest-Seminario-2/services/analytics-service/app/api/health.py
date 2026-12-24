@@ -15,7 +15,7 @@ async def liveness():
 async def readiness(request: Request, response: Response):
     state = request.app.state
     try:
-        async with state.pool.connection(timeout=2) as conn:
+        async with state.pool.connection(timeout=state.settings.readiness_timeout) as conn:
             await conn.execute("SELECT 1")
     except Exception:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

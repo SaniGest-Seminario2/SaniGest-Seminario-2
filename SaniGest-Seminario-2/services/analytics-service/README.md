@@ -50,14 +50,27 @@ pytest                     # los tests de base usan Testcontainers (Docker); sin
 
 ## Variables
 
-| Variable | Valor por defecto |
-|---|---|
-| `ANALYTICS_DB_URL` | `postgresql://analytics@localhost:5432/sanigest_analytics` |
-| `ANALYTICS_DB_PASSWORD` | — |
-| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` |
-| `ANALYTICS_CONSUMER_GROUP` | `analytics-service` |
-| `ANALYTICS_KAFKA_ENABLED` | `true` |
-| `BILLING_SALES_TOPIC` / `PURCHASING_PURCHASES_TOPIC` | `billing.sales.v1` / `purchasing.purchases.v1` |
+Todas se leen del entorno (`app/config/settings.py`). Los valores por defecto sirven para ejecutar el servicio en
+local fuera de Docker; en compose se definen en `compose.yml`. La contraseña de la base no tiene valor por defecto.
+
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `PORT` | `8091` | puerto HTTP (salud) |
+| `ANALYTICS_DB_URL` | `postgresql://analytics@localhost:5432/sanigest_analytics` | conexión libpq |
+| `ANALYTICS_DB_PASSWORD` | — | contraseña de la base |
+| `ANALYTICS_DB_POOL_MAX` | `5` | conexiones máximas del pool |
+| `ANALYTICS_DB_STARTUP_TIMEOUT` | `30` | segundos de espera a la base al arrancar |
+| `ANALYTICS_READINESS_TIMEOUT` | `2` | segundos del check de readiness |
+| `ANALYTICS_KAFKA_ENABLED` | `true` | `false` para arrancar sin consumidor |
+| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | broker |
+| `ANALYTICS_CONSUMER_GROUP` | `analytics-service` | consumer group |
+| `BILLING_SALES_TOPIC` | `billing.sales.v1` | tópico de ventas |
+| `PURCHASING_PURCHASES_TOPIC` | `purchasing.purchases.v1` | tópico de compras |
+| `ANALYTICS_KAFKA_MAX_RECORDS` | `200` | mensajes por lote |
+| `ANALYTICS_KAFKA_POLL_TIMEOUT_MS` | `1000` | espera de cada lectura |
+| `ANALYTICS_KAFKA_RECONNECT_MAX_BACKOFF` | `60` | segundos máximos entre reconexiones al broker |
+| `ANALYTICS_RETRY_INITIAL_BACKOFF` | `0.5` | segundos del primer reintento de un evento (error de base) |
+| `ANALYTICS_RETRY_MAX_BACKOFF` | `30` | segundos máximos entre reintentos de un evento |
 
 ## Pendiente
 
