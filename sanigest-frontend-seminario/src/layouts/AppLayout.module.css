@@ -66,6 +66,8 @@
   /* Si no cabe, el scroll queda dentro de la navegación: el logo y el pie no se pierden. */
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-borde-sidebar) transparent;
 }
 .navLink {
   display: flex;
@@ -89,7 +91,9 @@
 .navIcon {
   font-size: 18px;
   width: 20px;
+  height: 20px;
   display: inline-flex;
+  align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
