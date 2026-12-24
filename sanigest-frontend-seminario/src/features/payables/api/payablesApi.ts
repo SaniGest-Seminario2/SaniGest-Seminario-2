@@ -43,7 +43,7 @@ export const payablesApi = baseApi.injectEndpoints({
         url: companyPath(companyId, `/purchases/${encodeURIComponent(purchaseId)}/payments`),
         method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
       }),
-      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Payable', 'Purchase', 'Supplier']),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Payable', 'Purchase', 'Supplier', 'Movement']),
       // El detalle refleja el pago con la respuesta, antes de que lleguen las relecturas de lo invalidado.
       async onQueryStarted({ companyId, purchaseId }, { dispatch, queryFulfilled }) {
         try {

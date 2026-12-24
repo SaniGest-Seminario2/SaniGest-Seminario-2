@@ -22,6 +22,10 @@ type ListPanelProps<T> = {
   filterError?: string | null
   /** El pie dice "Mostrando N de M registros" en vez de "Mostrando N registros". */
   showTotal?: boolean
+  /** Lo que cuenta el pie, en plural ("movimientos"); "registros" por defecto. */
+  noun?: string
+  /** Acción del pie, junto al conteo (p. ej. "Exportar CSV"). */
+  footerAction?: ReactNode
   columns: readonly Column<T>[]
   rowKey: (row: T) => string
   actions?: (row: T) => ReactNode
@@ -46,7 +50,7 @@ const number = new Intl.NumberFormat('es-DO')
  * Listado de la maqueta (`.panel.table-panel`): buscador y filtro de estado, tabla y pie con el conteo. La paginación
  * y el filtrado son del servidor; este componente solo pinta y avisa los cambios.
  */
-export function ListPanel<T>({ caption, search, filter, note, extraFilters, filterError, showTotal = false, columns, rowKey, actions, actionsHeader, data, loading, errorMessage,
+export function ListPanel<T>({ caption, search, filter, note, extraFilters, filterError, showTotal = false, noun = 'registros', footerAction, columns, rowKey, actions, actionsHeader, data, loading, errorMessage,
   onRetry, onPageChange, emptyText, noResultsText, filtered }: ListPanelProps<T>) {
   const rows = data?.items
   const filters = 'options' in filter ? [filter] : filter
@@ -92,9 +96,10 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
         <footer className={styles.footer}>
           <span aria-live="polite">
             {showTotal
-              ? `Mostrando ${number.format(data.items.length)} de ${number.format(data.totalElements)} registros`
-              : `Mostrando ${number.format(data.items.length)} registros`}
+              ? `Mostrando ${number.format(data.items.length)} de ${number.format(data.totalElements)} ${noun}`
+              : `Mostrando ${number.format(data.items.length)} ${noun}`}
           </span>
+          {footerAction}
           {data.totalPages > 1 && (
             <nav className={styles.pageButtons} aria-label="Paginación">
               <Button variant="secondary" onClick={() => onPageChange(data.page - 1)} disabled={loading || data.page <= 0}>Anterior</Button>

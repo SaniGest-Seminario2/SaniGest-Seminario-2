@@ -1,12 +1,13 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
-  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faCartShopping, faReceipt, faTableCellsLarge, faTruck, faUserPlus,
-  faUsers, faWallet,
+  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faCartShopping, faReceipt, faRightLeft, faTableCellsLarge, faTruck,
+  faUserPlus, faUsers, faWallet,
 } from '@fortawesome/free-solid-svg-icons'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
 import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { useMovementsAccess } from '@/features/movements/model/movementsAccess'
 import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
 import { useSalesAccess } from '@/features/sales/model/salesAccess'
 import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
@@ -43,6 +44,7 @@ const useSalesVisible = () => useSalesAccess().canRead
 const useInvoicesVisible = () => useInvoicesAccess().canRead
 const useReceivablesVisible = () => useReceivablesAccess().canRead
 const usePayablesVisible = () => usePayablesAccess().canRead
+const useMovementsVisible = () => useMovementsAccess().canRead
 const useCashVisible = () => useCashAccess().canOperate
 /** Sin operar caja (ACCOUNTANT): el menú lleva directo al historial de turnos. */
 const useCashSessionsVisible = () => {
@@ -75,7 +77,8 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/receivables', label: 'Cuentas por cobrar', icon: faArrowDown, useVisible: useReceivablesVisible },
   // Detrás de VITE_FEATURE_PAYABLES y PAYABLES_READ (lo decide `usePayablesAccess`).
   { to: '/payables', label: 'Cuentas por pagar', icon: faArrowUp, useVisible: usePayablesVisible },
-  // Posiciones 12 y 13 de la maqueta: se activan cuando existan sus módulos.
-  // { to: '/movements', label: 'Ingresos y egresos', icon: faRightLeft },
+  // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ (lo decide `useMovementsAccess`).
+  { to: '/movements', label: 'Ingresos y egresos', icon: faRightLeft, useVisible: useMovementsVisible },
+  // Posición 13 de la maqueta: se activa cuando exista su módulo.
   // { to: '/reports', label: 'Reportes financieros', icon: faChartLine },
 ]

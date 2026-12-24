@@ -25,6 +25,9 @@ Frontend ──REST──▶ gateway-service ──gRPC PayableService──▶ 
                                                              └─ company-service  CheckPermissions
 ```
 
+Cada pago se publica por el outbox en `purchasing.supplier-payments.v1` para ingresos y egresos
+([movement-api.md](movement-api.md)).
+
 - Mismo patrón que cuentas por cobrar: el gateway (`PayableGatewayController`) valida la forma, `PayableFacade`
   autoriza fuera de la transacción con una sola llamada a `CheckPermissions`, y `PayableService @Transactional`
   bloquea la compra (`SELECT ... FOR UPDATE`), valida (`SupplierPaymentPolicy`) y escribe.

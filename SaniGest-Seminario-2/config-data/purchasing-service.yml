@@ -145,3 +145,5 @@ purchasing.events:
   stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
   # Documentos registrados (compras, gastos, activos) para analitica. Clave = companyId.
   purchases-topic: ${PURCHASING_PURCHASES_TOPIC:purchasing.purchases.v1}
+  # Pagos a proveedores para "Ingresos y egresos" (Billing Service). Clave = companyId.
+  supplier-payments-topic: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:purchasing.supplier-payments.v1}

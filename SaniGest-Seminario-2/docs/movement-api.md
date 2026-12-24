@@ -1,0 +1,167 @@
+# API de ingresos y egresos (Billing Service)
+
+Pantallas del frontend: `/movements` (listado, indicadores y gráficos), "Detalle del movimiento" y "Nuevo movimiento".
+
+## Modelo
+
+Un **movimiento** es una entrada o salida efectiva de dinero. Es inmutable: no se edita ni se anula.
+
+| `origin` | Tipo | `number` | `sourceId` | De dónde sale |
+|---|---|---|---|---|
+| `COLLECTION` | `INCOME` | `REC-…` | factura | `invoice_payments` ([receivable-api.md](receivable-api.md)) |
+| `SUPPLIER_PAYMENT` | `EXPENSE` | `PAG-…` | compra | Purchasing Service, por Kafka ([payable-api.md](payable-api.md)) |
+| `MANUAL` | cualquiera | `MOV-…`, correlativo por empresa | `null` | `manual_movements`, registrado por esta API |
+
+- Un cobro en caja (`RCJ-…`, [cash-api.md](cash-api.md)) ya crea sus `REC-…`: solo se listan estos, o se contaría dos
+  veces.
+- Una transferencia interna mueve dinero entre cuentas propias: se lista, pero no suma en ningún total. Su `category`,
+  su `method` y su `party` son `null`.
+- Los cobros y pagos no guardan la cuenta: su `account` es `null`.
+- Categoría de un cobro: "Cobros de clientes". La de un pago sale de la compra: "Compras de mercancía", o la categoría
+  del gasto o del activo ("Alquiler", "Mobiliario"…).
+
+## Arquitectura
+
+```
+Frontend ──REST──▶ gateway-service ──gRPC MovementService──▶ billing-service ──▶ PostgreSQL (invoice_payments, invoices,
+                   (forma)                                    │      ▲            supplier_payment_movements,
+                                                              │      │            manual_movements, movement_sequences)
+                                                              │      └── Kafka purchasing.supplier-payments.v1 ◀── outbox
+                                                              ├─ user-service     GetCurrentUser        de purchasing-service
+                                                              └─ company-service  CheckPermissions
+```
+
+- **Dueño: billing-service.** Ya tiene los cobros, así que no se duplican. La entidad de solo lectura `Movement`
+  (`@Subselect`) une las tres fuentes; filtros, paginación y resumen se calculan sobre ella en la base.
+- `MovementFacade` autoriza fuera de la transacción; `MovementService @Transactional` lee y registra.
+- Contrato: `libraries/billing-contract/src/main/proto/movement.proto`. Cliente:
+  `libraries/grpc-communication/.../billing/MovementServiceClient`.
+- Matriz service-auth: gateway → `sanigest.billing.v1.MovementService/*` en `config-data/billing-service.yml`.
+- Esquema: `db/movements.sql`.
+
+### Pagos a proveedores (`purchasing.supplier-payments.v1`)
+
+- Evento `SupplierPaymentRegisteredEvent` (`libraries/purchasing-event-contract`). Purchasing lo guarda en su outbox en la
+  misma transacción que el pago. Clave = `companyId`.
+- Los pagos anteriores a este evento se registran al arrancar purchasing-service (`SupplierPaymentBackfill`).
+- Billing los copia en `supplier_payment_movements`. La clave primaria `payment_id` descarta las reentregas. Un mensaje
+  inválido va a `rejected_movement_messages` (solo coordenadas y motivo) y no detiene el topic.
+- Consistencia eventual: un pago aparece aquí poco después de registrarse. Con Kafka caído, aparece al recuperarse.
+- Retención de 7 días en el topic, porque lleva nombres, referencias bancarias y notas.
+
+| Variable | Por defecto |
+|---|---|
+| `PURCHASING_SUPPLIER_PAYMENTS_TOPIC` | `purchasing.supplier-payments.v1` |
+| `BILLING_KAFKA_ENABLED` | `true` |
+| `BILLING_KAFKA_GROUP_ID` | `sanigest-billing-service-v1` |
+
+## Permisos
+
+| Acción | Permiso | Roles |
+|---|---|---|
+| Listado y detalle | `FINANCE_READ` | OWNER, ADMIN, ACCOUNTANT, VIEWER |
+| Registrar | `FINANCE_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
+
+El CSV se arma en el navegador y lo limita `REPORTS_EXPORT`, solo en el frontend.
+
+## Endpoints
+
+Todas exigen `Authorization: Bearer <JWT>` y responden con el sobre `ApiResponse`. Dinero como texto con 2 decimales,
+siempre positivo salvo `net`; fechas `AAAA-MM-DD` en `America/Santo_Domingo`.
+
+| Método y ruta | Respuesta |
+|---|---|
+| `GET /companies/{companyId}/movements` | 200 con la página y `summary` |
+| `GET /companies/{companyId}/movements/{id}` | 200 con el detalle |
+| `POST /companies/{companyId}/movements` | 201 con el detalle |
+
+### Listado
+
+Del más reciente al más antiguo; no hay parámetro de orden. Parámetros, todos opcionales:
+
+| Parámetro | Valores |
+|---|---|
+| `search` | número, concepto o referencia (≤ 100), sin distinguir mayúsculas ni acentos |
+| `from`, `to` | `AAAA-MM-DD`, sobre `date`, ambos incluidos |
+| `type` | `INCOME`, `EXPENSE`, `INTERNAL_TRANSFER` |
+| `origin` | `COLLECTION`, `SUPPLIER_PAYMENT`, `MANUAL` |
+| `method` | `CASH`, `TRANSFER`, `CARD`, `CHECK` |
+| `category` | texto exacto (≤ 100), de `summary.categories` |
+| `page`, `size` | base 0; 1–100 (20 por defecto) |
+
+```json
+{
+  "items": [ { "id": "…", "number": "PAG-000004", "date": "2026-12-23", "concept": "Alquiler del local",
+               "category": "Alquiler", "type": "EXPENSE", "origin": "SUPPLIER_PAYMENT", "method": "TRANSFER",
+               "amount": "25000.00" } ],
+  "page": 0, "size": 20, "totalElements": 1, "totalPages": 1,
+  "summary": {
+    "income": "0.00", "expense": "25000.00", "net": "-25000.00", "openingBalance": null, "closingBalance": null,
+    "byDay": [ { "day": "2026-12-23", "income": "0.00", "expense": "25000.00" } ],
+    "expensesByCategory": [ { "category": "Alquiler", "total": "25000.00" } ],
+    "categories": [ "Alquiler" ]
+  }
+}
+```
+
+`summary` cubre todo el filtro, no solo la página:
+
+- `byDay`: del día más antiguo al más reciente, solo los que tienen entradas o salidas.
+- `expensesByCategory`: de mayor a menor.
+- `categories`: sin aplicar el filtro `category`, para que al elegir una no desaparezcan las demás.
+- `openingBalance` y `closingBalance`: siempre `null` por ahora (ver "Pendiente").
+
+### Detalle
+
+La fila más `account`, `destinationAccount`, `party`, `reference`, `notes`, `sourceId`, `createdBy` (nombre) y
+`createdAt`.
+
+### Registrar un movimiento manual
+
+Exige `Idempotency-Key` (UUID): con la misma clave, la respuesta repite el movimiento original. Rechaza propiedades
+desconocidas (400).
+
+```jsonc
+{ "type": "INCOME", "date": "2026-12-23", "category": "Aportación de socios", "concept": "Aporte de capital",
+  "method": "TRANSFER", "account": "BANCO_POPULAR", "party": "Luisa Gómez", "reference": "TRX-1",
+  "amount": "500.00", "notes": null }
+
+{ "type": "INTERNAL_TRANSFER", "date": "2026-12-23", "concept": "Reposición de caja chica",
+  "account": "GENERAL_CASH", "destinationAccount": "PETTY_CASH", "reference": null, "amount": "5000.00", "notes": null }
+```
+
+| Campo | Regla |
+|---|---|
+| `date` | No posterior a hoy |
+| `concept` | Obligatorio, ≤ 200 |
+| `amount` | > 0, 2 decimales |
+| `account` | Obligatoria: recibe en un ingreso, paga en un egreso, origen en una transferencia. `GENERAL_CASH`, `PETTY_CASH`, `BANCO_POPULAR`, `BANRESERVAS`, `CARDS_RECEIVABLE` |
+| `destinationAccount` | Solo en una transferencia, donde es obligatoria y distinta de `account` |
+| `category` | Obligatoria salvo en una transferencia, donde no se admite |
+| `method` | Igual que `category` |
+| `party` | Opcional, ≤ 200; no se admite en una transferencia |
+| `reference` | ≤ 50; obligatoria con `TRANSFER` y `CHECK` |
+| `notes` | Opcional, ≤ 500 |
+
+Categorías:
+
+- `INCOME`: Aportación de socios, Préstamo recibido, Intereses bancarios, Otros ingresos.
+- `EXPENSE`: Retiro de socios, Amortización de préstamo, Comisiones bancarias, Otros egresos.
+
+## Errores
+
+| Código | Caso |
+|---|---|
+| 400 | Forma inválida o una regla incumplida (`campo: mensaje`) |
+| 401 | Sin token o inválido |
+| 403 | Sin el permiso necesario |
+| 404 | El movimiento no existe, es de otra empresa o el id no es un UUID |
+| 503, 504 | Servicio no disponible o sin respuesta a tiempo. Un alta se puede repetir con la misma clave |
+
+## Pendiente
+
+- **Ventas y compras de contado**: nacen pagadas y no generan `REC-` ni `PAG-`, así que no aparecen aquí y el flujo de
+  efectivo queda incompleto. Tampoco guardan el medio de pago.
+- **Saldos inicial y final**: hace falta lo anterior y que cobros y pagos indiquen la cuenta.
+- **Cuentas**: son una lista fija; falta decidir si pasan a ser un catálogo por empresa.
+- Anular un movimiento manual, adjuntar el documento de soporte y exportar en el servidor.

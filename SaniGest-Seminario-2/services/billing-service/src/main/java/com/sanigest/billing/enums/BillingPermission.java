@@ -16,7 +16,10 @@ package com.sanigest.billing.enums;
  * <p>
  * Caja: operar el turno propio (abrir, cerrar y cobrar) exige {@code PAYMENTS_CREATE}; {@code CASH_SESSIONS_READ} permite
  * ver los turnos de todos los cajeros (sin él, solo los propios).
+ * <p>
+ * Ingresos y egresos: {@code FINANCE_READ} (listado y detalle) y {@code FINANCE_MANAGE} (registrar un movimiento manual).
  */
 public enum BillingPermission {
-    INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, SALES_READ, RECEIVABLES_READ, PAYMENTS_READ, PAYMENTS_CREATE, CASH_SESSIONS_READ
+    INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, SALES_READ, RECEIVABLES_READ, PAYMENTS_READ, PAYMENTS_CREATE, CASH_SESSIONS_READ,
+    FINANCE_READ, FINANCE_MANAGE
 }

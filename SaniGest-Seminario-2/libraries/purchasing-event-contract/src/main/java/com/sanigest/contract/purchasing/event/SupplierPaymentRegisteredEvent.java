@@ -1,0 +1,122 @@
+package com.sanigest.contract.purchasing.event;
+
+import com.sanigest.messaging.kafka.contract.DomainEvent;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Pago a proveedor registrado ({@code PAG-000001}). Purchasing Service lo publica para que Billing Service lo muestre
+ * como egreso en "Ingresos y egresos" (docs/movement-api.md). Un pago es inmutable, así que produce un único evento.
+ *
+ * <p>Se publica en {@value #DEFAULT_TOPIC} con la empresa como clave de partición. El {@code eventId} se deriva del
+ * pago ({@link #eventIdFor}) y el consumidor deduplica por {@code paymentId}.
+ *
+ * <p><b>Sensible</b>: lleva el nombre del proveedor y del autor, la referencia bancaria y las notas. El topic tiene
+ * retención corta y {@link #toString()} no los incluye. Fechas {@code yyyy-MM-dd} e importe como texto con 2 decimales.
+ */
+public record SupplierPaymentRegisteredEvent(
+    UUID eventId,
+    String eventType,
+    int eventVersion,
+    Instant occurredAt,
+    String aggregateType,
+    String aggregateId,
+    Data data
+) implements DomainEvent {
+
+    public static final String EVENT_TYPE = "purchasing.supplier-payment.registered";
+    public static final int EVENT_VERSION = 1;
+    public static final String LOGICAL_NAME = EVENT_TYPE + ".v" + EVENT_VERSION;
+    public static final String AGGREGATE_TYPE = "SUPPLIER_PAYMENT";
+    public static final String DEFAULT_TOPIC = "purchasing.supplier-payments.v1";
+
+    public enum Method { CASH, TRANSFER, CARD, CHECK }
+
+    /**
+     * @param purchaseType    tipo del documento pagado
+     * @param concept         concepto del documento (gasto o primera línea); puede estar vacío
+     * @param expenseCategory nombre de la categoría del gasto; {@code null} fuera de {@code EXPENSE}
+     * @param assetCategory   nombre de la categoría del activo; {@code null} fuera de {@code ASSET}
+     * @param reference       obligatoria con {@code TRANSFER} y {@code CHECK}
+     * @param createdByName   nombre visible del autor al registrar
+     * @param createdAt       instante del registro (no el de publicación)
+     */
+    public record Data(
+        UUID paymentId,
+        long companyId,
+        String number,
+        UUID purchaseId,
+        String purchaseNumber,
+        PurchaseRecordedEvent.Type purchaseType,
+        String concept,
+        String expenseCategory,
+        String assetCategory,
+        String supplierName,
+        String paymentDate,
+        Method method,
+        String amount,
+        String reference,
+        String notes,
+        String createdByName,
+        Instant createdAt
+    ) {
+        public Data {
+            Objects.requireNonNull(paymentId, "paymentId");
+            Objects.requireNonNull(number, "number");
+            Objects.requireNonNull(purchaseId, "purchaseId");
+            Objects.requireNonNull(purchaseNumber, "purchaseNumber");
+            Objects.requireNonNull(purchaseType, "purchaseType");
+            Objects.requireNonNull(supplierName, "supplierName");
+            Objects.requireNonNull(paymentDate, "paymentDate");
+            Objects.requireNonNull(method, "method");
+            Objects.requireNonNull(amount, "amount");
+            Objects.requireNonNull(createdByName, "createdByName");
+            Objects.requireNonNull(createdAt, "createdAt");
+            if (companyId <= 0) {
+                throw new IllegalArgumentException("companyId debe ser positivo");
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "Data[paymentId=" + paymentId + ", companyId=" + companyId + ", purchaseId=" + purchaseId + "]";
+        }
+    }
+
+    public SupplierPaymentRegisteredEvent {
+        Objects.requireNonNull(eventId, "eventId");
+        Objects.requireNonNull(eventType, "eventType");
+        Objects.requireNonNull(occurredAt, "occurredAt");
+        Objects.requireNonNull(aggregateType, "aggregateType");
+        Objects.requireNonNull(aggregateId, "aggregateId");
+        Objects.requireNonNull(data, "data");
+    }
+
+    public static SupplierPaymentRegisteredEvent of(Instant occurredAt, Data data) {
+        return new SupplierPaymentRegisteredEvent(eventIdFor(data.paymentId()), EVENT_TYPE, EVENT_VERSION, occurredAt,
+            AGGREGATE_TYPE, data.paymentId().toString(), data);
+    }
+
+    /** Identificador estable: el mismo pago siempre produce el mismo id. */
+    public static UUID eventIdFor(UUID paymentId) {
+        return UUID.nameUUIDFromBytes((LOGICAL_NAME + ":" + paymentId).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Clave de partición: la empresa. */
+    public String partitionKey() {
+        return Long.toString(data.companyId());
+    }
+
+    @Override
+    public String id() {
+        return eventId.toString();
+    }
+
+    @Override
+    public String toString() {
+        return "SupplierPaymentRegisteredEvent[eventId=" + eventId + ", aggregateId=" + aggregateId + "]";
+    }
+}

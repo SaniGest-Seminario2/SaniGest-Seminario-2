@@ -171,4 +171,18 @@ export const featureFlags = {
   get mockPayables(): boolean {
     return flag(import.meta.env.VITE_MOCK_PAYABLES)
   },
+  /**
+   * Ingresos y egresos (ruta `/movements` y su menú; billing-service, docs/movement-api.md del backend). Encendidos en
+   * `.env.example`.
+   */
+  get movements(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_MOVEMENTS)
+  },
+  /**
+   * Handlers de MSW de ingresos y egresos en el navegador; apagados por defecto, el mock queda para los tests. Sus
+   * cobros y pagos no existen en billing-service ni en purchasing-service, así que "Consultar origen" va deshabilitado.
+   */
+  get mockMovements(): boolean {
+    return flag(import.meta.env.VITE_MOCK_MOVEMENTS)
+  },
 }

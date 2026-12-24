@@ -1,0 +1,222 @@
+import { delay, http } from 'msw'
+import { movementSchema, toMovementRequest } from '@/features/movements/model/schemas'
+import {
+  MOVEMENT_ORIGINS, MOVEMENT_TYPES, PAYMENT_METHODS,
+  type CreateMovementRequest, type MovementDetail, type MovementRow, type MovementsSummary,
+} from '@/features/movements/model/types'
+import { apiBaseUrl } from '@/shared/config/env'
+import { addDays, todayIso } from '@/shared/lib/businessDate'
+import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
+import { companyOf, dateParam, enumParam, fold, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
+
+/**
+ * Backend simulado de ingresos y egresos (docs/movement-api.md del backend): para los tests (MSW en Node) y, con VITE_MOCK_MOVEMENTS, en el navegador.
+ *
+ * Es **autónomo**: sus cobros (`REC-9xxxxx`) y pagos (`PAG-9xxxxx`) no existen en cuentas por cobrar ni por pagar. Guarda
+ * los movimientos en memoria por empresa. "Hoy" sale de `now` (inyectable): los datos de ejemplo se fechan respecto de
+ * él. Los saldos van `null`: como en el backend, aún no está decidido cómo se calculan.
+ */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const MOCK_USER = 'Usuario de prueba'
+
+type CompanyStore = {
+  rows: MovementDetail[]
+  nextManual: number
+  /** Clave → movimiento del primer envío con ella. */
+  idempotency: Map<string, MovementDetail>
+}
+const store = new Map<number, CompanyStore>()
+
+/** Vacía la memoria (entre tests). */
+export function resetMovementsMock(): void {
+  store.clear()
+}
+
+// === Datos de ejemplo ===
+
+type SeedRow = Pick<MovementRow, 'origin' | 'type' | 'concept' | 'category' | 'method' | 'amount'>
+  & Partial<Pick<MovementDetail, 'account' | 'destinationAccount' | 'party' | 'reference' | 'notes'>>
+
+/** Un ciclo de operaciones; se repite {@link CYCLES} veces hacia atrás, con importes algo distintos. */
+const SEED: readonly SeedRow[] = [
+  { origin: 'COLLECTION', type: 'INCOME', concept: 'Cobro de FAC-900012', category: 'Cobros de clientes', method: 'TRANSFER', amount: '54870.00', party: 'Sarai Rodríguez', reference: 'TRX-88120' },
+  { origin: 'SUPPLIER_PAYMENT', type: 'EXPENSE', concept: 'Compra equipos oficina', category: 'Suministros', method: 'CHECK', amount: '21450.00', party: 'OfiCentro Dominicana', reference: 'CHK-0412' },
+  { origin: 'MANUAL', type: 'INCOME', concept: 'Aporte para capital de trabajo', category: 'Aportación de socios', method: 'TRANSFER', amount: '75000.00', account: 'BANCO_POPULAR', party: 'Luisa Gómez', reference: 'TRX-90233', notes: 'Acordado en la reunión de socios.' },
+  { origin: 'MANUAL', type: 'INTERNAL_TRANSFER', concept: 'Reposición de caja chica', category: null, method: null, amount: '5000.00', account: 'GENERAL_CASH', destinationAccount: 'PETTY_CASH' },
+  { origin: 'COLLECTION', type: 'INCOME', concept: 'Cobro de FAC-900009', category: 'Cobros de clientes', method: 'CASH', amount: '12350.50', party: 'Carmen Báez' },
+  { origin: 'SUPPLIER_PAYMENT', type: 'EXPENSE', concept: 'Mantenimiento de aires acondicionados', category: 'Servicios', method: 'CASH', amount: '8260.00', party: 'Servicios Técnicos del Este' },
+  { origin: 'MANUAL', type: 'EXPENSE', concept: 'Comisión por manejo de cuenta', category: 'Comisiones bancarias', method: 'TRANSFER', amount: '475.25', account: 'BANRESERVAS', reference: 'COM-1207' },
+  { origin: 'COLLECTION', type: 'INCOME', concept: 'Cobro de FAC-900004', category: 'Cobros de clientes', method: 'CARD', amount: '9440.00', party: 'Comercial La Duarte' },
+]
+const CYCLES = 3
+export const MOVEMENTS_SEED = SEED.length * CYCLES
+
+const PREFIX = { COLLECTION: 'REC-9', SUPPLIER_PAYMENT: 'PAG-9' } as const
+const pad = (n: number, width: number) => String(n).padStart(width, '0')
+/** Id del movimiento `index` del mock (0 = el más reciente) y del documento de origen (para los tests). */
+export const movementIdOf = (companyId: number, index: number) => `00000000-0000-4000-d000-${pad(companyId, 4)}${pad(index, 8)}`
+export const sourceIdOf = (companyId: number, index: number) => `00000000-0000-4000-d500-${pad(companyId, 4)}${pad(index, 8)}`
+const manualNumber = (n: number) => `MOV-${pad(n, 6)}`
+
+function seed(companyId: number, today: string, extra: number): CompanyStore {
+  const current: CompanyStore = { rows: [], nextManual: 1, idempotency: new Map() }
+  // Del más antiguo al más reciente, para que los números sean correlativos. Dos operaciones por día.
+  for (let index = MOVEMENTS_SEED + extra - 1; index >= 0; index -= 1) {
+    const row = SEED[index % SEED.length]
+    const cycle = Math.floor(index / SEED.length)
+    const date = addDays(today, -Math.floor(index / 2) * 2)
+    const manual = row.origin === 'MANUAL'
+    current.rows.push({
+      id: movementIdOf(companyId, index),
+      number: row.origin === 'MANUAL' ? manualNumber(current.nextManual) : `${PREFIX[row.origin]}${pad(MOVEMENTS_SEED + extra - index, 5)}`,
+      date, concept: row.concept, category: row.category, type: row.type, origin: row.origin, method: row.method,
+      amount: fromCents(toCents(row.amount) + BigInt(cycle % 10) * 12_575n),
+      account: row.account ?? null, destinationAccount: row.destinationAccount ?? null, party: row.party ?? null,
+      reference: row.reference ?? null, notes: row.notes ?? null, sourceId: manual ? null : sourceIdOf(companyId, index),
+      createdBy: MOCK_USER, createdAt: `${date}T${index % 2 === 0 ? '15' : '14'}:00:00.000Z`,
+    })
+    if (manual) current.nextManual += 1
+  }
+  return current
+}
+
+function companyStore(companyId: number, today: string, extra: number): CompanyStore {
+  let current = store.get(companyId)
+  if (!current) {
+    current = seed(companyId, today, extra)
+    store.set(companyId, current)
+  }
+  return current
+}
+
+// === Respuestas derivadas ===
+
+const toRow = ({ id, number, date, concept, category, type, origin, method, amount }: MovementDetail): MovementRow =>
+  ({ id, number, date, concept, category, type, origin, method, amount })
+
+const unique = (values: readonly (string | null)[]) => [...new Set(values.filter((v) => v !== null))]
+
+/** `rows`, las del filtro; `scope`, las mismas sin aplicar `category` (sus opciones). Las transferencias no suman. */
+export function summaryOf(rows: readonly MovementRow[], scope: readonly MovementRow[] = rows): MovementsSummary {
+  const total = (type: MovementRow['type'], from: readonly MovementRow[] = rows) =>
+    addMoney(...from.filter((r) => r.type === type).map((r) => r.amount))
+  const flows = rows.filter((r) => r.type !== 'INTERNAL_TRANSFER')
+  const expenses = rows.filter((r) => r.type === 'EXPENSE')
+  const income = total('INCOME')
+  const expense = total('EXPENSE')
+  return {
+    income, expense, net: subtractMoney(income, expense), openingBalance: null, closingBalance: null,
+    byDay: unique(flows.map((r) => r.date)).sort().map((day) => {
+      const ofDay = flows.filter((r) => r.date === day)
+      return { day, income: total('INCOME', ofDay), expense: total('EXPENSE', ofDay) }
+    }),
+    expensesByCategory: unique(expenses.map((r) => r.category))
+      .map((category) => ({ category, total: total('EXPENSE', expenses.filter((r) => r.category === category)) }))
+      .sort((a, b) => Number(toCents(b.total) - toCents(a.total)) || a.category.localeCompare(b.category, 'es')),
+    categories: unique(scope.map((r) => r.category)).sort((a, b) => a.localeCompare(b, 'es')),
+  }
+}
+
+// === Validación del alta ===
+
+const FORM_FIELDS = ['type', 'date', 'category', 'concept', 'method', 'account', 'destinationAccount', 'party', 'reference', 'amount', 'notes']
+const NOT_IN_TRANSFER = ['category', 'method', 'party']
+const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
+
+function validate(raw: unknown, today: string): { errors: string[] } | { request: CreateMovementRequest } {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
+  const body = raw as Record<string, unknown>
+  const errors = new Map<string, string>()
+  const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
+  const transfer = body.type === 'INTERNAL_TRANSFER'
+  for (const [key, value] of Object.entries(body)) {
+    if (!FORM_FIELDS.includes(key)) add(key, 'campo no permitido')
+    else if (value !== null && typeof value !== 'string') add(key, 'Debe ser texto')
+    else if (value !== null && (transfer ? NOT_IN_TRANSFER.includes(key) : key === 'destinationAccount')) add(key, 'No aplica a este tipo')
+  }
+  const text = (key: string) => (typeof body[key] === 'string' ? body[key] : '')
+  const values = Object.fromEntries(FORM_FIELDS.map((key) => [key, text(key)]))
+  // El esquema es el del formulario: una transferencia no trae medio, pero el campo existe con un valor válido.
+  const parsed = movementSchema({ today }).safeParse(transfer ? { ...values, method: 'CASH' } : values)
+  for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0] ?? 'body'), issue.message)
+  if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
+  return { request: toMovementRequest(parsed.data) }
+}
+
+type Options = {
+  latencyMs?: number
+  now?: () => Date
+  user?: string
+  /** Movimientos adicionales (para probar el límite de la exportación). */
+  extra?: number
+}
+
+export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_USER, extra = 0 }: Options = {}) {
+  const base = `${apiBaseUrl}/companies/:companyId/movements`
+  return [
+    http.get(base, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const url = new URL(request.url)
+      const errors: string[] = []
+      const search = (url.searchParams.get('search') ?? '').trim()
+      if (search.length > 100) errors.push('search: No debe superar 100 caracteres')
+      const type = enumParam(url, 'type', MOVEMENT_TYPES, errors)
+      const origin = enumParam(url, 'origin', MOVEMENT_ORIGINS, errors)
+      const method = enumParam(url, 'method', PAYMENT_METHODS, errors)
+      const category = url.searchParams.get('category') || undefined
+      const from = dateParam(url, 'from', errors)
+      const to = dateParam(url, 'to', errors)
+      if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
+      const page = queryInt(url, 'page', 0, 10_000, 0, errors)
+      const size = queryInt(url, 'size', 1, 100, 20, errors)
+      if (errors.length > 0) return invalid(errors)
+
+      const scope = companyStore(companyId, todayIso(now()), extra).rows.filter((r) =>
+        (!type || r.type === type) && (!origin || r.origin === origin) && (!method || r.method === method)
+        && (!from || r.date >= from) && (!to || r.date <= to)
+        && (!search || [r.number, r.concept, r.reference].some((v) => v !== null && fold(v).includes(fold(search)))))
+      const matching = scope.filter((r) => !category || r.category === category)
+        // Del más reciente al más antiguo; en un mismo día, el último registrado primero.
+        .reverse().sort((a, b) => b.date.localeCompare(a.date))
+      return respond(200, true, 'Movimientos obtenidos', {
+        items: matching.slice(page * size, (page + 1) * size).map(toRow),
+        page, size, totalElements: matching.length, totalPages: Math.ceil(matching.length / size),
+        summary: summaryOf(matching, scope),
+      })
+    }),
+    http.get(`${base}/:id`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const found = companyStore(companyId, todayIso(now()), extra).rows.find((r) => r.id === params.id)
+      return found ? respond(200, true, 'Movimiento obtenido', found) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.post(base, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const key = request.headers.get('Idempotency-Key')
+      if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
+      const body: unknown = await request.json().catch(() => null)
+      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      const today = todayIso(now())
+      const current = companyStore(companyId, today, extra)
+      const repeated = current.idempotency.get(key)
+      if (repeated) return respond(201, true, 'Movimiento registrado correctamente', repeated)
+      const result = validate(body, today)
+      if ('errors' in result) return invalid(result.errors)
+      const created: MovementDetail = {
+        category: null, method: null, destinationAccount: null, party: null, ...result.request,
+        id: crypto.randomUUID(), number: manualNumber(current.nextManual), origin: 'MANUAL', sourceId: null,
+        createdBy: user, createdAt: now().toISOString(),
+      }
+      current.nextManual += 1
+      current.rows.push(created)
+      current.idempotency.set(key, created)
+      return respond(201, true, 'Movimiento registrado correctamente', created)
+    }),
+  ]
+}

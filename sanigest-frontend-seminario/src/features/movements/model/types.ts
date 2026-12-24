@@ -1,0 +1,121 @@
+import { PAYMENT_METHODS, type PaymentMethod } from '@/features/shared-ledger/model/types'
+
+/**
+ * Contrato de ingresos y egresos (docs/movement-api.md del backend; notas en ../api/contract.md). Si cambia algo, se
+ * actualizan este archivo, el mock (src/mocks/movements.ts) y esas notas en el mismo PR.
+ */
+
+export { PAYMENT_METHODS, type PaymentMethod }
+
+export const MOVEMENT_TYPES = ['INCOME', 'EXPENSE', 'INTERNAL_TRANSFER'] as const
+export type MovementType = (typeof MOVEMENT_TYPES)[number]
+export const MOVEMENT_ORIGINS = ['COLLECTION', 'SUPPLIER_PAYMENT', 'MANUAL'] as const
+export type MovementOrigin = (typeof MOVEMENT_ORIGINS)[number]
+export const MOVEMENT_ACCOUNTS = ['GENERAL_CASH', 'PETTY_CASH', 'BANCO_POPULAR', 'BANRESERVAS', 'CARDS_RECEIVABLE'] as const
+export type MovementAccount = (typeof MOVEMENT_ACCOUNTS)[number]
+
+export const TYPE_LABELS: Readonly<Record<MovementType, string>> = {
+  INCOME: 'Ingreso', EXPENSE: 'Egreso', INTERNAL_TRANSFER: 'Transferencia interna',
+}
+export const ORIGIN_LABELS: Readonly<Record<MovementOrigin, string>> = {
+  COLLECTION: 'Caja y cobros', SUPPLIER_PAYMENT: 'Cuentas por pagar', MANUAL: 'Manual',
+}
+/** Como la maqueta: "Transferencia bancaria", para no confundirla con el tipo "Transferencia interna". */
+export const METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
+  CASH: 'Efectivo', TRANSFER: 'Transferencia bancaria', CARD: 'Tarjeta', CHECK: 'Cheque',
+}
+export const ACCOUNT_LABELS: Readonly<Record<MovementAccount, string>> = {
+  GENERAL_CASH: 'Caja general', PETTY_CASH: 'Caja chica', BANCO_POPULAR: 'Banco Popular', BANRESERVAS: 'Banreservas',
+  CARDS_RECEIVABLE: 'Tarjetas por liquidar',
+}
+
+/** Categorías de un movimiento manual. Una transferencia interna no lleva. */
+export const MANUAL_CATEGORIES: Readonly<Record<MovementType, readonly string[]>> = {
+  INCOME: ['Aportación de socios', 'Préstamo recibido', 'Intereses bancarios', 'Otros ingresos'],
+  EXPENSE: ['Retiro de socios', 'Amortización de préstamo', 'Comisiones bancarias', 'Otros egresos'],
+  INTERNAL_TRANSFER: [],
+}
+
+/** Una entrada o salida efectiva de dinero, inmutable. Dinero: string con 2 decimales, siempre positivo. */
+export type MovementRow = {
+  id: string
+  /** `REC-…`, `PAG-…` o `MOV-…`, según el origen. */
+  number: string
+  date: string
+  concept: string
+  /** `null` en una transferencia interna. */
+  category: string | null
+  type: MovementType
+  origin: MovementOrigin
+  /** `null` en una transferencia interna. */
+  method: PaymentMethod | null
+  amount: string
+}
+
+export type DayFlow = { day: string; income: string; expense: string }
+export type CategoryTotal = { category: string; total: string }
+
+/** Sobre **todo** el filtro (no solo la página), sin transferencias internas. El cliente no lo recalcula. */
+export type MovementsSummary = {
+  income: string
+  expense: string
+  /** `income − expense`; puede ser negativo. */
+  net: string
+  /** `null` mientras el servidor no pueda calcularlo. */
+  openingBalance: string | null
+  closingBalance: string | null
+  /** Del día más antiguo al más reciente, solo los que tienen entradas o salidas. */
+  byDay: DayFlow[]
+  expensesByCategory: CategoryTotal[]
+  /** Opciones del filtro Categoría: las del resto del filtro, sin aplicar `category`. */
+  categories: string[]
+}
+
+export type MovementsPageData = {
+  items: MovementRow[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  summary: MovementsSummary
+}
+
+export type MovementListParams = {
+  companyId: number
+  page?: number
+  size?: number
+  search?: string
+  from?: string
+  to?: string
+  type?: MovementType
+  origin?: MovementOrigin
+  method?: PaymentMethod
+  category?: string
+}
+
+export type MovementDetail = MovementRow & {
+  /** `null` en los cobros y pagos: aún no guardan la cuenta. */
+  account: MovementAccount | null
+  /** Solo en una transferencia interna. */
+  destinationAccount: MovementAccount | null
+  party: string | null
+  reference: string | null
+  notes: string | null
+  /** `invoiceId` de un cobro o `purchaseId` de un pago; `null` si es manual. */
+  sourceId: string | null
+  createdBy: string
+  createdAt: string
+}
+
+type CreateCommon = {
+  date: string
+  concept: string
+  account: MovementAccount
+  reference: string | null
+  amount: string
+  notes: string | null
+}
+/** Solo viajan los campos que muestra el formulario para ese tipo. */
+export type CreateMovementRequest =
+  | (CreateCommon & { type: 'INCOME' | 'EXPENSE'; category: string; method: PaymentMethod; party: string | null })
+  | (CreateCommon & { type: 'INTERNAL_TRANSFER'; destinationAccount: MovementAccount })

@@ -3,6 +3,7 @@ package com.sanigest.gateway.config;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.billing.CashSessionServiceClient;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
+import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.grpc.billing.ReceivableServiceClient;
 import com.sanigest.grpc.billing.SaleServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
@@ -18,8 +19,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 /**
- * Canal gRPC hacia Billing Service (facturas, ventas, cuentas por cobrar, cobros y caja). Cada llamada lleva la credencial client credentials del Gateway (su
- * token incluye la audiencia {@code sanigest-billing-service}) y el header {@code authorization} original del usuario.
+ * Canal gRPC hacia Billing Service (facturas, ventas, cuentas por cobrar, cobros, caja e ingresos y
+ * egresos). Cada llamada lleva la credencial client credentials del Gateway (su token incluye la audiencia {@code sanigest-billing-service}) y el header {@code authorization} original del usuario.
  * El canal conecta bajo demanda: una caída de Billing Service no impide arrancar al Gateway.
  */
 @Configuration
@@ -66,5 +67,13 @@ public class BillingGrpcClientConfig {
         @Value("${billing.grpc.timeout:10s}") Duration timeout
     ) {
         return new CashSessionServiceClient(client, timeout);
+    }
+
+    @Bean
+    MovementServiceClient movementServiceClient(
+        @Qualifier("billingGrpcClient") GrpcClient client,
+        @Value("${billing.grpc.timeout:10s}") Duration timeout
+    ) {
+        return new MovementServiceClient(client, timeout);
     }
 }

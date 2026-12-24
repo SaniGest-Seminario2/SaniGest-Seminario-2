@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
@@ -11,6 +11,7 @@ import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatMoney } from '@/shared/lib/money'
+import { printSection } from '@/shared/lib/printSection'
 import { Alert, Badge, Button, LinkButton, PageHeader, Panel, Spinner, type Column } from '@/shared/ui'
 import { useGetCurrentSessionQuery, useGetSessionQuery } from './api/cashApi'
 import { CashGuard } from './CashGuard'
@@ -32,19 +33,6 @@ const PAGE_SIZE = 20
 export function CashRoute() {
   return <CashGuard need="operate"><CashPage /></CashGuard>
 }
-
-/** Marca la sección como la única que se imprime (CSS `[data-printing]`) mientras dura `window.print()`. */
-function printSection(ref: RefObject<HTMLDivElement | null>) {
-  const el = ref.current
-  if (!el) return
-  el.setAttribute('data-printing', '')
-  const done = () => { el.removeAttribute('data-printing'); window.removeEventListener('afterprint', done) }
-  window.addEventListener('afterprint', done)
-  window.print()
-  // Navegadores en que `print()` no bloquea ni emite `afterprint` (y jsdom).
-  setTimeout(done, 1000)
-}
-
 
 /** `#caja` de la maqueta (pages/caja.html): turno, facturas pendientes, cobro con varios medios, recibo y arqueo. */
 function CashPage() {
@@ -172,7 +160,7 @@ function Receipt({ result: { collection: c, invoice } }: { result: CreateCollect
         ['Medios', tenders], ['Recibido', formatMoney(c.received)], ['Aplicado', formatMoney(c.applied)],
         ['Cambio', formatMoney(c.change)], ['Nuevo saldo', formatMoney(invoice.balance)],
       ]} />
-      <Button variant="secondary" onClick={() => printSection(ref)}>Imprimir recibo</Button>
+      <Button variant="secondary" onClick={() => printSection(ref.current)}>Imprimir recibo</Button>
     </Panel></div>
   )
 }
@@ -191,7 +179,7 @@ function ClosingResult({ session: s, onDismiss }: { session: CashSession; onDism
       ]} />
       <div className={styles.actions}>
         <Button variant="secondary" onClick={onDismiss}>Cerrar</Button>
-        <Button variant="secondary" onClick={() => printSection(ref)}>Imprimir cierre</Button>
+        <Button variant="secondary" onClick={() => printSection(ref.current)}>Imprimir cierre</Button>
       </div>
     </Panel></div>
   )

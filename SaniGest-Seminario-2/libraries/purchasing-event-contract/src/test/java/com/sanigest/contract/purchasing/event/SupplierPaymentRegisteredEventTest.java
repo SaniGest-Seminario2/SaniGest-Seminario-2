@@ -1,0 +1,38 @@
+package com.sanigest.contract.purchasing.event;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+class SupplierPaymentRegisteredEventTest {
+
+    private static SupplierPaymentRegisteredEvent event(UUID payment, String occurredAt) {
+        return SupplierPaymentRegisteredEvent.of(Instant.parse(occurredAt), new SupplierPaymentRegisteredEvent.Data(
+            payment, 7, "PAG-000001", UUID.randomUUID(), "CMP-000001", PurchaseRecordedEvent.Type.EXPENSE, "Luz",
+            "ELECTRICITY", null, "Edesur", "2026-12-23", SupplierPaymentRegisteredEvent.Method.TRANSFER, "1180.00",
+            "TRX-SECRETA", null, "Ana Pérez", Instant.parse("2026-12-23T10:00:00Z")));
+    }
+
+    @Test
+    void samePaymentAlwaysProducesTheSameEventIdAndPartitionsByCompany() {
+        UUID payment = UUID.randomUUID();
+        var first = event(payment, "2026-12-23T10:00:00Z");
+        assertEquals(first.eventId(), event(payment, "2026-12-23T11:00:00Z").eventId());
+        assertNotEquals(first.eventId(), SupplierPaymentRegisteredEvent.eventIdFor(UUID.randomUUID()));
+        assertEquals("7", first.partitionKey());
+        assertEquals(payment.toString(), first.aggregateId());
+    }
+
+    @Test
+    void toStringLeavesOutSensitiveData() {
+        var event = event(UUID.randomUUID(), "2026-12-23T10:00:00Z");
+        for (String text : new String[] {event.toString(), event.data().toString()}) {
+            assertFalse(text.contains("TRX-SECRETA") || text.contains("Edesur") || text.contains("Ana"));
+        }
+    }
+}

@@ -21,6 +21,7 @@ export async function startMocks(): Promise<void> {
   if (featureFlags.mockDashboard) handlers.push(...(await import('./analytics')).createAnalyticsHandlers())
   if (featureFlags.mockSales) handlers.push(...(await import('./sales')).createSalesHandlers())
   if (featureFlags.mockPayables) handlers.push(...(await import('./payables')).createPayablesHandlers())
+  if (featureFlags.mockMovements) handlers.push(...(await import('./movements')).createMovementsHandlers())
   if (handlers.length === 0) return
   const { setupWorker } = await import('msw/browser')
   await setupWorker(...handlers).start({ onUnhandledFrame: 'bypass', quiet: true })
