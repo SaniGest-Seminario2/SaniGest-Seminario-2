@@ -15,7 +15,9 @@ purchasing.purchases.v1 ─┘                            └─ vistas daily_sa
 - **Readiness** (`/health/readiness`) = PostgreSQL. Kafka no cuenta: sin broker los eventos esperan.
 - **Migraciones:** `app/db/migrations/NNN_*.sql`, aplicadas en orden al arrancar. No se edita una ya aplicada.
 
-Todavía no expone API de consulta: llegará por gRPC a través del gateway.
+- **API (gRPC, puerto 50057):** `sanigest.analytics.v1.AnalyticsService` para el gateway: resumen, ventas y compras por
+  día y productos más vendidos ([docs/analytics-api.md](../../docs/analytics-api.md)). Cada llamada exige los dos JWT
+  (servicio y usuario, como los servicios Java) y `REPORTS_READ` en Company Service (fail-closed).
 
 ## Estructura
 
@@ -30,13 +32,15 @@ app/
 ├── messaging/       # consumidor de Kafka                        (≈ messaging/)
 ├── projections/     # escritura de los hechos, una por evento    (≈ repository/)
 ├── db/              # pool de conexiones y migraciones SQL
-└── api/             # endpoints HTTP (salud)
+├── api/             # endpoints HTTP (salud)
+├── grpc/            # servidor y servicer gRPC; generated/ = código generado (no se versiona)
+├── security/        # validación de los dos JWT + interceptor gRPC   (≈ libraries/security)
+├── clients/         # credencial de servicio y CheckPermissions       (≈ client/)
+└── queries/         # consultas del dashboard y rango de fechas       (≈ service/)
 tests/
 ├── unit/            # sin Docker
 └── integration/     # PostgreSQL real con Testcontainers
 ```
-
-Las capas del siguiente paso (`grpc/`, `security/`, `clients/`, `queries/`) se crean cuando tengan código.
 
 ## Desarrollo
 
@@ -44,6 +48,7 @@ Las capas del siguiente paso (`grpc/`, `security/`, `clients/`, `queries/`) se c
 cd services/analytics-service
 python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
+python scripts/generate_grpc.py   # código gRPC desde libraries/*-contract (repetir si cambia un .proto)
 ruff check .
 pytest                     # los tests de base usan Testcontainers (Docker); sin Docker se saltan
 ```
@@ -56,6 +61,19 @@ local fuera de Docker; en compose se definen en `compose.yml`. La contraseña de
 | Variable | Valor por defecto | Uso |
 |---|---|---|
 | `PORT` | `8091` | puerto HTTP (salud) |
+| `ANALYTICS_GRPC_PORT` | `50057` | puerto gRPC |
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8080/realms/sanigest` | `iss` esperado en los dos JWT |
+| `KEYCLOAK_JWK_SET_URI` | `…/protocol/openid-connect/certs` (localhost) | claves de firma |
+| `ANALYTICS_JWKS_CACHE_SECONDS` | `300` | caché de las claves |
+| `SANIGEST_API_AUDIENCE` | `sanigest-api` | audiencia del JWT de usuario |
+| `ANALYTICS_SERVICE_AUDIENCE` / `ANALYTICS_SERVICE_SCOPE` | `sanigest-analytics-service` / `sanigest.analytics.delegated` | credencial de servicio entrante |
+| `ANALYTICS_ALLOWED_CALLERS` | `sanigest-gateway-service` | llamadores admitidos (lista separada por comas) |
+| `KEYCLOAK_TOKEN_URI` | `…/protocol/openid-connect/token` (localhost) | client credentials propios |
+| `ANALYTICS_SERVICE_CLIENT_ID` | `sanigest-analytics-service` | cliente confidencial propio |
+| `ANALYTICS_SERVICE_CLIENT_SECRET` | — | secreto del cliente (obligatorio) |
+| `COMPANY_GRPC_TARGET` / `COMPANY_GRPC_TIMEOUT` | `localhost:50051` / `3` | `CheckPermissions` |
+| `ANALYTICS_BUSINESS_TIMEZONE` | `America/Santo_Domingo` | "hoy" del rango por defecto |
+| `ANALYTICS_DEFAULT_RANGE_DAYS` / `ANALYTICS_MAX_RANGE_DAYS` | `30` / `366` | rango de las consultas |
 | `ANALYTICS_DB_URL` | `postgresql://analytics@localhost:5432/sanigest_analytics` | conexión libpq |
 | `ANALYTICS_DB_PASSWORD` | — | contraseña de la base |
 | `ANALYTICS_DB_POOL_MAX` | `5` | conexiones máximas del pool |
@@ -75,4 +93,4 @@ local fuera de Docker; en compose se definen en `compose.yml`. La contraseña de
 ## Pendiente
 
 - Carga inicial (backfill) de facturas y compras anteriores a los eventos.
-- API de consulta (gRPC) + gateway + cliente de Keycloak.
+- TLS en gRPC (al preparar producción).

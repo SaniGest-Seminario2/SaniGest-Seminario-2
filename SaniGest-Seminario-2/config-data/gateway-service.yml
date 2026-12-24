@@ -105,3 +105,8 @@ billing:
   grpc:
     target: ${BILLING_GRPC_TARGET:localhost:50056}
     timeout: ${BILLING_GRPC_TIMEOUT:10s}
+
+analytics:
+  grpc:
+    target: ${ANALYTICS_GRPC_TARGET:localhost:50057}
+    timeout: ${ANALYTICS_GRPC_TIMEOUT:10s}

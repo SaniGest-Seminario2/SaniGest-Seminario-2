@@ -91,6 +91,8 @@ services:
       CATALOG_GRPC_TIMEOUT: ${CATALOG_GRPC_TIMEOUT:-10s}
       BILLING_GRPC_TARGET: billing-service:50056
       BILLING_GRPC_TIMEOUT: ${BILLING_GRPC_TIMEOUT:-10s}
+      ANALYTICS_GRPC_TARGET: analytics-service:50057
+      ANALYTICS_GRPC_TIMEOUT: ${ANALYTICS_GRPC_TIMEOUT:-10s}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
       # keycloak-provisioner lo registra en Keycloak con el mismo valor.
       GATEWAY_SERVICE_CLIENT_ID: sanigest-gateway-service
@@ -132,6 +134,8 @@ services:
       catalog-service:
         condition: service_started
       billing-service:
+        condition: service_started
+      analytics-service:
         condition: service_started
       keycloak:
         condition: service_started
@@ -806,6 +810,7 @@ services:
       PURCHASING_SERVICE_CLIENT_SECRET: ${PURCHASING_SERVICE_CLIENT_SECRET:?Define PURCHASING_SERVICE_CLIENT_SECRET en .env}
       CATALOG_SERVICE_CLIENT_SECRET: ${CATALOG_SERVICE_CLIENT_SECRET:?Define CATALOG_SERVICE_CLIENT_SECRET en .env}
       BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET en .env}
+      ANALYTICS_SERVICE_CLIENT_SECRET: ${ANALYTICS_SERVICE_CLIENT_SECRET:?Define ANALYTICS_SERVICE_CLIENT_SECRET en .env}
       DRY_RUN: ${KEYCLOAK_PROVISION_DRY_RUN:-false}
     volumes:
       - ./infrastructure/keycloak/provision-realm.sh:/opt/sanigest/provision-realm.sh:ro
@@ -848,16 +853,33 @@ services:
   # Analytics Service (Python/FastAPI): proyecta ventas y compras desde Kafka en su propia base (docs/analytics-events.md).
   # Interno (sin puertos hacia el host). Readiness = PostgreSQL; el broker no es necesario para arrancar.
   analytics-service:
-    build: ./services/analytics-service
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
     environment:
       ANALYTICS_DB_URL: postgresql://analytics@analytics-db:5432/sanigest_analytics
       ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Define ANALYTICS_DB_PASSWORD en .env}
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
       PURCHASING_PURCHASES_TOPIC: ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1}
+      # gRPC (gateway -> analytics). Validacion de los dos JWT como los servicios Java (docs/service-to-service-auth.md).
+      ANALYTICS_GRPC_PORT: 50057
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      ANALYTICS_SERVICE_CLIENT_ID: sanigest-analytics-service
+      ANALYTICS_SERVICE_CLIENT_SECRET: ${ANALYTICS_SERVICE_CLIENT_SECRET:?Define ANALYTICS_SERVICE_CLIENT_SECRET en .env}
+      # Autorizacion distribuida: REPORTS_READ con CheckPermissions de Company Service (fail-closed).
+      COMPANY_GRPC_TARGET: company-service:50051
     depends_on:
       analytics-db:
         condition: service_healthy
+      company-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   analytics-db:

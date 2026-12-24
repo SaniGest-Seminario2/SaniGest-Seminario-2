@@ -27,3 +27,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
+# Código gRPC generado de analytics-service (scripts/generate_grpc.py)
+SaniGest-Seminario-2/services/analytics-service/app/grpc/generated/

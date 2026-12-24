@@ -1,0 +1,36 @@
+from datetime import date
+
+import pytest
+
+from app.queries.ranges import InvalidRange, resolve
+
+TODAY = date(2026, 12, 24)
+
+
+def r(start="", end=""):
+    return resolve(start, end, timezone="America/Santo_Domingo", default_days=30, max_days=366, today=TODAY)
+
+
+def test_defaults_to_last_30_days_including_today():
+    assert (r().start, r().end) == (date(2026, 11, 25), TODAY)
+
+
+def test_one_side_is_completed_with_the_default_span():
+    assert r(start="2026-12-01").end == date(2026, 12, 30)
+    assert r(end="2026-12-30").start == date(2026, 12, 1)
+
+
+def test_explicit_range_and_single_day():
+    assert (r("2026-12-01", "2026-12-31").start, r("2026-12-24", "2026-12-24").end) == (date(2026, 12, 1), TODAY)
+
+
+@pytest.mark.parametrize("start, end", [
+    ("2026-12-31", "2026-12-01"),   # al revés
+    ("2025-01-01", "2026-12-31"),   # más de 366 días
+    ("2026-13-01", ""),             # fecha imposible
+    ("24/12/2026", ""),             # otro formato
+    ("2026-12-1", ""),              # sin cero
+])
+def test_invalid_ranges(start, end):
+    with pytest.raises(InvalidRange):
+        r(start, end)

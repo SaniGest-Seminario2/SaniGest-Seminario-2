@@ -119,6 +119,9 @@ jobs:
       - name: Instalar dependencias
         run: pip install -e ".[dev]"
 
+      - name: Generar el código gRPC
+        run: python scripts/generate_grpc.py
+
       # Mismo motivo que en "Unit tests": Docker Hub limita las descargas anónimas.
       - name: Descargar las imágenes de Testcontainers
         run: |

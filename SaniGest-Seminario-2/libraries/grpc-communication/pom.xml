@@ -73,6 +73,11 @@
             <artifactId>billing-contract</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>analytics-contract</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
     </dependencies>
     <build>
         <plugins>

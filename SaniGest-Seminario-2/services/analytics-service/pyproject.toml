@@ -11,13 +11,18 @@ dependencies = [
     "aiokafka>=0.12,<1",
     "psycopg[binary]>=3.2,<4",
     "psycopg-pool>=3.2,<4",
+    "grpcio>=1.68,<2",
+    "protobuf>=6.31,<8",  # >= la versión del generador (grpcio-tools)
+    "pyjwt[crypto]>=2.10,<3",
+    "httpx>=0.27,<1",
+    "tzdata>=2024.2",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3,<9",
     "pytest-asyncio>=0.24,<2",
-    "httpx>=0.27,<1",
+    "grpcio-tools>=1.68,<2",
     "testcontainers[postgres]>=4.8,<5",
     "ruff>=0.8,<1",
 ]
@@ -41,6 +46,7 @@ asyncio_default_test_loop_scope = "session"
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+extend-exclude = ["app/grpc/generated"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
