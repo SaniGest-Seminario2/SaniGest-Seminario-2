@@ -28,13 +28,17 @@ def _parse(field: str, value: str) -> date | None:
     raise InvalidRange(f"{field}: Debe ser una fecha AAAA-MM-DD")
 
 
+def business_today(timezone: str) -> date:
+    return datetime.now(ZoneInfo(timezone)).date()
+
+
 def resolve(start: str, end: str, *, timezone: str, default_days: int, max_days: int,
             today: date | None = None) -> DateRange:
     """Vacíos = últimos ``default_days`` días hasta hoy; con uno solo, el otro se completa con ``default_days``."""
     first, last = _parse("from", start), _parse("to", end)
     span = timedelta(days=default_days - 1)
     if first is None and last is None:
-        last = today or datetime.now(ZoneInfo(timezone)).date()
+        last = today or business_today(timezone)
         first = last - span
     elif first is None:
         first = last - span

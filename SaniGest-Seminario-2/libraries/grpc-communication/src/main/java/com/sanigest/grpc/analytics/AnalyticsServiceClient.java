@@ -1,9 +1,13 @@
 package com.sanigest.grpc.analytics;
 
+import com.sanigest.contract.analytics.v1.AlertsRequest;
+import com.sanigest.contract.analytics.v1.AlertsResponse;
 import com.sanigest.contract.analytics.v1.AnalyticsRangeRequest;
 import com.sanigest.contract.analytics.v1.AnalyticsServiceGrpc;
 import com.sanigest.contract.analytics.v1.DailyPurchasesResponse;
 import com.sanigest.contract.analytics.v1.DailySalesResponse;
+import com.sanigest.contract.analytics.v1.SalesProjectionRequest;
+import com.sanigest.contract.analytics.v1.SalesProjectionResponse;
 import com.sanigest.contract.analytics.v1.SummaryResponse;
 import com.sanigest.contract.analytics.v1.TopProductsRequest;
 import com.sanigest.contract.analytics.v1.TopProductsResponse;
@@ -57,6 +61,15 @@ public class AnalyticsServiceClient {
     public void getTopProducts(TopProductsRequest request, String authorization,
             StreamObserver<TopProductsResponse> observer) {
         stub(authorization).getTopProducts(request, observer);
+    }
+
+    public void getSalesProjection(SalesProjectionRequest request, String authorization,
+            StreamObserver<SalesProjectionResponse> observer) {
+        stub(authorization).getSalesProjection(request, observer);
+    }
+
+    public void getAlerts(AlertsRequest request, String authorization, StreamObserver<AlertsResponse> observer) {
+        stub(authorization).getAlerts(request, observer);
     }
 
     private AnalyticsServiceGrpc.AnalyticsServiceStub stub(String authorization) {

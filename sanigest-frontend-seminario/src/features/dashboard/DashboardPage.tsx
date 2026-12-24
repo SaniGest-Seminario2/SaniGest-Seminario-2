@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
@@ -8,6 +8,8 @@ import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Button, PageHeader, Panel } from '@/shared/ui'
 import { useGetAnalyticsSummaryQuery, useGetDailySalesQuery, useGetTopProductsQuery } from './api/analyticsApi'
+import { AlertsCard } from './AlertsCard'
+import { Card } from './Card'
 import { DashboardGuard } from './DashboardGuard'
 import { bucketize, changeOf, granularityOf, GRANULARITY_LABELS } from './model/days'
 import {
@@ -16,6 +18,7 @@ import {
 } from './model/period'
 import type { AnalyticsSummary, PurchaseTotals } from './model/types'
 import { bucketTitle, SERIES } from './chartSeries'
+import { ProjectionCard } from './ProjectionCard'
 import { SalesChart } from './SalesChart'
 import styles from './Dashboard.module.css'
 
@@ -77,21 +80,6 @@ function HBars({ rows, label }: { rows: readonly { key: string; label: string; s
         </li>
       ))}
     </ol>
-  )
-}
-
-function Card({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: ReactNode; children: ReactNode }) {
-  return (
-    <Panel className={styles.card}>
-      <div className={styles.cardHead}>
-        <div>
-          <h2>{title}</h2>
-          {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
-        </div>
-        {actions}
-      </div>
-      {children}
-    </Panel>
   )
 }
 
@@ -182,6 +170,11 @@ function Dashboard() {
       )}
 
       {!error && <KpiCards items={kpisOf(summary, previousQuery.data)} />}
+
+      <div className={styles.columns}>
+        <AlertsCard companyId={companyId} />
+        <ProjectionCard companyId={companyId} />
+      </div>
 
       {!error && (
         <Card title={`Ventas ${GRANULARITY_LABELS[granularity]}`}

@@ -1,5 +1,8 @@
 """Servidor gRPC real (puerto libre) + PostgreSQL real; Company Service simulado."""
 
+import uuid
+from datetime import date, timedelta
+
 import grpc
 import pytest
 
@@ -133,6 +136,69 @@ async def test_daily_sales_and_purchases(rpc):
     purchases = await stub.GetDailyPurchases(req(), metadata=auth())
     assert [(d.type, d.total) for d in purchases.days] == [(pb.PURCHASE_TYPE_EXPENSE, "1180.00"),
                                                           (pb.PURCHASE_TYPE_PURCHASE, "1180.00")]
+
+
+async def test_sales_projection(rpc, monkeypatch):
+    stub, permissions, db = rpc
+    monkeypatch.setattr("app.grpc.servicer.business_today", lambda timezone: date(2026, 12, 24))
+    request = pb.SalesProjectionRequest(company_id=10)
+    r = await stub.GetSalesProjection(request, metadata=auth())
+    assert (r.actual, r.HasField("projected"), r.history_days) == ("0.00", False, 0)
+
+    h = handlers(SETTINGS)[SETTINGS.sales_topic]
+    for i in range(24):  # una venta diaria del 1 al 24 de diciembre
+        day = (date(2026, 12, 1) + timedelta(days=i)).isoformat()
+        await process(db, h, SETTINGS.sales_topic, encode(sale(issue_date=day)))
+    await process(db, h, SETTINGS.sales_topic, encode(sale(issue_date="2026-12-10", company=99)))
+    r = await stub.GetSalesProjection(request, metadata=auth())
+    assert (getattr(r.month, "from"), r.month.to, r.as_of) == ("2026-12-01", "2026-12-31", "2026-12-24")
+    assert (r.actual, r.projected) == ("62976.00", "81344.00")  # 24 y 31 días × 2624.00
+    assert (r.previous_month, r.history_days) == ("0.00", 23)
+
+    permissions.outcome = PermissionDenied()
+    with pytest.raises(grpc.aio.AioRpcError) as e:
+        await stub.GetSalesProjection(request, metadata=auth())
+    assert e.value.code() == grpc.StatusCode.PERMISSION_DENIED
+    with pytest.raises(grpc.aio.AioRpcError) as e:
+        await stub.GetSalesProjection(pb.SalesProjectionRequest(), metadata=auth())
+    assert e.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+
+
+async def test_alerts(rpc, monkeypatch):
+    stub, permissions, db = rpc
+    monkeypatch.setattr("app.grpc.servicer.business_today", lambda timezone: date(2026, 12, 24))
+    request = pb.AlertsRequest(company_id=10)
+    r = await stub.GetAlerts(request, metadata=auth())
+    assert (r.as_of, r.sales_evaluated, r.HasField("sales_drop"), r.inactive_customer_count) == (
+        "2026-12-24", False, False, 0)
+
+    stopped, regular, monthly, occasional, other = (str(uuid.UUID(int=i)) for i in range(1, 6))
+    purchases = [
+        *((stopped, day) for day in ("2026-10-01", "2026-10-11", "2026-10-21", "2026-10-21", "2026-10-31")),
+        *((regular, day) for day in ("2026-11-20", "2026-12-01", "2026-12-10")),       # 14 días: en el límite
+        *((monthly, day) for day in ("2026-08-20", "2026-09-20", "2026-10-20")),       # 65 días, compra cada 30
+        *((occasional, day) for day in ("2026-08-01", "2026-08-02")),                  # sin hábito
+    ]
+    h = handlers(SETTINGS)[SETTINGS.sales_topic]
+    for customer, day in purchases:
+        await process(db, h, SETTINGS.sales_topic, encode(sale(issue_date=day, customer=customer)))
+    for day in ("2026-08-01", "2026-08-05", "2026-08-09"):
+        await process(db, h, SETTINGS.sales_topic, encode(sale(issue_date=day, customer=other, company=99)))
+
+    r = await stub.GetAlerts(request, metadata=auth())
+    assert r.inactive_customer_count == 1
+    c = r.inactive_customers[0]
+    assert (c.customer_id, c.last_purchase, c.days_since, c.usual_interval_days, c.total) == (
+        stopped, "2026-10-31", 54, 10, "13120.00")
+    assert r.sales_evaluated
+    # 1 venta reciente (10/12) contra 6 en los 56 días anteriores (15/10 al 9/12): 6 × 2624 × 14 / 56
+    assert (getattr(r.sales_drop.period, "from"), r.sales_drop.period.to) == ("2026-12-10", "2026-12-23")
+    assert (r.sales_drop.total, r.sales_drop.expected) == ("2624.00", "3936.00")
+
+    permissions.outcome = PermissionDenied()
+    with pytest.raises(grpc.aio.AioRpcError) as e:
+        await stub.GetAlerts(request, metadata=auth())
+    assert e.value.code() == grpc.StatusCode.PERMISSION_DENIED
 
 
 async def test_top_products(rpc):

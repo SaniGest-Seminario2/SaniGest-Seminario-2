@@ -13,7 +13,7 @@ Frontend ─REST─▶ Gateway ─gRPC (2 JWT)─▶ Analytics Service ─gRPC C
 - **Consistencia eventual:** un documento recién emitido o registrado puede tardar unos segundos en aparecer.
 - **Histórico:** solo cuentan los documentos emitidos/registrados después de activar los eventos (no hay backfill aún).
 
-## Rango de fechas (todas las rutas)
+## Rango de fechas (todas las rutas salvo la proyección y las alertas)
 
 `from` y `to` en `AAAA-MM-DD`, inclusivos, sobre la fecha del documento (fecha de negocio, America/Santo_Domingo).
 
@@ -48,6 +48,53 @@ con 2 decimales.
 ### `GET /companies/{companyId}/analytics/sales/daily`
 
 `days[]`: `{ day, count, total, cash, credit }`, ascendente, solo días con ventas.
+
+### `GET /companies/{companyId}/analytics/sales/projection`
+
+Cierre estimado del **mes en curso** (hoy en America/Santo_Domingo). No admite `from`/`to`.
+
+```json
+{
+  "month": { "from": "2026-12-01", "to": "2026-12-31" },
+  "asOf": "2026-12-24",
+  "actual": "62976.00",
+  "projected": "81344.00",
+  "previousMonth": "70000.00",
+  "historyDays": 56
+}
+```
+
+- `actual`: vendido del día 1 a hoy, con el mismo `total` (ITBIS incluido) del resumen.
+- `projected` = `actual` + el promedio reciente de cada día de la semana por cada día que falta. El promedio usa los 56
+  días anteriores a hoy (desde la primera venta de la empresa, si es posterior) y cuenta los días sin ventas como cero.
+  Para hoy se toma lo mayor entre lo ya vendido y su promedio.
+- `projected` es `null` con menos de 14 días de historial (`historyDays`).
+- Es un promedio simple: no conoce temporadas, feriados ni tendencias.
+
+### `GET /companies/{companyId}/analytics/alerts`
+
+Alertas a la fecha de hoy. No admite `from`/`to`. Se calculan en cada consulta: no se guardan ni se envían por correo.
+
+```json
+{
+  "asOf": "2026-12-24",
+  "salesEvaluated": true,
+  "salesDrop": { "period": { "from": "2026-12-10", "to": "2026-12-23" }, "total": "700.00", "expected": "1400.00" },
+  "inactiveCustomerCount": 1,
+  "inactiveCustomers": [
+    { "customerId": "…", "lastPurchase": "2026-10-31", "daysSince": 54, "usualIntervalDays": 10, "total": "13120.00" }
+  ]
+}
+```
+
+- **Caída de ventas** (`salesDrop`): los últimos 14 días completos (sin hoy) suman un 30 % o más por debajo de `expected`,
+  el ritmo de las 8 semanas anteriores llevado a 14 días. Con menos de 4 semanas anteriores no se evalúa
+  (`salesEvaluated: false`). `null` si no hay caída.
+- **Clientes que dejaron de comprar** (`inactiveCustomers`): compraron al menos 3 días distintos en los últimos 365 y
+  llevan sin comprar más de 3 veces su intervalo habitual (`usualIntervalDays`), y más de 14 días. Hasta 10, primero los
+  de mayor `total` (365 días); `inactiveCustomerCount` los cuenta todos.
+- Solo va el `customerId`: los eventos no llevan datos personales. El frontend pide el nombre a Customer Service.
+- Los umbrales son constantes de `services/analytics-service/app/queries/alerts.py`.
 
 ### `GET /companies/{companyId}/analytics/purchases/daily`
 

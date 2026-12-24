@@ -31,6 +31,8 @@ class AnalyticsGatewayControllerTest {
 
     private final List<AnalyticsRangeRequest> ranges = Collections.synchronizedList(new ArrayList<>());
     private final List<TopProductsRequest> tops = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<String> projected = new AtomicReference<>("81344.00");
+    private final AtomicReference<AlertsResponse> alerts = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -55,7 +57,8 @@ class AnalyticsGatewayControllerTest {
 
     @Test
     void requiresAuthorization() {
-        for (String path : List.of("summary", "sales/daily", "purchases/daily", "products/top")) {
+        for (String path : List.of("summary", "sales/daily", "sales/projection", "purchases/daily",
+                "products/top", "alerts")) {
             web.get().uri("/companies/10/analytics/" + path).exchange().expectStatus().isUnauthorized();
         }
         assertTrue(ranges.isEmpty());
@@ -90,6 +93,58 @@ class AnalyticsGatewayControllerTest {
             .jsonPath("$.data.days[0].credit").isEqualTo("2624.00");
         assertEquals("", ranges.getFirst().getFrom());
         assertEquals("", ranges.getFirst().getTo());
+    }
+
+    @Test
+    void salesProjectionIsNullWithoutEnoughHistory() {
+        web.get().uri("/companies/10/analytics/sales/projection").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Proyección de ventas obtenida")
+            .jsonPath("$.data.month.to").isEqualTo("2026-12-31")
+            .jsonPath("$.data.asOf").isEqualTo("2026-12-24")
+            .jsonPath("$.data.actual").isEqualTo("62976.00")
+            .jsonPath("$.data.projected").isEqualTo("81344.00")
+            .jsonPath("$.data.previousMonth").isEqualTo("70000.00")
+            .jsonPath("$.data.historyDays").isEqualTo(23);
+        projected.set(null);
+        web.get().uri("/companies/10/analytics/sales/projection").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.actual").isEqualTo("62976.00")
+            .jsonPath("$.data.projected").isEmpty();
+        web.get().uri("/companies/abc/analytics/sales/projection").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+    }
+
+    @Test
+    void alertsWithAndWithoutFindings() {
+        alerts.set(AlertsResponse.newBuilder().setAsOf("2026-12-24").setSalesEvaluated(true)
+            .setSalesDrop(SalesDrop.newBuilder().setPeriod(RANGE).setTotal("700.00").setExpected("1400.00"))
+            .setInactiveCustomerCount(12)
+            .addInactiveCustomers(InactiveCustomer.newBuilder().setCustomerId(PRODUCT).setLastPurchase("2026-10-31")
+                .setDaysSince(54).setUsualIntervalDays(10).setTotal("13120.00"))
+            .build());
+        web.get().uri("/companies/10/analytics/alerts").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Alertas obtenidas")
+            .jsonPath("$.data.salesDrop.period.from").isEqualTo("2026-12-01")
+            .jsonPath("$.data.salesDrop.expected").isEqualTo("1400.00")
+            .jsonPath("$.data.inactiveCustomerCount").isEqualTo(12)
+            .jsonPath("$.data.inactiveCustomers[0].lastPurchase").isEqualTo("2026-10-31")
+            .jsonPath("$.data.inactiveCustomers[0].daysSince").isEqualTo(54)
+            .jsonPath("$.data.inactiveCustomers[0].usualIntervalDays").isEqualTo(10);
+
+        alerts.set(AlertsResponse.newBuilder().setAsOf("2026-12-24").build());
+        web.get().uri("/companies/10/analytics/alerts").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.salesEvaluated").isEqualTo(false)
+            .jsonPath("$.data.salesDrop").isEmpty()
+            .jsonPath("$.data.inactiveCustomers.length()").isEqualTo(0);
+        web.get().uri("/companies/abc/analytics/alerts").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
     }
 
     @Test
@@ -179,6 +234,24 @@ class AnalyticsGatewayControllerTest {
                 .addDays(DailySales.newBuilder().setDay("2026-12-20").setCount(2).setTotal("5248.00")
                     .setCash("2624.00").setCredit("2624.00"))
                 .build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getSalesProjection(SalesProjectionRequest request,
+                StreamObserver<SalesProjectionResponse> observer) {
+            if (failed(observer)) return;
+            var response = SalesProjectionResponse.newBuilder().setMonth(RANGE).setAsOf("2026-12-24")
+                .setActual("62976.00").setPreviousMonth("70000.00").setHistoryDays(23);
+            if (projected.get() != null) response.setProjected(projected.get());
+            observer.onNext(response.build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getAlerts(AlertsRequest request, StreamObserver<AlertsResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(alerts.get());
             observer.onCompleted();
         }
 

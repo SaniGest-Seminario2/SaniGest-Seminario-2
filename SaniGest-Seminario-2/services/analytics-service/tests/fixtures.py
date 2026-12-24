@@ -12,7 +12,7 @@ SUPPLIER = "5d1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b"
 
 
 def sale(sale_id: str | None = None, *, event_id: str | None = None, issue_date: str = "2026-12-20",
-         condition: str = "CASH", company: int = COMPANY) -> dict:
+         condition: str = "CASH", company: int = COMPANY, customer: str = CUSTOMER) -> dict:
     sale_id = sale_id or str(uuid.uuid4())
     return {
         "eventId": event_id or str(uuid.uuid5(uuid.NAMESPACE_URL, "sale:" + sale_id)),
@@ -29,7 +29,7 @@ def sale(sale_id: str | None = None, *, event_id: str | None = None, issue_date:
             "dueDate": None if condition == "CASH" else "2027-01-19",
             "paymentCondition": condition,
             "receiptType": "CONSUMIDOR_FINAL",
-            "customerId": CUSTOMER,
+            "customerId": customer,
             "createdBy": ACTOR,
             "subtotal": "2500.00",
             "discount": "200.00",
