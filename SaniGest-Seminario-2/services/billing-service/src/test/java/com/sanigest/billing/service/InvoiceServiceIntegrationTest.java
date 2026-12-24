@@ -161,22 +161,23 @@ class InvoiceServiceIntegrationTest {
         create(invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT));
         create(cash(11, InvoiceStatus.ISSUED));
 
-        var all = service.list(query(null, null, ""), Invoice::getNumber);
+        var all = service.list(query(null, null, ""), true, Invoice::getNumber);
         assertEquals(3, all.page().totalElements());
         assertEquals(2, all.totals().count());
         assertEquals(new BigDecimal("5248.00"), all.totals().invoiced());
         assertEquals(new BigDecimal("2624.00"), all.totals().outstanding());
         assertEquals(new BigDecimal("2624.00"), all.totals().collected());
 
-        assertEquals(1, service.list(query(InvoiceListStatus.DRAFT, null, ""), Invoice::getNumber)
+        assertEquals(1, service.list(query(InvoiceListStatus.DRAFT, null, ""), true, Invoice::getNumber)
             .page().totalElements());
-        assertEquals(0, service.list(query(InvoiceListStatus.DRAFT, null, ""), Invoice::getNumber).totals().count());
-        assertEquals(1, service.list(query(null, PaymentCondition.CREDIT, ""), Invoice::getNumber)
+        assertEquals(0, service.list(query(InvoiceListStatus.DRAFT, null, ""), true, Invoice::getNumber).totals().count());
+        assertEquals(1, service.list(query(null, PaymentCondition.CREDIT, ""), true, Invoice::getNumber)
             .page().totalElements());
-        assertEquals(1, service.list(query(InvoiceListStatus.PENDING, null, ""), Invoice::getNumber)
+        assertEquals(1, service.list(query(InvoiceListStatus.PENDING, null, ""), true, Invoice::getNumber)
             .page().totalElements());
         // Búsqueda sin acentos ni mayúsculas por NCF y por cliente.
-        assertEquals(1, service.list(query(null, null, "b0100000001"), Invoice::getNumber).page().totalElements());
-        assertEquals(3, service.list(query(null, null, "DUARTE"), Invoice::getNumber).page().totalElements());
+        assertEquals(1, service.list(query(null, null, "b0100000001"), true, Invoice::getNumber).page().totalElements());
+        assertEquals(3, service.list(query(null, null, "DUARTE"), true, Invoice::getNumber).page().totalElements());
+        assertNull(service.list(query(null, null, ""), false, Invoice::getNumber).totals());
     }
 }

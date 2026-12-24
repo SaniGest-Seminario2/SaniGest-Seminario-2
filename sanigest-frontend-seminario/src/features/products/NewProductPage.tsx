@@ -58,7 +58,7 @@ function CreatedProduct({ product, onAnother }: { product: ProductDetail; onAnot
         { label: 'Tipo de artículo', value: PRODUCT_TYPE_LABELS[product.type] },
         { label: 'Categoría', value: product.category ? PRODUCT_CATEGORY_LABELS[product.category] : null },
         { label: 'Unidad de medida', value: PRODUCT_UNIT_LABELS[product.unit] },
-        { label: 'Costo', value: formatMoney(product.cost) },
+        ...(product.cost === null ? [] : [{ label: 'Costo', value: formatMoney(product.cost) }]),
         { label: 'Precio sin ITBIS', value: formatMoney(product.price) },
         { label: 'ITBIS', value: TAX_RATE_LABELS[product.taxRate] },
         { label: 'Precio final', value: formatMoney(product.finalPrice) },

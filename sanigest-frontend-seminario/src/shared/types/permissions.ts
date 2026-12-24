@@ -23,6 +23,8 @@ export const PERMISSIONS = [
   'SUPPLIERS_CREATE',
   'SUPPLIERS_UPDATE',
   'PRODUCTS_READ',
+  // Costo, beneficio, margen y valor de existencias: BILLER y CASHIER no lo tienen (el servidor los omite).
+  'PRODUCTS_COST_READ',
   'PRODUCTS_CREATE',
   'PRODUCTS_UPDATE',
   // Compras y activos (PURCHASES_*) y gastos (EXPENSES_*): ver src/features/purchases/api/contract.md.
@@ -36,6 +38,8 @@ export const PERMISSIONS = [
   'SALES_READ',
   // Dashboard (docs/analytics-api.md del backend): lo tienen OWNER, ADMIN, ACCOUNTANT y VIEWER.
   'REPORTS_READ',
+  // Descargar datos (CSV de ventas): OWNER, ADMIN y ACCOUNTANT.
+  'REPORTS_EXPORT',
   // Facturación: Company Service no define INVOICES_UPDATE; editar un borrador exige INVOICES_CREATE
   // (src/features/invoices/api/contract.md). INVOICES_CANCEL es de la anulación, que aún no existe.
   'INVOICES_READ',

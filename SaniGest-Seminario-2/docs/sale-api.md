@@ -32,9 +32,10 @@ Frontend ──REST──▶ gateway-service ──gRPC SaleService──▶ bil
 
 | Acción | Permiso | Roles |
 |---|---|---|
-| Listado, indicadores y ficha | `SALES_READ` | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
+| Listado, indicadores y ficha | `SALES_READ` | OWNER, ADMIN, BILLER, ACCOUNTANT, VIEWER |
+| Exportar CSV (solo lo aplica el frontend) | `REPORTS_EXPORT` | OWNER, ADMIN, ACCOUNTANT |
 
-PURCHASING_MANAGER no lo tiene (403). Abrir la ficha completa de la factura desde ventas exige además `INVOICES_READ`
+CASHIER y PURCHASING_MANAGER no lo tienen (403). Abrir la ficha completa de la factura desde ventas exige además `INVOICES_READ`
 (lo decide el frontend; ver [invoice-api.md](invoice-api.md)).
 
 ## `GET /companies/{companyId}/sales`

@@ -34,6 +34,7 @@ Ya existían en Company Service ([company-rbac.md](company-rbac.md)):
 | Acción | Permiso | Roles |
 |---|---|---|
 | Listado y ficha | `INVOICES_READ` | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
+| Totales del listado (sin él, `summary: null`) | `SALES_READ` | OWNER, ADMIN, BILLER, ACCOUNTANT, VIEWER |
 | Crear | `INVOICES_CREATE` | OWNER, ADMIN, BILLER |
 | Editar un borrador (y emitirlo) | `INVOICES_CREATE` | Igual que crear |
 | Anular (fuera de alcance) | `INVOICES_CANCEL` | OWNER, ADMIN |

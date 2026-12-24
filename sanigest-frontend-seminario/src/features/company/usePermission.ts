@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useAppSelector } from '@/app/hooks'
 import type { Permission } from '@/shared/types/permissions'
+import { isApiError } from '@/shared/api'
 import type { EffectivePermissionsBody, Role } from '@/shared/types/session'
 import { selectActiveCompanyId } from './activeCompanySlice'
 import { useGetMyPermissionsQuery } from './permissionsApi'
@@ -8,11 +9,15 @@ import { useGetMyPermissionsQuery } from './permissionsApi'
 /**
  * Permisos de la empresa activa, o null mientras cargan o si hay error. Se descarta cualquier respuesta de otra
  * empresa: al cambiar de empresa no debe quedar visible, ni por un instante, lo permitido en la anterior.
+ *
+ * RTK Query conserva los últimos datos aunque una recarga falle. Con un 403 (membresía suspendida o dada de baja) se
+ * descartan; con un fallo de red se mantienen: no es una revocación, y el servidor autoriza de todos modos.
  */
 export function useActivePermissions(): { permissions: EffectivePermissionsBody | null; isLoading: boolean; isError: boolean } {
   const companyId = useAppSelector(selectActiveCompanyId)
-  const { data, isError } = useGetMyPermissionsQuery(companyId ?? skipToken)
-  const permissions = data !== undefined && companyId !== null && data.companyId === companyId ? data : null
+  const { data, error, isError } = useGetMyPermissionsQuery(companyId ?? skipToken)
+  const revoked = isApiError(error) && error.status === 403
+  const permissions = !revoked && data !== undefined && companyId !== null && data.companyId === companyId ? data : null
   return { permissions, isLoading: companyId !== null && permissions === null && !isError, isError }
 }
 

@@ -54,7 +54,7 @@ export function SalesListRoute() {
 function SalesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const dispatch = useAppDispatch()
-  const { canOpenInvoice } = useSalesAccess()
+  const { canOpenInvoice, canExport } = useSalesAccess()
   const canPickCustomer = usePermission('CUSTOMERS_READ')
   const location = useLocation()
   const [, setParams] = useSearchParams()
@@ -159,8 +159,10 @@ function SalesListPage() {
                   onChange={(id) => setCustomerId(id || undefined)} />
               </div>
             )}
-            <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} loadingText="Exportando…"
-              disabled={Boolean(rangeError) || !shown || shown.totalElements === 0}>{EXPORT_LABEL}</Button>
+            {canExport && (
+              <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} loadingText="Exportando…"
+                disabled={Boolean(rangeError) || !shown || shown.totalElements === 0}>{EXPORT_LABEL}</Button>
+            )}
           </>
         )}
         filterError={rangeError}

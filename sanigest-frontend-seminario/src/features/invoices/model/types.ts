@@ -106,7 +106,8 @@ export type InvoicesPage = {
   size: number
   totalElements: number
   totalPages: number
-  summary: InvoicesTotals
+  /** `null` sin `SALES_READ`: son las ventas de toda la empresa. */
+  summary: InvoicesTotals | null
 }
 
 export type InvoiceListParams = {

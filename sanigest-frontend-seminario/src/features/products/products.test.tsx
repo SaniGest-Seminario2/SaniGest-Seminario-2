@@ -28,7 +28,7 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const ALL = ['PRODUCTS_READ', 'PRODUCTS_CREATE', 'PRODUCTS_UPDATE', 'SUPPLIERS_READ', 'COMPANY_READ']
+const ALL = ['PRODUCTS_READ', 'PRODUCTS_COST_READ', 'PRODUCTS_CREATE', 'PRODUCTS_UPDATE', 'SUPPLIERS_READ', 'COMPANY_READ']
 const productPath = (index: number) => `/products/00000000-0000-4000-a000-0001${String(index).padStart(8, '0')}`
 const supplierId = (index: number) => `00000000-0000-4000-8000-0001${String(index).padStart(8, '0')}`
 const SERVICE = productPath(0)
@@ -540,15 +540,31 @@ describe('ficha', () => {
     expect(button('Información').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('el proveedor se enlaza con SUPPLIERS_READ; sin él, solo texto', async () => {
+  it('sin PRODUCTS_COST_READ (BILLER, CASHIER) no hay costo, beneficio, margen ni valor de existencias', async () => {
+    setup('/products', { permissions: ['PRODUCTS_READ'] })
+    await screen.findByRole('table')
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
+      ['SKU', 'Artículo', 'Tipo', 'Precio sin ITBIS', 'Stock mínimo', 'Stock actual', 'Estado', 'Acciones'])
+    cleanup()
+    setup(PAPER, { permissions: ['PRODUCTS_READ'] })
+    await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
+    expect(screen.getByText('Precio final')).toBeTruthy()
+    for (const label of ['Costo', 'Beneficio bruto', 'Margen bruto']) expect(screen.queryByText(label)).toBeNull()
+    await userEvent.click(button('Inventario'))
+    expect(screen.getByText('Existencias')).toBeTruthy()
+    expect(screen.queryByText('Valor estimado')).toBeNull()
+  })
+
+  it('el proveedor se enlaza con SUPPLIERS_READ; sin él no hay pestaña, tampoco por la URL', async () => {
     server.use(...createProductsHandlers({ latencyMs: 0 }))
     await editElsewhere(PAPER, { mainSupplierId: supplierId(0) })
     setup(`${PAPER}?tab=suppliers`)
     expect((await screen.findByRole('link', { name: 'OfiCentro Dominicana' })).getAttribute('href')).toBe(`/suppliers/${supplierId(0)}`)
     cleanup()
     setup(`${PAPER}?tab=suppliers`, { permissions: ['PRODUCTS_READ'] })
-    expect(await screen.findByText('Nombre no disponible')).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Nombre no disponible' })).toBeNull()
+    await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
+    expect(tabs()).toEqual(['Información', 'Inventario', 'Historial'])
+    expect(button('Información').getAttribute('aria-pressed')).toBe('true')
   })
 
   it('404', async () => {

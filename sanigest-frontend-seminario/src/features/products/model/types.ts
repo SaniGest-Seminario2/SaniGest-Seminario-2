@@ -53,7 +53,9 @@ export type UpdateProductRequest = ProductInput & { version: number }
 /** En las respuestas, los opcionales sin valor son `null`. */
 type Resolved<T> = { [K in keyof T]-?: undefined extends T[K] ? Exclude<T[K], undefined> | null : T[K] }
 
-export type ProductDetail = Omit<Resolved<ProductInput>, 'sku'> & {
+export type ProductDetail = Omit<Resolved<ProductInput>, 'sku' | 'cost'> & {
+  /** `null` sin `PRODUCTS_COST_READ`, igual que `grossProfit`, `grossMargin` y `stockValue`. */
+  cost: string | null
   id: string
   companyId: number
   sku: string
@@ -61,7 +63,7 @@ export type ProductDetail = Omit<Resolved<ProductInput>, 'sku'> & {
   version: number
   /** Calculados en el servidor. `grossProfit` puede ser negativo; `grossMargin` (en %) es `null` con precio 0. */
   finalPrice: string
-  grossProfit: string
+  grossProfit: string | null
   grossMargin: string | null
   /** `null` si no controla existencias. */
   currentStock: string | null

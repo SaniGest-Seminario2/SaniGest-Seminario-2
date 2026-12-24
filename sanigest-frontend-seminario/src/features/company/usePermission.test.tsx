@@ -5,7 +5,9 @@ import { Provider } from 'react-redux'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { makeStore, type AppStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
-import { permissionsHandler, server } from '@/test/server'
+import { http } from 'msw'
+import { teamApi } from '@/features/team/api/teamApi'
+import { apiUrl, fail, permissionsHandler, server } from '@/test/server'
 import type { Permission } from '@/shared/types/permissions'
 import { companySelected } from './activeCompanySlice'
 import { usePermission, useRole } from './usePermission'
@@ -49,6 +51,38 @@ describe('usePermission', () => {
     server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
     expect(setup('MEMBERS_READ').result.current.allowed).toBe(false)
     expect(setup('MEMBERS_READ', null).result.current).toEqual({ allowed: false, role: null })
+  })
+
+  it('un 403 vuelve a pedir los permisos: el cambio de rol se ve sin recargar', async () => {
+    server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
+    const { result, store } = setup('MEMBERS_READ')
+    await waitFor(() => expect(result.current.allowed).toBe(true))
+    server.use(permissionsHandler({ 1: ['COMPANY_READ'] }), http.get(apiUrl('/companies/1'), () => fail(403)))
+    await act(async () => { await store.dispatch(teamApi.endpoints.getCompany.initiate(1)) })
+    await waitFor(() => expect(result.current.allowed).toBe(false))
+    expect(result.current.role).toBe('ADMIN')
+  })
+
+  it('si la membresía se revoca (403 al pedir permisos) no conserva los anteriores ni entra en bucle', async () => {
+    server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
+    const { result, store } = setup('MEMBERS_READ')
+    await waitFor(() => expect(result.current.allowed).toBe(true))
+    let calls = 0
+    server.use(http.get(apiUrl('/companies/1/permissions/me'), () => { calls++; return fail(403) }))
+    act(() => { store.dispatch(teamApi.util.invalidateTags(['Permissions'])) })
+    await waitFor(() => expect(result.current).toEqual({ allowed: false, role: null }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(calls).toBe(1)
+  })
+
+  it('un fallo de red al recargar no quita los permisos ya conocidos', async () => {
+    server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
+    const { result, store } = setup('MEMBERS_READ')
+    await waitFor(() => expect(result.current.allowed).toBe(true))
+    server.use(http.get(apiUrl('/companies/1/permissions/me'), () => fail(503)))
+    act(() => { store.dispatch(teamApi.util.invalidateTags(['Permissions'])) })
+    await waitFor(() => expect(store.getState().api.queries['getMyPermissions(1)']?.status).toBe('rejected'))
+    expect(result.current.allowed).toBe(true)
   })
 
   it('al cambiar de empresa no conserva el permiso de la anterior', async () => {

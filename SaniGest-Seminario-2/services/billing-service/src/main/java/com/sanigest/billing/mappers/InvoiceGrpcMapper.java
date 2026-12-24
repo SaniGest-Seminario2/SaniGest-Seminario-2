@@ -230,16 +230,18 @@ public class InvoiceGrpcMapper {
     public ListInvoicesResponse toListResponse(InvoicePage<InvoiceSummary> result) {
         var page = result.page();
         InvoiceTotals totals = result.totals();
-        return ListInvoicesResponse.newBuilder()
+        var response = ListInvoicesResponse.newBuilder()
             .addAllInvoices(page.items())
             .setPage(InvoicePageInfo.newBuilder().setPage(page.page()).setSize(page.size())
-                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
-            .setSummary(com.sanigest.contract.billing.v1.InvoiceTotals.newBuilder()
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()));
+        if (totals != null) {
+            response.setSummary(com.sanigest.contract.billing.v1.InvoiceTotals.newBuilder()
                 .setInvoiced(money(totals.invoiced()))
                 .setCollected(money(totals.collected()))
                 .setOutstanding(money(totals.outstanding()))
-                .setCount(totals.count()))
-            .build();
+                .setCount(totals.count()));
+        }
+        return response.build();
     }
 
     /** Compartidos con {@link ReceivableGrpcMapper}: mismas reglas de forma en todo el servicio. */

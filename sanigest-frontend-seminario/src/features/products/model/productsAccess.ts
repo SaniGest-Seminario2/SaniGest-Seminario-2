@@ -8,24 +8,28 @@ export type ProductsAccess = {
   canCreate: boolean
   /** El flag está activo y la membresía tiene `PRODUCTS_UPDATE`. */
   canUpdate: boolean
+  /** Además de leer, tiene `PRODUCTS_COST_READ`: costo, beneficio, margen y valor de las existencias. */
+  canSeeCosts: boolean
   /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
   isLoading: boolean
 }
 
 /**
  * Único lugar que decide el acceso a productos y servicios (Company Service: `PRODUCTS_READ` lo tienen todos los roles;
- * `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER). Solo oculta: el backend autoriza cada
- * operación.
+ * `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER; `PRODUCTS_COST_READ`, todos menos BILLER y
+ * CASHIER). Solo oculta: el backend autoriza cada operación y omite los costos.
  */
 export function useProductsAccess(): ProductsAccess {
   const canReadProducts = usePermission('PRODUCTS_READ')
   const canCreateProducts = usePermission('PRODUCTS_CREATE')
   const canUpdateProducts = usePermission('PRODUCTS_UPDATE')
+  const canReadCosts = usePermission('PRODUCTS_COST_READ')
   const { isLoading } = useActivePermissions()
   return {
     canRead: featureFlags.products && canReadProducts,
     canCreate: featureFlags.products && canCreateProducts,
     canUpdate: featureFlags.products && canUpdateProducts,
+    canSeeCosts: featureFlags.products && canReadProducts && canReadCosts,
     isLoading,
   }
 }

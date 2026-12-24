@@ -55,7 +55,7 @@ export function InvoicesListRoute() {
 /** `#facturacion` de la maqueta (pages/facturacion.html): listado paginado y filtrado en el servidor. */
 function InvoicesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCreate, createBlockedReason } = useInvoicesAccess()
+  const { canCreate, canSeeTotals, createBlockedReason } = useInvoicesAccess()
   const location = useLocation()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const { from, to } = list.dates
@@ -70,7 +70,7 @@ function InvoicesListPage() {
     <>
       <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION}
         actions={<CreateAction canCreate={canCreate} blockedReason={createBlockedReason} fromList={fromList} />} />
-      <Summary summary={rangeError ? undefined : data?.summary} draftsOnly={list.filters.status === 'DRAFT'} />
+      {canSeeTotals && <Summary summary={rangeError ? undefined : data?.summary ?? undefined} draftsOnly={list.filters.status === 'DRAFT'} />}
       <ListPanel
         caption="Facturas"
         search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar' }}

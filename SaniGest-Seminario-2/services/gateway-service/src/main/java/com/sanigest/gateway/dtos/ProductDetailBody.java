@@ -6,6 +6,7 @@ import java.time.Instant;
  * Ficha de un producto o servicio. Dinero y cantidades son cadenas decimales (nunca {@code number}). Los opcionales sin
  * valor son {@code null}; también {@code grossMargin} con precio 0, {@code currentStock}, {@code stockStatus} y
  * {@code stockValue} sin control de existencias, y {@code mainSupplierName} si no se pudo consultar.
+ * Sin {@code PRODUCTS_COST_READ} también lo son {@code cost}, {@code grossProfit}, {@code grossMargin} y {@code stockValue}.
  */
 public record ProductDetailBody(
     String id,

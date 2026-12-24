@@ -141,16 +141,16 @@ public class InvoiceService {
 
     /**
      * Página del listado, ya convertida con {@code mapper} dentro de la transacción, más los totales del filtro
-     * completo. El orden desempata por número y por {@code id} para que la paginación sea estable.
+     * completo ({@code null} sin {@code withTotals}). El orden desempata por número y por {@code id} para que la paginación sea estable.
      */
     @Transactional(readOnly = true)
-    public <T> InvoicePage<T> list(InvoiceQuery query, Function<Invoice, T> mapper) {
+    public <T> InvoicePage<T> list(InvoiceQuery query, boolean withTotals, Function<Invoice, T> mapper) {
         Sort sort = query.sort() == InvoiceSort.ISSUE_DATE_ASC
             ? Sort.by(Sort.Order.asc("issueDate"), Sort.Order.asc("number"), Sort.Order.asc("id"))
             : Sort.by(Sort.Order.desc("issueDate"), Sort.Order.desc("number"), Sort.Order.asc("id"));
         var page = repository.findAll(InvoiceSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        return new InvoicePage<>(PageResult.of(page, mapper), repository.totals(query));
+        return new InvoicePage<>(PageResult.of(page, mapper), withTotals ? repository.totals(query) : null);
     }
 
     private void issued(Invoice saved, InvoiceMailing mailing) {

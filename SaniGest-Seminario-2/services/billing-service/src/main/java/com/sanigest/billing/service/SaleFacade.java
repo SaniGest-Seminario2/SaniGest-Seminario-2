@@ -12,7 +12,7 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta la consulta de ventas: autorización en Company Service ({@code SALES_READ}: OWNER, ADMIN, BILLER, CASHIER,
+ * Orquesta la consulta de ventas: autorización en Company Service ({@code SALES_READ}: OWNER, ADMIN, BILLER,
  * ACCOUNTANT y VIEWER) <b>fuera</b> de la transacción; después delega en {@link SaleService}.
  */
 @Component

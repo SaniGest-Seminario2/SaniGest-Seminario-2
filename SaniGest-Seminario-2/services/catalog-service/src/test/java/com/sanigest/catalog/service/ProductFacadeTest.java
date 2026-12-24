@@ -8,6 +8,7 @@ import com.sanigest.catalog.client.CompanyPermissionClient;
 import com.sanigest.catalog.client.CurrentUserResolver;
 import com.sanigest.catalog.client.SupplierClient;
 import com.sanigest.catalog.dtos.CurrentUserIdentity;
+import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
@@ -15,7 +16,10 @@ import com.sanigest.catalog.enums.ProductSort;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +42,11 @@ class ProductFacadeTest {
     @BeforeEach
     void actor() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        grant("PRODUCTS_READ", "PRODUCTS_COST_READ");
+    }
+
+    private void grant(String... granted) {
+        when(permissions.grantedPermissions(eq(10L), any(), eq(TOKEN))).thenReturn(Set.of(granted));
     }
 
     @Test
@@ -67,21 +76,46 @@ class ProductFacadeTest {
     @Test
     void readsRequireProductsReadWithoutResolvingTheActor() {
         when(service.get(10, ID)).thenReturn(stored(null));
-        facade.list(QUERY, TOKEN, p -> p);
+        facade.list(QUERY, TOKEN, (p, cost) -> p);
         facade.summary(10, TOKEN);
         facade.get(10, ID, TOKEN);
-        verify(permissions, times(3)).requirePermission(10, "PRODUCTS_READ", TOKEN);
+        verify(permissions, times(2)).grantedPermissions(10, Set.of("PRODUCTS_READ", "PRODUCTS_COST_READ"), TOKEN);
+        verify(permissions).requirePermission(10, "PRODUCTS_READ", TOKEN);
         verifyNoInteractions(users, suppliers);
+    }
+
+    @Test
+    void costIsOnlyVisibleWithItsPermission() {
+        when(service.get(10, ID)).thenReturn(stored(null));
+        when(service.list(eq(QUERY), any())).thenAnswer(call -> {
+            Function<Product, Object> mapper = call.getArgument(1);
+            return new PageResult<>(List.of(mapper.apply(stored(null))), 0, 20, 1, 1);
+        });
+        assertTrue(facade.get(10, ID, TOKEN).costVisible());
+        assertEquals(List.of(true), facade.list(QUERY, TOKEN, (p, cost) -> cost).items());
+
+        grant("PRODUCTS_READ");
+        assertFalse(facade.get(10, ID, TOKEN).costVisible());
+        assertEquals(List.of(false), facade.list(QUERY, TOKEN, (p, cost) -> cost).items());
+    }
+
+    @Test
+    void costPermissionAloneDoesNotGrantReading() {
+        grant("PRODUCTS_COST_READ");
+        assertThrows(ServiceException.class, () -> facade.get(10, ID, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, (p, cost) -> p));
+        verifyNoInteractions(service);
     }
 
     @Test
     void deniedActorNeverReachesTheDatabaseNorTheSupplier() {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
             .when(permissions).requirePermission(eq(10L), any(), eq(TOKEN));
+        grant();
         var command = withSupplier(service(10, "X", null), SUPPLIER);
 
         assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
-        assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, p -> p));
+        assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, (p, cost) -> p));
         assertThrows(ServiceException.class, () -> facade.summary(10, TOKEN));
         assertThrows(ServiceException.class, () -> facade.get(10, ID, TOKEN));
         assertThrows(ServiceException.class, () -> facade.update(new UpdateProductCommand(ID, 0, command), TOKEN));

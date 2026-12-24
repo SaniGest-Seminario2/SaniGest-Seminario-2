@@ -1,0 +1,35 @@
+package com.sanigest.gateway.mappers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.billing.v1.InvoiceTotals;
+import com.sanigest.contract.billing.v1.ListInvoicesResponse;
+import com.sanigest.contract.catalog.v1.ProductResponse;
+import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ProductType;
+import com.sanigest.contract.catalog.v1.ProductUnit;
+
+import org.junit.jupiter.api.Test;
+
+/** Lo que un servicio omite por permisos llega al navegador como {@code null}: nunca como "" ni como cero. */
+class RestrictedFieldsMapperTest {
+
+    @Test
+    void productWithoutCostPermissionHasNullCosts() {
+        var body = ProductRestMapper.detail(ProductResponse.newBuilder().setId("p").setCompanyId(10)
+            .setType(ProductType.PRODUCT_TYPE_PRODUCT).setUnit(ProductUnit.PRODUCT_UNIT_UNIT)
+            .setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE).setPrice("1250.00").setFinalPrice("1475.00").build());
+        assertNull(body.cost());
+        assertNull(body.grossProfit());
+        assertNull(body.grossMargin());
+        assertNull(body.stockValue());
+        assertEquals("1250.00", body.price());
+    }
+
+    @Test
+    void invoiceTotalsAreNullWhenTheServiceOmitsThem() {
+        assertNull(InvoiceRestMapper.invoices(ListInvoicesResponse.getDefaultInstance()).summary());
+        assertEquals(2, InvoiceRestMapper.invoices(ListInvoicesResponse.newBuilder()
+            .setSummary(InvoiceTotals.newBuilder().setCount(2)).build()).summary().count());
+    }
+}

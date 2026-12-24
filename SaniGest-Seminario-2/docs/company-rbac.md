@@ -68,6 +68,7 @@ Generada a partir de `CompanyRolePermissions`.
 | `CUSTOMERS_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |
 | `CUSTOMERS_DELETE` | ✔ | ✔ |  |  |  |  |  |
 | `PRODUCTS_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `PRODUCTS_COST_READ` | ✔ | ✔ |  |  | ✔ | ✔ | ✔ |
 | `PRODUCTS_CREATE` | ✔ | ✔ |  |  | ✔ |  |  |
 | `PRODUCTS_UPDATE` | ✔ | ✔ |  |  | ✔ |  |  |
 | `PRODUCTS_DELETE` | ✔ | ✔ |  |  |  |  |  |
@@ -75,8 +76,8 @@ Generada a partir de `CompanyRolePermissions`.
 | `SUPPLIERS_CREATE` | ✔ | ✔ |  |  | ✔ |  |  |
 | `SUPPLIERS_UPDATE` | ✔ | ✔ |  |  | ✔ |  |  |
 | `SUPPLIERS_DELETE` | ✔ | ✔ |  |  |  |  |  |
-| `SALES_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
-| `SALES_CREATE` | ✔ | ✔ | ✔ | ✔ |  |  |  |
+| `SALES_READ` | ✔ | ✔ | ✔ |  |  | ✔ | ✔ |
+| `SALES_CREATE` | ✔ | ✔ | ✔ |  |  |  |  |
 | `SALES_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |
 | `SALES_CANCEL` | ✔ | ✔ |  |  |  |  |  |
 | `INVOICES_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
@@ -105,7 +106,7 @@ Generada a partir de `CompanyRolePermissions`.
 | `REPORTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
 | `REPORTS_EXPORT` | ✔ | ✔ |  |  |  | ✔ |  |
 
-Totales: OWNER 53, ADMIN 51, BILLER 13, CASHIER 10, PURCHASING_MANAGER 14, ACCOUNTANT 21, VIEWER 14.
+Totales: OWNER 56, ADMIN 54, BILLER 13, CASHIER 8, PURCHASING_MANAGER 15, ACCOUNTANT 23, VIEWER 15.
 
 Notas sobre la política:
 
@@ -113,6 +114,37 @@ Notas sobre la política:
 - **ADMIN** incluye borrar y cancelar en los dominios operativos ("gestión" completa de clientes, productos, proveedores, ventas, facturas, pagos, compras y gastos). Si se prefiere reservar `*_DELETE` o `*_CANCEL` a OWNER, se ajusta en un único lugar.
 - **VIEWER** no ve la información de otros miembros (`MEMBERS_READ`) ni exporta reportes.
 - Solo OWNER y ADMIN administran miembros e invitaciones.
+- **`PRODUCTS_COST_READ`**: BILLER y CASHIER consultan el catálogo (precio, existencias), pero Catalog Service les omite
+  costo, beneficio, margen y valor de las existencias.
+- **CASHIER** cobra, no factura, y no ve las ventas de la empresa: sin `SALES_READ` no hay módulo de ventas y el listado
+  de facturas llega sin totales. Sí ve cada factura y las cuentas por cobrar, que necesita para cobrar.
+
+## Segregación de funciones
+
+En una pyme pocas personas cubren muchas tareas; la matriz separa los pares de mayor riesgo:
+
+| Riesgo | Quién hace una parte | Quién hace la otra |
+|---|---|---|
+| Facturar y quedarse con el cobro | BILLER factura (`INVOICES_CREATE`) | CASHIER cobra (`PAYMENTS_CREATE`) |
+| Comprar y pagarse | PURCHASING_MANAGER registra compras y proveedores | ACCOUNTANT paga (`PAYABLES_MANAGE`) |
+| Crear un proveedor ficticio y pagarle | PURCHASING_MANAGER crea proveedores | ACCOUNTANT paga, no crea proveedores |
+
+OWNER y ADMIN acumulan ambas partes. ACCOUNTANT registra gastos y también los paga: es habitual en una pyme, y el control
+que lo compensa es que OWNER o ADMIN revisen los gastos.
+
+Pendiente de decidir por el negocio o al crear cada operación:
+
+- **Descuentos**: BILLER puede aplicar hasta 100 % por línea. Falta un tope por rol o una aprobación.
+- **Arqueo**: el cajero ve el efectivo esperado antes de contar. Un cierre ciego se lo mostraría después.
+- **Precio de venta**: `PRODUCTS_UPDATE` permite a PURCHASING_MANAGER cambiarlo, no solo el costo.
+- **`PURCHASES_CANCEL`** en PURCHASING_MANAGER: al existir la anulación, no debería anular sus propias compras registradas.
+- **Valores por defecto de documentos**: BILLER y PURCHASING_MANAGER no tienen `COMPANY_SETTINGS_READ` (expone saldos), así
+  que sus formularios usan 18 % de ITBIS, 30 días de crédito y los decimales por defecto, no los configurados. Hace falta
+  una lectura aparte de solo esos valores.
+- **Permisos sin operación**: `COMPANY_UPDATE`, `COMPANY_DELETE`, todos los `*_DELETE` y `*_CANCEL`, `CUSTOMERS_UPDATE`,
+  `SALES_CREATE`, `SALES_UPDATE`, `INVENTORY_*`, `FINANCE_*` y `RECEIVABLES_MANAGE` están declarados, pero ningún servicio
+  los comprueba todavía. `SALES_CREATE` duplica `INVOICES_CREATE`: una venta es una factura emitida.
+- **`REPORTS_EXPORT`** solo lo aplica el frontend (el CSV se arma en el navegador con datos que el rol ya puede leer).
 
 ## Protección del propietario (invariantes de dominio)
 

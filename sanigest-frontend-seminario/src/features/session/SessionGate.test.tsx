@@ -182,6 +182,25 @@ describe('SessionGate', () => {
   })
 })
 
+describe('inicio según el rol', () => {
+  const READS = ['COMPANY_READ', 'INVOICES_READ']
+  it.each([
+    ['ACCOUNTANT', [...READS, 'REPORTS_READ', 'EXPENSES_READ', 'CASH_SESSIONS_READ'], '/dashboard'],
+    ['CASHIER', [...READS, 'PAYMENTS_CREATE'], '/cash'],
+    ['BILLER', [...READS, 'INVOICES_CREATE'], '/invoices'],
+    ['PURCHASING_MANAGER', ['COMPANY_READ', 'PURCHASES_READ'], '/purchases'],
+    ['sin módulos', ['COMPANY_READ'], '/team/company'],
+  ])('%s', async (_role, permissions, path) => {
+    for (const name of ['DASHBOARD', 'CASH', 'INVOICES', 'PURCHASES']) vi.stubEnv(`VITE_FEATURE_${name}`, 'true')
+    sessionStorage.setItem('sanigest.lastCompanyId', '1')
+    useBackend([company(1)], { 1: permissions })
+    server.use(http.get(apiUrl('/companies/1/*'), ({ request }) => (request.url.endsWith('/permissions/me') ? undefined : fail(503))))
+    const { router } = renderApp('/')
+    await waitFor(() => expect(router.state.location.pathname).toBe(path))
+    vi.unstubAllEnvs()
+  })
+})
+
 describe('RequirePermission', () => {
   it('muestra "Sin acceso" sin el permiso', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '1')
