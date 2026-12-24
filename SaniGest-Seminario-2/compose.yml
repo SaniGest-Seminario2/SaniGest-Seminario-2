@@ -99,6 +99,9 @@ services:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
       GATEWAY_CORS_ALLOWED_ORIGINS: ${GATEWAY_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      # Limite de solicitudes por usuario en Redis: fail-open, no bloquea el arranque ni readiness.
+      GATEWAY_RATE_LIMIT_ENABLED: ${GATEWAY_RATE_LIMIT_ENABLED:-true}
+      REDIS_URL: redis://redis:6379
 
     # Config Server es obligatorio para arrancar (spring.config.import sin optional: => fallo inmediato y reinicio).
     # User/Company Service solo se ordenan (service_started): los canales gRPC conectan bajo demanda y su caida no
@@ -108,6 +111,8 @@ services:
         condition: service_healthy
       eureka-service:
         condition: service_healthy
+      redis:
+        condition: service_started
       company-service:
         condition: service_started
       user-service:
