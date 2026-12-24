@@ -1,0 +1,8 @@
+email,rol
+demo@sanigest.local,OWNER
+admin@sanigest.local,ADMIN
+facturador@sanigest.local,BILLER
+cajero@sanigest.local,CASHIER
+compras@sanigest.local,PURCHASING_MANAGER
+contador@sanigest.local,ACCOUNTANT
+lector@sanigest.local,VIEWER
