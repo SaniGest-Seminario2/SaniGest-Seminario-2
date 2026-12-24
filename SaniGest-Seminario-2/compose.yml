@@ -845,6 +845,36 @@ services:
       - mailpit-data:/data
     restart: unless-stopped
 
+  # Analytics Service (Python/FastAPI): proyecta ventas y compras desde Kafka en su propia base (docs/analytics-events.md).
+  # Interno (sin puertos hacia el host). Readiness = PostgreSQL; el broker no es necesario para arrancar.
+  analytics-service:
+    build: ./services/analytics-service
+    environment:
+      ANALYTICS_DB_URL: postgresql://analytics@analytics-db:5432/sanigest_analytics
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Define ANALYTICS_DB_PASSWORD en .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
+      PURCHASING_PURCHASES_TOPIC: ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1}
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  analytics-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_analytics
+      POSTGRES_USER: analytics
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Define ANALYTICS_DB_PASSWORD en .env}
+    volumes:
+      - analytics-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analytics -d sanigest_analytics"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
 volumes:
   kafka-data:
   keycloak-db-data:
@@ -856,3 +886,4 @@ volumes:
   purchasing-db-data:
   catalog-db-data:
   billing-db-data:
+  analytics-db-data:
