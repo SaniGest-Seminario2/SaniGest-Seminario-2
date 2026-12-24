@@ -1,6 +1,6 @@
 """Pool de conexiones y migraciones.
 
-Las migraciones son archivos ``app/migrations/NNN_nombre.sql`` que se aplican en orden al arrancar, cada uno en su
+Las migraciones son archivos ``app/db/migrations/NNN_nombre.sql`` que se aplican en orden al arrancar, cada uno en su
 transacción, y quedan anotados en ``schema_migrations``. Un archivo aplicado no se modifica: los cambios van en uno
 nuevo. Un bloqueo consultivo evita que dos réplicas migren a la vez.
 """
@@ -12,7 +12,7 @@ from psycopg import AsyncConnection
 from psycopg.conninfo import make_conninfo
 from psycopg_pool import AsyncConnectionPool
 
-from app.config import Settings
+from app.config.settings import Settings
 
 log = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ def create_pool(settings: Settings) -> AsyncConnectionPool:
 
 
 def _migrations() -> list[tuple[str, str]]:
-    files = resources.files("app.migrations")
+    files = resources.files("app.db.migrations")
     sql = sorted(f for f in files.iterdir() if f.name.endswith(".sql"))
     return [(f.name.removesuffix(".sql"), f.read_text(encoding="utf-8")) for f in sql]
 

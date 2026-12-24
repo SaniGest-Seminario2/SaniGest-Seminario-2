@@ -18,9 +18,11 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from pydantic import ValidationError
 
-from app.config import Settings
-from app.events import parse_purchase, parse_sale
-from app.projections import apply_purchase, apply_sale
+from app.config.settings import Settings
+from app.contracts.purchase_recorded import parse_purchase
+from app.contracts.sale_recorded import parse_sale
+from app.projections.purchases import apply_purchase
+from app.projections.sales import apply_sale
 
 log = logging.getLogger(__name__)
 

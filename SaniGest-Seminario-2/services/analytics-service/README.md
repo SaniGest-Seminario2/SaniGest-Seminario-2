@@ -13,9 +13,30 @@ purchasing.purchases.v1 ─┘                            └─ vistas daily_sa
 - **At-least-once:** el offset se confirma después de escribir en la base.
 - **Errores:** un evento inválido se registra y se salta; un error de base se reintenta sin avanzar el offset.
 - **Readiness** (`/health/readiness`) = PostgreSQL. Kafka no cuenta: sin broker los eventos esperan.
-- **Migraciones:** `app/migrations/NNN_*.sql`, aplicadas en orden al arrancar. No se edita una ya aplicada.
+- **Migraciones:** `app/db/migrations/NNN_*.sql`, aplicadas en orden al arrancar. No se edita una ya aplicada.
 
 Todavía no expone API de consulta: llegará por gRPC a través del gateway.
+
+## Estructura
+
+Mismas capas que los servicios Java, con convenciones de Python (los modelos Pydantic hacen de DTO y de mapper; las
+tablas se manejan con SQL, sin ORM).
+
+```
+app/
+├── main.py          # arranque y lifespan                       (≈ *Application.java)
+├── config/          # settings por variables de entorno          (≈ config/)
+├── contracts/       # eventos de entrada, uno por archivo        (≈ libraries/*-event-contract)
+├── messaging/       # consumidor de Kafka                        (≈ messaging/)
+├── projections/     # escritura de los hechos, una por evento    (≈ repository/)
+├── db/              # pool de conexiones y migraciones SQL
+└── api/             # endpoints HTTP (salud)
+tests/
+├── unit/            # sin Docker
+└── integration/     # PostgreSQL real con Testcontainers
+```
+
+Las capas del siguiente paso (`grpc/`, `security/`, `clients/`, `queries/`) se crean cuando tengan código.
 
 ## Desarrollo
 

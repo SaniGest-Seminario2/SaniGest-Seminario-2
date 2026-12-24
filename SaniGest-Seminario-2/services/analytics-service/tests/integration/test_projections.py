@@ -1,8 +1,8 @@
 from decimal import Decimal
 
-from app.config import Settings
-from app.consumer import handlers, process
-from app.db import migrate
+from app.config.settings import Settings
+from app.db.pool import migrate
+from app.messaging.consumer import handlers, process
 from tests.fixtures import PRODUCT, encode, purchase, sale
 
 SETTINGS = Settings()

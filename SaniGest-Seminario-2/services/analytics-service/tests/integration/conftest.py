@@ -29,7 +29,7 @@ def postgres_url():
 async def pool(postgres_url):
     from psycopg_pool import AsyncConnectionPool
 
-    from app.db import migrate
+    from app.db.pool import migrate
 
     async with AsyncConnectionPool(postgres_url, min_size=1, max_size=4) as pool:
         async with pool.connection() as conn:

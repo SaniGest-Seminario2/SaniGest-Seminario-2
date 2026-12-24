@@ -3,7 +3,8 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from app.events import parse_purchase, parse_sale
+from app.contracts.purchase_recorded import parse_purchase
+from app.contracts.sale_recorded import parse_sale
 from tests.fixtures import encode, purchase, sale
 
 

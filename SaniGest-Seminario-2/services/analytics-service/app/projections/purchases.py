@@ -1,0 +1,40 @@
+"""Proyección de compras: ver ``app.projections.common``."""
+
+from psycopg import AsyncConnection
+
+from app.contracts.purchase_recorded import PurchaseRecordedEvent
+from app.projections.common import claim
+
+
+async def apply_purchase(conn: AsyncConnection, event: PurchaseRecordedEvent) -> bool:
+    """Devuelve ``False`` si el evento ya se había aplicado."""
+    d = event.data
+    async with conn.transaction():
+        if not await claim(conn, event.event_id, event.event_type):
+            return False
+        cur = await conn.execute(
+            """
+            INSERT INTO purchases (purchase_id, company_id, number, type, document_date, due_date, payment_condition,
+                                   reception_status, supplier_id, expense_category, asset_category, created_by,
+                                   subtotal, discount, itbis, total, occurred_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (purchase_id) DO NOTHING
+            """,
+            (d.purchase_id, d.company_id, d.number, d.type, d.document_date, d.due_date, d.payment_condition.value,
+             d.reception_status, d.supplier_id, d.expense_category, d.asset_category, d.created_by, d.subtotal,
+             d.discount, d.itbis, d.total, event.occurred_at),
+        )
+        if cur.rowcount == 1 and d.lines:
+            async with conn.cursor() as lines:
+                await lines.executemany(
+                    """
+                    INSERT INTO purchase_lines (purchase_id, line_no, company_id, document_date, product_id,
+                                                product_name, description, quantity, unit_cost, subtotal, discount,
+                                                itbis, total)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    [(d.purchase_id, i, d.company_id, d.document_date, ln.product_id, ln.product_name,
+                      ln.description, ln.quantity, ln.unit_cost, ln.subtotal, ln.discount, ln.itbis, ln.total)
+                     for i, ln in enumerate(d.lines, start=1)],
+                )
+    return True
