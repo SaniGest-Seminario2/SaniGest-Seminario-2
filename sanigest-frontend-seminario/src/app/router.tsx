@@ -36,12 +36,13 @@ import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPag
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
 import { WelcomePage } from '@/features/onboarding/WelcomePage'
 import { CompanySettingsRoute } from '@/features/company-settings/CompanySettingsTab'
+import { ProfilePage } from '@/features/profile/ProfilePage'
 import { CompanyTab } from '@/features/team/CompanyTab'
 import { InvitationsTab } from '@/features/team/InvitationsTab'
 import { MembersTab } from '@/features/team/MembersTab'
 import { TeamIndexRedirect, TeamPage } from '@/features/team/TeamPage'
 import { AppLayout } from '@/layouts/AppLayout'
-import { NotFoundPage, ProfilePage } from '@/pages/pages'
+import { NotFoundPage } from '@/pages/pages'
 import { RequireAnyPermission, RequireCompany, RequirePermission, RootRedirect } from './guards'
 
 /** Exportadas para montarlas con `createMemoryRouter` en los tests. */

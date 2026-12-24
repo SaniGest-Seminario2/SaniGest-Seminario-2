@@ -1,0 +1,61 @@
+.panel {
+  margin: 16px 0;
+  padding: 26px;
+}
+.panel h3 {
+  margin: 0 0 16px;
+  font-size: 17px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+.avatar {
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: 22px;
+  font-weight: 700;
+}
+.identity {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.identity h2,
+.identity p {
+  margin: 0;
+}
+.identity p,
+.panel .note {
+  color: var(--color-text-muted);
+}
+.panel .note {
+  margin: 0 0 16px;
+}
+.head ~ .note {
+  margin: 16px 0 0;
+}
+.form {
+  display: grid;
+  gap: 16px;
+  max-width: 420px;
+  justify-items: start;
+}
+.form > div {
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .panel {
+    padding: 16px;
+  }
+}

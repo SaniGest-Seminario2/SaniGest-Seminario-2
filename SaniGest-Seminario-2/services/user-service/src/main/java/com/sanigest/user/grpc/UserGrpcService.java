@@ -1,9 +1,12 @@
 package com.sanigest.user.grpc;
 
 import com.sanigest.contract.user.v1.BootstrapUserRequest;
+import com.sanigest.contract.user.v1.ChangePasswordRequest;
+import com.sanigest.contract.user.v1.ChangePasswordResponse;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
 import com.sanigest.contract.user.v1.GetUserProfilesRequest;
 import com.sanigest.contract.user.v1.GetUserProfilesResponse;
+import com.sanigest.contract.user.v1.UpdateCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
 
@@ -13,6 +16,7 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.mappers.UserGrpcMapper;
+import com.sanigest.user.services.PasswordService;
 import com.sanigest.user.services.UserProfileService;
 import com.sanigest.user.services.UserService;
 
@@ -35,10 +39,12 @@ public class UserGrpcService
 
     private final UserService service;
     private final UserProfileService profiles;
+    private final PasswordService passwords;
 
-    public UserGrpcService(UserService service, UserProfileService profiles) {
+    public UserGrpcService(UserService service, UserProfileService profiles, PasswordService passwords) {
         this.service = service;
         this.profiles = profiles;
+        this.passwords = passwords;
     }
 
     @Override
@@ -51,6 +57,20 @@ public class UserGrpcService
     public void getCurrentUser(GetCurrentUserRequest request, StreamObserver<UserResponse> observer) {
         GrpcUnaryHandler.unary(log, "GetCurrentUser", observer,
             () -> UserGrpcMapper.toProto(service.getCurrentUser(getAuthenticatedIdentity())));
+    }
+
+    @Override
+    public void updateCurrentUser(UpdateCurrentUserRequest request, StreamObserver<UserResponse> observer) {
+        GrpcUnaryHandler.unary(log, "UpdateCurrentUser", observer,
+            () -> UserGrpcMapper.toProto(service.updateCurrentUser(getAuthenticatedIdentity(), request.getPhone())));
+    }
+
+    @Override
+    public void changePassword(ChangePasswordRequest request, StreamObserver<ChangePasswordResponse> observer) {
+        GrpcUnaryHandler.unary(log, "ChangePassword", observer, () -> {
+            passwords.change(getAuthenticatedIdentity(), request.getCurrentPassword(), request.getNewPassword());
+            return ChangePasswordResponse.getDefaultInstance();
+        });
     }
 
     /**

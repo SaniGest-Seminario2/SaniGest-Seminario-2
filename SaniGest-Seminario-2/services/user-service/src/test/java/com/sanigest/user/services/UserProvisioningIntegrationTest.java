@@ -120,6 +120,46 @@ class UserProvisioningIntegrationTest {
                                 ISSUED_AT);
         }
 
+        @Test
+        @DisplayName("Should update the phone, keep it after a Keycloak sync and allow removing it")
+        void shouldUpdatePhone() {
+                UUID id = provisioningService.provision(validIdentity()).getId();
+                Instant before = findPersistedUser().getUpdatedAt();
+
+                var updated = userService.updateCurrentUser(validIdentity(), " 809-555-0100 ");
+
+                assertThat(updated.id()).isEqualTo(id);
+                assertThat(updated.phone()).isEqualTo("809-555-0100");
+                assertThat(updated.updatedAt()).isAfter(before);
+
+                provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, "Juana", LAST_NAME, EMAIL, true,
+                                ISSUED_AT.plusSeconds(60)));
+                assertThat(findPersistedUser().getFirstName()).isEqualTo("Juana");
+                assertThat(findPersistedUser().getPhone()).isEqualTo("809-555-0100");
+
+                assertThat(userService.updateCurrentUser(validIdentity(), "").phone()).isNull();
+                assertThat(findPersistedUser().getPhone()).isNull();
+        }
+
+        @Test
+        @DisplayName("Should reject invalid phones, unknown users and inactive accounts without changes")
+        void shouldRejectInvalidPhoneUpdates() {
+                assertPhoneRejected("809-555-0100", ErrorCode.NOT_FOUND);
+
+                provisioningService.provision(validIdentity());
+                assertPhoneRejected("555-0100", ErrorCode.INVALID_ARGUMENT);
+
+                jdbcTemplate.update("UPDATE users SET status = 'SUSPENDED'");
+                assertPhoneRejected("809-555-0100", ErrorCode.PERMISSION_DENIED);
+                assertThat(findPersistedUser().getPhone()).isNull();
+        }
+
+        private void assertPhoneRejected(String phone, ErrorCode code) {
+                assertThatThrownBy(() -> userService.updateCurrentUser(validIdentity(), phone))
+                                .isInstanceOfSatisfying(ServiceException.class,
+                                                e -> assertThat(e.getCode()).isEqualTo(code));
+        }
+
         private User findPersistedUser() {
                 return repository
                                 .findByIdentityIssuerAndIdentitySubject(

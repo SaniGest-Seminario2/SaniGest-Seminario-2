@@ -164,6 +164,15 @@ public final class RequestShape {
         return text.strip();
     }
 
+    /** Contraseña obligatoria: tal cual se recibió, porque los espacios de los extremos forman parte de ella. */
+    public String requiredPassword(Map<String, Object> json, String field) {
+        if (json.get(field) instanceof String text && !text.isEmpty()) {
+            return text;
+        }
+        problems.add(prefix + field + ": Es obligatorio");
+        return "";
+    }
+
     /** Texto opcional de un cuerpo JSON: ausente o {@code null} ⇒ cadena vacía (así lo representa gRPC). */
     public String optionalText(Map<String, Object> json, String field) {
         Object value = json.get(field);

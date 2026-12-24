@@ -156,7 +156,7 @@ describe.each(MODULES)('$resource: ficha', (m) => {
   it('al cambiar de empresa va al listado de la nueva', async () => {
     const { router, store } = setup(path)
     await screen.findByRole('heading', { level: 2, name: m.detailHeading })
-    await userEvent.selectOptions(await screen.findByLabelText('EMPRESA'), '2')
+    await userEvent.selectOptions(await screen.findByLabelText('Empresa'), '2')
     await waitFor(() => expect(router.state.location.pathname).toBe(`/${m.resource}`))
     expect(selectActiveCompanyId(store.getState())).toBe(2)
     expect(await screen.findByRole('table')).toBeTruthy()
@@ -353,7 +353,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
   it('cambiar de empresa con cambios: pregunta antes; cancelar deja la empresa y lo escrito', async () => {
     const { router, store } = await openForm()
     await retype(m.nameField, 'Otro')
-    const selector = await screen.findByLabelText('EMPRESA') as HTMLSelectElement
+    const selector = await screen.findByLabelText('Empresa') as HTMLSelectElement
     await userEvent.selectOptions(selector, '2')
     await userEvent.click(within(await discardDialog()).getByRole('button', { name: 'Seguir editando' }))
     expect(selectActiveCompanyId(store.getState())).toBe(1)

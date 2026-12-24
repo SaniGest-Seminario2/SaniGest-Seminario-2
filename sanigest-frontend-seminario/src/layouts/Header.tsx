@@ -1,4 +1,4 @@
-import { faBars } from '@fortawesome/free-solid-svg-icons'
+import { faBars, faBuilding } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
@@ -59,8 +59,8 @@ function CompanySelector() {
   if (companies.length === 0) return null
   return (
     <label className={styles.company}>
-      <small>EMPRESA</small>
-      <select value={companyId ?? ''} onChange={(event) => {
+      <FontAwesomeIcon icon={faBuilding} aria-hidden="true" />
+      <select aria-label="Empresa" title="Empresa" value={companyId ?? ''} onChange={(event) => {
         const next = Number(event.target.value)
         if (Number.isInteger(next) && next > 0 && next !== companyId) {
           // Cambiar de empresa vacía la caché (resetApiState): se vuelve al inicio para no quedar en una pantalla

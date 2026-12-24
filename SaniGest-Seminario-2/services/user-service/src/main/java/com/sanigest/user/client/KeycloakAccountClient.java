@@ -1,0 +1,161 @@
+package com.sanigest.user.client;
+
+import com.nimbusds.jose.util.JSONObjectUtils;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.security.service.ServiceClientProperties;
+import com.sanigest.security.service.ServiceTokenException;
+import com.sanigest.security.service.ServiceTokenProvider;
+import com.sanigest.user.config.KeycloakAccountProperties;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
+import java.time.Duration;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+/**
+ * Contraseñas en Keycloak. Comprueba la actual con un password grant, de modo que los fallos cuentan para la protección
+ * contra fuerza bruta del realm, y guarda la nueva con la API de administración, que aplica la política de contraseñas.
+ * Nunca registra contraseñas, tokens ni cuerpos de respuesta.
+ */
+@Component
+@EnableConfigurationProperties(KeycloakAccountProperties.class)
+public class KeycloakAccountClient {
+
+    private static final Logger log = LoggerFactory.getLogger(KeycloakAccountClient.class);
+
+    static final String WRONG_PASSWORD = "currentPassword: La contraseña actual no es correcta";
+    static final String REJECTED_PASSWORD = "newPassword: No cumple los requisitos de seguridad";
+    static final String LOCKED = "Demasiados intentos fallidos. Espera unos minutos e intenta nuevamente.";
+
+    private final KeycloakAccountProperties properties;
+    private final HttpClient http;
+    private final ServiceTokenProvider tokens;
+    private final URI tokenUri;
+    private final String adminUrl;
+
+    public KeycloakAccountClient(KeycloakAccountProperties properties) {
+        this.properties = properties;
+        this.http = HttpClient.newBuilder().connectTimeout(properties.timeout())
+            .followRedirects(HttpClient.Redirect.NEVER).build();
+        this.tokenUri = URI.create(properties.serverUrl() + "/realms/" + properties.realm()
+            + "/protocol/openid-connect/token");
+        this.adminUrl = properties.serverUrl() + "/admin/realms/" + properties.realm();
+        this.tokens = ServiceTokenProvider.create(new ServiceClientProperties(properties.clientId(),
+            properties.clientSecret(), tokenUri, Duration.ofSeconds(60), properties.timeout()));
+    }
+
+    /** @param subject id del usuario en Keycloak (claim {@code sub} del JWT ya validado) */
+    public void changePassword(String subject, String currentPassword, String newPassword) {
+        verify(subject, currentPassword);
+        var response = admin("PUT", "/users/" + encode(subject) + "/reset-password",
+            Map.of("type", "password", "value", newPassword, "temporary", false));
+        if (response.statusCode() == 400) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, REJECTED_PASSWORD);
+        }
+        requireSuccess(response, "reset-password");
+    }
+
+    private void verify(String subject, String password) {
+        var user = admin("GET", "/users/" + encode(subject), null);
+        requireSuccess(user, "users");
+        String username = (String) parse(user).get("username");
+
+        var response = send(HttpRequest.newBuilder(tokenUri)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(BodyPublishers.ofString(form(Map.of("grant_type", "password", "client_id", properties.clientId(),
+                "client_secret", properties.clientSecret(), "username", username, "password", password)))));
+        if (response.statusCode() == 200) {
+            closeSession(parse(response).get("session_state"));
+            return;
+        }
+        // Keycloak responde igual a una contraseña incorrecta y a una cuenta bloqueada; se distingue aparte.
+        if ("invalid_grant".equals(parse(response).get("error"))) {
+            var attempts = admin("GET", "/attack-detection/brute-force/users/" + encode(subject), null);
+            if (attempts.statusCode() == 200 && Boolean.TRUE.equals(parse(attempts).get("disabled"))) {
+                throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, LOCKED);
+            }
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WRONG_PASSWORD);
+        }
+        throw unavailable("password grant", response.statusCode());
+    }
+
+    /** La comprobación abre una sesión que nadie usará. Si no se puede cerrar, caduca sola: no impide el cambio. */
+    private void closeSession(Object sessionId) {
+        if (!(sessionId instanceof String id)) {
+            return;
+        }
+        int status = admin("DELETE", "/sessions/" + encode(id), null).statusCode();
+        if (status / 100 != 2 && status != 404) {
+            log.warn("No se pudo cerrar la sesión de comprobación: status={}", status);
+        }
+    }
+
+    private HttpResponse<String> admin(String method, String path, Map<String, Object> body) {
+        String token;
+        try {
+            token = tokens.token();
+        } catch (ServiceTokenException e) {
+            throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+        }
+        return send(HttpRequest.newBuilder(URI.create(adminUrl + path))
+            .header("Authorization", "Bearer " + token)
+            .header("Content-Type", "application/json")
+            .method(method, body == null ? BodyPublishers.noBody()
+                : BodyPublishers.ofString(JSONObjectUtils.toJSONString(body))));
+    }
+
+    private HttpResponse<String> send(HttpRequest.Builder request) {
+        try {
+            return http.send(request.timeout(properties.timeout()).build(),
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            log.warn("Keycloak no respondió: type={}", e.getClass().getSimpleName());
+            throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+        }
+    }
+
+    private static void requireSuccess(HttpResponse<String> response, String operation) {
+        if (response.statusCode() / 100 != 2) {
+            throw unavailable(operation, response.statusCode());
+        }
+    }
+
+    private static ServiceException unavailable(String operation, int status) {
+        log.warn("Keycloak rechazó la operación: operation={}, status={}", operation, status);
+        return new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+    }
+
+    private static Map<String, Object> parse(HttpResponse<String> response) {
+        try {
+            return JSONObjectUtils.parse(response.body());
+        } catch (ParseException e) {
+            throw unavailable("respuesta inválida", response.statusCode());
+        }
+    }
+
+    private static String form(Map<String, String> fields) {
+        return fields.entrySet().stream().map(e -> encode(e.getKey()) + "=" + encode(e.getValue()))
+            .collect(Collectors.joining("&"));
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+}

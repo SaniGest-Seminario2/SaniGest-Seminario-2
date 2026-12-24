@@ -8,6 +8,7 @@ Leer el documento del área antes de modificarla.
 ## Arquitectura y seguridad
 - [auth-architecture.md](auth-architecture.md) — Keycloak, JWT e identidad interna.
 - [auth-workflows-status.md](auth-workflows-status.md) — Estado de los flujos de autenticación.
+- [user-profile.md](user-profile.md) — Perfil del usuario: qué se edita en SaniGest y qué en Keycloak.
 - [service-to-service-auth.md](service-to-service-auth.md) — Autenticación entre servicios.
 - [grpc-tls.md](grpc-tls.md) — TLS en los canales gRPC.
 - [company-rbac.md](company-rbac.md) — Roles y permisos por empresa.

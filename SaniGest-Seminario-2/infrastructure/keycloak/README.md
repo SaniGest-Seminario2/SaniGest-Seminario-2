@@ -11,8 +11,9 @@ Keycloak gestiona la identidad de SaniGest. Docker Compose inicia Keycloak y una
 | `sanigest-customer-service` | Confidencial, solo client credentials | Llamadas gRPC de customer-service a user-service y company-service (`CheckPermissions`) |
 | `sanigest-purchasing-service` | Confidencial, solo client credentials | Llamadas gRPC de purchasing-service a user-service y company-service (`CheckPermissions`) |
 | `sanigest-catalog-service` | Confidencial, solo client credentials | Llamadas gRPC de catalog-service a user-service, company-service (`CheckPermissions`) y purchasing-service (`GetSupplier`) |
+| `sanigest-user-service` | Confidencial, client credentials y password grant | Cambio de contraseña desde "Mi perfil": comprueba la actual y guarda la nueva (`realm-management/manage-users`, [user-profile.md](../../docs/user-profile.md)) |
 
-Ningún cliente tiene Direct Access Grants habilitado.
+Ningún otro cliente tiene Direct Access Grants habilitado, y ningún otro puede administrar usuarios.
 
 Desde la raíz del proyecto, copia `.env.example` a `.env` y sustituye las contraseñas por valores propios. En PowerShell:
 

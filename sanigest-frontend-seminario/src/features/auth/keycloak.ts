@@ -1,5 +1,6 @@
 import type { Dispatch } from '@reduxjs/toolkit'
 import Keycloak from 'keycloak-js'
+import { recordAccountAction, type AccountAction } from '@/features/auth/accountAction'
 import { loggedOut, tokenReceived } from '@/features/auth/authSlice'
 import { forgetLastCompany } from '@/features/company/lastCompany'
 import { setRefreshHandler } from '@/shared/api'
@@ -50,6 +51,7 @@ export function initAuth(store: { dispatch: Dispatch }): Promise<boolean> {
     kc.onTokenExpired = () => {
       void refreshSession(store.dispatch)
     }
+    kc.onActionUpdate = recordAccountAction
     const authenticated = await kc.init({ ...INIT_OPTIONS, onLoad: 'login-required' })
     if (authenticated && kc.token) {
       store.dispatch(tokenReceived(kc.token))
@@ -80,6 +82,11 @@ export async function signIn(mode: SignInMode): Promise<void> {
 export function login(): Promise<void> {
   forgetLastCompany()
   return instance().login({ redirectUri: REDIRECT_URI })
+}
+
+/** Abre la pantalla de Keycloak para cambiar el nombre o la contraseña. Conserva la empresa: se vuelve al perfil. */
+export function startAccountAction(action: AccountAction): Promise<void> {
+  return instance().login({ action, redirectUri: REDIRECT_URI })
 }
 
 export function logout(): Promise<void> {

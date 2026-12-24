@@ -142,7 +142,6 @@
   gap: var(--space-4);
 }
 .current small,
-.company small,
 .user small {
   display: block;
   color: var(--color-text-soft);
@@ -165,16 +164,24 @@
   align-items: center;
   gap: 18px;
 }
+/* Mismo alto y aspecto que el botón del asistente (Assistant.module.css). */
 .company {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 12px;
   border: 1px solid var(--color-border);
-  border-radius: 5px;
-  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
 }
 .company select {
   border: 0;
   background: var(--color-white);
   color: var(--color-text);
-  font-size: 14px;
+  height: 100%;
+  padding: 0;
+  font-size: inherit;
   font-weight: 600;
   max-width: 220px;
 }

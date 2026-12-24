@@ -1,9 +1,12 @@
 package com.sanigest.grpc.user;
 
 import com.sanigest.contract.user.v1.BootstrapUserRequest;
+import com.sanigest.contract.user.v1.ChangePasswordRequest;
+import com.sanigest.contract.user.v1.ChangePasswordResponse;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
 import com.sanigest.contract.user.v1.GetUserProfilesRequest;
 import com.sanigest.contract.user.v1.GetUserProfilesResponse;
+import com.sanigest.contract.user.v1.UpdateCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
 import com.sanigest.grpc.CorrelationId;
@@ -58,6 +61,24 @@ public class UserServiceClient {
     ) {
         authenticatedStub(authorization)
             .getCurrentUser(request, observer);
+    }
+
+    public void updateCurrentUser(
+        UpdateCurrentUserRequest request,
+        String authorization,
+        StreamObserver<UserResponse> observer
+    ) {
+        authenticatedStub(authorization)
+            .updateCurrentUser(request, observer);
+    }
+
+    public void changePassword(
+        ChangePasswordRequest request,
+        String authorization,
+        StreamObserver<ChangePasswordResponse> observer
+    ) {
+        authenticatedStub(authorization)
+            .changePassword(request, observer);
     }
 
     /**
