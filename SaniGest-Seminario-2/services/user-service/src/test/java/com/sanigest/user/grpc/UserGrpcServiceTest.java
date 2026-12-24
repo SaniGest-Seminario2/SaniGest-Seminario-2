@@ -2,6 +2,7 @@ package com.sanigest.user.grpc;
 
 import com.sanigest.contract.user.v1.BootstrapUserRequest;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
+import com.sanigest.contract.user.v1.UpdateCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
 
 import com.sanigest.errors.ErrorCode;
@@ -299,6 +300,17 @@ class UserGrpcServiceTest {
                 false,
                 validIdentity()
             );
+        }
+
+        @Test
+        @DisplayName("Should update only the authenticated user's phone")
+        void shouldUpdateCurrentUser() {
+            when(service.updateCurrentUser(validIdentity(), "809-555-0100")).thenReturn(applicationResponse());
+
+            GrpcTestContext.runWithJwt(validJwt(), () -> grpcService.updateCurrentUser(
+                UpdateCurrentUserRequest.newBuilder().setPhone("809-555-0100").build(), observer));
+
+            assertResponse(captureSuccessfulResponse());
         }
     }
 

@@ -29,11 +29,13 @@ grants ni implicit), `fullScopeAllowed=false`, sin el rol `USER` en su service a
 | `sanigest-assistant-service` | `basic`, `sanigest.company.delegated`, `sanigest.customer.delegated`, `sanigest.catalog.delegated`, `sanigest.billing.delegated`, `sanigest.analytics.delegated` | `sanigest-company-service`, `sanigest-customer-service`, `sanigest-catalog-service`, `sanigest-billing-service`, `sanigest-analytics-service` |
 
 Cada client scope `sanigest.<servicio>.delegated` lleva un mapper de audiencia hacia su servicio e `include.in.token.scope=true`.
-user-service y notification-service no llaman a nadie por gRPC: no tienen cliente.
+user-service y notification-service no llaman a nadie por gRPC. El cliente `sanigest-user-service` es solo para cambiar
+contraseñas en Keycloak ([user-profile.md](user-profile.md)) y no recibe audiencias de otros servicios.
 
 Los secretos solo existen en variables de entorno (`GATEWAY_SERVICE_CLIENT_SECRET`, `COMPANY_SERVICE_CLIENT_SECRET`,
 `CUSTOMER_SERVICE_CLIENT_SECRET`, `PURCHASING_SERVICE_CLIENT_SECRET`, `CATALOG_SERVICE_CLIENT_SECRET`,
-`BILLING_SERVICE_CLIENT_SECRET`, `ANALYTICS_SERVICE_CLIENT_SECRET`, `ASSISTANT_SERVICE_CLIENT_SECRET`): sin
+`BILLING_SERVICE_CLIENT_SECRET`, `ANALYTICS_SERVICE_CLIENT_SECRET`, `ASSISTANT_SERVICE_CLIENT_SECRET`,
+`USER_SERVICE_CLIENT_SECRET`): sin
 valor por defecto en `config-data/` ni en `compose.yml`, mínimo 32 caracteres. `keycloak-provisioner` los registra en
 Keycloak; para rotarlos se cambia `.env` y se repite `docker compose up` (el provisioner actualiza el secreto y los servicios
 lo leen al reiniciar). Keycloak invalida el secreto anterior en el acto: rotar en una ventana en la que se reinicien los
@@ -46,7 +48,7 @@ operación solo-servicio; los endpoints de usuario no son invocables con un toke
 
 | Llamante (`azp`) | Destino | RPC | Audiencia | Scope | Tipo |
 |---|---|---|---|---|---|
-| `sanigest-gateway-service` | user-service | `UserService/BootstrapUser`, `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
+| `sanigest-gateway-service` | user-service | `UserService/BootstrapUser`, `UserService/GetCurrentUser`, `UserService/UpdateCurrentUser`, `UserService/ChangePassword` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-company-service` | user-service | `UserService/GetCurrentUser`, `UserService/GetUserProfiles` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-gateway-service` | company-service | `CompanyService/*` (todas) | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-customer-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |

@@ -154,6 +154,11 @@ public class User {
         return java.util.Collections.unmodifiableSet(changed);
     }
 
+    /** Cambia el teléfono, que es de SaniGest y no de Keycloak. En blanco o nulo lo quita. */
+    public void changePhone(String newPhone) {
+        phone = hasText(newPhone) ? newPhone.strip() : null;
+    }
+
     /** Correo normalizado como lo compara el resto de SaniGest (strip + minúsculas, {@code Locale.ROOT}). */
     public static String canonicalEmail(String value) {
         return value == null ? "" : value.strip().toLowerCase(Locale.ROOT);

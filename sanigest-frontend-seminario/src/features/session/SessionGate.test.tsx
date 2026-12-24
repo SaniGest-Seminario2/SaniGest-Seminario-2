@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
@@ -7,6 +7,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
+import { clearAccountAction, recordAccountAction } from '@/features/auth/accountAction'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { initAuth, logout, signIn } from '@/features/auth/keycloak'
 import type { MembershipStatus, MyCompanyBody } from '@/shared/types/session'
@@ -59,6 +60,20 @@ afterEach(() => {
 afterAll(() => server.close())
 
 describe('SessionGate', () => {
+  it('al volver de cambiar el nombre en Keycloak regresa al perfil con la empresa de la pestaña', async () => {
+    useBackend([company(7)], { 7: ['MEMBERS_READ'] })
+    const { store: first } = renderApp('/')
+    await userEvent.click(within(await screen.findByRole('article', { name: 'Empresa 7' })).getByRole('button'))
+    await waitFor(() => expect(first.getState().activeCompany.companyId).toBe(7))
+    cleanup()
+
+    recordAccountAction('success', 'UPDATE_PROFILE')
+    const { router } = renderApp('/')
+    expect(await screen.findByText('Tu nombre se actualizó.')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/profile')
+    clearAccountAction()
+  })
+
   it('sin empresas va a /welcome', async () => {
     useBackend([])
     const { router, store } = renderApp('/')

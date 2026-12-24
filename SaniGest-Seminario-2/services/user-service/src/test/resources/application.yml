@@ -21,12 +21,17 @@ eureka:
 
 # Matriz de servicios como en config-data (las pruebas de gRPC construyen sus propios servidores).
 sanigest:
+  keycloak:
+    server-url: http://127.0.0.1:1
+    realm: sanigest
+    client-id: sanigest-user-service
+    client-secret: test-secret
   security:
     service-auth:
       audience: sanigest-user-service
       required-scope: sanigest.user.delegated
       callers:
         - client-id: sanigest-gateway-service
-          methods: [sanigest.user.v1.UserService/BootstrapUser, sanigest.user.v1.UserService/GetCurrentUser]
+          methods: [sanigest.user.v1.UserService/BootstrapUser, sanigest.user.v1.UserService/GetCurrentUser, sanigest.user.v1.UserService/UpdateCurrentUser, sanigest.user.v1.UserService/ChangePassword]
         - client-id: sanigest-company-service
           methods: [sanigest.user.v1.UserService/GetCurrentUser, sanigest.user.v1.UserService/GetUserProfiles]

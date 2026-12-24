@@ -10,6 +10,10 @@ import "google/protobuf/timestamp.proto";
 service UserService {
   rpc BootstrapUser(BootstrapUserRequest) returns (UserResponse);
   rpc GetCurrentUser(GetCurrentUserRequest) returns (UserResponse);
+  // Datos de contacto propios de SaniGest. Nombre y correo son de Keycloak. Ver docs/user-profile.md.
+  rpc UpdateCurrentUser(UpdateCurrentUserRequest) returns (UserResponse);
+  // Comprueba la contraseña actual y guarda la nueva en Keycloak; SaniGest no la almacena.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   // Solo servicio a servicio (company-service): el llamador ya autorizó al usuario sobre esos IDs. No se expone en
   // el gateway. Ver docs/company-members-list.md.
   rpc GetUserProfiles(GetUserProfilesRequest) returns (GetUserProfilesResponse);
@@ -18,6 +22,19 @@ service UserService {
 message BootstrapUserRequest {}
 
 message GetCurrentUserRequest {}
+
+// SENSIBLE: datos personales. No loguear.
+message UpdateCurrentUserRequest {
+  string phone = 1;                           // vacío = quitar el teléfono
+}
+
+// SECRETO: contraseñas en claro. No loguear.
+message ChangePasswordRequest {
+  string current_password = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {}
 
 message UserResponse {
   string id = 1;

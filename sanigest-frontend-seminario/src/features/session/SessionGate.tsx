@@ -2,6 +2,7 @@ import { skipToken } from '@reduxjs/toolkit/query'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { useAppDispatch, useAppSelector, useAppStore } from '@/app/hooks'
+import { peekAccountAction } from '@/features/auth/accountAction'
 import { selectAuthStatus } from '@/features/auth/authSlice'
 import { initAuth, login, logout } from '@/features/auth/keycloak'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
@@ -91,6 +92,9 @@ export function SessionGate({ children }: { children: ReactNode }) {
     }
     if (pendingInvitation && location.pathname !== ACCEPT_PATH) {
       setRedirectTo(ACCEPT_PATH)
+    } else if (peekAccountAction() !== null) {
+      // Vuelve de cambiar el nombre o la contraseña en Keycloak. Sin empresa activa, el perfil lleva a la bienvenida.
+      setRedirectTo('/profile')
     }
     setDecided(true)
   }, [decided, companies.data, companyId, dispatch, location.pathname])

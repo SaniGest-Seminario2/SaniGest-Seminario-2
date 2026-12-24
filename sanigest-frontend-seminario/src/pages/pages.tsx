@@ -1,28 +1,7 @@
-import { useGetMeQuery } from '@/features/session/sessionApi'
-import { getErrorMessage } from '@/shared/api'
-import { Alert, EmptyState, PageHeader, Panel, Spinner } from '@/shared/ui'
+import { EmptyState, PageHeader, Panel } from '@/shared/ui'
 import { MessageScreen } from '@/shared/ui/screens'
 
 /** Páginas mínimas dentro del AppLayout; se reemplazan al migrar cada módulo. */
-
-export function ProfilePage() {
-  const { data, error, isLoading } = useGetMeQuery()
-  return (
-    <>
-      <PageHeader title="Mi perfil" />
-      <Panel>
-        {isLoading && <Spinner label="Cargando perfil…" />}
-        {!isLoading && (error || !data) && <Alert variant="error">{getErrorMessage(error)}</Alert>}
-        {data && (
-          <dl>
-            <dt>Nombre</dt><dd>{data.firstName} {data.lastName}</dd>
-            <dt>Correo</dt><dd>{data.email}</dd>
-          </dl>
-        )}
-      </Panel>
-    </>
-  )
-}
 
 export function NoAccessPage() {
   return (
