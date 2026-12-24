@@ -1,0 +1,8 @@
+# Modelo local y gratuito para el asistente, SOLO DESARROLLO (docs/assistant-api.md):
+#   ollama create sanigest-asistente -f infrastructure/ollama/Modelfile
+# qwen3:4b no sirve: escribe su razonamiento, en inglés, dentro de la respuesta.
+FROM qwen3:8b
+# Las herramientas y los datos no caben en el contexto por defecto de Ollama, que recortaría la petición sin avisar.
+# Más contexto ocupa más memoria de video y, en una tarjeta de 8 GB, lo hace bastante más lento.
+PARAMETER num_ctx 8192
+PARAMETER temperature 0.2

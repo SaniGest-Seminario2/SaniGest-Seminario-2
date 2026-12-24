@@ -67,7 +67,7 @@ local fuera de Docker; en compose se definen en `compose.yml`. La contraseña de
 | `ANALYTICS_JWKS_CACHE_SECONDS` | `300` | caché de las claves |
 | `SANIGEST_API_AUDIENCE` | `sanigest-api` | audiencia del JWT de usuario |
 | `ANALYTICS_SERVICE_AUDIENCE` / `ANALYTICS_SERVICE_SCOPE` | `sanigest-analytics-service` / `sanigest.analytics.delegated` | credencial de servicio entrante |
-| `ANALYTICS_ALLOWED_CALLERS` | `sanigest-gateway-service` | llamadores admitidos (lista separada por comas) |
+| `ANALYTICS_ALLOWED_CALLERS` | `sanigest-gateway-service,sanigest-assistant-service` | llamadores admitidos (lista separada por comas) |
 | `KEYCLOAK_TOKEN_URI` | `…/protocol/openid-connect/token` (localhost) | client credentials propios |
 | `ANALYTICS_SERVICE_CLIENT_ID` | `sanigest-analytics-service` | cliente confidencial propio |
 | `ANALYTICS_SERVICE_CLIENT_SECRET` | — | secreto del cliente (obligatorio) |

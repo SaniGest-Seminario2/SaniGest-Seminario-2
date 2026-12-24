@@ -110,3 +110,9 @@ analytics:
   grpc:
     target: ${ANALYTICS_GRPC_TARGET:localhost:50057}
     timeout: ${ANALYTICS_GRPC_TIMEOUT:10s}
+
+# El asistente consulta varios servicios y a la IA antes de responder: necesita más tiempo que el resto.
+assistant:
+  grpc:
+    target: ${ASSISTANT_GRPC_TARGET:localhost:50058}
+    timeout: ${ASSISTANT_GRPC_TIMEOUT:65s}

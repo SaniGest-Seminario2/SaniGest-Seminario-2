@@ -15,6 +15,7 @@
         <module>libraries/catalog-contract</module>
         <module>libraries/billing-contract</module>
         <module>libraries/analytics-contract</module>
+        <module>libraries/assistant-contract</module>
         <module>libraries/kafka-messaging</module>
         <module>libraries/company-event-contract</module>
         <module>libraries/inventory-event-contract</module>

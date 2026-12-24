@@ -30,6 +30,7 @@ export default defineConfig({
       VITE_FEATURE_PAYABLES: 'false', VITE_MOCK_PAYABLES: 'false',
       VITE_FEATURE_CASH: 'false', VITE_MOCK_CASH: 'false',
       VITE_FEATURE_MOVEMENTS: 'false', VITE_MOCK_MOVEMENTS: 'false',
+      VITE_FEATURE_ASSISTANT: 'false', VITE_MOCK_ASSISTANT: 'false',
     },
   },
 })

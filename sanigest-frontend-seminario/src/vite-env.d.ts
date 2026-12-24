@@ -43,6 +43,9 @@ interface ImportMetaEnv {
   /** Caja y cobros (contrato propuesto) y su mock autónomo. */
   readonly VITE_FEATURE_CASH?: string
   readonly VITE_MOCK_CASH?: string
+  /** Asistente de la barra superior y su mock. */
+  readonly VITE_FEATURE_ASSISTANT?: string
+  readonly VITE_MOCK_ASSISTANT?: string
 }
 
 interface ImportMeta {

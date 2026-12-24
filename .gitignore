@@ -21,11 +21,12 @@ dist/
 backend.hcl
 *.tfvars
 
-# Python (analytics-service)
+# Python (analytics-service, assistant-service)
 .venv/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
-# Código gRPC generado de analytics-service (scripts/generate_grpc.py)
+# Código gRPC generado (scripts/generate_grpc.py)
 SaniGest-Seminario-2/services/analytics-service/app/grpc/generated/
+SaniGest-Seminario-2/services/assistant-service/app/grpc/generated/

@@ -104,6 +104,14 @@ sanigest:
             - sanigest.billing.v1.SaleService/*
             - sanigest.billing.v1.CashSessionService/*
             - sanigest.billing.v1.MovementService/*
+        # Assistant Service (Python): solo lecturas, con los permisos del usuario que pregunta.
+        - client-id: sanigest-assistant-service
+          methods:
+            - sanigest.billing.v1.InvoiceService/ListInvoices
+            - sanigest.billing.v1.ReceivableService/ListReceivables
+            - sanigest.billing.v1.ReceivableService/GetReceivable
+            - sanigest.billing.v1.SaleService/ListSales
+            - sanigest.billing.v1.MovementService/ListMovements
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin BILLING_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:

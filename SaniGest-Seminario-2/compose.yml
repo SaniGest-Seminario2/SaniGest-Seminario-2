@@ -98,6 +98,8 @@ services:
       BILLING_GRPC_TIMEOUT: ${BILLING_GRPC_TIMEOUT:-10s}
       ANALYTICS_GRPC_TARGET: analytics-service:50057
       ANALYTICS_GRPC_TIMEOUT: ${ANALYTICS_GRPC_TIMEOUT:-10s}
+      ASSISTANT_GRPC_TARGET: assistant-service:50058
+      ASSISTANT_GRPC_TIMEOUT: ${ASSISTANT_GRPC_TIMEOUT:-65s}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
       # keycloak-provisioner lo registra en Keycloak con el mismo valor.
       GATEWAY_SERVICE_CLIENT_ID: sanigest-gateway-service
@@ -141,6 +143,8 @@ services:
       billing-service:
         condition: service_started
       analytics-service:
+        condition: service_started
+      assistant-service:
         condition: service_started
       keycloak:
         condition: service_started
@@ -820,6 +824,7 @@ services:
       CATALOG_SERVICE_CLIENT_SECRET: ${CATALOG_SERVICE_CLIENT_SECRET:?Define CATALOG_SERVICE_CLIENT_SECRET en .env}
       BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET en .env}
       ANALYTICS_SERVICE_CLIENT_SECRET: ${ANALYTICS_SERVICE_CLIENT_SECRET:?Define ANALYTICS_SERVICE_CLIENT_SECRET en .env}
+      ASSISTANT_SERVICE_CLIENT_SECRET: ${ASSISTANT_SERVICE_CLIENT_SECRET:?Define ASSISTANT_SERVICE_CLIENT_SECRET en .env}
       DRY_RUN: ${KEYCLOAK_PROVISION_DRY_RUN:-false}
     volumes:
       - ./infrastructure/keycloak/provision-realm.sh:/opt/sanigest/provision-realm.sh:ro
@@ -883,6 +888,41 @@ services:
     depends_on:
       analytics-db:
         condition: service_healthy
+      company-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Assistant Service (Python): responde preguntas sobre el negocio con Claude (docs/assistant-api.md). Sin base ni
+  # puertos hacia el host. Sin ANTHROPIC_API_KEY arranca igual: el chat se muestra como no disponible.
+  assistant-service:
+    build:
+      context: .
+      dockerfile: services/assistant-service/Dockerfile
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Solo desarrollo: modelo local gratuito con Ollama (http://host.docker.internal:11434).
+      ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-claude-opus-5-6}
+      ASSISTANT_EFFORT: ${ASSISTANT_EFFORT:-low}
+      ASSISTANT_QUESTIONS_PER_MINUTE: ${ASSISTANT_QUESTIONS_PER_MINUTE:-10}
+      ASSISTANT_QUESTIONS_PER_DAY: ${ASSISTANT_QUESTIONS_PER_DAY:-200}
+      ASSISTANT_GRPC_PORT: 50058
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      ASSISTANT_SERVICE_CLIENT_ID: sanigest-assistant-service
+      ASSISTANT_SERVICE_CLIENT_SECRET: ${ASSISTANT_SERVICE_CLIENT_SECRET:?Define ASSISTANT_SERVICE_CLIENT_SECRET en .env}
+      # Solo lecturas y siempre con el JWT de quien pregunta: cada servicio vuelve a comprobar su permiso.
+      COMPANY_GRPC_TARGET: company-service:50051
+      CUSTOMER_GRPC_TARGET: customer-service:50053
+      CATALOG_GRPC_TARGET: catalog-service:50055
+      BILLING_GRPC_TARGET: billing-service:50056
+      ANALYTICS_GRPC_TARGET: analytics-service:50057
+    depends_on:
       company-service:
         condition: service_started
       keycloak:

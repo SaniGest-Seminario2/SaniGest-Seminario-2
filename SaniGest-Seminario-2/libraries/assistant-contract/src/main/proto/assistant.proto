@@ -1,0 +1,77 @@
+syntax = "proto3";
+package sanigest.assistant.v1;
+option java_package = "com.sanigest.contract.assistant.v1";
+option java_multiple_files = true;
+
+// Asistente del negocio: responde preguntas en lenguaje natural con los datos que el usuario ya puede ver. Toda
+// operación es delegada: el JWT reenviado llega a cada servicio consultado y los permisos se evalúan en Company Service
+// (CheckPermissions). Solo lectura: no existe ninguna operación que modifique datos. Ver docs/assistant-api.md.
+service AssistantService {
+  // Qué puede preguntar este usuario, según sus permisos vigentes. No llama al modelo de IA.
+  rpc GetCapabilities(GetCapabilitiesRequest) returns (CapabilitiesResponse);
+  // Responde una pregunta. No guarda la conversación. RESOURCE_EXHAUSTED al superar el límite de preguntas por usuario;
+  // UNAVAILABLE si el asistente no está configurado o el proveedor de IA no responde.
+  rpc Ask(AskRequest) returns (AskResponse);
+}
+
+message GetCapabilitiesRequest {
+  int64 company_id = 1;
+}
+
+// Pregunta de ejemplo que el usuario puede hacer: siempre corresponde a algo que sus permisos admiten.
+message Suggestion {
+  string label = 1;                           // Texto del botón
+  string prompt = 2;                          // Texto que se escribe en el chat
+  bool complete = 3;                          // false: falta un dato (p. ej. el cliente); el usuario lo completa
+}
+
+message Topic {
+  string id = 1;
+  string name = 2;
+  repeated Suggestion suggestions = 3;
+}
+
+message CapabilitiesResponse {
+  bool available = 1;                         // false: falta configurar el proveedor de IA
+  repeated Suggestion starters = 2;           // Las de la pantalla inicial (máximo 4)
+  repeated Topic topics = 3;                  // Lista completa, solo con los temas permitidos
+}
+
+enum ChatAuthor {
+  CHAT_AUTHOR_UNSPECIFIED = 0;                // Inválido
+  CHAT_AUTHOR_USER = 1;
+  CHAT_AUTHOR_ASSISTANT = 2;
+}
+
+message ChatMessage {
+  ChatAuthor author = 1;
+  string text = 2;
+}
+
+// SENSIBLE: texto libre del usuario. No registrar.
+message AskRequest {
+  int64 company_id = 1;
+  string question = 2;                        // 1 a 1000 caracteres
+  repeated ChatMessage history = 3;           // Contexto que conserva el navegador, del más antiguo al más reciente (máx. 10)
+}
+
+enum AnswerOutcome {
+  ANSWER_OUTCOME_UNSPECIFIED = 0;
+  ANSWER_OUTCOME_ANSWERED = 1;
+  ANSWER_OUTCOME_NO_PERMISSION = 2;           // El rol del usuario no incluye esa información
+  ANSWER_OUTCOME_NO_DATA = 3;                 // Se consultó y no hay datos
+  ANSWER_OUTCOME_NOT_SUPPORTED = 4;           // Del negocio, pero el asistente aún no lo consulta
+  ANSWER_OUTCOME_OFF_TOPIC = 5;               // Ajeno al negocio
+}
+
+message AnswerLink {
+  string label = 1;
+  string path = 2;                            // Ruta del frontend; la arma el servicio, nunca el modelo
+}
+
+message AskResponse {
+  string answer = 1;                          // Texto plano
+  AnswerOutcome outcome = 2;
+  repeated AnswerLink links = 3;              // Pantallas de donde salió el dato
+  repeated Suggestion suggestions = 4;        // Alternativas permitidas cuando no se pudo responder
+}

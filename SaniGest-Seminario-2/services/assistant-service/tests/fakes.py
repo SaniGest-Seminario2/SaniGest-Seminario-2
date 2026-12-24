@@ -1,0 +1,205 @@
+"""Servicios y modelo de IA simulados. Los permisos por rol salen de la matriz documentada (docs/company-rbac.md)."""
+
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+from app.clients.backends import METHODS, BackendDenied
+from app.clients.company_permissions import Access
+from app.grpc.generated import (
+    analytics_pb2,
+    company_pb2,
+    customer_pb2,
+    invoice_pb2,
+    movement_pb2,
+    product_pb2,
+    receivable_pb2,
+    sale_pb2,
+)
+
+REPO = Path(__file__).resolve().parents[3]
+ROLES = ("OWNER", "ADMIN", "BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER")
+CUSTOMER = "11111111-1111-4111-8111-111111111111"
+OTHER_CUSTOMER = "22222222-2222-4222-8222-222222222222"
+INVOICE = "33333333-3333-4333-8333-333333333333"
+PRODUCT = "44444444-4444-4444-8444-444444444444"
+# Datos personales que devuelven los servicios y que no deben llegar al modelo.
+SECRETS = ("131246789", "8095551234", "ana@correo.test", "Calle Secreta 5", "REF-BANCO-99", "nota privada")
+
+
+def role_matrix() -> dict[str, frozenset[str]]:
+    matrix = {role: set() for role in ROLES}
+    text = (REPO / "docs" / "company-rbac.md").read_text(encoding="utf-8")
+    for name, cells in re.findall(r"^\| `([A-Z_]+)` \|(.+)\|$", text, re.MULTILINE):
+        columns = [c.strip() for c in cells.split("|")]
+        if len(columns) == len(ROLES):
+            for role, cell in zip(ROLES, columns, strict=True):
+                if cell:
+                    matrix[role].add(name)
+    return {role: frozenset(p) for role, p in matrix.items()}
+
+
+MATRIX = role_matrix()
+
+
+def access(role: str) -> Access:
+    return Access(role, MATRIX[role])
+
+
+# Permiso que exige de verdad cada RPC en su servicio (docs/*-api.md).
+RPC_PERMISSION = {
+    "get_customer": "CUSTOMERS_READ", "list_customers": "CUSTOMERS_READ", "get_product": "PRODUCTS_READ",
+    "list_products": "PRODUCTS_READ", "list_invoices": "INVOICES_READ", "list_receivables": "RECEIVABLES_READ",
+    "get_receivable": "RECEIVABLES_READ", "list_sales": "SALES_READ", "list_movements": "FINANCE_READ",
+    "get_summary": "REPORTS_READ", "get_daily_sales": "REPORTS_READ", "get_top_products": "REPORTS_READ",
+    "get_sales_projection": "REPORTS_READ", "get_alerts": "REPORTS_READ",
+}
+
+
+class FakeBackends:
+    """Responde como los servicios reales: niega sin el permiso del RPC."""
+
+    def __init__(self, role: str):
+        self.permissions = MATRIX[role]
+        self.role = role
+        self.requests: list[tuple[str, object]] = []
+        self.fail: dict[str, Exception] = {}
+
+    async def call(self, name, request, caller):
+        assert name in METHODS
+        request.company_id = caller.company_id
+        self.requests.append((name, request))
+        if name in self.fail:
+            raise self.fail[name]
+        if name == "check_permissions":
+            return company_pb2.CheckPermissionsResponse(
+                role=f"COMPANY_ROLE_{self.role}",
+                decisions=[company_pb2.PermissionDecision(permission=p, allowed=p in self.permissions)
+                           for p in request.permissions])
+        if RPC_PERMISSION[name] not in self.permissions:
+            raise BackendDenied
+        return getattr(self, name)(request)
+
+    def names(self) -> list[str]:
+        return [n for n, _ in self.requests]
+
+    def get_customer(self, _):
+        return customer_pb2.CustomerResponse(id=CUSTOMER, full_name="Ana Pérez", tax_id=SECRETS[0],
+                                             primary_phone=SECRETS[1], email=SECRETS[2], address=SECRETS[3],
+                                             notes=SECRETS[5])
+
+    def list_customers(self, _):
+        c = customer_pb2.CustomerSummary(id=CUSTOMER, full_name="Ana Pérez", tax_id=SECRETS[0],
+                                         primary_phone=SECRETS[1], status="CUSTOMER_STATUS_ACTIVE")
+        return customer_pb2.ListCustomersResponse(customers=[c], page={"total_elements": 1})
+
+    def _costs(self):
+        visible = "PRODUCTS_COST_READ" in self.permissions
+        return {"cost": "77.77", "gross_profit": "22.23", "gross_margin": "22.23"} if visible else {}
+
+    def get_product(self, _):
+        return product_pb2.ProductResponse(id=PRODUCT, name="Papel", price="100.00", final_price="118.00",
+                                           tax_rate="18.00", current_stock="3", min_stock="5",
+                                           stock_status="STOCK_STATUS_LOW", **self._costs())
+
+    def list_products(self, _):
+        cost = self._costs().get("cost", "")
+        item = product_pb2.ProductListItem(id=PRODUCT, name="Papel", sku="PAP-1", price="100.00", current_stock="3",
+                                           min_stock="5", stock_status="STOCK_STATUS_LOW", cost=cost)
+        return product_pb2.ListProductsResponse(products=[item], page={"total_elements": 1})
+
+    def list_invoices(self, _):
+        def row(number, customer, id_):
+            return invoice_pb2.InvoiceSummary(id=id_, number=number, customer_id=customer, customer_name="Ana Pérez",
+                                              issue_date="2026-12-01", total="500.00", balance="200.00",
+                                              status="INVOICE_STATUS_ISSUED",
+                                              payment_status="INVOICE_PAYMENT_STATUS_PARTIAL")
+        summary = {"invoiced": "999999.00", "count": 2} if "SALES_READ" in self.permissions else None
+        return invoice_pb2.ListInvoicesResponse(
+            invoices=[row("FAC-000001", CUSTOMER, INVOICE), row("FAC-000010", OTHER_CUSTOMER, PRODUCT)],
+            page={"total_elements": 2}, summary=summary)
+
+    def _receivable(self):
+        return receivable_pb2.ReceivableSummary(invoice_id=INVOICE, invoice_number="FAC-000001",
+                                                customer_name="Ana Pérez", due_date="2026-12-10", total="500.00",
+                                                collected="300.00", balance="200.00", days_overdue=14)
+
+    def list_receivables(self, _):
+        return receivable_pb2.ListReceivablesResponse(
+            receivables=[self._receivable()], page={"total_elements": 1},
+            summary={"outstanding": "200.00", "overdue": "200.00", "current": "0.00",
+                     "collected_in_range": "888888.00"})
+
+    def get_receivable(self, _):
+        payment = receivable_pb2.Payment(number="REC-000001", amount="300.00", payment_date="2026-12-05",
+                                         method="PAYMENT_METHOD_TRANSFER", reference=SECRETS[4], notes=SECRETS[5])
+        return receivable_pb2.ReceivableResponse(receivable=self._receivable(), payments=[payment])
+
+    def list_sales(self, request):
+        total = "1200.00" if getattr(request, "from") >= "2026-12-01" else "1000.00"
+        sale = sale_pb2.SaleSummary(invoice_id=INVOICE, number="FAC-000001", customer_name="Ana Pérez", total=total)
+        return sale_pb2.ListSalesResponse(sales=[sale], page={"total_elements": 1},
+                                          summary={"total": total, "count": 3, "average_ticket": "400.00"})
+
+    def list_movements(self, _):
+        m = movement_pb2.Movement(number="MOV-1", date="2026-12-02", concept="Alquiler", category="Alquiler",
+                                  type="MOVEMENT_TYPE_EXPENSE", amount="50.00")
+        return movement_pb2.ListMovementsResponse(movements=[m], page={"total_elements": 1},
+                                                  summary={"income": "300.00", "expense": "50.00", "net": "250.00"})
+
+    def get_summary(self, _):
+        return analytics_pb2.SummaryResponse(sales={"count": 1, "total": "1200.00"}, net="1200.00")
+
+    def get_daily_sales(self, _):
+        return analytics_pb2.DailySalesResponse(days=[{"day": "2026-12-01", "count": 1, "total": "90.00"},
+                                                      {"day": "2026-12-02", "count": 1, "total": "100.00"}])
+
+    def get_top_products(self, _):
+        return analytics_pb2.TopProductsResponse(products=[{"product_name": "Papel", "quantity": "2",
+                                                           "total": "200.00"}])
+
+    def get_sales_projection(self, _):
+        return analytics_pb2.SalesProjectionResponse(actual="1200.00", projected="1500.00", previous_month="1000.00")
+
+    def get_alerts(self, _):
+        return analytics_pb2.AlertsResponse(sales_evaluated=True, inactive_customer_count=1,
+                                            inactive_customers=[{"customer_id": CUSTOMER, "days_since": 40}])
+
+
+def text(value: str):
+    return NS(type="text", text=value)
+
+
+def use(name: str, id_: str = "t1", **args):
+    return NS(type="tool_use", id=id_, name=name, input=args)
+
+
+def reply(*content, stop: str | None = None):
+    calls = any(b.type == "tool_use" for b in content)
+    return NS(content=list(content), stop_reason=stop or ("tool_use" if calls else "end_turn"))
+
+
+class FakeModel:
+    """Cliente de Claude con respuestas preparadas; guarda lo que se le envía."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.sent: list[dict] = []
+        self.beta = NS(messages=NS(create=self._create))
+
+    async def _create(self, **kwargs):
+        self.sent.append(kwargs | {"messages": list(kwargs["messages"])})
+        answer = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def tool_names(self) -> set[str]:
+        return {t["name"] for t in self.sent[0]["tools"]}
+
+    def results(self) -> list[dict]:
+        """Resultados de herramientas que recibió el modelo, en orden."""
+        return [{"error": r["is_error"], **json.loads(r["content"])}
+                for m in self.sent[-1]["messages"] if isinstance(m["content"], list)
+                for r in m["content"] if isinstance(r, dict) and r.get("type") == "tool_result"]

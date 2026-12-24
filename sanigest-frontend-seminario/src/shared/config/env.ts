@@ -185,4 +185,15 @@ export const featureFlags = {
   get mockMovements(): boolean {
     return flag(import.meta.env.VITE_MOCK_MOVEMENTS)
   },
+  /**
+   * Asistente (botón de la barra superior): preguntas sobre los datos de la empresa según el rol. Lo implementa
+   * assistant-service (docs/assistant-api.md del backend). Encendido en `.env.example`.
+   */
+  get assistant(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_ASSISTANT)
+  },
+  /** Handlers de MSW del asistente: respuestas fijas, para ver el panel sin clave de IA. Apagados por defecto. */
+  get mockAssistant(): boolean {
+    return flag(import.meta.env.VITE_MOCK_ASSISTANT)
+  },
 }
