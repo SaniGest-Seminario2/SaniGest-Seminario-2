@@ -4,6 +4,9 @@ import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
+import com.sanigest.contract.catalog.v1.ReserveStockRequest;
+import com.sanigest.contract.catalog.v1.StockReservationLine;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 
 import com.sanigest.errors.ErrorCode;
@@ -13,6 +16,8 @@ import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,6 +58,38 @@ public class CatalogProductClient {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
+            throw RemoteErrors.translate(e.getStatus(), "catálogo");
+        }
+    }
+
+    /**
+     * Aparta existencias para una factura que se va a emitir (todo o nada, idempotente por {@code reservationId}).
+     *
+     * @return lo disponible de cada producto que no alcanza; vacío si quedó reservado
+     * @throws ServiceException si Catalog Service deniega, no responde o falla: la factura no se emite
+     */
+    public Map<UUID, BigDecimal> reserve(long companyId, UUID reservationId, Map<UUID, BigDecimal> quantities,
+            String authorization) {
+        var request = ReserveStockRequest.newBuilder().setCompanyId(companyId)
+            .setReservationId(reservationId.toString());
+        quantities.forEach((productId, quantity) -> request.addLines(StockReservationLine.newBuilder()
+            .setProductId(productId.toString()).setQuantity(quantity.stripTrailingZeros().toPlainString())));
+        try {
+            var shortages = new LinkedHashMap<UUID, BigDecimal>();
+            client.reserveStock(request.build(), authorization).getShortagesList()
+                .forEach(s -> shortages.put(UUID.fromString(s.getProductId()), new BigDecimal(s.getAvailable())));
+            return shortages;
+        } catch (StatusRuntimeException e) {
+            throw RemoteErrors.translate(e.getStatus(), "catálogo");
+        }
+    }
+
+    /** Devuelve lo apartado por una factura que no se emitió. */
+    public void release(long companyId, UUID reservationId, String authorization) {
+        try {
+            client.releaseStock(ReleaseStockRequest.newBuilder().setCompanyId(companyId)
+                .setReservationId(reservationId.toString()).build(), authorization);
+        } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "catálogo");
         }
     }

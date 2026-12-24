@@ -37,7 +37,8 @@ class ProductFacadeTest {
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
     private final SupplierClient suppliers = mock(SupplierClient.class);
     private final ProductService service = mock(ProductService.class);
-    private final ProductFacade facade = new ProductFacade(users, permissions, suppliers, service);
+    private final StockReservationService reservations = mock(StockReservationService.class);
+    private final ProductFacade facade = new ProductFacade(users, permissions, suppliers, service, reservations);
 
     @BeforeEach
     void actor() {
@@ -171,5 +172,17 @@ class ProductFacadeTest {
 
     private static Product stored(UUID supplierId) {
         return Product.create(withSupplier(service(10, "X", "A"), supplierId), "A", ACTOR);
+    }
+
+    @Test
+    void reservingStockRequiresPermissionToInvoice() {
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
+            .when(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
+        var reservation = new com.sanigest.catalog.dtos.StockReservation(10, ID,
+            java.util.Map.of(ID, java.math.BigDecimal.ONE));
+
+        assertThrows(ServiceException.class, () -> facade.reserveStock(reservation, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.releaseStock(10, ID, TOKEN));
+        verifyNoInteractions(reservations);
     }
 }

@@ -13,6 +13,7 @@ import com.sanigest.outbox.OutboxWriter;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -38,6 +39,11 @@ public class InvoiceStockOutbox {
         this.outbox = outbox;
         this.clock = clock;
         this.topic = topic;
+    }
+
+    /** Id de la reserva de existencias de la factura: el de su movimiento, que la consume al aplicarse. */
+    public static UUID reservationId(UUID invoiceId) {
+        return StockMovementEvent.eventIdFor(new Source(SourceType.SALES_INVOICE, invoiceId, null));
     }
 
     /** Llamar dentro de la transacción en la que {@code invoice} pasa a emitida, después del flush. */

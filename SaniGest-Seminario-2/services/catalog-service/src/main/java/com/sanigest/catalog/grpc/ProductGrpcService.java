@@ -13,6 +13,10 @@ import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
+import com.sanigest.contract.catalog.v1.ReleaseStockResponse;
+import com.sanigest.contract.catalog.v1.ReserveStockRequest;
+import com.sanigest.contract.catalog.v1.ReserveStockResponse;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
@@ -44,6 +48,8 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
     private static final String GET = "GetProduct";
     private static final String UPDATE = "UpdateProduct";
     private static final String MOVEMENTS = "ListStockMovements";
+    private static final String RESERVE = "ReserveStock";
+    private static final String RELEASE = "ReleaseStock";
 
     private final ProductGrpcMapper mapper;
     private final ProductFacade products;
@@ -103,6 +109,23 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             () -> mapper.toResponse(products.update(mapper.toCommand(request), authorization())),
             listener(UPDATE, response ->
                 log.info("UpdateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void reserveStock(ReserveStockRequest request, StreamObserver<ReserveStockResponse> observer) {
+        GrpcUnaryHandler.unary(log, RESERVE, observer,
+            () -> mapper.toResponse(products.reserveStock(mapper.toReservation(request), authorization())),
+            listener(RESERVE, response -> {}));
+    }
+
+    @Override
+    public void releaseStock(ReleaseStockRequest request, StreamObserver<ReleaseStockResponse> observer) {
+        GrpcUnaryHandler.unary(log, RELEASE, observer, () -> {
+            products.releaseStock(companyId(request.getCompanyId()),
+                mapper.toReservationId(request.getReservationId()), authorization());
+            return ReleaseStockResponse.getDefaultInstance();
+        }, listener(RELEASE, response -> {}));
     }
 
     private static String authorization() {

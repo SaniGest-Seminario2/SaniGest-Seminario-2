@@ -11,5 +11,7 @@ public enum CatalogPermission {
     PRODUCTS_COST_READ,
     PRODUCTS_CREATE, PRODUCTS_UPDATE,
     /** Historial de existencias. */
-    INVENTORY_READ
+    INVENTORY_READ,
+    /** Reservar existencias: quien puede emitir la factura puede apartar lo que vende. */
+    INVOICES_CREATE
 }

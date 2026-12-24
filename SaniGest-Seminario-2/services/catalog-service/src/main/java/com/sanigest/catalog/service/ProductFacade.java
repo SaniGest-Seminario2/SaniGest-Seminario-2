@@ -10,11 +10,14 @@ import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
 import com.sanigest.catalog.dtos.StockMovement;
 import com.sanigest.catalog.dtos.StockMovementQuery;
+import com.sanigest.catalog.dtos.StockReservation;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.CatalogPermission;
 import com.sanigest.catalog.policy.ProductPolicy;
 
+import java.math.BigDecimal;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -36,13 +39,15 @@ public class ProductFacade {
     private final CompanyPermissionClient permissions;
     private final SupplierClient suppliers;
     private final ProductService service;
+    private final StockReservationService reservations;
 
     public ProductFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions, SupplierClient suppliers,
-            ProductService service) {
+            ProductService service, StockReservationService reservations) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.suppliers = suppliers;
         this.service = service;
+        this.reservations = reservations;
     }
 
     public ProductDetail create(CreateProductCommand command, String authorization) {
@@ -101,6 +106,17 @@ public class ProductFacade {
         }
         var product = service.update(command);
         return new ProductDetail(product, displayName(product, authorization), true);
+    }
+
+    /** @return lo disponible de cada producto que no alcanza; vacío si quedó reservado */
+    public Map<UUID, BigDecimal> reserveStock(StockReservation reservation, String authorization) {
+        require(reservation.companyId(), CatalogPermission.INVOICES_CREATE, authorization);
+        return reservations.reserve(reservation);
+    }
+
+    public void releaseStock(long companyId, UUID reservationId, String authorization) {
+        require(companyId, CatalogPermission.INVOICES_CREATE, authorization);
+        reservations.release(companyId, reservationId);
     }
 
     private String displayName(Product product, String authorization) {

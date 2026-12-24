@@ -1,5 +1,6 @@
 package com.sanigest.billing.dtos;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -9,6 +10,14 @@ public record CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey) {
     public CreateInvoiceCommand {
         Objects.requireNonNull(values, "values");
         Objects.requireNonNull(idempotencyKey, "idempotencyKey");
+    }
+
+    /**
+     * Id de la factura, derivado de la clave: los reintentos y los envíos simultáneos con la misma clave comparten la
+     * reserva de existencias, que se identifica por la factura.
+     */
+    public UUID invoiceId() {
+        return UUID.nameUUIDFromBytes(("invoice:" + companyId() + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8));
     }
 
     public long companyId() {

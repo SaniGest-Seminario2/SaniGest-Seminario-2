@@ -21,7 +21,7 @@ Frontend ──REST──▶ gateway-service ──gRPC InvoiceService──▶ 
 - Todas las llamadas gRPC son delegadas (JWT del usuario + client credentials del servicio). Matriz en
   `config-data/*.yml` y [service-to-service-auth.md](service-to-service-auth.md): gateway → `InvoiceService/*`;
   billing → customer `CustomerService/GetCustomer` (scope `sanigest.customer.delegated`) y catalog
-  `ProductService/GetProduct` (scope `sanigest.catalog.delegated`). Scope y cliente propios
+  `ProductService/GetProduct`, `ReserveStock` y `ReleaseStock` (scope `sanigest.catalog.delegated`). Scope y cliente propios
   (`sanigest.billing.delegated`, `sanigest-billing-service`) en `infrastructure/keycloak/provision-realm.sh`.
 - Contrato: `libraries/billing-contract/src/main/proto/invoice.proto`; cliente reutilizable:
   `libraries/grpc-communication/.../billing/InvoiceServiceClient`.
@@ -104,7 +104,7 @@ del momento de guardar.
 - Cada producto debe existir en el catálogo de la empresa, ser `PRODUCT` o `SERVICE` y estar `ACTIVE` (400 en
   `lines[i].productId`).
 - **Existencias**: al emitir (`status: ISSUED`), cada producto que controla inventario debe tener existencias para la
-  suma de sus líneas (400 en `lines[i].quantity: Existencias insuficientes: disponibles N`). Los borradores y los
+  suma de sus líneas (400 en `lines[i].quantity: Existencias insuficientes: disponibles N`). Se reservan antes de guardar. Los borradores y los
   servicios no se limitan ([stock-movements.md](stock-movements.md)).
 - **Precio unitario del catálogo:** Billing reemplaza el `unitPrice` de cada línea por el precio de venta (sin ITBIS) que tiene el artículo en Catalog Service al guardar, también al emitir un borrador. El valor enviado solo se valida por formato. Para rebajar un precio se usa `discountPercent`. Si Catalog Service no devuelve un precio válido, la factura no se guarda (500).
 - Números como cadenas decimales sin signo: `quantity` > 0 (≤ 4 decimales), `unitPrice` ≥ 0 (≤ 2), `discountPercent`

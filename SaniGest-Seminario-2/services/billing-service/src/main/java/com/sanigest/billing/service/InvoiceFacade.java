@@ -19,6 +19,7 @@ import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.billing.policy.InvoicePolicy;
+import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
@@ -29,9 +30,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.function.Function;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -46,6 +51,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class InvoiceFacade {
+
+    private static final Logger log = LoggerFactory.getLogger(InvoiceFacade.class);
 
     static final String CUSTOMER_NOT_FOUND = "El cliente no existe en la empresa";
     static final String CUSTOMER_INACTIVE = "El cliente está inactivo";
@@ -92,8 +99,10 @@ public class InvoiceFacade {
         var references = references(values, authorization);
         var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey());
         try {
-            return service.create(priced, references.customer(), references.products(), actor.userId(),
-                mailing(values, references.customer(), authorization));
+            var mailing = mailing(values, references.customer(), authorization);
+            return withReservedStock(command.invoiceId(), references, authorization,
+                () -> service.create(priced, references.customer(), references.products(), actor.userId(), mailing),
+                () -> service.findByIdempotencyKey(values.companyId(), command.idempotencyKey()));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
@@ -131,8 +140,64 @@ public class InvoiceFacade {
         }
         var references = references(values, authorization);
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values());
-        return service.update(priced, references.customer(), references.products(),
-            mailing(values, references.customer(), authorization));
+        var mailing = mailing(values, references.customer(), authorization);
+        return withReservedStock(command.invoiceId(), references, authorization,
+            () -> service.update(priced, references.customer(), references.products(), mailing),
+            () -> Optional.of(service.get(values.companyId(), command.invoiceId())));
+    }
+
+    /**
+     * Aparta en Catalog Service las existencias de una factura que se emite, justo antes de escribirla: dos emisiones
+     * simultáneas no pueden vender las mismas unidades. Si la escritura falla, las devuelve.
+     */
+    private Invoice withReservedStock(UUID invoiceId, References references, String authorization,
+            Supplier<Invoice> write, Supplier<Optional<Invoice>> current) {
+        var values = references.values();
+        var demand = stockDemand(values, references.products());
+        if (demand.isEmpty()) {
+            return write.get();
+        }
+        UUID reservationId = InvoiceStockOutbox.reservationId(invoiceId);
+        try {
+            var shortages = products.reserve(values.companyId(), reservationId, demand, authorization);
+            if (!shortages.isEmpty()) {
+                var errors = new ValidationErrors();
+                rejectInsufficientStock(values, shortages, errors);
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+            }
+            return write.get();
+        } catch (RuntimeException e) {
+            release(values.companyId(), reservationId, authorization, current);
+            throw e;
+        }
+    }
+
+    /**
+     * No libera si la factura consta emitida: otro envío simultáneo la emitió y la reserva, que comparten, es suya. Si
+     * no se puede liberar, la reserva caduca sola; el error que ve el usuario es siempre el original.
+     */
+    private void release(long companyId, UUID reservationId, String authorization, Supplier<Optional<Invoice>> current) {
+        try {
+            if (current.get().filter(i -> i.getStatus() == InvoiceStatus.ISSUED).isEmpty()) {
+                products.release(companyId, reservationId, authorization);
+            }
+        } catch (RuntimeException e) {
+            log.warn("No se pudo liberar la reserva de existencias {}: {}", reservationId, e.getMessage());
+        }
+    }
+
+    /** Cantidad que se vende de cada producto que controla existencias, sumando sus líneas. Vacío en un borrador. */
+    private static Map<UUID, BigDecimal> stockDemand(InvoiceCommand values, Map<UUID, CatalogItem> items) {
+        var demand = new LinkedHashMap<UUID, BigDecimal>();
+        if (values.status() == InvoiceStatus.ISSUED) {
+            values.lines().forEach(line -> {
+                var item = items.get(line.productId());
+                if (item != null && item.type() == ProductType.PRODUCT && item.stock() != null) {
+                    demand.merge(line.productId(), line.quantity(), BigDecimal::add);
+                }
+            });
+        }
+        return demand;
     }
 
     /**
@@ -185,7 +250,13 @@ public class InvoiceFacade {
         if (values.status() == InvoiceStatus.ISSUED) {
             // El NCF se asigna al emitir: no puede llevar una fecha futura. Un borrador sí puede prepararse para otro día.
             if (values.issueDate().isAfter(calendar.today())) errors.reject("issueDate", FUTURE_DATE);
-            rejectInsufficientStock(values, lineIndexes, items, errors);
+            // Aviso temprano, junto a los demás errores. Quien decide es la reserva (withReservedStock).
+            var shortages = new LinkedHashMap<UUID, BigDecimal>();
+            stockDemand(values, items).forEach((productId, requested) -> {
+                var stock = items.get(productId).stock();
+                if (requested.compareTo(stock) > 0) shortages.put(productId, stock);
+            });
+            rejectInsufficientStock(values, shortages, errors);
         }
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
@@ -215,27 +286,15 @@ public class InvoiceFacade {
         return priced;
     }
 
-    /**
-     * Emitir exige existencias suficientes de cada producto que las controla, sumando todas sus líneas. Los borradores
-     * no se limitan: no mueven stock hasta emitirse, y entonces se comprueba de nuevo.
-     * <p>
-     * La comprobación usa las existencias leídas del catálogo antes de la transacción: dos emisiones simultáneas por
-     * las últimas unidades pueden pasar ambas. Catalog Service deja entonces el stock en 0 y registra la sobreventa
-     * ({@code processed_stock_movements.clamped_lines}); ver docs/stock-movements.md.
-     */
-    private static void rejectInsufficientStock(InvoiceCommand values, Map<UUID, List<Integer>> lineIndexes,
-            Map<UUID, CatalogItem> items, ValidationErrors errors) {
-        lineIndexes.forEach((productId, indexes) -> {
-            var item = items.get(productId);
-            if (item == null || item.type() != ProductType.PRODUCT || item.stock() == null) {
-                return;
+    /** @param shortages lo disponible de cada producto que no alcanza; el error va en todas sus líneas */
+    private static void rejectInsufficientStock(InvoiceCommand values, Map<UUID, BigDecimal> shortages,
+            ValidationErrors errors) {
+        for (int i = 0; i < values.lines().size(); i++) {
+            var available = shortages.get(values.lines().get(i).productId());
+            if (available != null) {
+                errors.reject("lines[" + i + "].quantity",
+                    INSUFFICIENT_STOCK + available.stripTrailingZeros().toPlainString());
             }
-            BigDecimal requested = indexes.stream().map(i -> values.lines().get(i).quantity())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (requested.compareTo(item.stock()) > 0) {
-                String message = INSUFFICIENT_STOCK + item.stock().stripTrailingZeros().toPlainString();
-                indexes.forEach(i -> errors.reject("lines[" + i + "].quantity", message));
-            }
-        });
+        }
     }
 }

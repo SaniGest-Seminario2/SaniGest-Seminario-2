@@ -18,7 +18,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/products.sql,classpath:db/stock-movements.sql,classpath:db/stock-history.sql
+      schema-locations: classpath:db/products.sql,classpath:db/stock-movements.sql,classpath:db/stock-history.sql,classpath:db/stock-reservations.sql
 
   security:
     oauth2:
@@ -55,6 +55,9 @@ management:
 catalog:
   grpc:
     port: ${CATALOG_GRPC_PORT:50055}
+  # Cuanto dura una reserva si Billing no llego a emitir ni a liberarla. Debe superar el retraso tolerable de Kafka.
+  stock-reservation:
+    ttl: ${CATALOG_STOCK_RESERVATION_TTL:24h}
   # Movimientos de stock de Billing (facturas emitidas) y Purchasing (compras recibidas). Kafka no forma parte de
   # readiness: el consumidor se reintenta en su propio hilo y el inbox (processed_stock_movements) deduplica.
   kafka:
@@ -98,10 +101,12 @@ sanigest:
         - client-id: sanigest-purchasing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
-        # Productos y servicios de las lineas de factura: solo la ficha, con el PRODUCTS_READ del usuario delegado.
+        # Lineas de factura: la ficha (PRODUCTS_READ) y la reserva de existencias al emitir (INVOICES_CREATE).
         - client-id: sanigest-billing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
+            - sanigest.catalog.v1.ProductService/ReserveStock
+            - sanigest.catalog.v1.ProductService/ReleaseStock
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin CATALOG_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:
