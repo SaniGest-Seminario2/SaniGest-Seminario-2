@@ -85,6 +85,11 @@ sanigest:
         - client-id: sanigest-billing-service
           methods:
             - sanigest.customer.v1.CustomerService/GetCustomer
+        # Assistant Service (Python): solo lecturas, con los permisos del usuario que pregunta.
+        - client-id: sanigest-assistant-service
+          methods:
+            - sanigest.customer.v1.CustomerService/GetCustomer
+            - sanigest.customer.v1.CustomerService/ListCustomers
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin CUSTOMER_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:

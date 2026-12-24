@@ -45,7 +45,8 @@ class Settings(BaseSettings):
     # Credencial de servicio entrante: audiencia y scope propios, y llamadores admitidos (todos los métodos).
     service_audience: str = Field(default="sanigest-analytics-service", alias="ANALYTICS_SERVICE_AUDIENCE")
     service_required_scope: str = Field(default="sanigest.analytics.delegated", alias="ANALYTICS_SERVICE_SCOPE")
-    allowed_callers: str = Field(default="sanigest-gateway-service", alias="ANALYTICS_ALLOWED_CALLERS")
+    allowed_callers: str = Field(default="sanigest-gateway-service,sanigest-assistant-service",
+                                 alias="ANALYTICS_ALLOWED_CALLERS")
 
     # Credencial client credentials propia (para llamar a Company Service). El secreto no tiene valor por defecto.
     keycloak_token_uri: str = Field(

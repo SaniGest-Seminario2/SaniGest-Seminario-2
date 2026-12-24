@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { Assistant } from '@/features/assistant/Assistant'
 import { logout } from '@/features/auth/keycloak'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { selectCompany } from '@/features/company/lastCompany'
@@ -40,6 +41,7 @@ export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonR
         </div>
       </div>
       <div className={styles.topActions}>
+        <Assistant />
         <CompanySelector />
         <UserMenu />
       </div>

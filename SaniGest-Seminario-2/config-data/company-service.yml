@@ -130,6 +130,10 @@ sanigest:
         - client-id: sanigest-analytics-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
+        # Assistant Service (Python): solo consulta los permisos del usuario que pregunta.
+        - client-id: sanigest-assistant-service
+          methods:
+            - sanigest.company.v1.CompanyService/CheckPermissions
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin COMPANY_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:

@@ -107,6 +107,11 @@ sanigest:
             - sanigest.catalog.v1.ProductService/GetProduct
             - sanigest.catalog.v1.ProductService/ReserveStock
             - sanigest.catalog.v1.ProductService/ReleaseStock
+        # Assistant Service (Python): solo lecturas, con los permisos del usuario que pregunta.
+        - client-id: sanigest-assistant-service
+          methods:
+            - sanigest.catalog.v1.ProductService/GetProduct
+            - sanigest.catalog.v1.ProductService/ListProducts
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin CATALOG_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:

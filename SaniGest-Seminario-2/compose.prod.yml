@@ -69,6 +69,11 @@ services:
     image: ${IMAGE_REGISTRY}/sanigest-analytics-service:${IMAGE_TAG}
     mem_limit: 256m
 
+  assistant-service:
+    pull_policy: always
+    image: ${IMAGE_REGISTRY}/sanigest-assistant-service:${IMAGE_TAG}
+    mem_limit: 256m
+
   analytics-db:
     mem_limit: 256m
 
