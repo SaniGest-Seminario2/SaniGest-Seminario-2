@@ -9,6 +9,7 @@ import com.sanigest.purchasing.dtos.PurchaseQuery;
 import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PurchaseSort;
+import com.sanigest.purchasing.messaging.PurchaseRecordedOutbox;
 import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.SupplierStatus;
@@ -52,13 +53,16 @@ public class PurchaseService {
     private final SupplierRepository suppliers;
     private final PurchaseNumberSequence numbers;
     private final PurchaseStockOutbox stockOutbox;
+    private final PurchaseRecordedOutbox recordedOutbox;
 
     public PurchaseService(PurchaseRepository repository, SupplierRepository suppliers,
-            PurchaseNumberSequence numbers, PurchaseStockOutbox stockOutbox) {
+            PurchaseNumberSequence numbers, PurchaseStockOutbox stockOutbox,
+            PurchaseRecordedOutbox recordedOutbox) {
         this.repository = repository;
         this.suppliers = suppliers;
         this.numbers = numbers;
         this.stockOutbox = stockOutbox;
+        this.recordedOutbox = recordedOutbox;
     }
 
     /**
@@ -85,6 +89,7 @@ public class PurchaseService {
         }
         if (saved.getStatus() == PurchaseStatus.REGISTERED) {
             stockOutbox.registered(saved);
+            recordedOutbox.registered(saved);
         }
         return loaded(saved);
     }
@@ -118,6 +123,7 @@ public class PurchaseService {
         var saved = repository.saveAndFlush(purchase);
         if (saved.getStatus() == PurchaseStatus.REGISTERED) {
             stockOutbox.registered(saved);
+            recordedOutbox.registered(saved);
         }
         return loaded(saved);
     }

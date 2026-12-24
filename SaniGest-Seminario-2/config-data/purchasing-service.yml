@@ -143,3 +143,5 @@ sanigest.outbox:
 
 purchasing.events:
   stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
+  # Documentos registrados (compras, gastos, activos) para analitica. Clave = companyId.
+  purchases-topic: ${PURCHASING_PURCHASES_TOPIC:purchasing.purchases.v1}

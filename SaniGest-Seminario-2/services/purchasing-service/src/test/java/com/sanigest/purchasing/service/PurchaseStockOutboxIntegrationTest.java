@@ -109,6 +109,7 @@ class PurchaseStockOutboxIntegrationTest {
     }
 
     private List<Map<String, Object>> outbox() {
-        return jdbc.queryForList("SELECT id, payload::text AS payload FROM outbox_events");
+        return jdbc.queryForList("SELECT id, payload::text AS payload FROM outbox_events WHERE topic = ?",
+            StockMovementEvent.DEFAULT_TOPIC);
     }
 }

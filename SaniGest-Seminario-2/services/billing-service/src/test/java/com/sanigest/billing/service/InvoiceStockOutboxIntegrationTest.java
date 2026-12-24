@@ -100,6 +100,6 @@ class InvoiceStockOutboxIntegrationTest {
 
     private List<Map<String, Object>> outbox() {
         return jdbc.queryForList("SELECT id, status, topic, partition_key, aggregate_id, payload::text AS payload "
-            + "FROM outbox_events");
+            + "FROM outbox_events WHERE topic = ?", StockMovementEvent.DEFAULT_TOPIC);
     }
 }
