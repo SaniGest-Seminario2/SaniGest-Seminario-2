@@ -11,6 +11,8 @@ type ModalProps = {
   initialFocusRef?: RefObject<HTMLElement | null>
   footer?: ReactNode
   wide?: boolean
+  /** Clase del `<dialog>`, para un ancho propio. */
+  className?: string
   children: ReactNode
 }
 
@@ -20,7 +22,7 @@ const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([
  * Diálogo modal sobre `<dialog>` nativo: `showModal()` aporta el fondo inerte y la trampa de foco del navegador.
  * Aquí se añaden el foco inicial, Escape controlado (respeta `busy`) y la devolución del foco al elemento que lo abrió.
  */
-export function Modal({ open, title, onClose, busy = false, initialFocusRef, footer, wide = false, children }: ModalProps) {
+export function Modal({ open, title, onClose, busy = false, initialFocusRef, footer, wide = false, className, children }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const returnFocusRef = useRef<HTMLElement | null>(null)
@@ -55,7 +57,7 @@ export function Modal({ open, title, onClose, busy = false, initialFocusRef, foo
   return (
     <dialog
       ref={dialogRef}
-      className={[styles.dialog, wide ? styles.wide : ''].filter(Boolean).join(' ')}
+      className={[styles.dialog, wide ? styles.wide : '', className].filter(Boolean).join(' ')}
       aria-labelledby={titleId}
       onCancel={(event) => {
         // Escape del navegador: se decide aquí si se cierra, para respetar `busy` y mantener `open` como fuente de verdad.

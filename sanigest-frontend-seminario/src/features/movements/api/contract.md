@@ -1,0 +1,28 @@
+# Ingresos y egresos: contrato
+
+El contrato oficial es [`docs/movement-api.md`](../../../../../SaniGest-Seminario-2/docs/movement-api.md) del backend
+(SaniGest-Seminario-2), implementado en billing-service. Referencias: `MovementGatewayController.java` y
+`libraries/billing-contract/src/main/proto/movement.proto`. Si algo de aquí lo contradice, manda la doc.
+
+Las pantallas van detrás de `VITE_FEATURE_MOVEMENTS=true` (encendido en `.env.example`). `VITE_MOCK_MOVEMENTS=false`: el
+mock (`src/mocks/movements.ts`) queda para los tests. Si el contrato cambia, actualizar `model/types.ts`, el mock y estas
+notas en el mismo PR.
+
+## Notas del frontend
+
+- **Acceso** (`model/movementsAccess.ts`, el único sitio que lo decide; solo oculta, el servidor autoriza):
+  `FINANCE_READ` para ver, `FINANCE_MANAGE` para registrar y `REPORTS_EXPORT` para el CSV. "Consultar origen" exige
+  además el acceso a Cuentas por cobrar o por pagar.
+- **Filtros en la URL**: `q` (al API como `search`), `from`, `to`, `type`, `origin`, `method`, `category` y `page`.
+- **Vistas**: un botón alterna el listado y "Flujo de efectivo por fecha" (`view=flow` en la URL, no va al API). Los
+  filtros solo se ven en el listado, pero siguen aplicados en el flujo, que lo avisa.
+- **Indicadores y gráficos**: siempre del `summary`; el cliente no suma filas ni calcula saldos. `openingBalance` y
+  `closingBalance` llegan `null` por ahora.
+- **Pagos a proveedores**: llegan a billing-service por Kafka; un pago recién registrado puede tardar unos segundos en
+  aparecer.
+- **Idempotencia**: una clave por apertura del formulario. Tras un 504 los campos se bloquean y solo cabe "Reintentar"
+  (mismo cuerpo y misma clave) o cerrar: con otro cuerpo, el servidor devolvería el movimiento anterior.
+- **Exportar CSV**: recorre las páginas con `size=100` hasta 5.000 filas (`shared/lib/csv.ts`, común con ventas). El
+  importe va sin signo; lo da la columna Tipo.
+- **Mock autónomo**: sus `REC-9xxxxx` y `PAG-9xxxxx` no existen en otros módulos. Muestra "Datos de prueba" y "Consultar
+  origen" deshabilitado. Fecha inyectable (`createMovementsHandlers({ now })`).

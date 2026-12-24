@@ -43,6 +43,7 @@ Leer el documento del área antes de modificarla.
 - [receivable-api.md](receivable-api.md) — Cuentas por cobrar y cobros (billing-service).
 - [sale-api.md](sale-api.md) — Ventas: consulta de facturas emitidas (billing-service).
 - [cash-api.md](cash-api.md) — Caja: turnos, cobros en caja, arqueo y cierre (billing-service).
+- [movement-api.md](movement-api.md) — Ingresos y egresos: cobros, pagos y movimientos manuales (billing-service).
 - [payable-api.md](payable-api.md) — Cuentas por pagar y pagos a proveedores (purchasing-service).
 
 ## Catálogo

@@ -64,6 +64,11 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=2592000000
+        # Pagos a proveedores para ingresos y egresos (Purchasing -> Billing). Clave = companyId; 7 dias de retencion
+        # porque llevan nombres, referencias bancarias y notas.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
     restart: "no"
 
   gateway-service:
@@ -418,6 +423,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       PURCHASING_PURCHASES_TOPIC: ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1}
+      # Pagos a proveedores hacia Billing (docs/movement-api.md).
+      PURCHASING_SUPPLIER_PAYMENTS_TOPIC: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1}
       # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
@@ -505,6 +512,8 @@ services:
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
       BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
+      # Pagos a proveedores que recibe de Purchasing (docs/movement-api.md).
+      PURCHASING_SUPPLIER_PAYMENTS_TOPIC: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1}
       BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD en .env}
       # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}

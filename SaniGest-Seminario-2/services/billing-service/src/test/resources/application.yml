@@ -14,7 +14,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/sanigest-outbox.sql
+      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/movements.sql,classpath:db/sanigest-outbox.sql
 eureka:
   client:
     enabled: false
@@ -22,6 +22,9 @@ eureka:
 billing:
   grpc:
     port: 0
+  # Sin broker: los registros se entregan directamente a SupplierPaymentConsumer.
+  kafka:
+    enabled: false
 
 # Matriz de servicios y credencial saliente de prueba (valor ficticio: el endpoint de tokens no existe en las pruebas,
 # y los canales solo piden token al hacer una llamada).
@@ -32,7 +35,7 @@ sanigest:
       required-scope: sanigest.billing.delegated
       callers:
         - client-id: sanigest-gateway-service
-          methods: [sanigest.billing.v1.InvoiceService/*, sanigest.billing.v1.ReceivableService/*, sanigest.billing.v1.SaleService/*, sanigest.billing.v1.CashSessionService/*]
+          methods: [sanigest.billing.v1.InvoiceService/*, sanigest.billing.v1.ReceivableService/*, sanigest.billing.v1.SaleService/*, sanigest.billing.v1.CashSessionService/*, sanigest.billing.v1.MovementService/*]
     service-client:
       client-id: sanigest-billing-service
       client-secret: test-only-not-a-secret

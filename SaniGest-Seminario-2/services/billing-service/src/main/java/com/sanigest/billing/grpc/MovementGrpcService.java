@@ -1,0 +1,91 @@
+package com.sanigest.billing.grpc;
+
+import com.sanigest.billing.mappers.MovementGrpcMapper;
+import com.sanigest.billing.metrics.BillingOperationMetrics;
+import com.sanigest.billing.service.MovementFacade;
+import com.sanigest.contract.billing.v1.GetMovementRequest;
+import com.sanigest.contract.billing.v1.ListMovementsRequest;
+import com.sanigest.contract.billing.v1.ListMovementsResponse;
+import com.sanigest.contract.billing.v1.MovementDetailResponse;
+import com.sanigest.contract.billing.v1.MovementServiceGrpc;
+import com.sanigest.contract.billing.v1.RegisterMovementRequest;
+import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.security.grpc.GrpcSecurityContext;
+
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * Capa de entrada gRPC de ingresos y egresos. El JWT y el servicio llamante ya fueron validados por los interceptores;
+ * aquí se reenvía ese JWT a User y Company Service. Importes, terceros, búsqueda y notas nunca se registran.
+ */
+@Component
+public class MovementGrpcService extends MovementServiceGrpc.MovementServiceImplBase {
+
+    private static final Logger log = LoggerFactory.getLogger(MovementGrpcService.class);
+    private static final String LIST = "ListMovements";
+    private static final String GET = "GetMovement";
+    private static final String REGISTER = "RegisterMovement";
+
+    private final MovementGrpcMapper mapper;
+    private final MovementFacade movements;
+    private final BillingOperationMetrics metrics;
+
+    public MovementGrpcService(MovementGrpcMapper mapper, MovementFacade movements, BillingOperationMetrics metrics) {
+        this.mapper = mapper;
+        this.movements = movements;
+        this.metrics = metrics;
+    }
+
+    @Override
+    public void listMovements(ListMovementsRequest request, StreamObserver<ListMovementsResponse> observer) {
+        GrpcUnaryHandler.unary(log, LIST, observer,
+            () -> mapper.toListResponse(movements.list(mapper.toQuery(request), bearer(), mapper::toRow)),
+            listener(LIST));
+    }
+
+    @Override
+    public void getMovement(GetMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
+        GrpcUnaryHandler.unary(log, GET, observer, () -> {
+            if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+            return mapper.toDetail(movements.get(request.getCompanyId(), mapper.toMovementId(request.getMovementId()),
+                bearer()));
+        }, listener(GET));
+    }
+
+    /** La respuesta se emite después del commit (o es el movimiento ya registrado con la misma clave). */
+    @Override
+    public void registerMovement(RegisterMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
+        GrpcUnaryHandler.unary(log, REGISTER, observer, () -> {
+            var command = mapper.toCommand(request);
+            var movement = movements.register(command, bearer());
+            log.info("{}: companyId={}, movementId={}", REGISTER, command.companyId(), movement.getId());
+            return mapper.toDetail(movement);
+        }, listener(REGISTER));
+    }
+
+    private static String bearer() {
+        return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
+    }
+
+    private <T> GrpcUnaryHandler.Listener<T> listener(String operation) {
+        return new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(T response, Duration elapsed) {
+                metrics.succeeded(operation, elapsed);
+            }
+
+            @Override
+            public void failed(ErrorCode code, Duration elapsed) {
+                metrics.failed(operation, code, elapsed);
+            }
+        };
+    }
+}

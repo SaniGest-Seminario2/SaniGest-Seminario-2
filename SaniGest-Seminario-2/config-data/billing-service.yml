@@ -18,7 +18,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/sanigest-outbox.sql
+      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/movements.sql,classpath:db/sanigest-outbox.sql
 
   security:
     oauth2:
@@ -55,6 +55,13 @@ management:
 billing:
   grpc:
     port: ${BILLING_GRPC_PORT:50056}
+  # Pagos a proveedores de Purchasing Service, para ingresos y egresos (docs/movement-api.md). Kafka no forma parte de
+  # readiness: el consumidor se reintenta en su propio hilo y supplier_payment_movements deduplica.
+  kafka:
+    enabled: ${BILLING_KAFKA_ENABLED:true}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    group-id: ${BILLING_KAFKA_GROUP_ID:sanigest-billing-service-v1}
+    supplier-payments-topic: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:purchasing.supplier-payments.v1}
 
 # Dependencias gRPC (fuera de la transaccion): identidad del actor y autorizacion (CheckPermissions).
 user:
@@ -96,6 +103,7 @@ sanigest:
             - sanigest.billing.v1.ReceivableService/*
             - sanigest.billing.v1.SaleService/*
             - sanigest.billing.v1.CashSessionService/*
+            - sanigest.billing.v1.MovementService/*
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin BILLING_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:

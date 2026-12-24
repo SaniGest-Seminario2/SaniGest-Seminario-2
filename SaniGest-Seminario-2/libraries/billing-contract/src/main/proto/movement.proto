@@ -1,0 +1,133 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "invoice.proto";
+import "receivable.proto";
+
+// Ingresos y egresos: entradas y salidas efectivas de dinero de una empresa. Reúne los cobros de facturas (REC-), los
+// pagos a proveedores (PAG-, que llegan de Purchasing Service por Kafka) y los movimientos manuales (MOV-), los únicos
+// que se registran aquí. Un movimiento es inmutable. Toda operación es delegada: el actor sale del JWT reenviado y la
+// autorización se evalúa en Company Service (CheckPermissions). Consultar: FINANCE_READ. Registrar: FINANCE_MANAGE.
+// Ver docs/movement-api.md.
+//
+// Dinero como cadena decimal con 2 decimales, sin signo salvo net; fechas AAAA-MM-DD en America/Santo_Domingo.
+service MovementService {
+  // Página del más reciente al más antiguo, con el resumen de todo el filtro.
+  rpc ListMovements(ListMovementsRequest) returns (ListMovementsResponse);
+  // NOT_FOUND si no existe, es de otra empresa o el id no es un UUID.
+  rpc GetMovement(GetMovementRequest) returns (MovementDetailResponse);
+  // Registra un movimiento manual. Idempotente por idempotency_key.
+  rpc RegisterMovement(RegisterMovementRequest) returns (MovementDetailResponse);
+}
+
+enum MovementType {
+  MOVEMENT_TYPE_UNSPECIFIED = 0;              // En los filtros: todos
+  MOVEMENT_TYPE_INCOME = 1;
+  MOVEMENT_TYPE_EXPENSE = 2;
+  MOVEMENT_TYPE_INTERNAL_TRANSFER = 3;        // Entre cuentas propias: no suma en el resumen
+}
+
+enum MovementOrigin {
+  MOVEMENT_ORIGIN_UNSPECIFIED = 0;            // En los filtros: todos
+  MOVEMENT_ORIGIN_COLLECTION = 1;             // Cobro de factura
+  MOVEMENT_ORIGIN_SUPPLIER_PAYMENT = 2;
+  MOVEMENT_ORIGIN_MANUAL = 3;
+}
+
+enum MovementAccount {
+  MOVEMENT_ACCOUNT_UNSPECIFIED = 0;           // Sin cuenta: cobros y pagos aún no la guardan
+  MOVEMENT_ACCOUNT_GENERAL_CASH = 1;
+  MOVEMENT_ACCOUNT_PETTY_CASH = 2;
+  MOVEMENT_ACCOUNT_BANCO_POPULAR = 3;
+  MOVEMENT_ACCOUNT_BANRESERVAS = 4;
+  MOVEMENT_ACCOUNT_CARDS_RECEIVABLE = 5;
+}
+
+message ListMovementsRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  string query = 4;                           // Número, concepto o referencia (máx. 100). SENSIBLE: no registrar
+  string from = 5;                            // AAAA-MM-DD sobre la fecha del movimiento, inclusive
+  string to = 6;
+  MovementType type = 7;
+  MovementOrigin origin = 8;
+  PaymentMethod method = 9;
+  string category = 10;                       // Texto exacto (máx. 100)
+}
+
+message GetMovementRequest {
+  int64 company_id = 1;
+  string movement_id = 2;
+}
+
+message RegisterMovementRequest {
+  int64 company_id = 1;
+  MovementType type = 2;
+  string date = 3;                            // No posterior a hoy
+  string category = 4;                        // De la lista de su tipo; vacía en una transferencia interna
+  string concept = 5;                         // Obligatorio (máx. 200)
+  PaymentMethod method = 6;                   // Sin valor en una transferencia interna
+  MovementAccount account = 7;                // Recibe en un ingreso, paga en un egreso, origen en una transferencia
+  MovementAccount destination_account = 8;    // Solo en una transferencia interna; distinta de account
+  string party = 9;                           // Opcional (máx. 200); vacía en una transferencia interna
+  string reference = 10;                      // Obligatoria con TRANSFER y CHECK (máx. 50)
+  string amount = 11;                         // > 0
+  string notes = 12;                          // Opcional (máx. 500)
+  string idempotency_key = 13;                // UUID obligatorio
+}
+
+message Movement {
+  string id = 1;
+  string number = 2;                          // REC-, PAG- o MOV-, según el origen
+  string date = 3;
+  string concept = 4;
+  string category = 5;                        // Vacía en una transferencia interna
+  MovementType type = 6;
+  MovementOrigin origin = 7;
+  PaymentMethod method = 8;                   // Sin valor en una transferencia interna
+  string amount = 9;
+}
+
+// SENSIBLE: datos de terceros, referencia bancaria y notas.
+message MovementDetailResponse {
+  Movement movement = 1;
+  MovementAccount account = 2;
+  MovementAccount destination_account = 3;
+  string party = 4;
+  string reference = 5;
+  string notes = 6;
+  string source_id = 7;                       // Factura del cobro o compra del pago; vacío si es manual
+  string created_by = 8;                      // Nombre visible del autor
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message MovementDayFlow {
+  string day = 1;
+  string income = 2;
+  string expense = 3;
+}
+
+message MovementCategoryTotal {
+  string category = 1;
+  string total = 2;
+}
+
+// Sobre todo el filtro, sin transferencias internas.
+message MovementSummary {
+  string income = 1;
+  string expense = 2;
+  string net = 3;                             // income − expense; puede ser negativo
+  repeated MovementDayFlow by_day = 4;        // Del día más antiguo al más reciente
+  repeated MovementCategoryTotal expenses_by_category = 5;  // De mayor a menor
+  repeated string categories = 6;             // Las del filtro sin aplicar category
+}
+
+message ListMovementsResponse {
+  repeated Movement movements = 1;
+  InvoicePageInfo page = 2;
+  MovementSummary summary = 3;
+}

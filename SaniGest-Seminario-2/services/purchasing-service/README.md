@@ -15,4 +15,5 @@ mvn -pl services/purchasing-service -am test   # Testcontainers: requiere Docker
 
 Paquetes: `client` (User/Company/Catalog Service), `policy` (reglas de proveedores y compras, cálculo de importes), `service` (fachada fuera de
 transacción + servicio `@Transactional`), `grpc`, `mappers`, `metrics`, `entity`, `repository`, `enums`, `dtos`,
-`config`, `utils`. No hay `messaging`: todavía no publica eventos.
+`config`, `utils`, `messaging` (outbox: existencias, compras registradas y pagos a proveedores para ingresos y egresos,
+[docs/movement-api.md](../../docs/movement-api.md)).

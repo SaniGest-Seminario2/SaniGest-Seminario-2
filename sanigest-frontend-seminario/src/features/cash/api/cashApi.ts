@@ -66,7 +66,7 @@ export const cashApi = baseApi.injectEndpoints({
         url: sessions(companyId, `/${encodeURIComponent(sessionId)}/collections`), method: 'POST', body,
         headers: { 'Idempotency-Key': idempotencyKey },
       }),
-      invalidatesTags: (_r, error) => (changed(error) ? ['CashSession', 'Receivable', 'Invoice', 'Customer'] : []),
+      invalidatesTags: (_r, error) => (changed(error) ? ['CashSession', 'Receivable', 'Invoice', 'Customer', 'Movement'] : []),
       async onQueryStarted({ companyId, sessionId, body }, { dispatch, getState, queryFulfilled }) {
         let data: CreateCollectionResponse
         try {

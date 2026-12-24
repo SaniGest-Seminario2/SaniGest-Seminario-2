@@ -155,27 +155,6 @@
   }
 }
 
-/* Impresión: solo la sección marcada (el recibo o el cierre). El menú y la barra los oculta AppLayout. */
-@media print {
-  body:has([data-printing]) * {
-    visibility: hidden;
-  }
-  body:has([data-printing]) [data-printing],
-  body:has([data-printing]) [data-printing] * {
-    visibility: visible;
-  }
-  [data-printing] {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    border: 0;
-    box-shadow: none;
-  }
-  [data-printing] button {
-    display: none;
-  }
-}
-
 /* Medios del recibo: uno por línea, con su cobro de factura `REC-…` como dato secundario. */
 .tenders {
   margin: 0;

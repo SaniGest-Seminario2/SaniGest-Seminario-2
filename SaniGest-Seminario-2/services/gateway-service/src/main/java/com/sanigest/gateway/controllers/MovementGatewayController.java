@@ -1,0 +1,181 @@
+package com.sanigest.gateway.controllers;
+
+import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
+
+import com.sanigest.contract.billing.v1.GetMovementRequest;
+import com.sanigest.contract.billing.v1.ListMovementsRequest;
+import com.sanigest.contract.billing.v1.MovementAccount;
+import com.sanigest.contract.billing.v1.MovementOrigin;
+import com.sanigest.contract.billing.v1.MovementType;
+import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.contract.billing.v1.RegisterMovementRequest;
+import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.mappers.MovementRestMapper;
+import com.sanigest.gateway.mappers.ReceivableRestMapper;
+import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.grpc.billing.MovementServiceClient;
+import com.sanigest.http.response.ApiResponse;
+
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.UnsupportedMediaTypeStatusException;
+
+import reactor.core.publisher.Mono;
+
+/**
+ * API REST de ingresos y egresos ({@code /companies/{companyId}/movements}): cobros de facturas, pagos a proveedores y
+ * movimientos manuales. Reenvía el JWT a Billing Service, que autoriza con {@code FINANCE_READ} (listado y detalle) y
+ * {@code FINANCE_MANAGE} (registrar). Aquí solo se valida la forma: tipos JSON, obligatorios, valores de enums y
+ * propiedades permitidas; las reglas por tipo son del servicio. Ver docs/movement-api.md.
+ */
+@RestController
+@RequestMapping("/companies/{companyId}/movements")
+public class MovementGatewayController {
+
+    static final String LISTED_MESSAGE = "Movimientos obtenidos";
+    static final String FOUND_MESSAGE = "Movimiento obtenido";
+    static final String REGISTERED_MESSAGE = "Movimiento registrado correctamente";
+    static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+    static final int MAX_TEXT = 100;
+    static final Set<String> MOVEMENT_PROPERTIES = Set.of("type", "date", "category", "concept", "method", "account",
+        "destinationAccount", "party", "reference", "amount", "notes");
+
+    private final MovementServiceClient client;
+
+    public MovementGatewayController(MovementServiceClient client) {
+        this.client = client;
+    }
+
+    /**
+     * Página del más reciente al más antiguo, con {@code summary} de todo el filtro. {@code search} busca en número,
+     * concepto y referencia; {@code from}/{@code to} van sobre la fecha del movimiento. Segura de reintentar.
+     */
+    @GetMapping
+    public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "page", required = false) String page,
+            @RequestParam(value = "size", required = false) String size,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "type", required = false) String type,
+            @RequestParam(value = "origin", required = false) String origin,
+            @RequestParam(value = "method", required = false) String method,
+            @RequestParam(value = "category", required = false) String category) {
+        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
+        var shape = new RequestShape();
+        var request = ListMovementsRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
+            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setQuery(text(shape, "search", search))
+            .setFrom(from == null ? "" : from.strip())
+            .setTo(to == null ? "" : to.strip())
+            .setType(shape.enumParam("type", type, MovementRestMapper::parseType,
+                MovementType.MOVEMENT_TYPE_UNSPECIFIED, MovementRestMapper.TYPES))
+            .setOrigin(shape.enumParam("origin", origin, MovementRestMapper::parseOrigin,
+                MovementOrigin.MOVEMENT_ORIGIN_UNSPECIFIED, MovementRestMapper.ORIGINS))
+            .setMethod(shape.enumParam("method", method, ReceivableRestMapper::parseMethod,
+                PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, ReceivableRestMapper.METHODS))
+            .setCategory(text(shape, "category", category))
+            .build();
+        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        return unary("ListMovements", observer -> client.listMovements(request, authorization, observer),
+            HttpStatus.OK, LISTED_MESSAGE, MovementRestMapper::movements);
+    }
+
+    /** Detalle; 404 si no existe, es de otra empresa o el id no es un UUID. Segura de reintentar. */
+    @GetMapping("/{movementId}")
+    public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
+            @PathVariable("movementId") String movementId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
+        var shape = new RequestShape();
+        var request = GetMovementRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+            .setMovementId(movementId).build();
+        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        return unary("GetMovement", observer -> client.getMovement(request, authorization, observer),
+            HttpStatus.OK, FOUND_MESSAGE, MovementRestMapper::detail);
+    }
+
+    /**
+     * Registra un movimiento manual. Exige {@code Idempotency-Key} (UUID). 201 con el detalle, también cuando la clave
+     * ya se había usado: tras un 504 el cliente puede repetirlo con la misma clave, sin duplicarlo.
+     */
+    @PostMapping
+    public Mono<ResponseEntity<ApiResponse<?>>> register(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            String key = key(shape, idempotencyKey);
+            shape.onlyAllowed(json, MOVEMENT_PROPERTIES);
+            var request = RegisterMovementRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setType(shape.enumParam("type", required(shape, json, "type"), MovementRestMapper::parseType,
+                    MovementType.MOVEMENT_TYPE_UNSPECIFIED, MovementRestMapper.TYPES))
+                .setDate(required(shape, json, "date"))
+                .setCategory(shape.optionalText(json, "category"))
+                .setConcept(required(shape, json, "concept"))
+                .setMethod(shape.enumParam("method", shape.optionalText(json, "method"),
+                    ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,
+                    ReceivableRestMapper.METHODS))
+                .setAccount(shape.enumParam("account", required(shape, json, "account"),
+                    MovementRestMapper::parseAccount, MovementAccount.MOVEMENT_ACCOUNT_UNSPECIFIED,
+                    MovementRestMapper.ACCOUNTS))
+                .setDestinationAccount(shape.enumParam("destinationAccount",
+                    shape.optionalText(json, "destinationAccount"), MovementRestMapper::parseAccount,
+                    MovementAccount.MOVEMENT_ACCOUNT_UNSPECIFIED, MovementRestMapper.ACCOUNTS))
+                .setParty(shape.optionalText(json, "party"))
+                .setReference(shape.optionalText(json, "reference"))
+                .setAmount(required(shape, json, "amount"))
+                .setNotes(shape.optionalText(json, "notes"))
+                .setIdempotencyKey(key)
+                .build();
+            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            return unary("RegisterMovement", observer -> client.registerMovement(request, authorization, observer),
+                HttpStatus.CREATED, REGISTERED_MESSAGE, MovementRestMapper::detail);
+        });
+    }
+
+    private static String required(RequestShape shape, Map<String, Object> json, String field) {
+        String value = shape.requiredText(json, field);
+        return value == null ? "" : value;
+    }
+
+    private static String text(RequestShape shape, String field, String value) {
+        if (value == null) return "";
+        String text = value.strip();
+        if (text.length() > MAX_TEXT) shape.add(field + ": No debe superar " + MAX_TEXT + " caracteres");
+        return text;
+    }
+
+    private static String key(RequestShape shape, String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+            return "";
+        }
+        return shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
+    }
+
+    @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
+    ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
+            "Content-Type: Debe ser application/json");
+    }
+}

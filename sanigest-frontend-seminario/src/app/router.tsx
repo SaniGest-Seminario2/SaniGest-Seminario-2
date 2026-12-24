@@ -27,6 +27,7 @@ import { SalesListRoute } from '@/features/sales/SalesListPage'
 import { CashRoute } from '@/features/cash/CashPage'
 import { CashSessionDetailRoute } from '@/features/cash/CashSessionDetailPage'
 import { CashSessionsRoute } from '@/features/cash/CashSessionsPage'
+import { MovementsRoute } from '@/features/movements/MovementsPage'
 import { PayableDetailRoute } from '@/features/payables/PayableDetailPage'
 import { PayablesListRoute } from '@/features/payables/PayablesListPage'
 import { ReceivableDetailRoute } from '@/features/receivables/ReceivableDetailPage'
@@ -112,6 +113,8 @@ export const routes: RouteObject[] = [
               // Detrás de VITE_FEATURE_PAYABLES: con el flag apagado responde "Página no encontrada".
               { path: 'payables', element: <PayablesListRoute /> },
               { path: 'payables/:purchaseId', element: <PayableDetailRoute /> },
+              // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ: con el flag apagado responde "Página no encontrada".
+              { path: 'movements', element: <MovementsRoute /> },
               // Detrás de VITE_FEATURE_CASH: con el flag apagado responde "Página no encontrada".
               { path: 'cash', element: <CashRoute /> },
               { path: 'cash/sessions', element: <CashSessionsRoute /> },

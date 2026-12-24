@@ -11,6 +11,7 @@ import com.sanigest.purchasing.dtos.SupplierPaymentResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierPayment;
 import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
 import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
 import com.sanigest.purchasing.repository.PayableSpecifications;
 import com.sanigest.purchasing.repository.PayableTotalsQuery;
@@ -33,7 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Persistencia de cuentas por pagar y pagos a proveedores. Sin llamadas remotas: identidad y autorización las resuelve
  * {@link PayableFacade} antes de abrir la transacción. El pago, su número de comprobante y el nuevo saldo del registro
- * se escriben juntos: si algo falla, no queda nada a medias. Purchasing es el único dueño de {@code balance} y
+ * se escriben juntos, con su evento para "Ingresos y egresos" ({@link SupplierPaymentOutbox}): si algo falla, no queda
+ * nada a medias. Purchasing es el único dueño de {@code balance} y
  * {@code paymentStatus}.
  */
 @Service
@@ -48,13 +50,15 @@ public class PayableService {
     private final SupplierPaymentRepository payments;
     private final SupplierPaymentNumberSequence numbers;
     private final PayableTotalsQuery totals;
+    private final SupplierPaymentOutbox outbox;
 
     public PayableService(PurchaseRepository purchases, SupplierPaymentRepository payments,
-            SupplierPaymentNumberSequence numbers, PayableTotalsQuery totals) {
+            SupplierPaymentNumberSequence numbers, PayableTotalsQuery totals, SupplierPaymentOutbox outbox) {
         this.purchases = purchases;
         this.payments = payments;
         this.numbers = numbers;
         this.totals = totals;
+        this.outbox = outbox;
     }
 
     /** Página ya convertida dentro de la transacción, más los totales del filtro completo. Orden estable. */
@@ -125,12 +129,15 @@ public class PayableService {
             command.paymentDate(), command.method(), command.reference(), command.notes(), command.idempotencyKey(),
             actorId, actorName);
         purchase.applyPayment(command.amount());
+        SupplierPaymentResult result;
         try {
-            payments.saveAndFlush(payment);
-            return new SupplierPaymentResult(payment, purchases.saveAndFlush(purchase));
+            // La instancia guardada es la que lleva createdAt.
+            result = new SupplierPaymentResult(payments.saveAndFlush(payment), purchases.saveAndFlush(purchase));
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
         }
+        outbox.registered(result.payment(), purchase);
+        return result;
     }
 
     private static void append(StringBuilder errors, String field, String message) {
