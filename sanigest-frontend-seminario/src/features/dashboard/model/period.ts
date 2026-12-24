@@ -1,0 +1,63 @@
+import { addDays, todayIso } from '@/shared/lib/businessDate'
+
+/** Períodos rápidos del dashboard, en días de calendario de la empresa (`todayIso`). */
+export const DASHBOARD_PERIODS = ['last7', 'last30', 'month', 'lastMonth', 'year'] as const
+export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number]
+export type Range = { from: string; to: string }
+
+export const DASHBOARD_PERIOD_LABELS: Readonly<Record<DashboardPeriod, string>> = {
+  last7: '7 días', last30: '30 días', month: 'Este mes', lastMonth: 'Mes anterior', year: 'Este año',
+}
+export const DEFAULT_DASHBOARD_PERIOD: DashboardPeriod = 'last30'
+/** El mismo tope que analytics-service. */
+export const MAX_RANGE_DAYS = 366
+export const MIN_DATE = '2000-01-01'
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const lastDayOf = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate()
+
+export function dashboardRange(period: DashboardPeriod, now: Date = new Date()): Range {
+  const today = todayIso(now)
+  const [year, month] = today.split('-').map(Number)
+  switch (period) {
+    case 'last7':
+      return { from: addDays(today, -6), to: today }
+    case 'last30':
+      return { from: addDays(today, -29), to: today }
+    case 'month':
+      return { from: `${year}-${pad(month)}-01`, to: today }
+    case 'lastMonth': {
+      const [y, m] = month === 1 ? [year - 1, 12] : [year, month - 1]
+      return { from: `${y}-${pad(m)}-01`, to: `${y}-${pad(m)}-${pad(lastDayOf(y, m))}` }
+    }
+    case 'year':
+      return { from: `${year}-01-01`, to: today }
+  }
+}
+
+export function dashboardPeriodOf(range: Range, now: Date = new Date()): DashboardPeriod | null {
+  return DASHBOARD_PERIODS.find((p) => {
+    const r = dashboardRange(p, now)
+    return r.from === range.from && r.to === range.to
+  }) ?? null
+}
+
+/** Días entre dos fechas ISO, ambas incluidas. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
+}
+
+/** Mismo largo, justo antes: contra qué se comparan los indicadores. */
+export function previousRange({ from, to }: Range): Range {
+  const span = daysBetween(from, to)
+  return { from: addDays(from, -span), to: addDays(from, -1) }
+}
+
+/** Mensaje de validación del rango, o `null` si es válido. */
+export function rangeError(from: string | undefined, to: string | undefined): string | null {
+  if (!from || !to) return 'Indica las fechas "Desde" y "Hasta".'
+  if (from < MIN_DATE || to < MIN_DATE) return 'Las fechas deben ser posteriores al 01/01/2000.'
+  if (from > to) return '"Desde" debe ser anterior o igual a "Hasta".'
+  if (daysBetween(from, to) > MAX_RANGE_DAYS) return `El rango no puede superar ${MAX_RANGE_DAYS} días.`
+  return null
+}

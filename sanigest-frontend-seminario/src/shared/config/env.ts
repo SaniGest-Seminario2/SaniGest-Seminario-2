@@ -90,6 +90,17 @@ export const featureFlags = {
     return flag(import.meta.env.VITE_MOCK_SALES)
   },
   /**
+   * Dashboard (ruta `/dashboard` y su menú): indicadores de ventas y compras de analytics-service (docs/analytics-api.md
+   * del backend). Los datos son eventualmente consistentes: llegan por eventos.
+   */
+  get dashboard(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_DASHBOARD)
+  },
+  /** Handlers de MSW de analítica en el navegador; apagados por defecto, el mock queda para los tests. */
+  get mockDashboard(): boolean {
+    return flag(import.meta.env.VITE_MOCK_DASHBOARD)
+  },
+  /**
    * Cuentas por cobrar (rutas `/receivables/...` y menú), servidas por billing-service; contrato en
    * src/features/receivables/api/contract.md.
    */

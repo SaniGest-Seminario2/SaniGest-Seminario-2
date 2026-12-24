@@ -94,3 +94,8 @@ local fuera de Docker; en compose se definen en `compose.yml`. La contraseña de
 
 - Carga inicial (backfill) de facturas y compras anteriores a los eventos.
 - TLS en gRPC (al preparar producción).
+
+## Datos de prueba en local
+
+Los crea el servicio `dev-seed` de `compose.override.yml` al levantar en local (ver docs/docker.md): llegan aquí por
+los eventos de billing y purchasing, como en producción.
