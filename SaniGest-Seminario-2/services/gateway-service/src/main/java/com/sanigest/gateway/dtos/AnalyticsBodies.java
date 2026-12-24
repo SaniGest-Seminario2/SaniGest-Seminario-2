@@ -25,6 +25,19 @@ public final class AnalyticsBodies {
 
     public record DailyPurchases(Range range, List<DailyPurchase> days) {}
 
+    /** {@code projected} es {@code null} si no hay historial suficiente para estimar. */
+    public record SalesProjection(Range month, String asOf, String actual, String projected, String previousMonth,
+            int historyDays) {}
+
+    public record SalesDrop(Range period, String total, String expected) {}
+
+    public record InactiveCustomer(String customerId, String lastPurchase, int daysSince, int usualIntervalDays,
+            String total) {}
+
+    /** {@code salesDrop} es {@code null} si no hay caída o si no se pudo evaluar ({@code salesEvaluated}). */
+    public record Alerts(String asOf, boolean salesEvaluated, SalesDrop salesDrop, long inactiveCustomerCount,
+            List<InactiveCustomer> inactiveCustomers) {}
+
     public record TopProduct(String productId, String productName, String itemType, String quantity, String total) {}
 
     public record TopProducts(Range range, List<TopProduct> products) {}

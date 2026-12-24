@@ -12,6 +12,21 @@ export type AnalyticsSummary = { range: AnalyticsRange; sales: SalesTotals; purc
 export type DailySale = { day: string; count: number; total: string; cash: string; credit: string }
 export type DailySales = { range: AnalyticsRange; days: DailySale[] }
 
+/** Cierre estimado del mes en curso. `projected` es `null` si hay menos de 14 días de historial. */
+export type SalesProjection = {
+  month: AnalyticsRange; asOf: string; actual: string; projected: string | null; previousMonth: string; historyDays: number
+}
+
+export type SalesDrop = { period: AnalyticsRange; total: string; expected: string }
+export type InactiveCustomer = {
+  customerId: string; lastPurchase: string; daysSince: number; usualIntervalDays: number; total: string
+}
+/** `salesDrop` es `null` si no hay caída o si no se pudo evaluar. `inactiveCustomers` trae hasta 10 de `inactiveCustomerCount`. */
+export type Alerts = {
+  asOf: string; salesEvaluated: boolean; salesDrop: SalesDrop | null
+  inactiveCustomerCount: number; inactiveCustomers: InactiveCustomer[]
+}
+
 export const PURCHASE_TYPES = ['PURCHASE', 'EXPENSE', 'ASSET'] as const
 export type PurchaseType = (typeof PURCHASE_TYPES)[number]
 export type DailyPurchase = { day: string; type: PurchaseType; count: number; total: string }

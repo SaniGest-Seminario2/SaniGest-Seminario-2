@@ -20,8 +20,8 @@ from app.clients.company_permissions import (
 from app.config.settings import Settings
 from app.grpc.generated import analytics_pb2 as pb
 from app.grpc.generated import analytics_pb2_grpc
-from app.queries import dashboard
-from app.queries.ranges import DateRange, InvalidRange, resolve
+from app.queries import alerts, dashboard, projection
+from app.queries.ranges import DateRange, InvalidRange, business_today, resolve
 
 log = logging.getLogger(__name__)
 
@@ -53,13 +53,21 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
         self._permissions = permissions
 
     async def _authorize(self, company_id: int, start: str, end: str, context) -> DateRange:
-        if company_id <= 0:
-            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "company_id: Debe ser positivo")
+        await self._require_company(company_id, context)
         try:
             r = resolve(start, end, timezone=self._settings.business_timezone,
                         default_days=self._settings.default_range_days, max_days=self._settings.max_range_days)
         except InvalidRange as e:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(e))
+        await self._require_reports_read(company_id, context)
+        return r
+
+    @staticmethod
+    async def _require_company(company_id: int, context) -> None:
+        if company_id <= 0:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "company_id: Debe ser positivo")
+
+    async def _require_reports_read(self, company_id: int, context) -> None:
         metadata = dict(context.invocation_metadata() or ())
         try:
             await self._permissions.require(company_id, REPORTS_READ, metadata["authorization"],
@@ -71,7 +79,6 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
         except PermissionCheckUnavailable:
             log.warning("No se pudo verificar permisos con Company Service (company_id=%s)", company_id)
             await context.abort(grpc.StatusCode.UNAVAILABLE, "Servicio de empresas no disponible")
-        return r
 
     @staticmethod
     def _range(r: DateRange) -> pb.DateRange:
@@ -112,6 +119,39 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
                               total=money(d.total))
             for d in days
         ])
+
+    async def GetSalesProjection(self, request, context):
+        await self._require_company(request.company_id, context)
+        await self._require_reports_read(request.company_id, context)
+        async with self._pool.connection() as conn:
+            p = await projection.sales_projection(conn, request.company_id,
+                                                  business_today(self._settings.business_timezone))
+        return pb.SalesProjectionResponse(
+            month=self._range(p.month), as_of=p.as_of.isoformat(), actual=money(p.actual),
+            projected=None if p.projected is None else money(p.projected),
+            previous_month=money(p.previous_month), history_days=p.history_days,
+        )
+
+    async def GetAlerts(self, request, context):
+        await self._require_company(request.company_id, context)
+        await self._require_reports_read(request.company_id, context)
+        today = business_today(self._settings.business_timezone)
+        async with self._pool.connection() as conn:
+            sales = await alerts.sales_check(conn, request.company_id, today)
+            inactive = await alerts.inactive_customers(conn, request.company_id, today)
+        drop = sales.drop
+        return pb.AlertsResponse(
+            as_of=today.isoformat(), sales_evaluated=sales.evaluated,
+            sales_drop=drop and pb.SalesDrop(period=self._range(drop.period), total=money(drop.total),
+                                             expected=money(drop.expected)),
+            inactive_customer_count=inactive.count,
+            inactive_customers=[
+                pb.InactiveCustomer(customer_id=c.customer_id, last_purchase=c.last_purchase.isoformat(),
+                                    days_since=c.days_since, usual_interval_days=c.usual_interval,
+                                    total=money(c.total))
+                for c in inactive.customers
+            ],
+        )
 
     async def GetTopProducts(self, request, context):
         if request.limit < 0 or request.limit > MAX_TOP_LIMIT:

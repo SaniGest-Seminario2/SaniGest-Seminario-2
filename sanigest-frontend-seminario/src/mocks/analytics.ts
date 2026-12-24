@@ -1,5 +1,5 @@
 import { delay, http } from 'msw'
-import { ITEM_TYPES, type DailyPurchase, type DailySale, type TopProduct } from '@/features/dashboard/model/types'
+import { ITEM_TYPES, type Alerts, type DailyPurchase, type DailySale, type SalesProjection, type TopProduct } from '@/features/dashboard/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
@@ -13,6 +13,7 @@ import { companyOf, dateParam, enumParam, MOCK_LATENCY_MS, queryInt, respond } f
  */
 
 const MAX_DAYS = 366
+const HISTORY_DAYS = 56
 
 type Range = { from: string; to: string }
 
@@ -52,6 +53,41 @@ function purchasesOf(range: Range): DailyPurchase[] {
     ...(weekday(day) === 1 ? [{ day, type: 'PURCHASE' as const, count: 1, total: '3800.00' }] : []),
     ...(dayOfMonth(day) === 15 ? [{ day, type: 'EXPENSE' as const, count: 1, total: '12500.00' }] : []),
   ])
+}
+
+/** Los mismos promedios que analytics-service (56 días por día de la semana), con historial siempre completo. */
+function projectionOf(today: string): SalesProjection {
+  const totalOf = (range: Range) => sum(salesOf(range).map((d) => d.total))
+  const [year, month] = today.split('-').map(Number)
+  const first = `${today.slice(0, 7)}-01`
+  const last = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+  const previousLast = addDays(first, -1)
+  const history = salesOf({ from: addDays(today, -HISTORY_DAYS), to: addDays(today, -1) })
+  /** Suma de las 8 muestras de ese día de la semana: el promedio × 8, para dividir una sola vez. */
+  const samples = (day: string) => history.filter((d) => weekday(d.day) === weekday(day)).reduce((n, d) => n + toCents(d.total), 0n)
+  const weeks = BigInt(HISTORY_DAYS / 7)
+  const soldToday = toCents(totalOf({ from: today, to: today })) * weeks
+  const restOfToday = samples(today) > soldToday ? samples(today) - soldToday : 0n
+  const rest = today === last ? [] : eachDay({ from: addDays(today, 1), to: last })
+  const pending = (rest.reduce((n, day) => n + samples(day), restOfToday) + weeks / 2n) / weeks
+  const actual = totalOf({ from: first, to: today })
+  return {
+    month: { from: first, to: last }, asOf: today, actual, projected: addMoney(actual, fromCents(pending)),
+    previousMonth: totalOf({ from: `${previousLast.slice(0, 7)}-01`, to: previousLast }), historyDays: HISTORY_DAYS,
+  }
+}
+
+/** Ejemplo fijo relativo a hoy. Los ids son los de los dos primeros clientes del mock de clientes. */
+function alertsOf(companyId: number, today: string): Alerts {
+  const customer = (i: number, daysSince: number, usualIntervalDays: number, total: string) => ({
+    customerId: `00000000-0000-4000-9000-${String(companyId).padStart(4, '0')}${String(i).padStart(8, '0')}`,
+    lastPurchase: addDays(today, -daysSince), daysSince, usualIntervalDays, total,
+  })
+  return {
+    asOf: today, salesEvaluated: true,
+    salesDrop: { period: { from: addDays(today, -14), to: addDays(today, -1) }, total: '32500.00', expected: '50000.00' },
+    inactiveCustomerCount: 2, inactiveCustomers: [customer(0, 45, 12, '86400.00'), customer(1, 21, 5, '31250.00')],
+  }
 }
 
 const PRODUCTS: readonly Omit<TopProduct, 'quantity' | 'total'>[] = [
@@ -104,6 +140,18 @@ export function createAnalyticsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       })
     })),
     http.get(`${base}/sales/daily`, withRange((range) => respond(200, true, 'OK', { range, days: salesOf(range) }))),
+    http.get(`${base}/sales/projection`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      return respond(200, true, 'OK', projectionOf(todayIso(now())))
+    }),
+    http.get(`${base}/alerts`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      return respond(200, true, 'OK', alertsOf(companyId, todayIso(now())))
+    }),
     http.get(`${base}/purchases/daily`, withRange((range) => respond(200, true, 'OK', { range, days: purchasesOf(range) }))),
     http.get(`${base}/products/top`, withRange((range, url) => {
       const errors: string[] = []

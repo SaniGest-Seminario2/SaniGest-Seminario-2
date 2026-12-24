@@ -16,7 +16,7 @@ purchasing.purchases.v1 ─┘                            └─ vistas daily_sa
 - **Migraciones:** `app/db/migrations/NNN_*.sql`, aplicadas en orden al arrancar. No se edita una ya aplicada.
 
 - **API (gRPC, puerto 50057):** `sanigest.analytics.v1.AnalyticsService` para el gateway: resumen, ventas y compras por
-  día y productos más vendidos ([docs/analytics-api.md](../../docs/analytics-api.md)). Cada llamada exige los dos JWT
+  día, productos más vendidos, proyección de ventas del mes y alertas ([docs/analytics-api.md](../../docs/analytics-api.md)). Cada llamada exige los dos JWT
   (servicio y usuario, como los servicios Java) y `REPORTS_READ` en Company Service (fail-closed).
 
 ## Estructura

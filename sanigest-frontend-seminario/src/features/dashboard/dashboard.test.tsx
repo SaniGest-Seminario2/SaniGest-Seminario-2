@@ -33,7 +33,7 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-function setup(entry = '/dashboard', permissions: string[] = ['REPORTS_READ']) {
+function setup(entry = '/dashboard', permissions: string[] = ['REPORTS_READ', 'CUSTOMERS_READ']) {
   const urls: URL[] = []
   server.use(
     permissionsHandler({ 1: permissions }),
@@ -42,6 +42,9 @@ function setup(entry = '/dashboard', permissions: string[] = ['REPORTS_READ']) {
       { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'VIEWER', membershipStatus: 'ACTIVE', joinedAt: null },
     ])),
     http.get(apiUrl('/companies/1/analytics/summary'), ({ request }) => { urls.push(new URL(request.url)) }),
+    http.get(apiUrl('/companies/1/customers/:id'), ({ params }) => (
+      String(params.id).endsWith('0') ? ok({ id: params.id, fullName: 'Sarai Rodríguez' }) : respond(404, false, 'No encontrado', null)
+    )),
     ...createAnalyticsHandlers({ latencyMs: 0, now: () => NOW }),
   )
   const store = makeStore()
@@ -104,6 +107,81 @@ describe('dashboard', () => {
     const { urls } = setup(entry)
     expect((await screen.findByRole('alert')).textContent).toMatch(message)
     expect(urls).toHaveLength(0)
+  })
+
+  it('alertas: caída de ventas y clientes que dejaron de comprar, con nombre y enlace si se puede', async () => {
+    vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
+    setup()
+    const list = await screen.findByRole('list', { name: 'Alertas' })
+    const link = await within(list).findByRole('link', { name: 'Sarai Rodríguez' })
+    expect(link.getAttribute('href')).toMatch(/^\/customers\/.*0$/)
+    expect(await within(list).findByText('Cliente sin nombre disponible')).toBeTruthy()
+    const items = within(list).getAllByRole('listitem').map((li) => li.textContent)
+    expect(items).toHaveLength(3)
+    expect(items[0]).toMatch(/35\s?% menos de lo habitual.*09\/12\/2026 al 22\/12\/2026/)
+    expect(items[1]).toMatch(/45 días sin comprar.*cada 12 días/)
+  })
+
+  it('alertas: muestra 3 clientes, se expande y dice cuántos quedan fuera', async () => {
+    const { user } = setup()
+    server.use(http.get(apiUrl('/companies/1/analytics/alerts'), () => ok({
+      asOf: '2026-12-23', salesEvaluated: true, salesDrop: null, inactiveCustomerCount: 12,
+      inactiveCustomers: Array.from({ length: 10 }, (_, i) => ({
+        customerId: `c${i}`, lastPurchase: '2026-11-01', daysSince: 52, usualIntervalDays: 1, total: '100.00',
+      })),
+    })))
+    const list = await screen.findByRole('list', { name: 'Alertas' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    await user.click(screen.getByRole('button', { name: 'Ver 10 clientes' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10)
+    expect(screen.getByText(/Y 2 más/)).toBeTruthy()
+  })
+
+  it.each([
+    [true, /Sin alertas/, false],
+    [false, /Ningún cliente habitual/, true],
+  ])('sin alertas (ventas evaluadas: %s)', async (salesEvaluated, message, notes) => {
+    setup()
+    server.use(http.get(apiUrl('/companies/1/analytics/alerts'), () => ok({
+      asOf: '2026-12-23', salesEvaluated, salesDrop: null, inactiveCustomerCount: 0, inactiveCustomers: [],
+    })))
+    expect(await screen.findByText(message)).toBeTruthy()
+    expect(screen.queryByText(/historial suficiente para detectar/) !== null).toBe(notes)
+  })
+
+  it('si fallan las alertas, el resto del dashboard sigue visible', async () => {
+    setup()
+    server.use(http.get(apiUrl('/companies/1/analytics/alerts'), () => respond(503, false, 'Servicio no disponible', null)))
+    expect(await screen.findByText(/No se pudieron cargar las alertas/)).toBeTruthy()
+    await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
+    expect(screen.queryByText('No se pudo cargar el dashboard')).toBeNull()
+  })
+
+  it('proyección del mes: cierre estimado, vendido a hoy y comparación con el mes anterior', async () => {
+    setup()
+    expect(await screen.findByRole('heading', { name: 'Proyección de ventas del mes' })).toBeTruthy()
+    expect(await screen.findByText('Cierre estimado')).toBeTruthy()
+    expect(screen.getByText('Vendido al 23/12/2026')).toBeTruthy()
+    expect(screen.getByText(/vs\. mes anterior/)).toBeTruthy()
+    expect(screen.getByText(/diciembre de 2026/)).toBeTruthy()
+  })
+
+  it('proyección sin historial suficiente: lo explica y muestra lo vendido', async () => {
+    setup()
+    server.use(http.get(apiUrl('/companies/1/analytics/sales/projection'), () => ok({
+      month: { from: '2026-12-01', to: '2026-12-31' }, asOf: '2026-12-23', actual: '1500.00', projected: null,
+      previousMonth: '0.00', historyDays: 5,
+    })))
+    expect((await screen.findByText(/historial suficiente/)).textContent).toMatch(/1,500\.00/)
+    expect(screen.queryByText('Cierre estimado')).toBeNull()
+  })
+
+  it('si falla la proyección, el resto del dashboard sigue visible', async () => {
+    setup()
+    server.use(http.get(apiUrl('/companies/1/analytics/sales/projection'), () => respond(503, false, 'Servicio no disponible', null)))
+    expect(await screen.findByText(/No se pudo cargar la proyección/)).toBeTruthy()
+    await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
+    expect(screen.queryByText('No se pudo cargar el dashboard')).toBeNull()
   })
 
   it('muestra el error del servidor con reintentar', async () => {

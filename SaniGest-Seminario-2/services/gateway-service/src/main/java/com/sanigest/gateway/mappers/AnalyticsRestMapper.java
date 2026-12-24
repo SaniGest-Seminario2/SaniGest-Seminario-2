@@ -1,9 +1,11 @@
 package com.sanigest.gateway.mappers;
 
+import com.sanigest.contract.analytics.v1.AlertsResponse;
 import com.sanigest.contract.analytics.v1.DailyPurchasesResponse;
 import com.sanigest.contract.analytics.v1.DailySalesResponse;
 import com.sanigest.contract.analytics.v1.DateRange;
 import com.sanigest.contract.analytics.v1.ItemType;
+import com.sanigest.contract.analytics.v1.SalesProjectionResponse;
 import com.sanigest.contract.analytics.v1.SummaryResponse;
 import com.sanigest.contract.analytics.v1.TopProductsResponse;
 import com.sanigest.gateway.dtos.AnalyticsBodies;
@@ -67,6 +69,22 @@ public final class AnalyticsRestMapper {
             .map(p -> new AnalyticsBodies.TopProduct(p.getProductId(), p.getProductName(),
                 domainName(p.getItemType(), ITEM_TYPE), p.getQuantity(), p.getTotal()))
             .toList());
+    }
+
+    public static AnalyticsBodies.SalesProjection salesProjection(SalesProjectionResponse r) {
+        return new AnalyticsBodies.SalesProjection(range(r.getMonth()), r.getAsOf(), r.getActual(),
+            r.hasProjected() ? r.getProjected() : null, r.getPreviousMonth(), r.getHistoryDays());
+    }
+
+    public static AnalyticsBodies.Alerts alerts(AlertsResponse r) {
+        var drop = r.getSalesDrop();
+        return new AnalyticsBodies.Alerts(r.getAsOf(), r.getSalesEvaluated(),
+            r.hasSalesDrop()
+                ? new AnalyticsBodies.SalesDrop(range(drop.getPeriod()), drop.getTotal(), drop.getExpected()) : null,
+            r.getInactiveCustomerCount(), r.getInactiveCustomersList().stream()
+                .map(c -> new AnalyticsBodies.InactiveCustomer(c.getCustomerId(), c.getLastPurchase(),
+                    c.getDaysSince(), c.getUsualIntervalDays(), c.getTotal()))
+                .toList());
     }
 
     private static AnalyticsBodies.Range range(DateRange range) {

@@ -2,8 +2,10 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.analytics.v1.AlertsRequest;
 import com.sanigest.contract.analytics.v1.AnalyticsRangeRequest;
 import com.sanigest.contract.analytics.v1.ItemType;
+import com.sanigest.contract.analytics.v1.SalesProjectionRequest;
 import com.sanigest.contract.analytics.v1.TopProductsRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.AnalyticsRestMapper;
@@ -37,6 +39,8 @@ public class AnalyticsGatewayController {
     static final String DAILY_SALES_MESSAGE = "Ventas por día obtenidas";
     static final String DAILY_PURCHASES_MESSAGE = "Compras por día obtenidas";
     static final String TOP_PRODUCTS_MESSAGE = "Productos más vendidos obtenidos";
+    static final String SALES_PROJECTION_MESSAGE = "Proyección de ventas obtenida";
+    static final String ALERTS_MESSAGE = "Alertas obtenidas";
     static final int MAX_LIMIT = 50;
 
     private final AnalyticsServiceClient client;
@@ -77,6 +81,38 @@ public class AnalyticsGatewayController {
         }
         return unary("GetDailySales", observer -> client.getDailySales(request, authorization, observer),
             HttpStatus.OK, DAILY_SALES_MESSAGE, AnalyticsRestMapper::dailySales);
+    }
+
+    /** Cierre estimado del mes en curso; no admite rango. */
+    @GetMapping("/sales/projection")
+    public Mono<ResponseEntity<ApiResponse<?>>> salesProjection(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = SalesProjectionRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("GetSalesProjection", observer -> client.getSalesProjection(request, authorization, observer),
+            HttpStatus.OK, SALES_PROJECTION_MESSAGE, AnalyticsRestMapper::salesProjection);
+    }
+
+    /** Caída de ventas y clientes que dejaron de comprar, a hoy; no admite rango. */
+    @GetMapping("/alerts")
+    public Mono<ResponseEntity<ApiResponse<?>>> alerts(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = AlertsRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("GetAlerts", observer -> client.getAlerts(request, authorization, observer),
+            HttpStatus.OK, ALERTS_MESSAGE, AnalyticsRestMapper::alerts);
     }
 
     @GetMapping("/purchases/daily")
