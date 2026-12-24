@@ -4,8 +4,12 @@ import com.sanigest.contract.purchasing.v1.CreatePurchaseRequest;
 import com.sanigest.contract.purchasing.v1.GetPurchaseRequest;
 import com.sanigest.contract.purchasing.v1.ListPurchasesRequest;
 import com.sanigest.contract.purchasing.v1.ListPurchasesResponse;
+import com.sanigest.contract.purchasing.v1.ListReceptionsRequest;
+import com.sanigest.contract.purchasing.v1.PurchaseReceptions;
 import com.sanigest.contract.purchasing.v1.PurchaseResponse;
 import com.sanigest.contract.purchasing.v1.PurchaseServiceGrpc;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionResponse;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
@@ -64,6 +68,18 @@ public class PurchaseServiceClient {
     public void updatePurchase(UpdatePurchaseRequest request, String authorization,
             StreamObserver<PurchaseResponse> observer) {
         authenticatedStub(authorization).updatePurchase(request, observer);
+    }
+
+    /** Lectura de las recepciones de una compra. */
+    public void listReceptions(ListReceptionsRequest request, String authorization,
+            StreamObserver<PurchaseReceptions> observer) {
+        authenticatedStub(authorization).listReceptions(request, observer);
+    }
+
+    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    public void registerReception(RegisterReceptionRequest request, String authorization,
+            StreamObserver<RegisterReceptionResponse> observer) {
+        authenticatedStub(authorization).registerReception(request, observer);
     }
 
     private PurchaseServiceGrpc.PurchaseServiceStub authenticatedStub(String authorization) {

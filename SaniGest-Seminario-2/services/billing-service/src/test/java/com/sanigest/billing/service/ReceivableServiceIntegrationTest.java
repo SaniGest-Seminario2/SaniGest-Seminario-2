@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.CustomerBalance;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.ReceivableQuery;
 import com.sanigest.billing.dtos.RegisterPaymentCommand;
@@ -98,6 +99,22 @@ class ReceivableServiceIntegrationTest {
         var detail = service.get(10, invoice.getId(), true, TODAY);
         assertEquals(2, detail.payments().size());
         assertTrue(service.get(10, invoice.getId(), false, TODAY).payments().isEmpty());
+    }
+
+    /** "Balance pendiente" del cliente: solo facturas emitidas a crédito, menos sus cobros. */
+    @Test
+    void customerBalancesFollowCreditInvoicesAndPayments() {
+        var invoice = credit(10);
+        create(cash(10, InvoiceStatus.ISSUED));
+        create(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT));
+        UUID debtor = invoice.getCustomerId();
+        UUID other = UUID.randomUUID();
+        service.register(pay(invoice, invoice.getVersion(), "1000.00", UUID.randomUUID()), ACTOR, "Ana", TODAY);
+
+        assertEquals(java.util.List.of(new CustomerBalance(other, new BigDecimal("0.00")),
+                new CustomerBalance(debtor, new BigDecimal("1624.00"))),
+            service.balances(10, java.util.List.of(other, debtor, debtor)));
+        assertEquals(0, service.balances(11, java.util.List.of(debtor)).getFirst().outstanding().signum());
     }
 
     @Test

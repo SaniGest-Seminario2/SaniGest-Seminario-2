@@ -25,7 +25,7 @@ const firstTwo = async (resource: string) => {
 
 describe.each([
   { resource: 'customers', body: { customerType: 'INDIVIDUAL', fullName: 'Nuevo' }, nameKey: 'fullName', phoneKey: 'primaryPhone' },
-  { resource: 'suppliers', body: { name: 'Nuevo' }, nameKey: 'name', phoneKey: 'phone' },
+  { resource: 'suppliers', body: { name: 'Nuevo', taxId: '401007551', category: 'MAINTENANCE' }, nameKey: 'name', phoneKey: 'phone' },
 ])('mock de $resource: detalle y edición', ({ resource, body, nameKey, phoneKey }) => {
   it('GET: detalle con versión; 404 si no existe en esa empresa', async () => {
     const [row] = await firstTwo(resource)
@@ -44,7 +44,7 @@ describe.each([
     expect(updated.data).toMatchObject({ [nameKey]: 'Nuevo', version: 1, id: row.id, outstandingBalance: row.outstandingBalance })
     // Los opcionales que no se enviaron quedan vacíos.
     expect(updated.data[phoneKey] ?? null).toBeNull()
-    expect(updated.data.taxId ?? null).toBeNull()
+    expect(updated.data.taxId ?? null).toBe((body as Json).taxId ?? null)
     expect((await call('GET', path)).data).toEqual(updated.data)
     expect((await call('GET', `1/${resource}?q=Nuevo`)).data).toMatchObject({ totalElements: 1 })
   })

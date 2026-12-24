@@ -41,6 +41,7 @@ class PurchaseGatewayControllerTest {
 
     private final List<CreatePurchaseRequest> created = Collections.synchronizedList(new ArrayList<>());
     private final List<UpdatePurchaseRequest> updated = Collections.synchronizedList(new ArrayList<>());
+    private final List<RegisterReceptionRequest> received = Collections.synchronizedList(new ArrayList<>());
     private final List<ListPurchasesRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<Status> failWith = new AtomicReference<>();
@@ -132,6 +133,49 @@ class PurchaseGatewayControllerTest {
         assertEquals(PaymentCondition.PAYMENT_CONDITION_CREDIT, request.getPurchase().getPaymentCondition());
         assertEquals("100.00", request.getPurchase().getLines(0).getUnitCost());
         assertFalse(request.getPurchase().hasExpense());
+    }
+
+    @Test
+    void listsTheReceptionsOfAPurchase() {
+        web.get().uri("/companies/10/purchases/" + ID + "/receptions").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.receptionStatus").isEqualTo("PARTIAL")
+            .jsonPath("$.data.purchaseVersion").isEqualTo(3)
+            .jsonPath("$.data.products[0].pending").isEqualTo("1.5")
+            .jsonPath("$.data.receptions[0].number").isEqualTo("RCP-000001")
+            .jsonPath("$.data.receptions[0].notes").doesNotExist();
+        web.get().uri("/companies/10/purchases/" + ID + "/receptions").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void registersAReceptionForwardingQuantitiesVersionAndKey() {
+        var body = new HashMap<String, Object>(Map.of("receptionDate", "2026-03-12", "purchaseVersion", 2,
+            "lines", List.of(Map.of("productId", PRODUCT, "quantity", "0.5"))));
+        reception(body, KEY).expectStatus().isCreated()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Recepción registrada correctamente")
+            .jsonPath("$.data.reception.lines[0].quantity").isEqualTo("0.5")
+            .jsonPath("$.data.purchase.receptionStatus").isEqualTo("PARTIAL");
+        var request = received.getFirst();
+        assertEquals(KEY, request.getIdempotencyKey());
+        assertEquals(2, request.getPurchaseVersion());
+        assertEquals(PRODUCT, request.getLines(0).getProductId());
+
+        reception(body, null).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
+        body.put("lines", List.of(Map.of("productId", PRODUCT, "quantity", 1, "unitCost", "5.00")));
+        reception(body, KEY).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("lines[0].unitCost: campo no permitido; "
+                + "lines[0].quantity: Debe ser texto");
+        assertEquals(1, received.size());
+    }
+
+    private WebTestClient.ResponseSpec reception(Map<String, Object> body, String key) {
+        var spec = web.post().uri("/companies/10/purchases/" + ID + "/receptions").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON);
+        if (key != null) spec = spec.header("Idempotency-Key", key);
+        return spec.bodyValue(body).exchange();
     }
 
     @Test
@@ -286,6 +330,34 @@ class PurchaseGatewayControllerTest {
                     .setAssets("0.00").setOutstanding("0.00").setPaid("1180.00").setTotal("1180.00"))
                 .build());
             observer.onCompleted();
+        }
+
+        @Override
+        public void listReceptions(ListReceptionsRequest request, StreamObserver<PurchaseReceptions> observer) {
+            if (failed(observer)) return;
+            observer.onNext(receptions());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void registerReception(RegisterReceptionRequest request,
+                StreamObserver<RegisterReceptionResponse> observer) {
+            received.add(request);
+            if (failed(observer)) return;
+            observer.onNext(RegisterReceptionResponse.newBuilder().setReception(receptions().getReceptions(0))
+                .setDetail(receptions()).build());
+            observer.onCompleted();
+        }
+
+        private PurchaseReceptions receptions() {
+            return PurchaseReceptions.newBuilder().setPurchaseId(ID).setPurchaseVersion(3)
+                .setReceptionStatus(ReceptionStatus.RECEPTION_STATUS_PARTIAL)
+                .addProducts(ReceptionProduct.newBuilder().setProductId(PRODUCT).setProductName("Papel bond")
+                    .setOrdered("2").setReceived("0.5").setPending("1.5"))
+                .addReceptions(Reception.newBuilder().setId(KEY).setNumber("RCP-000001").setReceptionDate("2026-03-12")
+                    .setCreatedBy("Luis Gómez").addLines(ReceptionLine.newBuilder().setProductId(PRODUCT)
+                        .setProductName("Papel bond").setQuantity("0.5")))
+                .build();
         }
 
         private PurchaseResponse response(PurchaseInput input, long version) {

@@ -9,6 +9,8 @@ import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductDetail;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
+import com.sanigest.catalog.dtos.StockMovement;
+import com.sanigest.catalog.dtos.StockMovementQuery;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductCategory;
@@ -23,10 +25,13 @@ import com.sanigest.catalog.service.ProductService;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
+import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
+import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.PageInfo;
 import com.sanigest.contract.catalog.v1.ProductListItem;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -134,6 +139,34 @@ public class ProductGrpcMapper {
             toDomain(ProductSort.class, request.getSort(), "PRODUCT_SORT_", ProductSort.NAME_ASC, "sort", errors));
         validate(query, errors);
         return query;
+    }
+
+    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public StockMovementQuery toQuery(ListStockMovementsRequest request) {
+        var query = new StockMovementQuery(request.getCompanyId(), toProductId(request.getProductId()), request.getPage(),
+            request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
+        validate(query, new ValidationErrors());
+        return query;
+    }
+
+    public ListStockMovementsResponse toMovementsResponse(PageResult<StockMovement> page) {
+        return ListStockMovementsResponse.newBuilder()
+            .addAllMovements(page.items().stream().map(ProductGrpcMapper::movement).toList())
+            .setPage(PageInfo.newBuilder().setPage(page.page()).setSize(page.size())
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .build();
+    }
+
+    private static com.sanigest.contract.catalog.v1.StockMovement movement(StockMovement m) {
+        return com.sanigest.contract.catalog.v1.StockMovement.newBuilder()
+            .setId(Long.toString(m.id()))
+            .setKind(StockMovementKind.valueOf("STOCK_MOVEMENT_KIND_" + m.kind().name()))
+            .setQuantity(quantity(m.quantity()))
+            .setStockAfter(quantity(m.stockAfter()))
+            .setDocumentId(m.documentId() == null ? "" : m.documentId().toString())
+            .setDocumentNumber(orEmpty(m.documentNumber()))
+            .setOccurredAt(timestamp(m.occurredAt()))
+            .build();
     }
 
     /** @param costVisible sin {@code PRODUCTS_COST_READ} el costo va vacío */

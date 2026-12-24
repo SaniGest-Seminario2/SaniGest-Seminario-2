@@ -7,6 +7,8 @@ import {
 } from '@/features/invoices/model/types'
 import type { ProductType } from '@/features/products/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
+import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
+import { todayIso } from '@/shared/lib/businessDate'
 import { toApiPath } from '@/shared/forms/fieldPaths'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { addMoney, calculateLineAmounts, halfOf, subtractMoney, sumAmounts } from '@/shared/lib/decimal'
@@ -280,6 +282,7 @@ export function validateInvoice(companyId: number, raw: unknown):
   })
   // Como Billing Service: emitir exige existencias para la suma de las líneas de cada producto.
   if (parsed.success && body.status === 'ISSUED') {
+    if (input.issueDate > todayIso()) add('issueDate', DATE_IN_FUTURE)
     const stocks = Object.fromEntries(input.lines.map((l) => {
       const product = findMockProduct(companyId, l.productId)
       return [l.productId, product?.type === 'PRODUCT' ? product.currentStock ?? null : null]

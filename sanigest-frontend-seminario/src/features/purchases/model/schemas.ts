@@ -2,12 +2,13 @@ import type { Path } from 'react-hook-form'
 import { z } from 'zod'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { toCents } from '@/shared/lib/decimal'
 import {
-  DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, moneyField, PERCENT_MESSAGE, percentField, QUANTITY_MESSAGE, quantityField,
+  AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, moneyField, PERCENT_MESSAGE, percentField, QUANTITY_MESSAGE, quantityField,
 } from '@/shared/forms/decimalFields'
 import {
-  ASSET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_CONDITIONS, RECEIPT_TYPES, RECEPTION_STATUSES,
-  type AssetCategory, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type ReceptionStatus,
+  ASSET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_CONDITIONS, RECEIPT_TYPES, REGISTRABLE_RECEPTIONS,
+  type AssetCategory, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type RegistrableReception,
 } from './types'
 
 export const MAX_LINES = 200
@@ -21,6 +22,8 @@ export { DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, PERCENT_MESSAG
 export const DUE_DATE_REQUIRED = 'Es obligatorio con pago a crédito'
 export const DUE_BEFORE_DOCUMENT = 'Debe ser igual o posterior a la fecha del documento'
 export const NCF_MESSAGE = 'Debe ser un NCF (B + 2 dígitos + 8 dígitos) o un e-NCF (E + 2 dígitos + 10 dígitos)'
+export const NCF_REQUIRED = 'Es obligatorio con este tipo de comprobante'
+export const RECEPTION_INVALID = 'Regístrala pendiente y anota lo recibido en Recepciones'
 export const LINES_MIN = 'Agrega al menos un artículo'
 export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
 export const PRODUCT_REQUIRED = 'Selecciona un producto'
@@ -49,14 +52,14 @@ const common = {
 /**
  * Reglas del contrato, compartidas por el formulario y el mock. Una variante por tipo (`discriminatedUnion`): el
  * resultado solo trae los campos del tipo elegido, así lo que se escribió en otro tipo nunca se envía.
- * `quantityDecimals` viene de la configuración de la empresa. Un borrador se valida igual que un registro.
+ * `quantityDecimals` viene de la configuración de la empresa. Registrar exige además {@link registrationIssues}.
  */
 export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion('type', [
   z.object({
     ...common,
     type: z.literal('PURCHASE'),
     lines: lines(z.object({ productId: z.string().min(1, PRODUCT_REQUIRED), ...lineAmounts(quantityDecimals) })),
-    receptionStatus: z.enum(RECEPTION_STATUSES, { error: REQUIRED }),
+    receptionStatus: z.enum(REGISTRABLE_RECEPTIONS, { error: RECEPTION_INVALID }),
     warehouse: optionalText(WAREHOUSE_MAX),
   }),
   z.object({
@@ -90,6 +93,24 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
 
 export type PurchaseFormOutput = z.output<ReturnType<typeof purchaseSchema>>
 
+/**
+ * Lo que un borrador puede dejar pendiente y un registro no (`PurchasePolicy` y `PurchaseFacade`): el NCF, los costos y
+ * una fecha que no sea futura. `today`, en `AAAA-MM-DD`.
+ */
+export function registrationIssues(values: PurchaseFormOutput, today: string): { path: Path<PurchaseFormValues>; message: string }[] {
+  const issues: { path: Path<PurchaseFormValues>; message: string }[] = []
+  if (values.documentDate > today) issues.push({ path: 'documentDate', message: DATE_IN_FUTURE })
+  if (values.receiptType !== 'OTRO' && values.ncf === '') issues.push({ path: 'ncf', message: NCF_REQUIRED })
+  if (values.type === 'EXPENSE') {
+    if (toCents(values.expense.amount) === 0n) issues.push({ path: 'expense.amount', message: AMOUNT_POSITIVE })
+  } else {
+    values.lines.forEach((line, i) => {
+      if (toCents(line.unitCost) === 0n) issues.push({ path: `lines.${i}.unitCost`, message: AMOUNT_POSITIVE })
+    })
+  }
+  return issues
+}
+
 /** Una línea del formulario: tiene los campos de compra y de activo, el esquema se queda con los del tipo. */
 export type LineFormValues = {
   productId: string
@@ -115,7 +136,7 @@ export type PurchaseFormValues = {
   dueDate: string
   notes: string
   lines: LineFormValues[]
-  receptionStatus: ReceptionStatus
+  receptionStatus: RegistrableReception
   warehouse: string
   assetCategory: AssetCategory
   expense: { category: ExpenseCategory; concept: string; amount: string; itbisRate: string }

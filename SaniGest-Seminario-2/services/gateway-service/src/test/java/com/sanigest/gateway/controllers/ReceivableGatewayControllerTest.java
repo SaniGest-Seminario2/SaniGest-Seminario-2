@@ -102,6 +102,24 @@ class ReceivableGatewayControllerTest {
     }
 
     @Test
+    void customerBalancesTakeAListOfIdsAndDoNotCollideWithTheDetail() {
+        web.get().uri("/companies/10/receivables/customer-balances?customerIds=" + INVOICE + "," + KEY)
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.length()").isEqualTo(2)
+            .jsonPath("$.data[1].customerId").isEqualTo(KEY)
+            .jsonPath("$.data[1].outstandingBalance").isEqualTo("5.00");
+
+        for (String query : List.of("", "?customerIds=", "?customerIds=no-uuid")) {
+            web.get().uri("/companies/10/receivables/customer-balances" + query)
+                .header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
+        }
+        web.get().uri("/companies/10/receivables/customer-balances?customerIds=" + KEY).exchange()
+            .expectStatus().isUnauthorized();
+    }
+
+    @Test
     void rejectsUnknownFilterValues() {
         web.get().uri("/companies/10/receivables?status=overdue&sort=balance&includePaid=si")
             .header("Authorization", TOKEN).exchange()
@@ -169,6 +187,16 @@ class ReceivableGatewayControllerTest {
                 return true;
             }
             return false;
+        }
+
+        @Override
+        public void getCustomerBalances(GetCustomerBalancesRequest request,
+                StreamObserver<CustomerBalancesResponse> observer) {
+            var response = CustomerBalancesResponse.newBuilder();
+            request.getCustomerIdsList().forEach(id -> response.addBalances(
+                CustomerBalance.newBuilder().setCustomerId(id).setOutstanding("5.00")));
+            observer.onNext(response.build());
+            observer.onCompleted();
         }
 
         @Override

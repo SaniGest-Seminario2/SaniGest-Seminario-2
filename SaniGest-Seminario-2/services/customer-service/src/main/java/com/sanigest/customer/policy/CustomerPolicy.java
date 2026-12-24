@@ -2,6 +2,7 @@ package com.sanigest.customer.policy;
 
 import com.sanigest.customer.dtos.CreateCustomerCommand;
 import com.sanigest.customer.enums.CustomerType;
+import com.sanigest.customer.enums.PaymentTerm;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.DominicanTaxId;
@@ -13,6 +14,7 @@ import com.sanigest.validation.DominicanTaxId;
  *   <li>Persona física: cédula (11 dígitos) o RNC (9 dígitos) válidos; una persona física puede estar inscrita en el
  *       RNC.</li>
  *   <li>Los comprobantes B01, B14 y B15 identifican al adquiriente: exigen documento.</li>
+ *   <li>Crédito y Ambas exigen teléfono o correo: sin contacto no se puede cobrar. Con Contado son opcionales.</li>
  * </ul>
  * Devuelve el comando con el documento normalizado (solo dígitos). Los errores usan el formato
  * {@code campo: mensaje} de las respuestas de validación.
@@ -22,6 +24,9 @@ public final class CustomerPolicy {
     private CustomerPolicy() {}
 
     public static CreateCustomerCommand apply(CreateCustomerCommand command) {
+        if (command.paymentTerm() != PaymentTerm.CASH && command.primaryPhone() == null && command.email() == null) {
+            throw invalid("primaryPhone: Con crédito, indica un teléfono o un correo");
+        }
         String taxId = DominicanTaxId.normalize(command.taxId());
 
         if (taxId == null) {

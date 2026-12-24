@@ -20,6 +20,7 @@ import {
   type ProductDetail,
 } from './model/types'
 import { ProductsGuard } from './ProductsGuard'
+import { StockHistory } from './StockHistory'
 
 /** Valores de `?tab=`; el primero es el que se abre por defecto y no aparece en la URL. */
 const TABS = [
@@ -55,9 +56,13 @@ function ProductDetailPage({ id }: { id: string }) {
 }
 
 function ProductCard({ product, listPath }: { product: ProductDetail; listPath: string }) {
-  const { canUpdate, canSeeCosts } = useProductsAccess()
+  const { canUpdate, canSeeCosts, canSeeHistory } = useProductsAccess()
   const { canRead: canReadSuppliers } = useSuppliersAccess()
-  const tabs = TABS.filter(({ id }) => (id !== 'inventory' || product.type !== 'SERVICE') && (id !== 'suppliers' || canReadSuppliers))
+  const isService = product.type === 'SERVICE'
+  const visible: Readonly<Record<TabId, boolean>> = {
+    info: true, suppliers: canReadSuppliers, inventory: !isService, history: !isService && canSeeHistory,
+  }
+  const tabs = TABS.filter(({ id }) => visible[id])
   const from: FromList = { from: listPath }
   const category = product.category ? PRODUCT_CATEGORY_LABELS[product.category] : 'Sin categoría'
   return (
@@ -103,7 +108,7 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
         </>
       )
     case 'history':
-      return <p>El historial estará disponible cuando se habiliten los movimientos de inventario.</p>
+      return <div className={record.wide}><StockHistory companyId={p.companyId} id={p.id} /></div>
     case 'info':
       return (
         <>

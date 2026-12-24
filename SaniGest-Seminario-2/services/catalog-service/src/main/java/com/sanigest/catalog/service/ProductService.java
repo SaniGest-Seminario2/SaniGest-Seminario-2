@@ -4,16 +4,21 @@ import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
+import com.sanigest.catalog.dtos.StockMovement;
+import com.sanigest.catalog.dtos.StockMovementQuery;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductSort;
+import com.sanigest.catalog.enums.StockMovementKind;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.catalog.repository.ProductSkuCounter;
+import com.sanigest.catalog.repository.StockHistory;
 import com.sanigest.catalog.repository.ProductSpecifications;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -40,15 +45,18 @@ public class ProductService {
 
     private final ProductRepository repository;
     private final ProductSkuCounter skuCounter;
+    private final StockHistory history;
 
-    public ProductService(ProductRepository repository, ProductSkuCounter skuCounter) {
+    public ProductService(ProductRepository repository, ProductSkuCounter skuCounter, StockHistory history) {
         this.repository = repository;
         this.skuCounter = skuCounter;
+        this.history = history;
     }
 
     /**
      * La comprobación previa da un mensaje claro en el caso habitual; el índice único {@code uk_products_company_sku} es
-     * la garantía ante dos altas concurrentes con el mismo SKU.
+     * la garantía ante dos altas concurrentes con el mismo SKU. La existencia inicial es el primer movimiento del
+     * historial.
      */
     @Transactional
     public Product create(CreateProductCommand command, UUID actorId) {
@@ -58,12 +66,25 @@ public class ProductService {
         } else if (repository.existsBySku(command.companyId(), sku)) {
             throw duplicateSku();
         }
-        return save(Product.create(command, sku, actorId));
+        var product = save(Product.create(command, sku, actorId));
+        BigDecimal stock = product.getCurrentStock();
+        if (stock != null && stock.signum() > 0) {
+            history.append(product.getCompanyId(), product.getId(), StockMovementKind.INITIAL, stock, stock, null, null,
+                product.getCreatedAt());
+        }
+        return product;
     }
 
     @Transactional(readOnly = true)
     public Product get(long companyId, UUID productId) {
         return repository.findByCompanyIdAndId(companyId, productId).orElseThrow(ProductService::notFound);
+    }
+
+    /** Historial de existencias. NOT_FOUND si el artículo no existe en la empresa. */
+    @Transactional(readOnly = true)
+    public PageResult<StockMovement> movements(StockMovementQuery query) {
+        get(query.companyId(), query.productId());
+        return history.page(query);
     }
 
     @Transactional(readOnly = true)

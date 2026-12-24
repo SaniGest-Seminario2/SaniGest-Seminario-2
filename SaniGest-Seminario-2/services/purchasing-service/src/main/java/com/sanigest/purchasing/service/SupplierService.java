@@ -4,15 +4,25 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
 import com.sanigest.purchasing.dtos.PageResult;
+import com.sanigest.purchasing.dtos.SupplierBalance;
 import com.sanigest.purchasing.dtos.SupplierQuery;
 import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
 import com.sanigest.purchasing.entity.Supplier;
+import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierSort;
+import com.sanigest.purchasing.policy.PurchaseCalculator;
+import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.repository.SupplierSpecifications;
 
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -34,9 +44,11 @@ public class SupplierService {
     public static final String NOT_FOUND = "El proveedor no existe en la empresa";
 
     private final SupplierRepository repository;
+    private final PurchaseRepository purchases;
 
-    public SupplierService(SupplierRepository repository) {
+    public SupplierService(SupplierRepository repository, PurchaseRepository purchases) {
         this.repository = repository;
+        this.purchases = purchases;
     }
 
     /**
@@ -85,6 +97,24 @@ public class SupplierService {
         }
     }
 
+    /**
+     * Lo que se le debe al proveedor en cuentas por pagar de los tipos {@code visible}; {@code null} si no puede ver
+     * ninguno.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal outstanding(long companyId, UUID supplierId, Set<PurchaseType> visible) {
+        return outstanding(companyId, List.of(supplierId), visible).apply(supplierId);
+    }
+
+    /** Una sola consulta para toda la página. */
+    private Function<UUID, BigDecimal> outstanding(long companyId, List<UUID> supplierIds, Set<PurchaseType> visible) {
+        if (visible.isEmpty()) return id -> null;
+        Map<UUID, BigDecimal> balances = supplierIds.isEmpty() ? Map.of()
+            : purchases.outstandingBySupplier(companyId, supplierIds, visible).stream()
+                .collect(Collectors.toMap(SupplierBalance::supplierId, SupplierBalance::outstanding));
+        return id -> PurchaseCalculator.round2(balances.getOrDefault(id, BigDecimal.ZERO));
+    }
+
     private static ServiceException notFound() {
         return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
@@ -92,14 +122,18 @@ public class SupplierService {
     /**
      * Página del listado, ya convertida con {@code mapper} dentro de la transacción. El {@code id} desempata el orden
      * para que la paginación sea estable entre páginas.
+     *
+     * @param visible tipos de cuentas por pagar que suma el saldo; vacío ⇒ el saldo llega {@code null} a {@code mapper}
      */
     @Transactional(readOnly = true)
-    public <T> PageResult<T> list(SupplierQuery query, Function<Supplier, T> mapper) {
+    public <T> PageResult<T> list(SupplierQuery query, Set<PurchaseType> visible,
+            BiFunction<Supplier, BigDecimal, T> mapper) {
         Sort sort = query.sort() == SupplierSort.CREATED_AT_DESC
             ? Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"))
             : Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"));
         var page = repository.findAll(SupplierSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        return PageResult.of(page, mapper);
+        var balances = outstanding(query.companyId(), page.map(Supplier::getId).getContent(), visible);
+        return PageResult.of(page, supplier -> mapper.apply(supplier, balances.apply(supplier.getId())));
     }
 }

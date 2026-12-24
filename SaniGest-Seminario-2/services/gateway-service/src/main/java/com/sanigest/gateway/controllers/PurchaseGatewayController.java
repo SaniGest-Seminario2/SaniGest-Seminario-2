@@ -8,6 +8,7 @@ import com.sanigest.contract.purchasing.v1.ExpenseCategory;
 import com.sanigest.contract.purchasing.v1.ExpenseInput;
 import com.sanigest.contract.purchasing.v1.GetPurchaseRequest;
 import com.sanigest.contract.purchasing.v1.ListPurchasesRequest;
+import com.sanigest.contract.purchasing.v1.ListReceptionsRequest;
 import com.sanigest.contract.purchasing.v1.PaymentCondition;
 import com.sanigest.contract.purchasing.v1.PurchaseInput;
 import com.sanigest.contract.purchasing.v1.PurchaseLineInput;
@@ -16,7 +17,9 @@ import com.sanigest.contract.purchasing.v1.PurchaseSort;
 import com.sanigest.contract.purchasing.v1.PurchaseStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.ReceiptType;
+import com.sanigest.contract.purchasing.v1.ReceptionLineInput;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PurchaseRestMapper;
@@ -63,6 +66,8 @@ public class PurchaseGatewayController {
     static final String LISTED_MESSAGE = "Compras y gastos obtenidos";
     static final String READ_MESSAGE = "Operación obtenida";
     static final String UPDATED_MESSAGE = "Operación actualizada correctamente";
+    static final String RECEPTIONS_MESSAGE = "Recepciones obtenidas";
+    static final String RECEIVED_MESSAGE = "Recepción registrada correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
     /** Una más que el máximo del servicio (200): el servicio informa el límite con su mensaje de negocio. */
@@ -75,6 +80,8 @@ public class PurchaseGatewayController {
         PurchaseType.PURCHASE_TYPE_ASSET, Set.of("lines", "assetCategory"),
         PurchaseType.PURCHASE_TYPE_EXPENSE, Set.of("expense"));
     static final Set<String> LINE_AMOUNTS = Set.of("quantity", "unitCost", "discountPercent", "itbisRate");
+    static final Set<String> RECEPTION_PROPERTIES = Set.of("receptionDate", "notes", "lines", "purchaseVersion");
+    static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity");
     static final Set<String> EXPENSE_PROPERTIES = Set.of("category", "concept", "amount", "itbisRate");
 
     private final PurchaseServiceClient client;
@@ -143,12 +150,7 @@ public class PurchaseGatewayController {
         }
         return RequestShape.withJsonBody(body, json -> {
             var shape = new RequestShape();
-            String key = "";
-            if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
-            } else {
-                key = shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
-            }
+            String key = idempotencyKey(idempotencyKey, shape);
             var request = CreatePurchaseRequest.newBuilder()
                 .setPurchase(purchaseInput(shape.companyId(companyId), json, shape, Set.of()))
                 .setIdempotencyKey(key)
@@ -210,6 +212,82 @@ public class PurchaseGatewayController {
             return unary("UpdatePurchase", observer -> client.updatePurchase(request, authorization, observer),
                 HttpStatus.OK, UPDATED_MESSAGE, PurchaseRestMapper::detail);
         });
+    }
+
+    /**
+     * Recepciones de una compra registrada y lo pendiente por producto; exige {@code PURCHASES_READ}. 404 si no existe,
+     * si es un borrador, un gasto o un activo. Segura de reintentar.
+     */
+    @GetMapping("/{purchaseId}/receptions")
+    public Mono<ResponseEntity<ApiResponse<?>>> receptions(@PathVariable("companyId") String companyId,
+            @PathVariable("purchaseId") String purchaseId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListReceptionsRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPurchaseId(purchaseId)
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListReceptions", observer -> client.listReceptions(request, authorization, observer),
+            HttpStatus.OK, RECEPTIONS_MESSAGE, PurchaseRestMapper::receptions);
+    }
+
+    /**
+     * Registra lo recibido y lo suma a las existencias; exige {@code PURCHASES_UPDATE}. Responde 201 también cuando la
+     * clave ya se había usado (es la misma recepción). 409 si ya se recibió completa o si {@code purchaseVersion} no es
+     * la vigente.
+     */
+    @PostMapping("/{purchaseId}/receptions")
+    public Mono<ResponseEntity<ApiResponse<?>>> registerReception(@PathVariable("companyId") String companyId,
+            @PathVariable("purchaseId") String purchaseId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            String key = idempotencyKey(idempotencyKey, shape);
+            shape.onlyAllowed(json, RECEPTION_PROPERTIES);
+            String receptionDate = shape.requiredText(json, "receptionDate");
+            var builder = RegisterReceptionRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setPurchaseId(purchaseId)
+                .setReceptionDate(receptionDate == null ? "" : receptionDate)
+                .setNotes(shape.optionalText(json, "notes"))
+                .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
+                .setIdempotencyKey(key);
+            var lines = shape.objectList(json, "lines", MAX_LINES);
+            for (int i = 0; i < lines.size(); i++) {
+                var line = lines.get(i);
+                if (line == null) continue;
+                var lineShape = shape.nested("lines[" + i + "]");
+                lineShape.onlyAllowed(line, RECEPTION_LINE_PROPERTIES);
+                builder.addLines(ReceptionLineInput.newBuilder()
+                    .setProductId(lineShape.optionalText(line, "productId"))
+                    .setQuantity(lineShape.optionalText(line, "quantity")));
+            }
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            var request = builder.build();
+            return unary("RegisterReception", observer -> client.registerReception(request, authorization, observer),
+                HttpStatus.CREATED, RECEIVED_MESSAGE, PurchaseRestMapper::registeredReception);
+        });
+    }
+
+    private static String idempotencyKey(String header, RequestShape shape) {
+        if (header == null || header.isBlank()) {
+            shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+            return "";
+        }
+        return shape.uuid(IDEMPOTENCY_KEY, header.strip());
     }
 
     /**

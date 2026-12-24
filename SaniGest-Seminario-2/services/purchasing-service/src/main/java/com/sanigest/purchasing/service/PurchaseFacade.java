@@ -5,6 +5,7 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.client.CatalogProductClient;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
+import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchasePage;
@@ -44,19 +45,22 @@ public class PurchaseFacade {
     static final String NOT_A_PRODUCT = "Debe ser un producto (no un servicio)";
     static final String PRODUCT_INACTIVE = "El producto está inactivo";
     static final String DUPLICATE_SUBMISSION = "La operación ya se está registrando; recargue el listado";
+    static final String FUTURE_DATE = "documentDate: No puede ser posterior a hoy";
     static final String DENIED = "No tiene permisos para realizar esta operación";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
     private final CatalogProductClient products;
     private final PurchaseService service;
+    private final BusinessCalendar calendar;
 
     public PurchaseFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
-            CatalogProductClient products, PurchaseService service) {
+            CatalogProductClient products, PurchaseService service, BusinessCalendar calendar) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.products = products;
         this.service = service;
+        this.calendar = calendar;
     }
 
     /**
@@ -71,6 +75,7 @@ public class PurchaseFacade {
         if (existing.isPresent()) {
             return existing.get();
         }
+        rejectFutureDate(values);
         var names = productNames(values, authorization);
         try {
             return service.create(command, names, actor.userId());
@@ -123,7 +128,15 @@ public class PurchaseFacade {
         if (current.getStatus() != PurchaseStatus.DRAFT) {
             throw PurchaseService.alreadyRegistered();
         }
+        rejectFutureDate(values);
         return service.update(command, productNames(values, authorization));
+    }
+
+    /** Un registro lleva la fecha de un comprobante ya emitido; un borrador puede guardarse con otra. */
+    private void rejectFutureDate(PurchaseCommand values) {
+        if (values.status() == PurchaseStatus.REGISTERED && values.documentDate().isAfter(calendar.today())) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, FUTURE_DATE);
+        }
     }
 
     private Set<PurchaseType> readableTypes(long companyId, String authorization) {

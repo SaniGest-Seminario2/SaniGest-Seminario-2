@@ -6,6 +6,7 @@ import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
+import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductSort;
 import com.sanigest.contract.catalog.v1.ProductStatus;
@@ -57,6 +58,7 @@ public class ProductGatewayController {
     static final String LISTED_MESSAGE = "Artículos obtenidos";
     static final String SUMMARY_MESSAGE = "Resumen obtenido";
     static final String READ_MESSAGE = "Artículo obtenido";
+    static final String MOVEMENTS_MESSAGE = "Movimientos obtenidos";
     static final String UPDATED_MESSAGE = "Artículo actualizado correctamente";
     static final int MAX_QUERY_LENGTH = 100;
     private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "category", "barcode", "unit",
@@ -178,6 +180,33 @@ public class ProductGatewayController {
         }
         return unary("GetProduct", observer -> client.getProduct(request, authorization, observer),
             HttpStatus.OK, READ_MESSAGE, ProductRestMapper::detail);
+    }
+
+    /**
+     * Historial de existencias, del más reciente al más antiguo; exige {@code INVENTORY_READ}. 404 como la ficha. Segura
+     * de reintentar.
+     */
+    @GetMapping("/{productId}/stock-movements")
+    public Mono<ResponseEntity<ApiResponse<?>>> movements(@PathVariable("companyId") String companyId,
+            @PathVariable("productId") String productId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "page", required = false) String page,
+            @RequestParam(value = "size", required = false) String size) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListStockMovementsRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setProductId(productId)
+            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
+            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListStockMovements", observer -> client.listStockMovements(request, authorization, observer),
+            HttpStatus.OK, MOVEMENTS_MESSAGE, ProductRestMapper::movements);
     }
 
     /**

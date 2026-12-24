@@ -65,6 +65,19 @@ class ProductFacadeTest {
     }
 
     @Test
+    void movementsRequireInventoryRead() {
+        var query = new com.sanigest.catalog.dtos.StockMovementQuery(10, ID, 0, 20);
+        facade.movements(query, TOKEN);
+        verify(permissions).requirePermission(10, "INVENTORY_READ", TOKEN);
+        verify(service).movements(query);
+
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
+            .when(permissions).requirePermission(10, "INVENTORY_READ", TOKEN);
+        assertThrows(ServiceException.class, () -> facade.movements(query, TOKEN));
+        verifyNoMoreInteractions(service);
+    }
+
+    @Test
     void unknownSupplierNeverPersists() {
         when(suppliers.requireName(10, SUPPLIER, TOKEN))
             .thenThrow(new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: x"));

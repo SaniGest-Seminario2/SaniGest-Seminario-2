@@ -21,7 +21,8 @@ const summary = async (company = 1) => (await call<ProductSummary>('GET', `${com
 
 const TOTAL = 6 + PRODUCTS_SEED_EXTRA
 const INPUT = {
-  type: 'PRODUCT', name: 'Nuevo', unit: 'UNIT', cost: '10.00', price: '20.00', taxRate: '18.00', trackInventory: true,
+  type: 'PRODUCT', name: 'Nuevo', category: 'OTHER', unit: 'UNIT', cost: '10.00', price: '20.00', taxRate: '18.00', trackInventory: true,
+  minStock: '5',
   status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
 }
 
@@ -79,11 +80,11 @@ describe('mock de productos: listado y resumen', () => {
 
 describe('mock de productos: alta y edición', () => {
   it('201: genera el SKU, calcula los importes y devuelve null en lo vacío', async () => {
-    const created = await call('POST', '1/products', { ...INPUT, initialStock: '3', minStock: '5' })
+    const created = await call('POST', '1/products', { ...INPUT, initialStock: '3' })
     expect(created.status).toBe(201)
     expect(created.data).toMatchObject({
       sku: 'PRO-032', finalPrice: '23.60', grossProfit: '10.00', grossMargin: '50.00', currentStock: '3', stockStatus: 'LOW',
-      stockValue: '30.00', version: 0, category: null, barcode: null, maxStock: null, mainSupplierId: null, mainSupplierName: null,
+      stockValue: '30.00', version: 0, category: 'OTHER', barcode: null, maxStock: null, mainSupplierId: null, mainSupplierName: null,
     })
     expect((await call('GET', `1/products/${created.data.id}`)).data).toEqual(created.data)
     expect((await call('GET', `2/products/${created.data.id}`)).status).toBe(404)
@@ -97,11 +98,13 @@ describe('mock de productos: alta y edición', () => {
 
   it('400: lo que no aplica al tipo, tipos de dato y máximo menor que el mínimo', async () => {
     const detail = async (body: object) => (await call<string>('POST', '1/products', { ...INPUT, ...body })).data
-    expect(await detail({ type: 'SERVICE', unit: 'HOUR', barcode: '1' }))
+    expect(await detail({ type: 'SERVICE', unit: 'HOUR', barcode: '1', minStock: undefined }))
       .toBe('barcode: Solo aplica a productos; trackInventory: Solo aplica a productos')
-    expect(await detail({ trackInventory: false, initialStock: '1' })).toBe('initialStock: Solo aplica si se controlan existencias')
+    expect(await detail({ trackInventory: false, initialStock: '1', minStock: undefined })).toBe('initialStock: Solo aplica si se controlan existencias')
     expect(await detail({ price: 20, extra: 1 })).toBe('extra: campo no permitido; price: Debe ser texto')
-    expect(await detail({ minStock: '5', maxStock: '4' })).toBe('maxStock: Debe ser mayor o igual que el stock mínimo')
+    expect(await detail({ maxStock: '4' })).toBe('maxStock: Debe ser mayor o igual que el stock mínimo')
+    expect(await detail({ category: undefined, minStock: undefined, price: '0.00' }))
+      .toBe('price: Debe ser mayor que 0; category: Es obligatorio; minStock: Es obligatorio')
   })
 
   it('PUT: incrementa `version`; 409 con la vieja o con el SKU de otro, con el mismo mensaje', async () => {
@@ -119,10 +122,10 @@ describe('mock de productos: alta y edición', () => {
     const { id } = (await list('&q=PRO-004')).items[0]
     const put = async (body: object) => (await call<string>('PUT', `1/products/${id}`, { ...INPUT, version: 0, ...body })).data
     expect(await put({ initialStock: '5' })).toBe('initialStock: campo no permitido')
-    expect(await put({ trackInventory: false })).toBe('trackInventory: No se puede desactivar mientras haya existencias')
+    expect(await put({ trackInventory: false, minStock: undefined })).toBe('trackInventory: No se puede desactivar mientras haya existencias')
     expect(await put({ type: 'SERVICE', unit: 'HOUR', trackInventory: false })).toContain('type: No se puede cambiar el tipo de artículo')
     const empty = (await list('&q=PRO-006')).items[0]
-    expect((await call('PUT', `1/products/${empty.id}`, { ...INPUT, version: 0, trackInventory: false })))
+    expect((await call('PUT', `1/products/${empty.id}`, { ...INPUT, version: 0, trackInventory: false, minStock: undefined })))
       .toMatchObject({ status: 200, data: { currentStock: null, stockStatus: null } })
   })
 })

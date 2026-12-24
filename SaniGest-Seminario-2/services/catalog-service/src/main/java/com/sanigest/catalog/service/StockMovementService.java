@@ -1,8 +1,11 @@
 package com.sanigest.catalog.service;
 
+import com.sanigest.catalog.enums.StockMovementKind;
+import com.sanigest.catalog.repository.StockHistory;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
+import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -21,8 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Aplica movimientos de existencias a {@code products.current_stock}, cada uno una sola vez.
  * <ul>
- *   <li>El registro en {@code processed_stock_movements} y la actualización de stock van en la misma transacción: una
- *       reentrega del mismo {@code eventId} no cambia nada.</li>
+ *   <li>El registro en {@code processed_stock_movements}, la actualización de stock y el historial del producto
+ *       ({@link StockHistory}) van en la misma transacción: una reentrega del mismo {@code eventId} no cambia nada.</li>
  *   <li>Solo se mueven productos de la empresa del evento que controlan inventario; los demás (servicios, productos
  *       sin control, ids desconocidos) se omiten y se cuentan.</li>
  *   <li>Una salida mayor que las existencias deja el stock en 0 ({@code current_stock >= 0} es una restricción de la
@@ -40,15 +43,17 @@ public class StockMovementService {
     public enum Result { APPLIED, DUPLICATE }
 
     private final JdbcClient jdbc;
+    private final StockHistory history;
     private final Clock clock;
 
     @Autowired
-    public StockMovementService(JdbcClient jdbc) {
-        this(jdbc, Clock.systemUTC());
+    public StockMovementService(JdbcClient jdbc, StockHistory history) {
+        this(jdbc, history, Clock.systemUTC());
     }
 
-    StockMovementService(JdbcClient jdbc, Clock clock) {
+    StockMovementService(JdbcClient jdbc, StockHistory history, Clock clock) {
         this.jdbc = jdbc;
+        this.history = history;
         this.clock = clock;
     }
 
@@ -99,6 +104,9 @@ public class StockMovementService {
                 .param("now", now)
                 .param("id", line.productId())
                 .update();
+            history.append(event.companyId(), line.productId(), kind(event.source().type()),
+                event.direction() == Direction.IN ? line.quantity() : line.quantity().negate(), next,
+                event.source().documentId(), event.source().documentNumber(), event.occurredAt());
             applied++;
         }
         jdbc.sql("""
@@ -116,6 +124,13 @@ public class StockMovementService {
         log.info("Movimiento de stock aplicado: eventId={} source={} {} direction={} aplicadas={} omitidas={}",
             event.eventId(), event.source().type(), event.source().documentId(), event.direction(), applied, skipped);
         return Result.APPLIED;
+    }
+
+    private static StockMovementKind kind(SourceType source) {
+        return switch (source) {
+            case PURCHASE -> StockMovementKind.PURCHASE;
+            case SALES_INVOICE -> StockMovementKind.SALES_INVOICE;
+        };
     }
 
     /** Guarda un mensaje inválido para revisión. Repetirlo para las mismas coordenadas no hace nada. */

@@ -74,7 +74,7 @@ function captureRequests(): URL[] {
 }
 
 const rows = () => screen.getAllByRole('row').slice(1)
-const select = (label: string) => screen.getByLabelText(label) as HTMLSelectElement
+const select = (label: RegExp | string) => screen.getByLabelText(label) as HTMLSelectElement
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement
 
 describe('listado de ventas', () => {
@@ -121,7 +121,7 @@ describe('listado de ventas', () => {
       page: '1', size: '20',
     })
     expect(select('Período').value).toBe('')
-    expect(select('Condición de pago').value).toBe('CREDIT')
+    expect(select(/^Condición de pago/).value).toBe('CREDIT')
     expect(select('Estado de pago').value).toBe('PARTIAL')
   })
 

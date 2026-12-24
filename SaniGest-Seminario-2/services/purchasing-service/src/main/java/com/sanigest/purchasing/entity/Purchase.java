@@ -300,6 +300,25 @@ public class Purchase {
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
     }
 
+    /** Compra de productos registrada: la única que recibe mercancía. */
+    public boolean isReceivable() {
+        return status == PurchaseStatus.REGISTERED && type == PurchaseType.PURCHASE;
+    }
+
+    /**
+     * Actualiza el estado tras una recepción ya validada. Toca {@code updatedAt} para que Hibernate suba la versión
+     * también entre dos recepciones parciales: una lectura previa queda desactualizada.
+     *
+     * @param complete no queda nada pendiente
+     */
+    public void applyReception(boolean complete) {
+        if (!isReceivable() || receptionStatus == ReceptionStatus.COMPLETE) {
+            throw new IllegalStateException("Solo una compra registrada con mercancía pendiente recibe recepciones");
+        }
+        receptionStatus = complete ? ReceptionStatus.COMPLETE : ReceptionStatus.PARTIAL;
+        updatedAt = now();
+    }
+
     /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);

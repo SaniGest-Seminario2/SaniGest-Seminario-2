@@ -110,6 +110,7 @@ message SupplierResponse {
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
   int64 version = 18;                         // Bloqueo optimista; 0 al crearlo
+  string outstanding_balance = 19;            // Lo que se le debe (Cuentas por pagar); vacío sin PAYABLES_READ y en el alta
 }
 
 message ListSuppliersRequest {
@@ -133,6 +134,8 @@ message SupplierSummary {
   SupplierCategory category = 6;              // UNSPECIFIED si no tiene
   SupplierPaymentTerm payment_term = 7;
   SupplierStatus status = 8;
+  // Saldo de sus compras registradas a crédito, de los tipos que el usuario puede leer; vacío sin PAYABLES_READ.
+  string outstanding_balance = 9;
 }
 
 message PageInfo {

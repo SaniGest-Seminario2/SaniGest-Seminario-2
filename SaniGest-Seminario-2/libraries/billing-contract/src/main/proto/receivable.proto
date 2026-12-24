@@ -20,6 +20,8 @@ service ReceivableService {
   // Ficha con el historial de cobros (vacío sin PAYMENTS_READ). Exige RECEIVABLES_READ. NOT_FOUND si la factura no
   // existe en la empresa, si es un borrador o si es de contado.
   rpc GetReceivable(GetReceivableRequest) returns (ReceivableResponse);
+  // Saldo pendiente de varios clientes (columna del listado de clientes). Exige RECEIVABLES_READ. Solo lectura.
+  rpc GetCustomerBalances(GetCustomerBalancesRequest) returns (CustomerBalancesResponse);
   // Registra un cobro. Exige PAYMENTS_CREATE. Idempotente por idempotency_key: repetirlo devuelve el cobro registrado
   // la primera vez. ALREADY_EXISTS si la factura ya está pagada o si invoice_version no es la vigente.
   rpc RegisterPayment(RegisterPaymentRequest) returns (RegisterPaymentResponse);
@@ -78,6 +80,11 @@ message GetReceivableRequest {
   string invoice_id = 2;
 }
 
+message GetCustomerBalancesRequest {
+  int64 company_id = 1;
+  repeated string customer_ids = 2;           // UUID; entre 1 y 100
+}
+
 message RegisterPaymentRequest {
   int64 company_id = 1;
   string invoice_id = 2;
@@ -123,6 +130,15 @@ message ReceivableResponse {
   ReceivableSummary receivable = 1;
   int64 invoice_version = 2;
   repeated Payment payments = 3;              // Del más antiguo al más reciente; vacío sin PAYMENTS_READ
+}
+
+message CustomerBalance {
+  string customer_id = 1;
+  string outstanding = 2;                     // "0.00" si no debe nada o si el cliente no existe en la empresa
+}
+
+message CustomerBalancesResponse {
+  repeated CustomerBalance balances = 1;      // Uno por cliente pedido, sin repetidos y en el mismo orden
 }
 
 message RegisterPaymentResponse {

@@ -1,12 +1,15 @@
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { toFormFieldErrors } from '@/shared/forms/fieldPaths'
 import type {
-  CreatePurchaseRequest, PurchaseDetail, PurchaseListParams, PurchasesPage, UpdatePurchaseRequest,
+  CreatePurchaseRequest, CreateReceptionRequest, CreateReceptionResponse, PurchaseDetail, PurchaseListParams, PurchaseReceptions, PurchasesPage, UpdatePurchaseRequest,
 } from '../model/types'
 
 type PurchaseKey = { companyId: number; id: string }
 
 const purchasePath = ({ companyId, id }: PurchaseKey) => companyPath(companyId, `/purchases/${encodeURIComponent(id)}`)
+
+/** Al registrarse a crédito crea la deuda con el proveedor; con recepción completa, suma existencias. */
+const CHANGED_BY_PURCHASE = ['Purchase', 'Payable', 'Supplier', 'Product'] as const
 
 /**
  * Contrato propuesto: ./contract.md. Cuando exista el backend solo debería cambiar esta carpeta. Las escrituras no se
@@ -31,13 +34,28 @@ export const purchasesApi = baseApi.injectEndpoints({
         url: companyPath(companyId, '/purchases'), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
       }),
       transformErrorResponse: toFormFieldErrors,
-      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Purchase']),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : CHANGED_BY_PURCHASE),
+    }),
+    /** Solo compras registradas; un borrador, un gasto o un activo responden 404. */
+    getReceptions: build.query<PurchaseReceptions, { companyId: number; purchaseId: string }>({
+      query: ({ companyId, purchaseId }) => `${purchasePath({ companyId, id: purchaseId })}/receptions`,
+      providesTags: ['Purchase'],
+    }),
+    /** Suma lo recibido a las existencias y sube la versión de la compra (la que exigen los pagos). */
+    createReception: build.mutation<
+      CreateReceptionResponse, { companyId: number; purchaseId: string; body: CreateReceptionRequest; idempotencyKey: string }
+    >({
+      query: ({ companyId, purchaseId, body, idempotencyKey }) => ({
+        url: `${purchasePath({ companyId, id: purchaseId })}/receptions`, method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
+      }),
+      transformErrorResponse: toFormFieldErrors,
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : CHANGED_BY_PURCHASE),
     }),
     /** Solo borradores: un registro `REGISTERED` responde 409. */
     updatePurchase: build.mutation<PurchaseDetail, PurchaseKey & { body: UpdatePurchaseRequest }>({
       query: ({ body, ...key }) => ({ url: purchasePath(key), method: 'PUT', body }),
       transformErrorResponse: toFormFieldErrors,
-      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Purchase']),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : CHANGED_BY_PURCHASE),
       // La ficha se abre con lo guardado, sin mostrar un instante los datos anteriores.
       async onQueryStarted({ companyId, id }, { dispatch, queryFulfilled }) {
         try {
@@ -52,5 +70,5 @@ export const purchasesApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreatePurchaseMutation, useGetPurchaseQuery, useGetPurchasesQuery, useLazyGetPurchaseQuery, useUpdatePurchaseMutation,
+  useCreatePurchaseMutation, useCreateReceptionMutation, useGetPurchaseQuery, useGetPurchasesQuery, useGetReceptionsQuery, useLazyGetPurchaseQuery, useUpdatePurchaseMutation,
 } = purchasesApi

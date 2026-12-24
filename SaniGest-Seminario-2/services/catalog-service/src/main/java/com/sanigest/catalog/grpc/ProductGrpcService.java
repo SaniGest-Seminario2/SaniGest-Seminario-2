@@ -8,6 +8,8 @@ import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
+import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
+import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
@@ -41,6 +43,7 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
     private static final String SUMMARY = "GetProductSummary";
     private static final String GET = "GetProduct";
     private static final String UPDATE = "UpdateProduct";
+    private static final String MOVEMENTS = "ListStockMovements";
 
     private final ProductGrpcMapper mapper;
     private final ProductFacade products;
@@ -82,6 +85,15 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             () -> mapper.toResponse(products.get(companyId(request.getCompanyId()),
                 mapper.toProductId(request.getProductId()), authorization())),
             listener(GET, response -> {}));
+    }
+
+    /** Historial de existencias de un artículo. */
+    @Override
+    public void listStockMovements(ListStockMovementsRequest request,
+            StreamObserver<ListStockMovementsResponse> observer) {
+        GrpcUnaryHandler.unary(log, MOVEMENTS, observer,
+            () -> mapper.toMovementsResponse(products.movements(mapper.toQuery(request), authorization())),
+            listener(MOVEMENTS, response -> {}));
     }
 
     /** La respuesta se emite después del commit. */

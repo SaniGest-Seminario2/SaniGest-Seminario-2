@@ -25,6 +25,9 @@ service ProductService {
   // Exige PRODUCTS_UPDATE. Reemplaza todos los campos editables. El tipo no cambia y las existencias no se editan aquí.
   // Concurrencia optimista: si `version` no es la vigente devuelve ALREADY_EXISTS, igual que un SKU de otro artículo.
   rpc UpdateProduct(UpdateProductRequest) returns (ProductResponse);
+  // Historial de existencias de un artículo, del más reciente al más antiguo. Exige INVENTORY_READ. Solo lectura.
+  // NOT_FOUND como en la ficha. Vacío si no controla existencias.
+  rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);
 }
 
 enum ProductType {
@@ -116,6 +119,36 @@ message UpdateProductRequest {
 message GetProductRequest {
   int64 company_id = 1;
   string product_id = 2;                      // UUID
+}
+
+message ListStockMovementsRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID
+  int32 page = 3;                             // base 0
+  int32 size = 4;                             // 0 = 20; máximo 100
+}
+
+enum StockMovementKind {
+  STOCK_MOVEMENT_KIND_UNSPECIFIED = 0;
+  STOCK_MOVEMENT_KIND_INITIAL = 1;            // Existencia inicial del alta
+  STOCK_MOVEMENT_KIND_OPENING = 2;            // Existencias que ya había al empezar a guardar el historial
+  STOCK_MOVEMENT_KIND_PURCHASE = 3;           // Compra registrada con la mercancía recibida
+  STOCK_MOVEMENT_KIND_SALES_INVOICE = 4;      // Factura emitida
+}
+
+message StockMovement {
+  string id = 1;
+  StockMovementKind kind = 2;
+  string quantity = 3;                        // Con signo: "3" entrada, "-2.5" salida
+  string stock_after = 4;                     // Existencias tras el movimiento (nunca negativas)
+  string document_id = 5;                     // UUID de la compra o factura; vacío en INITIAL y OPENING
+  string document_number = 6;                 // CMP-000001, FAC-000001; vacío si no hay documento
+  google.protobuf.Timestamp occurred_at = 7;
+}
+
+message ListStockMovementsResponse {
+  repeated StockMovement movements = 1;
+  PageInfo page = 2;
 }
 
 message GetProductSummaryRequest {

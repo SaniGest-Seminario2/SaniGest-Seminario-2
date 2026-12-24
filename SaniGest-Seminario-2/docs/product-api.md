@@ -25,6 +25,7 @@ Frontend ─▶ Gateway (REST, solo forma) ─gRPC─▶ Catalog Service
 | `GET /products/summary` | `PRODUCTS_READ` | 200 "Resumen obtenido" |
 | `POST /products` | `PRODUCTS_CREATE` | 201 "Artículo registrado correctamente" |
 | `GET /products/{productId}` | `PRODUCTS_READ` | 200 "Artículo obtenido" |
+| `GET /products/{productId}/stock-movements` | `INVENTORY_READ` | 200 "Movimientos obtenidos" |
 | `PUT /products/{productId}` | `PRODUCTS_UPDATE` | 200 "Artículo actualizado correctamente" |
 
 `PRODUCTS_READ` lo tienen todos los roles; `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER
@@ -37,16 +38,17 @@ Frontend ─▶ Gateway (REST, solo forma) ─gRPC─▶ Catalog Service
 |---|---|---|
 | `type` | Sí | `PRODUCT`, `SERVICE` |
 | `name` | Sí | ≤ 200 |
-| `sku` | No | ≤ 50, único por empresa sin distinguir mayúsculas. Sin valor, lo genera el servicio (`PRO-007`, `SER-008`) |
-| `category` | No | Producto: `OFFICE_SUPPLIES`, `TECHNOLOGY`, `MERCHANDISE`, `FOOD_AND_BEVERAGES`, `OTHER`. Servicio: `CONSULTING`, `MAINTENANCE`, `PROFESSIONAL_SERVICES`, `OTHER` |
-| `barcode` | No | ≤ 50; solo productos |
+| `sku` | No | ≤ 50; letras sin acentos, números, punto, guion, guion bajo y barra. Único por empresa sin distinguir mayúsculas. Sin valor, lo genera el servicio (`PRO-007`, `SER-008`) |
+| `category` | Sí | Producto: `OFFICE_SUPPLIES`, `TECHNOLOGY`, `MERCHANDISE`, `FOOD_AND_BEVERAGES`, `OTHER`. Servicio: `CONSULTING`, `MAINTENANCE`, `PROFESSIONAL_SERVICES`, `OTHER` |
+| `barcode` | No | ≤ 50; letras sin acentos, números y guiones. Solo productos |
 | `unit` | Sí | Producto: `UNIT`, `BOX`, `PACKAGE`, `POUND`, `KILOGRAM`, `LITER`, `METER`. Servicio: `SERVICE`, `HOUR`, `DAY`, `MONTH`, `PROJECT` |
 | `description` | No | ≤ 1000 |
-| `cost`, `price` | Sí | Texto decimal sin ITBIS, ≥ 0, hasta 13 enteros y 2 decimales |
+| `cost`, `price` | Sí | Texto decimal sin ITBIS, hasta 13 enteros y 2 decimales. `cost` ≥ 0; `price` > 0 |
 | `taxRate` | Sí | `"18.00"`, `"16.00"` o `"0.00"` (exento) |
 | `trackInventory` | Sí | Booleano; siempre `false` en servicios |
 | `initialStock` | No | Solo en el alta y con `trackInventory`. Texto decimal ≥ 0, hasta 12 enteros y 4 decimales. Sin valor = 0 |
-| `minStock`, `maxStock` | No | Igual que `initialStock`; `maxStock` ≥ `minStock`. Solo con `trackInventory` |
+| `minStock` | Con `trackInventory` | Texto decimal ≥ 0, hasta 12 enteros y 4 decimales |
+| `maxStock` | No | Igual que `minStock`, y ≥ `minStock`. Solo con `trackInventory` |
 | `location` | No | ≤ 150; solo con `trackInventory` |
 | `mainSupplierId` | No | Proveedor de la misma empresa; puede estar inactivo |
 | `status` | Sí | `ACTIVE`, `INACTIVE` |
@@ -107,6 +109,23 @@ Cuerpo: el del alta **sin** `initialStock` y con `version` (entero obligatorio, 
 
 `GET /products/summary` → `{total, products, services, lowOrOutOfStock}` de toda la empresa, sin filtros.
 `lowOrOutOfStock` incluye los que están **en** el mínimo.
+
+## Historial de existencias: `GET /products/{productId}/stock-movements`
+
+Parámetros `page` y `size`, como en el listado. Del movimiento más reciente al más antiguo. `data` = `{items, page, size,
+totalElements, totalPages}`. Cada item:
+
+| Campo | Significado |
+|---|---|
+| `id` | Identificador del movimiento |
+| `kind` | `INITIAL` (existencia inicial del alta), `OPENING` (existencias que ya tenía al activarse el historial), `PURCHASE` (compra registrada con recepción completa, o cada recepción posterior), `SALES_INVOICE` (factura emitida) |
+| `quantity` | Cantidad con signo: positiva si entra, negativa si sale |
+| `stockAfter` | Existencias después del movimiento |
+| `documentId`, `documentNumber` | Compra o factura de origen; `null` en `INITIAL` y `OPENING` |
+| `occurredAt` | Instante ISO-8601 en UTC |
+
+404 en los mismos casos que la ficha. Las compras y las facturas llegan por Kafka
+([stock-movements.md](stock-movements.md)), así que pueden tardar unos segundos en aparecer.
 
 ## Errores
 

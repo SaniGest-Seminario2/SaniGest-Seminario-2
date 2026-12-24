@@ -12,6 +12,7 @@ import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
+import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.CurrentUserIdentity;
@@ -45,11 +46,14 @@ class InvoiceFacadeTest {
     private final CatalogProductClient products = mock(CatalogProductClient.class);
     private final InvoiceSenderClient senders = mock(InvoiceSenderClient.class);
     private final InvoiceService service = mock(InvoiceService.class);
-    private final InvoiceFacade facade = new InvoiceFacade(users, permissions, customers, products, senders, service);
+    private final BusinessCalendar calendar = mock(BusinessCalendar.class);
+    private final InvoiceFacade facade = new InvoiceFacade(users, permissions, customers, products, senders, service,
+        calendar);
 
     @BeforeEach
     void defaults() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(calendar.today()).thenReturn(ISSUE_DATE);
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITH_TAX_ID));
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(ITEMS.get(PRODUCT)));
@@ -69,6 +73,16 @@ class InvoiceFacadeTest {
 
     private static final InvoiceCustomer WITH_EMAIL = new InvoiceCustomer(CUSTOMER, "Comercial Duarte SRL",
         WITH_TAX_ID.taxId(), true, "compras@duarte.example");
+
+    @Test
+    void issuingRejectsAFutureDateButADraftKeepsIt() {
+        when(calendar.today()).thenReturn(ISSUE_DATE.minusDays(1));
+        assertEquals("issueDate: No puede ser posterior a hoy", invalid(InvoiceReceiptType.CREDITO_FISCAL).getMessage());
+
+        facade.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CASH), KEY), TOKEN);
+        verify(service).create(any(), any(), any(), any(), any());
+    }
 
     @Test
     void issuingSendsTheInvoiceByEmailWhenTheCompanyEnabledItAndTheCustomerHasEmail() {

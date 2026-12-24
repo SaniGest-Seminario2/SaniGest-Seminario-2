@@ -95,7 +95,7 @@ del momento de guardar.
 | `customerId` | UUID de un cliente **ACTIVE** de la empresa |
 | `receiptType` | `CONSUMIDOR_FINAL` o `CREDITO_FISCAL`. Crédito fiscal exige que el cliente tenga RNC o cédula (400 en `receiptType`) |
 | `paymentCondition` | `CASH` o `CREDIT` |
-| `issueDate` | `AAAA-MM-DD` |
+| `issueDate` | `AAAA-MM-DD`. Al emitir, no posterior a hoy (400 en `issueDate`) |
 | `dueDate` | Obligatoria con `CREDIT` y ≥ `issueDate`; con `CASH`, 400 `dueDate: Solo aplica con pago a crédito` |
 | `notes?` | ≤ 1000 |
 | `status` | `DRAFT` o `ISSUED` |
@@ -113,7 +113,7 @@ del momento de guardar.
   con otra tasa → 400 `lines[i].itbisRate: Una línea exenta debe tener tasa 0`. El importe es el mismo; la marca sirve
   a los reportes fiscales (606/607).
 - **`ncf` no se admite** (400 `ncf: campo no permitido`), como cualquier otra propiedad desconocida.
-- Los borradores se validan igual que las emitidas. Errores 400 con `data: "campo: mensaje; ..."`.
+- Los borradores se validan igual que las emitidas, salvo las existencias y la fecha futura. Errores 400 con `data: "campo: mensaje; ..."`.
 
 ### Importes
 
@@ -170,8 +170,8 @@ Agregados para el selector de clientes de la factura (antes customer-service sol
 
 Listado: `q` (≤ 100; nombre, correo o teléfono sin mayúsculas; si son solo dígitos, ignorando guiones y espacios,
 también el documento), `status` (`ACTIVE`, `INACTIVE`), `sort` (`name,asc` por defecto o `createdAt,desc`), `page`,
-`size`. Filas: `id, customerType, fullName, taxId, primaryPhone, paymentTerm, status, outstandingBalance` (`null` hasta
-Cuentas por cobrar). La búsqueda **sí** distingue acentos (no hay columna normalizada todavía).
+`size`. Filas: `id, customerType, fullName, taxId, primaryPhone, paymentTerm, status, outstandingBalance` (siempre
+`null`: el saldo se pide a `/receivables/customer-balances`, ver [receivable-api.md](receivable-api.md)). La búsqueda **sí** distingue acentos (no hay columna normalizada todavía).
 
 Billing Service usa `GetCustomer` (gRPC) para validar el cliente y guardar su nombre y documento.
 

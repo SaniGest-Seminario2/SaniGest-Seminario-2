@@ -132,7 +132,7 @@ describe('MembersTab', () => {
     await openAction(/Miembro · 22222222/, 'Cambiar rol')
     const dialog = screen.getByRole('dialog', { name: 'Cambiar rol' })
     expect(within(dialog).queryByRole('option', { name: 'Administrador' })).toBeNull()
-    await userEvent.selectOptions(within(dialog).getByLabelText('Nuevo rol'), 'VIEWER')
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Nuevo rol/), 'VIEWER')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByText('Rol actualizado')).toBeTruthy()
     expect(body).toEqual({ role: 'VIEWER' })

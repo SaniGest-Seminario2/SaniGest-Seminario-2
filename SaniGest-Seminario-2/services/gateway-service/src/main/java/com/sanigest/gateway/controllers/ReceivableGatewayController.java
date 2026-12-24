@@ -2,6 +2,7 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.PaymentMethod;
@@ -15,6 +16,7 @@ import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.ReceivableServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -50,6 +52,7 @@ public class ReceivableGatewayController {
 
     static final String LISTED_MESSAGE = "Cuentas por cobrar obtenidas";
     static final String READ_MESSAGE = "Cuenta por cobrar obtenida";
+    static final String BALANCES_MESSAGE = "Saldos obtenidos";
     static final String REGISTERED_MESSAGE = "Cobro registrado correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
@@ -112,6 +115,33 @@ public class ReceivableGatewayController {
         }
         return unary("ListReceivables", observer -> client.listReceivables(request, authorization, observer),
             HttpStatus.OK, LISTED_MESSAGE, ReceivableRestMapper::receivables);
+    }
+
+    /**
+     * Saldo pendiente de los clientes de {@code customerIds} (UUID separados por comas, entre 1 y 100); exige
+     * {@code RECEIVABLES_READ}. Es la columna "Balance pendiente" del listado de clientes: Customer Service no conoce las
+     * facturas. Un cliente sin deuda, o que no existe en la empresa, llega con {@code "0.00"}. Segura de reintentar.
+     */
+    @GetMapping("/receivables/customer-balances")
+    public Mono<ResponseEntity<ApiResponse<?>>> customerBalances(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "customerIds", required = false) List<String> customerIds) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = GetCustomerBalancesRequest.newBuilder().setCompanyId(shape.companyId(companyId));
+        if (customerIds == null || customerIds.isEmpty() || customerIds.size() > RequestShape.MAX_SIZE) {
+            shape.add("customerIds: Debe tener entre 1 y " + RequestShape.MAX_SIZE + " elementos");
+        } else {
+            customerIds.forEach(id -> request.addCustomerIds(shape.uuid("customerIds", id.strip())));
+        }
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("GetCustomerBalances",
+            observer -> client.getCustomerBalances(request.build(), authorization, observer),
+            HttpStatus.OK, BALANCES_MESSAGE, ReceivableRestMapper::balances);
     }
 
     /**

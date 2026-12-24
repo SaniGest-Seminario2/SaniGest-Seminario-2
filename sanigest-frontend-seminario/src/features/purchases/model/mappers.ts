@@ -57,7 +57,8 @@ export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string):
       productId: line.productId ?? '', description: line.description ?? '', quantity: line.quantity, unitCost: line.unitCost,
       discountPercent: trimPercent(line.discountPercent), itbisRate: line.itbisRate,
     })),
-    receptionStatus: detail.receptionStatus ?? defaults.receptionStatus,
+    // Un borrador antiguo pudo guardarse como parcial: ahora lo parcial se anota en Recepciones.
+    receptionStatus: detail.receptionStatus === 'COMPLETE' ? 'COMPLETE' : 'PENDING',
     warehouse: detail.warehouse ?? '',
     assetCategory: detail.assetCategory ?? defaults.assetCategory,
     expense: detail.expense

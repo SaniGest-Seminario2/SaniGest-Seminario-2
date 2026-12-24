@@ -48,6 +48,8 @@ Base: `/companies/{companyId}/purchases`. Respuestas con el envoltorio `{ succes
 | `GET` | `/{purchaseId}` | 200 + ficha |
 | `POST` | `/` (cabecera `Idempotency-Key: <UUID>` obligatoria) | 201 + ficha |
 | `PUT` | `/{purchaseId}` (cuerpo + `version`) | 200 + ficha |
+| `GET` | `/{purchaseId}/receptions` | 200 + lo recibido y lo pendiente |
+| `POST` | `/{purchaseId}/receptions` (cabecera `Idempotency-Key: <UUID>` obligatoria) | 201 + recepción y compra |
 
 ### Listado
 
@@ -75,15 +77,21 @@ Comunes: `type`, `supplierId` (proveedor **ACTIVE** de la empresa; su nombre se 
 Por tipo (las propiedades de otro tipo son `campo no permitido`):
 
 - `PURCHASE`: `lines` (1–200) de `{ productId, quantity, unitCost, discountPercent?, itbisRate }`, `receptionStatus`
-  (`PENDING`, `COMPLETE`, `PARTIAL`), `warehouse?` (≤ 100). Cada producto debe existir en el catálogo de la empresa,
+  (`PENDING` o `COMPLETE`; `PARTIAL` solo lo ponen las [recepciones](#recepciones)), `warehouse?` (≤ 100). Cada producto debe existir en el catálogo de la empresa,
   ser de tipo `PRODUCT` y estar `ACTIVE`; su nombre se guarda.
 - `ASSET`: `lines` de `{ description (≤ 200), quantity, unitCost, discountPercent?, itbisRate }`, `assetCategory`
   (`IT_EQUIPMENT`, `FURNITURE`, `MACHINERY`, `VEHICLES`, `OTHER`).
 - `EXPENSE`: `expense: { category, concept (≤ 200), amount, itbisRate }`.
 
 Números como **cadenas decimales** sin signo: `quantity` > 0 (≤ 4 decimales), `unitCost`/`amount` ≥ 0 (≤ 2),
-`discountPercent`/`itbisRate` 0–100 (≤ 2). Los borradores se validan igual que los registros. Errores: 400 con
-`data: "campo: mensaje; ..."` y rutas como `lines[0].quantity` o `expense.amount`.
+`discountPercent`/`itbisRate` 0–100 (≤ 2). Errores: 400 con `data: "campo: mensaje; ..."` y rutas como
+`lines[0].quantity` o `expense.amount`.
+
+Registrar (`status: REGISTERED`, en el alta o desde un borrador) exige además lo que un borrador puede dejar pendiente:
+
+- `ncf`, salvo con `receiptType: OTRO`.
+- `unitCost` de cada línea, o `expense.amount`, mayor que 0.
+- `documentDate` no posterior a hoy.
 
 ### Importes (los calcula el servidor)
 
@@ -106,6 +114,39 @@ Al registrar: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `bala
 Solo borradores. 409 si `version` no es la vigente o si el registro ya está `REGISTERED` (inmutable: las correcciones
 serán notas de crédito o anulaciones). 404 si no existe en la empresa o el id no es un UUID.
 
+### Recepciones
+
+Solo para compras (`PURCHASE`) registradas; un borrador, un gasto o un activo dan 404. Ver exige `PURCHASES_READ` y
+registrar, `PURCHASES_UPDATE`. Cada recepción es inmutable, lleva su número por empresa (`RCP-000001`) y suma sus
+cantidades a las existencias ([stock-movements.md](stock-movements.md)).
+
+`GET` devuelve `purchaseId`, `receptionStatus`, `purchaseVersion`, `products` (`{ productId, productName, ordered,
+received, pending }`, un elemento por producto aunque esté en varias líneas) y `receptions` (`{ id, number,
+receptionDate, notes, lines, createdBy, createdAt }`). Una compra registrada como `COMPLETE` aparece recibida entera y
+sin recepciones.
+
+Cuerpo del `POST`; la respuesta es `{ reception, purchase }`, con `purchase` igual que en el `GET`:
+
+```json
+{
+  "receptionDate": "2026-12-15",
+  "notes": null,
+  "purchaseVersion": 0,
+  "lines": [{ "productId": "…", "quantity": "4" }]
+}
+```
+
+| Regla | Respuesta |
+|---|---|
+| `lines`: 1–200, sin productos repetidos, de la compra y con cantidad > 0 | 400 en `lines[i].…` |
+| No se recibe más de lo pendiente | 400 `lines[i].quantity: Supera lo pendiente: N` |
+| `receptionDate` no posterior a hoy; `notes` ≤ 500 | 400 |
+| `purchaseVersion` no es la vigente, o la compra ya se recibió completa | 409 |
+| `Idempotency-Key` ya usada en la empresa | 201 con la recepción existente, sin sumar de nuevo |
+
+La compra pasa a `PARTIAL` y, cuando no queda nada pendiente, a `COMPLETE`. La fila se bloquea (`FOR UPDATE`): dos
+recepciones simultáneas no pueden superar lo comprado.
+
 ### Errores
 
 | Situación | HTTP |
@@ -119,12 +160,11 @@ serán notas de crédito o anulaciones). 404 si no existe en la empresa o el id 
 
 ## Fuera de alcance (sin backend todavía)
 
-Las pestañas **Recepciones**, **Pagos** y **Documentos** de la ficha no tienen API: dependen de inventario
-(recepciones), Cuentas por pagar (los pagos ya tienen API en [payable-api.md](payable-api.md); falta mostrarlos en la ficha) y almacenamiento de archivos (documento de
-soporte). Anulaciones y notas de crédito, tampoco.
+La pestaña **Documentos** de la ficha no tiene API: depende de almacenamiento de archivos (documento de soporte).
+Tampoco hay anulaciones, notas de crédito ni anulación de una recepción. **Pagos** usa [payable-api.md](payable-api.md).
 
 ## Datos
 
-Tablas creadas por Hibernate (`purchases`, `purchase_lines`) más `db/purchases.sql` (idempotente): correlativo,
+Tablas creadas por Hibernate (`purchases`, `purchase_lines`, `purchase_receptions`, `purchase_reception_lines`) más `db/purchases.sql` (idempotente): correlativo,
 índices únicos (número, clave de idempotencia), índice del listado y CHECK de importes, vencimiento y estado de pago.
 `search_text` guarda número, concepto, líneas, proveedor y factura sin acentos para la búsqueda.

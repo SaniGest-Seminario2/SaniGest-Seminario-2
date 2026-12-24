@@ -29,6 +29,7 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
   vacías, ni un `discountPercent` vacío.
 - **Borradores con datos inactivos**: si el cliente o un producto guardados ya no están activos (o ya no existen), el
   formulario muestra el nombre guardado y avisa de que hay que cambiarlo antes de emitir.
+- **Emitir**: la fecha de emisión no puede ser futura; un borrador sí la admite.
 - **Errores 400**: `shared/forms/fieldPaths.ts#toFormFieldErrors` traduce `lines[0].quantity` a `lines.0.quantity`;
   `lines.N.itbis` del formulario corresponde a `itbisRate`/`itbisExempt`. La secuencia de NCF agotada o vencida
   llega en `receiptType` y se muestra en "Tipo de comprobante", sin reintentar.

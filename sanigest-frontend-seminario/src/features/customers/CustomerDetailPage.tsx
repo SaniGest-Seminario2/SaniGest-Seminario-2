@@ -6,10 +6,10 @@ import { RecordField as Field, RecordTabs } from '@/shared/components/RecordTabs
 import record from '@/shared/components/record.module.css'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
-import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetCustomerQuery } from './api/customersApi'
+import { CustomerBalanceField, CustomerInvoices, CustomerStatement, PAYMENTS_TEXT } from './CustomerAccount'
 import { CustomersGuard } from './CustomersGuard'
 import { useCustomersAccess } from './model/customersAccess'
 import {
@@ -74,28 +74,21 @@ function CustomerCard({ customer, listPath }: { customer: CustomerDetail; listPa
 }
 
 function TabContent({ tab, customer: c }: { tab: TabId; customer: CustomerDetail }) {
-  // `null` (o ausente) hasta que exista Cuentas por cobrar: "Sin información".
-  const balance = c.outstandingBalance ? formatMoney(c.outstandingBalance) : null
+  const account = { companyId: c.companyId, customerId: c.id }
   switch (tab) {
-    // Facturas, pagos y estado de cuenta dependen de módulos que aún no exponen datos por cliente: estado vacío.
     case 'invoices':
-      return <p>Las facturas del cliente estarán disponibles próximamente.</p>
+      return <CustomerInvoices {...account} />
     case 'payments':
-      return <p>El historial de pagos estará disponible cuando se habilite Caja y cobros.</p>
+      return <p>{PAYMENTS_TEXT}</p>
     case 'statement':
-      return (
-        <>
-          <Field label="Balance pendiente" value={balance} />
-          <p>El detalle estará disponible cuando se habilite Cuentas por cobrar.</p>
-        </>
-      )
+      return <CustomerStatement {...account} />
     case 'info':
       return (
         <>
           <Field label="Teléfono" value={c.primaryPhone} />
           <Field label="Correo" value={c.email} />
           <Field label="Condición de pago" value={PAYMENT_TERM_LABELS[c.paymentTerm]} />
-          <Field label="Balance pendiente" value={balance} />
+          <CustomerBalanceField {...account} />
           <Field label="Cédula o RNC" value={formatTaxId(c.taxId)} />
           <Field label="Teléfono alternativo" value={c.secondaryPhone} />
           <Field label="Dirección" value={c.address} />

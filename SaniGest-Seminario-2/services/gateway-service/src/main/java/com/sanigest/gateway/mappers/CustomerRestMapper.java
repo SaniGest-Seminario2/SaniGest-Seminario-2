@@ -71,7 +71,7 @@ public final class CustomerRestMapper {
         };
     }
 
-    /** {@code outstandingBalance} es {@code null} hasta que exista Cuentas por cobrar. */
+    /** {@code outstandingBalance} siempre {@code null}: ver {@code CustomerListItemBody}. */
     public static PageBody<CustomerListItemBody> customers(ListCustomersResponse r) {
         var page = r.getPage();
         return new PageBody<>(r.getCustomersList().stream().map(CustomerRestMapper::listItem).toList(),

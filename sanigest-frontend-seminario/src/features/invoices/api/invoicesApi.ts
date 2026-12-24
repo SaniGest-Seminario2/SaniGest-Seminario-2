@@ -31,13 +31,13 @@ export const invoicesApi = baseApi.injectEndpoints({
         url: companyPath(companyId, '/invoices'), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
       }),
       transformErrorResponse: toFormFieldErrors,
-      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice']),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice', 'Receivable', 'Product']),
     }),
     /** Solo borradores: una factura `ISSUED` responde 409. */
     updateInvoice: build.mutation<InvoiceDetail, InvoiceKey & { body: UpdateInvoiceRequest }>({
       query: ({ body, ...key }) => ({ url: invoicePath(key), method: 'PUT', body }),
       transformErrorResponse: toFormFieldErrors,
-      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice']),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice', 'Receivable', 'Product']),
       // La ficha se abre con lo guardado, sin mostrar un instante los datos anteriores.
       async onQueryStarted({ companyId, id }, { dispatch, queryFulfilled }) {
         try {

@@ -101,6 +101,41 @@ export type PurchaseDetail = Amounts & {
   updatedAt: string
 }
 
+export type ReceptionLine = { productId: string; productName: string; quantity: string }
+
+/** Una entrega recibida después de registrar la compra. */
+export type Reception = {
+  id: string
+  /** `RCP-000123`. */
+  number: string
+  receptionDate: string
+  notes: string | null
+  lines: ReceptionLine[]
+  createdBy: string
+  createdAt: string
+}
+
+/** Un producto de la compra, sumando todas sus líneas. */
+export type ReceptionProduct = { productId: string; productName: string; ordered: string; received: string; pending: string }
+
+/** `GET /companies/{companyId}/purchases/{id}/receptions`: solo compras registradas. */
+export type PurchaseReceptions = {
+  purchaseId: string
+  receptionStatus: ReceptionStatus
+  purchaseVersion: number
+  products: ReceptionProduct[]
+  /** Vacío si se registró con recepción completa. */
+  receptions: Reception[]
+}
+
+export type CreateReceptionRequest = {
+  receptionDate: string
+  notes: string | null
+  lines: { productId: string; quantity: string }[]
+  purchaseVersion: number
+}
+export type CreateReceptionResponse = { reception: Reception; purchase: PurchaseReceptions }
+
 /** Fila de `GET /companies/{companyId}/purchases`. */
 export type PurchaseSummary = Pick<PurchaseDetail,
   'id' | 'number' | 'supplierId' | 'supplierName' | 'documentDate' | 'type' | 'total' | 'balance' | 'paymentStatus' | 'status'> & {
@@ -146,7 +181,9 @@ export const PAYMENT_STATUSES = ['PAID', 'PENDING', 'PARTIAL'] as const satisfie
 export const STATUS_FILTERS = [...PAYMENT_STATUSES, 'DRAFT'] as const satisfies readonly PurchaseStatusFilter[]
 export const RECEIPT_TYPES = ['CREDITO_FISCAL', 'CONSUMO', 'COMPRAS', 'GASTOS_MENORES', 'OTRO'] as const satisfies readonly ReceiptType[]
 export const PAYMENT_CONDITIONS = ['CASH', 'CREDIT'] as const satisfies readonly PaymentCondition[]
-export const RECEPTION_STATUSES = ['PENDING', 'COMPLETE', 'PARTIAL'] as const satisfies readonly ReceptionStatus[]
+/** Las que se eligen al registrar: parcial la ponen las recepciones, con sus cantidades. */
+export const REGISTRABLE_RECEPTIONS = ['PENDING', 'COMPLETE'] as const satisfies readonly ReceptionStatus[]
+export type RegistrableReception = (typeof REGISTRABLE_RECEPTIONS)[number]
 export const EXPENSE_CATEGORIES = ['ELECTRICITY', 'RENT', 'TELECOM', 'TRANSPORT', 'MAINTENANCE', 'ADVERTISING',
   'PROFESSIONAL_SERVICES', 'OTHER'] as const satisfies readonly ExpenseCategory[]
 export const ASSET_CATEGORIES = ['IT_EQUIPMENT', 'FURNITURE', 'MACHINERY', 'VEHICLES', 'OTHER'] as const satisfies readonly AssetCategory[]

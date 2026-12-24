@@ -8,6 +8,8 @@ import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductDetail;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
+import com.sanigest.catalog.dtos.StockMovement;
+import com.sanigest.catalog.dtos.StockMovementQuery;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.CatalogPermission;
@@ -71,6 +73,12 @@ public class ProductFacade {
         boolean costVisible = requireRead(companyId, authorization);
         var product = service.get(companyId, productId);
         return new ProductDetail(product, displayName(product, authorization), costVisible);
+    }
+
+    /** Historial de existencias: solo exige {@code INVENTORY_READ}. Sin costos. */
+    public PageResult<StockMovement> movements(StockMovementQuery query, String authorization) {
+        require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
+        return service.movements(query);
     }
 
     /**

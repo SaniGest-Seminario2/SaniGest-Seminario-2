@@ -13,11 +13,12 @@ import java.util.UUID;
 
 /**
  * Movimiento de existencias causado por un documento de otro servicio: una factura emitida (salida) o una compra
- * registrada con la mercancía recibida (entrada). Catalog Service lo aplica a {@code current_stock} de los productos
+ * con la mercancía recibida, al registrarla o en recepciones posteriores (entrada). Catalog Service lo aplica a {@code current_stock} de los productos
  * que controlan inventario.
  *
  * <p>Se publica en {@value #DEFAULT_TOPIC} con {@code companyId} como clave de partición. El {@code eventId} se deriva
- * del documento ({@link #eventIdFor}): un documento produce como máximo un movimiento, y el consumidor deduplica por
+ * del documento ({@link #eventIdFor}) o, si se recibe por partes, de cada recepción ({@link #ofPart}): cada uno produce
+ * como máximo un movimiento, y el consumidor deduplica por
  * {@code eventId}, de modo que una reentrega (at-least-once) nunca mueve el stock dos veces.
  *
  * <p>Solo lleva identificadores y cantidades: ni precios, ni clientes, ni proveedores.
@@ -92,18 +93,40 @@ public record StockMovementEvent(
      */
     public static StockMovementEvent of(Instant occurredAt, long companyId, Source source, Direction direction,
             List<Line> lines) {
+        return create(eventIdFor(source), occurredAt, companyId, source, direction, lines);
+    }
+
+    /**
+     * Movimiento de una parte del documento (una recepción de la compra): {@code source} sigue siendo el documento, para
+     * la trazabilidad, y el {@code eventId} se deriva además de {@code partId}.
+     */
+    public static StockMovementEvent ofPart(Instant occurredAt, long companyId, Source source, UUID partId,
+            Direction direction, List<Line> lines) {
+        return create(uuid(nameOf(source) + ":" + Objects.requireNonNull(partId, "partId")), occurredAt, companyId, source,
+            direction, lines);
+    }
+
+    private static StockMovementEvent create(UUID eventId, Instant occurredAt, long companyId, Source source,
+            Direction direction, List<Line> lines) {
         Map<UUID, BigDecimal> totals = new LinkedHashMap<>();
         for (Line line : lines) {
             totals.merge(line.productId(), line.quantity(), BigDecimal::add);
         }
         List<Line> grouped = totals.entrySet().stream().map(e -> new Line(e.getKey(), e.getValue())).toList();
-        return new StockMovementEvent(eventIdFor(source), EVENT_TYPE, EVENT_VERSION, occurredAt, companyId, source,
+        return new StockMovementEvent(eventId, EVENT_TYPE, EVENT_VERSION, occurredAt, companyId, source,
             direction, grouped);
     }
 
     /** Identificador estable del movimiento de un documento: el mismo documento siempre produce el mismo id. */
     public static UUID eventIdFor(Source source) {
-        String name = LOGICAL_NAME + ":" + source.type() + ":" + source.documentId();
+        return uuid(nameOf(source));
+    }
+
+    private static String nameOf(Source source) {
+        return LOGICAL_NAME + ":" + source.type() + ":" + source.documentId();
+    }
+
+    private static UUID uuid(String name) {
         return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
     }
 

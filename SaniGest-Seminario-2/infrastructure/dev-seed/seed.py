@@ -64,16 +64,46 @@ COMPANY = {
     "address": "Av. San Vicente de Paúl 100",
 }
 CUSTOMERS = [
-    {"customerType": "INDIVIDUAL", "fullName": "María Fernández", "paymentTerm": "BOTH", "category": "FREQUENT"},
-    {"customerType": "INDIVIDUAL", "fullName": "José Ramírez", "paymentTerm": "CASH", "category": "REGULAR"},
+    {
+        "customerType": "INDIVIDUAL",
+        "fullName": "María Fernández",
+        "paymentTerm": "BOTH",
+        "category": "FREQUENT",
+        "primaryPhone": "809-555-0101",
+        "email": "maria.fernandez@demo.sanigest.local",
+    },
+    {
+        "customerType": "INDIVIDUAL",
+        "fullName": "José Ramírez",
+        "paymentTerm": "CASH",
+        "category": "REGULAR",
+        "primaryPhone": "829-555-0102",
+        "email": "jose.ramirez@demo.sanigest.local",
+    },
     {
         "customerType": "LEGAL_ENTITY",
         "fullName": "Comercial Duarte SRL",
         "paymentTerm": "BOTH",
         "category": "WHOLESALE",
+        "primaryPhone": "809-555-0103",
+        "email": "compras@duarte.sanigest.local",
     },
-    {"customerType": "LEGAL_ENTITY", "fullName": "Clínica San Rafael", "paymentTerm": "BOTH", "category": "CORPORATE"},
-    {"customerType": "INDIVIDUAL", "fullName": "Ana Martínez", "paymentTerm": "CASH", "category": "REGULAR"},
+    {
+        "customerType": "LEGAL_ENTITY",
+        "fullName": "Clínica San Rafael",
+        "paymentTerm": "BOTH",
+        "category": "CORPORATE",
+        "primaryPhone": "809-555-0104",
+        "email": "administracion@sanrafael.sanigest.local",
+    },
+    {
+        "customerType": "INDIVIDUAL",
+        "fullName": "Ana Martínez",
+        "paymentTerm": "CASH",
+        "category": "REGULAR",
+        "primaryPhone": "849-555-0105",
+        "email": "ana.martinez@demo.sanigest.local",
+    },
 ]
 PRODUCTS = [
     ("PRODUCT", "Resma de papel carta", "OFFICE_SUPPLIES", "PACKAGE", "210.00", "325.00"),
@@ -85,9 +115,33 @@ PRODUCTS = [
     ("SERVICE", "Consultoría (hora)", "CONSULTING", "HOUR", "900.00", "1800.00"),
 ]
 SUPPLIERS = [
-    {"name": "Distribuidora Sol SRL", "supplyType": "PRODUCTS", "category": "MATERIALS_AND_SUPPLIES"},
-    {"name": "TecnoImport Caribe", "supplyType": "PRODUCTS", "category": "TECHNOLOGY_EQUIPMENT"},
-    {"name": "Servicios Generales del Este", "supplyType": "SERVICES", "category": "MAINTENANCE"},
+    {
+        "name": "Distribuidora Sol SRL",
+        "taxId": "199000102",
+        "supplyType": "PRODUCTS",
+        "category": "MATERIALS_AND_SUPPLIES",
+        "contactName": "Laura Méndez",
+        "phone": "809-555-0201",
+        "email": "ventas@sol.sanigest.local",
+    },
+    {
+        "name": "TecnoImport Caribe",
+        "taxId": "199000201",
+        "supplyType": "PRODUCTS",
+        "category": "TECHNOLOGY_EQUIPMENT",
+        "contactName": "Rafael Gil",
+        "phone": "829-555-0202",
+        "email": "ventas@tecnoimport.sanigest.local",
+    },
+    {
+        "name": "Servicios Generales del Este",
+        "taxId": "199000307",
+        "supplyType": "SERVICES",
+        "category": "MAINTENANCE",
+        "contactName": "Carmen Báez",
+        "phone": "849-555-0203",
+        "email": "contacto@generales.sanigest.local",
+    },
 ]
 RENT = ("RENT", "Alquiler del local", 35000, 35000)
 UTILITIES = [("ELECTRICITY", "Factura de luz", 6500, 9500), ("TELECOM", "Internet y teléfono", 3200, 3200)]
@@ -317,6 +371,10 @@ def seed_day(api: Session, base: str, company: int, day: date, customers, produc
     def key(kind: str, n: int) -> uuid.UUID:
         return uuid.uuid5(NS, f"{company}:{iso}:{kind}:{n}")
 
+    def ncf(series: str, n: int) -> str:
+        """Comprobante ficticio y estable: tipo (B01, B13) + fecha + orden del día."""
+        return f"{series}{day:%y%m%d}{n:02d}"
+
     def due(days: int = 30) -> str:
         return (day + timedelta(days=days)).isoformat()
 
@@ -334,6 +392,7 @@ def seed_day(api: Session, base: str, company: int, day: date, customers, produc
                 "supplierId": rnd.choice(suppliers[:2])["id"],
                 "documentDate": iso,
                 "receiptType": "CREDITO_FISCAL",
+                "ncf": ncf("B01", 0),
                 "paymentCondition": "CREDIT" if credit else "CASH",
                 **({"dueDate": due()} if credit else {}),
                 "status": "REGISTERED",
@@ -355,6 +414,7 @@ def seed_day(api: Session, base: str, company: int, day: date, customers, produc
                 "supplierId": suppliers[2]["id"],
                 "documentDate": iso,
                 "receiptType": "GASTOS_MENORES",
+                "ncf": ncf("B13", n),
                 "paymentCondition": "CASH",
                 "status": "REGISTERED",
                 "expense": {
@@ -376,6 +436,7 @@ def seed_day(api: Session, base: str, company: int, day: date, customers, produc
                 "supplierId": suppliers[1]["id"],
                 "documentDate": iso,
                 "receiptType": "CREDITO_FISCAL",
+                "ncf": ncf("B01", 1),
                 "paymentCondition": "CASH",
                 "status": "REGISTERED",
                 "assetCategory": "IT_EQUIPMENT",

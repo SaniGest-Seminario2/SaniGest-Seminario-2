@@ -13,6 +13,7 @@ import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
 import static com.sanigest.billing.utils.Texts.blankToNull;
 
 import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.CustomerBalance;
 import com.sanigest.billing.dtos.PaymentResult;
 import com.sanigest.billing.dtos.ReceivableDetail;
 import com.sanigest.billing.dtos.ReceivablePage;
@@ -27,6 +28,8 @@ import com.sanigest.billing.enums.ReceivableSort;
 import com.sanigest.billing.enums.ReceivableStatusFilter;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.service.ReceivableService;
+import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
+import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
@@ -40,6 +43,8 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -86,6 +91,35 @@ public class ReceivableGrpcMapper {
             calendar.today());
         throwIfInvalid(errors);
         return query;
+    }
+
+    /** Entre 1 y {@code MAX_SIZE} clientes: los de una página del listado. */
+    public List<UUID> toCustomerIds(GetCustomerBalancesRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        int count = request.getCustomerIdsCount();
+        if (count < 1 || count > MAX_SIZE) {
+            errors.reject("customerIds", "Debe tener entre 1 y " + MAX_SIZE + " elementos");
+            throwIfInvalid(errors);
+        }
+        var ids = new ArrayList<UUID>();
+        for (String value : request.getCustomerIdsList()) {
+            UUID id = uuid(value, "customerIds", errors);
+            if (id == null && !errors.hasErrors()) errors.reject("customerIds", "Debe ser un UUID válido");
+            if (errors.hasErrors()) break;
+            ids.add(id);
+        }
+        throwIfInvalid(errors);
+        return ids;
+    }
+
+    public CustomerBalancesResponse toBalancesResponse(List<CustomerBalance> balances) {
+        var response = CustomerBalancesResponse.newBuilder();
+        for (var b : balances) {
+            response.addBalances(com.sanigest.contract.billing.v1.CustomerBalance.newBuilder()
+                .setCustomerId(b.customerId().toString()).setOutstanding(money(b.outstanding())));
+        }
+        return response.build();
     }
 
     /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */

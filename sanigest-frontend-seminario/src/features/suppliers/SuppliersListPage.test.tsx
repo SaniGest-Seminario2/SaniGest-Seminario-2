@@ -168,6 +168,8 @@ describe('flujo alta → listado', () => {
     const router = renderAt()
     await userEvent.click(await screen.findByRole('link', { name: '+ Nuevo proveedor' }))
     await userEvent.type(await screen.findByLabelText(/^Nombre comercial o razón social/), 'Zeta Proveedora')
+    await userEvent.type(screen.getByLabelText(/^RNC o cédula/), '401007551')
+    await userEvent.selectOptions(screen.getByLabelText(/^Categoría principal/), 'MAINTENANCE')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar proveedor' }))
     expect(await screen.findByText('Proveedor registrado correctamente')).toBeTruthy()
     await userEvent.click(screen.getByRole('link', { name: 'Ver proveedores' }))

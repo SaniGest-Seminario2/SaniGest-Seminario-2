@@ -151,7 +151,7 @@ describe('pantalla de caja', () => {
     expect(within(editor).getByText(`FAC-900012 · ${CARMEN} · Saldo: RD$ 2,950.00`)).toBeTruthy()
     expect((confirm() as HTMLButtonElement).disabled).toBe(true)
     // Excedente sin efectivo: error en vivo y botón deshabilitado.
-    await user.selectOptions(within(editor).getByLabelText('Método'), 'CARD')
+    await user.selectOptions(within(editor).getByLabelText(/^Método\*?$/), 'CARD')
     expect(within(editor).getAllByRole('option').map((o) => o.textContent)).toEqual(['Efectivo', 'Tarjeta', 'Transferencia', 'Cheque'])
     await user.type(within(editor).getByLabelText(/^Monto recibido/), '3000')
     expect(within(editor).getByText(`${EXCESS_OVER_CASH}.`)).toBeTruthy()
@@ -390,7 +390,7 @@ describe('contrato con el backend', () => {
     const editor = await startCollection(user)
     await user.type(within(editor).getByLabelText(/^Monto recibido/), '1000')
     await user.click(within(editor).getByRole('button', { name: '+ Agregar medio' }))
-    await user.selectOptions(within(editor).getAllByLabelText('Método')[1], 'CARD')
+    await user.selectOptions(within(editor).getAllByLabelText(/^Método\*?$/)[1], 'CARD')
     await user.type(within(editor).getAllByLabelText(/^Monto recibido/)[1], '500')
     await user.click(confirm())
     await screen.findByRole('article', { name: RECEIPT_TITLE })

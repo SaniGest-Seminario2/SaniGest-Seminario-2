@@ -28,7 +28,7 @@ async function call(method: string, path: string, { body, key }: { body?: unknow
 const list = async (query = '') => (await call('GET', query)).data as { items: Json[]; totalElements: number; summary: Json }
 
 const purchase = (changes: Json = {}): Json => ({
-  type: 'PURCHASE', supplierId: SUPPLIER, documentDate: '2026-12-10', receiptType: 'CREDITO_FISCAL', paymentCondition: 'CASH',
+  type: 'PURCHASE', supplierId: SUPPLIER, documentDate: '2026-12-10', receiptType: 'CREDITO_FISCAL', ncf: 'B0100000001', paymentCondition: 'CASH',
   status: 'REGISTERED', receptionStatus: 'PENDING',
   lines: [{ productId: PAPER, quantity: '10', unitCost: '250.00', discountPercent: '0.00', itbisRate: '18.00' }],
   ...changes,
@@ -106,6 +106,34 @@ describe('mock de compras y gastos', () => {
     const [first, second] = await Promise.all([call('POST', '', { body: purchase(), key }), call('POST', '', { body: purchase(), key })])
     expect((first.data as Json).id).toBe((second.data as Json).id)
     expect((await list('?size=100')).totalElements).toBe(PURCHASES_SEED + 1)
+  })
+
+  it('recepciones: suma lo recibido, no se duplica con la misma clave y no pasa de lo pendiente', async () => {
+    const created = (await call('POST', '', { body: purchase() })).data as Json
+    const path = `/${String(created.id)}/receptions`
+    const body = (quantity: string, purchaseVersion: number, changes: Json = {}) =>
+      ({ receptionDate: '2026-12-10', notes: null, purchaseVersion, lines: [{ productId: PAPER, quantity }], ...changes })
+    expect((await call('GET', path)).data).toMatchObject({ receptionStatus: 'PENDING', products: [{ ordered: '10', received: '0', pending: '10' }] })
+    const key = crypto.randomUUID()
+    const first = await call('POST', path, { body: body('4', 0), key })
+    expect(first).toMatchObject({ status: 201, data: { reception: { number: 'RCP-000001' }, purchase: { receptionStatus: 'PARTIAL', purchaseVersion: 1 } } })
+    expect((await call('POST', path, { body: body('4', 0), key })).data).toEqual(first.data)
+    expect((await call('POST', path, { body: body('1', 0) })).status).toBe(409)
+    expect((await call('POST', path, { body: body('7', 1) })).data).toBe('lines[0].quantity: Supera lo pendiente: 6')
+    expect((await call('POST', path, { body: body('1', 1, { receptionDate: '2999-01-01' }) })).data).toBe('receptionDate: No puede ser posterior a hoy')
+    expect((await call('POST', path, { body: body('1', 1, { lines: [{ productId: SERVICE, quantity: '1' }] }) })).data)
+      .toBe('lines[0].productId: El producto no está en la compra')
+    expect((await call('POST', path, { body: body('6', 1) })).data).toMatchObject({ purchase: { receptionStatus: 'COMPLETE', products: [{ pending: '0' }] } })
+    expect((await call('POST', path, { body: body('1', 2) })).status).toBe(409)
+  })
+
+  it('registrar exige NCF, costo y fecha no futura; un borrador no', async () => {
+    const incomplete = { ncf: undefined, documentDate: '2999-01-01', lines: [{ productId: PAPER, quantity: '1', unitCost: '0.00', discountPercent: '0.00', itbisRate: '18.00' }] }
+    const rejected = await call('POST', '', { body: purchase(incomplete) })
+    expect(rejected.status).toBe(400)
+    for (const path of ['documentDate: ', 'ncf: ', 'lines[0].unitCost: ']) expect(rejected.data).toContain(path)
+    expect((await call('POST', '', { body: purchase({ ...incomplete, status: 'DRAFT' }) })).status).toBe(201)
+    expect((await call('POST', '', { body: purchase({ receptionStatus: 'PARTIAL' }) })).status).toBe(400)
   })
 
   it('PUT: 409 por versión y por editar un registro; un borrador se puede registrar', async () => {

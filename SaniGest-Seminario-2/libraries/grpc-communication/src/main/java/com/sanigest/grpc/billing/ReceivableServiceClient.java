@@ -1,5 +1,7 @@
 package com.sanigest.grpc.billing;
 
+import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
+import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
@@ -52,6 +54,12 @@ public class ReceivableServiceClient {
     public void getReceivable(GetReceivableRequest request, String authorization,
             StreamObserver<ReceivableResponse> observer) {
         authenticatedStub(authorization).getReceivable(request, observer);
+    }
+
+    /** Lectura del saldo pendiente de varios clientes. */
+    public void getCustomerBalances(GetCustomerBalancesRequest request, String authorization,
+            StreamObserver<CustomerBalancesResponse> observer) {
+        authenticatedStub(authorization).getCustomerBalances(request, observer);
     }
 
     /** Escritura idempotente por clave: nunca se reintenta automáticamente. */

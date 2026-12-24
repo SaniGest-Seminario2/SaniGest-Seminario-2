@@ -10,6 +10,7 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.client.CatalogProductClient;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
+import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.CatalogProduct;
 import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.CurrentUserIdentity;
@@ -43,11 +44,13 @@ class PurchaseFacadeTest {
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
     private final CatalogProductClient products = mock(CatalogProductClient.class);
     private final PurchaseService service = mock(PurchaseService.class);
-    private final PurchaseFacade facade = new PurchaseFacade(users, permissions, products, service);
+    private final BusinessCalendar calendar = mock(BusinessCalendar.class);
+    private final PurchaseFacade facade = new PurchaseFacade(users, permissions, products, service, calendar);
 
     @BeforeEach
     void actor() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(calendar.today()).thenReturn(DATE);
     }
 
     private void grant(String... granted) {
@@ -74,6 +77,19 @@ class PurchaseFacadeTest {
         verify(permissions).requirePermission(10, "EXPENSES_CREATE", TOKEN);
         verify(service).create(any(), eq(Map.of()), eq(ACTOR));
         verifyNoInteractions(products);
+    }
+
+    @Test
+    void registeringRejectsAFutureDocumentDate() {
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
+        when(calendar.today()).thenReturn(DATE.minusDays(1));
+
+        var e = assertThrows(ServiceException.class, () -> facade.create(
+            new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.REGISTERED), KEY), TOKEN));
+        assertEquals("documentDate: No puede ser posterior a hoy", e.getMessage());
+
+        facade.create(new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.DRAFT), KEY), TOKEN);
+        verify(service).create(any(), any(), any());
     }
 
     @Test

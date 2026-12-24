@@ -5,6 +5,7 @@ import com.sanigest.billing.client.CompanyPermissionClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.client.InvoiceSenderClient;
+import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
@@ -53,6 +54,7 @@ public class InvoiceFacade {
     static final String PRODUCT_TYPE = "Debe ser un producto o un servicio";
     static final String PRODUCT_INACTIVE = "El producto está inactivo";
     static final String INSUFFICIENT_STOCK = "Existencias insuficientes: disponibles ";
+    static final String FUTURE_DATE = "No puede ser posterior a hoy";
     static final String DUPLICATE_SUBMISSION = "La factura ya se está registrando; recargue el listado";
 
     private final CurrentUserResolver currentUser;
@@ -61,16 +63,18 @@ public class InvoiceFacade {
     private final CatalogProductClient products;
     private final InvoiceSenderClient senders;
     private final InvoiceService service;
+    private final BusinessCalendar calendar;
 
     public InvoiceFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
             CustomerLookupClient customers, CatalogProductClient products, InvoiceSenderClient senders,
-            InvoiceService service) {
+            InvoiceService service, BusinessCalendar calendar) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.customers = customers;
         this.products = products;
         this.senders = senders;
         this.service = service;
+        this.calendar = calendar;
     }
 
     /**
@@ -179,6 +183,8 @@ public class InvoiceFacade {
             }
         });
         if (values.status() == InvoiceStatus.ISSUED) {
+            // El NCF se asigna al emitir: no puede llevar una fecha futura. Un borrador sí puede prepararse para otro día.
+            if (values.issueDate().isAfter(calendar.today())) errors.reject("issueDate", FUTURE_DATE);
             rejectInsufficientStock(values, lineIndexes, items, errors);
         }
         if (errors.hasErrors()) {

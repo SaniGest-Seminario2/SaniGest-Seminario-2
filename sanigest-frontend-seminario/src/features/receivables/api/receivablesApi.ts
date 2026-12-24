@@ -1,7 +1,7 @@
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { fromCents, toCents } from '@/shared/lib/decimal'
 import type {
-  CreatePaymentRequest, CreatePaymentResponse, ReceivableDetail, ReceivableListParams, ReceivablesPage,
+  CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, ReceivableDetail, ReceivableListParams, ReceivablesPage,
 } from '../model/types'
 
 /** La cuenta tras el cobro: saldo, estado y versión del servidor; el cobro se suma al historial si se muestra. */
@@ -34,6 +34,13 @@ export const receivablesApi = baseApi.injectEndpoints({
       query: ({ companyId, invoiceId }) => companyPath(companyId, `/receivables/${encodeURIComponent(invoiceId)}`),
       providesTags: ['Receivable'],
     }),
+    /** Saldo de hasta 100 clientes: customer-service no conoce las facturas, así que se pide aparte. */
+    getCustomerBalances: build.query<CustomerBalance[], { companyId: number; customerIds: readonly string[] }>({
+      query: ({ companyId, customerIds }) => ({
+        url: companyPath(companyId, '/receivables/customer-balances'), params: { customerIds: customerIds.join(',') },
+      }),
+      providesTags: ['Receivable'],
+    }),
     /**
      * Tras el cobro cambian la cuenta, la ficha de la factura (`balance`, `paymentStatus`) y el saldo del cliente. Un
      * rechazo no cambió nada; tras un 504 pudo registrarse.
@@ -57,4 +64,4 @@ export const receivablesApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useCreatePaymentMutation, useGetReceivableQuery, useGetReceivablesQuery } = receivablesApi
+export const { useCreatePaymentMutation, useGetCustomerBalancesQuery, useGetReceivableQuery, useGetReceivablesQuery } = receivablesApi

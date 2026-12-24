@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { formatMoney } from '@/shared/lib/money'
-import { compareQuantities, formatQuantity, normalizeQuantity } from '@/shared/lib/quantity'
+import { compareQuantities, formatQuantity, normalizeQuantity, subtractQuantities } from '@/shared/lib/quantity'
 import { toCreateProductRequest, toProductFormValues, toProductInput } from './mappers'
 import { calculatePricing, calculateStockValue, formatMargin, isBelowCost } from './pricing'
-import { PRODUCT_FORM_DEFAULTS, productSchema, type ProductFormInput } from './schemas'
+import { BARCODE_MESSAGE, PRICE_POSITIVE, PRODUCT_FORM_DEFAULTS, productSchema, SKU_MESSAGE, type ProductFormInput } from './schemas'
 import type { ProductDetail } from './types'
 
 describe('pricing', () => {
@@ -60,10 +60,13 @@ describe('cantidades', () => {
     expect(compareQuantities('0.3', '0.3')).toBe(0)
     expect(compareQuantities('0.29', '0.3')).toBe(-1)
     expect(formatQuantity('1234.50')).toBe('1,234.5')
+    expect(subtractQuantities('10', '9.99')).toBe('0.01')
+    expect(subtractQuantities('0.3', '0.1')).toBe('0.2')
+    expect(subtractQuantities('5', '5.00')).toBe('0')
   })
 })
 
-const valid: ProductFormInput = { ...PRODUCT_FORM_DEFAULTS, name: 'Papel', price: '350.00' }
+const valid: ProductFormInput = { ...PRODUCT_FORM_DEFAULTS, name: 'Papel', category: 'OTHER', price: '350.00', minStock: '5' }
 
 function errorsOf(overrides: Partial<ProductFormInput>, decimals = 2): Record<string, string> {
   const result = productSchema(decimals).safeParse({ ...valid, ...overrides })
@@ -71,9 +74,10 @@ function errorsOf(overrides: Partial<ProductFormInput>, decimals = 2): Record<st
 }
 
 describe('productSchema', () => {
-  it('nombre y precio obligatorios; precio 0 válido', () => {
+  it('nombre, categoría y precio obligatorios; el precio debe ser mayor que 0', () => {
     expect(errorsOf({ name: ' ', price: '' })).toEqual({ name: 'Es obligatorio', price: 'Es obligatorio' })
-    expect(errorsOf({ price: '0.00' })).toEqual({})
+    expect(errorsOf({ price: '0.00' })).toEqual({ price: PRICE_POSITIVE })
+    expect(Object.keys(errorsOf({ category: '' }))).toEqual(['category'])
   })
 
   it('longitudes', () => {
@@ -81,6 +85,12 @@ describe('productSchema', () => {
     expect(errorsOf({ sku: 'a'.repeat(51) }).sku).toMatch(/50/)
     expect(errorsOf({ barcode: '1'.repeat(51) }).barcode).toMatch(/50/)
     expect(errorsOf({ description: 'a'.repeat(1001) }).description).toMatch(/1000/)
+  })
+
+  it('formato del SKU y del código de barras; ambos opcionales', () => {
+    expect(errorsOf({ sku: 'PAP A4', barcode: '746#1' })).toEqual({ sku: SKU_MESSAGE, barcode: BARCODE_MESSAGE })
+    expect(errorsOf({ sku: 'PAP-A4_1.0/B', barcode: '7460-001' })).toEqual({})
+    expect(errorsOf({ sku: '', barcode: '' })).toEqual({})
   })
 
   it('categoría y unidad según el tipo', () => {
@@ -95,7 +105,7 @@ describe('productSchema', () => {
     expect(errorsOf({ minStock: '10', maxStock: '9' }).maxStock).toBe('Debe ser mayor o igual que el stock mínimo')
     expect(errorsOf({ minStock: '9', maxStock: '10' })).toEqual({})
     expect(errorsOf({ minStock: '9', maxStock: '9.00' })).toEqual({})
-    expect(errorsOf({ minStock: '', maxStock: '1' })).toEqual({})
+    expect(errorsOf({ minStock: '', maxStock: '1' })).toEqual({ minStock: 'Es obligatorio' })
   })
 
   it('cantidades con los decimales de la configuración', () => {
@@ -117,7 +127,7 @@ const parse = (overrides: Partial<ProductFormInput>) => productSchema(2).parse({
 describe('mappers', () => {
   it('alta de producto: solo lo que tiene valor, con la existencia inicial', () => {
     expect(toCreateProductRequest(parse({ name: ' Papel ', initialStock: '1,200.50', minStock: '05', location: ' A1 ' }))).toEqual({
-      type: 'PRODUCT', name: 'Papel', unit: 'UNIT', cost: '0.00', price: '350.00', taxRate: '18.00', trackInventory: true,
+      type: 'PRODUCT', name: 'Papel', category: 'OTHER', unit: 'UNIT', cost: '0.00', price: '350.00', taxRate: '18.00', trackInventory: true,
       status: 'ACTIVE', availableForSale: true, availableForPurchase: true, initialStock: '1200.5', minStock: '5', location: 'A1',
     })
   })

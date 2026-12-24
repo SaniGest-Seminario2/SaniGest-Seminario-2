@@ -4,8 +4,10 @@ import com.sanigest.purchasing.dtos.ExpenseCommand;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseLineCommand;
 import com.sanigest.purchasing.enums.PaymentCondition;
+import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceiptType;
+import com.sanigest.purchasing.enums.ReceptionStatus;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -13,8 +15,8 @@ import java.util.ArrayList;
 import java.util.regex.Pattern;
 
 /**
- * Reglas de negocio de una compra, gasto o activo, iguales para borradores y registros. Sin estado ni dependencias:
- * acumula los errores en {@link ValidationErrors} con rutas como {@code lines[0].quantity} o {@code expense.amount}.
+ * Reglas de negocio de una compra, gasto o activo. Un registro exige además el NCF (salvo con OTRO) y costos o importe
+ * mayores que 0: un borrador puede guardarse sin ellos. Sin estado ni dependencias: acumula los errores en {@link ValidationErrors} con rutas como {@code lines[0].quantity} o {@code expense.amount}.
  * El mapper gRPC ya registró los valores que no pudo interpretar (llegan como {@code null}); aquí solo se informa la
  * ausencia de los que no tienen error previo ({@code reject} no reemplaza uno existente).
  */
@@ -29,6 +31,9 @@ public final class PurchasePolicy {
     static final BigDecimal HUNDRED = new BigDecimal("100");
 
     static final String REQUIRED = "Es obligatorio";
+    static final String POSITIVE = "Debe ser mayor que 0";
+    static final String NCF_REQUIRED = "Es obligatorio con este tipo de comprobante";
+    static final String PARTIAL_RECEPTION = "Regístrala pendiente y anota lo recibido en Recepciones";
     static final String NOT_ALLOWED = "campo no permitido";
 
     private PurchasePolicy() {}
@@ -49,6 +54,8 @@ public final class PurchasePolicy {
             } else if (!NCF.matcher(c.ncf()).matches()) {
                 errors.reject("ncf", "Formato inválido: B + 10 dígitos o E + 12 dígitos");
             }
+        } else if (registered(c) && c.receiptType() != null && c.receiptType() != ReceiptType.OTRO) {
+            errors.reject("ncf", NCF_REQUIRED);
         }
 
         if (c.paymentCondition() == PaymentCondition.CREDIT) {
@@ -64,6 +71,9 @@ public final class PurchasePolicy {
         switch (c.type()) {
             case PURCHASE -> {
                 required(c.receptionStatus(), "receptionStatus", errors);
+                if (c.receptionStatus() == ReceptionStatus.PARTIAL) {
+                    errors.reject("receptionStatus", PARTIAL_RECEPTION);
+                }
                 maxLength(c.warehouse(), 100, "warehouse", errors);
                 notAllowed(c.assetCategory(), "assetCategory", errors);
                 notAllowed(c.expense(), "expense", errors);
@@ -81,7 +91,7 @@ public final class PurchasePolicy {
                 notAllowed(c.warehouse(), "warehouse", errors);
                 notAllowed(c.assetCategory(), "assetCategory", errors);
                 if (!c.lines().isEmpty()) errors.reject("lines", NOT_ALLOWED);
-                expense(c.expense(), errors);
+                expense(c, errors);
             }
         }
     }
@@ -104,7 +114,7 @@ public final class PurchasePolicy {
                 notAllowed(line.productId(), path + "productId", errors);
             }
             boolean ok = positive(line.quantity(), MAX_QUANTITY_DECIMALS, path + "quantity", errors)
-                & money(line.unitCost(), path + "unitCost", errors)
+                & cost(c, line.unitCost(), path + "unitCost", errors)
                 & percent(line.discountPercent(), path + "discountPercent", errors)
                 & percent(line.itbisRate(), path + "itbisRate", errors);
             if (ok) {
@@ -123,7 +133,8 @@ public final class PurchasePolicy {
         }
     }
 
-    private static void expense(ExpenseCommand expense, ValidationErrors errors) {
+    private static void expense(PurchaseCommand c, ValidationErrors errors) {
+        ExpenseCommand expense = c.expense();
         if (expense == null) {
             errors.reject("expense", REQUIRED);
             return;
@@ -131,21 +142,31 @@ public final class PurchasePolicy {
         required(expense.category(), "expense.category", errors);
         required(expense.concept(), "expense.concept", errors);
         maxLength(expense.concept(), 200, "expense.concept", errors);
-        boolean ok = money(expense.amount(), "expense.amount", errors)
+        boolean ok = cost(c, expense.amount(), "expense.amount", errors)
             & percent(expense.itbisRate(), "expense.itbisRate", errors);
         if (ok && PurchaseCalculator.expense(expense.amount(), expense.itbisRate()).total().compareTo(MAX_AMOUNT) >= 0) {
             errors.reject("expense.amount", "El importe excede el máximo permitido");
         }
     }
 
-    private static boolean positive(BigDecimal value, int decimals, String field, ValidationErrors errors) {
+    static boolean positive(BigDecimal value, int decimals, String field, ValidationErrors errors) {
         if (value == null) return required(null, field, errors);
-        if (value.signum() <= 0) return reject(field, "Debe ser mayor que 0", errors);
+        if (value.signum() <= 0) return reject(field, POSITIVE, errors);
         if (value.stripTrailingZeros().scale() > decimals) {
             return reject(field, "Debe tener como máximo " + decimals + " decimales", errors);
         }
         if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "Excede el máximo permitido", errors);
         return true;
+    }
+
+    private static boolean registered(PurchaseCommand c) {
+        return c.status() == PurchaseStatus.REGISTERED;
+    }
+
+    /** Costo unitario o importe del gasto: 0 solo se admite en un borrador (una bonificación lleva 100 % de descuento). */
+    private static boolean cost(PurchaseCommand c, BigDecimal value, String field, ValidationErrors errors) {
+        if (value != null && value.signum() == 0 && registered(c)) return reject(field, POSITIVE, errors);
+        return money(value, field, errors);
     }
 
     private static boolean money(BigDecimal value, String field, ValidationErrors errors) {

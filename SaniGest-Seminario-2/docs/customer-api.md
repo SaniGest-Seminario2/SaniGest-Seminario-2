@@ -26,8 +26,8 @@ Permiso: `CUSTOMERS_CREATE` (OWNER, ADMIN, BILLER; ver [company-rbac.md](company
 | `customerType` | Tipo de cliente | Sí | `INDIVIDUAL` (persona física), `LEGAL_ENTITY` (persona jurídica) |
 | `fullName` | Nombre completo | Sí | ≤ 200 |
 | `taxId` | Cédula o RNC | Según comprobante | Con o sin guiones. Física: cédula (11) o RNC (9); jurídica: RNC (9). Se valida el dígito verificador y se guarda solo con dígitos. Único por empresa |
-| `primaryPhone` | Teléfono principal | No | 10 dígitos con área 809, 829 u 849; extranjero con `+` y código de país (máx. 20 caracteres) |
-| `email` | Correo electrónico | No | Se guarda en minúsculas |
+| `primaryPhone` | Teléfono principal | Con `CREDIT`/`BOTH`, si falta `email` | 10 dígitos con área 809, 829 u 849; extranjero con `+` y código de país (máx. 20 caracteres) |
+| `email` | Correo electrónico | Con `CREDIT`/`BOTH`, si falta `primaryPhone` | Se guarda en minúsculas |
 | `secondaryPhone` | Teléfono alternativo | No | Como `primaryPhone` |
 | `address` | Dirección | No | ≤ 300 |
 | `province` / `municipality` | Provincia / Municipio | No | ≤ 100 |
@@ -37,6 +37,9 @@ Permiso: `CUSTOMERS_CREATE` (OWNER, ADMIN, BILLER; ver [company-rbac.md](company
 | `category` | Categoría | No | `REGULAR` (defecto), `FREQUENT`, `WHOLESALE`, `CORPORATE` |
 | `status` | Estado | No | `ACTIVE` (defecto), `INACTIVE` |
 | `notes` | Observaciones | No | ≤ 1000 |
+
+A crédito hace falta un teléfono principal o un correo para poder cobrar. Si faltan los dos, el error llega en
+`primaryPhone`: `Con crédito, indica un teléfono o un correo`.
 
 Cualquier otra propiedad es 400 (`campo: campo no permitido`). El actor (`createdBy`) sale del JWT.
 

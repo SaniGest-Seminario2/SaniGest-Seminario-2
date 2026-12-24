@@ -4,7 +4,8 @@ import { calculatePricing, calculateStockValue } from '@/features/products/model
 import { productSchema, type ProductFormInput } from '@/features/products/model/schemas'
 import {
   categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_TYPES, STOCK_STATUSES, TAX_RATES, unitsOf, type CreateProductRequest,
-  type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockStatus,
+  type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockMovement,
+  type StockStatus,
 } from '@/features/products/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { compareQuantities, QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
@@ -280,6 +281,22 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       if (typeof companyId !== 'number') return companyId
       const product = productsOf(companyId).find((p) => p.id === params.id)
       return product ? respond(200, true, 'Artículo obtenido', toDetail(companyId, product)) : respond(404, false, NOT_FOUND, null)
+    }),
+    // Sin compras ni facturas reales detrás: solo el movimiento con el que nació el producto.
+    http.get(`${collection}/:id/stock-movements`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const product = productsOf(companyId).find((p) => p.id === params.id)
+      if (!product) return respond(404, false, NOT_FOUND, null)
+      const stock = product.currentStock
+      const items: StockMovement[] = stock === null || compareQuantities(stock, '0') === 0 ? [] : [{
+        id: product.id, kind: 'INITIAL', quantity: stock, stockAfter: stock, documentId: null, documentNumber: null,
+        occurredAt: product.createdAt,
+      }]
+      return respond(200, true, 'Movimientos obtenidos', {
+        items, page: 0, size: 20, totalElements: items.length, totalPages: items.length,
+      })
     }),
     http.put(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)
