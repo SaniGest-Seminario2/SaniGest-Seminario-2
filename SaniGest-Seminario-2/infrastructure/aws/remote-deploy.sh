@@ -57,6 +57,7 @@ ensure_secret() {
 }
 ensure_secret CATALOG_DB_PASSWORD 16
 ensure_secret CATALOG_SERVICE_CLIENT_SECRET 32
+ensure_secret ANALYTICS_DB_PASSWORD 16
 
 if [ "$SECRETS_CHANGED" = "true" ]; then
   # Copia de consulta. Si falla (permisos, red), el despliegue sigue: el original está en el disco.
