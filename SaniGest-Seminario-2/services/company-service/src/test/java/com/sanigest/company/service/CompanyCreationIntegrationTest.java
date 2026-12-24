@@ -52,7 +52,7 @@ import com.sanigest.company.client.CurrentUserResolver;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CompanyService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
+@Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.config.SubscriptionConfig.class, com.sanigest.company.service.CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
 @DirtiesContext
 class CompanyCreationIntegrationTest {
 

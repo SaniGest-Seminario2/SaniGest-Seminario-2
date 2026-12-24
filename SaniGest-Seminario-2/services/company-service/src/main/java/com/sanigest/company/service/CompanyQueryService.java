@@ -88,9 +88,9 @@ public class CompanyQueryService {
     @Transactional(readOnly = true)
     public EffectivePermissions getMyPermissions(Long companyId, UUID userId) {
         CompanyAccess access = authorization.requireActiveMembership(companyId, userId);
-        var permissions = CompanyRolePermissions.getPermissions(access.role()).stream()
+        var permissions = CompanyRolePermissions.getPermissions(access.role()).stream().filter(access::can)
             .sorted(Comparator.comparing(Enum::name)).toList();
-        return new EffectivePermissions(companyId, access.membershipId(), access.role(), permissions);
+        return new EffectivePermissions(companyId, access.membershipId(), access.role(), permissions, access.readOnly());
     }
 
     /**

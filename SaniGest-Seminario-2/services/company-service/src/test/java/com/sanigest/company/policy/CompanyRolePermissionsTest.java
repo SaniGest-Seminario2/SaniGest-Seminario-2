@@ -47,7 +47,7 @@ class CompanyRolePermissionsTest {
 
     @Test
     void adminHasEverythingExceptOwnerExclusivePermissions() {
-        var expected = EnumSet.complementOf(EnumSet.of(COMPANY_DELETE, COMPANY_OWNERSHIP_TRANSFER));
+        var expected = EnumSet.complementOf(EnumSet.of(COMPANY_DELETE, COMPANY_OWNERSHIP_TRANSFER, SUBSCRIPTION_MANAGE));
         assertEquals(expected, CompanyRolePermissions.getPermissions(CompanyRole.ADMIN));
     }
 

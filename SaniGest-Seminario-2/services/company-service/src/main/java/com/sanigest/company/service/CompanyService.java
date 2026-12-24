@@ -19,15 +19,18 @@ public class CompanyService {
     private final CompanyRepository repository;
     private final CompanyMembershipRepository memberships;
     private final AuditTrail audit;
+    private final SubscriptionService subscriptions;
 
-    public CompanyService(CompanyRepository repository, CompanyMembershipRepository memberships, AuditTrail audit) {
+    public CompanyService(CompanyRepository repository, CompanyMembershipRepository memberships, AuditTrail audit,
+            SubscriptionService subscriptions) {
+        this.subscriptions = subscriptions;
         this.repository = repository;
         this.memberships = memberships;
         this.audit = audit;
     }
 
     /**
-     * Crea la empresa y la membresía OWNER (ACTIVE) de su creador en una única transacción local.
+     * Crea la empresa, la membresía OWNER (ACTIVE) de su creador y su prueba gratis en una única transacción local.
      * {@code ownerId} es el UUID interno resuelto por User Service antes de invocar este método:
      * aquí no se realizan llamadas remotas.
      */
@@ -38,6 +41,7 @@ public class CompanyService {
         var owner = memberships.save(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
         audit.record(AuditAction.COMPANY_CREATED, ownerId, company.getId(), ownerId, "MEMBERSHIP", owner.getId(),
             "role=OWNER");
+        subscriptions.startTrial(company);
         return company;
     }
 }

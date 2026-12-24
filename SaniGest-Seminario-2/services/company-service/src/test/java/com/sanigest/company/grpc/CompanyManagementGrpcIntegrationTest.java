@@ -105,8 +105,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
-    CompanyInvitationService.class, CompanyService.class, AuditTrail.class, InvitationDeliveryOutbox.class,
-    CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
+    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
+    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
     CompanySettingsService.class
@@ -152,7 +152,8 @@ class CompanyManagementGrpcIntegrationTest {
         validation = Validation.buildDefaultValidatorFactory();
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
-            new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService);
+            new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
+            mock(com.sanigest.company.service.SubscriptionBilling.class));
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),

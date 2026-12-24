@@ -32,7 +32,7 @@ class CompanyAuthorizationServiceTest {
     private static final long COMPANY = 1L;
 
     private final CompanyMembershipRepository repository = mock(CompanyMembershipRepository.class);
-    private final CompanyAuthorizationService service = new CompanyAuthorizationService(repository);
+    private final CompanyAuthorizationService service = new CompanyAuthorizationService(repository, mock(SubscriptionAccess.class));
 
     @ParameterizedTest(name = "{0} + {1} → {2}")
     @CsvSource({

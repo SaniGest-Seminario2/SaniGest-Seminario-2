@@ -346,6 +346,19 @@ def ensure_company(api: Session) -> int:
     return int(created["id"])
 
 
+def ensure_subscription(api: Session, company: int) -> None:
+    """Paga el plan Pro con la tarjeta simulada: la empresa demo no debe quedar en solo lectura."""
+    base = f"/companies/{company}/subscription"
+    current = api.call("GET", base)
+    if not current["paymentsAvailable"] or current["status"] == "ACTIVE":
+        return
+    checkout = api.call("POST", f"{base}/checkouts", {"plan": "PRO"})
+    if checkout["provider"] != "SIMULATED":
+        return
+    api.call("POST", f"{base}/checkouts/{checkout['checkoutId']}/confirm", {"result": "APPROVED"})
+    log("Suscripción Pro pagada con la tarjeta simulada")
+
+
 def ensure(api: Session, path: str, name_field: str, wanted: list[dict]) -> list[dict]:
     existing = {row[name_field].lower(): row for row in api.all(path)}
     out = []
@@ -596,6 +609,7 @@ def main() -> None:
     ensure_keycloak()
     api = Session()
     company = ensure_company(api)
+    ensure_subscription(api, company)
     base = f"/companies/{company}"
     customers = ensure(api, f"{base}/customers", "fullName", CUSTOMERS)
     products = ensure(

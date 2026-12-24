@@ -1,0 +1,324 @@
+package com.sanigest.company.service;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.company.CompanyServiceApplication;
+import com.sanigest.company.config.SubscriptionConfig;
+import com.sanigest.company.dtos.CompanyRequest;
+import com.sanigest.company.entity.CompanyMembership;
+import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.CompanyType;
+import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.SubscriptionStatus;
+import com.sanigest.company.payment.SimulatedPaymentGateway;
+import com.sanigest.company.repository.CompanyMembershipRepository;
+import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.support.MutableClock;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/** Ciclo completo de la suscripción con PostgreSQL real, la pasarela simulada y un reloj que se adelanta. */
+@Testcontainers
+@DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "company.subscription.gateway=simulated"})
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+@Import({CompanyService.class, SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class,
+    SubscriptionConfig.class, SimulatedPaymentGateway.class, CompanyAuthorizationService.class, CompanyQueryService.class,
+    AuditTrail.class, SubscriptionIntegrationTest.Beans.class})
+@DirtiesContext
+class SubscriptionIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
+
+    @SpringBootConfiguration
+    @AutoConfigurationPackage(basePackageClasses = CompanyServiceApplication.class)
+    static class JpaTestConfiguration {}
+
+    @TestConfiguration
+    static class Beans {
+        @Bean
+        MutableClock clock() {
+            return new MutableClock(START);
+        }
+    }
+
+    private static final Instant START = Instant.parse("2026-01-10T15:00:00Z");
+    private static final UUID OWNER = UUID.randomUUID();
+    private static int nextTaxId = 100_000_000;
+
+    @Autowired private CompanyService companyService;
+    @Autowired private SubscriptionBilling billing;
+    @Autowired private SubscriptionService service;
+    @Autowired private CompanyAuthorizationService authorization;
+    @Autowired private CompanyQueryService queries;
+    @Autowired private CompanyMembershipRepository memberships;
+    @Autowired private CompanyRepository companies;
+    @Autowired private MutableClock clock;
+    @Autowired private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void reset() {
+        clock.set(START);
+        jdbc.execute("UPDATE company_subscriptions SET next_charge_at = NULL");
+    }
+
+    @Test
+    void aNewCompanyGetsAProTrialThenGraceThenReadOnly() {
+        long id = company();
+
+        assertEquals(SubscriptionPlan.PRO, billing.get(id, OWNER).plan());
+        assertEquals(SubscriptionStatus.TRIAL, status(id));
+        clock.advance(Duration.ofDays(30));
+        assertEquals(SubscriptionStatus.PAST_DUE, status(id));
+        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "La gracia no bloquea");
+        clock.advance(Duration.ofDays(5));
+        assertEquals(SubscriptionStatus.READ_ONLY, status(id));
+
+        assertFalse(can(id, CompanyPermission.INVOICES_CREATE));
+        assertTrue(can(id, CompanyPermission.INVOICES_READ));
+        assertTrue(can(id, CompanyPermission.REPORTS_EXPORT));
+        assertTrue(can(id, CompanyPermission.SUBSCRIPTION_MANAGE));
+        var effective = queries.getMyPermissions(id, OWNER);
+        assertTrue(effective.readOnly());
+        assertFalse(effective.permissions().contains(CompanyPermission.CUSTOMERS_CREATE));
+        var denied = assertThrows(ServiceException.class,
+            () -> authorization.requirePermission(id, OWNER, CompanyPermission.COMPANY_SETTINGS_UPDATE));
+        assertEquals(CompanyAuthorizationService.READ_ONLY, denied.getMessage());
+    }
+
+    @Test
+    void aTaxIdGetsASingleTrial() {
+        long first = company("401007551");
+        long second = company("401007551");
+
+        assertEquals(SubscriptionStatus.TRIAL, status(first));
+        assertEquals(SubscriptionStatus.READ_ONLY, status(second));
+        pay(second, "APPROVED");
+        assertTrue(can(second, CompanyPermission.INVOICES_CREATE));
+    }
+
+    @Test
+    void payingDuringTheTrialKeepsTheRemainingDays() {
+        long id = company();
+        clock.advance(Duration.ofDays(10));
+
+        assertTrue(pay(id, "APPROVED").approved());
+
+        var view = billing.get(id, OWNER);
+        assertEquals(SubscriptionStatus.ACTIVE, view.status());
+        assertEquals(monthAfter(START.plus(Duration.ofDays(30))), view.periodEnd());
+        assertEquals("4242", view.cardLast4());
+        assertEquals(1, auditCount(id, "SUBSCRIPTION_ACTIVATED"));
+    }
+
+    @Test
+    void payingUnblocksAReadOnlyCompanyFromToday() {
+        long id = company();
+        clock.advance(Duration.ofDays(60));
+        assertFalse(can(id, CompanyPermission.INVOICES_CREATE));
+
+        pay(id, "APPROVED");
+
+        assertTrue(can(id, CompanyPermission.INVOICES_CREATE));
+        assertEquals(monthAfter(clock.instant()), billing.get(id, OWNER).periodEnd());
+    }
+
+    @Test
+    void aDeclinedCardChangesNothingAndTheSameCheckoutAcceptsAnother() {
+        long id = company();
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.BASIC);
+
+        var declined = billing.confirmCheckout(id, OWNER, checkout.getId(), "DECLINED");
+        assertFalse(declined.approved());
+        assertEquals("Fondos insuficientes", declined.declineReason());
+        assertEquals(SubscriptionStatus.TRIAL, declined.subscription().status());
+
+        assertTrue(billing.confirmCheckout(id, OWNER, checkout.getId(), "APPROVED").approved());
+        assertEquals(SubscriptionPlan.BASIC, billing.get(id, OWNER).plan());
+        assertEquals(2, billing.get(id, OWNER).payments().size());
+    }
+
+    @Test
+    void confirmingTwiceEvenAtOnceChargesOnce() throws Exception {
+        long id = company();
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
+        Callable<Boolean> confirm = () -> billing.confirmCheckout(id, OWNER, checkout.getId(), "APPROVED").approved();
+        try (var pool = Executors.newFixedThreadPool(4)) {
+            for (var result : pool.invokeAll(List.of(confirm, confirm, confirm, confirm))) assertTrue(result.get());
+        }
+        assertEquals(1, billing.get(id, OWNER).payments().size());
+        assertEquals(monthAfter(START.plus(Duration.ofDays(30))), billing.get(id, OWNER).periodEnd());
+    }
+
+    @Test
+    void renewsAutomaticallyWithTheChosenPlanAndKeepsTheDate() {
+        long id = company();
+        pay(id, "APPROVED");
+        var firstEnd = billing.get(id, OWNER).periodEnd();
+        billing.updateRenewal(id, OWNER, true, SubscriptionPlan.BASIC);
+        assertEquals(SubscriptionPlan.PRO, billing.get(id, OWNER).plan(), "El cambio espera a la renovación");
+
+        clock.set(firstEnd.plus(Duration.ofMinutes(3)));
+        assertEquals(SubscriptionStatus.ACTIVE, status(id));
+        billing.renewDue();
+        billing.renewDue();
+
+        var view = billing.get(id, OWNER);
+        assertEquals(SubscriptionPlan.BASIC, view.plan());
+        assertEquals(monthAfter(firstEnd), view.periodEnd());
+        assertEquals(2, view.payments().size());
+    }
+
+    @Test
+    void aFailedRenewalRetriesDuringTheGraceAndThenBlocks() {
+        long id = company();
+        pay(id, "RENEWAL_FAILS");
+        clock.set(billing.get(id, OWNER).periodEnd());
+
+        billing.renewDue();
+        assertEquals(SubscriptionStatus.PAST_DUE, status(id));
+        billing.renewDue();
+        assertEquals(1, declined(id), "No reintenta antes del intervalo");
+        for (int day = 0; day < 8; day++) {
+            clock.advance(Duration.ofDays(1));
+            billing.renewDue();
+        }
+        assertEquals(5, declined(id));
+        assertEquals(SubscriptionStatus.READ_ONLY, status(id));
+
+        pay(id, "APPROVED");
+        assertEquals(SubscriptionStatus.ACTIVE, status(id));
+    }
+
+    @Test
+    void cancelingKeepsThePaidPeriodAndCanBeUndone() {
+        long id = company();
+        pay(id, "APPROVED");
+        var end = billing.get(id, OWNER).periodEnd();
+
+        assertFalse(billing.updateRenewal(id, OWNER, false, SubscriptionPlan.PRO).autoRenew());
+        assertEquals(SubscriptionStatus.ACTIVE, status(id));
+        assertTrue(billing.updateRenewal(id, OWNER, true, SubscriptionPlan.PRO).autoRenew());
+        billing.updateRenewal(id, OWNER, false, SubscriptionPlan.PRO);
+
+        clock.set(end);
+        billing.renewDue();
+        assertEquals(SubscriptionStatus.CANCELED, status(id));
+        assertEquals(1, billing.get(id, OWNER).payments().size());
+        assertFalse(can(id, CompanyPermission.INVOICES_CREATE));
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> billing.updateRenewal(id, OWNER, true, SubscriptionPlan.PRO));
+    }
+
+    @Test
+    void onlyTheOwnerPaysAndOnlyForItsOwnCompany() {
+        long id = company();
+        UUID admin = UUID.randomUUID();
+        UUID cashier = UUID.randomUUID();
+        var company = companies.findById(id).orElseThrow();
+        memberships.save(new CompanyMembership(company, admin, CompanyRole.ADMIN));
+        memberships.save(new CompanyMembership(company, cashier, CompanyRole.CASHIER));
+
+        assertEquals(SubscriptionStatus.TRIAL, billing.get(id, admin).status());
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> billing.startCheckout(id, admin, SubscriptionPlan.PRO));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> billing.get(id, cashier));
+
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
+        long other = company();
+        assertCode(ErrorCode.NOT_FOUND, () -> billing.confirmCheckout(other, OWNER, checkout.getId(), "APPROVED"));
+        clock.advance(Duration.ofMinutes(30));
+        assertCode(ErrorCode.INVALID_ARGUMENT, () -> billing.confirmCheckout(id, OWNER, checkout.getId(), "APPROVED"));
+    }
+
+    @Test
+    void anActiveSubscriptionCannotBePaidAgain() {
+        long id = company();
+        pay(id, "APPROVED");
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> billing.startCheckout(id, OWNER, SubscriptionPlan.BASIC));
+    }
+
+    @Test
+    void companiesFromBeforeSubscriptionsGetATrialOnce() {
+        long id = company("131000001");
+        jdbc.update("DELETE FROM company_subscriptions WHERE company_id = ?", id);
+        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "Sin fila todavía no se bloquea");
+
+        assertTrue(service.companiesWithoutSubscription().contains(id));
+        service.backfillTrial(id);
+        clock.advance(Duration.ofDays(1));
+        service.backfillTrial(id);
+
+        assertEquals(START.plus(Duration.ofDays(30)), billing.get(id, OWNER).periodEnd());
+    }
+
+    private long company() {
+        return company(String.valueOf(nextTaxId++));
+    }
+
+    private long company(String taxId) {
+        return companyService.create(new CompanyRequest("Acme", "Acme SRL", taxId, CompanyType.PERSONA_JURIDICA,
+            EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo", "Santo Domingo Este", "DOP",
+            "Calle principal 1"), OWNER).getId();
+    }
+
+    private com.sanigest.company.dtos.CheckoutResult pay(long id, String card) {
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
+        return billing.confirmCheckout(id, OWNER, checkout.getId(), card);
+    }
+
+    private SubscriptionStatus status(long id) {
+        return billing.get(id, OWNER).status();
+    }
+
+    private boolean can(long id, CompanyPermission permission) {
+        return queries.checkPermissions(id, OWNER, List.of(permission)).allowed();
+    }
+
+    private long declined(long id) {
+        return billing.get(id, OWNER).payments().stream().filter(p -> !p.isApproved()).count();
+    }
+
+    private int auditCount(long id, String action) {
+        return jdbc.queryForObject("SELECT count(*) FROM audit_events WHERE company_id = ? AND action = ?",
+            Integer.class, id, action);
+    }
+
+    private static Instant monthAfter(Instant start) {
+        return start.atZone(ZoneId.of("America/Santo_Domingo")).plusMonths(1).toInstant();
+    }
+
+    private static void assertCode(ErrorCode code, Executable call) {
+        assertEquals(code, assertThrows(ServiceException.class, call).getCode());
+    }
+}

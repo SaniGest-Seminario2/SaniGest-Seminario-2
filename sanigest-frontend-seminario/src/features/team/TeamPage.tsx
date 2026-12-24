@@ -10,10 +10,12 @@ export function TeamPage() {
   const canReadInvitations = usePermission('INVITATIONS_READ')
   // Incluye el flag VITE_FEATURE_COMPANY_SETTINGS.
   const { canRead: canReadSettings } = useCompanySettingsAccess()
-  // Orden de la maqueta: Mi empresa · Configuración · Usuarios · Invitaciones.
+  const canReadSubscription = usePermission('SUBSCRIPTION_READ')
+  // Orden de la maqueta: Mi empresa · Configuración · Usuarios · Invitaciones. Suscripción se añadió después.
   const tabs: TabItem[] = [
     ...(canReadCompany ? [{ to: '/team/company', label: 'Mi empresa' }] : []),
     ...(canReadSettings ? [{ to: '/team/settings', label: 'Configuración' }] : []),
+    ...(canReadSubscription ? [{ to: '/team/subscription', label: 'Suscripción' }] : []),
     ...(canReadMembers ? [{ to: '/team/members', label: 'Usuarios' }] : []),
     ...(canReadInvitations ? [{ to: '/team/invitations', label: 'Invitaciones' }] : []),
   ]

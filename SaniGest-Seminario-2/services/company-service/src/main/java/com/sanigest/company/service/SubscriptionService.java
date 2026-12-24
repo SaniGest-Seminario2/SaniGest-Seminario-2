@@ -1,0 +1,223 @@
+package com.sanigest.company.service;
+
+import com.sanigest.company.config.SubscriptionProperties;
+import com.sanigest.company.dtos.RenewalCharge;
+import com.sanigest.company.dtos.SubscriptionView;
+import com.sanigest.company.entity.Company;
+import com.sanigest.company.entity.CompanySubscription;
+import com.sanigest.company.entity.SubscriptionCheckout;
+import com.sanigest.company.entity.SubscriptionPayment;
+import com.sanigest.company.enums.AuditAction;
+import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.SubscriptionStatus;
+import com.sanigest.company.payment.PaymentResult;
+import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.repository.CompanySubscriptionRepository;
+import com.sanigest.company.repository.SubscriptionCheckoutRepository;
+import com.sanigest.company.repository.SubscriptionPaymentRepository;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Parte transaccional de las suscripciones; nunca llama a la pasarela (eso lo hace {@link SubscriptionBilling}, sin
+ * transacción abierta). Todo cobro se aplica con la fila de la suscripción bloqueada y una sola vez por referencia.
+ */
+@Service
+public class SubscriptionService {
+
+    static final String ALREADY_ACTIVE = "La empresa ya tiene una suscripción activa";
+    static final String NOT_RENEWABLE = "La suscripción no está activa: elija un plan y pague para reactivarla";
+    static final String CHECKOUT_EXPIRED = "checkoutId: El pago venció; inícielo de nuevo";
+    private static final Duration CHECKOUT_TTL = Duration.ofMinutes(30);
+    private static final Logger log = LoggerFactory.getLogger(SubscriptionService.class);
+
+    private final CompanySubscriptionRepository subscriptions;
+    private final SubscriptionCheckoutRepository checkouts;
+    private final SubscriptionPaymentRepository payments;
+    private final CompanyRepository companies;
+    private final CompanyAuthorizationService authorization;
+    private final SubscriptionAccess access;
+    private final SubscriptionProperties properties;
+    private final AuditTrail audit;
+    private final Clock clock;
+
+    public SubscriptionService(CompanySubscriptionRepository subscriptions, SubscriptionCheckoutRepository checkouts,
+            SubscriptionPaymentRepository payments, CompanyRepository companies,
+            CompanyAuthorizationService authorization, SubscriptionAccess access, SubscriptionProperties properties,
+            AuditTrail audit, Clock clock) {
+        this.subscriptions = subscriptions;
+        this.checkouts = checkouts;
+        this.payments = payments;
+        this.companies = companies;
+        this.authorization = authorization;
+        this.access = access;
+        this.properties = properties;
+        this.audit = audit;
+        this.clock = clock;
+    }
+
+    /** En la transacción que crea la empresa: ninguna queda sin suscripción. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void startTrial(Company company) {
+        Instant now = clock.instant();
+        boolean firstTrial = subscriptions.claimTrial(company.getTaxId(), company.getId()) == 1;
+        subscriptions.save(firstTrial
+            ? CompanySubscription.trial(company.getId(), now, properties.trial(), properties.grace())
+            : CompanySubscription.withoutTrial(company.getId(), now));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> companiesWithoutSubscription() {
+        return subscriptions.findCompanyIdsWithoutSubscription();
+    }
+
+    /** Las empresas que ya existían reciben siempre su prueba, aunque compartan RNC. */
+    @Transactional
+    public void backfillTrial(Long companyId) {
+        companies.findByIdForUpdate(companyId).filter(c -> !subscriptions.existsById(companyId)).ifPresent(company -> {
+            subscriptions.claimTrial(company.getTaxId(), companyId);
+            subscriptions.save(CompanySubscription.trial(companyId, clock.instant(), properties.trial(), properties.grace()));
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public SubscriptionView get(Long companyId, UUID actorId) {
+        authorization.requirePermission(companyId, actorId, CompanyPermission.SUBSCRIPTION_READ);
+        return view(subscriptions.findById(companyId).orElseThrow(SubscriptionService::notFound));
+    }
+
+    @Transactional
+    public SubscriptionCheckout startCheckout(Long companyId, UUID actorId, SubscriptionPlan plan, String provider) {
+        authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
+        Instant now = clock.instant();
+        if (locked(companyId).status(now) == SubscriptionStatus.ACTIVE) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
+        }
+        return checkouts.save(new SubscriptionCheckout(companyId, plan, properties.priceOf(plan),
+            SubscriptionProperties.CURRENCY, provider, actorId, now.plus(CHECKOUT_TTL)));
+    }
+
+    /** Pago listo para confirmarse; si ya se aprobó, se devuelve igual ({@code completed}). */
+    @Transactional(readOnly = true)
+    public SubscriptionCheckout requireCheckout(Long companyId, UUID actorId, UUID checkoutId) {
+        authorization.requirePermission(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
+        var checkout = checkouts.findByIdAndCompanyId(checkoutId, companyId)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Pago no encontrado"));
+        if (!checkout.isCompleted() && !clock.instant().isBefore(checkout.getExpiresAt())) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, CHECKOUT_EXPIRED);
+        }
+        return checkout;
+    }
+
+    @Transactional
+    public SubscriptionView applyCheckout(UUID checkoutId, Long companyId, UUID actorId, PaymentResult result) {
+        var subscription = locked(companyId);
+        // Con la suscripción bloqueada: dos confirmaciones a la vez se aplican una tras otra.
+        var checkout = checkouts.findByIdAndCompanyId(checkoutId, companyId).orElseThrow(SubscriptionService::notFound);
+        if (apply(subscription, checkout.getPlan(), checkout.getAmount(), result)) {
+            subscription.renewWith(checkout.getPlan());
+            checkout.complete();
+            audit.record(AuditAction.SUBSCRIPTION_ACTIVATED, actorId, companyId, null, "SUBSCRIPTION", companyId,
+                "plan=" + checkout.getPlan());
+            log.info("Suscripción pagada: companyId={}, plan={}", companyId, checkout.getPlan());
+        }
+        subscriptions.flush();
+        return view(subscription);
+    }
+
+    @Transactional
+    public SubscriptionView updateRenewal(Long companyId, UUID actorId, boolean autoRenew, SubscriptionPlan nextPlan) {
+        authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
+        var subscription = locked(companyId);
+        var status = subscription.status(clock.instant());
+        if (!subscription.isPaid() || status.blocksWrites()) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_RENEWABLE);
+        }
+        if (subscription.isAutoRenew() != autoRenew || subscription.getNextPlan() != nextPlan) {
+            subscription.changeRenewal(autoRenew, nextPlan);
+            audit.record(AuditAction.SUBSCRIPTION_RENEWAL_CHANGED, actorId, companyId, null, "SUBSCRIPTION", companyId,
+                "autoRenew=" + autoRenew + ",nextPlan=" + nextPlan);
+        }
+        return view(subscription);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RenewalCharge> dueRenewals(int limit) {
+        return subscriptions.findByNextChargeAtLessThanEqualOrderByNextChargeAt(clock.instant(), Limit.of(limit)).stream()
+            .map(s -> new RenewalCharge(s.getCompanyId(), s.getNextPlan(), properties.priceOf(s.getNextPlan()),
+                s.getCardToken(), s.getFailedRenewals(), "renewal:" + s.getCompanyId() + ":"
+                    + s.getPeriodEnd().toEpochMilli() + ":" + s.getFailedRenewals()))
+            .toList();
+    }
+
+    @Transactional
+    public void applyRenewal(RenewalCharge charge, PaymentResult result) {
+        var subscription = locked(charge.companyId());
+        Instant now = clock.instant();
+        boolean stillDue = subscription.getNextChargeAt() != null && !subscription.getNextChargeAt().isAfter(now)
+            && subscription.getFailedRenewals() == charge.failedRenewals();
+        // Un rechazo que llega tarde (otra instancia lo registró o el propietario ya pagó) no cuenta. Un cobro
+        // aprobado se aplica siempre: el dinero ya salió de la tarjeta.
+        if (!result.approved() && !stillDue) {
+            return;
+        }
+        if (!apply(subscription, charge.plan(), charge.amount(), result) && !result.approved()) {
+            subscription.renewalDeclined(now, properties.retryInterval());
+        }
+        log.info("Renovación: companyId={}, plan={}, approved={}", charge.companyId(), charge.plan(), result.approved());
+    }
+
+    /** Registra el intento y, si se aprobó y no se había aplicado ya, extiende el periodo. */
+    private boolean apply(CompanySubscription subscription, SubscriptionPlan plan, BigDecimal amount, PaymentResult result) {
+        if (result.approved() && payments.existsByReference(result.reference())) {
+            return false;
+        }
+        Instant now = clock.instant();
+        payments.save(new SubscriptionPayment(subscription.getCompanyId(), plan, amount, SubscriptionProperties.CURRENCY,
+            result, now));
+        if (!result.approved()) {
+            return false;
+        }
+        Instant end = properties.endOfPeriod(subscription.nextPeriodStart(now));
+        if (!end.isAfter(now)) {
+            end = properties.endOfPeriod(now);
+        }
+        subscription.activate(plan, end, properties.grace(), result.card());
+        return true;
+    }
+
+    private CompanySubscription locked(Long companyId) {
+        return subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(SubscriptionService::notFound);
+    }
+
+    private SubscriptionView view(CompanySubscription s) {
+        var prices = new EnumMap<SubscriptionPlan, BigDecimal>(SubscriptionPlan.class);
+        for (var plan : SubscriptionPlan.values()) {
+            prices.put(plan, properties.priceOf(plan));
+        }
+        return new SubscriptionView(s.getCompanyId(), s.getPlan(), s.getNextPlan(), s.status(clock.instant()),
+            s.getPeriodEnd(), s.getGraceUntil(), s.isAutoRenew(), s.getCardBrand(), s.getCardLast4(),
+            access.paymentsAvailable(), SubscriptionProperties.CURRENCY, prices,
+            payments.findTop12ByCompanyIdOrderByCreatedAtDesc(s.getCompanyId()));
+    }
+
+    private static ServiceException notFound() {
+        return new ServiceException(ErrorCode.NOT_FOUND, "Suscripción no encontrada");
+    }
+}

@@ -55,6 +55,8 @@ Generada a partir de `CompanyRolePermissions`.
 | `COMPANY_OWNERSHIP_TRANSFER` | ✔ |  |  |  |  |  |  |
 | `COMPANY_SETTINGS_READ` | ✔ | ✔ |  |  |  | ✔ |  |
 | `COMPANY_SETTINGS_UPDATE` | ✔ | ✔ |  |  |  |  |  |
+| `SUBSCRIPTION_READ` | ✔ | ✔ |  |  |  |  |  |
+| `SUBSCRIPTION_MANAGE` | ✔ |  |  |  |  |  |  |
 | `MEMBERS_READ` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_INVITE` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_UPDATE_ROLE` | ✔ | ✔ |  |  |  |  |  |

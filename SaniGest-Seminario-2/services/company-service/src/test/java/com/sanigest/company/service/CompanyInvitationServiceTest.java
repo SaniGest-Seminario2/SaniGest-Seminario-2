@@ -78,7 +78,7 @@ class CompanyInvitationServiceTest {
     private final InvitationTokenEncryptionService encryption = spy(new InvitationTokenEncryptionService(keys));
 
     private final CompanyInvitationService service = new CompanyInvitationService(
-        companies, invitations, new CompanyAuthorizationService(memberships), new CompanyRoleDelegationPolicy(),
+        companies, invitations, new CompanyAuthorizationService(memberships, org.mockito.Mockito.mock(SubscriptionAccess.class)), new CompanyRoleDelegationPolicy(),
         tokens, new InvitationProperties(Duration.ofHours(48)),
         new InvitationDeliveryOutbox(encryption, outbox,
             new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1"))),

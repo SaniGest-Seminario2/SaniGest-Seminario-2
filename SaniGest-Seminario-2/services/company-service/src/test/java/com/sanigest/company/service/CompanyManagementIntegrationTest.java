@@ -83,7 +83,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import({
     MembershipManagementService.class, InvitationManagementService.class, CompanyQueryService.class,
     CompanyInvitationService.class, AcceptInvitationService.class, AuditTrail.class, InvitationDeliveryOutbox.class,
-    CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
+    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
     CompanyManagementIntegrationTest.Beans.class

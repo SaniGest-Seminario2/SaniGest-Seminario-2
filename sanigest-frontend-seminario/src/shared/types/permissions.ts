@@ -8,6 +8,9 @@ export const PERMISSIONS = [
   'COMPANY_OWNERSHIP_TRANSFER',
   'COMPANY_SETTINGS_READ',
   'COMPANY_SETTINGS_UPDATE',
+  // Suscripción a SaniGest: pagar y cambiar el plan es solo del propietario.
+  'SUBSCRIPTION_READ',
+  'SUBSCRIPTION_MANAGE',
   'MEMBERS_READ',
   'MEMBERS_UPDATE_ROLE',
   'MEMBERS_UPDATE_STATUS',

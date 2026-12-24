@@ -23,6 +23,7 @@ import org.springframework.stereotype.Component;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
 import com.sanigest.company.mappers.CompanySettingsGrpcMapper;
+import com.sanigest.company.mappers.SubscriptionGrpcMapper;
 import com.sanigest.company.service.CompanyManagementFacade;
 
 @Component
@@ -304,6 +305,40 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 log.info("UpdateCompanySettings: companyId={}, version={}", response.getCompanyId(), response.getVersion());
             }
         });
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Suscripción
+    // ------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void getSubscription(GetSubscriptionRequest request, StreamObserver<SubscriptionResponse> observer) {
+        unary("GetSubscription", observer, () -> SubscriptionGrpcMapper.toResponse(
+            management.getSubscription(managementMapper.companyId(request.getCompanyId()))));
+    }
+
+    @Override
+    public void startSubscriptionCheckout(StartSubscriptionCheckoutRequest request,
+            StreamObserver<SubscriptionCheckoutResponse> observer) {
+        unary("StartSubscriptionCheckout", observer, () -> SubscriptionGrpcMapper.toResponse(
+            management.startSubscriptionCheckout(managementMapper.companyId(request.getCompanyId()),
+                SubscriptionGrpcMapper.plan(request.getPlan()))));
+    }
+
+    @Override
+    public void confirmSubscriptionCheckout(ConfirmSubscriptionCheckoutRequest request,
+            StreamObserver<ConfirmSubscriptionCheckoutResponse> observer) {
+        unary("ConfirmSubscriptionCheckout", observer, () -> SubscriptionGrpcMapper.toResponse(
+            management.confirmSubscriptionCheckout(managementMapper.companyId(request.getCompanyId()),
+                SubscriptionGrpcMapper.checkoutId(request.getCheckoutId()), request.getPaymentResult())));
+    }
+
+    @Override
+    public void updateSubscriptionRenewal(UpdateSubscriptionRenewalRequest request,
+            StreamObserver<SubscriptionResponse> observer) {
+        unary("UpdateSubscriptionRenewal", observer, () -> SubscriptionGrpcMapper.toResponse(
+            management.updateSubscriptionRenewal(managementMapper.companyId(request.getCompanyId()),
+                request.getAutoRenew(), SubscriptionGrpcMapper.plan(request.getPlan()))));
     }
 
     private <T> void unary(String operation, StreamObserver<T> observer, Supplier<T> call) {
