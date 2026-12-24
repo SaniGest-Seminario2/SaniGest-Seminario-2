@@ -67,6 +67,39 @@ Compose respeta las dependencias mediante healthchecks (readiness de Actuator):
 
 Kafka y Mailpit no bloquean el arranque de los servicios: el outbox y el worker de entrega reintentan cuando estén disponibles.
 
+## Datos de prueba (solo local)
+
+`docker compose up` también carga `compose.override.yml`, que agrega el contenedor `dev-seed`
+([infrastructure/dev-seed/seed.py](../infrastructure/dev-seed/seed.py)). Cuando todo está sano, por la API del
+gateway (cada servicio aplica sus reglas y analítica se llena por los eventos):
+
+- **Usuarios** (Keycloak, correo verificado, contraseña `SaniGestDemo2026` para todos):
+
+  | Correo | Rol en Comercial Demo |
+  |---|---|
+  | `demo@sanigest.local` | OWNER |
+  | `admin@sanigest.local` | ADMIN |
+  | `facturador@sanigest.local` | BILLER |
+  | `cajero@sanigest.local` | CASHIER |
+  | `compras@sanigest.local` | PURCHASING_MANAGER |
+  | `contador@sanigest.local` | ACCOUNTANT |
+  | `lector@sanigest.local` | VIEWER |
+
+  Cada miembro entra por invitación del dueño y la acepta, así que los correos quedan en Mailpit
+  (http://localhost:8025).
+- **Empresa Comercial Demo**: 5 clientes, 7 productos y servicios, 3 proveedores y 90 días de facturas, compras,
+  gastos y activos (con stock, NCF, cuentas por cobrar y por pagar).
+- **Cobros y pagos**: parte de las facturas y compras a crédito quedan pagadas, otras parciales y otras pendientes
+  (algunas vencidas).
+- **Caja**: un turno del cajero por día de arranque, con algunos cobros y cerrado cuadrado (los turnos no se pueden
+  fechar en el pasado).
+
+Es idempotente: en los arranques siguientes solo completa lo que falte. La primera vez tarda unos 5–8 minutos porque
+respeta el límite de escrituras del gateway; el progreso se ve con `docker compose logs -f dev-seed`. Variables
+opcionales en `.env`: `DEV_SEED_ENABLED=false` (no ejecutarlo), `DEV_SEED_EMAIL`, `DEV_SEED_PASSWORD`,
+`DEV_SEED_DAYS`. Producción no lo carga: usa `-f compose.yml -f compose.prod.yml`. El cliente `sanigest-dev-seeder`
+(con direct grants) y estos usuarios solo existen en el Keycloak local.
+
 ## Comandos útiles
 
 ```bash

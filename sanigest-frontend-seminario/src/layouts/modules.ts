@@ -1,6 +1,7 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faBagShopping, faBox, faBuilding, faCashRegister, faCartShopping, faFileInvoiceDollar, faReceipt, faTruck, faUsers, faWallet } from '@fortawesome/free-solid-svg-icons'
+import { faBagShopping, faTableCellsLarge, faBox, faBuilding, faCashRegister, faCartShopping, faFileInvoiceDollar, faReceipt, faTruck, faUsers, faWallet } from '@fortawesome/free-solid-svg-icons'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
+import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
@@ -34,6 +35,7 @@ const useNewCustomerVisible = () => {
 const useSuppliersVisible = () => useSuppliersAccess().canRead
 const useProductsVisible = () => useProductsAccess().canRead
 const usePurchasesVisible = () => usePurchasesAccess().canRead
+const useDashboardVisible = () => useDashboardAccess().canRead
 const useSalesVisible = () => useSalesAccess().canRead
 const useInvoicesVisible = () => useInvoicesAccess().canRead
 const useReceivablesVisible = () => useReceivablesAccess().canRead
@@ -47,10 +49,11 @@ const useCashSessionsVisible = () => {
 
 /*
  * Iconos de la maqueta para los módulos que aún no tienen backend (no se agregan al menú hasta que existan):
- * Dashboard faTableCellsLarge ·
  * Ingresos y egresos faRightLeft · Reportes financieros faChartLine
  */
 export const APP_MODULES: readonly AppModule[] = [
+  // Detrás de VITE_FEATURE_DASHBOARD y REPORTS_READ (lo decide `useDashboardAccess`). Primero, como en la maqueta.
+  { to: '/dashboard', label: 'Dashboard', icon: faTableCellsLarge, useVisible: useDashboardVisible },
   { to: '/team', label: 'Empresa y equipo', icon: faBuilding, anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
   // Detrás de VITE_FEATURE_SALES y SALES_READ (lo decide `useSalesAccess`). Antes de Facturación, como en la maqueta.
   { to: '/sales', label: 'Ventas', icon: faBagShopping, useVisible: useSalesVisible },
