@@ -8,7 +8,10 @@ import com.sanigest.grpc.company.CompanyServiceClient;
 
 import io.grpc.StatusRuntimeException;
 
+import java.util.Collection;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -31,18 +34,31 @@ public class CompanyPermissionClient {
 
     /** @throws ServiceException PERMISSION_DENIED con mensaje genérico si el permiso no está concedido */
     public void requirePermission(long companyId, String permission, String authorization) {
+        require(grantedPermissions(companyId, Set.of(permission), authorization), permission);
+    }
+
+    /** Sobre el resultado de {@link #grantedPermissions}: PERMISSION_DENIED genérico si falta {@code permission}. */
+    public static void require(Set<String> granted, String permission) {
+        if (!granted.contains(permission)) {
+            throw new ServiceException(ErrorCode.PERMISSION_DENIED, RemoteErrors.DENIED);
+        }
+    }
+
+    /**
+     * Cuáles de {@code permissions} tiene concedidos el usuario, en una sola llamada. Solo cuenta una decisión
+     * explícita {@code allowed}.
+     */
+    public Set<String> grantedPermissions(long companyId, Collection<String> permissions, String authorization) {
         CheckPermissionsResponse response;
         try {
             response = client.checkPermissions(CheckPermissionsRequest.newBuilder()
-                .setCompanyId(companyId).addPermissions(permission).build(), authorization);
+                .setCompanyId(companyId).addAllPermissions(Set.copyOf(permissions)).build(), authorization);
         } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "empresas");
         }
-        boolean granted = response.getAllowed()
-            && response.getDecisionsList().stream()
-                .anyMatch(d -> permission.equals(d.getPermission()) && d.getAllowed());
-        if (!granted) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, RemoteErrors.DENIED);
-        }
+        return response.getDecisionsList().stream()
+            .filter(d -> d.getAllowed() && permissions.contains(d.getPermission()))
+            .map(d -> d.getPermission())
+            .collect(Collectors.toUnmodifiableSet());
     }
 }

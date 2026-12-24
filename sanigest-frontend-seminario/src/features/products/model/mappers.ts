@@ -51,7 +51,8 @@ export function toProductFormValues(product: ProductDetail): ProductFormInput {
     barcode: product.barcode ?? '',
     unit: product.unit,
     description: product.description ?? '',
-    cost: product.cost,
+    // Vacío no pasa la validación: sin ver el costo no se puede guardar uno en 0 por accidente.
+    cost: product.cost ?? '',
     price: product.price,
     taxRate: product.taxRate,
     trackInventory: product.trackInventory,

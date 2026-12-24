@@ -77,7 +77,7 @@ public final class InvoiceRestMapper {
         var s = r.getSummary();
         return new InvoicePageBody(r.getInvoicesList().stream().map(InvoiceRestMapper::listItem).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
-            new InvoiceTotalsBody(s.getInvoiced(), s.getCollected(), s.getOutstanding(), s.getCount()));
+            r.hasSummary() ? new InvoiceTotalsBody(s.getInvoiced(), s.getCollected(), s.getOutstanding(), s.getCount()) : null);
     }
 
     private static InvoiceListItemBody listItem(InvoiceSummary s) {

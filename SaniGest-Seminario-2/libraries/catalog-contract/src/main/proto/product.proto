@@ -139,7 +139,7 @@ message ProductResponse {
   string barcode = 7;
   ProductUnit unit = 8;
   string description = 9;
-  string cost = 10;
+  string cost = 10;                           // Vacío sin PRODUCTS_COST_READ, igual que gross_profit, gross_margin y stock_value
   string price = 11;
   string tax_rate = 12;
   bool track_inventory = 13;
@@ -180,7 +180,7 @@ message ProductListItem {
   string name = 3;
   ProductType type = 4;
   ProductCategory category = 5;               // UNSPECIFIED si no tiene
-  string cost = 6;
+  string cost = 6;                            // Vacío sin PRODUCTS_COST_READ
   string price = 7;
   string min_stock = 8;
   string current_stock = 9;                   // Vacío si no controla existencias

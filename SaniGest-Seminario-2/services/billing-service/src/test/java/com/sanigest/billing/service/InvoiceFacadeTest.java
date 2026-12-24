@@ -262,6 +262,33 @@ class InvoiceFacadeTest {
         verify(service).get(10, ID);
     }
 
+    private static final com.sanigest.billing.dtos.InvoiceQuery QUERY =
+        new com.sanigest.billing.dtos.InvoiceQuery(10, 0, 20, null, null, null, null, null, null);
+
+    private void grant(String... granted) {
+        when(permissions.grantedPermissions(10, java.util.Set.of("INVOICES_READ", "SALES_READ"), TOKEN))
+            .thenReturn(java.util.Set.of(granted));
+    }
+
+    @Test
+    void listIncludesTheCompanyTotalsOnlyWithSalesRead() {
+        grant("INVOICES_READ", "SALES_READ");
+        facade.list(QUERY, TOKEN, i -> i);
+        verify(service).list(eq(QUERY), eq(true), any());
+
+        grant("INVOICES_READ");
+        facade.list(QUERY, TOKEN, i -> i);
+        verify(service).list(eq(QUERY), eq(false), any());
+    }
+
+    @Test
+    void salesReadAloneDoesNotListInvoices() {
+        grant("SALES_READ");
+        var e = assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, i -> i));
+        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        verifyNoInteractions(service);
+    }
+
     @Test
     void editingRequiresInvoicesCreateAndRejectsAnIssuedInvoiceBeforeLookups() {
         var issued = mock(Invoice.class);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
@@ -45,6 +45,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 const VIEWER = ['SALES_READ', 'INVOICES_READ', 'CUSTOMERS_READ', 'RECEIVABLES_READ', 'PAYMENTS_READ']
+const ACCOUNTANT = [...VIEWER, 'REPORTS_EXPORT']
 const NO_INVOICES = ['SALES_READ', 'CUSTOMERS_READ']
 
 function setup(entry: string, { permissions = VIEWER, extra = 0 } = {}) {
@@ -275,7 +276,7 @@ describe('exportar CSV', () => {
 
   it('descarga lo filtrado (todas las páginas) con BOM y ";"', async () => {
     const { blobs, click } = spyDownload()
-    const { user } = setup('/sales?from=2026-01-01&to=2026-12-31&paymentCondition=CREDIT')
+    const { user } = setup('/sales?from=2026-01-01&to=2026-12-31&paymentCondition=CREDIT', { permissions: ACCOUNTANT })
     const urls = captureRequests()
     await screen.findByText('Mostrando 20 de 20 registros')
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
@@ -295,7 +296,7 @@ describe('exportar CSV', () => {
 
   it('con más de 5.000 filas avisa y no descarga', async () => {
     const { click } = spyDownload()
-    const { user } = setup('/sales', { extra: 5000 })
+    const { user } = setup('/sales', { extra: 5000, permissions: ACCOUNTANT })
     await screen.findByText(/de 5,008 registros/)
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
     expect(await screen.findByText(tooManyRows(5008))).toBeTruthy()
@@ -308,6 +309,15 @@ describe('permisos', () => {
     setup('/sales', { permissions: ['SALES_READ'] })
     expect(await screen.findByRole('heading', { name: 'Ventas', level: 1 })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ventas' })).toBeTruthy()
+  })
+
+  it('"Exportar CSV" exige REPORTS_EXPORT: VIEWER consulta pero no descarga', async () => {
+    setup('/sales')
+    await screen.findByRole('table')
+    expect(screen.queryByRole('button', { name: EXPORT_LABEL })).toBeNull()
+    cleanup()
+    setup('/sales', { permissions: ACCOUNTANT })
+    expect(await screen.findByRole('button', { name: EXPORT_LABEL })).toBeTruthy()
   })
 
   it('sin SALES_READ: sin menú y la ruta da "Sin acceso"', async () => {

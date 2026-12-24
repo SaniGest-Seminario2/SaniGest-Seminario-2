@@ -43,6 +43,8 @@ public enum CompanyPermission {
 
     // Productos
     PRODUCTS_READ,
+    /** Ver costo, beneficio, margen y valor de las existencias. Sin él, la ficha llega sin esos importes. */
+    PRODUCTS_COST_READ,
     PRODUCTS_CREATE,
     PRODUCTS_UPDATE,
     PRODUCTS_DELETE,

@@ -39,7 +39,7 @@ const COLUMNS: readonly Column<ProductListItem>[] = [
   { key: 'sku', header: 'SKU', render: (p) => p.sku },
   { key: 'name', header: 'Artículo', render: (p) => p.name },
   { key: 'type', header: 'Tipo', render: (p) => PRODUCT_TYPE_LABELS[p.type] },
-  { key: 'cost', header: 'Costo', render: (p) => formatMoney(p.cost) },
+  { key: 'cost', header: 'Costo', render: (p) => (p.cost === null ? EMPTY : formatMoney(p.cost)) },
   { key: 'price', header: 'Precio sin ITBIS', render: (p) => formatMoney(p.price) },
   { key: 'minStock', header: 'Stock mínimo', render: (p) => (p.minStock === null ? EMPTY : formatQuantity(p.minStock)) },
   {
@@ -56,6 +56,8 @@ const COLUMNS: readonly Column<ProductListItem>[] = [
   },
 ]
 
+const COLUMNS_WITHOUT_COST = COLUMNS.filter((c) => c.key !== 'cost')
+
 export function ProductsListRoute() {
   return <ProductsGuard need="read"><ProductsListPage /></ProductsGuard>
 }
@@ -63,7 +65,7 @@ export function ProductsListRoute() {
 /** `#listado-articulos` de la maqueta (pages/productos.html): indicadores y listado con los filtros del servidor. */
 function ProductsListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCreate, canUpdate } = useProductsAccess()
+  const { canCreate, canUpdate, canSeeCosts } = useProductsAccess()
   const location = useLocation()
   const list = useListQueryParams<never, ProductFilters>({ filters: FILTERS })
   const { data, error, isFetching, refetch } = useGetProductsQuery({
@@ -93,7 +95,7 @@ function ProductsListPage() {
           },
         ]}
         note={featureFlags.mockProducts && 'Datos de demostración'}
-        columns={COLUMNS}
+        columns={canSeeCosts ? COLUMNS : COLUMNS_WITHOUT_COST}
         rowKey={(p) => p.id}
         actions={(p) => (
           <ListRowActions>

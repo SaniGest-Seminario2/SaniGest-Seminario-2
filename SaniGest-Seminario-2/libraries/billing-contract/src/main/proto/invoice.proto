@@ -198,5 +198,5 @@ message InvoicePageInfo {
 message ListInvoicesResponse {
   repeated InvoiceSummary invoices = 1;
   InvoicePageInfo page = 2;
-  InvoiceTotals summary = 3;
+  InvoiceTotals summary = 3;                  // Ausente sin SALES_READ: son las ventas de la empresa
 }

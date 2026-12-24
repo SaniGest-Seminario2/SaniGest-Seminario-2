@@ -13,8 +13,9 @@ import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.CatalogPermission;
 import com.sanigest.catalog.policy.ProductPolicy;
 
+import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 import org.springframework.stereotype.Component;
 
@@ -48,16 +49,17 @@ public class ProductFacade {
         require(command.companyId(), CatalogPermission.PRODUCTS_CREATE, authorization);
         String supplierName = command.mainSupplierId() == null ? null
             : suppliers.requireName(command.companyId(), command.mainSupplierId(), authorization);
-        return new ProductDetail(service.create(command, actor.userId()), supplierName);
+        return new ProductDetail(service.create(command, actor.userId()), supplierName, true);
     }
 
     /**
-     * Listado: solo exige {@code PRODUCTS_READ}. No resuelve el actor con User Service: {@code CheckPermissions} ya
+     * Listado: exige {@code PRODUCTS_READ}; el costo, además, {@code PRODUCTS_COST_READ} ({@code mapper} recibe si puede
+     * verlo). Una sola llamada a Company Service decide ambos. No resuelve el actor con User Service: {@code CheckPermissions} ya
      * evalúa la membresía ACTIVE del usuario del JWT y la lectura no registra autoría.
      */
-    public <T> PageResult<T> list(ProductQuery query, String authorization, Function<Product, T> mapper) {
-        require(query.companyId(), CatalogPermission.PRODUCTS_READ, authorization);
-        return service.list(query, mapper);
+    public <T> PageResult<T> list(ProductQuery query, String authorization, BiFunction<Product, Boolean, T> mapper) {
+        boolean costVisible = requireRead(query.companyId(), authorization);
+        return service.list(query, product -> mapper.apply(product, costVisible));
     }
 
     public ProductSummary summary(long companyId, String authorization) {
@@ -66,13 +68,14 @@ public class ProductFacade {
     }
 
     public ProductDetail get(long companyId, UUID productId, String authorization) {
-        require(companyId, CatalogPermission.PRODUCTS_READ, authorization);
+        boolean costVisible = requireRead(companyId, authorization);
         var product = service.get(companyId, productId);
-        return new ProductDetail(product, displayName(product, authorization));
+        return new ProductDetail(product, displayName(product, authorization), costVisible);
     }
 
     /**
-     * Edición con las mismas reglas que el alta. No resuelve el actor: {@code CheckPermissions} ya evalúa su membresía y
+     * Edición con las mismas reglas que el alta. Como en el alta, la respuesta lleva el costo: lo acaba de enviar quien
+     * edita, y todo rol que escribe artículos tiene {@code PRODUCTS_COST_READ}. No resuelve el actor: {@code CheckPermissions} ya evalúa su membresía y
      * el artículo solo guarda quién lo registró. El proveedor solo se comprueba si cambia: conservar el que ya tenía no
      * depende de que Purchasing Service esté disponible.
      */
@@ -82,19 +85,28 @@ public class ProductFacade {
         require(companyId, CatalogPermission.PRODUCTS_UPDATE, authorization);
         UUID supplierId = command.values().mainSupplierId();
         if (supplierId == null) {
-            return new ProductDetail(service.update(command), null);
+            return new ProductDetail(service.update(command), null, true);
         }
         if (!supplierId.equals(service.get(companyId, command.productId()).getMainSupplierId())) {
             String name = suppliers.requireName(companyId, supplierId, authorization);
-            return new ProductDetail(service.update(command), name);
+            return new ProductDetail(service.update(command), name, true);
         }
         var product = service.update(command);
-        return new ProductDetail(product, displayName(product, authorization));
+        return new ProductDetail(product, displayName(product, authorization), true);
     }
 
     private String displayName(Product product, String authorization) {
         return product.getMainSupplierId() == null ? null
             : suppliers.findName(product.getCompanyId(), product.getMainSupplierId(), authorization);
+    }
+
+    /** Exige {@code PRODUCTS_READ} y devuelve si además puede ver los costos. */
+    private boolean requireRead(long companyId, String authorization) {
+        String read = CatalogPermission.PRODUCTS_READ.name();
+        String cost = CatalogPermission.PRODUCTS_COST_READ.name();
+        var granted = permissions.grantedPermissions(companyId, Set.of(read, cost), authorization);
+        CompanyPermissionClient.require(granted, read);
+        return granted.contains(cost);
     }
 
     private void require(long companyId, CatalogPermission permission, String authorization) {

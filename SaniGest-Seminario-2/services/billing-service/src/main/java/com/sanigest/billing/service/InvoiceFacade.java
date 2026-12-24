@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -96,12 +97,16 @@ public class InvoiceFacade {
     }
 
     /**
-     * Listado con los totales del filtro. No resuelve el actor: {@code CheckPermissions} ya evalúa su membresía y la
+     * Listado con los totales del filtro. Los totales son las ventas de la empresa: exigen además {@code SALES_READ} (sin
+     * él el listado llega sin totales, no se rechaza). No resuelve el actor: {@code CheckPermissions} ya evalúa su membresía y la
      * lectura no registra autoría.
      */
     public <T> InvoicePage<T> list(InvoiceQuery query, String authorization, Function<Invoice, T> mapper) {
-        permissions.requirePermission(query.companyId(), BillingPermission.INVOICES_READ.name(), authorization);
-        return service.list(query, mapper);
+        String read = BillingPermission.INVOICES_READ.name();
+        String sales = BillingPermission.SALES_READ.name();
+        var granted = permissions.grantedPermissions(query.companyId(), Set.of(read, sales), authorization);
+        CompanyPermissionClient.require(granted, read);
+        return service.list(query, granted.contains(sales), mapper);
     }
 
     public Invoice get(long companyId, UUID invoiceId, String authorization) {

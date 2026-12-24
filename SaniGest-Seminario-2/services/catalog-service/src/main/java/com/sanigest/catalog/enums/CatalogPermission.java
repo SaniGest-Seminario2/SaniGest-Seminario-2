@@ -6,5 +6,8 @@ package com.sanigest.catalog.enums;
  * (docs/company-rbac.md), nunca aquí.
  */
 public enum CatalogPermission {
-    PRODUCTS_READ, PRODUCTS_CREATE, PRODUCTS_UPDATE
+    PRODUCTS_READ,
+    /** Costo, beneficio, margen y valor de las existencias; sin él, las lecturas llegan sin esos importes. */
+    PRODUCTS_COST_READ,
+    PRODUCTS_CREATE, PRODUCTS_UPDATE
 }

@@ -29,7 +29,6 @@ const TABS = [
   { id: 'history', label: 'Historial' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
-const SERVICE_TABS = TABS.filter((tab) => tab.id !== 'inventory')
 
 export function ProductDetailRoute() {
   const { productId = '' } = useParams()
@@ -56,7 +55,9 @@ function ProductDetailPage({ id }: { id: string }) {
 }
 
 function ProductCard({ product, listPath }: { product: ProductDetail; listPath: string }) {
-  const { canUpdate } = useProductsAccess()
+  const { canUpdate, canSeeCosts } = useProductsAccess()
+  const { canRead: canReadSuppliers } = useSuppliersAccess()
+  const tabs = TABS.filter(({ id }) => (id !== 'inventory' || product.type !== 'SERVICE') && (id !== 'suppliers' || canReadSuppliers))
   const from: FromList = { from: listPath }
   const category = product.category ? PRODUCT_CATEGORY_LABELS[product.category] : 'Sin categoría'
   return (
@@ -71,8 +72,8 @@ function ProductCard({ product, listPath }: { product: ProductDetail; listPath: 
           <LinkButton to={listPath}>Volver al listado</LinkButton>
         </div>
       </div>
-      <RecordTabs<TabId> label="Ficha del artículo" tabs={product.type === 'SERVICE' ? SERVICE_TABS : TABS}>
-        {(tab) => <TabContent tab={tab} product={product} />}
+      <RecordTabs<TabId> label="Ficha del artículo" tabs={tabs}>
+        {(tab) => <TabContent tab={tab} product={product} canSeeCosts={canSeeCosts} />}
       </RecordTabs>
     </Panel>
   )
@@ -85,7 +86,7 @@ function Field({ label, value }: { label: string; value: string | null }) {
   return <RecordField label={label} value={value} empty="—" />
 }
 
-function TabContent({ tab, product: p }: { tab: TabId; product: ProductDetail }) {
+function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: ProductDetail; canSeeCosts: boolean }) {
   switch (tab) {
     case 'suppliers':
       return <MainSupplier product={p} />
@@ -98,7 +99,7 @@ function TabContent({ tab, product: p }: { tab: TabId; product: ProductDetail })
           <Field label="Stock máximo" value={quantity(p.maxStock)} />
           <Field label="Estado de stock" value={p.stockStatus && STOCK_STATUS_LABELS[p.stockStatus]} />
           <Field label="Ubicación" value={p.location} />
-          <Field label="Valor estimado" value={p.stockValue && formatMoney(p.stockValue)} />
+          {canSeeCosts && <Field label="Valor estimado" value={p.stockValue && formatMoney(p.stockValue)} />}
         </>
       )
     case 'history':
@@ -107,12 +108,12 @@ function TabContent({ tab, product: p }: { tab: TabId; product: ProductDetail })
       return (
         <>
           <Field label="Tipo" value={PRODUCT_TYPE_LABELS[p.type]} />
-          <Field label="Costo" value={formatMoney(p.cost)} />
+          {canSeeCosts && <Field label="Costo" value={p.cost && formatMoney(p.cost)} />}
           <Field label="Precio sin ITBIS" value={formatMoney(p.price)} />
           <Field label="ITBIS" value={TAX_RATE_LABELS[p.taxRate]} />
           <Field label="Precio final" value={formatMoney(p.finalPrice)} />
-          <Field label="Beneficio bruto" value={formatMoney(p.grossProfit)} />
-          <Field label="Margen bruto" value={formatMargin(p.grossMargin)} />
+          {canSeeCosts && <Field label="Beneficio bruto" value={p.grossProfit && formatMoney(p.grossProfit)} />}
+          {canSeeCosts && <Field label="Margen bruto" value={formatMargin(p.grossMargin)} />}
           <Field label="Unidad" value={PRODUCT_UNIT_LABELS[p.unit]} />
           <Field label="Código de barras" value={p.barcode} />
           <Field label="Descripción" value={p.description} />

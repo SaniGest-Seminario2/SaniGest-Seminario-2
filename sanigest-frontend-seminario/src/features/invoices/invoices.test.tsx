@@ -41,7 +41,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 /** Facturador (BILLER en company-service). */
-const BILLER = ['INVOICES_READ', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'COMPANY_READ']
+const BILLER = ['SALES_READ', 'INVOICES_READ', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'COMPANY_READ']
 /** Cajero: lee facturas, no las crea. */
 const CASHIER = ['INVOICES_READ', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'COMPANY_READ']
 const invoicePath = (index: number) => `/invoices/00000000-0000-4000-c000-0001${String(index).padStart(8, '0')}`
@@ -211,6 +211,8 @@ describe('acceso', () => {
     await screen.findByRole('table')
     expect(screen.getByRole('link', { name: 'Facturación' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: '+ Nueva factura' })).toBeNull()
+    // Sin SALES_READ no ve cuánto factura la empresa.
+    expect(screen.queryByText('Facturado')).toBeNull()
     cleanup()
     setup('/invoices/new', { permissions: CASHIER })
     expect(await screen.findByText(/no tienes acceso|sin acceso/i)).toBeTruthy()

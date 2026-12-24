@@ -4,6 +4,10 @@ import { Navigate, Outlet } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useAnyPermission, usePermission, useActivePermissions } from '@/features/company/usePermission'
+import { useCashAccess } from '@/features/cash/model/cashAccess'
+import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
+import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { NoAccessPage } from '@/pages/pages'
 import { Spinner } from '@/shared/ui'
 
@@ -12,7 +16,22 @@ const NO_COMPANY_PATH = '/welcome'
 
 export function RootRedirect() {
   const companyId = useAppSelector(selectActiveCompanyId)
-  return <Navigate to={companyId !== null ? '/team' : NO_COMPANY_PATH} replace />
+  return companyId !== null ? <HomeRedirect /> : <Navigate to={NO_COMPANY_PATH} replace />
+}
+
+/**
+ * Inicio según lo que hace cada rol: dashboard (OWNER, ADMIN, ACCOUNTANT, VIEWER), caja (CASHIER), facturación (BILLER)
+ * o compras (PURCHASING_MANAGER). Decide por permisos, no por el nombre del rol. Sin ninguno, "Empresa y equipo".
+ */
+function HomeRedirect() {
+  const { isLoading } = useActivePermissions()
+  const dashboard = useDashboardAccess().canRead
+  const cash = useCashAccess().canOperate
+  const invoices = useInvoicesAccess().canRead
+  const purchases = usePurchasesAccess().canRead
+  if (isLoading) return <Spinner />
+  const home = dashboard ? '/dashboard' : cash ? '/cash' : invoices ? '/invoices' : purchases ? '/purchases' : '/team'
+  return <Navigate to={home} replace />
 }
 
 export function RequireCompany() {

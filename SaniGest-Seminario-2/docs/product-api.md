@@ -28,7 +28,8 @@ Frontend ─▶ Gateway (REST, solo forma) ─gRPC─▶ Catalog Service
 | `PUT /products/{productId}` | `PRODUCTS_UPDATE` | 200 "Artículo actualizado correctamente" |
 
 `PRODUCTS_READ` lo tienen todos los roles; `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER
-([company-rbac.md](company-rbac.md)).
+([company-rbac.md](company-rbac.md)). Sin `PRODUCTS_COST_READ` (BILLER y CASHIER), `cost`, `grossProfit`, `grossMargin` y
+`stockValue` llegan `null` en el listado y la ficha: se omiten en el servidor, no solo en la pantalla.
 
 ## Alta: `POST /products`
 

@@ -87,7 +87,7 @@ class ProductGrpcMapperTest {
     void responseCarriesCalculatedValuesWithoutTrailingZeros() {
         var product = Product.create(withSupplier(tracked(10, "Tinta", "PRO-005", "3.0000", "5.5000"), SUPPLIER),
             "PRO-005", ACTOR);
-        var response = mapper.toResponse(new ProductDetail(product, "Sol"));
+        var response = mapper.toResponse(new ProductDetail(product, "Sol", true));
         assertEquals("1475.00", response.getFinalPrice());
         assertEquals("400.00", response.getGrossProfit());
         assertEquals("32.00", response.getGrossMargin());
@@ -98,13 +98,29 @@ class ProductGrpcMapperTest {
         assertEquals(StockStatus.STOCK_STATUS_LOW, response.getStockStatus());
         assertEquals(ProductCategory.PRODUCT_CATEGORY_TECHNOLOGY, response.getCategory());
         assertEquals("Sol", response.getMainSupplierName());
-        assertEquals("5.5", mapper.toListItem(product).getMinStock());
+        assertEquals("5.5", mapper.toListItem(product, true).getMinStock());
+        assertEquals("850.00", mapper.toListItem(product, true).getCost());
+    }
+
+    @Test
+    void withoutCostPermissionNothingRevealsTheCost() {
+        var product = Product.create(tracked(10, "Tinta", "PRO-005", "3.0000", "5.5000"), "PRO-005", ACTOR);
+        var response = mapper.toResponse(new ProductDetail(product, null, false));
+        assertEquals("", response.getCost());
+        assertEquals("", response.getGrossProfit());
+        assertEquals("", response.getGrossMargin());
+        assertEquals("", response.getStockValue());
+        assertEquals("", mapper.toListItem(product, false).getCost());
+        // Lo que necesita para vender sigue llegando.
+        assertEquals("1250.00", response.getPrice());
+        assertEquals("1475.00", response.getFinalPrice());
+        assertEquals("3", response.getCurrentStock());
     }
 
     @Test
     void untrackedArticleHasNoStockData() {
         var product = Product.create(service(10, "Consultoría", "SER-001"), "SER-001", ACTOR);
-        var response = mapper.toResponse(new ProductDetail(product, null));
+        var response = mapper.toResponse(new ProductDetail(product, null, true));
         assertEquals("", response.getCurrentStock());
         assertEquals("", response.getStockValue());
         assertEquals(StockStatus.STOCK_STATUS_UNSPECIFIED, response.getStockStatus());

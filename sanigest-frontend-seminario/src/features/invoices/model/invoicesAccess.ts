@@ -16,6 +16,8 @@ export type InvoicesAccess = {
    * puede escribir o si ni siquiera tiene `INVOICES_CREATE` (no hay nada que explicar).
    */
   createBlockedReason: string | null
+  /** Indicadores del listado (facturado, cobrado, pendiente): son las ventas de la empresa, exigen `SALES_READ`. */
+  canSeeTotals: boolean
   /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
   isLoading: boolean
 }
@@ -31,6 +33,7 @@ export function useInvoicesAccess(): InvoicesAccess {
   const create = usePermission('INVOICES_CREATE')
   const customers = usePermission('CUSTOMERS_READ')
   const products = usePermission('PRODUCTS_READ')
+  const sales = usePermission('SALES_READ')
   const { isLoading } = useActivePermissions()
   const canWrite = featureFlags.invoices && create && customers && products
   const blocked = featureFlags.invoices && create && !canWrite
@@ -38,6 +41,7 @@ export function useInvoicesAccess(): InvoicesAccess {
     canRead: featureFlags.invoices && read,
     canCreate: canWrite,
     canUpdate: canWrite,
+    canSeeTotals: featureFlags.invoices && read && sales,
     createBlockedReason: blocked ? NEEDS_CUSTOMERS_AND_PRODUCTS : null,
     isLoading,
   }

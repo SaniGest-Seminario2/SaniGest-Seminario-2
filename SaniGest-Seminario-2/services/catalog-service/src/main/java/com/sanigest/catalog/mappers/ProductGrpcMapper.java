@@ -136,14 +136,15 @@ public class ProductGrpcMapper {
         return query;
     }
 
-    public ProductListItem toListItem(Product product) {
+    /** @param costVisible sin {@code PRODUCTS_COST_READ} el costo va vacío */
+    public ProductListItem toListItem(Product product, boolean costVisible) {
         return ProductListItem.newBuilder()
             .setId(product.getId().toString())
             .setSku(product.getSku())
             .setName(product.getName())
             .setType(type(product))
             .setCategory(category(product))
-            .setCost(product.getCost().toPlainString())
+            .setCost(costVisible ? product.getCost().toPlainString() : "")
             .setPrice(product.getPrice().toPlainString())
             .setMinStock(quantity(product.getMinStock()))
             .setCurrentStock(quantity(product.getCurrentStock()))
@@ -171,7 +172,6 @@ public class ProductGrpcMapper {
 
     public ProductResponse toResponse(ProductDetail detail) {
         var product = detail.product();
-        BigDecimal margin = ProductPricing.grossMargin(product.getPrice(), product.getCost());
         BigDecimal stock = product.getCurrentStock();
         var builder = ProductResponse.newBuilder()
             .setId(product.getId().toString())
@@ -183,7 +183,6 @@ public class ProductGrpcMapper {
             .setBarcode(orEmpty(product.getBarcode()))
             .setUnit(com.sanigest.contract.catalog.v1.ProductUnit.valueOf("PRODUCT_UNIT_" + product.getUnit().name()))
             .setDescription(orEmpty(product.getDescription()))
-            .setCost(product.getCost().toPlainString())
             .setPrice(product.getPrice().toPlainString())
             .setTaxRate(product.getTaxRate().toPlainString())
             .setTrackInventory(product.isTrackInventory())
@@ -196,13 +195,18 @@ public class ProductGrpcMapper {
             .setAvailableForSale(product.isAvailableForSale())
             .setAvailableForPurchase(product.isAvailableForPurchase())
             .setFinalPrice(ProductPricing.finalPrice(product.getPrice(), product.getTaxRate()).toPlainString())
-            .setGrossProfit(ProductPricing.grossProfit(product.getPrice(), product.getCost()).toPlainString())
-            .setGrossMargin(margin == null ? "" : margin.toPlainString())
             .setCurrentStock(quantity(stock))
             .setStockStatus(stockStatus(product))
-            .setStockValue(stock == null ? "" : ProductPricing.stockValue(stock, product.getCost()).toPlainString())
             .setCreatedBy(product.getCreatedBy().toString())
             .setVersion(product.getVersion());
+        // El beneficio, el margen y el valor de las existencias revelan el costo: van juntos o no va ninguno.
+        if (detail.costVisible()) {
+            BigDecimal margin = ProductPricing.grossMargin(product.getPrice(), product.getCost());
+            builder.setCost(product.getCost().toPlainString())
+                .setGrossProfit(ProductPricing.grossProfit(product.getPrice(), product.getCost()).toPlainString())
+                .setGrossMargin(margin == null ? "" : margin.toPlainString())
+                .setStockValue(stock == null ? "" : ProductPricing.stockValue(stock, product.getCost()).toPlainString());
+        }
         if (product.getCreatedAt() != null) builder.setCreatedAt(timestamp(product.getCreatedAt()));
         if (product.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(product.getUpdatedAt()));
         return builder.build();
