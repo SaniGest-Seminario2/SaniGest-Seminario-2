@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Panel } from '@/shared/ui'
+import { Button, Panel } from '@/shared/ui'
 import styles from './Dashboard.module.css'
 
 /** Tarjeta del dashboard: título, subtítulo y acciones. */
@@ -16,4 +16,9 @@ export function Card({ title, subtitle, actions, children }: { title: string; su
       {children}
     </Panel>
   )
+}
+
+/** Fallo de una tarjeta: se avisa dentro de ella y el resto del dashboard sigue visible. */
+export function CardError({ children, onRetry }: { children: ReactNode; onRetry: () => void }) {
+  return <p className={styles.empty}>{children} <Button variant="link" onClick={onRetry}>Reintentar</Button></p>
 }

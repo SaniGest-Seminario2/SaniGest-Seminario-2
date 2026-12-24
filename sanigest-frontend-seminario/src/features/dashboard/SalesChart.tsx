@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { formatMoney } from '@/shared/lib/money'
+import { segment, useWidth } from './chartParts'
 import { bucketLabel, bucketTitle, SERIES } from './chartSeries'
 import { niceMax, type Bucket, type Granularity } from './model/days'
 import styles from './Dashboard.module.css'
@@ -7,29 +8,9 @@ import styles from './Dashboard.module.css'
 const H = 260
 const PAD = { top: 12, right: 12, bottom: 28, left: 56 }
 const MAX_BAR = 24
-const RADIUS = 4
 const GAP = 2
 const count = new Intl.NumberFormat('es-DO')
 const compact = new Intl.NumberFormat('es-DO', { notation: 'compact', maximumFractionDigits: 1 })
-
-/** Segmento: solo el de arriba lleva el extremo redondeado; la base siempre es recta. */
-function segment(x: number, y: number, w: number, h: number, rounded: boolean): string {
-  const r = rounded ? Math.min(RADIUS, w / 2, h) : 0
-  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`
-}
-
-function useWidth<T extends HTMLElement>(fallback: number) {
-  const ref = useRef<T>(null)
-  const [width, setWidth] = useState(fallback)
-  useEffect(() => {
-    const el = ref.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, Math.round(entry.contentRect.width))))
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, width] as const
-}
 
 /**
  * Ventas por período: columnas apiladas contado + crédito (2 series: leyenda arriba), con 2px de separación entre

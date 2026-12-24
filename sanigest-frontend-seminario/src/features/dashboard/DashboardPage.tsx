@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
 import { getErrorMessage } from '@/shared/api'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
@@ -18,7 +20,10 @@ import {
 } from './model/period'
 import type { AnalyticsSummary, PurchaseTotals } from './model/types'
 import { bucketTitle, SERIES } from './chartSeries'
+import { LowStockCard } from './LowStockCard'
+import { MonthlyCard } from './MonthlyCard'
 import { ProjectionCard } from './ProjectionCard'
+import { ReceivablesCard } from './ReceivablesCard'
 import { SalesChart } from './SalesChart'
 import styles from './Dashboard.module.css'
 
@@ -95,6 +100,8 @@ const kpisOf = (s: AnalyticsSummary | undefined, prev: AnalyticsSummary | undefi
 
 function Dashboard() {
   const companyId = useAppSelector(selectActiveCompanyId) ?? 0
+  const { canRead: canReadReceivables } = useReceivablesAccess()
+  const { canRead: canReadProducts } = useProductsAccess()
   const [params, setParams] = useSearchParams()
   const [showTable, setShowTable] = useState(false)
   const [showAllProducts, setShowAllProducts] = useState(false)
@@ -139,6 +146,19 @@ function Dashboard() {
     <div className={styles.dashboard}>
       <PageHeader title={DASHBOARD_TITLE} description="Resumen de ventas y compras de la empresa." />
 
+      {(canReadReceivables || canReadProducts) && (
+        <div className={styles.columns}>
+          {canReadReceivables && <ReceivablesCard companyId={companyId} />}
+          {canReadProducts && <LowStockCard companyId={companyId} />}
+        </div>
+      )}
+      <div className={styles.columns}>
+        <AlertsCard companyId={companyId} />
+        <ProjectionCard companyId={companyId} />
+      </div>
+      <MonthlyCard companyId={companyId} />
+
+      <h2 className={styles.sectionTitle}>Análisis por período</h2>
       <Panel className={styles.toolbar}>
         <div className={styles.periods} role="group" aria-label="Período">
           {DASHBOARD_PERIODS.map((p) => (
@@ -170,11 +190,6 @@ function Dashboard() {
       )}
 
       {!error && <KpiCards items={kpisOf(summary, previousQuery.data)} />}
-
-      <div className={styles.columns}>
-        <AlertsCard companyId={companyId} />
-        <ProjectionCard companyId={companyId} />
-      </div>
 
       {!error && (
         <Card title={`Ventas ${GRANULARITY_LABELS[granularity]}`}
