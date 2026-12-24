@@ -25,6 +25,8 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import org.springframework.data.domain.Persistable;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -47,7 +49,7 @@ import java.util.stream.Stream;
  */
 @Entity
 @Table(name = "invoices")
-public class Invoice {
+public class Invoice implements Persistable<UUID> {
 
     @Id
     private UUID id;
@@ -140,16 +142,25 @@ public class Invoice {
     protected Invoice() {}
 
     /**
+     * El id viene asignado, así que sin esto Spring Data haría {@code merge} y un alta repetida podría sobrescribir la
+     * factura existente. Con esto siempre es un INSERT y la clave primaria la rechaza.
+     */
+    @Override
+    public boolean isNew() {
+        return createdAt == null;
+    }
+
+    /**
      * Crea un borrador o una factura emitida a partir de un comando ya validado por {@code InvoicePolicy}.
      *
      * @param ncf      NCF asignado si se emite; {@code null} para un borrador
      * @param products artículo del catálogo de cada producto de las líneas, ya comprobados
      */
-    public static Invoice create(InvoiceCommand command, String number, String ncf, InvoiceCustomer customer,
+    public static Invoice create(UUID id, InvoiceCommand command, String number, String ncf, InvoiceCustomer customer,
             Map<UUID, CatalogItem> products, UUID idempotencyKey, UUID createdBy) {
         Objects.requireNonNull(command, "command");
         var invoice = new Invoice();
-        invoice.id = UUID.randomUUID();
+        invoice.id = Objects.requireNonNull(id, "id");
         invoice.companyId = command.companyId();
         invoice.number = Objects.requireNonNull(number, "number");
         invoice.idempotencyKey = idempotencyKey;

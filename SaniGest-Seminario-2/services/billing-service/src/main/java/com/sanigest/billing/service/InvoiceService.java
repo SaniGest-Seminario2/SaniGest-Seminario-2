@@ -95,7 +95,7 @@ public class InvoiceService {
             return loaded(existing.get());
         }
         var values = command.values();
-        var invoice = Invoice.create(values, numbers.next(values.companyId()), ncfIfIssued(values), customer,
+        var invoice = Invoice.create(command.invoiceId(), values, numbers.next(values.companyId()), ncfIfIssued(values), customer,
             products, command.idempotencyKey(), actorId);
         Invoice saved;
         try {

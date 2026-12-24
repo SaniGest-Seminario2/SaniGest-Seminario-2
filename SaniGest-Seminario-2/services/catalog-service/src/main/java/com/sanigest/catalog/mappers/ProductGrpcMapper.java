@@ -2,6 +2,13 @@ package com.sanigest.catalog.mappers;
 
 import static com.sanigest.catalog.utils.Texts.blankToNull;
 
+import com.sanigest.catalog.dtos.StockReservation;
+import com.sanigest.contract.catalog.v1.ReserveStockRequest;
+import com.sanigest.contract.catalog.v1.ReserveStockResponse;
+import com.sanigest.contract.catalog.v1.StockShortage;
+import com.sanigest.errors.CommonErrors;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.google.protobuf.Timestamp;
 import com.sanigest.catalog.client.SupplierClient;
 import com.sanigest.catalog.dtos.CreateProductCommand;
@@ -147,6 +154,50 @@ public class ProductGrpcMapper {
             request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
         validate(query, new ValidationErrors());
         return query;
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public StockReservation toReservation(ReserveStockRequest request) {
+        if (request.getCompanyId() <= 0) {
+            throw CommonErrors.invalidCompanyId();
+        }
+        UUID id = toReservationId(request.getReservationId());
+        var errors = new ValidationErrors();
+        if (request.getLinesCount() == 0 || request.getLinesCount() > StockReservation.MAX_LINES) {
+            errors.reject("lines", "Debe tener entre 1 y " + StockReservation.MAX_LINES + " elementos");
+        }
+        var quantities = new LinkedHashMap<UUID, BigDecimal>();
+        for (int i = 0; i < request.getLinesCount(); i++) {
+            var line = request.getLines(i);
+            UUID productId = parseUuid(line.getProductId());
+            BigDecimal quantity = quantity(line.getQuantity(), "lines[" + i + "].quantity", errors);
+            if (productId == null) {
+                errors.reject("lines[" + i + "].productId", "Debe ser un UUID");
+            } else if (quantity == null || quantity.signum() == 0) {
+                errors.reject("lines[" + i + "].quantity", "Debe ser mayor que 0");
+            } else if (quantities.putIfAbsent(productId, quantity) != null) {
+                errors.reject("lines[" + i + "].productId", "Está repetido");
+            }
+        }
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+        return new StockReservation(request.getCompanyId(), id, quantities);
+    }
+
+    public UUID toReservationId(String value) {
+        UUID id = parseUuid(value);
+        if (id == null) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "reservationId: Debe ser un UUID");
+        }
+        return id;
+    }
+
+    public ReserveStockResponse toResponse(Map<UUID, BigDecimal> shortages) {
+        var response = ReserveStockResponse.newBuilder();
+        shortages.forEach((productId, available) -> response.addShortages(StockShortage.newBuilder()
+            .setProductId(productId.toString()).setAvailable(available.stripTrailingZeros().toPlainString())));
+        return response.build();
     }
 
     public ListStockMovementsResponse toMovementsResponse(PageResult<StockMovement> page) {

@@ -103,6 +103,34 @@ class InvoiceServiceIntegrationTest {
         assertEquals("B0200000001", otherCompany.getNcf());
     }
 
+    /** Comparten id: ninguna puede sobrescribir a la que ya se guardó ni gastar otro número. */
+    @Test
+    void simultaneousSubmissionsWithTheSameKeyKeepASingleInvoice() throws Exception {
+        var command = new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID());
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<Invoice>>();
+            for (int i = 0; i < 8; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        return service.create(command, WITH_TAX_ID, ITEMS, ACTOR);
+                    } catch (DuplicateIdempotencyKeyException e) {
+                        return service.findByIdempotencyKey(10, command.idempotencyKey()).orElseThrow();
+                    }
+                }));
+            }
+            start.countDown();
+            for (var result : results) {
+                assertEquals(command.invoiceId(), result.get().getId());
+                assertEquals("FAC-000001", result.get().getNumber());
+                assertEquals("B0200000001", result.get().getNcf());
+            }
+        }
+        assertEquals(1, repository.count());
+        assertEquals(0, repository.findById(command.invoiceId()).orElseThrow().getVersion());
+    }
+
     @Test
     void issuingADraftAssignsTheNcfAndThenItIsImmutable() {
         var draft = create(cash(10, InvoiceStatus.DRAFT));

@@ -254,6 +254,61 @@ class InvoiceFacadeTest {
         assertTrue(e.getMessage().contains("lines[2].quantity"), e.getMessage());
     }
 
+    // === Reserva de existencias al emitir ===
+
+    private static final UUID RESERVATION = com.sanigest.billing.messaging.InvoiceStockOutbox.reservationId(
+        create(InvoiceReceiptType.CONSUMIDOR_FINAL).invoiceId());
+
+    private void failWriting(RuntimeException error) {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("5")));
+        when(service.create(any(), any(), any(), any(), any())).thenThrow(error);
+    }
+
+    @Test
+    void issuingReservesTheStockBeforeWritingAndKeepsIt() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("5")));
+        facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
+
+        var order = inOrder(products, service);
+        order.verify(products).reserve(eq(10L), eq(RESERVATION),
+            argThat(q -> q.size() == 1 && q.get(PRODUCT).compareTo(new java.math.BigDecimal("2")) == 0), eq(TOKEN));
+        order.verify(service).create(any(), any(), any(), any(), any());
+        verify(products, never()).release(anyLong(), any(), any());
+    }
+
+    @Test
+    void stockTakenByAnotherSaleRejectsTheInvoice() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("5")));
+        when(products.reserve(anyLong(), any(), any(), any()))
+            .thenReturn(java.util.Map.of(PRODUCT, new java.math.BigDecimal("1.0000")));
+
+        var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
+        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK + "1", e.getMessage());
+    }
+
+    @Test
+    void aFailedWriteReleasesTheStockAndKeepsTheOriginalError() {
+        var original = new ServiceException(ErrorCode.INVALID_ARGUMENT, "ncf");
+        failWriting(original);
+        doThrow(new ServiceException(ErrorCode.UNAVAILABLE, "x")).when(products).release(anyLong(), any(), any());
+
+        assertSame(original, assertThrows(ServiceException.class,
+            () -> facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN)));
+        verify(products).release(10, RESERVATION, TOKEN);
+    }
+
+    @Test
+    void aDuplicateSubmissionDoesNotReleaseTheStockOfTheWinner() {
+        var winner = mock(Invoice.class);
+        when(winner.getStatus()).thenReturn(InvoiceStatus.ISSUED);
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty(), Optional.of(winner));
+        failWriting(new DuplicateIdempotencyKeyException(
+            new org.springframework.dao.DataIntegrityViolationException("x")));
+
+        assertSame(winner, facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN));
+        verify(products, never()).release(anyLong(), any(), any());
+    }
+
     @Test
     void draftsAreNotLimitedByStock() {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("0")));
@@ -261,6 +316,7 @@ class InvoiceFacadeTest {
 
         facade.create(draft, TOKEN);
         verify(service).create(any(), any(), any(), any(), any());
+        verify(products, never()).reserve(anyLong(), any(), any(), any());
     }
 
     private static CatalogItem tracked(String stock) {

@@ -10,6 +10,9 @@ import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
+import com.sanigest.contract.catalog.v1.ReserveStockRequest;
+import com.sanigest.contract.catalog.v1.ReserveStockResponse;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
@@ -76,9 +79,17 @@ public class ProductServiceClient {
      * @throws io.grpc.StatusRuntimeException con el código de estado devuelto o generado por gRPC
      */
     public ProductResponse getProduct(GetProductRequest request, String authorization) {
-        return GrpcClient.withTimeout(ProductServiceGrpc.newBlockingStub(client.channel()), timeout)
-            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
-            .getProduct(request);
+        return blockingStub(authorization).getProduct(request);
+    }
+
+    /** Bloqueante. Idempotente por {@code reservation_id}. */
+    public ReserveStockResponse reserveStock(ReserveStockRequest request, String authorization) {
+        return blockingStub(authorization).reserveStock(request);
+    }
+
+    /** Bloqueante. Idempotente. */
+    public void releaseStock(ReleaseStockRequest request, String authorization) {
+        blockingStub(authorization).releaseStock(request);
     }
 
     /** Escritura: nunca se reintenta automáticamente. */
@@ -91,6 +102,11 @@ public class ProductServiceClient {
     public void listStockMovements(ListStockMovementsRequest request, String authorization,
             StreamObserver<ListStockMovementsResponse> observer) {
         authenticatedStub(authorization).listStockMovements(request, observer);
+    }
+
+    private ProductServiceGrpc.ProductServiceBlockingStub blockingStub(String authorization) {
+        return GrpcClient.withTimeout(ProductServiceGrpc.newBlockingStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor());
     }
 
     private ProductServiceGrpc.ProductServiceStub authenticatedStub(String authorization) {

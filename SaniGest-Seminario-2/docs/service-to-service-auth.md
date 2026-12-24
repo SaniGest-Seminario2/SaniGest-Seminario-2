@@ -62,7 +62,7 @@ operación solo-servicio; los endpoints de usuario no son invocables con un toke
 | `sanigest-billing-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-billing-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-billing-service` | customer-service | `CustomerService/GetCustomer` | `sanigest-customer-service` | `sanigest.customer.delegated` | Delegada |
-| `sanigest-billing-service` | catalog-service | `ProductService/GetProduct` | `sanigest-catalog-service` | `sanigest.catalog.delegated` | Delegada |
+| `sanigest-billing-service` | catalog-service | `ProductService/GetProduct`, `ReserveStock`, `ReleaseStock` | `sanigest-catalog-service` | `sanigest.catalog.delegated` | Delegada |
 | `sanigest-gateway-service` | billing-service | `InvoiceService/*` (todas) | `sanigest-billing-service` | `sanigest.billing.delegated` | Delegada |
 | `sanigest-analytics-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-gateway-service` | analytics-service | `AnalyticsService/*` (todas) | `sanigest-analytics-service` | `sanigest.analytics.delegated` | Delegada |

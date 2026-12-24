@@ -28,6 +28,12 @@ service ProductService {
   // Historial de existencias de un artículo, del más reciente al más antiguo. Exige INVENTORY_READ. Solo lectura.
   // NOT_FOUND como en la ficha. Vacío si no controla existencias.
   rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);
+  // Aparta existencias para una factura que se va a emitir. Exige INVOICES_CREATE. Todo o nada: si algún producto no
+  // alcanza, no aparta nada y devuelve los faltantes. Idempotente por reservation_id: repetirla reemplaza la anterior.
+  // El movimiento de stock con ese mismo id la consume; si no llega, caduca. Ver docs/stock-movements.md.
+  rpc ReserveStock(ReserveStockRequest) returns (ReserveStockResponse);
+  // Devuelve lo apartado si la factura no se emitió. Exige INVOICES_CREATE. Idempotente.
+  rpc ReleaseStock(ReleaseStockRequest) returns (ReleaseStockResponse);
 }
 
 enum ProductType {
@@ -150,6 +156,33 @@ message ListStockMovementsResponse {
   repeated StockMovement movements = 1;
   PageInfo page = 2;
 }
+
+message ReserveStockRequest {
+  int64 company_id = 1;
+  string reservation_id = 2;                  // UUID: el eventId del movimiento de stock de la factura
+  repeated StockReservationLine lines = 3;    // 1 a 200, sin productos repetidos
+}
+
+message StockReservationLine {
+  string product_id = 1;                      // UUID
+  string quantity = 2;                        // > 0, hasta 4 decimales
+}
+
+message ReserveStockResponse {
+  repeated StockShortage shortages = 1;       // Vacío: reservado
+}
+
+message StockShortage {
+  string product_id = 1;
+  string available = 2;                       // Existencias menos lo apartado por otras facturas; nunca negativo
+}
+
+message ReleaseStockRequest {
+  int64 company_id = 1;
+  string reservation_id = 2;                  // UUID
+}
+
+message ReleaseStockResponse {}
 
 message GetProductSummaryRequest {
   int64 company_id = 1;
