@@ -43,6 +43,8 @@ export type EffectivePermissionsBody = {
   membershipId: string
   role: Role
   permissions: string[]
+  /** La suscripción venció: `permissions` ya no incluye las escrituras. */
+  readOnly?: boolean
 }
 
 export const ROLE_LABELS: Readonly<Record<Role, string>> = {

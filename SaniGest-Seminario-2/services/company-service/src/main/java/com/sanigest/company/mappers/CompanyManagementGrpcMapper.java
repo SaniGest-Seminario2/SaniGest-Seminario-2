@@ -209,7 +209,8 @@ public class CompanyManagementGrpcMapper {
     public EffectivePermissionsResponse toResponse(EffectivePermissions p) {
         return EffectivePermissionsResponse.newBuilder().setCompanyId(p.companyId())
             .setMembershipId(p.membershipId().toString()).setRole(toProto(p.role()))
-            .addAllPermissions(p.permissions().stream().map(Enum::name).toList()).build();
+            .addAllPermissions(p.permissions().stream().map(Enum::name).toList())
+            .setReadOnly(p.readOnly()).build();
     }
 
     public CheckPermissionsResponse toResponse(PermissionCheck check) {

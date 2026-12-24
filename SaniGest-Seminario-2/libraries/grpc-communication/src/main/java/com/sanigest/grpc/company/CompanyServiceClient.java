@@ -183,6 +183,27 @@ public class CompanyServiceClient {
         authenticatedStub(authorization).updateCompanySettings(request, observer);
     }
 
+    public void getSubscription(GetSubscriptionRequest request, String authorization,
+            StreamObserver<SubscriptionResponse> observer) {
+        authenticatedStub(authorization).getSubscription(request, observer);
+    }
+
+    public void startSubscriptionCheckout(StartSubscriptionCheckoutRequest request, String authorization,
+            StreamObserver<SubscriptionCheckoutResponse> observer) {
+        authenticatedStub(authorization).startSubscriptionCheckout(request, observer);
+    }
+
+    /** Idempotente por {@code checkout_id}: tras un deadline puede repetirse sin cobrar dos veces. */
+    public void confirmSubscriptionCheckout(ConfirmSubscriptionCheckoutRequest request, String authorization,
+            StreamObserver<ConfirmSubscriptionCheckoutResponse> observer) {
+        authenticatedStub(authorization).confirmSubscriptionCheckout(request, observer);
+    }
+
+    public void updateSubscriptionRenewal(UpdateSubscriptionRenewalRequest request, String authorization,
+            StreamObserver<SubscriptionResponse> observer) {
+        authenticatedStub(authorization).updateSubscriptionRenewal(request, observer);
+    }
+
     /** Cada llamada lleva el deadline, el {@code authorization} del usuario y la correlación del {@code Context}. */
     private CompanyServiceGrpc.CompanyServiceStub authenticatedStub(String authorization) {
         return GrpcClient.withTimeout(CompanyServiceGrpc.newStub(client.channel()), timeout)

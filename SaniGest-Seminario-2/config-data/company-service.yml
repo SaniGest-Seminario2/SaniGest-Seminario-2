@@ -14,7 +14,7 @@ spring:
     init:
       # Indices parciales y CHECK de company_invitations y outbox_events (idempotentes).
       mode: always
-      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql
+      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql
   security:
     oauth2:
       resourceserver:
@@ -60,6 +60,19 @@ company:
     encryption:
       key-id: ${INVITATION_ENCRYPTION_KEY_ID:invitation-key-v1}
       key: ${INVITATION_ENCRYPTION_KEY:}
+  # Suscripciones (docs/subscriptions.md). Con gateway "none" nadie puede pagar, asi que tampoco se bloquea a nadie.
+  # "simulated" es solo para desarrollo (compose.override.yml).
+  subscription:
+    gateway: ${COMPANY_PAYMENT_GATEWAY:none}
+    trial: ${SUBSCRIPTION_TRIAL_DURATION:30d}
+    grace: ${SUBSCRIPTION_GRACE_DURATION:5d}
+    # Mes calendario (P1M) o una duracion corta para probar renovaciones (10m).
+    period: ${SUBSCRIPTION_PERIOD:P1M}
+    retry-interval: ${SUBSCRIPTION_RETRY_INTERVAL:1d}
+    check-interval: ${SUBSCRIPTION_CHECK_INTERVAL:1m}
+    # Precios PROVISIONALES en DOP: decidir antes de cobrar.
+    basic-price: ${SUBSCRIPTION_BASIC_PRICE:1500.00}
+    pro-price: ${SUBSCRIPTION_PRO_PRICE:3500.00}
   outbox:
     topics:
       invitation-delivery: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}

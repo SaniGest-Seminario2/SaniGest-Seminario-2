@@ -20,6 +20,8 @@ Leer el documento del área antes de modificarla.
 - [company-invitation-accept-api.md](company-invitation-accept-api.md) — API para aceptarlas.
 - [company-membership-management.md](company-membership-management.md) — Gestión de membresías.
 
+- [subscriptions.md](subscriptions.md) — Suscripción de cada empresa: prueba, pagos, renovación y solo lectura.
+
 ## Eventos (Kafka)
 - [company-outbox.md](company-outbox.md) — Outbox transaccional.
 - [company-outbox-publisher.md](company-outbox-publisher.md) — Publicador del outbox.

@@ -259,10 +259,7 @@ public class MembershipManagementService {
         CompanyMembership actorRow = rows.stream().filter(m -> m.getUserId().equals(actorId)).findFirst()
             .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
             .orElseThrow(CompanyAuthorizationService::denied);
-        var access = new CompanyAccess(actorRow.getId(), companyId, actorId, actorRow.getRole());
-        if (!access.can(permission)) {
-            throw CompanyAuthorizationService.denied();
-        }
+        CompanyAccess access = authorization.requirePermission(actorRow, companyId, actorId, permission);
         CompanyMembership targetRow = rows.stream().filter(m -> m.getUserId().equals(targetUserId)).findFirst()
             .orElse(null);
         return new Locked(access, actorRow, targetRow);

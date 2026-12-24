@@ -96,10 +96,10 @@ import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
-    CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
     ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class, OutboxEventService.class,
-    OutboxPayloadSerializer.class, CompanyService.class
+    OutboxPayloadSerializer.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.config.SubscriptionConfig.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext

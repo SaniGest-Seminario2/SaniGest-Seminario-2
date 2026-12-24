@@ -55,6 +55,8 @@ Generada a partir de `CompanyRolePermissions`.
 | `COMPANY_OWNERSHIP_TRANSFER` | ✔ |  |  |  |  |  |  |
 | `COMPANY_SETTINGS_READ` | ✔ | ✔ |  |  |  | ✔ |  |
 | `COMPANY_SETTINGS_UPDATE` | ✔ | ✔ |  |  |  |  |  |
+| `SUBSCRIPTION_READ` | ✔ | ✔ |  |  |  |  |  |
+| `SUBSCRIPTION_MANAGE` | ✔ |  |  |  |  |  |  |
 | `MEMBERS_READ` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_INVITE` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_UPDATE_ROLE` | ✔ | ✔ |  |  |  |  |  |
@@ -106,11 +108,11 @@ Generada a partir de `CompanyRolePermissions`.
 | `REPORTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
 | `REPORTS_EXPORT` | ✔ | ✔ |  |  |  | ✔ |  |
 
-Totales: OWNER 56, ADMIN 54, BILLER 13, CASHIER 8, PURCHASING_MANAGER 15, ACCOUNTANT 23, VIEWER 15.
+Totales: OWNER 58, ADMIN 55, BILLER 13, CASHIER 8, PURCHASING_MANAGER 15, ACCOUNTANT 23, VIEWER 15.
 
 Notas sobre la política:
 
-- **OWNER** = ADMIN + `COMPANY_DELETE` + `COMPANY_OWNERSHIP_TRANSFER`, asignados explícitamente. Ambos son exclusivos de OWNER (una prueba lo exige).
+- **OWNER** = ADMIN + `COMPANY_DELETE` + `COMPANY_OWNERSHIP_TRANSFER` + `SUBSCRIPTION_MANAGE`, asignados explícitamente. Son exclusivos de OWNER (una prueba lo exige).
 - **ADMIN** incluye borrar y cancelar en los dominios operativos ("gestión" completa de clientes, productos, proveedores, ventas, facturas, pagos, compras y gastos). Si se prefiere reservar `*_DELETE` o `*_CANCEL` a OWNER, se ajusta en un único lugar.
 - **VIEWER** no ve la información de otros miembros (`MEMBERS_READ`) ni exporta reportes.
 - Solo OWNER y ADMIN administran miembros e invitaciones.

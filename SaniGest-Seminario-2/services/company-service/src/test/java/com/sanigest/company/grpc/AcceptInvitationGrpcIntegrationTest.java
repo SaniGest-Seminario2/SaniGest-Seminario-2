@@ -104,7 +104,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 // La aceptación registra en el outbox (misma transacción) el cierre de la invitación: company.invitation.closed.
-@Import({AcceptInvitationService.class, com.sanigest.company.service.AuditTrail.class, CompanyAuthorizationService.class,
+@Import({AcceptInvitationService.class, com.sanigest.company.service.AuditTrail.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class,
     InvitationTokenGenerator.class, ClockConfig.class, com.sanigest.company.config.InvitationConfig.class,
     com.sanigest.company.service.InvitationDeliveryOutbox.class,
     com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider.class,

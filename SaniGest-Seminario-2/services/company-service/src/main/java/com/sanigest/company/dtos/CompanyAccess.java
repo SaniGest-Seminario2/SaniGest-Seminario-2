@@ -10,8 +10,9 @@ import com.sanigest.company.policy.CompanyRolePermissions;
 /**
  * Acceso verificado de un usuario a una empresa: proviene de una membresía ACTIVE en el momento de la consulta.
  * Inmutable y sin entidades JPA, para poder usarse fuera de la transacción que lo obtuvo.
+ * {@code readOnly}: la suscripción de la empresa venció y solo quedan los permisos de consulta.
  */
-public record CompanyAccess(UUID membershipId, Long companyId, UUID userId, CompanyRole role) {
+public record CompanyAccess(UUID membershipId, Long companyId, UUID userId, CompanyRole role, boolean readOnly) {
 
     public CompanyAccess {
         Objects.requireNonNull(membershipId, "membershipId");
@@ -20,7 +21,12 @@ public record CompanyAccess(UUID membershipId, Long companyId, UUID userId, Comp
         Objects.requireNonNull(role, "role");
     }
 
+    public CompanyAccess(UUID membershipId, Long companyId, UUID userId, CompanyRole role) {
+        this(membershipId, companyId, userId, role, false);
+    }
+
     public boolean can(CompanyPermission permission) {
-        return CompanyRolePermissions.hasPermission(role, permission);
+        return CompanyRolePermissions.hasPermission(role, permission)
+            && (!readOnly || CompanyRolePermissions.allowedWhenReadOnly(permission));
     }
 }

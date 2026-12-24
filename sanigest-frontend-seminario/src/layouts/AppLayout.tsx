@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { SubscriptionBanner } from '@/features/subscription/SubscriptionBanner'
 import { Header } from './Header'
 import { APP_MODULES } from './modules'
 import { Sidebar } from './Sidebar'
@@ -42,6 +43,7 @@ export function AppLayout() {
         <Header modules={APP_MODULES} sidebarId={sidebarId} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)}
           menuButtonRef={menuButtonRef} />
         <main className={styles.main}>
+          <SubscriptionBanner />
           <Outlet />
         </main>
       </div>

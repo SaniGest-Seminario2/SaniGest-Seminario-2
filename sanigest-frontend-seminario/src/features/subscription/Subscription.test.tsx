@@ -1,0 +1,125 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { mockActorBackend, renderAt } from '@/features/team/support/renderTeam'
+import { apiUrl, ok, server } from '@/test/server'
+import type { SubscriptionBody } from './model/types'
+import { SubscriptionBanner } from './SubscriptionBanner'
+import { SubscriptionTab } from './SubscriptionTab'
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
+
+const OWNER = ['COMPANY_READ', 'SUBSCRIPTION_READ', 'SUBSCRIPTION_MANAGE']
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
+
+const TRIAL: SubscriptionBody = {
+  companyId: 1, plan: 'PRO', nextPlan: 'PRO', status: 'TRIAL', periodEnd: inDays(20), graceUntil: inDays(25),
+  autoRenew: false, card: null, paymentsAvailable: true, currency: 'DOP', payments: [],
+  plans: [
+    { code: 'BASIC', price: '1500.00', maxUsers: 3, maxInvoicesPerMonth: 200, assistantQuestionsPerMonth: 20 },
+    { code: 'PRO', price: '3500.00', maxUsers: 15, maxInvoicesPerMonth: 2000, assistantQuestionsPerMonth: 500 },
+  ],
+}
+const ACTIVE: SubscriptionBody = { ...TRIAL, status: 'ACTIVE', autoRenew: true, card: { brand: 'Visa', last4: '4242' } }
+
+/** Backend mínimo con estado: rechaza `DECLINED` y activa con cualquier otra tarjeta. */
+function mockSubscription(initial: SubscriptionBody) {
+  let current = initial
+  server.use(
+    http.get(apiUrl('/companies/1/subscription'), () => ok(current)),
+    http.post(apiUrl('/companies/1/subscription/checkouts'), async ({ request }) => {
+      const { plan } = await request.json() as { plan: string }
+      return ok({ checkoutId: 'c-1', plan, amount: '1500.00', currency: 'DOP', provider: 'SIMULATED', expiresAt: inDays(1) }, 201)
+    }),
+    http.post(apiUrl('/companies/1/subscription/checkouts/c-1/confirm'), async ({ request }) => {
+      const { result } = await request.json() as { result: string }
+      if (result === 'DECLINED') return ok({ approved: false, declineReason: 'Fondos insuficientes', subscription: current })
+      current = { ...ACTIVE, plan: 'BASIC', nextPlan: 'BASIC' }
+      return ok({ approved: true, declineReason: null, subscription: current })
+    }),
+    http.put(apiUrl('/companies/1/subscription/renewal'), async ({ request }) => {
+      const { autoRenew, plan } = await request.json() as { autoRenew: boolean; plan: 'BASIC' | 'PRO' }
+      current = { ...current, autoRenew, nextPlan: plan }
+      return ok(current)
+    }),
+  )
+}
+
+const renderTab = () => renderAt('/team/subscription', '/team/subscription', <SubscriptionTab />)
+
+describe('SubscriptionTab', () => {
+  it('un rechazo permite pagar con otra tarjeta, y el pago vuelve a pedir los permisos', async () => {
+    const calls = mockActorBackend('OWNER', OWNER)
+    mockSubscription(TRIAL)
+    renderTab()
+    expect(await screen.findByText('Prueba gratis')).toBeTruthy()
+    await userEvent.click(await screen.findByRole('button', { name: 'Pagar plan Básico' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Pago simulado' })
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Tarjeta rechazada/ }))
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Pagar/ }))
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('Fondos insuficientes')
+
+    const before = calls.permissions
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Tarjeta aprobada/ }))
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Pagar/ }))
+    expect(await screen.findByText('Activa')).toBeTruthy()
+    expect(screen.getByText('Visa terminada en 4242')).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: 'Pago simulado' })).toBeNull()
+    await waitFor(() => expect(calls.permissions).toBeGreaterThan(before))
+  })
+
+  it('cambia el plan de la próxima renovación, la cancela y la reactiva', async () => {
+    mockActorBackend('OWNER', OWNER)
+    mockSubscription(ACTIVE)
+    renderTab()
+    await userEvent.click(await screen.findByRole('button', { name: 'Cambiar a Básico al renovar' }))
+    expect(await screen.findByText(/Se renueva automáticamente .* con el plan Básico/)).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar renovación' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Cancelar renovación' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar renovación' }))
+    expect(await screen.findByText(/Cancelaste la renovación/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Reactivar renovación' }))
+    expect(await screen.findByText(/Se renueva automáticamente/)).toBeTruthy()
+  })
+
+  it('un administrador la ve, pero no puede pagar', async () => {
+    mockActorBackend('ADMIN', ['COMPANY_READ', 'SUBSCRIPTION_READ'])
+    mockSubscription(TRIAL)
+    renderTab()
+    expect(await screen.findByText(/Solo el propietario/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Pagar/ })).toBeNull()
+  })
+})
+
+describe('SubscriptionBanner', () => {
+  const renderBanner = () => renderAt('/', '/', <><SubscriptionBanner /><p>Contenido</p></>)
+
+  it('avisa del solo lectura a un cajero sin consultar la suscripción', async () => {
+    server.use(http.get(apiUrl('/companies/1/permissions/me'), () =>
+      ok({ companyId: 1, membershipId: 'm', role: 'CASHIER', permissions: ['COMPANY_READ'], readOnly: true })))
+    renderBanner()
+    expect((await screen.findByRole('alert')).textContent).toContain('Avisa al propietario')
+  })
+
+  it('avisa cuando la prueba está por terminar', async () => {
+    mockActorBackend('OWNER', OWNER)
+    mockSubscription({ ...TRIAL, periodEnd: inDays(3) })
+    renderBanner()
+    expect(await screen.findByText(/Tu prueba gratis termina/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver suscripción' }).getAttribute('href')).toBe('/team/subscription')
+  })
+
+  it('no molesta con la prueba recién empezada', async () => {
+    mockActorBackend('OWNER', OWNER)
+    mockSubscription(TRIAL)
+    const { store } = renderBanner()
+    await waitFor(() => expect(JSON.stringify(store.getState())).toContain('"TRIAL"'))
+    expect(screen.queryByText(/Tu prueba gratis termina/)).toBeNull()
+  })
+})

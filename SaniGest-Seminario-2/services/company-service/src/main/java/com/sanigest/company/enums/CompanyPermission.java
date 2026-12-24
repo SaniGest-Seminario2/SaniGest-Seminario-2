@@ -21,6 +21,11 @@ public enum CompanyPermission {
     /** Cambiar la configuración. */
     COMPANY_SETTINGS_UPDATE,
 
+    // Suscripción a SaniGest
+    SUBSCRIPTION_READ,
+    /** Pagar, cancelar o cambiar el plan. Exclusivo del OWNER. */
+    SUBSCRIPTION_MANAGE,
+
     // Miembros
     MEMBERS_READ,
     MEMBERS_INVITE,

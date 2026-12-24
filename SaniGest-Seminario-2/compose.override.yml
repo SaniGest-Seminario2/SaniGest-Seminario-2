@@ -5,6 +5,11 @@
 # gateway; detalles en infrastructure/dev-seed/seed.py). Corre una vez por arranque y termina; los siguientes
 # arranques solo completan los días que falten. Para no ejecutarlo: DEV_SEED_ENABLED=false en .env.
 services:
+  # Pagos de suscripción simulados: ninguna tarjeta real. Producción no carga este archivo.
+  company-service:
+    environment:
+      COMPANY_PAYMENT_GATEWAY: ${COMPANY_PAYMENT_GATEWAY:-simulated}
+
   dev-seed:
     image: python:3.12-slim
     command: ["python", "-u", "/seed/seed.py"]

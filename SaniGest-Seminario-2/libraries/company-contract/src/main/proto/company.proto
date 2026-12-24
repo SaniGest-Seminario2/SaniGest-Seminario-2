@@ -74,6 +74,18 @@ service CompanyService {
   // Remitente de los documentos de venta (Billing Service, delegado). Exige COMPANY_READ, que tiene todo miembro
   // ACTIVE: un facturador o cajero no puede leer la configuración completa, pero sí lo que necesita su factura.
   rpc GetInvoiceSender(GetInvoiceSenderRequest) returns (InvoiceSenderResponse);
+
+  // ---- Suscripción de la empresa a SaniGest (docs/subscriptions.md). ----
+
+  // Exige SUBSCRIPTION_READ (OWNER, ADMIN). Incluye los planes disponibles y los últimos cobros.
+  rpc GetSubscription(GetSubscriptionRequest) returns (SubscriptionResponse);
+  // Exige SUBSCRIPTION_MANAGE (OWNER). Abre un pago con el precio vigente del plan; no cobra.
+  rpc StartSubscriptionCheckout(StartSubscriptionCheckoutRequest) returns (SubscriptionCheckoutResponse);
+  // Exige SUBSCRIPTION_MANAGE. Confirma el pago con la pasarela y activa el plan. Idempotente: repetir un pago ya
+  // aprobado devuelve el estado actual sin cobrar otra vez. Un rechazo no es un error: approved = false.
+  rpc ConfirmSubscriptionCheckout(ConfirmSubscriptionCheckoutRequest) returns (ConfirmSubscriptionCheckoutResponse);
+  // Exige SUBSCRIPTION_MANAGE. Activa o cancela la renovación y elige el plan de la próxima. No cobra.
+  rpc UpdateSubscriptionRenewal(UpdateSubscriptionRenewalRequest) returns (SubscriptionResponse);
 }
 message CreateCompanyRequest {
   string name = 1; string legal_name = 2; string tax_id = 3; string company_type = 4;
@@ -220,6 +232,7 @@ message EffectivePermissionsResponse {
   string membership_id = 2;
   CompanyRole role = 3;
   repeated string permissions = 4;            // nombres de CompanyPermission, ordenados
+  bool read_only = 5;                         // suscripción vencida: `permissions` ya excluye las escrituras
 }
 
 // Máximo 50 permisos por consulta. Un nombre desconocido es INVALID_ARGUMENT (error de programación del llamador).
@@ -408,4 +421,74 @@ message CompanySettingsResponse {
   DocumentSettings documents = 7;
   google.protobuf.Timestamp updated_at = 8;   // ausente si nunca se guardó
   string updated_by = 9;                      // UUID interno; vacío si nunca se guardó
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Suscripción
+// ---------------------------------------------------------------------------------------------------------------
+// Planes (BASIC, PRO) y estados viajan como texto; el dinero, como string decimal.
+
+message GetSubscriptionRequest { int64 company_id = 1; }
+message StartSubscriptionCheckoutRequest { int64 company_id = 1; string plan = 2; }
+
+message ConfirmSubscriptionCheckoutRequest {
+  int64 company_id = 1;
+  string checkout_id = 2;                     // UUID
+  // Lo que devolvió la página de la pasarela; nunca datos de la tarjeta.
+  string payment_result = 3;
+}
+
+message UpdateSubscriptionRenewalRequest {
+  int64 company_id = 1;
+  bool auto_renew = 2;
+  string plan = 3;                            // plan a partir de la próxima renovación
+}
+
+message SubscriptionPlanInfo {
+  string code = 1;
+  string price = 2;
+  int32 max_users = 3;
+  int32 max_invoices_per_month = 4;
+  int32 assistant_questions_per_month = 5;
+}
+
+message SubscriptionPayment {
+  string id = 1;
+  string plan = 2;
+  string amount = 3;
+  string currency = 4;
+  bool approved = 5;
+  string decline_reason = 6;                  // vacío si se aprobó
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message SubscriptionResponse {
+  int64 company_id = 1;
+  string plan = 2;
+  string next_plan = 3;                       // plan de la próxima renovación
+  string status = 4;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED
+  google.protobuf.Timestamp period_end = 5;
+  google.protobuf.Timestamp grace_until = 6;
+  bool auto_renew = 7;
+  string card_brand = 8;                      // vacío si no hay tarjeta guardada
+  string card_last4 = 9;
+  bool payments_available = 10;               // false sin pasarela: entonces tampoco se bloquea a nadie
+  string currency = 11;
+  repeated SubscriptionPlanInfo plans = 12;
+  repeated SubscriptionPayment payments = 13;
+}
+
+message SubscriptionCheckoutResponse {
+  string checkout_id = 1;
+  string plan = 2;
+  string amount = 3;
+  string currency = 4;
+  string provider = 5;                        // SIMULATED
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+message ConfirmSubscriptionCheckoutResponse {
+  bool approved = 1;
+  string decline_reason = 2;
+  SubscriptionResponse subscription = 3;
 }

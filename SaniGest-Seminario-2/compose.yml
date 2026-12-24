@@ -227,6 +227,14 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
       OUTBOX_PUBLISHER_ENABLED: ${OUTBOX_PUBLISHER_ENABLED:-true}
+      # Suscripciones (docs/subscriptions.md). La pasarela simulada solo la activa compose.override.yml.
+      SUBSCRIPTION_TRIAL_DURATION: ${SUBSCRIPTION_TRIAL_DURATION:-30d}
+      SUBSCRIPTION_GRACE_DURATION: ${SUBSCRIPTION_GRACE_DURATION:-5d}
+      SUBSCRIPTION_PERIOD: ${SUBSCRIPTION_PERIOD:-P1M}
+      SUBSCRIPTION_RETRY_INTERVAL: ${SUBSCRIPTION_RETRY_INTERVAL:-1d}
+      SUBSCRIPTION_CHECK_INTERVAL: ${SUBSCRIPTION_CHECK_INTERVAL:-1m}
+      SUBSCRIPTION_BASIC_PRICE: ${SUBSCRIPTION_BASIC_PRICE:-1500.00}
+      SUBSCRIPTION_PRO_PRICE: ${SUBSCRIPTION_PRO_PRICE:-3500.00}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
       # keycloak-provisioner lo registra en Keycloak con el mismo valor.
       COMPANY_SERVICE_CLIENT_ID: sanigest-company-service
