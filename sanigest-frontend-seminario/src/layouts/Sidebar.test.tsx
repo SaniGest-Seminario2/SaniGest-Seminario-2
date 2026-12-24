@@ -26,9 +26,32 @@ function renderSidebar(permissions: string[], path = '/', modules: readonly AppM
   )
 }
 
+/** Maqueta (`components/sidebar.js`): ruta, texto e icono (`data-icon` de Font Awesome), en orden. */
+const MOCKUP = [
+  ['/dashboard', 'Dashboard', 'table-cells-large'],
+  ['/invoices', 'Facturación', 'receipt'],
+  ['/cash', 'Caja y cobros', 'wallet'],
+  ['/team', 'Empresa y equipo', 'building'],
+  ['/customers', 'Clientes', 'users'],
+  ['/suppliers', 'Proveedores', 'truck'],
+  ['/products', 'Productos y servicios', 'box'],
+  ['/sales', 'Ventas', 'cart-shopping'],
+  ['/purchases', 'Compras y gastos', 'bag-shopping'],
+  ['/receivables', 'Cuentas por cobrar', 'arrow-down'],
+  ['/payables', 'Cuentas por pagar', 'arrow-up'],
+]
+
 const activeLinks = () => screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
 
 describe('Sidebar', () => {
+  it('APP_MODULES sigue el orden, los textos y los iconos de la maqueta; los ítems especiales van tras su módulo', () => {
+    const special = ['/cash/sessions', '/customers/new']
+    expect(APP_MODULES.filter((m) => !special.includes(m.to)).map((m) => [m.to, m.label, m.icon?.iconName])).toEqual(MOCKUP)
+    const after = (to: string) => APP_MODULES[APP_MODULES.findIndex((m) => m.to === to) + 1]
+    expect(after('/cash')).toMatchObject({ to: '/cash/sessions', label: 'Caja y cobros', icon: { iconName: 'wallet' } })
+    expect(after('/customers')).toMatchObject({ to: '/customers/new', label: 'Nuevo cliente', icon: { iconName: 'user-plus' } })
+  })
+
   it('oculta los módulos sin permiso', async () => {
     renderSidebar(['MEMBERS_READ'])
     expect(await screen.findByRole('link', { name: 'Empresa y equipo' })).toBeTruthy()
@@ -90,15 +113,9 @@ describe('Sidebar', () => {
   })
 
   it('cada módulo visible muestra su icono, oculto para lectores de pantalla', async () => {
-    vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
-    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
-    vi.stubEnv('VITE_FEATURE_PRODUCTS', 'true')
-    renderSidebar(['COMPANY_READ', 'CUSTOMERS_READ', 'SUPPLIERS_READ', 'PRODUCTS_READ'])
-    await screen.findByRole('link', { name: 'Productos y servicios' })
-    const icons: Record<string, string> = {
-      'Empresa y equipo': 'building', Clientes: 'users', Proveedores: 'truck', 'Productos y servicios': 'box',
-    }
-    for (const [name, icon] of Object.entries(icons)) {
+    // Sin `useVisible` ni permisos: se ven todos.
+    renderSidebar([], '/', APP_MODULES.map(({ to, label, icon }) => ({ to, label, icon })).filter((m) => m.to !== '/cash/sessions'))
+    for (const [, name, icon] of MOCKUP) {
       const svg = screen.getByRole('link', { name }).querySelector('svg')
       expect(svg?.getAttribute('data-icon')).toBe(icon)
       expect(svg?.getAttribute('aria-hidden')).toBe('true')
@@ -111,6 +128,17 @@ describe('Sidebar', () => {
     expect(brand.textContent).toContain('POR SANISA')
     expect(screen.getByText('SANISA')).toBeTruthy()
     expect(screen.getByText('Administración & Consultoría')).toBeTruthy()
+  })
+
+  it('la marca enlaza al Dashboard; sin acceso a él, a `/`, que lleva a la primera pantalla permitida', async () => {
+    vi.stubEnv('VITE_FEATURE_DASHBOARD', 'true')
+    renderSidebar(['REPORTS_READ', 'COMPANY_READ'])
+    await screen.findByRole('link', { name: 'Dashboard' })
+    expect(screen.getByRole('link', { name: /SaniGest/ }).getAttribute('href')).toBe('/dashboard')
+    cleanup()
+    renderSidebar(['COMPANY_READ'])
+    await screen.findByRole('link', { name: 'Empresa y equipo' })
+    expect(screen.getByRole('link', { name: /SaniGest/ }).getAttribute('href')).toBe('/')
   })
 
   it('resalta el módulo por prefijo: /suppliers/123/edit → Proveedores', async () => {

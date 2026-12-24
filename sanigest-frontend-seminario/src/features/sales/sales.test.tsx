@@ -78,14 +78,14 @@ const select = (label: RegExp | string) => screen.getByLabelText(label) as HTMLS
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement
 
 describe('listado de ventas', () => {
-  it('encabezado, menú antes de Facturación, columnas de la maqueta y sin botón de creación', async () => {
+  it('encabezado, menú después de Facturación, columnas de la maqueta y sin botón de creación', async () => {
     setup('/sales')
     expect(await screen.findByRole('heading', { name: 'Ventas', level: 1 })).toBeTruthy()
     expect(screen.getByText('Consulta las ventas facturadas, independientemente de su cobro.')).toBeTruthy()
     const nav = screen.getByRole('link', { name: 'Ventas' })
     expect(nav.getAttribute('href')).toBe('/sales')
     const invoices = screen.getByRole('link', { name: 'Facturación' })
-    expect(nav.compareDocumentPosition(invoices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(invoices.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await waitFor(() => expect(rows().length).toBeGreaterThan(0))
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent))
       .toEqual(['Factura', 'Cliente', 'Fecha', 'Condición', 'Total', 'Estado de pago', 'Acciones'])

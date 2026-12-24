@@ -1,5 +1,8 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faBagShopping, faTableCellsLarge, faBox, faBuilding, faCashRegister, faCartShopping, faFileInvoiceDollar, faReceipt, faTruck, faUsers, faWallet } from '@fortawesome/free-solid-svg-icons'
+import {
+  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faCartShopping, faReceipt, faTableCellsLarge, faTruck, faUserPlus,
+  faUsers, faWallet,
+} from '@fortawesome/free-solid-svg-icons'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
 import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
@@ -47,32 +50,32 @@ const useCashSessionsVisible = () => {
   return canReadAll && !canOperate
 }
 
-/*
- * Iconos de la maqueta para los módulos que aún no tienen backend (no se agregan al menú hasta que existan):
- * Ingresos y egresos faRightLeft · Reportes financieros faChartLine
- */
+/** Único orden del menú: el de la maqueta (`components/sidebar.js`), con sus mismos textos e iconos. El header usa estos textos. */
 export const APP_MODULES: readonly AppModule[] = [
-  // Detrás de VITE_FEATURE_DASHBOARD y REPORTS_READ (lo decide `useDashboardAccess`). Primero, como en la maqueta.
+  // Detrás de VITE_FEATURE_DASHBOARD y REPORTS_READ (lo decide `useDashboardAccess`).
   { to: '/dashboard', label: 'Dashboard', icon: faTableCellsLarge, useVisible: useDashboardVisible },
-  { to: '/team', label: 'Empresa y equipo', icon: faBuilding, anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
-  // Detrás de VITE_FEATURE_SALES y SALES_READ (lo decide `useSalesAccess`). Antes de Facturación, como en la maqueta.
-  { to: '/sales', label: 'Ventas', icon: faBagShopping, useVisible: useSalesVisible },
-  // Detrás de VITE_FEATURE_INVOICES e INVOICES_READ (lo decide `useInvoicesAccess`). En la maqueta va tras el Dashboard.
+  // Detrás de VITE_FEATURE_INVOICES e INVOICES_READ (lo decide `useInvoicesAccess`).
   { to: '/invoices', label: 'Facturación', icon: faReceipt, useVisible: useInvoicesVisible },
-  // Detrás de VITE_FEATURE_RECEIVABLES y RECEIVABLES_READ (lo decide `useReceivablesAccess`).
-  { to: '/receivables', label: 'Cuentas por cobrar', icon: faWallet, useVisible: useReceivablesVisible },
-  // Detrás de VITE_FEATURE_PAYABLES y PAYABLES_READ. La maqueta usa faArrowUp; faWallet ya es de Cobrar.
-  { to: '/payables', label: 'Cuentas por pagar', icon: faFileInvoiceDollar, useVisible: usePayablesVisible },
-  // Detrás de VITE_FEATURE_CASH y PAYMENTS_CREATE o el historial de todos (lo decide `useCashAccess`).
-  { to: '/cash', label: 'Caja', icon: faCashRegister, useVisible: useCashVisible },
-  { to: '/cash/sessions', label: 'Caja', icon: faCashRegister, useVisible: useCashSessionsVisible },
+  // Detrás de VITE_FEATURE_CASH y PAYMENTS_CREATE o el historial de todos (lo decide `useCashAccess`): nunca se ven las dos.
+  { to: '/cash', label: 'Caja y cobros', icon: faWallet, useVisible: useCashVisible },
+  { to: '/cash/sessions', label: 'Caja y cobros', icon: faWallet, useVisible: useCashSessionsVisible },
+  { to: '/team', label: 'Empresa y equipo', icon: faBuilding, anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
   // Detrás de VITE_FEATURE_CUSTOMERS (encendido por defecto) y CUSTOMERS_READ. Sin el listado, el menú lleva directo al alta.
   { to: '/customers', label: 'Clientes', icon: faUsers, useVisible: useCustomersVisible },
-  { to: '/customers/new', label: 'Nuevo cliente', icon: faUsers, useVisible: useNewCustomerVisible },
+  { to: '/customers/new', label: 'Nuevo cliente', icon: faUserPlus, useVisible: useNewCustomerVisible },
   // Detrás de VITE_FEATURE_SUPPLIERS y SUPPLIERS_READ (lo decide `useSuppliersAccess`). `/suppliers/...` comparte la miga.
   { to: '/suppliers', label: 'Proveedores', icon: faTruck, useVisible: useSuppliersVisible },
   // Detrás de VITE_FEATURE_PRODUCTS y PRODUCTS_READ (lo decide `useProductsAccess`).
   { to: '/products', label: 'Productos y servicios', icon: faBox, useVisible: useProductsVisible },
+  // Detrás de VITE_FEATURE_SALES y SALES_READ (lo decide `useSalesAccess`).
+  { to: '/sales', label: 'Ventas', icon: faCartShopping, useVisible: useSalesVisible },
   // Detrás de VITE_FEATURE_PURCHASES y PURCHASES_READ o EXPENSES_READ (lo decide `usePurchasesAccess`).
-  { to: '/purchases', label: 'Compras y gastos', icon: faCartShopping, useVisible: usePurchasesVisible },
+  { to: '/purchases', label: 'Compras y gastos', icon: faBagShopping, useVisible: usePurchasesVisible },
+  // Detrás de VITE_FEATURE_RECEIVABLES y RECEIVABLES_READ (lo decide `useReceivablesAccess`).
+  { to: '/receivables', label: 'Cuentas por cobrar', icon: faArrowDown, useVisible: useReceivablesVisible },
+  // Detrás de VITE_FEATURE_PAYABLES y PAYABLES_READ (lo decide `usePayablesAccess`).
+  { to: '/payables', label: 'Cuentas por pagar', icon: faArrowUp, useVisible: usePayablesVisible },
+  // Posiciones 12 y 13 de la maqueta: se activan cuando existan sus módulos.
+  // { to: '/movements', label: 'Ingresos y egresos', icon: faRightLeft },
+  // { to: '/reports', label: 'Reportes financieros', icon: faChartLine },
 ]

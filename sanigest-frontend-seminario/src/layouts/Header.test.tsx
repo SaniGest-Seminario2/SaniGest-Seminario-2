@@ -15,7 +15,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
-function renderHeader() {
+function renderHeader(path = '/team/company') {
   server.use(
     permissionsHandler({ 1: ['COMPANY_READ'] }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Martínez', email: 'ana@example.com' })),
@@ -28,7 +28,7 @@ function renderHeader() {
   store.dispatch(companySelected(1))
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={['/team/company']}>
+      <MemoryRouter initialEntries={[path]}>
         <Header modules={APP_MODULES} sidebarId="menu" menuOpen={false} onToggleMenu={() => {}} />
       </MemoryRouter>
     </Provider>,
@@ -44,6 +44,12 @@ describe('Header', () => {
     expect(await screen.findByText('Ana Martínez')).toBeTruthy()
     expect(screen.getByText('AM')).toBeTruthy()
     expect(((await screen.findByLabelText('EMPRESA')) as HTMLSelectElement).value).toBe('1')
+  })
+
+  it.each(['/cash', '/cash/sessions'])('el título de %s es el texto del menú: Caja y cobros', async (path) => {
+    renderHeader(path)
+    expect(screen.getByText('Caja y cobros')).toBeTruthy()
+    await screen.findByText('Ana Martínez')
   })
 
   it('no muestra la campana de notificaciones', async () => {

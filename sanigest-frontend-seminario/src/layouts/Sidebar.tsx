@@ -4,6 +4,7 @@ import '@fortawesome/fontawesome-svg-core/styles.css'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { Link, useLocation } from 'react-router'
 import { useAnyPermission, usePermission } from '@/features/company/usePermission'
+import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
 import type { AppModule } from './modules'
 import styles from './AppLayout.module.css'
 
@@ -15,9 +16,11 @@ type SidebarProps = { id: string; modules: readonly AppModule[]; open: boolean; 
 /** Solo muestra los módulos permitidos; el backend sigue siendo la autoridad. */
 export function Sidebar({ id, modules, open, onNavigate }: SidebarProps) {
   const { pathname } = useLocation()
+  // Sin acceso al Dashboard, `/` lleva a la primera pantalla permitida.
+  const home = useDashboardAccess().canRead ? '/dashboard' : '/'
   return (
     <aside id={id} className={open ? `${styles.sidebar} ${styles.sidebarOpen}` : styles.sidebar} aria-label="Menú principal">
-      <Link to="/" className={styles.brand} onClick={onNavigate}>
+      <Link to={home} className={styles.brand} onClick={onNavigate}>
         {/* Rombo: el cuadrado va girado 45° y la letra, −45°, para que se lea derecha. */}
         <span className={styles.brandIcon} aria-hidden="true"><span className={styles.brandLetter}>S</span></span>
         <span><strong>SaniGest</strong><small>POR SANISA</small></span>
@@ -92,7 +95,7 @@ function ModuleLink({ module, active, onNavigate }: { module: AppModule; active:
   return (
     <Link to={module.to} className={active ? `${styles.navLink} ${styles.active}` : styles.navLink}
       aria-current={active ? 'page' : undefined} onClick={onNavigate}>
-      {module.icon && <FontAwesomeIcon icon={module.icon} className={styles.navIcon} aria-hidden="true" />}
+      {module.icon && <span className={styles.navIcon}><FontAwesomeIcon icon={module.icon} aria-hidden="true" /></span>}
       {module.label}
     </Link>
   )
