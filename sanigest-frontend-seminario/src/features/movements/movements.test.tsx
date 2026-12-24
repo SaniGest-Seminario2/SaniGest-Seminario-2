@@ -134,19 +134,24 @@ describe('listado', () => {
     const { router, user } = setup()
     const urls = captureRequests()
     const query = () => Object.fromEntries(new URLSearchParams(router.state.location.search))
+    // La URL cambia antes que la pantalla: sin esperar a que se repinte, el filtro siguiente partiría de la anterior.
+    const resetToPage1 = async () => {
+      await router.navigate('/movements?page=1')
+      await waitFor(() => expect(['Tipo', 'Origen', 'Medio', 'Categoría'].map((l) => select(l).value)).toEqual(['', '', '', '']))
+      await screen.findByText(`Mostrando ${MOVEMENTS_SEED - 20} movimientos`)
+    }
     for (const [label, option, name, value] of [
       ['Tipo', 'Egreso', 'type', 'EXPENSE'], ['Origen', 'Manual', 'origin', 'MANUAL'],
       ['Medio', 'Transferencia bancaria', 'method', 'TRANSFER'], ['Categoría', 'Comisiones bancarias', 'category', 'Comisiones bancarias'],
     ]) {
-      await waitFor(() => expect(optionsOf(select(label))).toContain(option))
-      await router.navigate('/movements?page=1')
+      await resetToPage1()
       await waitFor(() => expect(optionsOf(select(label))).toContain(option))
       await user.selectOptions(select(label), option)
       await waitFor(() => expect(query()).toEqual({ [name]: value }))
       await waitFor(() => expect(urls.at(-1)?.searchParams.get(name)).toBe(value))
       expect(urls.at(-1)?.searchParams.has('page')).toBe(false)
     }
-    await router.navigate('/movements?page=1')
+    await resetToPage1()
     await user.type(screen.getByPlaceholderText('Buscar concepto o referencia'), 'comisión')
     await waitFor(() => expect(query()).toEqual({ q: 'comisión' }))
   })
