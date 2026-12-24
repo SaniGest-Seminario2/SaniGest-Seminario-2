@@ -12,6 +12,7 @@ import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.messaging.InvoiceMailOutbox;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
+import com.sanigest.billing.messaging.SaleRecordedOutbox;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceNumberSequence;
@@ -40,8 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Las entidades devueltas llevan las líneas ya cargadas: se convierten fuera de la transacción.
  * <p>
  * Emitir una factura (al crearla o desde un borrador) registra en el outbox, en la misma transacción, la salida de
- * existencias de sus productos ({@link InvoiceStockOutbox}) y, si se pidió, el correo al cliente
- * ({@link InvoiceMailOutbox}).
+ * existencias de sus productos ({@link InvoiceStockOutbox}), la venta para analítica ({@link SaleRecordedOutbox}) y,
+ * si se pidió, el correo al cliente ({@link InvoiceMailOutbox}).
  */
 @Service
 public class InvoiceService {
@@ -56,14 +57,16 @@ public class InvoiceService {
     private final NcfSequence ncfs;
     private final InvoiceStockOutbox stockOutbox;
     private final InvoiceMailOutbox mailOutbox;
+    private final SaleRecordedOutbox saleOutbox;
 
     public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs,
-            InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox) {
+            InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox, SaleRecordedOutbox saleOutbox) {
         this.repository = repository;
         this.numbers = numbers;
         this.ncfs = ncfs;
         this.stockOutbox = stockOutbox;
         this.mailOutbox = mailOutbox;
+        this.saleOutbox = saleOutbox;
     }
 
     /** Sin correo al cliente. Transaccional también: la llamada interna no pasa por el proxy. */
@@ -155,6 +158,7 @@ public class InvoiceService {
             return;
         }
         stockOutbox.issued(saved);
+        saleOutbox.issued(saved);
         if (mailing != null) {
             mailOutbox.issued(saved, mailing);
         }
