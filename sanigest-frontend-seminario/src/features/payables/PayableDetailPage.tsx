@@ -20,14 +20,13 @@ import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { Actions, Button, DetailList, EmptyState, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetPayableQuery } from './api/payablesApi'
 import { usePayablesAccess } from './model/payablesAccess'
-import { registeredToast } from './model/texts'
+import { NO_PAYMENTS, registeredToast } from './model/texts'
 import type { PayableDetail } from './model/types'
 import { PAYABLES_DESCRIPTION, PAYABLES_TITLE } from './PayablesListPage'
 import { PayablesGuard } from './PayablesGuard'
 import { ViewPurchaseButton } from './PurchaseLink'
 import { ALREADY_PAID, PAY_TITLE, RegisterSupplierPaymentModal } from './RegisterSupplierPaymentModal'
 
-export const NO_PAYMENTS = 'Aún no hay pagos registrados'
 /** 404 del backend: no existe, es borrador, de contado o de otra empresa. */
 export const NOT_A_PAYABLE = 'No es una cuenta por pagar'
 /** 403 del backend: el usuario no puede leer el tipo (p. ej. un gasto sin EXPENSES_READ). */

@@ -203,9 +203,9 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
       <TextField label="Fecha" type="date" required min={a.minDate} max={today} disabled={paid}
         hint={texts.dateHint(formatBusinessDate(a.minDate))} error={errors.paymentDate?.message} {...register('paymentDate')} />
       <SelectField label="Método" required options={METHOD_OPTIONS} disabled={paid} error={errors.method?.message} {...register('method')} />
-      <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} disabled={paid} autoComplete="off"
+      <TextField label="Referencia" placeholder="Ej.: 000123456" required={needsReference} maxLength={REFERENCE_MAX} disabled={paid} autoComplete="off"
         hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.reference?.message} {...register('reference')} />
-      <TextAreaField label="Notas" maxLength={NOTES_MAX} rows={3} disabled={paid} error={errors.notes?.message} {...register('notes')} />
+      <TextAreaField label="Notas" placeholder="Información adicional..." maxLength={NOTES_MAX} rows={3} disabled={paid} error={errors.notes?.message} {...register('notes')} />
       <Actions>
         <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
         <Button type="submit" loading={saving} loadingText="Registrando…"

@@ -17,6 +17,11 @@ import { ALREADY_REGISTERED } from './EditPurchasePage'
 import { UNCERTAIN } from './NewPurchasePage'
 import { CASH_NOTICE, CREDIT_NOTICE } from './PurchaseForm'
 import { RANGE_ERROR } from './PurchasesListPage'
+import { CASH_PAYMENTS, DRAFT_PAYMENTS, NO_PAYABLES_ACCESS } from './PurchaseTabs'
+import { COMPLETE_RECEPTION, DRAFT_RECEPTION, NO_RECEPTIONS } from './PurchaseReceptions'
+import { RECEPTION_CHANGED, RECEPTION_UNCERTAIN } from './ReceptionModal'
+import { NCF_REQUIRED } from './model/schemas'
+import { NOTHING_RECEIVED } from './model/receptionSchema'
 
 /** Pantallas de compras y gastos sobre las rutas reales, con el menú y los mocks de proveedores y productos. */
 
@@ -83,6 +88,11 @@ async function callApi(method: string, path: string, body?: Json): Promise<Json>
   })
   expect(response.ok).toBe(true)
   return (await response.json() as { data: Json }).data
+}
+/** Lee un registro de los datos simulados antes de montar la pantalla. */
+async function callApiWithHandlers(path: string): Promise<Json> {
+  server.use(...createPurchasesHandlers({ latencyMs: 0 }), ...createSuppliersHandlers({ latencyMs: 0 }), ...createProductsHandlers({ latencyMs: 0 }))
+  return callApi('GET', path)
 }
 /** Reescribe el borrador desde otra sesión, cambiando `changes`. */
 async function editElsewhere(path: string, changes: Json) {
@@ -265,17 +275,17 @@ describe('formulario', () => {
 
   it('estructura de la maqueta, hoy por defecto, costo propuesto del catálogo y totales', async () => {
     await openNew()
-    expect(optionsOf(select('Tipo de operación'))).toEqual(['Compra de mercancía o suministros', 'Gasto operativo', 'Adquisición de activos'])
+    expect(optionsOf(select(/^Tipo de operación/))).toEqual(['Compra de mercancía o suministros', 'Gasto operativo', 'Adquisición de activos'])
     expect(field(/^Fecha del documento/).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(optionsOf(select('Tipo de comprobante'))).toEqual(['Crédito fiscal', 'Consumo', 'Compras', 'Gastos menores', 'Otro / No aplica'])
+    expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Crédito fiscal', 'Consumo', 'Compras', 'Gastos menores', 'Otro / No aplica'])
     expect(screen.queryByLabelText(/^Vencimiento/)).toBeNull()
     expect(screen.getByRole('heading', { name: 'Productos adquiridos' })).toBeTruthy()
-    expect(screen.getByLabelText('Recepción')).toBeTruthy()
+    expect(screen.getByLabelText(/^Recepción/)).toBeTruthy()
     expect(screen.queryByLabelText(/Documento de soporte/)).toBeNull()
     expect(screen.getByText(CASH_NOTICE)).toBeTruthy()
 
     await fillPurchase()
-    expect((within(line(1)).getByLabelText('Costo unitario (RD$)') as HTMLInputElement).value).toBe('250.00')
+    expect((within(line(1)).getByLabelText(/^Costo unitario \(RD\$\)/) as HTMLInputElement).value).toBe('250.00')
     await userEvent.clear(within(line(1)).getByLabelText(/^Cantidad/))
     await userEvent.type(within(line(1)).getByLabelText(/^Cantidad/), '10')
     await userEvent.clear(within(line(1)).getByLabelText('Descuento (%)'))
@@ -304,30 +314,30 @@ describe('formulario', () => {
   it('cambiar de tipo con artículos pide confirmación y descarta lo anterior', async () => {
     const { writes } = await openNew()
     await fillPurchase()
-    await userEvent.selectOptions(select('Tipo de operación'), 'Gasto operativo')
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
     const dialog = await screen.findByRole('dialog', { name: '¿Cambiar el tipo de operación?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mantener el tipo' }))
-    expect(select('Tipo de operación').value).toBe('PURCHASE')
+    expect(select(/^Tipo de operación/).value).toBe('PURCHASE')
     expect(screen.getByRole('group', { name: 'Artículo 1' })).toBeTruthy()
 
-    await userEvent.selectOptions(select('Tipo de operación'), 'Gasto operativo')
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cambiar y descartar' }))
     expect(screen.getByRole('heading', { name: 'Detalle del gasto' })).toBeTruthy()
-    expect(optionsOf(select('Categoría'))).toEqual(['Electricidad', 'Alquiler', 'Internet y telefonía', 'Transporte', 'Mantenimiento',
+    expect(optionsOf(select(/^Categoría\*?$/))).toEqual(['Electricidad', 'Alquiler', 'Internet y telefonía', 'Transporte', 'Mantenimiento',
       'Publicidad', 'Servicios profesionales', 'Otros'])
-    expect(optionsOf(select('ITBIS'))).toEqual(['18%', '16%', 'Sin ITBIS'])
+    expect(optionsOf(select(/^ITBIS\*?$/))).toEqual(['18%', '16%', 'Sin ITBIS'])
     await userEvent.type(field(/^Concepto/), 'Luz de diciembre')
-    await userEvent.type(field('Importe sin ITBIS (RD$)'), '1000')
+    await userEvent.type(field(/^Importe sin ITBIS \(RD\$\)/), '1000')
     expect(totalOf('Total')).toBe('RD$ 1,180.00')
 
     // Sin datos no pregunta.
-    await userEvent.selectOptions(select('Tipo de operación'), 'Adquisición de activos')
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Adquisición de activos')
     expect(await screen.findByRole('dialog')).toBeTruthy()
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cambiar y descartar' }))
     expect(screen.getByRole('heading', { name: 'Detalle de activos' })).toBeTruthy()
     expect(within(line(1)).getByLabelText(/^Descripción del activo/)).toBeTruthy()
-    expect(optionsOf(select('Categoría del activo'))).toEqual(['Equipos informáticos', 'Mobiliario', 'Maquinaria', 'Vehículos', 'Otros activos'])
-    await userEvent.selectOptions(select('Tipo de operación'), 'Compra de mercancía o suministros')
+    expect(optionsOf(select(/^Categoría del activo/))).toEqual(['Equipos informáticos', 'Mobiliario', 'Maquinaria', 'Vehículos', 'Otros activos'])
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Compra de mercancía o suministros')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(writes).toHaveLength(0)
   })
@@ -336,7 +346,7 @@ describe('formulario', () => {
     await openNew()
     await userEvent.clear(field(/^Fecha del documento/))
     await userEvent.type(field(/^Fecha del documento/), '2026-12-15')
-    await userEvent.selectOptions(select('Condición de pago'), 'Crédito')
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Crédito')
     expect(field(/^Vencimiento/).value).toBe('2027-01-14')
     expect(screen.getByText(CREDIT_NOTICE)).toBeTruthy()
   })
@@ -344,8 +354,8 @@ describe('formulario', () => {
   it('NCF inválido y vencimiento anterior no se envían', async () => {
     const { writes } = await openNew()
     await fillPurchase()
-    await userEvent.type(field('NCF o e-NCF'), 'B01123')
-    await userEvent.selectOptions(select('Condición de pago'), 'Crédito')
+    await userEvent.type(field(/^NCF o e-NCF/), 'B01123')
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Crédito')
     await userEvent.clear(field(/^Vencimiento/))
     await userEvent.type(field(/^Vencimiento/), '2000-01-01')
     await userEvent.click(button('Guardar borrador'))
@@ -368,9 +378,25 @@ describe('formulario', () => {
     expect(screen.getAllByText('Borrador').length).toBeGreaterThan(0)
   })
 
+  it('registrar exige NCF y costo mayor que 0; un borrador puede dejarlos pendientes', async () => {
+    const { writes } = await openNew()
+    await fillPurchase()
+    await userEvent.clear(within(line(1)).getByLabelText(/^Costo unitario/))
+    await userEvent.type(within(line(1)).getByLabelText(/^Costo unitario/), '0')
+    await userEvent.click(button('Registrar operación'))
+    expect(await screen.findByText(NCF_REQUIRED)).toBeTruthy()
+    expect(within(line(1)).getByText('Debe ser mayor que 0')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes).toHaveLength(0)
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Operación guardada')
+    expect(writes[0].body.status).toBe('DRAFT')
+  })
+
   it('"Registrar operación" confirma que no podrá editarse y registra', async () => {
     const { writes } = await openNew()
     await fillPurchase()
+    await userEvent.type(field(/^NCF o e-NCF/), 'B0100000001')
     await userEvent.click(button('Registrar operación'))
     const dialog = await screen.findByRole('dialog', { name: '¿Registrar la operación?' })
     expect(within(dialog).getByText('Una vez registrada no podrá editarse.')).toBeTruthy()
@@ -492,12 +518,49 @@ describe('ficha', () => {
     expect(screen.queryByText(/Ir a Cuentas por pagar/)).toBeNull()
 
     await userEvent.click(screen.getByRole('tab', { name: 'Pagos' }))
-    expect(await screen.findByText(/^Disponible cuando se integre Cuentas por pagar/)).toBeTruthy()
+    expect(await screen.findByText(CASH_PAYMENTS)).toBeTruthy()
     expect(router.state.location.search).toBe('?tab=payments')
     // Conserva el listado de origen.
     expect(screen.getByRole('link', { name: 'Volver al listado' }).getAttribute('href')).toBe('/purchases?type=PURCHASE')
     await userEvent.click(button('Imprimir'))
     expect(print).toHaveBeenCalledOnce()
+  })
+
+  it('Recepciones dice si la compra sumó existencias; un gasto no tiene esa pestaña', async () => {
+    const stored = await callApiWithHandlers(FIRST)
+    for (const [changes, text] of [
+      [{}, COMPLETE_RECEPTION], [{ status: 'DRAFT', receptionStatus: 'COMPLETE' }, DRAFT_RECEPTION],
+    ] as const) {
+      setup(`${FIRST}?tab=receptions`)
+      server.use(http.get(apiUrl(`/companies/1${FIRST}`), () => ok({ ...stored, ...changes })))
+      expect(await screen.findByText(text)).toBeTruthy()
+      cleanup()
+    }
+    setup(`${EXPENSE_DRAFT}?tab=receptions`)
+    expect(await screen.findByRole('tab', { name: 'Pagos' })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: 'Recepciones' })).toBeNull()
+    await userEvent.click(screen.getByRole('tab', { name: 'Pagos' }))
+    expect(await screen.findByText(DRAFT_PAYMENTS)).toBeTruthy()
+  })
+
+  it('Pagos de una compra a crédito: los de Cuentas por pagar, solo con PAYABLES_READ', async () => {
+    vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
+    const stored = await callApiWithHandlers(FIRST)
+    const credit = () => server.use(
+      http.get(apiUrl(`/companies/1${FIRST}`), () => ok({ ...stored, paymentCondition: 'CREDIT', dueDate: '2027-01-30', balance: '1950.00', paymentStatus: 'PARTIAL' })),
+      http.get(apiUrl('/companies/1/payables/:id'), () => ok({ payments: [{
+        id: 'pg', number: 'PAG-000001', amount: '1000.00', paymentDate: '2026-12-20', method: 'TRANSFER', reference: 'TR-1', notes: null,
+        createdBy: 'Ana Pérez', createdAt: '2026-12-20T14:00:00Z',
+      }] })),
+    )
+    setup(`${FIRST}?tab=payments`, { permissions: [...ALL, 'PAYABLES_READ'] })
+    credit()
+    expect(await screen.findByRole('cell', { name: 'PAG-000001' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver en Cuentas por pagar' }).getAttribute('href')).toBe(FIRST.replace('purchases', 'payables'))
+    cleanup()
+    setup(`${FIRST}?tab=payments`)
+    credit()
+    expect(await screen.findByText(NO_PAYABLES_ACCESS)).toBeTruthy()
   })
 
   it('un borrador lleva su badge y "Editar" solo con PURCHASES_UPDATE', async () => {
@@ -511,5 +574,101 @@ describe('ficha', () => {
     setup(DRAFT, { permissions: ['PURCHASES_READ'] })
     await screen.findByRole('heading', { name: 'CMP-000011 · Comercial La Duarte' })
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+  })
+})
+
+describe('recepciones', () => {
+  /** CMP-000002: 5 × Cartucho de tinta y 20 × Papel bond A4, pendiente de recibir. */
+  const PENDING = purchasePath(1)
+  const RECEPTIONS_URL = apiUrl(`/companies/1${PENDING}/receptions`)
+  const dialog = () => screen.getByRole('dialog', { name: 'Registrar recepción' })
+  const quantityOf = (product: string) => within(dialog()).getByLabelText(new RegExp(`^Cantidad recibida de ${product}`)) as HTMLInputElement
+  const receive = async (product: string, quantity: string) => {
+    await userEvent.clear(quantityOf(product))
+    await userEvent.type(quantityOf(product), quantity)
+  }
+  const confirm = () => userEvent.click(within(dialog()).getByRole('button', { name: 'Registrar recepción' }))
+  const productRow = (name: string) => within(within(screen.getByRole('table', { name: 'Productos de la compra' })).getByRole('cell', { name }).closest('tr') as HTMLElement)
+    .getAllByRole('cell').slice(1).map((td) => td.textContent)
+  async function open(options?: Parameters<typeof setup>[1]) {
+    const view = setup(`${PENDING}?tab=receptions`, options)
+    await screen.findByRole('table', { name: 'Productos de la compra' })
+    return view
+  }
+
+  it('una entrega parcial y luego el resto completan la compra', async () => {
+    await open()
+    expect(screen.getByText(NO_RECEPTIONS)).toBeTruthy()
+    expect(productRow('Cartucho de tinta')).toEqual(['5', '0', '5'])
+    await userEvent.click(button('Registrar recepción'))
+    // Propone todo lo pendiente.
+    expect([quantityOf('Cartucho de tinta').value, quantityOf('Papel bond A4').value]).toEqual(['5', '20'])
+    await receive('Cartucho de tinta', '2')
+    await receive('Papel bond A4', '0')
+    await confirm()
+    expect(await screen.findByText(/^Recepción RCP-000001 registrada\./)).toBeTruthy()
+    await waitFor(() => expect(productRow('Cartucho de tinta')).toEqual(['5', '2', '3']))
+    expect(screen.getByText('2 × Cartucho de tinta')).toBeTruthy()
+
+    await userEvent.click(button('Registrar recepción'))
+    expect([quantityOf('Cartucho de tinta').value, quantityOf('Papel bond A4').value]).toEqual(['3', '20'])
+    await confirm()
+    expect(await screen.findByText(/^Recepción RCP-000002 registrada\./)).toBeTruthy()
+    await waitFor(() => expect(productRow('Papel bond A4')).toEqual(['20', '20', '0']))
+    expect(screen.queryByRole('button', { name: 'Registrar recepción' })).toBeNull()
+  })
+
+  it('no admite más de lo pendiente ni una recepción vacía', async () => {
+    let calls = 0
+    await open()
+    server.use(http.post(RECEPTIONS_URL, () => { calls++ }))
+    await userEvent.click(button('Registrar recepción'))
+    await receive('Cartucho de tinta', '6')
+    await confirm()
+    expect(await screen.findByText('Supera lo pendiente: 5')).toBeTruthy()
+    await receive('Cartucho de tinta', '0')
+    await receive('Papel bond A4', '0')
+    await confirm()
+    expect(await screen.findByText(NOTHING_RECEIVED)).toBeTruthy()
+    expect(calls).toBe(0)
+  })
+
+  it('sin PURCHASES_UPDATE se consulta, pero no se registra', async () => {
+    await open({ permissions: ALL.filter((p) => p !== 'PURCHASES_UPDATE') })
+    expect(screen.queryByRole('button', { name: 'Registrar recepción' })).toBeNull()
+  })
+
+  it('409: otra persona recibió antes; se avisa y se propone lo que queda', async () => {
+    await open()
+    await userEvent.click(button('Registrar recepción'))
+    const current = await callApi('GET', `${PENDING}/receptions`)
+    const ink = (current.products as Json[]).find((p) => p.productName === 'Cartucho de tinta')
+    const response = await fetch(RECEPTIONS_URL, {
+      method: 'POST', headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({
+        receptionDate: '2026-12-10', notes: null, purchaseVersion: current.purchaseVersion, lines: [{ productId: ink?.productId, quantity: '4' }],
+      }),
+    })
+    expect(response.status).toBe(201)
+    await confirm()
+    expect(await screen.findByText(RECEPTION_CHANGED)).toBeTruthy()
+    await waitFor(() => expect(quantityOf('Cartucho de tinta').value).toBe('1'))
+  })
+
+  it('504: no reintenta sola; el reintento manual usa la misma clave', async () => {
+    const keys: (string | null)[] = []
+    await open()
+    server.use(http.post(RECEPTIONS_URL, ({ request }) => {
+      keys.push(request.headers.get('Idempotency-Key'))
+      return keys.length === 1 ? fail(504) : undefined
+    }))
+    await userEvent.click(button('Registrar recepción'))
+    await confirm()
+    expect(await screen.findByText(RECEPTION_UNCERTAIN)).toBeTruthy()
+    expect(keys).toHaveLength(1)
+    await userEvent.click(button('Reintentar'))
+    expect(await screen.findByText(/^Recepción RCP-000001 registrada\./)).toBeTruthy()
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).toBe(keys[0])
   })
 })

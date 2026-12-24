@@ -9,6 +9,8 @@ import com.sanigest.contract.purchasing.v1.ExpenseInput;
 import com.sanigest.contract.purchasing.v1.ListPurchasesRequest;
 import com.sanigest.contract.purchasing.v1.PaymentCondition;
 import com.sanigest.contract.purchasing.v1.PurchaseInput;
+import com.sanigest.contract.purchasing.v1.ReceptionLineInput;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
 import com.sanigest.contract.purchasing.v1.PurchaseLineInput;
 import com.sanigest.contract.purchasing.v1.PurchaseStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
@@ -119,6 +121,26 @@ class PurchaseGrpcMapperTest {
     }
 
     @Test
+    void registeringRequiresTheNcfAndCostsAboveZeroButADraftDoesNot() {
+        var incomplete = purchase().clearNcf().clearLines().addLines(productLine().setUnitCost("0"));
+        String details = invalid(incomplete).getMessage();
+        assertTrue(details.contains("ncf: Es obligatorio con este tipo de comprobante"), details);
+        assertTrue(details.contains("lines[0].unitCost: Debe ser mayor que 0"), details);
+
+        mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
+            .setPurchase(incomplete.setStatus(PurchaseStatus.PURCHASE_STATUS_DRAFT)).build());
+        // Sin comprobante fiscal no hay NCF que pedir.
+        mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
+            .setPurchase(purchase().clearNcf().setReceiptType(ReceiptType.RECEIPT_TYPE_OTRO)).build());
+    }
+
+    @Test
+    void aPartialReceptionIsRegisteredLaterWithItsQuantities() {
+        assertTrue(invalid(purchase().setReceptionStatus(ReceptionStatus.RECEPTION_STATUS_PARTIAL)).getMessage()
+            .contains("receptionStatus: Regístrala pendiente y anota lo recibido en Recepciones"));
+    }
+
+    @Test
     void fieldsOfAnotherTypeAreRejected() {
         var e = invalid(purchase().setAssetCategory(AssetCategory.ASSET_CATEGORY_FURNITURE)
             .setExpense(ExpenseInput.newBuilder().setConcept("x")));
@@ -129,7 +151,7 @@ class PurchaseGrpcMapperTest {
     @Test
     void expenseNeedsItsBlockAndNoLines() {
         var expense = purchase().setType(PurchaseType.PURCHASE_TYPE_EXPENSE)
-            .clearReceptionStatus().setReceiptType(ReceiptType.RECEIPT_TYPE_CONSUMO).clearNcf();
+            .clearReceptionStatus().setReceiptType(ReceiptType.RECEIPT_TYPE_CONSUMO).setNcf("B0200000001");
         assertTrue(invalid(expense).getMessage().contains("expense: Es obligatorio"));
         assertTrue(invalid(expense).getMessage().contains("lines: campo no permitido"));
 
@@ -148,6 +170,21 @@ class PurchaseGrpcMapperTest {
         var e = invalid(asset);
         assertTrue(e.getMessage().contains("lines[0].description: Es obligatorio"), e.getMessage());
         assertTrue(e.getMessage().contains("lines[0].productId: campo no permitido"), e.getMessage());
+    }
+
+    @Test
+    void receptionShapeIsValidated() {
+        var request = RegisterReceptionRequest.newBuilder().setCompanyId(10).setPurchaseId(SUPPLIER)
+            .setReceptionDate("2026-03-11").setIdempotencyKey(KEY).setPurchaseVersion(1)
+            .addLines(ReceptionLineInput.newBuilder().setProductId(PRODUCT).setQuantity("1.5"));
+        assertEquals(new BigDecimal("1.5"), mapper.toCommand(request.build()).lines().getFirst().quantity());
+
+        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request.setReceptionDate("")
+            .addLines(ReceptionLineInput.newBuilder().setProductId(PRODUCT).setQuantity("0")).build()));
+        assertEquals("lines[1].productId: El producto está repetido; lines[1].quantity: Debe ser mayor que 0; "
+            + "receptionDate: Es obligatorio", e.getMessage());
+        assertTrue(assertThrows(ServiceException.class, () -> mapper.toCommand(request.setReceptionDate("2026-03-11")
+            .clearLines().build())).getMessage().contains("lines: Debe tener entre 1 y 200 líneas"));
     }
 
     @Test

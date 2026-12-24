@@ -40,7 +40,7 @@ class ProductPolicyTest {
     @Test
     void inventoryDataRequiresTrackingAndMaxMustNotBeBelowMin() {
         var base = untracked(10, "Caja", null);
-        var withData = new CreateProductCommand(10, base.type(), "X", null, null, null, base.unit(), null, base.cost(),
+        var withData = new CreateProductCommand(10, base.type(), "X", null, base.category(), null, base.unit(), null, base.cost(),
             base.price(), base.taxRate(), false, dec("0"), dec("1"), dec("2"), "A1", null, base.status(), true, true);
         assertInvalid("initialStock: Solo aplica si se controlan existencias; location: Solo aplica si se controlan "
             + "existencias; maxStock: Solo aplica si se controlan existencias; minStock: Solo aplica si se controlan "
@@ -48,6 +48,16 @@ class ProductPolicyTest {
 
         assertInvalid("maxStock: Debe ser mayor o igual que el stock mínimo", () -> ProductPolicy.check(limits("5", "4.9")));
         assertDoesNotThrow(() -> ProductPolicy.check(limits("5", "5.00")));
+    }
+
+    @Test
+    void categoryPriceAndMinimumStockAreRequiredAndCodesHaveAFormat() {
+        var command = new CreateProductCommand(10, ProductType.PRODUCT, "X", "SKU 1", null, "746 001", ProductUnit.UNIT,
+            null, dec("1.00"), dec("0.00"), dec("18.00"), true, null, null, null, null, null, ProductStatus.ACTIVE, true,
+            true);
+        assertInvalid("barcode: Solo admite letras, números y guiones; category: Es obligatorio; "
+            + "minStock: Es obligatorio; price: Debe ser mayor que 0; "
+            + "sku: Solo admite letras, números, punto, guion, guion bajo y /", () -> ProductPolicy.check(command));
     }
 
     @Test
@@ -74,7 +84,7 @@ class ProductPolicyTest {
     }
 
     private static CreateProductCommand limits(String min, String max) {
-        return new CreateProductCommand(10, ProductType.PRODUCT, "X", null, null, null, ProductUnit.UNIT, null,
+        return new CreateProductCommand(10, ProductType.PRODUCT, "X", null, ProductCategory.OTHER, null, ProductUnit.UNIT, null,
             dec("1.00"), dec("1.00"), dec("18.00"), true, null, dec(min), dec(max), null, null, ProductStatus.ACTIVE,
             true, true);
     }

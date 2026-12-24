@@ -16,9 +16,11 @@ import {
   ASSET_CATEGORY_LABELS, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS, PURCHASE_TYPE_LABELS, RECEIPT_TYPE_LABELS,
   RECEPTION_STATUS_LABELS, type PurchaseDetail, type PurchaseLine,
 } from './model/types'
+import { Receptions } from './PurchaseReceptions'
 import { PurchasesGuard } from './PurchasesGuard'
 import { PURCHASES_DESCRIPTION, PURCHASES_TITLE } from './PurchasesListPage'
 import { PurchaseStatusBadge } from './PurchaseStatusBadge'
+import { DOCUMENTS_TEXT, Payments } from './PurchaseTabs'
 import styles from './PurchaseDetailPage.module.css'
 
 /** Valores de `?tab=`; el primero es el que se abre por defecto y no aparece en la URL. */
@@ -29,12 +31,6 @@ const TABS = [
   { id: 'documents', label: 'Documentos' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
-
-const PENDING_TEXT: Readonly<Record<Exclude<TabId, 'detail'>, string>> = {
-  receptions: 'Disponible cuando se integre el módulo de inventario: aquí se verán las recepciones de mercancía.',
-  payments: 'Disponible cuando se integre Cuentas por pagar: aquí se verá el historial de pagos.',
-  documents: 'Disponible cuando se integre el almacenamiento de archivos: aquí se verán los documentos de soporte.',
-}
 
 export function PurchaseDetailRoute() {
   const { purchaseId = '' } = useParams()
@@ -67,7 +63,9 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
   const { pathname, state } = useLocation()
   const [params] = useSearchParams()
   const from: FromList = { from: listPath }
-  const tab = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'detail'
+  // Solo las compras de productos se reciben: un gasto o un activo no mueve existencias.
+  const tabs = TABS.filter((t) => t.id !== 'receptions' || p.type === 'PURCHASE')
+  const tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? 'detail'
   const isDraft = p.status === 'DRAFT'
   return (
     <Panel as="article" className={styles.panel}>
@@ -85,10 +83,10 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
         { label: 'Pendiente', value: formatMoney(p.balance) },
       ]} />
       <div className={styles.screenOnly}>
-        <Tabs label="Ficha de la operación" variant="pills" items={TABS.map((t, index) => ({
+        <Tabs label="Ficha de la operación" variant="pills" items={tabs.map((t, index) => ({
           to: index === 0 ? pathname : `?tab=${t.id}`, label: t.label, active: t.id === tab, replace: true, state,
         }))}>
-          <div className={styles.content}>{tab === 'detail' ? <Detail purchase={p} /> : <p>{PENDING_TEXT[tab]}</p>}</div>
+          <div className={styles.content}><TabContent tab={tab} purchase={p} /></div>
         </Tabs>
       </div>
       {/* Al imprimir siempre sale el detalle, sea cual sea la pestaña abierta. */}
@@ -99,6 +97,15 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
       </div>
     </Panel>
   )
+}
+
+function TabContent({ tab, purchase }: { tab: TabId; purchase: PurchaseDetail }) {
+  switch (tab) {
+    case 'detail': return <Detail purchase={purchase} />
+    case 'receptions': return <Receptions purchase={purchase} />
+    case 'payments': return <Payments purchase={purchase} />
+    case 'documents': return <p>{DOCUMENTS_TEXT}</p>
+  }
 }
 
 const LINE_COLUMNS: readonly Column<PurchaseLine>[] = [

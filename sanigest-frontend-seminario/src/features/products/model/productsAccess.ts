@@ -10,6 +10,8 @@ export type ProductsAccess = {
   canUpdate: boolean
   /** Además de leer, tiene `PRODUCTS_COST_READ`: costo, beneficio, margen y valor de las existencias. */
   canSeeCosts: boolean
+  /** Además de leer, tiene `INVENTORY_READ`: historial de existencias. */
+  canSeeHistory: boolean
   /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
   isLoading: boolean
 }
@@ -24,12 +26,14 @@ export function useProductsAccess(): ProductsAccess {
   const canCreateProducts = usePermission('PRODUCTS_CREATE')
   const canUpdateProducts = usePermission('PRODUCTS_UPDATE')
   const canReadCosts = usePermission('PRODUCTS_COST_READ')
+  const canReadInventory = usePermission('INVENTORY_READ')
   const { isLoading } = useActivePermissions()
   return {
     canRead: featureFlags.products && canReadProducts,
     canCreate: featureFlags.products && canCreateProducts,
     canUpdate: featureFlags.products && canUpdateProducts,
     canSeeCosts: featureFlags.products && canReadProducts && canReadCosts,
+    canSeeHistory: featureFlags.products && canReadProducts && canReadInventory,
     isLoading,
   }
 }

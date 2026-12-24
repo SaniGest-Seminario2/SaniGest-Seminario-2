@@ -18,6 +18,14 @@ describe('customerSchema', () => {
     expect(errorsOf({ fiscalReceiptType: 'FINAL_CONSUMER' })).toEqual({})
   })
 
+  it('con Crédito o Ambas exige teléfono o correo; con Contado no', () => {
+    expect(errorsOf({ paymentTerm: 'CREDIT' })).toEqual({ primaryPhone: 'Con crédito, indica un teléfono o un correo' })
+    expect(errorsOf({ paymentTerm: 'BOTH', secondaryPhone: '829-555-1234' }).primaryPhone).toBe('Con crédito, indica un teléfono o un correo')
+    expect(errorsOf({ paymentTerm: 'CREDIT', primaryPhone: '809-555-1234' })).toEqual({})
+    expect(errorsOf({ paymentTerm: 'BOTH', email: 'ana@example.com' })).toEqual({})
+    expect(errorsOf({ paymentTerm: 'CASH' })).toEqual({})
+  })
+
   it('persona jurídica exige un RNC válido', () => {
     expect(errorsOf({ customerType: 'LEGAL_ENTITY', taxId: '401007552' }).taxId).toBe('Debe ser un RNC válido (9 dígitos)')
     expect(errorsOf({ customerType: 'LEGAL_ENTITY', taxId: CEDULA }).taxId).toBe('Debe ser un RNC válido (9 dígitos)')

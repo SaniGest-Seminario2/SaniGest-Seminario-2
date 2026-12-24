@@ -26,7 +26,7 @@ public final class ProductCommands {
     }
 
     public static CreateProductCommand untracked(long companyId, String name, String sku) {
-        return new CreateProductCommand(companyId, ProductType.PRODUCT, name, sku, null, null, ProductUnit.BOX, null,
+        return new CreateProductCommand(companyId, ProductType.PRODUCT, name, sku, ProductCategory.OTHER, null, ProductUnit.BOX, null,
             dec("10.00"), dec("20.00"), dec("0.00"), false, null, null, null, null, null, ProductStatus.ACTIVE, true,
             false);
     }

@@ -5,6 +5,8 @@ import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
+import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
+import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
@@ -83,6 +85,12 @@ public class ProductServiceClient {
     public void updateProduct(UpdateProductRequest request, String authorization,
             StreamObserver<ProductResponse> observer) {
         authenticatedStub(authorization).updateProduct(request, observer);
+    }
+
+    /** Lectura del historial de existencias de un artículo. */
+    public void listStockMovements(ListStockMovementsRequest request, String authorization,
+            StreamObserver<ListStockMovementsResponse> observer) {
+        authenticatedStub(authorization).listStockMovements(request, observer);
     }
 
     private ProductServiceGrpc.ProductServiceStub authenticatedStub(String authorization) {

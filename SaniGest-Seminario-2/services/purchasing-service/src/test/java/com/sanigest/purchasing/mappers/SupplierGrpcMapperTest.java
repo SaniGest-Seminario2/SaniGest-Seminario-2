@@ -88,7 +88,9 @@ class SupplierGrpcMapperTest {
     void summaryHasNoContactDetailsBeyondTheListColumns() {
         var supplier = Supplier.create(SupplierCommands.command(10, "401007551", SupplierPaymentTerm.BOTH, 30),
             UUID.randomUUID());
-        var summary = mapper.toSummary(supplier);
+        var summary = mapper.toSummary(supplier, new java.math.BigDecimal("112.40"));
+        assertEquals("112.40", summary.getOutstandingBalance());
+        assertEquals("", mapper.toSummary(supplier, null).getOutstandingBalance());
         assertEquals("Distribuidora Sol SRL", summary.getName());
         assertEquals("401007551", summary.getTaxId());
         assertEquals("SUPPLIER_CATEGORY_MAINTENANCE", summary.getCategory().name());

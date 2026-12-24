@@ -79,6 +79,26 @@ export type ProductDetail = Omit<Resolved<ProductInput>, 'sku' | 'cost'> & {
 export type ProductListItem = Pick<ProductDetail,
   'id' | 'sku' | 'name' | 'type' | 'category' | 'cost' | 'price' | 'minStock' | 'currentStock' | 'stockStatus' | 'status'>
 
+/** `OPENING`: existencias que ya tenía el producto cuando se activó el historial. */
+export type StockMovementKind = 'INITIAL' | 'OPENING' | 'PURCHASE' | 'SALES_INVOICE'
+
+/** Fila de `GET /products/{id}/stock-movements`, del más reciente al más antiguo. */
+export type StockMovement = {
+  id: string
+  kind: StockMovementKind
+  /** Con signo: positiva si entra, negativa si sale. */
+  quantity: string
+  stockAfter: string
+  /** Compra o factura que lo originó; `null` en `INITIAL` y `OPENING`. */
+  documentId: string | null
+  documentNumber: string | null
+  occurredAt: string
+}
+
+export const STOCK_MOVEMENT_LABELS: Readonly<Record<StockMovementKind, string>> = {
+  INITIAL: 'Existencia inicial', OPENING: 'Saldo al activar el historial', PURCHASE: 'Compra recibida', SALES_INVOICE: 'Venta facturada',
+}
+
 export type ProductSummary = { total: number; products: number; services: number; lowOrOutOfStock: number }
 
 export type ProductListParams = {

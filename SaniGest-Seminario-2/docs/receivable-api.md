@@ -63,6 +63,12 @@ customerId, customerName, issueDate, dueDate, total, collected, balance, payment
 (sobre todo el filtro, no solo la página): `outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus,
 collectedInRange`.
 
+### `GET /companies/{companyId}/receivables/customer-balances?customerIds=a,b`
+
+Exige `RECEIVABLES_READ`. Entre 1 y 100 UUID separados por comas. `data`: `[{customerId, outstandingBalance}]`, con la suma
+de los saldos de las facturas emitidas a crédito de cada cliente. Uno sin deuda, o que no existe en la empresa, llega con
+`"0.00"`. Customer Service no conoce las facturas, por eso `outstandingBalance` es `null` en `GET /customers`.
+
 ### `GET /companies/{companyId}/receivables/{invoiceId}`
 
 Los campos de la fila más `invoiceVersion` y `payments[]` (`id, number, amount, paymentDate, method, reference, notes,
@@ -92,4 +98,4 @@ el mismo cobro sin duplicarlo.
 ## Pendientes
 
 - Anular un cobro (`PAYMENTS_CANCEL`) y gestión de cartera (`RECEIVABLES_MANAGE`: notas, promesas de pago).
-- Exportar el listado y el estado de cuenta por cliente.
+- Exportar el listado y el estado de cuenta.

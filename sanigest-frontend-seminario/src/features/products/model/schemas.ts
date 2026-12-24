@@ -15,6 +15,12 @@ export const LOCATION_MAX = 150
 
 export const QUANTITY_MESSAGE = 'Debe ser una cantidad válida, mayor o igual que 0'
 export const MAX_BELOW_MIN = 'Debe ser mayor o igual que el stock mínimo'
+export const PRICE_POSITIVE = 'Debe ser mayor que 0'
+/** Códigos sin espacios, como `ProductPolicy`. */
+const SKU_PATTERN = /^[A-Za-z0-9._/-]+$/
+const BARCODE_PATTERN = /^[A-Za-z0-9-]+$/
+export const SKU_MESSAGE = 'Solo admite letras, números, punto, guion, guion bajo y /'
+export const BARCODE_MESSAGE = 'Solo admite letras, números y guiones'
 export const TYPE_MISMATCH = 'No corresponde al tipo de artículo'
 export const decimalsMessage = (n: number) =>
   n === 0 ? 'Debe ser un número entero' : `Debe tener como máximo ${n} ${n === 1 ? 'decimal' : 'decimales'}`
@@ -28,13 +34,13 @@ const money = z.string().min(1, REQUIRED)
 const fieldsSchema = z.object({
   type: z.enum(PRODUCT_TYPES, { error: REQUIRED }),
   name: z.string().trim().min(1, REQUIRED).max(NAME_MAX, maxLengthMessage(NAME_MAX)),
-  sku: optionalText(SKU_MAX),
+  sku: optionalText(SKU_MAX).refine((v) => v === '' || SKU_PATTERN.test(v), SKU_MESSAGE),
   category: z.union([z.literal(''), z.enum(keysOf<ProductCategory>(PRODUCT_CATEGORY_LABELS))], { error: 'Categoría no válida' }),
   barcode: z.string().trim(),
   unit: z.enum(keysOf<ProductUnit>(PRODUCT_UNIT_LABELS), { error: 'Unidad no válida' }),
   description: optionalText(DESCRIPTION_MAX),
   cost: money,
-  price: money,
+  price: money.refine((v) => !/^0+\.00$/.test(v), PRICE_POSITIVE),
   taxRate: z.enum(TAX_RATES, { error: 'ITBIS no válido' }),
   trackInventory: z.boolean(),
   initialStock: z.string().trim(),
@@ -54,16 +60,22 @@ const fieldsSchema = z.object({
 export const productSchema = (quantityDecimals: number) => fieldsSchema.superRefine((v, ctx) => {
   const fail = (field: keyof typeof v, message: string) => ctx.addIssue({ code: 'custom', path: [field], message })
 
-  if (v.category !== '' && !categoriesOf(v.type).includes(v.category)) fail('category', TYPE_MISMATCH)
+  if (v.category === '') fail('category', REQUIRED)
+  else if (!categoriesOf(v.type).includes(v.category)) fail('category', TYPE_MISMATCH)
   if (!unitsOf(v.type).includes(v.unit)) fail('unit', TYPE_MISMATCH)
   if (v.type !== 'PRODUCT') return
   if (v.barcode.length > BARCODE_MAX) fail('barcode', maxLengthMessage(BARCODE_MAX))
+  else if (v.barcode !== '' && !BARCODE_PATTERN.test(v.barcode)) fail('barcode', BARCODE_MESSAGE)
   if (!v.trackInventory) return
 
   if (v.location.length > LOCATION_MAX) fail('location', maxLengthMessage(LOCATION_MAX))
   const valid: { initialStock?: string; minStock?: string; maxStock?: string } = {}
   for (const field of ['initialStock', 'minStock', 'maxStock'] as const) {
-    if (v[field] === '') continue
+    if (v[field] === '') {
+      // Sin mínimo no hay aviso de existencias bajas.
+      if (field === 'minStock') fail(field, REQUIRED)
+      continue
+    }
     const value = normalizeQuantity(v[field])
     if (value === null) fail(field, QUANTITY_MESSAGE)
     else if (quantityScale(value) > quantityDecimals) fail(field, decimalsMessage(quantityDecimals))
@@ -82,7 +94,7 @@ export const INVENTORY_DEFAULTS = { trackInventory: true, initialStock: '0', min
 
 export const PRODUCT_FORM_DEFAULTS: ProductFormInput = {
   type: 'PRODUCT', name: '', sku: '', category: '', barcode: '', unit: 'UNIT', description: '',
-  // El precio empieza vacío: es obligatorio, y 0 es un precio válido.
+  // El precio empieza vacío: es obligatorio y mayor que 0.
   cost: '0.00', price: '', taxRate: '18.00',
   ...INVENTORY_DEFAULTS,
   mainSupplierId: '', status: 'ACTIVE', availableForSale: true, availableForPurchase: true,

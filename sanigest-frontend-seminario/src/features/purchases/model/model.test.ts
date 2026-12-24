@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, formatBusinessDate, toPurchaseFormValues, toPurchaseRequest, todayIso } from './mappers'
 import {
-  DUE_BEFORE_DOCUMENT, DUE_DATE_REQUIRED, emptyLine, LINES_MAX, LINES_MIN, MAX_LINES, NCF_MESSAGE, purchaseFormDefaults,
-  purchaseSchema, QUANTITY_MESSAGE, type PurchaseFormValues,
+  DUE_BEFORE_DOCUMENT, DUE_DATE_REQUIRED, emptyLine, LINES_MAX, LINES_MIN, MAX_LINES, NCF_MESSAGE, NCF_REQUIRED, purchaseFormDefaults,
+  purchaseSchema, QUANTITY_MESSAGE, registrationIssues, type PurchaseFormValues,
 } from './schemas'
 import { calculateExpense, calculateLine, sumAmounts } from './totals'
 import type { PurchaseDetail } from './types'
@@ -88,6 +88,19 @@ describe('esquema', () => {
     expect(errorsOf(base({ lines: [{ ...emptyLine('18.00'), productId: 'p', quantity: '1.5' }] }), 0)['lines.0.quantity'])
       .toBe('Debe ser un número entero')
     expect(errorsOf(base({ lines: [{ ...emptyLine('18.00'), productId: 'p', discountPercent: '100' }] }))).toEqual({})
+  })
+
+  it('registrar exige NCF, costo mayor que 0 y fecha no futura; el esquema solo, no', () => {
+    const issues = (changes: Partial<PurchaseFormValues>, today = '2026-12-01') =>
+      registrationIssues(purchaseSchema(2).parse(base({ ncf: 'B0100000001', ...changes })), today)
+    expect(issues({})).toEqual([])
+    expect(issues({ ncf: '' })).toEqual([{ path: 'ncf', message: NCF_REQUIRED }])
+    expect(issues({ ncf: '', receiptType: 'OTRO' })).toEqual([])
+    expect(issues({}, '2026-11-30')).toEqual([{ path: 'documentDate', message: 'No puede ser posterior a hoy' }])
+    expect(issues({ lines: [{ ...emptyLine('18.00'), productId: 'p', unitCost: '0.00' }] }))
+      .toEqual([{ path: 'lines.0.unitCost', message: 'Debe ser mayor que 0' }])
+    expect(issues({ type: 'EXPENSE', expense: { category: 'RENT', concept: 'Local', amount: '0.00', itbisRate: '18.00' } }))
+      .toEqual([{ path: 'expense.amount', message: 'Debe ser mayor que 0' }])
   })
 
   it('entre 1 y 200 líneas', () => {

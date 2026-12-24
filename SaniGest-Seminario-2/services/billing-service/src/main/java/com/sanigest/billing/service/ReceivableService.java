@@ -1,5 +1,6 @@
 package com.sanigest.billing.service;
 
+import com.sanigest.billing.dtos.CustomerBalance;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.PaymentResult;
 import com.sanigest.billing.dtos.ReceivableDetail;
@@ -8,6 +9,7 @@ import com.sanigest.billing.dtos.ReceivableQuery;
 import com.sanigest.billing.dtos.RegisterPaymentCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
+import com.sanigest.billing.policy.InvoiceCalculator;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentNumberSequence;
@@ -17,11 +19,14 @@ import com.sanigest.billing.repository.ReceivableTotalsQuery;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -66,6 +71,16 @@ public class ReceivableService {
         var page = invoices.findAll(ReceivableSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
         return new ReceivablePage<>(PageResult.of(page, mapper), totals.totals(query));
+    }
+
+    /** Un saldo por cliente pedido, en el mismo orden; 0.00 si no debe nada. Una sola consulta. */
+    @Transactional(readOnly = true)
+    public List<CustomerBalance> balances(long companyId, List<UUID> customerIds) {
+        Map<UUID, BigDecimal> owed = invoices.outstandingByCustomer(companyId, customerIds).stream()
+            .collect(Collectors.toMap(CustomerBalance::customerId, CustomerBalance::outstanding));
+        return customerIds.stream().distinct()
+            .map(id -> new CustomerBalance(id, InvoiceCalculator.round2(owed.getOrDefault(id, BigDecimal.ZERO))))
+            .toList();
     }
 
     @Transactional(readOnly = true)

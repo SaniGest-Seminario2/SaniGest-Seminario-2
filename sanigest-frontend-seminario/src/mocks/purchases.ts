@@ -1,16 +1,19 @@
 import { delay, http } from 'msw'
 import { toApiPath, toPurchaseRequest } from '@/features/purchases/model/mappers'
-import { purchaseSchema, type PurchaseFormValues } from '@/features/purchases/model/schemas'
+import { receptionSchema } from '@/features/purchases/model/receptionSchema'
+import { purchaseSchema, registrationIssues, type PurchaseFormValues } from '@/features/purchases/model/schemas'
 import {
   addMoney, calculateExpense, calculateLine, halfOf, subtractMoney, sumAmounts,
 } from '@/features/purchases/model/totals'
 import {
   PURCHASE_TYPES, STATUS_FILTERS, type CreatePurchaseRequest, type PaymentStatus, type PurchaseDetail, type PurchaseLine,
-  type PurchaseStatus, type PurchaseSummary, type PurchasesTotals,
+  type PurchaseReceptions, type Reception, type ReceptionStatus,
+  type CreateReceptionRequest, type PurchaseStatus, type PurchaseSummary, type PurchasesTotals,
 } from '@/features/purchases/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
-import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
+import { todayIso } from '@/shared/lib/businessDate'
+import { addQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
 import { findMockProduct } from './products'
 import { findMockSupplier } from './suppliers'
 import {
@@ -54,6 +57,9 @@ type Stored = {
   productNames: (string | null)[]
   /** Solo en los datos de ejemplo con pago parcial. */
   balanceOverride?: string
+  /** Lo que dejaron las recepciones; sin ellas, la elegida al registrar. */
+  receptionStatus?: ReceptionStatus
+  receptions?: { key: string; reception: Reception }[]
   version: number
   createdAt: string
   updatedAt: string
@@ -100,7 +106,7 @@ function seedRequests(companyId: number): { request: CreatePurchaseRequest; part
     { request: { ...base(6, 1, false), type: 'EXPENSE', expense: { category: 'MAINTENANCE', concept: 'Mantenimiento de aires acondicionados', amount: '4500.00', itbisRate: '18.00' } } },
     { request: { ...base(7, 0, false), type: 'PURCHASE', receptionStatus: 'COMPLETE', lines: [line(3, '5', '250.00', '10.00')] } },
     { request: { ...base(8, 2, true), type: 'EXPENSE', expense: { category: 'TELECOM', concept: 'Internet y telefonía', amount: '3200.00', itbisRate: '18.00' } } },
-    { request: { ...base(9, 0, true), type: 'PURCHASE', receptionStatus: 'PARTIAL', lines: [line(5, '1', '32000.00')] } },
+    { request: { ...base(9, 0, true), type: 'PURCHASE', receptionStatus: 'PENDING', lines: [line(5, '1', '32000.00')] } },
     { request: { ...base(10, 2, false, 'DRAFT'), type: 'PURCHASE', receptionStatus: 'PENDING', lines: [line(4, '2', '850.00')] } },
     { request: { ...base(11, 1, true, 'DRAFT'), type: 'EXPENSE', expense: { category: 'ADVERTISING', concept: 'Publicidad en redes sociales', amount: '6000.00', itbisRate: '18.00' } } },
   ]
@@ -165,13 +171,53 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
     documentDate: r.documentDate, supplierInvoiceNumber: r.supplierInvoiceNumber ?? null, receiptType: r.receiptType,
     ncf: r.ncf ?? null, paymentCondition: r.paymentCondition, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
     lines,
-    receptionStatus: r.type === 'PURCHASE' ? r.receptionStatus : null,
+    receptionStatus: r.type === 'PURCHASE' ? s.receptionStatus ?? r.receptionStatus : null,
     warehouse: r.type === 'PURCHASE' ? r.warehouse ?? null : null,
     assetCategory: r.type === 'ASSET' ? r.assetCategory : null,
     expense: r.type === 'EXPENSE' && expenseAmounts ? { ...r.expense, itbis: expenseAmounts.itbis, total: expenseAmounts.total } : null,
     ...amounts,
     balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
   }
+}
+
+/** Suma las líneas de cada producto y le resta lo recibido, como `PurchaseReceptions` del backend. */
+function toReceptions(companyId: number, s: Stored): PurchaseReceptions {
+  const detail = toDetail(companyId, s)
+  const receptions = (s.receptions ?? []).map((r) => r.reception)
+  const sum = (id: string, lines: readonly { productId: string | null; quantity: string }[]) =>
+    addQuantities('0', ...lines.filter((l) => l.productId === id).map((l) => normalizeQuantity(l.quantity) ?? '0'))
+  const complete = detail.receptionStatus === 'COMPLETE'
+  return {
+    purchaseId: s.id, receptionStatus: detail.receptionStatus ?? 'PENDING', purchaseVersion: s.version, receptions,
+    products: [...new Set(detail.lines.map((l) => l.productId ?? ''))].map((productId) => {
+      const ordered = sum(productId, detail.lines)
+      const received = complete ? ordered : sum(productId, receptions.flatMap((r) => r.lines))
+      const productName = detail.lines.find((l) => l.productId === productId)?.productName ?? UNKNOWN_PRODUCT
+      return { productId, productName, ordered, received, pending: subtractQuantities(ordered, received) }
+    }),
+  }
+}
+
+/** Errores `campo: mensaje` del cuerpo de una recepción. */
+function validateReception(raw: unknown, current: PurchaseReceptions): string[] {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return ['body: Debe ser un objeto JSON']
+  const body = raw as Record<string, unknown>
+  const errors = Object.keys(body).filter((k) => !['receptionDate', 'notes', 'lines', 'purchaseVersion'].includes(k)).map((k) => `${k}: ${NOT_ALLOWED}`)
+  if (typeof body.purchaseVersion !== 'number') errors.push('purchaseVersion: Es obligatorio')
+  const lines = (Array.isArray(body.lines) ? body.lines : []) as { productId?: string; quantity?: string }[]
+  if (lines.length === 0) return [...errors, 'lines: Debe tener entre 1 y 200 líneas']
+  const products = lines.map((l) => current.products.find((p) => p.productId === l.productId))
+  products.forEach((product, i) => {
+    if (!product) errors.push(`lines[${i}].productId: El producto no está en la compra`)
+    else if (products.indexOf(product) !== i) errors.push(`lines[${i}].productId: El producto está repetido`)
+    else if (!/[1-9]/.test(lines[i].quantity ?? '')) errors.push(`lines[${i}].quantity: Debe ser mayor que 0`)
+  })
+  if (errors.length > 0) return errors
+  const parsed = receptionSchema(products.flatMap((p) => p ?? []), QUANTITY_MAX_DECIMALS, todayIso()).safeParse({
+    receptionDate: String(body.receptionDate ?? ''), notes: body.notes ?? '', quantities: lines.map((l) => ({ value: l.quantity })),
+  })
+  return (parsed.error?.issues ?? []).map(({ path, message }) =>
+    `${path[0] === 'quantities' ? `lines[${String(path[1])}].quantity` : String(path[0])}: ${message}`)
 }
 
 function toSummary(d: PurchaseDetail): PurchaseSummary {
@@ -248,6 +294,10 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
   const parsed = purchaseSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
   for (const issue of parsed.error?.issues ?? []) add(toApiPath(issue.path) || 'body', issue.message)
 
+  if (parsed.success && body.status === 'REGISTERED') {
+    for (const { path, message } of registrationIssues(parsed.data, todayIso())) add(path.replace(/\.(\d+)/g, '[$1]'), message)
+  }
+
   const supplier = findMockSupplier(companyId, input.supplierId)
   if (supplier && supplier.status !== 'ACTIVE') add('supplierId', 'El proveedor no está activo')
   if (type === 'PURCHASE') {
@@ -261,6 +311,8 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
   return { request: toPurchaseRequest(parsed.data, body.status as PurchaseStatus) }
 }
+
+const isReceivable = (s: Stored) => s.request.status === 'REGISTERED' && s.request.type === 'PURCHASE'
 
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
 
@@ -329,6 +381,45 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       if (typeof companyId !== 'number') return companyId
       const found = companyStore(companyId).rows.find((s) => s.id === params.id)
       return found ? respond(200, true, 'Operación obtenida', toDetail(companyId, found)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.get(`${collection}/:id/receptions`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const found = companyStore(companyId).rows.find((s) => s.id === params.id && isReceivable(s))
+      return found ? respond(200, true, 'Recepciones obtenidas', toReceptions(companyId, found)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.post(`${collection}/:id/receptions`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const key = request.headers.get('Idempotency-Key')
+      if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
+      const body = await request.json().catch(() => null) as CreateReceptionRequest | null
+      const current = companyStore(companyId)
+      const registered = (s: Stored, reception: Reception) =>
+        respond(201, true, 'Recepción registrada correctamente', { reception, purchase: toReceptions(companyId, s) })
+      const all = current.rows.flatMap((s) => (s.receptions ?? []).map((r) => ({ s, ...r })))
+      const repeated = all.find((r) => r.key === key)
+      if (repeated) return registered(repeated.s, repeated.reception)
+      const found = current.rows.find((s) => s.id === params.id && isReceivable(s))
+      if (!found) return respond(404, false, NOT_FOUND, null)
+      const before = toReceptions(companyId, found)
+      if (before.receptionStatus === 'COMPLETE' || (body && typeof body.purchaseVersion === 'number' && body.purchaseVersion !== found.version)) return maskedConflict()
+      const errors = validateReception(body, before)
+      if (errors.length > 0 || !body) return invalid(errors)
+      const reception: Reception = {
+        id: crypto.randomUUID(), number: `RCP-${String(all.length + 1).padStart(6, '0')}`, receptionDate: body.receptionDate,
+        notes: body.notes, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(),
+        lines: body.lines.map((l) => ({ ...l, productName: before.products.find((p) => p.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
+      }
+      const updated: Stored = {
+        ...found, receptionStatus: 'PARTIAL', receptions: [...found.receptions ?? [], { key, reception }],
+        version: found.version + 1, updatedAt: reception.createdAt,
+      }
+      if (toReceptions(companyId, updated).products.every((p) => p.pending === '0')) updated.receptionStatus = 'COMPLETE'
+      current.rows = current.rows.map((s) => (s === found ? updated : s))
+      return registered(updated, reception)
     }),
     http.put(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)

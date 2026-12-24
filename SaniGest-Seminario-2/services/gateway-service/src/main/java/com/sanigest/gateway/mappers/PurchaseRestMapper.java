@@ -8,19 +8,25 @@ import com.sanigest.contract.purchasing.v1.PaymentCondition;
 import com.sanigest.contract.purchasing.v1.PurchaseLine;
 import com.sanigest.contract.purchasing.v1.PurchaseListStatus;
 import com.sanigest.contract.purchasing.v1.PurchasePaymentStatus;
+import com.sanigest.contract.purchasing.v1.PurchaseReceptions;
 import com.sanigest.contract.purchasing.v1.PurchaseResponse;
 import com.sanigest.contract.purchasing.v1.PurchaseSort;
 import com.sanigest.contract.purchasing.v1.PurchaseStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseSummary;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.ReceiptType;
+import com.sanigest.contract.purchasing.v1.Reception;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionResponse;
 import com.sanigest.gateway.dtos.PurchaseBody;
 import com.sanigest.gateway.dtos.PurchaseExpenseBody;
 import com.sanigest.gateway.dtos.PurchaseLineBody;
 import com.sanigest.gateway.dtos.PurchaseListItemBody;
 import com.sanigest.gateway.dtos.PurchasePageBody;
+import com.sanigest.gateway.dtos.PurchaseReceptionsBody;
 import com.sanigest.gateway.dtos.PurchaseTotalsBody;
+import com.sanigest.gateway.dtos.ReceptionBody;
+import com.sanigest.gateway.dtos.RegisteredReceptionBody;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -163,6 +169,25 @@ public final class PurchaseRestMapper {
             r.getCreatedBy(),
             r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
             r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null);
+    }
+
+    public static PurchaseReceptionsBody receptions(PurchaseReceptions r) {
+        return new PurchaseReceptionsBody(r.getPurchaseId(), domainName(r.getReceptionStatus(), RECEPTION_STATUS),
+            r.getPurchaseVersion(),
+            r.getProductsList().stream().map(p -> new PurchaseReceptionsBody.Product(p.getProductId(), p.getProductName(),
+                p.getOrdered(), p.getReceived(), p.getPending())).toList(),
+            r.getReceptionsList().stream().map(PurchaseRestMapper::reception).toList());
+    }
+
+    public static RegisteredReceptionBody registeredReception(RegisterReceptionResponse r) {
+        return new RegisteredReceptionBody(reception(r.getReception()), receptions(r.getDetail()));
+    }
+
+    private static ReceptionBody reception(Reception r) {
+        return new ReceptionBody(r.getId(), r.getNumber(), r.getReceptionDate(), emptyToNull(r.getNotes()),
+            r.getLinesList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
+                l.getQuantity())).toList(),
+            r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
     }
 
     private static PurchaseLineBody line(PurchaseLine l) {

@@ -65,11 +65,11 @@ export type CustomerDetail = Omit<CustomerBody, 'country'> & {
    * únicamente con `featureFlags.customersEdit` (mock).
    */
   version: number
-  /** Cadena con 2 decimales; `null` o ausente hasta que exista Cuentas por cobrar. */
+  /** No se usa: el saldo se pide a `/receivables/customer-balances` (customer-service no conoce las facturas). */
   outstandingBalance?: string | null
 }
 
-/** Fila de `GET /companies/{companyId}/customers`. `outstandingBalance` es `null` hasta Cuentas por cobrar. */
+/** Fila de `GET /companies/{companyId}/customers`. `outstandingBalance` es siempre `null`: ver `getCustomerBalances`. */
 export type CustomerListItem = Pick<CustomerBody,
   'id' | 'customerType' | 'fullName' | 'taxId' | 'primaryPhone' | 'paymentTerm' | 'status'> & {
   outstandingBalance: string | null

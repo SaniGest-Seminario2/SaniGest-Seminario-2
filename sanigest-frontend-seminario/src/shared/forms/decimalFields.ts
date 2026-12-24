@@ -13,6 +13,9 @@ export const MONEY_MESSAGE = 'Debe ser un monto válido, mayor o igual que 0, co
 export const PERCENT_MESSAGE = 'Debe estar entre 0 y 100, con hasta 2 decimales'
 export const QUANTITY_MESSAGE = 'Debe ser una cantidad mayor que 0'
 export const DATE_MESSAGE = 'Debe ser una fecha válida'
+/** Mismos textos que el 400 del servidor. */
+export const AMOUNT_POSITIVE = 'Debe ser mayor que 0'
+export const DATE_IN_FUTURE = 'No puede ser posterior a hoy'
 export const decimalsMessage = (n: number) =>
   n === 0 ? 'Debe ser un número entero' : `Debe tener como máximo ${n} ${n === 1 ? 'decimal' : 'decimales'}`
 

@@ -8,6 +8,7 @@ import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
 import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
 import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.entity.PurchaseReception;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
@@ -57,8 +58,27 @@ public class PurchaseStockOutbox {
         if (lines.isEmpty()) {
             return;
         }
-        var event = StockMovementEvent.of(clock.instant(), purchase.getCompanyId(),
-            new Source(SourceType.PURCHASE, purchase.getId(), purchase.getNumber()), Direction.IN, lines);
+        append(purchase, StockMovementEvent.of(clock.instant(), purchase.getCompanyId(), source(purchase), Direction.IN,
+            lines));
+    }
+
+    /**
+     * Entrada de lo recibido en una recepción posterior al registro. Llamar dentro de su transacción. El documento del
+     * movimiento es la compra (es lo que muestra el historial del producto); el evento es propio de la recepción.
+     */
+    public void received(Purchase purchase, PurchaseReception reception) {
+        List<Line> lines = reception.getLines().stream()
+            .map(line -> new Line(line.getProductId(), line.getQuantity()))
+            .toList();
+        append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
+            reception.getId(), Direction.IN, lines));
+    }
+
+    private static Source source(Purchase purchase) {
+        return new Source(SourceType.PURCHASE, purchase.getId(), purchase.getNumber());
+    }
+
+    private void append(Purchase purchase, StockMovementEvent event) {
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(), AGGREGATE_TYPE,
             purchase.getId().toString(), topic, event.partitionKey(), event));
     }

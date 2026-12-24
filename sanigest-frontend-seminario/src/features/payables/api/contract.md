@@ -85,5 +85,4 @@ Cabecera `Idempotency-Key` (UUID, obligatoria). Cuerpo, solo:
 
 ## Pendiente en el backend
 
-- purchasing-service: `outstandingBalance` del proveedor llega siempre `null`.
 - Anular un pago y el estado de cuenta por proveedor.

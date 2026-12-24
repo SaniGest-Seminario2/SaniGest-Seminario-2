@@ -49,6 +49,13 @@ const field = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElemen
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar proveedor' }))
 const name = () => screen.findByLabelText(/^Nombre comercial o razón social/) as Promise<HTMLInputElement>
 
+/** Nombre, documento y categoría: lo que siempre se pide. */
+const fillRequired = async (text = 'Sol') => {
+  await userEvent.type(await name(), text)
+  await userEvent.type(field(/RNC o cédula/), '401007551')
+  await userEvent.selectOptions(field(/Categoría principal/), 'MAINTENANCE')
+}
+
 describe('NewSupplierPage', () => {
   it('muestra la maqueta sin suministros ni administración de categorías', async () => {
     useMock()
@@ -74,13 +81,39 @@ describe('NewSupplierPage', () => {
     expect(field(/Plazo de crédito/).disabled).toBe(true)
     await userEvent.selectOptions(field(/Condición de pago/), 'CREDIT')
     expect(field(/Plazo de crédito/).disabled).toBe(false)
-    await userEvent.type(await name(), 'Sol')
+    await fillRequired()
     await save()
     expect(await screen.findByText('Selecciona el plazo de crédito')).toBeTruthy()
     await userEvent.selectOptions(field(/Plazo de crédito/), '30')
     await userEvent.selectOptions(field(/Condición de pago/), 'CASH')
     expect(field(/Plazo de crédito/).disabled).toBe(true)
     expect(field(/Plazo de crédito/).value).toBe('')
+  })
+
+  it('a crédito pide teléfono o correo; el error se quita al escribir el correo o pasar a Contado', async () => {
+    useMock()
+    renderPage()
+    await fillRequired()
+    await userEvent.selectOptions(field(/Condición de pago/), 'CREDIT')
+    await userEvent.selectOptions(field(/Plazo de crédito/), '30')
+    await save()
+    expect(await screen.findByText('Con crédito, indica un teléfono o un correo')).toBeTruthy()
+    await userEvent.type(field(/Correo electrónico/), 'ventas@sol.do')
+    await waitFor(() => expect(screen.queryByText('Con crédito, indica un teléfono o un correo')).toBeNull())
+    await userEvent.clear(field(/Correo electrónico/))
+    await save()
+    expect(await screen.findByText('Con crédito, indica un teléfono o un correo')).toBeTruthy()
+    await userEvent.selectOptions(field(/Condición de pago/), 'CASH')
+    await waitFor(() => expect(screen.queryByText('Con crédito, indica un teléfono o un correo')).toBeNull())
+  })
+
+  it('sin nombre, documento ni categoría no se envía', async () => {
+    const state = useMock()
+    renderPage()
+    await name()
+    await save()
+    expect(await screen.findAllByText('Es obligatorio')).toHaveLength(3)
+    expect(state.calls).toBe(0)
   })
 
   it('formatea el documento al salir del campo', async () => {
@@ -121,7 +154,7 @@ describe('NewSupplierPage', () => {
     server.use(http.post(apiUrl('/companies/1/suppliers'), () =>
       fail(400, 'Error de validación', 'phone: Rechazado por el servidor; body: Propiedad no permitida')))
     renderPage()
-    await userEvent.type(await name(), 'Sol')
+    await fillRequired()
     await save()
     expect(await screen.findByText('Rechazado por el servidor')).toBeTruthy()
     expect(field(/^Teléfono/).getAttribute('aria-invalid')).toBe('true')
@@ -131,12 +164,10 @@ describe('NewSupplierPage', () => {
   it('409: documento duplicado en el campo', async () => {
     useMock()
     renderPage()
-    await userEvent.type(await name(), 'Sol')
-    await userEvent.type(field(/RNC o cédula/), '401007551')
+    await fillRequired()
     await save()
     await userEvent.click(await screen.findByRole('button', { name: 'Registrar otro proveedor' }))
-    await userEvent.type(await name(), 'Otro')
-    await userEvent.type(field(/RNC o cédula/), '401007551')
+    await fillRequired('Otro')
     await save()
     expect(await screen.findByText('Ya existe un proveedor con este documento en la empresa.')).toBeTruthy()
     expect(field(/RNC o cédula/).getAttribute('aria-invalid')).toBe('true')
@@ -145,7 +176,7 @@ describe('NewSupplierPage', () => {
   it('403, 404 (sin backend) y 504 sin reintento', async () => {
     const state = useMock()
     renderPage()
-    await userEvent.type(await name(), 'Sol')
+    await fillRequired()
     server.use(http.post(apiUrl('/companies/1/suppliers'), () => fail(403, 'Prohibido')))
     await save()
     expect(await screen.findByText('No tienes permiso para registrar proveedores en esta empresa.')).toBeTruthy()
@@ -164,7 +195,7 @@ describe('NewSupplierPage', () => {
   it('doble envío: una sola petición', async () => {
     const state = useMock(50)
     renderPage()
-    await userEvent.type(await name(), 'Sol')
+    await fillRequired()
     const form = screen.getByRole('button', { name: 'Guardar proveedor' }).closest('form') as HTMLFormElement
     form.requestSubmit()
     form.requestSubmit()
@@ -175,7 +206,7 @@ describe('NewSupplierPage', () => {
   it('Cancelar con cambios pide confirmación; sin cambios, sale', async () => {
     useMock()
     const router = renderPage()
-    await userEvent.type(await name(), 'Sol')
+    await fillRequired()
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     const dialog = screen.getByRole('dialog', { name: '¿Descartar los cambios?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Seguir editando' }))

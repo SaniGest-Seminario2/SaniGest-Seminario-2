@@ -239,6 +239,19 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
         summary: totalsOf(matching, payments, todayDate),
       })
     }),
+    // Antes que `/:invoiceId`: "customer-balances" no es un id.
+    http.get(`${base}/receivables/customer-balances`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const ids = (new URL(request.url).searchParams.get('customerIds') ?? '').split(',').filter(Boolean)
+      if (ids.length === 0 || ids.length > 100) return invalid(['customerIds: Debe tener entre 1 y 100 elementos'])
+      if (!ids.every((id) => UUID.test(id))) return invalid(['customerIds: Debe ser un UUID'])
+      const { rows } = companyStore(companyId, todayIso(now()))
+      return respond(200, true, 'Saldos obtenidos', [...new Set(ids)].map((customerId) => ({
+        customerId, outstandingBalance: addMoney(...rows.filter((s) => s.customerId === customerId).map(balanceOf)),
+      })))
+    }),
     http.get(`${base}/receivables/:invoiceId`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

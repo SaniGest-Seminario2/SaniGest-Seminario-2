@@ -74,6 +74,9 @@ export type ReceivableDetail = ReceivableSummary & {
   payments: Payment[]
 }
 
+/** Saldo a crédito de un cliente; `"0.00"` si no debe nada. */
+export type CustomerBalance = { customerId: string; outstandingBalance: string }
+
 export type CreatePaymentRequest = LedgerPaymentFields & { invoiceVersion: number }
 
 export type CreatePaymentResponse = {

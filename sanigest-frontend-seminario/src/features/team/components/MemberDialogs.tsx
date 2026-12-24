@@ -105,7 +105,7 @@ export function ChangeRoleModal({ companyId, member, display, onClose, roles, on
       <form onSubmit={(event) => { event.preventDefault(); void submit() }} style={{ display: 'grid', gap: 16 }}>
         {error && <Alert variant="error">{error}</Alert>}
         <p style={{ margin: 0 }}>{display.name} · Rol actual: {ROLE_LABELS[member.role]}</p>
-        <SelectField label="Nuevo rol" value={role} onChange={(event) => setRole(event.target.value as Role)}
+        <SelectField label="Nuevo rol" required value={role} onChange={(event) => setRole(event.target.value as Role)}
           options={options.map((value) => ({ value, label: ROLE_LABELS[value] }))} disabled={isLoading} />
         <Actions>
           <Button variant="secondary" onClick={onClose} disabled={isLoading}>Cancelar</Button>

@@ -42,6 +42,13 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Contenido a todo el ancho dentro de la rejilla de una pestaña. */
+.wide {
+  display: grid;
+  gap: 16px;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
 @media (max-width: 800px) {
   .panel {
     padding: 16px;

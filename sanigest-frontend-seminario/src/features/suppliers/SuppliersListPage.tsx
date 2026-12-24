@@ -26,7 +26,7 @@ const COLUMNS: readonly Column<SupplierListItem>[] = [
   { key: 'name', header: 'Proveedor', render: (s) => s.name },
   { key: 'contact', header: 'Contacto', render: (s) => s.contactName || EMPTY },
   { key: 'phone', header: 'Teléfono', render: (s) => s.phone || EMPTY },
-  // Lo calculará Cuentas por pagar; mientras no exista llega null y se muestra "—".
+  // `null` sin permiso para ver Cuentas por pagar.
   { key: 'balance', header: 'Balance pendiente', render: (s) => (s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY) },
 ]
 

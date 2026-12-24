@@ -49,9 +49,9 @@ describe('ConfirmDialog', () => {
     render(<ConfirmDialog {...base} confirmText="Ferretería Sol" onConfirm={onConfirm} />)
     const confirm = screen.getByRole('button', { name: 'Confirmar' }) as HTMLButtonElement
     expect(confirm.disabled).toBe(true)
-    await user.type(screen.getByLabelText('Escribe «Ferretería Sol» para confirmar'), 'Ferretería')
+    await user.type(screen.getByLabelText(/^Escribe «Ferretería Sol» para confirmar/), 'Ferretería')
     expect(confirm.disabled).toBe(true)
-    await user.type(screen.getByLabelText('Escribe «Ferretería Sol» para confirmar'), ' Sol')
+    await user.type(screen.getByLabelText(/^Escribe «Ferretería Sol» para confirmar/), ' Sol')
     expect(confirm.disabled).toBe(false)
     await user.click(confirm)
     expect(onConfirm).toHaveBeenCalledTimes(1)

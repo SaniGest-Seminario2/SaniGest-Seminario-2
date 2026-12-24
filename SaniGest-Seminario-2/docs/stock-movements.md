@@ -17,10 +17,18 @@ Purchasing (compra recibida)┘   (misma tx)     inventory.stock-   └─> reje
 |---|---|---|
 | Factura (`SALES_INVOICE`) | Pasa a `ISSUED` (al crearla o desde un borrador). Solo cuentan las líneas `PRODUCT` | `OUT` |
 | Compra (`PURCHASE`) | Tipo `PURCHASE`, pasa a `REGISTERED` y tiene `receptionStatus = COMPLETE` | `IN` |
+| Recepción de una compra (`PURCHASE`) | Se registra una entrega (`RCP-…`). Solo cuentan las cantidades recibidas | `IN` |
 
 No producen movimiento los borradores, los gastos, los activos, las facturas con solo servicios ni las compras con
-recepción `PENDING` o `PARTIAL`. Una recepción parcial no dice qué cantidades llegaron y el registro es inmutable.
-Cuando exista un módulo de recepciones, ese módulo producirá los movimientos parciales.
+recepción `PENDING`: esas suman existencias a medida que se registran sus
+[recepciones](purchase-api.md#recepciones).
+
+## Historial por producto
+
+Cada movimiento aplicado se guarda en `stock_movements`, en la misma transacción que cambia el stock, con la
+cantidad del documento y las existencias resultantes. También se guarda la existencia inicial del alta. Los productos
+que ya tenían existencias al activarse el historial parten de un movimiento `OPENING` (`db/stock-history.sql`). Se consulta
+con `GET /products/{productId}/stock-movements` ([product-api.md](product-api.md)).
 
 ## Validación de existencias al emitir
 
@@ -41,7 +49,8 @@ llamada `GetProduct` que ya valida el producto, antes de abrir la transacción.
 
 - Clave de partición: `companyId`, para que los movimientos de cada empresa lleguen en orden.
 - `eventId`: lo deriva el documento (`StockMovementEvent.eventIdFor`). Cada documento produce como máximo un
-  movimiento.
+  movimiento. Las recepciones usan `StockMovementEvent.ofPart`: el `eventId` sale de la compra y de la recepción, y
+  `source` sigue siendo la compra.
 - Las líneas se agrupan por producto. Cada cantidad es positiva, con hasta 4 decimales, y el sentido lo da `direction`.
 - El evento lleva solo identificadores y cantidades. No incluye precios, clientes ni proveedores.
 

@@ -1,0 +1,217 @@
+package com.sanigest.purchasing.service;
+
+import static com.sanigest.purchasing.support.PurchaseCommands.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.inventory.event.StockMovementEvent;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.config.PostgreSqlTestConfig;
+import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.PurchaseCommand;
+import com.sanigest.purchasing.dtos.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
+import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.enums.PaymentCondition;
+import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
+import com.sanigest.purchasing.repository.PurchaseRepository;
+import com.sanigest.purchasing.repository.SupplierRepository;
+import com.sanigest.purchasing.support.SupplierCommands;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** Recepciones parciales y totales en PostgreSQL real, con el movimiento de existencias en el outbox. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class ReceptionServiceIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel bond carta");
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired private PurchaseService purchases;
+    @Autowired private ReceptionService service;
+    @Autowired private PurchaseRepository purchaseRepository;
+    @Autowired private PurchaseReceptionRepository receptionRepository;
+    @Autowired private SupplierRepository suppliers;
+    @Autowired private JdbcTemplate jdbc;
+
+    private UUID supplier;
+
+    @BeforeEach
+    void clean() {
+        reset();
+        supplier = suppliers.save(com.sanigest.purchasing.entity.Supplier.create(SupplierCommands.cash(10, null),
+            ACTOR)).getId();
+    }
+
+    /** Las recepciones tienen FK a las compras: se borran antes, y también al terminar, para las otras clases. */
+    @AfterEach
+    void reset() {
+        receptionRepository.deleteAll();
+        purchaseRepository.deleteAll();
+        suppliers.deleteAll();
+        jdbc.update("DELETE FROM purchase_sequences");
+        jdbc.update("DELETE FROM purchase_reception_sequences");
+        jdbc.update("TRUNCATE outbox_events");
+    }
+
+    private Purchase create(PurchaseCommand values) {
+        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), NAMES, ACTOR);
+    }
+
+    /** Compra registrada de 2 unidades de {@code PRODUCT}. */
+    private Purchase registered(ReceptionStatus reception) {
+        return create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CASH, reception));
+    }
+
+    private static RegisterReceptionCommand receive(Purchase p, long version, UUID product, String quantity, UUID key) {
+        return new RegisterReceptionCommand(p.getCompanyId(), p.getId(), DATE.plusDays(1), "Caja golpeada",
+            List.of(new ReceptionLineCommand(product, new BigDecimal(quantity))), version, key);
+    }
+
+    private ServiceException rejected(RegisterReceptionCommand command) {
+        return assertThrows(ServiceException.class,
+            () -> service.register(command, ACTOR, "Luis Almacén", DATE.plusDays(1)));
+    }
+
+    private List<StockMovementEvent> movements() {
+        return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE topic = ? ORDER BY created_at",
+            String.class, StockMovementEvent.DEFAULT_TOPIC).stream()
+            .map(json -> JSON.readValue(json, StockMovementEvent.class)).toList();
+    }
+
+    @Test
+    void partialReceptionsAddTheirQuantitiesUntilThePurchaseIsComplete() {
+        var purchase = registered(ReceptionStatus.PENDING);
+        assertTrue(movements().isEmpty());
+
+        var first = service.register(receive(purchase, purchase.getVersion(), PRODUCT, "0.5", UUID.randomUUID()), ACTOR,
+            "Luis Almacén", DATE.plusDays(1));
+        assertEquals("RCP-000001", first.reception().getNumber());
+        assertEquals(ReceptionStatus.PARTIAL, first.detail().status());
+        assertEquals(0, first.detail().products().getFirst().pending().compareTo(new BigDecimal("1.5")));
+
+        // Entre dos recepciones parciales la versión también sube.
+        var second = service.register(receive(purchase, first.detail().purchaseVersion(), PRODUCT, "1",
+            UUID.randomUUID()), ACTOR, "Luis Almacén", DATE.plusDays(1));
+        assertEquals(ReceptionStatus.PARTIAL, second.detail().status());
+        assertTrue(second.detail().purchaseVersion() > first.detail().purchaseVersion());
+
+        var last = service.register(receive(purchase, second.detail().purchaseVersion(), PRODUCT, "0.5",
+            UUID.randomUUID()), ACTOR, "Luis Almacén", DATE.plusDays(1));
+        assertEquals(ReceptionStatus.COMPLETE, last.detail().status());
+
+        var read = service.list(10, purchase.getId());
+        assertEquals(3, read.receptions().size());
+        assertEquals("Papel bond carta", read.receptions().getFirst().getLines().getFirst().getProductName());
+        assertEquals("Luis Almacén", read.receptions().getFirst().getCreatedByName());
+        assertEquals(last.detail().purchaseVersion(), read.purchaseVersion());
+        assertEquals(ReceptionStatus.COMPLETE, purchases.get(10, purchase.getId()).getReceptionStatus());
+
+        var events = movements();
+        assertEquals(3, events.stream().map(StockMovementEvent::eventId).distinct().count());
+        assertTrue(events.stream().allMatch(e -> e.source().documentId().equals(purchase.getId())
+            && e.source().documentNumber().equals(purchase.getNumber())
+            && e.direction() == StockMovementEvent.Direction.IN));
+        assertEquals(0, events.stream().map(e -> e.lines().getFirst().quantity()).reduce(BigDecimal.ZERO,
+            BigDecimal::add).compareTo(new BigDecimal("2")));
+    }
+
+    @Test
+    void theSameKeyRegistersOnce() {
+        var purchase = registered(ReceptionStatus.PENDING);
+        var command = receive(purchase, purchase.getVersion(), PRODUCT, "1", UUID.randomUUID());
+        var first = service.register(command, ACTOR, "Luis Almacén", DATE.plusDays(1));
+        var repeated = service.register(command, ACTOR, "Luis Almacén", DATE.plusDays(1));
+
+        assertEquals(first.reception().getId(), repeated.reception().getId());
+        assertEquals(1, receptionRepository.count());
+        assertEquals(1, movements().size());
+    }
+
+    @Test
+    void rejectsMoreThanPendingOtherProductsAndFutureDates() {
+        var purchase = registered(ReceptionStatus.PENDING);
+        long version = purchase.getVersion();
+        assertEquals("lines[0].quantity: Supera lo pendiente: 2",
+            rejected(receive(purchase, version, PRODUCT, "2.0001", UUID.randomUUID())).getMessage());
+        assertEquals("lines[0].productId: El producto no está en la compra",
+            rejected(receive(purchase, version, UUID.randomUUID(), "1", UUID.randomUUID())).getMessage());
+        var early = assertThrows(ServiceException.class, () -> service.register(
+            receive(purchase, version, PRODUCT, "1", UUID.randomUUID()), ACTOR, "Luis", DATE));
+        assertEquals("receptionDate: No puede ser posterior a hoy", early.getMessage());
+        assertEquals(0, receptionRepository.count());
+        assertTrue(movements().isEmpty());
+    }
+
+    @Test
+    void staleVersionAndCompletePurchasesConflict() {
+        var purchase = registered(ReceptionStatus.PENDING);
+        assertEquals(ErrorCode.ALREADY_EXISTS,
+            rejected(receive(purchase, purchase.getVersion() + 1, PRODUCT, "1", UUID.randomUUID())).getCode());
+
+        var complete = registered(ReceptionStatus.COMPLETE);
+        assertEquals(ReceptionService.ALREADY_COMPLETE,
+            rejected(receive(complete, complete.getVersion(), PRODUCT, "1", UUID.randomUUID())).getMessage());
+        var detail = service.list(10, complete.getId());
+        assertTrue(detail.receptions().isEmpty());
+        assertEquals(0, detail.products().getFirst().pending().signum());
+    }
+
+    @Test
+    void draftsExpensesAndOtherCompaniesAreNotFound() {
+        var draft = create(purchase(10, supplier, PurchaseStatus.DRAFT, PaymentCondition.CASH));
+        var expense = create(expense(10, supplier, PurchaseStatus.REGISTERED));
+        var purchase = registered(ReceptionStatus.PENDING);
+        for (var lookup : List.<Callable<?>>of(() -> service.list(10, draft.getId()),
+                () -> service.list(10, expense.getId()), () -> service.list(11, purchase.getId()))) {
+            assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, lookup::call).getCode());
+        }
+    }
+
+    @Test
+    void twoSimultaneousReceptionsNeverReceiveMoreThanBought() throws Exception {
+        var purchase = registered(ReceptionStatus.PENDING);
+        var tasks = new ArrayList<Callable<Boolean>>();
+        for (int i = 0; i < 2; i++) {
+            tasks.add(() -> {
+                try {
+                    service.register(receive(purchase, purchase.getVersion(), PRODUCT, "2", UUID.randomUUID()), ACTOR,
+                        "Luis Almacén", DATE.plusDays(1));
+                    return true;
+                } catch (ServiceException e) {
+                    assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+                    return false;
+                }
+            });
+        }
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            int accepted = 0;
+            for (var result : pool.invokeAll(tasks)) if (result.get()) accepted++;
+            assertEquals(1, accepted);
+        }
+        assertEquals(1, movements().size());
+    }
+}

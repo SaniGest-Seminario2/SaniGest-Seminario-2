@@ -225,6 +225,20 @@ class ProductGatewayControllerTest {
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
+    @Test
+    void listsStockMovementsWithSignedQuantitiesAndNullDocuments() {
+        web.get().uri(DETAIL + "/stock-movements?page=1&size=5").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.data.items[0].kind").isEqualTo("SALES_INVOICE")
+            .jsonPath("$.data.items[0].quantity").isEqualTo("-2.5")
+            .jsonPath("$.data.items[0].documentNumber").isEqualTo("FAC-000001")
+            .jsonPath("$.data.items[1].kind").isEqualTo("INITIAL")
+            .jsonPath("$.data.items[1].documentId").isEqualTo(null)
+            .jsonPath("$.data.page").isEqualTo(1);
+        web.get().uri(DETAIL + "/stock-movements?size=500").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+    }
+
     private final class Backend extends ProductServiceGrpc.ProductServiceImplBase {
 
         @Override
@@ -242,6 +256,20 @@ class ProductGatewayControllerTest {
         @Override
         public void updateProduct(UpdateProductRequest request, StreamObserver<ProductResponse> observer) {
             respond(request, detail(request.getProduct(), request.getVersion() + 1), observer);
+        }
+
+        @Override
+        public void listStockMovements(ListStockMovementsRequest request,
+                StreamObserver<ListStockMovementsResponse> observer) {
+            respond(request, ListStockMovementsResponse.newBuilder()
+                .addMovements(StockMovement.newBuilder().setId("2").setQuantity("-2.5").setStockAfter("0.5")
+                    .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_SALES_INVOICE).setDocumentId("d")
+                    .setDocumentNumber("FAC-000001"))
+                .addMovements(StockMovement.newBuilder().setId("1").setQuantity("3").setStockAfter("3")
+                    .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_INITIAL))
+                .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize()).setTotalElements(7)
+                    .setTotalPages(2))
+                .build(), observer);
         }
 
         @Override

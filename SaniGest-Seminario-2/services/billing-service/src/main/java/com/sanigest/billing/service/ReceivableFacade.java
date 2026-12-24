@@ -3,6 +3,7 @@ package com.sanigest.billing.service;
 import com.sanigest.billing.client.CompanyPermissionClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.CustomerBalance;
 import com.sanigest.billing.dtos.PaymentResult;
 import com.sanigest.billing.dtos.ReceivableDetail;
 import com.sanigest.billing.dtos.ReceivablePage;
@@ -13,6 +14,7 @@ import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -52,6 +54,12 @@ public class ReceivableFacade {
     public <T> ReceivablePage<T> list(ReceivableQuery query, String authorization, Function<Invoice, T> mapper) {
         permissions.requirePermission(query.companyId(), READ, authorization);
         return service.list(query, mapper);
+    }
+
+    /** Saldo pendiente de varios clientes (columna del listado de clientes). */
+    public List<CustomerBalance> balances(long companyId, List<UUID> customerIds, String authorization) {
+        permissions.requirePermission(companyId, READ, authorization);
+        return service.balances(companyId, customerIds);
     }
 
     /** Una sola llamada a Company Service decide la ficha y el historial. */

@@ -38,7 +38,7 @@ export type UpdateSupplierRequest = CreateSupplierRequest & { version: number }
 export type SupplierDetail = SupplierBody & {
   /** Bloqueo optimista: se devuelve tal cual en el `PUT`. */
   version: number
-  /** Cadena con 2 decimales; `null` hasta que exista Cuentas por pagar. */
+  /** Lo que se le debe en compras y gastos a crédito (2 decimales); `null` sin permiso para ver Cuentas por pagar. */
   outstandingBalance: string | null
 }
 
@@ -52,7 +52,7 @@ export type SupplierListItem = {
   category: SupplierCategory | null
   paymentTerm: SupplierPaymentTerm
   status: SupplierStatus
-  /** Cadena con 2 decimales. La calcula Cuentas por pagar (finance-service): hoy siempre `null`. */
+  /** Lo que se le debe (2 decimales); `null` sin permiso para ver Cuentas por pagar. */
   outstandingBalance: string | null
 }
 

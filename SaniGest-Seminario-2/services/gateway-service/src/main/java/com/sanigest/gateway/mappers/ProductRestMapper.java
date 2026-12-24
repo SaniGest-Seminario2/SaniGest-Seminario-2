@@ -2,6 +2,7 @@ package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
+import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductListItem;
 import com.sanigest.contract.catalog.v1.ProductResponse;
@@ -10,11 +11,13 @@ import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.StockMovement;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.ProductDetailBody;
 import com.sanigest.gateway.dtos.ProductListItemBody;
 import com.sanigest.gateway.dtos.ProductSummaryBody;
+import com.sanigest.gateway.dtos.StockMovementBody;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -42,6 +45,7 @@ public final class ProductRestMapper {
     private static final String UNIT = "PRODUCT_UNIT_";
     private static final String STATUS = "PRODUCT_STATUS_";
     private static final String STOCK_STATUS = "STOCK_STATUS_";
+    private static final String MOVEMENT_KIND = "STOCK_MOVEMENT_KIND_";
     private static final String UNSPECIFIED = "UNSPECIFIED";
 
     private ProductRestMapper() {}
@@ -94,6 +98,18 @@ public final class ProductRestMapper {
             emptyToNull(p.getCurrentStock()),
             optionalName(p.getStockStatus(), STOCK_STATUS),
             domainName(p.getStatus(), STATUS));
+    }
+
+    public static PageBody<StockMovementBody> movements(ListStockMovementsResponse r) {
+        var page = r.getPage();
+        return new PageBody<>(r.getMovementsList().stream().map(ProductRestMapper::movement).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    private static StockMovementBody movement(StockMovement m) {
+        return new StockMovementBody(m.getId(), domainName(m.getKind(), MOVEMENT_KIND), m.getQuantity(),
+            m.getStockAfter(), emptyToNull(m.getDocumentId()), emptyToNull(m.getDocumentNumber()),
+            instant(m.getOccurredAt()));
     }
 
     public static ProductSummaryBody summary(ProductSummaryResponse r) {

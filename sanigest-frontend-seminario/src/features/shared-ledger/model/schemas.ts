@@ -1,6 +1,6 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
-import { DATE_MESSAGE } from '@/shared/forms/decimalFields'
+import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { fromCents, toCents } from '@/shared/lib/decimal'
@@ -12,10 +12,9 @@ import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, type LedgerPaymentFields, type
 export const REFERENCE_MAX = 50
 export const NOTES_MAX = 500
 
-export const AMOUNT_POSITIVE = 'Debe ser mayor que 0'
+export { AMOUNT_POSITIVE, DATE_IN_FUTURE }
 /** Mismo texto que el 400 del servidor (`amount: Supera el saldo pendiente`). */
 export const AMOUNT_OVER_BALANCE = 'Supera el saldo pendiente'
-export const DATE_IN_FUTURE = 'No puede ser posterior a hoy'
 export const REFERENCE_REQUIRED = 'Es obligatoria con transferencia o cheque'
 
 export type PaymentFormValues = {

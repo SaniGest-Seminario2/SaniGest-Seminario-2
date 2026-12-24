@@ -1,6 +1,7 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
 import com.sanigest.contract.billing.v1.Payment;
@@ -11,6 +12,7 @@ import com.sanigest.contract.billing.v1.ReceivableSort;
 import com.sanigest.contract.billing.v1.ReceivableStatusFilter;
 import com.sanigest.contract.billing.v1.ReceivableSummary;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
+import com.sanigest.gateway.dtos.CustomerBalanceBody;
 import com.sanigest.gateway.dtos.PaymentBody;
 import com.sanigest.gateway.dtos.ReceivableBody;
 import com.sanigest.gateway.dtos.ReceivableListItemBody;
@@ -21,6 +23,7 @@ import com.sanigest.gateway.dtos.RegisteredPaymentBody;
 import io.grpc.Status;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -41,6 +44,10 @@ public final class ReceivableRestMapper {
     private static final String PAYMENT_STATUS = "INVOICE_PAYMENT_STATUS_";
 
     private ReceivableRestMapper() {}
+
+    public static List<CustomerBalanceBody> balances(CustomerBalancesResponse r) {
+        return r.getBalancesList().stream().map(b -> new CustomerBalanceBody(b.getCustomerId(), b.getOutstanding())).toList();
+    }
 
     public static ReceivableStatusFilter parseStatus(String value) {
         return parse(value, STATUS_FILTER, ReceivableStatusFilter.class,

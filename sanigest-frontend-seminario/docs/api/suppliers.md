@@ -74,7 +74,7 @@ Textos del 400 (los mismos que clientes donde aplica):
 |---|---|
 | `name` | `Es obligatorio` · `Debe tener como máximo 200 caracteres` |
 | `taxId` | `Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido` |
-| `phone` | `Debe ser un teléfono válido (10 dígitos con 809, 829 u 849, o internacional con + y código de país)` |
+| `phone` | `Debe ser un teléfono válido (10 dígitos con 809, 829 u 849, o internacional con + y código de país)` · `Con crédito, indica un teléfono o un correo` (con `CREDIT` o `BOTH`, si también falta `email`) |
 | `email` | `Debe ser un correo electrónico válido` |
 | `creditTermDays` | `Es obligatorio cuando la condición de pago es a crédito` · `No aplica cuando la condición de pago es de contado` · `Debe ser 15, 30, 60 o 90 días` · `Debe ser un número entero` (gateway) |
 | otros textos | `Debe tener como máximo N caracteres` |
@@ -111,8 +111,8 @@ type SupplierListItem = {
 }
 ```
 
-`outstandingBalance` lo calculará Cuentas por pagar (finance-service, planificado), no purchasing: **hoy siempre es
-`null`** y la pantalla muestra "—". Errores: `400` con `campo: mensaje; ...`, `401`, `403`, `404` (la pantalla muestra
+`outstandingBalance` es lo que se le debe en operaciones a crédito registradas. Es `null` sin permiso para ver Cuentas por
+pagar, y la pantalla muestra "—". Errores: `400` con `campo: mensaje; ...`, `401`, `403`, `404` (la pantalla muestra
 "El listado de proveedores aún no está disponible."), `503`/`504` (lectura: se puede reintentar).
 
 ## Ficha y edición
@@ -127,7 +127,7 @@ type SupplierListItem = {
 ```ts
 type SupplierDetail = SupplierBody & {
   version: number                    // bloqueo optimista
-  outstandingBalance: string | null  // null hasta que exista Cuentas por pagar
+  outstandingBalance: string | null  // null sin permiso para ver Cuentas por pagar
 }
 
 type UpdateSupplierRequest = CreateSupplierRequest & { version: number }

@@ -27,6 +27,8 @@ export const PERMISSIONS = [
   'PRODUCTS_COST_READ',
   'PRODUCTS_CREATE',
   'PRODUCTS_UPDATE',
+  // Historial de existencias de un producto: lo tienen todos los roles.
+  'INVENTORY_READ',
   // Compras y activos (PURCHASES_*) y gastos (EXPENSES_*): ver src/features/purchases/api/contract.md.
   'PURCHASES_READ',
   'PURCHASES_CREATE',

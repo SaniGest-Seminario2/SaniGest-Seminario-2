@@ -5,6 +5,7 @@ import {
   type SupplierDetail, type SupplierListItem,
 } from '@/features/suppliers/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
+import { CREDIT_CONTACT_REQUIRED } from '@/shared/forms/fieldSchemas'
 import {
   companyOf, fold, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, seedRnc, splitVersion,
 } from './support'
@@ -145,6 +146,9 @@ export function validateCreateSupplier(raw: unknown): { errors: string[] } | { r
   if (!errors.has('paymentTerm') && !errors.has('creditTermDays')) {
     if (input.paymentTerm === 'CASH' && days !== undefined) errors.set('creditTermDays', CREDIT_TERM_FORBIDDEN)
     if (input.paymentTerm !== 'CASH' && days === undefined) errors.set('creditTermDays', CREDIT_TERM_REQUIRED)
+  }
+  if (!errors.has('paymentTerm') && !errors.has('phone') && !errors.has('email') && input.paymentTerm !== 'CASH' && !input.phone.trim() && !input.email.trim()) {
+    errors.set('phone', CREDIT_CONTACT_REQUIRED)
   }
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
 

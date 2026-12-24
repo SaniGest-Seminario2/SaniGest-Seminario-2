@@ -14,6 +14,7 @@ import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductPicker } from '@/features/products/ProductPicker'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
+import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { todayIso, trimPercent } from '@/shared/lib/businessDate'
 import { taxableOf } from '@/shared/lib/decimal'
@@ -134,6 +135,12 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
     over.forEach(({ index, available }) => setError(`lines.${index}.quantity`, { message: insufficientStock(available) }))
     return over.length > 0
   }
+  /** El NCF se asigna al emitir, con la fecha de emisión: no puede ser futura. */
+  function rejectFutureDate(values: InvoiceFormOutput) {
+    const future = values.issueDate > todayIso()
+    if (future) setError('issueDate', { message: DATE_IN_FUTURE }, { shouldFocus: true })
+    return future
+  }
   const isCredit = paymentCondition === 'CREDIT'
   const noTaxId = customerId !== '' && customerTaxId.trim() === ''
 
@@ -200,7 +207,11 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
     <Panel className={styles.panel}>
       <FormNotice>{notice}</FormNotice>
       {/* Enter o "Emitir factura" piden confirmación; "Guardar borrador" guarda directamente. */}
-      <form onSubmit={(event) => void handleSubmit((values) => { if (!rejectOverStock(values)) setToIssue(values) })(event)} noValidate>
+      <form onSubmit={(event) => void handleSubmit((values) => {
+        // Se evalúan ambas para mostrar todos los errores a la vez.
+        const rejected = [rejectFutureDate(values), rejectOverStock(values)].includes(true)
+        if (!rejected) setToIssue(values)
+      })(event)} noValidate>
         <div className={styles.heading}>
           <h2>{draft ? 'Editar factura' : 'Nueva factura'}</h2>
           <Badge tone="neutral">Borrador</Badge>
@@ -224,9 +235,9 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
           {draft && customerId === draft.customerId && (
             <InactiveCustomerNote companyId={companyId} id={draft.customerId} name={draft.customerName} />
           )}
-          <SelectField label="Tipo de comprobante" options={receiptOptions} {...register('receiptType')}
+          <SelectField label="Tipo de comprobante" required options={receiptOptions} {...register('receiptType')}
             hint={noTaxId ? NO_TAX_ID_HINT : undefined} error={errors.receiptType?.message} />
-          <SelectField label="Condición de pago" options={PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] }))}
+          <SelectField label="Condición de pago" required options={PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] }))}
             {...register('paymentCondition', { onChange: (event: { target: { value: string } }) => changePaymentCondition(event.target.value as PaymentCondition) })}
             error={errors.paymentCondition?.message} />
           <TextField label="Fecha de emisión" type="date" required {...register('issueDate')} error={errors.issueDate?.message} />
@@ -271,15 +282,15 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
                 <InactiveProductNote companyId={companyId} id={savedLine.productId} name={savedLine.productName} />
               )}
               <div className={styles.fields}>
-                <TextField label="Cantidad" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
+                <TextField label="Cantidad" placeholder="Ej.: 2" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
                   hint={stockHint(index)} error={lineErrors?.quantity?.message} />
                 <Controller control={control} name={`lines.${index}.unitPrice`} render={({ field }) => (
                   <MoneyInput label="Precio unitario (RD$)" showPrefix={false} {...field} disabled
                     hint="Precio del catálogo. Para rebajarlo, usa el descuento." error={lineErrors?.unitPrice?.message} />
                 )} />
-                <TextField label="Descuento (%)" inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
+                <TextField label="Descuento (%)" placeholder="Ej.: 5" inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
                   error={lineErrors?.discountPercent?.message} />
-                <SelectField label="ITBIS" options={itbisOptions} {...register(`lines.${index}.itbis`)} error={lineErrors?.itbis?.message} />
+                <SelectField label="ITBIS" required options={itbisOptions} {...register(`lines.${index}.itbis`)} error={lineErrors?.itbis?.message} />
               </div>
               <div className={styles.lineRow}>
                 <span>Importe antes de impuestos</span>
@@ -291,7 +302,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
         {linesError && <p className={styles.error} role="alert">{linesError}</p>}
 
         <div className={styles.notes}>
-          <TextAreaField label="Observaciones" rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
+          <TextAreaField label="Observaciones" placeholder="Condiciones, garantía o información adicional para el cliente..." rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
         </div>
 
         <dl className={styles.totals} aria-label="Totales" aria-live="polite">

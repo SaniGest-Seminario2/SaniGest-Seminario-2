@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { maxLengthMessage as max, optionalEmail, optionalPhone, optionalText, REQUIRED, RNC_MESSAGE, TAX_ID_MESSAGE } from '@/shared/forms/fieldSchemas'
+import { CREDIT_CONTACT_REQUIRED, maxLengthMessage as max, optionalEmail, optionalPhone, optionalText, REQUIRED, RNC_MESSAGE, TAX_ID_MESSAGE } from '@/shared/forms/fieldSchemas'
 import { isValidRnc, isValidTaxId, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
 import {
   FISCAL_RECEIPT_SERIES, TAX_ID_REQUIRED, type CustomerCategory, type CustomerStatus, type CustomerType,
@@ -31,6 +31,9 @@ export const customerSchema = z.object({
   status: z.enum(STATUSES, { error: REQUIRED }),
   notes: optionalText(1000),
 }).superRefine((values, ctx) => {
+  if (values.paymentTerm !== 'CASH' && values.primaryPhone === '' && values.email === '') {
+    ctx.addIssue({ code: 'custom', path: ['primaryPhone'], message: CREDIT_CONTACT_REQUIRED })
+  }
   // Reglas cruzadas de `CustomerPolicy`: el comprobante decide si el documento es obligatorio y el tipo, cuál vale.
   const taxId = normalizeTaxId(values.taxId)
   if (taxId === null) {

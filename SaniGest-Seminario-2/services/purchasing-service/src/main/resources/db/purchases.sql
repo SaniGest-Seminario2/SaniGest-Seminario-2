@@ -42,3 +42,23 @@ ALTER TABLE purchases ADD CONSTRAINT ck_purchases_payment_status
 ALTER TABLE purchase_lines DROP CONSTRAINT IF EXISTS ck_purchase_lines_values;
 ALTER TABLE purchase_lines ADD CONSTRAINT ck_purchase_lines_values
     CHECK (quantity > 0 AND unit_cost >= 0 AND discount_percent BETWEEN 0 AND 100 AND itbis_rate BETWEEN 0 AND 100);
+
+-- Recepciones de mercancia: una compra puede recibirse en varias entregas.
+CREATE TABLE IF NOT EXISTS purchase_reception_sequences (
+    company_id BIGINT PRIMARY KEY,
+    last_value BIGINT NOT NULL CHECK (last_value > 0)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_purchase_receptions_company_number ON purchase_receptions (company_id, number);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_purchase_receptions_company_idempotency_key
+    ON purchase_receptions (company_id, idempotency_key);
+
+CREATE INDEX IF NOT EXISTS ix_purchase_receptions_purchase ON purchase_receptions (company_id, purchase_id, number);
+
+ALTER TABLE purchase_receptions DROP CONSTRAINT IF EXISTS fk_purchase_receptions_purchase;
+ALTER TABLE purchase_receptions ADD CONSTRAINT fk_purchase_receptions_purchase
+    FOREIGN KEY (purchase_id) REFERENCES purchases (id);
+
+ALTER TABLE purchase_reception_lines DROP CONSTRAINT IF EXISTS ck_purchase_reception_lines_quantity;
+ALTER TABLE purchase_reception_lines ADD CONSTRAINT ck_purchase_reception_lines_quantity CHECK (quantity > 0);

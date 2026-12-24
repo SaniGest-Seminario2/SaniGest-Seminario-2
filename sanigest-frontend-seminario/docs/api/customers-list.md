@@ -61,7 +61,12 @@ type CustomerDetail = Omit<CustomerBody, 'country'> & {
 type UpdateCustomerRequest = CreateCustomerRequest & { version: number }
 ```
 
-`outstandingBalance` y `customersWithBalance` los calculará Cuentas por cobrar: son `null` hasta que exista.
+`outstandingBalance` es siempre `null` en estas respuestas: el saldo sale de
+`GET /companies/{companyId}/receivables/customer-balances?customerIds=a,b` (1 a 100 ids, `RECEIVABLES_READ`). Sin ese
+permiso, la columna y el campo no se muestran.
+
+Con `paymentTerm` `CREDIT` o `BOTH` hace falta `primaryPhone` o `email`; si faltan los dos, 400 en `primaryPhone`:
+`Con crédito, indica un teléfono o un correo`.
 
 ## Listado
 

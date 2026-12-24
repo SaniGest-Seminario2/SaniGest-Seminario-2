@@ -15,14 +15,14 @@ import {
 } from '@/shared/ui'
 import { addDays, todayIso, toPurchaseFormValues, trimPercent } from './model/mappers'
 import {
-  CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, typeDefaults,
+  CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, registrationIssues, typeDefaults,
   WAREHOUSE_MAX, type PurchaseFormOutput, type PurchaseFormValues,
 } from './model/schemas'
 import { calculateExpense, calculateLine, sumAmounts } from './model/totals'
 import {
   ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS,
   PAYMENT_CONDITIONS, PURCHASE_TYPE_OPTION_LABELS, PURCHASE_TYPES, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, RECEPTION_STATUS_LABELS,
-  RECEPTION_STATUSES, type PurchaseDetail, type PurchaseStatus, type PurchaseType,
+  REGISTRABLE_RECEPTIONS, type PurchaseDetail, type PurchaseStatus, type PurchaseType,
 } from './model/types'
 import styles from './PurchaseForm.module.css'
 
@@ -31,6 +31,10 @@ const options = <T extends string>(values: readonly T[], labels: Readonly<Record
 
 export const CREDIT_NOTICE = 'La obligación pendiente se gestionará en Cuentas por pagar.'
 export const CASH_NOTICE = 'El desembolso debe registrarse y confirmarse en Cuentas por pagar.'
+
+export const NCF_HINT = 'Obligatorio para registrar; un borrador puede guardarse sin él.'
+export const RECEPTION_HINT = 'Si llega por partes, elige pendiente y anota cada entrega en la pestaña Recepciones.'
+const PENDING_NOTICE = 'La mercancía queda pendiente: sus existencias se suman al anotar cada entrega en Recepciones.'
 
 export type PurchaseSubmit = { values: PurchaseFormOutput; status: PurchaseStatus }
 
@@ -119,30 +123,37 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
     }
   }
 
+  /** Un borrador puede quedar incompleto; un registro no. */
+  function review(values: PurchaseFormOutput) {
+    const issues = registrationIssues(values, todayIso())
+    issues.forEach(({ path, message }, i) => setError(path, { message }, { shouldFocus: i === 0 }))
+    if (issues.length === 0) setToRegister(values)
+  }
+
   const linesError = errors.lines?.root?.message ?? errors.lines?.message
   return (
     <Panel className={styles.panel}>
       <FormNotice>{notice}</FormNotice>
       {/* Enter o "Registrar operación" piden confirmación; "Guardar borrador" guarda directamente. */}
-      <form onSubmit={(event) => void handleSubmit((values) => setToRegister(values))(event)} noValidate>
+      <form onSubmit={(event) => void handleSubmit(review)(event)} noValidate>
         <h2>{draft ? `Editar borrador ${draft.number}` : 'Registrar compra o gasto'}</h2>
 
         <h3>Información general</h3>
         <div className={styles.grid}>
-          <SelectField label="Tipo de operación" options={options(PURCHASE_TYPES.filter((t) => t === type || allowedTypes.includes(t)), PURCHASE_TYPE_OPTION_LABELS)} value={type}
+          <SelectField label="Tipo de operación" required options={options(PURCHASE_TYPES.filter((t) => t === type || allowedTypes.includes(t)), PURCHASE_TYPE_OPTION_LABELS)} value={type}
             onChange={(event) => changeType(event.target.value as PurchaseType)} error={errors.type?.message} />
           <Controller control={control} name="supplierId" render={({ field }) => (
             <SupplierPicker companyId={companyId} label="Proveedor" emptyLabel="Seleccionar proveedor" required
               currentName={draft?.supplierName ?? null} {...field} error={errors.supplierId?.message} />
           )} />
           <TextField label="Fecha del documento" type="date" required {...register('documentDate')} error={errors.documentDate?.message} />
-          <TextField label="Factura del proveedor" autoComplete="off" maxLength={INVOICE_MAX} {...register('supplierInvoiceNumber')}
+          <TextField label="Factura del proveedor" placeholder="Ej.: FAC-2401" autoComplete="off" maxLength={INVOICE_MAX} {...register('supplierInvoiceNumber')}
             error={errors.supplierInvoiceNumber?.message} />
-          <SelectField label="Tipo de comprobante" options={options(RECEIPT_TYPES, RECEIPT_TYPE_LABELS)} {...register('receiptType')}
+          <SelectField label="Tipo de comprobante" required options={options(RECEIPT_TYPES, RECEIPT_TYPE_LABELS)} {...register('receiptType')}
             error={errors.receiptType?.message} />
-          <TextField label="NCF o e-NCF" autoComplete="off" disabled={receiptType === 'OTRO'} placeholder="B0100000001"
-            {...register('ncf')} error={receiptType === 'OTRO' ? undefined : errors.ncf?.message} />
-          <SelectField label="Condición de pago" options={options(PAYMENT_CONDITIONS, PAYMENT_CONDITION_LABELS)}
+          <TextField label="NCF o e-NCF" autoComplete="off" disabled={receiptType === 'OTRO'} required={receiptType !== 'OTRO'}
+            placeholder="B0100000001" hint={receiptType === 'OTRO' ? undefined : NCF_HINT} {...register('ncf')} error={receiptType === 'OTRO' ? undefined : errors.ncf?.message} />
+          <SelectField label="Condición de pago" required options={options(PAYMENT_CONDITIONS, PAYMENT_CONDITION_LABELS)}
             {...register('paymentCondition', { onChange: (event: { target: { value: string } }) => changePaymentCondition(event.target.value) })}
             error={errors.paymentCondition?.message} />
           {isCredit && (
@@ -154,14 +165,14 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
           <section>
             <h3 className={styles.section}>Detalle del gasto</h3>
             <div className={styles.grid}>
-              <SelectField label="Categoría" options={options(EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS)} {...register('expense.category')}
+              <SelectField label="Categoría" required options={options(EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS)} {...register('expense.category')}
                 error={errors.expense?.category?.message} />
-              <TextField label="Concepto" required autoComplete="off" maxLength={CONCEPT_MAX} {...register('expense.concept')}
+              <TextField label="Concepto" placeholder="Ej.: Factura de electricidad de noviembre" required autoComplete="off" maxLength={CONCEPT_MAX} {...register('expense.concept')}
                 error={errors.expense?.concept?.message} />
               <Controller control={control} name="expense.amount" render={({ field }) => (
-                <MoneyInput label="Importe sin ITBIS (RD$)" showPrefix={false} {...field} error={errors.expense?.amount?.message} />
+                <MoneyInput label="Importe sin ITBIS (RD$)" required showPrefix={false} {...field} error={errors.expense?.amount?.message} />
               )} />
-              <SelectField label="ITBIS" options={rateOptions} {...register('expense.itbisRate')} error={errors.expense?.itbisRate?.message} />
+              <SelectField label="ITBIS" required options={rateOptions} {...register('expense.itbisRate')} error={errors.expense?.itbisRate?.message} />
             </div>
           </section>
         ) : (
@@ -183,7 +194,7 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
                   </div>
                   <div className={styles.grid}>
                     {isAsset
-                      ? <TextField label="Descripción del activo" required autoComplete="off" {...register(`lines.${index}.description`)}
+                      ? <TextField label="Descripción del activo" placeholder="Ej.: Computadora portátil 14&quot;" required autoComplete="off" {...register(`lines.${index}.description`)}
                           error={lineErrors?.description?.message} />
                       : <Controller control={control} name={`lines.${index}.productId`} render={({ field }) => (
                           <ProductPicker companyId={companyId} types={['PRODUCT']} currentName={draft?.lines[index]?.productName ?? null} {...field}
@@ -194,14 +205,14 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
                               if (product) setValue(`lines.${index}.unitCost`, product.cost ?? '0.00', { shouldDirty: true })
                             }} />
                         )} />}
-                    <TextField label="Cantidad" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
+                    <TextField label="Cantidad" placeholder="Ej.: 10" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
                       error={lineErrors?.quantity?.message} />
                     <Controller control={control} name={`lines.${index}.unitCost`} render={({ field }) => (
-                      <MoneyInput label="Costo unitario (RD$)" showPrefix={false} {...field} error={lineErrors?.unitCost?.message} />
+                      <MoneyInput label="Costo unitario (RD$)" required showPrefix={false} {...field} error={lineErrors?.unitCost?.message} />
                     )} />
-                    <TextField label="Descuento (%)" inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
+                    <TextField label="Descuento (%)" placeholder="Ej.: 5" inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
                       error={lineErrors?.discountPercent?.message} />
-                    <SelectField label="ITBIS" options={rateOptions} {...register(`lines.${index}.itbisRate`)}
+                    <SelectField label="ITBIS" required options={rateOptions} {...register(`lines.${index}.itbisRate`)}
                       error={lineErrors?.itbisRate?.message} />
                   </div>
                   <p className={styles.lineTotal}>Total del artículo: <output>{formatMoney(lineAmounts[index]?.total ?? '0.00')}</output></p>
@@ -211,13 +222,13 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
             {linesError && <p className={styles.error} role="alert">{linesError}</p>}
             {isAsset ? (
               <div className={styles.grid}>
-                <SelectField label="Categoría del activo" options={options(ASSET_CATEGORIES, ASSET_CATEGORY_LABELS)}
+                <SelectField label="Categoría del activo" required options={options(ASSET_CATEGORIES, ASSET_CATEGORY_LABELS)}
                   {...register('assetCategory')} error={errors.assetCategory?.message} />
               </div>
             ) : (
               <div className={styles.grid}>
-                <SelectField label="Recepción" options={options(RECEPTION_STATUSES, RECEPTION_STATUS_LABELS)} {...register('receptionStatus')}
-                  error={errors.receptionStatus?.message} />
+                <SelectField label="Recepción" required options={options(REGISTRABLE_RECEPTIONS, RECEPTION_STATUS_LABELS)}
+                  hint={RECEPTION_HINT} {...register('receptionStatus')} error={errors.receptionStatus?.message} />
                 <TextField label="Almacén" placeholder="Almacén principal" autoComplete="off" maxLength={WAREHOUSE_MAX}
                   {...register('warehouse')} error={errors.warehouse?.message} />
               </div>
@@ -227,7 +238,7 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
 
         <h3 className={styles.section}>Documentación</h3>
         <div className={styles.notes}>
-          <TextAreaField label="Observaciones" rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
+          <TextAreaField label="Observaciones" placeholder="Condiciones de entrega, acuerdos o información adicional..." rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
         </div>
 
         <dl className={styles.totals} aria-label="Totales">
@@ -250,7 +261,11 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
       </form>
 
       <ConfirmDialog open={toRegister !== null} title="¿Registrar la operación?" confirmLabel="Registrar operación"
-        description={<p>Una vez registrada no podrá editarse.</p>} loading={saving}
+        loading={saving}
+        description={<>
+          <p>Una vez registrada no podrá editarse.</p>
+          {toRegister?.type === 'PURCHASE' && toRegister.receptionStatus === 'PENDING' && <p>{PENDING_NOTICE}</p>}
+        </>}
         onConfirm={() => {
           const values = toRegister
           setToRegister(null)

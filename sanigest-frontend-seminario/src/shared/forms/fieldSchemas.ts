@@ -4,6 +4,9 @@ import { z } from 'zod'
  * Esquemas de campo compartidos entre formularios (clientes, proveedores…), con los mismos textos que el backend.
  * Todos aceptan el campo vacío: la obligatoriedad la decide cada formulario.
  */
+/** Regla de `CustomerPolicy` y `SupplierPolicy`: a quien compra o vende a crédito hay que poder contactarlo. */
+export const CREDIT_CONTACT_REQUIRED = 'Con crédito, indica un teléfono o un correo'
+export const CREDIT_CONTACT_HINT = 'Con crédito es obligatorio un teléfono o un correo.'
 export const REQUIRED = 'Es obligatorio'
 export const maxLengthMessage = (n: number) => `Debe tener como máximo ${n} caracteres`
 

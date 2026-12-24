@@ -12,6 +12,7 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
 import com.sanigest.purchasing.dtos.PageResult;
+import com.sanigest.purchasing.dtos.SupplierDetail;
 import com.sanigest.purchasing.dtos.SupplierQuery;
 import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
 import com.sanigest.purchasing.entity.Supplier;
@@ -26,6 +27,7 @@ import com.sanigest.validation.ValidationErrors;
 
 import jakarta.validation.Validator;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
@@ -115,7 +117,8 @@ public class SupplierGrpcMapper {
         return query;
     }
 
-    public SupplierSummary toSummary(Supplier supplier) {
+    /** @param outstanding {@code null} si el usuario no puede ver cuentas por pagar */
+    public SupplierSummary toSummary(Supplier supplier, BigDecimal outstanding) {
         return SupplierSummary.newBuilder()
             .setId(supplier.getId().toString())
             .setName(supplier.getName())
@@ -127,6 +130,7 @@ public class SupplierGrpcMapper {
                 "SUPPLIER_PAYMENT_TERM_" + supplier.getPaymentTerm().name()))
             .setStatus(com.sanigest.contract.purchasing.v1.SupplierStatus.valueOf(
                 "SUPPLIER_STATUS_" + supplier.getStatus().name()))
+            .setOutstandingBalance(outstanding == null ? "" : outstanding.toPlainString())
             .build();
     }
 
@@ -143,6 +147,12 @@ public class SupplierGrpcMapper {
             ? com.sanigest.contract.purchasing.v1.SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED
             : com.sanigest.contract.purchasing.v1.SupplierCategory.valueOf(
                 "SUPPLIER_CATEGORY_" + supplier.getCategory().name());
+    }
+
+    public SupplierResponse toResponse(SupplierDetail detail) {
+        var response = toResponse(detail.supplier());
+        return detail.outstanding() == null ? response
+            : response.toBuilder().setOutstandingBalance(detail.outstanding().toPlainString()).build();
     }
 
     public SupplierResponse toResponse(Supplier supplier) {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
@@ -8,8 +8,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { tokenReceived } from '@/features/auth/authSlice'
 import { selectActiveCompanyId, companySelected } from '@/features/company/activeCompanySlice'
 import { customersApi } from '@/features/customers/api/customersApi'
+import { NO_RECEIVABLES_ACCESS, NO_SALES_ACCESS, PAYMENTS_TEXT } from '@/features/customers/CustomerAccount'
 import { suppliersApi } from '@/features/suppliers/api/suppliersApi'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
+import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { routes } from './router'
@@ -31,6 +33,7 @@ afterEach(() => {
   server.resetHandlers()
   resetCustomersMock()
   resetSuppliersMock()
+  resetReceivablesMock()
   vi.unstubAllEnvs()
 })
 afterAll(() => server.close())
@@ -366,15 +369,24 @@ describe.each(MODULES)('$resource: edición', (m) => {
 describe('customers: pestañas de la ficha', () => {
   const path = `/customers/${CUSTOMER_ID(0)}`
 
-  it('Información: orden de la maqueta, sin límite de crédito; sin Cuentas por cobrar el balance es "Sin información"', async () => {
-    setup(path)
+  const FINANCE = [...ALL, 'RECEIVABLES_READ', 'SALES_READ', 'INVOICES_READ']
+  beforeEach(() => {
+    vi.stubEnv('VITE_FEATURE_RECEIVABLES', 'true')
+    vi.stubEnv('VITE_FEATURE_SALES', 'true')
+    vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
+    server.use(...createReceivablesHandlers({ latencyMs: 0 }))
+  })
+
+  it('Información: orden de la maqueta, sin límite de crédito y con el saldo de Cuentas por cobrar', async () => {
+    setup(path, { permissions: FINANCE })
     await screen.findByRole('heading', { level: 2, name: 'Sarai Rodríguez' })
     expect(screen.getByText('Persona física · Activo')).toBeTruthy()
     const labels = [...document.querySelectorAll('article small')].map((e) => e.textContent)
     expect(labels).toEqual(['Teléfono', 'Correo', 'Condición de pago', 'Balance pendiente', 'Cédula o RNC', 'Teléfono alternativo',
       'Dirección', 'Provincia', 'Municipio', 'País', 'Comprobante habitual', 'Categoría', 'Observaciones'])
     const balance = screen.getByText('Balance pendiente').parentElement as HTMLElement
-    expect(within(balance).getByText('Sin información')).toBeTruthy()
+    // 18,500.00 + 3,835.00 + 14,553.34 (21,830.00 menos un tercio); la pagada no suma.
+    expect(await within(balance).findByText('RD$ 36,888.34')).toBeTruthy()
     expect(screen.queryByText(/Límite de crédito|Crédito disponible/)).toBeNull()
   })
 
@@ -394,38 +406,76 @@ describe('customers: pestañas de la ficha', () => {
 
   it('la pestaña va en la URL y no pierde los filtros del listado', async () => {
     const { router } = setup({ pathname: path, search: '?tab=payments', state: { from: '/customers?q=sarai' } })
-    expect(await screen.findByText('El historial de pagos estará disponible cuando se habilite Caja y cobros.')).toBeTruthy()
+    expect(await screen.findByText(PAYMENTS_TEXT)).toBeTruthy()
     expect(button('Pagos').getAttribute('aria-pressed')).toBe('true')
     await userEvent.click(button('Facturas'))
     expect(router.state.location.search).toBe('?tab=invoices')
-    expect(screen.getByText('Las facturas del cliente estarán disponibles próximamente.')).toBeTruthy()
+    expect(screen.getByText(NO_SALES_ACCESS)).toBeTruthy()
     await userEvent.click(button('Estado de cuenta'))
     expect(router.state.location.search).toBe('?tab=statement')
-    expect(screen.getByText('Sin información')).toBeTruthy()
-    expect(screen.getByText('El detalle estará disponible cuando se habilite Cuentas por cobrar.')).toBeTruthy()
+    expect(screen.getByText(NO_RECEIVABLES_ACCESS)).toBeTruthy()
     await userEvent.click(button('Información'))
     expect(router.state.location.search).toBe('')
     await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))
     await waitFor(() => expect(router.state.location.search).toBe('?q=sarai'))
   })
 
-  it('sin balance: "Sin información" en Estado de cuenta', async () => {
-    setup(`/customers/${CUSTOMER_ID(5)}?tab=statement`)
-    expect(await screen.findByText('Sin información')).toBeTruthy()
+  it('sin RECEIVABLES_READ no se muestra ni se pide el saldo', async () => {
+    let calls = 0
+    server.use(http.get(apiUrl('/companies/1/receivables/customer-balances'), () => { calls++ }))
+    setup(path)
+    await screen.findByRole('heading', { level: 2, name: 'Sarai Rodríguez' })
+    expect(screen.queryByText('Balance pendiente')).toBeNull()
+    cleanup()
+    setup('/customers?q=Sarai')
+    await screen.findByRole('cell', { name: 'Sarai Rodríguez' })
+    expect(screen.queryByRole('columnheader', { name: 'Balance pendiente' })).toBeNull()
+    expect(calls).toBe(0)
+  })
+
+  it('listado: el saldo de cada cliente, "RD$ 0.00" si no debe', async () => {
+    setup('/customers?q=Manuel', { permissions: FINANCE })
+    const cellsOf = async (name: string) => within((await screen.findByRole('cell', { name })).closest('tr') as HTMLElement).getAllByRole('cell')
+    // Balance pendiente es la quinta columna.
+    await waitFor(async () => expect((await cellsOf('Ángel Manuel Francis Santana'))[4].textContent).toBe('RD$ 1,475.00'))
+    cleanup()
+    setup('/customers?q=Carmen', { permissions: FINANCE })
+    await waitFor(async () => expect((await cellsOf('Carmen Báez 13'))[4].textContent).toBe('RD$ 0.00'))
+  })
+
+  it('Estado de cuenta: facturas a crédito, también las pagadas, con enlace a su cuenta', async () => {
+    setup(`${path}?tab=statement`, { permissions: FINANCE })
+    const table = await screen.findByRole('table', { name: 'Facturas a crédito' })
+    expect((await within(table).findAllByRole('link')).map((a) => a.textContent)).toEqual(['FAC-900001', 'FAC-900004', 'FAC-900014', 'FAC-900008'])
+    expect(within(table).getAllByRole('link')[0].getAttribute('href')).toMatch(/^\/receivables\//)
+    expect(within(table).getByText(/^Pagad[ao]$/)).toBeTruthy()
+  })
+
+  it('Facturas: las ventas del cliente, con enlace a la factura', async () => {
+    let customerId: string | null = null
+    setup(`${path}?tab=invoices`, { permissions: FINANCE })
+    server.use(http.get(apiUrl('/companies/1/sales'), ({ request }) => {
+      customerId = new URL(request.url).searchParams.get('customerId')
+      return ok({ items: [{
+        invoiceId: 'f1', number: 'FAC-000001', ncf: 'B0200000001', receiptType: 'CONSUMIDOR_FINAL', customerId: CUSTOMER_ID(0), customerName: 'Sarai Rodríguez',
+        issueDate: '2026-12-20', paymentCondition: 'CASH', total: '118.00', collected: '118.00', balance: '0.00', paymentStatus: 'PAID',
+      }], page: 0, size: 10, totalElements: 1, totalPages: 1, summary: {} })
+    }))
+    expect((await screen.findByRole('link', { name: 'FAC-000001' })).getAttribute('href')).toBe('/invoices/f1')
+    expect(customerId).toBe(CUSTOMER_ID(0))
   })
 })
 
 describe('customers: listado y ficha reales, sin edición ni resumen (VITE_FEATURE_CUSTOMERS_EDIT apagado)', () => {
   beforeEach(() => vi.stubEnv('VITE_FEATURE_CUSTOMERS_EDIT', 'false'))
 
-  it('listado: sin indicadores ni "Editar"; el saldo null es "—"', async () => {
+  it('listado: sin indicadores ni "Editar"', async () => {
     let summaryCalls = 0
     setup('/customers')
     server.use(http.get(apiUrl('/companies/1/customers/summary'), () => { summaryCalls++ }))
     const row = (await screen.findByRole('cell', { name: 'Ana Pérez 1' })).closest('tr') as HTMLElement
     expect(within(row).getByRole('link', { name: 'Ver ficha' })).toBeTruthy()
     expect(within(row).queryByRole('link', { name: 'Editar' })).toBeNull()
-    expect(within(row).getAllByRole('cell').map((c) => c.textContent)).toContain('—')
     expect(screen.queryByText('Total de clientes')).toBeNull()
     expect(summaryCalls).toBe(0)
     expect(screen.getByPlaceholderText('Busca por nombre, documento o teléfono')).toBeTruthy()

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useForm, useWatch, type UseFormSetError } from 'react-hook-form'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
+import { CREDIT_CONTACT_HINT } from '@/shared/forms/fieldSchemas'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { countryOptions } from '@/shared/lib/countries'
 import { formatTaxId, isValidRnc, isValidTaxId } from '@/shared/lib/dominicanTaxId'
@@ -46,8 +47,8 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
   } = useForm<CustomerFormInput, unknown, CustomerFormOutput>({ resolver: zodResolver(customerSchema), defaultValues })
   const [submit, saving] = useSingleSubmit((values: CustomerFormOutput) => onSubmit(values, setError))
 
-  const [customerType, fiscalReceiptType, taxId, notes = ''] = useWatch({
-    control, name: ['customerType', 'fiscalReceiptType', 'taxId', 'notes'],
+  const [customerType, fiscalReceiptType, taxId, paymentTerm, notes = ''] = useWatch({
+    control, name: ['customerType', 'fiscalReceiptType', 'taxId', 'paymentTerm', 'notes'],
   })
   const isLegal = customerType === 'LEGAL_ENTITY'
   const taxIdRequired = TAX_ID_REQUIRED.has(fiscalReceiptType)
@@ -58,6 +59,11 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
    */
   function revalidateTaxId() {
     if (isSubmitted || getValues('taxId').trim() !== '' || getFieldState('taxId').error) void trigger('taxId')
+  }
+
+  /** El teléfono puede dar error por el correo o la condición de pago: al cambiarlos se revalida si ya lo tenía. */
+  function revalidateContact() {
+    if (getFieldState('primaryPhone').error) void trigger('primaryPhone')
   }
 
   const typeField = register('customerType', { onChange: revalidateTaxId })
@@ -77,7 +83,7 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
       <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
         <h3>Información general</h3>
         <div className={styles.grid}>
-          <SelectField label="Tipo de cliente" options={options(CUSTOMER_TYPES, CUSTOMER_TYPE_LABELS)} {...typeField}
+          <SelectField label="Tipo de cliente" required options={options(CUSTOMER_TYPES, CUSTOMER_TYPE_LABELS)} {...typeField}
             error={errors.customerType?.message} />
           <TextField label={isLegal ? 'Razón social' : 'Nombre completo'} placeholder={isLegal ? 'Ej.: Distribuidora del Caribe SRL' : 'Ej.: Juan Pérez'} required autoComplete="off" {...register('fullName')}
             error={errors.fullName?.message} />
@@ -86,8 +92,8 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
             hint={taxIdRequired && !taxId?.trim()
               ? `El comprobante ${FISCAL_RECEIPT_SERIES[fiscalReceiptType]} requiere el RNC o la cédula del cliente.`
               : undefined} />
-          <TextField label="Teléfono principal" placeholder="809-555-1234" type="tel" autoComplete="off" {...register('primaryPhone')} error={errors.primaryPhone?.message} />
-          <TextField label="Correo electrónico" placeholder="cliente@ejemplo.com" type="email" autoComplete="off" {...register('email')} error={errors.email?.message} />
+          <TextField label="Teléfono principal" placeholder="809-555-1234" type="tel" autoComplete="off" hint={paymentTerm === 'CASH' ? undefined : CREDIT_CONTACT_HINT} {...register('primaryPhone')} error={errors.primaryPhone?.message} />
+          <TextField label="Correo electrónico" placeholder="cliente@ejemplo.com" type="email" autoComplete="off" {...register('email', { onChange: revalidateContact })} error={errors.email?.message} />
           <TextField label="Teléfono alternativo" placeholder="829-555-1234" type="tel" autoComplete="off" {...register('secondaryPhone')} error={errors.secondaryPhone?.message} />
         </div>
 
@@ -99,21 +105,21 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
           <TextField label="Provincia" placeholder="Ej.: Santiago" {...register('province')} error={errors.province?.message} />
           <TextField label="Municipio" placeholder="Ej.: Santiago de los Caballeros" {...register('municipality')} error={errors.municipality?.message} />
           {/* Sin opción vacía: el contrato usa República Dominicana si el país no se envía. */}
-          <SelectField label="País" options={countryOptions(defaultValues.country)} {...register('country')} error={errors.country?.message} />
+          <SelectField label="País" required options={countryOptions(defaultValues.country)} {...register('country')} error={errors.country?.message} />
         </div>
 
         <h3 className={styles.section}>Información fiscal y comercial</h3>
         <div className={styles.grid}>
-          <SelectField label="Comprobante habitual" options={options(FISCAL_RECEIPT_TYPES, FISCAL_RECEIPT_LABELS)} {...receiptField}
+          <SelectField label="Comprobante habitual" required options={options(FISCAL_RECEIPT_TYPES, FISCAL_RECEIPT_LABELS)} {...receiptField}
             error={errors.fiscalReceiptType?.message} />
-          <SelectField label="Condición de pago" options={options(PAYMENT_TERMS, PAYMENT_TERM_LABELS)} {...register('paymentTerm')}
+          <SelectField label="Condición de pago" required options={options(PAYMENT_TERMS, PAYMENT_TERM_LABELS)} {...register('paymentTerm', { onChange: revalidateContact })}
             error={errors.paymentTerm?.message} />
         </div>
 
         <h3 className={styles.section}>Información adicional</h3>
         <div className={styles.grid}>
-          <SelectField label="Categoría" options={options(CATEGORIES, CATEGORY_LABELS)} {...register('category')} error={errors.category?.message} />
-          <SelectField label="Estado" options={options(STATUSES, CUSTOMER_STATUS_LABELS)} {...register('status')} error={errors.status?.message} />
+          <SelectField label="Categoría" required options={options(CATEGORIES, CATEGORY_LABELS)} {...register('category')} error={errors.category?.message} />
+          <SelectField label="Estado" required options={options(STATUSES, CUSTOMER_STATUS_LABELS)} {...register('status')} error={errors.status?.message} />
         </div>
 
         <div className={styles.notes}>

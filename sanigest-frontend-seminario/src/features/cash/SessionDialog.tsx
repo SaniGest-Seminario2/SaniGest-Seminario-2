@@ -175,7 +175,7 @@ function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
             Diferencia: {difference === null ? '—' : formatMoney(difference)}
           </p>
           <div className={styles.notes}>
-            <TextAreaField label="Notas del arqueo" required={needsNotes} maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
+            <TextAreaField label="Notas del arqueo" placeholder="Ej.: Faltan RD$ 50.00 por un cambio mal entregado" required={needsNotes} maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
               hint={needsNotes ? 'Obligatorias si el contado no cuadra con el esperado.' : undefined}
               onChange={(event) => { setNotes(event.target.value); setErrors((e) => ({ ...e, notes: undefined })) }} />
           </div>

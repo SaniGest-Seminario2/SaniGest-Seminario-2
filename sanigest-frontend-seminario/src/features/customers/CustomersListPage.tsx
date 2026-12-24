@@ -1,6 +1,8 @@
 import { useLocation } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useGetCustomerBalancesQuery } from '@/features/receivables/api/receivablesApi'
+import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
@@ -27,13 +29,16 @@ const STATUS_OPTIONS = [
   { value: 'INACTIVE', label: 'Inactivo' },
 ] as const
 
-const COLUMNS: readonly Column<CustomerListItem>[] = [
+/** `balances` ausente: el usuario no puede ver Cuentas por cobrar y la columna no se dibuja. */
+const columnsOf = (balances?: ReadonlyMap<string, string>): readonly Column<CustomerListItem>[] => [
   { key: 'name', header: 'Cliente', render: (c) => c.fullName },
   { key: 'type', header: 'Tipo', render: (c) => CUSTOMER_TYPE_LABELS[c.customerType] },
   { key: 'phone', header: 'Teléfono', render: (c) => c.primaryPhone || EMPTY },
   { key: 'paymentTerm', header: 'Condición de pago', render: (c) => PAYMENT_TERM_LABELS[c.paymentTerm] },
-  // Lo calculará Cuentas por cobrar; mientras no exista llega null y se muestra "—".
-  { key: 'balance', header: 'Balance pendiente', render: (c) => (c.outstandingBalance ? formatMoney(c.outstandingBalance) : EMPTY) },
+  ...(balances ? [{
+    key: 'balance', header: 'Balance pendiente',
+    render: (c: CustomerListItem) => { const balance = balances.get(c.id); return balance ? formatMoney(balance) : EMPTY },
+  }] : []),
   { key: 'status', header: 'Estado', render: (c) => CUSTOMER_STATUS_LABELS[c.status] },
 ]
 
@@ -50,6 +55,12 @@ function CustomersListPage() {
   const { data, error, isFetching, refetch } = useGetCustomersQuery({
     companyId, page: list.page, size: CUSTOMERS_PAGE_SIZE, q: list.q || undefined, status: list.status,
   })
+  // El saldo lo calcula billing-service con las facturas a crédito: si falla, el listado sigue y la columna queda en "—".
+  const { canRead: canSeeBalances } = useReceivablesAccess()
+  const customerIds = data?.items.map((c) => c.id) ?? []
+  const { currentData: balances } = useGetCustomerBalancesQuery(
+    { companyId, customerIds }, { skip: !canSeeBalances || customerIds.length === 0, refetchOnMountOrArgChange: true })
+  const columns = columnsOf(canSeeBalances ? new Map(balances?.map((b) => [b.customerId, b.outstandingBalance])) : undefined)
   // Lo llevan el alta, la ficha y la edición para volver al listado con los mismos filtros.
   const from: FromList = { from: location.pathname + location.search }
 
@@ -68,7 +79,7 @@ function CustomersListPage() {
           options: STATUS_OPTIONS,
           label: 'Estado',
         }}
-        columns={COLUMNS}
+        columns={columns}
         rowKey={(c) => c.id}
         actions={(c) => (
           <ListRowActions>

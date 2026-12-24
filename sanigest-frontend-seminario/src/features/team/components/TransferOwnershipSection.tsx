@@ -33,7 +33,7 @@ export function TransferOwnershipSection({ companyId, companyName }: { companyId
         <p>No hay otros miembros activos a quien transferir la empresa.</p>
       ) : (
         <form onSubmit={(event) => { event.preventDefault(); if (target) setConfirming(true) }} style={{ display: 'grid', gap: 16, maxWidth: 420 }}>
-          <SelectField label="Nuevo propietario" value={selected} onChange={(event) => setSelected(event.target.value)}
+          <SelectField label="Nuevo propietario" required value={selected} onChange={(event) => setSelected(event.target.value)}
             options={[{ value: '', label: 'Elige un miembro' }, ...candidates.map((m) => ({ value: m.userId, label: memberDisplayName(m, me?.id).name }))]} />
           <div><Button type="submit" variant="danger" disabled={!target}>Transferir propiedad</Button></div>
         </form>

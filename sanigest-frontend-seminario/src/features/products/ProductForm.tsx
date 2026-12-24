@@ -80,36 +80,36 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
         <h3>Información general</h3>
         <div className={styles.grid}>
           {/* En la edición no se registra: react-hook-form descarta el valor de un control deshabilitado. */}
-          <SelectField label="Tipo de artículo" options={options(PRODUCT_TYPES, PRODUCT_TYPE_LABELS)} error={errors.type?.message}
+          <SelectField label="Tipo de artículo" required options={options(PRODUCT_TYPES, PRODUCT_TYPE_LABELS)} error={errors.type?.message}
             {...(product ? { value: type, disabled: true }
               : register('type', { onChange: (event: { target: { value: ProductType } }) => changeType(event.target.value) }))} />
-          <TextField label="Nombre" required autoComplete="off" {...register('name')} error={errors.name?.message} />
-          <TextField label="SKU" autoComplete="off" hint="Si lo dejas vacío, se genera automáticamente." {...register('sku')}
+          <TextField label="Nombre" placeholder="Ej.: Papel bond A4" required autoComplete="off" {...register('name')} error={errors.name?.message} />
+          <TextField label="SKU" placeholder="Ej.: PAP-001" autoComplete="off" hint="Si lo dejas vacío, se genera automáticamente." {...register('sku')}
             error={errors.sku?.message} />
           {/* Con `value`: las opciones cambian con el tipo y el navegador elegiría otra por su cuenta. */}
-          <SelectField label="Categoría" {...register('category')} value={category} error={errors.category?.message}
+          <SelectField label="Categoría" required {...register('category')} value={category} error={errors.category?.message}
             options={[{ value: '', label: 'Seleccionar categoría' }, ...options(categoriesOf(type), PRODUCT_CATEGORY_LABELS)]} />
           {isProduct && (
-            <TextField label="Código de barras" autoComplete="off" {...register('barcode')} error={errors.barcode?.message} />
+            <TextField label="Código de barras" placeholder="Ej.: 7460000001234" autoComplete="off" {...register('barcode')} error={errors.barcode?.message} />
           )}
-          <SelectField label="Unidad de medida" options={options(unitsOf(type), PRODUCT_UNIT_LABELS)} {...register('unit')} value={unit}
+          <SelectField label="Unidad de medida" required options={options(unitsOf(type), PRODUCT_UNIT_LABELS)} {...register('unit')} value={unit}
             error={errors.unit?.message} />
         </div>
         <div className={styles.notes}>
-          <TextAreaField label="Descripción" rows={3} maxLength={DESCRIPTION_MAX} {...register('description')}
+          <TextAreaField label="Descripción" placeholder="Marca, medidas, presentación u otros detalles" rows={3} maxLength={DESCRIPTION_MAX} {...register('description')}
             error={errors.description?.message} />
         </div>
 
         <h3 className={styles.section}>Información financiera</h3>
         <div className={styles.grid}>
           <Controller control={control} name="cost" render={({ field }) => (
-            <MoneyInput label="Costo de adquisición o estimado (RD$)" showPrefix={false} {...field} error={errors.cost?.message} />
+            <MoneyInput label="Costo de adquisición o estimado (RD$)" required showPrefix={false} {...field} error={errors.cost?.message} />
           )} />
           <Controller control={control} name="price" render={({ field }) => (
             <MoneyInput label="Precio de venta sin ITBIS (RD$)" required showPrefix={false} allowEmpty {...field}
               error={errors.price?.message} />
           )} />
-          <SelectField label="ITBIS" options={options(TAX_RATES, TAX_RATE_LABELS)} {...register('taxRate')} error={errors.taxRate?.message} />
+          <SelectField label="ITBIS" required options={options(TAX_RATES, TAX_RATE_LABELS)} {...register('taxRate')} error={errors.taxRate?.message} />
           <FormField label="Precio final">
             {({ id }) => <output id={id} className={styles.finalPrice}>{formatMoney(pricing.finalPrice)}</output>}
           </FormField>
@@ -136,13 +136,13 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
                 {product
                   ? <TextField label="Existencia actual" value={currentStock} readOnly
                       hint="Solo cambia con movimientos de inventario." />
-                  : <TextField label="Existencia inicial" inputMode="decimal" autoComplete="off" {...register('initialStock')}
+                  : <TextField label="Existencia inicial" placeholder="Ej.: 100" inputMode="decimal" autoComplete="off" {...register('initialStock')}
                       error={errors.initialStock?.message} />}
-                <TextField label="Stock mínimo" inputMode="decimal" autoComplete="off" {...register('minStock')}
+                <TextField label="Stock mínimo" required placeholder="Ej.: 5" inputMode="decimal" autoComplete="off" {...register('minStock')}
                   error={errors.minStock?.message} />
-                <TextField label="Stock máximo (opcional)" inputMode="decimal" autoComplete="off" {...register('maxStock')}
+                <TextField label="Stock máximo (opcional)" placeholder="Ej.: 200" inputMode="decimal" autoComplete="off" {...register('maxStock')}
                   error={errors.maxStock?.message} />
-                <TextField label="Ubicación" autoComplete="off" {...register('location')} error={errors.location?.message} />
+                <TextField label="Ubicación" placeholder="Ej.: Pasillo 1, tramo B" autoComplete="off" {...register('location')} error={errors.location?.message} />
               </div>
             )}
           </section>
@@ -154,7 +154,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
             <SupplierPicker companyId={companyId} currentName={product?.mainSupplierName ?? null} {...field}
               error={errors.mainSupplierId?.message} />
           )} />
-          <SelectField label="Estado" options={options(PRODUCT_STATUSES, PRODUCT_STATUS_LABELS)} {...register('status')}
+          <SelectField label="Estado" required options={options(PRODUCT_STATUSES, PRODUCT_STATUS_LABELS)} {...register('status')}
             error={errors.status?.message} />
         </div>
         <div className={styles.check}>

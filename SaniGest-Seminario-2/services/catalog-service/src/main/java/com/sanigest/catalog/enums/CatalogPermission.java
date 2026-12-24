@@ -9,5 +9,7 @@ public enum CatalogPermission {
     PRODUCTS_READ,
     /** Costo, beneficio, margen y valor de las existencias; sin él, las lecturas llegan sin esos importes. */
     PRODUCTS_COST_READ,
-    PRODUCTS_CREATE, PRODUCTS_UPDATE
+    PRODUCTS_CREATE, PRODUCTS_UPDATE,
+    /** Historial de existencias. */
+    INVENTORY_READ
 }

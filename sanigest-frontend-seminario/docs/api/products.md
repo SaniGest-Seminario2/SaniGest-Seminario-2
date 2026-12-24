@@ -100,6 +100,9 @@ indicador de la maqueta (`stock <= mínimo`).
   mínimo se compara con 0. Sin control de inventario, `currentStock`, `stockStatus` y `stockValue` son `null`.
 - **Existencias**: `initialStock` solo se acepta en el `POST`. Después solo cambian con movimientos de inventario. Al
   activar el control en un artículo existente, parte de 0.
+- **Historial**: `GET /products/{id}/stock-movements?page&size` (`INVENTORY_READ`), del más reciente al más antiguo:
+  `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt}`. `quantity` lleva signo; `kind` es `INITIAL`,
+  `OPENING`, `PURCHASE` o `SALES_INVOICE`.
 - `type` no cambia tras el alta. `trackInventory` no puede desactivarse si hay existencias. Ambos responden 400.
 - **SKU**: único por empresa sin distinguir mayúsculas. Si falta, también en el `PUT`, lo genera el servidor
   (`PRO-007`, `SER-008`).

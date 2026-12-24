@@ -183,7 +183,7 @@ class SupplierGatewayControllerTest {
             .jsonPath("$.data.items[0].category").doesNotExist()
             .jsonPath("$.data.items[0].paymentTerm").isEqualTo("CREDIT")
             .jsonPath("$.data.items[0].status").isEqualTo("INACTIVE")
-            .jsonPath("$.data.items[0].outstandingBalance").doesNotExist()
+            .jsonPath("$.data.items[0].outstandingBalance").isEqualTo("112.40")
             .jsonPath("$.data.page").isEqualTo(1)
             .jsonPath("$.data.size").isEqualTo(5)
             .jsonPath("$.data.totalElements").isEqualTo(6)
@@ -342,6 +342,7 @@ class SupplierGatewayControllerTest {
             }
             observer.onNext(ListSuppliersResponse.newBuilder()
                 .addSuppliers(SupplierSummary.newBuilder().setId(SUPPLIER_ID).setName("Distribuidora Sol")
+                    .setOutstandingBalance("112.40")
                     .setTaxId("401007551").setPaymentTerm(SupplierPaymentTerm.SUPPLIER_PAYMENT_TERM_CREDIT)
                     .setStatus(SupplierStatus.SUPPLIER_STATUS_INACTIVE))
                 .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize() == 0 ? 20

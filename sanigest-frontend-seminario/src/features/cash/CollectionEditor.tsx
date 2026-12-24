@@ -124,12 +124,12 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
         const needsReference = TENDERS_WITH_REFERENCE.includes(line.method)
         return (
           <fieldset key={line.key} className={styles.tender} aria-label={`Medio de pago ${i + 1}`} style={{ minInlineSize: 0 }}>
-            <SelectField label="Método" options={METHOD_OPTIONS} value={line.method}
+            <SelectField label="Método" required options={METHOD_OPTIONS} value={line.method}
               onChange={(event) => update(line.key, { method: event.target.value as TenderMethod })} />
             <MoneyInput label="Monto recibido (RD$)" showPrefix={false} required allowEmpty value={line.amount}
               error={touched || line.amount !== '' ? e.amount : undefined} onChange={(amount) => update(line.key, { amount })} />
             {line.method !== 'CASH' && (
-              <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off" value={line.reference}
+              <TextField label="Referencia" placeholder="Ej.: 000123456" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off" value={line.reference}
                 error={touched || line.reference !== '' ? e.reference : undefined}
                 onChange={(event) => update(line.key, { reference: event.target.value })} />
             )}
@@ -139,7 +139,7 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
         )
       })}
       <div className={styles.notes}>
-        <TextAreaField label="Observaciones" maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
+        <TextAreaField label="Observaciones" placeholder="Detalle adicional del cobro..." maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
           onChange={(event) => setNotes(event.target.value)} />
       </div>
       <dl className={styles.totals} aria-live="polite">

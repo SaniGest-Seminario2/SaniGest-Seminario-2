@@ -4,7 +4,11 @@ import com.sanigest.contract.purchasing.v1.CreatePurchaseRequest;
 import com.sanigest.contract.purchasing.v1.GetPurchaseRequest;
 import com.sanigest.contract.purchasing.v1.ListPurchasesRequest;
 import com.sanigest.contract.purchasing.v1.ListPurchasesResponse;
+import com.sanigest.contract.purchasing.v1.ListReceptionsRequest;
+import com.sanigest.contract.purchasing.v1.PurchaseReceptions;
 import com.sanigest.contract.purchasing.v1.PurchaseResponse;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionResponse;
 import com.sanigest.contract.purchasing.v1.PurchaseServiceGrpc;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
 import com.sanigest.errors.CommonErrors;
@@ -13,6 +17,7 @@ import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.purchasing.mappers.PurchaseGrpcMapper;
 import com.sanigest.purchasing.metrics.PurchasingOperationMetrics;
 import com.sanigest.purchasing.service.PurchaseFacade;
+import com.sanigest.purchasing.service.ReceptionFacade;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;
@@ -40,14 +45,19 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
     private static final String GET = "GetPurchase";
     private static final String UPDATE = "UpdatePurchase";
 
+    private static final String LIST_RECEPTIONS = "ListReceptions";
+    private static final String REGISTER_RECEPTION = "RegisterReception";
+
     private final PurchaseGrpcMapper mapper;
     private final PurchaseFacade purchases;
+    private final ReceptionFacade receptions;
     private final PurchasingOperationMetrics metrics;
 
-    public PurchaseGrpcService(PurchaseGrpcMapper mapper, PurchaseFacade purchases,
+    public PurchaseGrpcService(PurchaseGrpcMapper mapper, PurchaseFacade purchases, ReceptionFacade receptions,
             PurchasingOperationMetrics metrics) {
         this.mapper = mapper;
         this.purchases = purchases;
+        this.receptions = receptions;
         this.metrics = metrics;
     }
 
@@ -91,6 +101,26 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
         }, listener(UPDATE, true));
     }
 
+    @Override
+    public void listReceptions(ListReceptionsRequest request, StreamObserver<PurchaseReceptions> observer) {
+        GrpcUnaryHandler.unary(log, LIST_RECEPTIONS, observer, () -> {
+            if (request.getCompanyId() <= 0) {
+                throw CommonErrors.invalidCompanyId();
+            }
+            return mapper.toResponse(receptions.list(request.getCompanyId(),
+                mapper.toReceivablePurchaseId(request.getPurchaseId()), bearer()));
+        }, listener(LIST_RECEPTIONS, false));
+    }
+
+    /** La respuesta se emite después del commit (o es la recepción ya registrada con la misma clave). */
+    @Override
+    public void registerReception(RegisterReceptionRequest request, StreamObserver<RegisterReceptionResponse> observer) {
+        GrpcUnaryHandler.unary(log, REGISTER_RECEPTION, observer, () -> {
+            var command = mapper.toCommand(request);
+            return mapper.toResponse(receptions.register(command, bearer()));
+        }, listener(REGISTER_RECEPTION, true));
+    }
+
     private static String bearer() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
@@ -103,6 +133,10 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
                 if (write && response instanceof PurchaseResponse purchase) {
                     log.info("{}: companyId={}, purchaseId={}, type={}, status={}", operation,
                         purchase.getCompanyId(), purchase.getId(), purchase.getType(), purchase.getStatus());
+                } else if (write && response instanceof RegisterReceptionResponse registered) {
+                    log.info("{}: purchaseId={}, receptionId={}, status={}", operation,
+                        registered.getDetail().getPurchaseId(), registered.getReception().getId(),
+                        registered.getDetail().getReceptionStatus());
                 }
             }
 

@@ -12,6 +12,7 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
+import { BARCODE_MESSAGE, PRICE_POSITIVE, SKU_MESSAGE } from './model/schemas'
 
 /** Pantallas de productos y servicios sobre las rutas reales, con el menú (todo menos SessionGate). */
 
@@ -28,7 +29,7 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const ALL = ['PRODUCTS_READ', 'PRODUCTS_COST_READ', 'PRODUCTS_CREATE', 'PRODUCTS_UPDATE', 'SUPPLIERS_READ', 'COMPANY_READ']
+const ALL = ['PRODUCTS_READ', 'PRODUCTS_COST_READ', 'PRODUCTS_CREATE', 'PRODUCTS_UPDATE', 'SUPPLIERS_READ', 'INVENTORY_READ', 'COMPANY_READ']
 const productPath = (index: number) => `/products/00000000-0000-4000-a000-0001${String(index).padStart(8, '0')}`
 const supplierId = (index: number) => `00000000-0000-4000-8000-0001${String(index).padStart(8, '0')}`
 const SERVICE = productPath(0)
@@ -198,11 +199,11 @@ describe('alta', () => {
       .toEqual(['Información general', 'Información financiera', 'Control de inventario', 'Información comercial'])
     expect(screen.queryByText(/Administrar categorías/)).toBeNull()
     expect(field('Existencia inicial').value).toBe('0')
-    expect(field('Stock mínimo').value).toBe('5')
+    expect(field(/^Stock mínimo/).value).toBe('5')
     expect(field(/^Precio de venta/).value).toBe('')
     expect(field('Controlar existencias').checked && field('Disponible para ventas').checked && field('Disponible para compras').checked).toBe(true)
     await userEvent.click(field('Controlar existencias'))
-    expect(screen.queryByLabelText('Stock mínimo')).toBeNull()
+    expect(screen.queryByLabelText(/^Stock mínimo/)).toBeNull()
   })
 
   it('cambiar el tipo recarga categorías y unidades y limpia lo que no aplica', async () => {
@@ -210,23 +211,23 @@ describe('alta', () => {
     await userEvent.type(field(/^Nombre/), 'Asesoría')
     await userEvent.type(field(/^Precio de venta/), '100')
     await userEvent.type(field('Código de barras'), '746')
-    await userEvent.selectOptions(select('Categoría'), 'Tecnología')
-    await userEvent.selectOptions(select('Unidad de medida'), 'Caja')
-    await userEvent.selectOptions(select('Tipo de artículo'), 'Servicio')
-    expect(optionsOf(select('Categoría')))
+    await userEvent.selectOptions(select(/^Categoría\*?$/), 'Tecnología')
+    await userEvent.selectOptions(select(/^Unidad de medida/), 'Caja')
+    await userEvent.selectOptions(select(/^Tipo de artículo/), 'Servicio')
+    expect(optionsOf(select(/^Categoría\*?$/)))
       .toEqual(['Seleccionar categoría', 'Consultoría', 'Mantenimiento', 'Servicios profesionales', 'Otros'])
-    expect(optionsOf(select('Unidad de medida'))).toEqual(['Servicio', 'Hora', 'Día', 'Mes', 'Proyecto'])
-    expect([select('Categoría').value, select('Unidad de medida').value]).toEqual(['', 'SERVICE'])
+    expect(optionsOf(select(/^Unidad de medida/))).toEqual(['Servicio', 'Hora', 'Día', 'Mes', 'Proyecto'])
+    expect([select(/^Categoría\*?$/).value, select(/^Unidad de medida/).value]).toEqual(['', 'SERVICE'])
     expect(screen.queryByLabelText('Código de barras')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Control de inventario' })).toBeNull()
     // "Otros" vale para ambos tipos.
-    await userEvent.selectOptions(select('Categoría'), 'Otros')
-    await userEvent.selectOptions(select('Tipo de artículo'), 'Producto')
-    expect(select('Categoría').selectedOptions[0].text).toBe('Otros')
+    await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
+    await userEvent.selectOptions(select(/^Tipo de artículo/), 'Producto')
+    expect(select(/^Categoría\*?$/).selectedOptions[0].text).toBe('Otros')
     expect(field('Código de barras').value).toBe('')
     expect(field('Controlar existencias').checked).toBe(true)
-    expect(field('Stock mínimo').value).toBe('5')
-    await userEvent.selectOptions(select('Tipo de artículo'), 'Servicio')
+    expect(field(/^Stock mínimo/).value).toBe('5')
+    await userEvent.selectOptions(select(/^Tipo de artículo/), 'Servicio')
     await userEvent.click(button('Guardar artículo'))
     expect(await screen.findByText('Artículo registrado correctamente')).toBeTruthy()
     expect(writes).toEqual([{
@@ -246,7 +247,7 @@ describe('alta', () => {
     expect(screen.getByLabelText('Precio final').textContent).toBe('RD$ 413.00')
     expect(valueOf('Beneficio bruto unitario')).toBe('RD$ 100.00')
     expect(valueOf('Margen bruto estimado')).toBe('28.57%')
-    await userEvent.selectOptions(select('ITBIS'), 'Exento')
+    await userEvent.selectOptions(select(/^ITBIS\*?$/), 'Exento')
     expect(screen.getByLabelText('Precio final').textContent).toBe('RD$ 350.00')
     await retype(/^Precio de venta/, '200')
     expect(screen.getByText(warning)).toBeTruthy()
@@ -260,7 +261,16 @@ describe('alta', () => {
     await userEvent.type(field(/^Stock máximo/), '9')
     await userEvent.click(button('Guardar artículo'))
     expect(await screen.findByText('Debe ser mayor o igual que el stock mínimo')).toBeTruthy()
-    expect(screen.getAllByText('Es obligatorio')).toHaveLength(2)
+    expect(screen.getAllByText('Es obligatorio')).toHaveLength(3)
+    expect(writes).toHaveLength(0)
+    // Precio de regalo y códigos con caracteres que no se pueden buscar ni imprimir.
+    await userEvent.type(field(/^Precio de venta/), '0')
+    await userEvent.type(field('SKU'), 'PAP A4')
+    await userEvent.type(field('Código de barras'), '746#')
+    await userEvent.click(button('Guardar artículo'))
+    expect(await screen.findByText(PRICE_POSITIVE)).toBeTruthy()
+    expect(screen.getByText(SKU_MESSAGE)).toBeTruthy()
+    expect(screen.getByText(BARCODE_MESSAGE)).toBeTruthy()
     expect(writes).toHaveLength(0)
   })
 
@@ -282,6 +292,7 @@ describe('alta', () => {
   it('éxito: resumen con el SKU generado, otro artículo y "Ver artículos"', async () => {
     const { router, writes } = await openNew()
     await userEvent.type(field(/^Nombre/), 'Grapadora')
+    await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
     await userEvent.type(field(/^Precio de venta/), '1250.5')
     await retype(/^Existencia inicial/, '12.5')
     await userEvent.click(button('Guardar artículo'))
@@ -299,6 +310,7 @@ describe('alta', () => {
   it('409: error en el SKU; 400, 403 y 404 del servidor; 504 con una sola petición', async () => {
     await openNew()
     await userEvent.type(field(/^Nombre/), 'Grapadora')
+    await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
     await userEvent.type(field(/^Precio de venta/), '10')
     await userEvent.type(field('SKU'), 'pro-004')
     await userEvent.click(button('Guardar artículo'))
@@ -330,6 +342,7 @@ describe('alta', () => {
   it('doble envío: una sola petición', async () => {
     const { writes } = await openNew({ latencyMs: 30 })
     await userEvent.type(field(/^Nombre/), 'Grapadora')
+    await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
     await userEvent.type(field(/^Precio de venta/), '10')
     const form = button('Guardar artículo').closest('form') as HTMLFormElement
     act(() => { form.requestSubmit(); form.requestSubmit() })
@@ -351,6 +364,7 @@ describe('proveedor principal', () => {
   const picker = () => select('Proveedor principal')
   const fillRequired = async () => {
     await userEvent.type(field(/^Nombre/), 'Grapadora')
+    await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
     await userEvent.type(field(/^Precio de venta/), '10')
   }
 
@@ -425,8 +439,8 @@ describe('edición', () => {
   it('precarga; tipo y existencias bloqueados; sin cambios no se guarda', async () => {
     const { writes, router } = await openEdit(PAPER)
     expect([field(/^Nombre/).value, field('SKU').value, field(/^Precio de venta/).value]).toEqual(['Papel bond A4', 'PRO-004', '350.00'])
-    expect(select('Categoría').selectedOptions[0].text).toBe('Materiales de oficina')
-    expect(select('Tipo de artículo').disabled).toBe(true)
+    expect(select(/^Categoría\*?$/).selectedOptions[0].text).toBe('Materiales de oficina')
+    expect(select(/^Tipo de artículo/).disabled).toBe(true)
     expect(screen.queryByLabelText('Existencia inicial')).toBeNull()
     expect([field('Existencia actual').value, field('Existencia actual').readOnly]).toEqual(['120', true])
     expect(screen.getByText('Solo cambia con movimientos de inventario.')).toBeTruthy()
@@ -526,17 +540,52 @@ describe('ficha', () => {
       .toEqual(['120', '20', '—', 'Disponible', 'RD$ 30,000.00'])
     await userEvent.click(button('Historial'))
     expect(router.state.location.search).toBe('?tab=history')
-    expect(screen.getByText('El historial estará disponible cuando se habiliten los movimientos de inventario.')).toBeTruthy()
+    const initial = (await screen.findByRole('cell', { name: 'Existencia inicial' })).closest('tr') as HTMLElement
+    expect(within(initial).getAllByRole('cell').slice(1).map((td) => td.textContent)).toEqual(['Existencia inicial', '—', '+120', '120'])
     await userEvent.click(button('Proveedores'))
     expect(screen.getByText('Sin proveedor asignado.')).toBeTruthy()
     await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))
     await waitFor(() => expect(router.state.location.search).toBe('?q=papel'))
   })
 
-  it('un servicio no tiene "Inventario", tampoco por la URL', async () => {
+  it('historial: entradas y salidas con signo; el documento se enlaza solo si se puede abrir', async () => {
+    vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
+    vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
+    const movements = [
+      { id: 'c', kind: 'SALES_INVOICE', quantity: '-2.5', stockAfter: '1007.5', documentId: 'f1', documentNumber: 'FAC-000007', occurredAt: '2026-12-22T14:00:00Z' },
+      { id: 'b', kind: 'PURCHASE', quantity: '1000', stockAfter: '1010', documentId: 'p1', documentNumber: 'CMP-000003', occurredAt: '2026-12-21T14:00:00Z' },
+      { id: 'a', kind: 'OPENING', quantity: '10', stockAfter: '10', documentId: null, documentNumber: null, occurredAt: '2026-12-20T14:00:00Z' },
+    ]
+    const show = async (permissions: string[]) => {
+      setup(`${PAPER}?tab=history`, { permissions })
+      server.use(http.get(apiUrl(`/companies/1${PAPER}/stock-movements`), () => ok({ items: movements, page: 0, size: 20, totalElements: 3, totalPages: 1 })))
+      const table = await screen.findByRole('table', { name: 'Historial de existencias' })
+      await within(table).findByRole('cell', { name: 'Venta facturada' })
+      return table
+    }
+    let table = await show([...ALL, 'PURCHASES_READ', 'INVOICES_READ'])
+    expect(within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').slice(1).map((td) => td.textContent))).toEqual([
+      ['Venta facturada', 'FAC-000007', '−2.5', '1,007.5'],
+      ['Compra recibida', 'CMP-000003', '+1,000', '1,010'],
+      ['Saldo al activar el historial', '—', '+10', '10'],
+    ])
+    expect(within(table).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/invoices/f1', '/purchases/p1'])
+    cleanup()
+    table = await show(ALL)
+    expect(within(table).queryByRole('link')).toBeNull()
+    expect(within(table).getByText('CMP-000003')).toBeTruthy()
+  })
+
+  it('sin INVENTORY_READ no hay "Historial", tampoco por la URL', async () => {
+    setup(`${PAPER}?tab=history`, { permissions: ALL.filter((p) => p !== 'INVENTORY_READ') })
+    await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
+    expect(tabs()).toEqual(['Información', 'Proveedores', 'Inventario'])
+  })
+
+  it('un servicio no tiene "Inventario" ni "Historial", tampoco por la URL', async () => {
     setup(`${SERVICE}?tab=inventory`)
     await screen.findByRole('heading', { level: 2, name: 'Consultoría administrativa' })
-    expect(tabs()).toEqual(['Información', 'Proveedores', 'Historial'])
+    expect(tabs()).toEqual(['Información', 'Proveedores'])
     expect(button('Información').getAttribute('aria-pressed')).toBe('true')
   })
 
@@ -561,7 +610,7 @@ describe('ficha', () => {
     setup(`${PAPER}?tab=suppliers`)
     expect((await screen.findByRole('link', { name: 'OfiCentro Dominicana' })).getAttribute('href')).toBe(`/suppliers/${supplierId(0)}`)
     cleanup()
-    setup(`${PAPER}?tab=suppliers`, { permissions: ['PRODUCTS_READ'] })
+    setup(`${PAPER}?tab=suppliers`, { permissions: ['PRODUCTS_READ', 'INVENTORY_READ'] })
     await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
     expect(tabs()).toEqual(['Información', 'Inventario', 'Historial'])
     expect(button('Información').getAttribute('aria-pressed')).toBe('true')

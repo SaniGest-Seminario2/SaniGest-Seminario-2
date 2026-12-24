@@ -42,6 +42,17 @@ class StockMovementEventTest {
     }
 
     @Test
+    void eachPartOfADocumentHasItsOwnStableIdAndKeepsTheSource() {
+        var purchase = new Source(SourceType.PURCHASE, DOC, "CMP-1");
+        var lines = List.of(new Line(P1, BigDecimal.ONE));
+        var first = StockMovementEvent.ofPart(NOW, 7, purchase, P1, Direction.IN, lines);
+        assertEquals(first, StockMovementEvent.ofPart(NOW, 7, purchase, P1, Direction.IN, lines));
+        assertNotEquals(first.eventId(), StockMovementEvent.ofPart(NOW, 7, purchase, P2, Direction.IN, lines).eventId());
+        assertNotEquals(first.eventId(), StockMovementEvent.eventIdFor(purchase));
+        assertEquals(purchase, first.source());
+    }
+
+    @Test
     void rejectsInvalidQuantitiesAndEmptyMovements() {
         assertThrows(IllegalArgumentException.class, () -> new Line(P1, BigDecimal.ZERO));
         assertThrows(IllegalArgumentException.class, () -> new Line(P1, new BigDecimal("-1")));

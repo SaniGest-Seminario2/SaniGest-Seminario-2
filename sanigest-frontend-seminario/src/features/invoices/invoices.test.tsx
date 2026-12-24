@@ -274,7 +274,7 @@ describe('formulario', () => {
   async function chooseProduct(n: number, name: string) {
     await userEvent.selectOptions(productOf(n), name)
     // El ITBIS sale de la ficha del artículo.
-    await waitFor(() => expect((within(line(n)).getByLabelText('ITBIS') as HTMLSelectElement).value).not.toBe(''))
+    await waitFor(() => expect((within(line(n)).getByLabelText(/^ITBIS\*?$/) as HTMLSelectElement).value).not.toBe(''))
   }
   async function fillMinimal() {
     await chooseCustomer(ANGEL)
@@ -286,13 +286,13 @@ describe('formulario', () => {
     const heading = screen.getByRole('heading', { level: 2, name: 'Nueva factura' })
     expect(within(heading.parentElement as HTMLElement).getByText('Borrador')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Información general' })).toBeTruthy()
-    expect(optionsOf(select('Tipo de comprobante'))).toEqual(['Consumidor final', 'Crédito fiscal'])
-    expect(optionsOf(select('Condición de pago'))).toEqual(['Contado', 'Crédito'])
+    expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Consumidor final', 'Crédito fiscal'])
+    expect(optionsOf(select(/^Condición de pago/))).toEqual(['Contado', 'Crédito'])
     expect(field(/^Fecha de emisión/).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(field(/^Fecha de vencimiento/).disabled).toBe(true)
     expect(field(/^Fecha de vencimiento/).value).toBe('')
     expect(screen.getByRole('heading', { name: 'Productos y servicios' })).toBeTruthy()
-    expect(optionsOf(within(line(1)).getByLabelText('ITBIS') as HTMLSelectElement)).toEqual(['18%', '16%', '0%', 'Exento'])
+    expect(optionsOf(within(line(1)).getByLabelText(/^ITBIS\*?$/) as HTMLSelectElement)).toEqual(['18%', '16%', '0%', 'Exento'])
     expect(within(line(1)).getByText('Importe antes de impuestos')).toBeTruthy()
     expect(screen.getByLabelText('Totales').getAttribute('aria-live')).toBe('polite')
     for (const label of ['Subtotal bruto', 'Descuento', 'ITBIS', 'Total de la factura']) expect(totalOf(label)).toBe('RD$ 0.00')
@@ -307,13 +307,13 @@ describe('formulario', () => {
     await openNew()
     await userEvent.clear(field(/^Fecha de emisión/))
     await userEvent.type(field(/^Fecha de emisión/), '2026-12-15')
-    await userEvent.selectOptions(select('Condición de pago'), 'Crédito')
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Crédito')
     const due = field(/^Fecha de vencimiento/)
     expect(due.disabled).toBe(false)
     expect(due.getAttribute('aria-required')).toBe('true')
     expect(due.min).toBe('2026-12-15')
     expect(due.value).toBe('2027-01-14')
-    await userEvent.selectOptions(select('Condición de pago'), 'Contado')
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Contado')
     expect(field(/^Fecha de vencimiento/).value).toBe('')
     expect(field(/^Fecha de vencimiento/).disabled).toBe(true)
   })
@@ -321,13 +321,13 @@ describe('formulario', () => {
   it('crédito fiscal se deshabilita, con su motivo, si el cliente no tiene RNC ni cédula', async () => {
     await openNew()
     await chooseCustomer(JOAN, 'joan')
-    await userEvent.selectOptions(select('Tipo de comprobante'), 'Crédito fiscal')
-    expect(select('Tipo de comprobante').value).toBe('CREDITO_FISCAL')
+    await userEvent.selectOptions(select(/^Tipo de comprobante/), 'Crédito fiscal')
+    expect(select(/^Tipo de comprobante/).value).toBe('CREDITO_FISCAL')
     await userEvent.clear(screen.getByLabelText('Buscar cliente'))
     await waitFor(() => expect(optionsOf(select(/^Cliente/))).toContain('Ángel Manuel Francis Santana'))
     await chooseCustomer(ANGEL)
-    expect(select('Tipo de comprobante').value).toBe('CONSUMIDOR_FINAL')
-    const creditOption = [...select('Tipo de comprobante').options].find((o) => o.value === 'CREDITO_FISCAL')
+    expect(select(/^Tipo de comprobante/).value).toBe('CONSUMIDOR_FINAL')
+    const creditOption = [...select(/^Tipo de comprobante/).options].find((o) => o.value === 'CREDITO_FISCAL')
     expect(creditOption?.disabled).toBe(true)
     expect(screen.getByText(NO_TAX_ID_HINT)).toBeTruthy()
   })
@@ -336,7 +336,7 @@ describe('formulario', () => {
     await openNew()
     await chooseProduct(1, 'Cartucho de tinta')
     expect((within(line(1)).getByLabelText('Precio unitario (RD$)') as HTMLInputElement).value).toBe('1,250.00')
-    expect((within(line(1)).getByLabelText('ITBIS') as HTMLSelectElement).value).toBe('18.00')
+    expect((within(line(1)).getByLabelText(/^ITBIS\*?$/) as HTMLSelectElement).value).toBe('18.00')
     await userEvent.clear(within(line(1)).getByLabelText(/^Cantidad/))
     await userEvent.type(within(line(1)).getByLabelText(/^Cantidad/), '2')
     await userEvent.clear(within(line(1)).getByLabelText('Descuento (%)'))
@@ -352,7 +352,7 @@ describe('formulario', () => {
     await userEvent.type(within(line(2)).getByLabelText('Buscar producto o servicio'), 'mochila esencial')
     await waitFor(() => expect(optionsOf(productOf(2))).toContain('Mochila esencial'))
     await userEvent.selectOptions(productOf(2), 'Mochila esencial')
-    await waitFor(() => expect((within(line(2)).getByLabelText('ITBIS') as HTMLSelectElement).value).toBe('EXEMPT'))
+    await waitFor(() => expect((within(line(2)).getByLabelText(/^ITBIS\*?$/) as HTMLSelectElement).value).toBe('EXEMPT'))
     expect(totalOf('ITBIS')).toBe('RD$ 427.50')
   })
 
@@ -390,6 +390,20 @@ describe('formulario', () => {
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
   })
 
+  it('no emite con fecha futura; un borrador sí la admite', async () => {
+    const { writes } = await openNew()
+    await fillMinimal()
+    await userEvent.clear(field(/^Fecha de emisión/))
+    await userEvent.type(field(/^Fecha de emisión/), '2999-01-01')
+    await userEvent.click(button('Emitir factura'))
+    expect(await screen.findByText('No puede ser posterior a hoy')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes).toHaveLength(0)
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Factura guardada')
+    expect(writes[0].body.status).toBe('DRAFT')
+  })
+
   it('crédito fiscal rechazado por el servidor (cliente sin RNC) se muestra en el campo', async () => {
     await openNew()
     server.use(http.post(INVOICES_URL, () => fail(400, 'Error de validación', `receiptType: ${TAX_ID_REQUIRED}`)))
@@ -405,7 +419,7 @@ describe('formulario', () => {
     await userEvent.click(button('Emitir factura'))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Emitir factura' }))
     expect(await screen.findByText(NCF_EXHAUSTED)).toBeTruthy()
-    expect(select('Tipo de comprobante').getAttribute('aria-invalid')).toBe('true')
+    expect(select(/^Tipo de comprobante/).getAttribute('aria-invalid')).toBe('true')
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(writes).toHaveLength(1)
   })
@@ -479,7 +493,7 @@ describe('edición de borradores', () => {
     const { writes } = await openEdit(DRAFT)
     await waitFor(() => expect(productOf(1).selectedOptions[0].text).toBe('Consultoría administrativa'))
     expect(select(/^Cliente/).value).toBe(customerId(0))
-    expect(select('Tipo de comprobante').value).toBe('CREDITO_FISCAL')
+    expect(select(/^Tipo de comprobante/).value).toBe('CREDITO_FISCAL')
     expect(field(/^Fecha de vencimiento/).value).not.toBe('')
     expect(totalOf('Total de la factura')).toBe('RD$ 43,660.00')
     expect(screen.getByText(SERVER_TOTALS_NOTE)).toBeTruthy()
@@ -603,6 +617,11 @@ describe('API simulada', () => {
     // Saldo = total, calculado con el precio del catálogo (no con el que envía el cuerpo).
     expect((credit.json.data as Json).balance).toBe(((credit.json.data as Json).totals as Json).total)
     expect(await post(body({ ncf: 'B0100009999' }))).toMatchObject({ status: 400, json: { data: 'ncf: campo no permitido' } })
+  })
+
+  it('emitir con fecha futura es 400; en borrador se admite', async () => {
+    expect(await post(body({ issueDate: '2999-01-01' }))).toMatchObject({ status: 400, json: { data: 'issueDate: No puede ser posterior a hoy' } })
+    expect(await post(body({ issueDate: '2999-01-01', status: 'DRAFT' }))).toMatchObject({ status: 201 })
   })
 
   it('el precio unitario es el del catálogo aunque el cuerpo envíe otro', async () => {

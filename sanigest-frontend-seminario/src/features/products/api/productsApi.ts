@@ -1,6 +1,7 @@
 import { baseApi, companyPath, isUncertainWrite, type Page } from '@/shared/api'
 import type {
-  CreateProductRequest, ProductDetail, ProductListItem, ProductListParams, ProductSummary, UpdateProductRequest,
+  CreateProductRequest, ProductDetail, ProductListItem, ProductListParams, ProductSummary, StockMovement,
+  UpdateProductRequest,
 } from '../model/types'
 
 type ProductKey = { companyId: number; id: string }
@@ -30,6 +31,11 @@ export const productsApi = baseApi.injectEndpoints({
       query: productPath,
       providesTags: ['Product'],
     }),
+    /** Las existencias cambian con compras y facturas, de forma asíncrona: la pantalla la pide siempre al abrirse. */
+    getStockMovements: build.query<Page<StockMovement>, ProductKey & { page: number; size: number }>({
+      query: ({ page, size, ...key }) => ({ url: `${productPath(key)}/stock-movements`, params: { page, size } }),
+      providesTags: ['Product'],
+    }),
     updateProduct: build.mutation<ProductDetail, ProductKey & { body: UpdateProductRequest }>({
       query: ({ body, ...key }) => ({ url: productPath(key), method: 'PUT', body }),
       // Un rechazo no cambió nada; tras un 504 sí pudo cambiar.
@@ -48,6 +54,6 @@ export const productsApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateProductMutation, useGetProductQuery, useGetProductsQuery, useGetProductsSummaryQuery, useLazyGetProductQuery,
-  useUpdateProductMutation,
+  useCreateProductMutation, useGetProductQuery, useGetProductsQuery, useGetProductsSummaryQuery, useGetStockMovementsQuery,
+  useLazyGetProductQuery, useUpdateProductMutation,
 } = productsApi

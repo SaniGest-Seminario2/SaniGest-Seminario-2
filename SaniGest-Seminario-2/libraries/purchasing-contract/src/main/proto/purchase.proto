@@ -24,6 +24,12 @@ service PurchaseService {
   // Edición de un borrador (también para registrarlo). Exige el permiso de edición del tipo actual y del nuevo.
   // ALREADY_EXISTS si version no es la vigente o si ya está registrado (un registro es inmutable). No reintentar.
   rpc UpdatePurchase(UpdatePurchaseRequest) returns (PurchaseResponse);
+  // Recepciones de una compra registrada y lo pendiente de cada producto. Exige PURCHASES_READ. NOT_FOUND si no existe en
+  // la empresa, si es un borrador o si no es una compra (gastos y activos no se reciben).
+  rpc ListReceptions(ListReceptionsRequest) returns (PurchaseReceptions);
+  // Registra lo recibido y suma esas cantidades a las existencias. Exige PURCHASES_UPDATE. Idempotente por
+  // idempotency_key. ALREADY_EXISTS si ya se recibió completa o si purchase_version no es la vigente.
+  rpc RegisterReception(RegisterReceptionRequest) returns (RegisterReceptionResponse);
 }
 
 enum PurchaseType {
@@ -110,7 +116,7 @@ message PurchaseLineInput {
   string product_id = 1;                      // UUID; solo compras
   string description = 2;                     // Solo activos (máx. 200)
   string quantity = 3;                        // > 0, hasta 4 decimales
-  string unit_cost = 4;                       // >= 0, hasta 2 decimales
+  string unit_cost = 4;                       // Hasta 2 decimales; > 0 al registrar
   string discount_percent = 5;                // 0-100, hasta 2 decimales; vacío = 0
   string itbis_rate = 6;                      // 0-100, hasta 2 decimales
 }
@@ -118,7 +124,7 @@ message PurchaseLineInput {
 message ExpenseInput {
   ExpenseCategory category = 1;
   string concept = 2;                         // Obligatorio (máx. 200)
-  string amount = 3;                          // Importe sin ITBIS, >= 0, hasta 2 decimales
+  string amount = 3;                          // Importe sin ITBIS, hasta 2 decimales; > 0 al registrar
   string itbis_rate = 4;                      // 0-100, hasta 2 decimales
 }
 
@@ -130,13 +136,13 @@ message PurchaseInput {
   string document_date = 4;                   // AAAA-MM-DD
   string supplier_invoice_number = 5;         // Opcional (máx. 50)
   ReceiptType receipt_type = 6;
-  string ncf = 7;                             // Opcional; no se admite con RECEIPT_TYPE_OTRO
+  string ncf = 7;                             // Obligatorio al registrar; no se admite con RECEIPT_TYPE_OTRO
   PaymentCondition payment_condition = 8;
   string due_date = 9;                        // Obligatoria con CREDIT (>= document_date); no se admite con CASH
   string notes = 10;                          // Opcional (máx. 1000)
   PurchaseStatus status = 11;                 // DRAFT o REGISTERED
   repeated PurchaseLineInput lines = 12;      // 1..200 en compras y activos; vacío en gastos
-  ReceptionStatus reception_status = 13;      // Obligatorio en compras
+  ReceptionStatus reception_status = 13;      // Obligatorio en compras: PENDING o COMPLETE (PARTIAL lo ponen las recepciones)
   string warehouse = 14;                      // Opcional en compras (máx. 100)
   AssetCategory asset_category = 15;          // Obligatorio en activos
   ExpenseInput expense = 16;                  // Obligatorio en gastos; ausente en el resto
@@ -254,4 +260,62 @@ message ListPurchasesResponse {
   repeated PurchaseSummary purchases = 1;
   PageInfo page = 2;
   PurchaseTotals summary = 3;
+}
+
+message ListReceptionsRequest {
+  int64 company_id = 1;
+  string purchase_id = 2;
+}
+
+message ReceptionLineInput {
+  string product_id = 1;                      // UUID de un producto de la compra; sin repetir
+  string quantity = 2;                        // > 0, hasta 4 decimales, sin superar lo pendiente
+}
+
+message RegisterReceptionRequest {
+  int64 company_id = 1;
+  string purchase_id = 2;
+  string reception_date = 3;                  // AAAA-MM-DD, no posterior a hoy
+  string notes = 4;                           // Opcional (máx. 500)
+  repeated ReceptionLineInput lines = 5;      // 1..200
+  int64 purchase_version = 6;                 // La de la última lectura
+  string idempotency_key = 7;                 // UUID obligatorio, uno por intento de formulario
+}
+
+message ReceptionLine {
+  string product_id = 1;
+  string product_name = 2;
+  string quantity = 3;
+}
+
+message Reception {
+  string id = 1;
+  string number = 2;                          // RCP-000123, correlativo por empresa
+  string reception_date = 3;
+  string notes = 4;
+  repeated ReceptionLine lines = 5;
+  string created_by = 6;                      // Nombre visible del autor
+  google.protobuf.Timestamp created_at = 7;
+}
+
+// Un producto de la compra, sumando todas sus líneas.
+message ReceptionProduct {
+  string product_id = 1;
+  string product_name = 2;
+  string ordered = 3;
+  string received = 4;
+  string pending = 5;
+}
+
+message PurchaseReceptions {
+  string purchase_id = 1;
+  ReceptionStatus reception_status = 2;
+  int64 purchase_version = 3;
+  repeated ReceptionProduct products = 4;
+  repeated Reception receptions = 5;          // Vacío si se recibió completa al registrarla
+}
+
+message RegisterReceptionResponse {
+  Reception reception = 1;
+  PurchaseReceptions detail = 2;
 }

@@ -37,5 +37,4 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 
 ## Pendiente en el backend
 
-- customer-service / gateway: `outstandingBalance` del cliente llega siempre `null` (`CustomerListItemBody`).
 - Anular un cobro (`PAYMENTS_CANCEL`) y gestión de cartera (`RECEIVABLES_MANAGE`).

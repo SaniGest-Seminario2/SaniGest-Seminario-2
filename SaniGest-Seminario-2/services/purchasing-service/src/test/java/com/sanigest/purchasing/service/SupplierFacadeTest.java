@@ -10,7 +10,11 @@ import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.dtos.CurrentUserIdentity;
 import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
+import com.sanigest.purchasing.enums.PurchaseType;
 
+import java.math.BigDecimal;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -44,7 +48,7 @@ class SupplierFacadeTest {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
             .when(permissions).requirePermission(10, "SUPPLIERS_CREATE", TOKEN);
 
-        var e = assertThrows(ServiceException.class, () -> facade.create(cash(10, null), TOKEN));
+        var e = assertThrows(ServiceException.class, () -> facade.create(cash(10, RNC), TOKEN));
         assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
         verifyNoInteractions(service);
     }
@@ -54,22 +58,22 @@ class SupplierFacadeTest {
         var query = new com.sanigest.purchasing.dtos.SupplierQuery(10, 0, 20, "", null,
             com.sanigest.purchasing.enums.SupplierSort.NAME_ASC);
 
-        facade.list(query, TOKEN, s -> s);
+        grant("SUPPLIERS_READ");
 
-        InOrder order = inOrder(permissions, service);
-        order.verify(permissions).requirePermission(10, "SUPPLIERS_READ", TOKEN);
-        order.verify(service).list(eq(query), any());
+        facade.list(query, TOKEN, (s, owed) -> s);
+
+        // Sin PAYABLES_READ no hay tipos visibles: el saldo no se consulta.
+        verify(service).list(eq(query), eq(Set.of()), any());
         verifyNoInteractions(users);
     }
 
     @Test
     void deniedListNeverQueries() {
-        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
-            .when(permissions).requirePermission(10, "SUPPLIERS_READ", TOKEN);
+        grant("PAYABLES_READ", "PURCHASES_READ");
         var query = new com.sanigest.purchasing.dtos.SupplierQuery(10, 0, 20, "", null,
             com.sanigest.purchasing.enums.SupplierSort.NAME_ASC);
 
-        assertThrows(ServiceException.class, () -> facade.list(query, TOKEN, s -> s));
+        assertThrows(ServiceException.class, () -> facade.list(query, TOKEN, (s, owed) -> s));
         verifyNoInteractions(service);
     }
 
@@ -82,34 +86,49 @@ class SupplierFacadeTest {
     @Test
     void getAuthorizesSuppliersReadBeforeQuerying() {
         UUID id = UUID.randomUUID();
+        grant("SUPPLIERS_READ");
         facade.get(10, id, TOKEN);
 
-        InOrder order = inOrder(permissions, service);
-        order.verify(permissions).requirePermission(10, "SUPPLIERS_READ", TOKEN);
-        order.verify(service).get(10, id);
+        verify(service).get(10, id);
         verifyNoInteractions(users);
     }
 
     @Test
     void updateAuthorizesSuppliersUpdateAndPersistsNormalizedValues() {
         UUID id = UUID.randomUUID();
+        grant("SUPPLIERS_UPDATE");
         facade.update(new UpdateSupplierCommand(id, 3, cash(10, "4-01-00755-1")), TOKEN);
 
-        InOrder order = inOrder(permissions, service);
-        order.verify(permissions).requirePermission(10, "SUPPLIERS_UPDATE", TOKEN);
-        order.verify(service).update(new UpdateSupplierCommand(id, 3, cash(10, RNC)));
+        verify(service).update(new UpdateSupplierCommand(id, 3, cash(10, RNC)));
     }
 
     @Test
     void deniedGetAndUpdateNeverReachTheDatabase() {
-        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
-            .when(permissions).requirePermission(eq(10L), any(), eq(TOKEN));
+        grant();
         UUID id = UUID.randomUUID();
 
         assertThrows(ServiceException.class, () -> facade.get(10, id, TOKEN));
         assertThrows(ServiceException.class,
-            () -> facade.update(new UpdateSupplierCommand(id, 0, cash(10, null)), TOKEN));
+            () -> facade.update(new UpdateSupplierCommand(id, 0, cash(10, RNC)), TOKEN));
         verifyNoInteractions(service);
+    }
+
+    /** El saldo usa la regla de Cuentas por pagar: PAYABLES_READ y, por tipo, su permiso de lectura. */
+    @Test
+    void theBalanceOnlyAddsThePayableTypesTheUserCanRead() {
+        UUID id = UUID.randomUUID();
+        grant("SUPPLIERS_READ", "PAYABLES_READ", "PURCHASES_READ");
+        when(service.outstanding(10, id, EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET)))
+            .thenReturn(new BigDecimal("50.00"));
+        assertEquals(new BigDecimal("50.00"), facade.get(10, id, TOKEN).outstanding());
+
+        grant("SUPPLIERS_READ", "PURCHASES_READ", "EXPENSES_READ");
+        facade.get(10, id, TOKEN);
+        verify(service).outstanding(10, id, Set.of());
+    }
+
+    private void grant(String... granted) {
+        when(permissions.grantedPermissions(eq(10L), any(), eq(TOKEN))).thenReturn(Set.of(granted));
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.PayableQuery;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.SupplierQuery;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PayableAging;
 import com.sanigest.purchasing.enums.PayableStatusFilter;
@@ -18,6 +19,7 @@ import com.sanigest.purchasing.enums.PaymentStatus;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.enums.SupplierSort;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
@@ -55,6 +57,7 @@ class PayableServiceIntegrationTest {
 
     @Autowired private PurchaseService purchases;
     @Autowired private PayableService service;
+    @Autowired private SupplierService supplierService;
     @Autowired private PurchaseRepository purchaseRepository;
     @Autowired private SupplierPaymentRepository paymentRepository;
     @Autowired private SupplierRepository suppliers;
@@ -118,6 +121,27 @@ class PayableServiceIntegrationTest {
         var stored = purchases.get(10, purchase.getId());
         assertEquals(PaymentStatus.PAID, stored.getPaymentStatus());
         assertEquals(2, service.get(10, purchase.getId(), TODAY).payments().size());
+    }
+
+    /** "Balance pendiente" del proveedor: sube al registrar una compra a crédito y baja con cada pago. */
+    @Test
+    void supplierBalanceFollowsItsCreditPurchasesAndPayments() {
+        assertEquals(new BigDecimal("0.00"), supplierService.outstanding(10, supplier, ALL));
+
+        var purchase = credit(10);
+        create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CASH));
+        create(purchase(10, supplier, PurchaseStatus.DRAFT, PaymentCondition.CREDIT));
+        assertEquals(TOTAL, supplierService.outstanding(10, supplier, ALL));
+
+        service.register(pay(purchase, purchase.getVersion(), "100.00", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY);
+        assertEquals(new BigDecimal("112.40"), supplierService.outstanding(10, supplier, ALL));
+        assertEquals(new BigDecimal("0.00"), supplierService.outstanding(10, supplier, Set.of(PurchaseType.EXPENSE)));
+        assertEquals(new BigDecimal("0.00"), supplierService.outstanding(11, supplier, ALL));
+        assertNull(supplierService.outstanding(10, supplier, Set.of()));
+
+        var row = supplierService.list(new SupplierQuery(10, 0, 20, "", null, SupplierSort.NAME_ASC), ALL,
+            (s, owed) -> owed);
+        assertEquals(java.util.List.of(new BigDecimal("112.40")), row.items());
     }
 
     @Test

@@ -18,7 +18,19 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.ExpenseCommand;
+import com.sanigest.contract.purchasing.v1.Reception;
+import com.sanigest.contract.purchasing.v1.ReceptionLine;
+import com.sanigest.contract.purchasing.v1.ReceptionProduct;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionResponse;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
+import com.sanigest.purchasing.dtos.PurchaseReceptions;
+import com.sanigest.purchasing.dtos.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.ReceptionResult;
+import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
+import com.sanigest.purchasing.entity.PurchaseReception;
+import com.sanigest.purchasing.policy.ReceptionPolicy;
+import com.sanigest.purchasing.service.ReceptionService;
 import com.sanigest.purchasing.dtos.PurchaseLineCommand;
 import com.sanigest.purchasing.dtos.PurchasePage;
 import com.sanigest.purchasing.dtos.PurchaseQuery;
@@ -281,6 +293,68 @@ public class PurchaseGrpcMapper {
                 .setPaid(money(totals.paid()))
                 .setTotal(money(totals.total())))
             .build();
+    }
+
+    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public RegisterReceptionCommand toCommand(RegisterReceptionRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        UUID purchaseId = toReceivablePurchaseId(request.getPurchaseId());
+        var errors = new ValidationErrors();
+        var lines = new ArrayList<ReceptionLineCommand>();
+        for (int i = 0; i < request.getLinesCount(); i++) {
+            var line = request.getLines(i);
+            String path = "lines[" + i + "].";
+            lines.add(new ReceptionLineCommand(uuid(line.getProductId(), path + "productId", errors),
+                decimal(line.getQuantity(), path + "quantity", errors)));
+        }
+        var command = new RegisterReceptionCommand(request.getCompanyId(), purchaseId,
+            date(request.getReceptionDate(), "receptionDate", errors), blankToNull(request.getNotes()), lines,
+            request.getPurchaseVersion(), uuid(request.getIdempotencyKey(), "idempotencyKey", errors));
+        ReceptionPolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    public UUID toReceivablePurchaseId(String value) {
+        UUID id = canonicalUuid(value);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, ReceptionService.NOT_FOUND);
+        return id;
+    }
+
+    public RegisterReceptionResponse toResponse(ReceptionResult result) {
+        return RegisterReceptionResponse.newBuilder().setReception(reception(result.reception()))
+            .setDetail(toResponse(result.detail())).build();
+    }
+
+    public com.sanigest.contract.purchasing.v1.PurchaseReceptions toResponse(PurchaseReceptions detail) {
+        var builder = com.sanigest.contract.purchasing.v1.PurchaseReceptions.newBuilder()
+            .setPurchaseId(detail.purchaseId().toString())
+            .setReceptionStatus(proto(com.sanigest.contract.purchasing.v1.ReceptionStatus.class, "RECEPTION_STATUS_",
+                detail.status()))
+            .setPurchaseVersion(detail.purchaseVersion());
+        detail.products().forEach(p -> builder.addProducts(ReceptionProduct.newBuilder()
+            .setProductId(p.productId().toString())
+            .setProductName(p.productName())
+            .setOrdered(quantity(p.ordered()))
+            .setReceived(quantity(p.received()))
+            .setPending(quantity(p.pending()))));
+        detail.receptions().forEach(r -> builder.addReceptions(reception(r)));
+        return builder.build();
+    }
+
+    private static Reception reception(PurchaseReception r) {
+        var builder = Reception.newBuilder()
+            .setId(r.getId().toString())
+            .setNumber(r.getNumber())
+            .setReceptionDate(r.getReceptionDate().toString())
+            .setNotes(orEmpty(r.getNotes()))
+            .setCreatedBy(r.getCreatedByName());
+        r.getLines().forEach(line -> builder.addLines(ReceptionLine.newBuilder()
+            .setProductId(line.getProductId().toString())
+            .setProductName(line.getProductName())
+            .setQuantity(quantity(line.getQuantity()))));
+        if (r.getCreatedAt() != null) builder.setCreatedAt(timestamp(r.getCreatedAt()));
+        return builder.build();
     }
 
     static PurchasePaymentStatus paymentStatus(Purchase p) {

@@ -1,0 +1,111 @@
+package com.sanigest.purchasing.entity;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Mercancía recibida de una compra registrada: total o una parte. Inmutable, como {@link SupplierPayment}. Pertenece a
+ * un único {@code companyId}: toda consulta filtra por él. El estado de la compra lo mueve
+ * {@link Purchase#applyReception} en la misma transacción.
+ */
+@Entity
+@Table(name = "purchase_receptions")
+public class PurchaseReception {
+
+    @Id
+    private UUID id;
+
+    @Column(name = "company_id", nullable = false, updatable = false)
+    private long companyId;
+
+    @Column(name = "purchase_id", nullable = false, updatable = false)
+    private UUID purchaseId;
+
+    /** Correlativo por empresa ({@code RCP-000001}). */
+    @Column(nullable = false, updatable = false, length = 20)
+    private String number;
+
+    @Column(name = "reception_date", nullable = false, updatable = false)
+    private LocalDate receptionDate;
+
+    @Column(updatable = false, length = 500)
+    private String notes;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "purchase_reception_lines", joinColumns = @JoinColumn(name = "reception_id"))
+    @OrderColumn(name = "line_index")
+    private List<PurchaseReceptionLine> lines = new ArrayList<>();
+
+    /** Clave del registro; única por empresa (índice en db/purchases.sql). */
+    @Column(name = "idempotency_key", nullable = false, updatable = false)
+    private UUID idempotencyKey;
+
+    @Column(name = "created_by", nullable = false, updatable = false)
+    private UUID createdBy;
+
+    /** Nombre visible del autor al registrar. */
+    @Column(name = "created_by_name", nullable = false, updatable = false, length = 200)
+    private String createdByName;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    protected PurchaseReception() {}
+
+    public static PurchaseReception create(Purchase purchase, String number, LocalDate receptionDate, String notes,
+            List<PurchaseReceptionLine> lines, UUID idempotencyKey, UUID createdBy, String createdByName) {
+        var reception = new PurchaseReception();
+        reception.id = UUID.randomUUID();
+        reception.companyId = purchase.getCompanyId();
+        reception.purchaseId = purchase.getId();
+        reception.number = Objects.requireNonNull(number, "number");
+        reception.receptionDate = Objects.requireNonNull(receptionDate, "receptionDate");
+        reception.notes = notes;
+        reception.lines.addAll(lines);
+        reception.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
+        reception.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        reception.createdByName = Objects.requireNonNull(createdByName, "createdByName");
+        return reception;
+    }
+
+    @PrePersist
+    void onCreate() {
+        // PostgreSQL guarda microsegundos: así la respuesta del alta coincide con la de una lectura posterior.
+        createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    public UUID getId() { return id; }
+    public long getCompanyId() { return companyId; }
+    public UUID getPurchaseId() { return purchaseId; }
+    public String getNumber() { return number; }
+    public LocalDate getReceptionDate() { return receptionDate; }
+    public String getNotes() { return notes; }
+    public List<PurchaseReceptionLine> getLines() { return Collections.unmodifiableList(lines); }
+    public UUID getIdempotencyKey() { return idempotencyKey; }
+    public UUID getCreatedBy() { return createdBy; }
+    public String getCreatedByName() { return createdByName; }
+    public Instant getCreatedAt() { return createdAt; }
+
+    /** Sin notas. */
+    @Override
+    public String toString() {
+        return "PurchaseReception[id=" + id + ", companyId=" + companyId + ", purchaseId=" + purchaseId + "]";
+    }
+}
