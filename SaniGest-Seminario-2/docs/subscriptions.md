@@ -64,6 +64,7 @@ servicios no cambian: reciben la decisión por `CheckPermissions`.
 - La renovación cobra la tarjeta guardada. Si se rechaza, reintenta una vez al día durante la gracia.
 - Pagar el Básico durante la prueba aplica sus límites desde ese momento.
 - Bajar de plan se aplica en la próxima renovación. Cancelar conserva el periodo pagado y se puede deshacer.
+- SaniGest puede dar a una empresa Pro sin costo: no vence ni se cobra ([platform-panel.md](platform-panel.md#pro-sin-costo)).
 - Solo el OWNER paga o cambia la renovación (`SUBSCRIPTION_MANAGE`); el ADMIN consulta (`SUBSCRIPTION_READ`).
 - SaniGest nunca recibe el número de la tarjeta: guarda el token de la pasarela, la marca y los últimos 4 dígitos.
 

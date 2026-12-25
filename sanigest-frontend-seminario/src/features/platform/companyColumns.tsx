@@ -26,7 +26,10 @@ const usage = (key: 'users' | 'invoices' | 'assistantQuestions', header: string)
 export const NAME: Column<PlatformCompany> = {
   key: 'name', header: 'Empresa', render: (c) => <>{c.name}<span className={styles.sub}>{formatTaxId(c.taxId)}</span></>,
 }
-export const PLAN: Column<PlatformCompany> = { key: 'plan', header: 'Plan', render: (c) => PLAN_LABELS[c.plan] }
+export const PLAN: Column<PlatformCompany> = {
+  key: 'plan', header: 'Plan',
+  render: (c) => <>{PLAN_LABELS[c.plan]}{c.complimentary && <span className={styles.sub}>Sin costo</span>}</>,
+}
 export const STATUS: Column<PlatformCompany> = {
   key: 'status', header: 'Estado', render: (c) => <PlatformStatusBadge status={c.status} />,
 }

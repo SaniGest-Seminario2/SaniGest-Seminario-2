@@ -23,7 +23,7 @@ public interface CompanySubscriptionRepository extends JpaRepository<CompanySubs
     @Query("SELECT s FROM CompanySubscription s WHERE s.companyId = :companyId")
     Optional<CompanySubscription> findByCompanyIdForUpdate(@Param("companyId") Long companyId);
 
-    List<CompanySubscription> findByNextChargeAtLessThanEqualOrderByNextChargeAt(Instant now, Limit limit);
+    List<CompanySubscription> findByComplimentaryFalseAndNextChargeAtLessThanEqualOrderByNextChargeAt(Instant now, Limit limit);
 
     /**
      * Empresas con un aviso de vencimiento por enviar; el aviso lo decide {@link CompanySubscription#dueNotice}.
@@ -33,12 +33,12 @@ public interface CompanySubscriptionRepository extends JpaRepository<CompanySubs
      */
     @Query("""
         SELECT s.companyId FROM CompanySubscription s
-        WHERE (s.lastNotice IS NULL AND (s.paid = false OR s.autoRenew = false) AND s.periodEnd > :now AND s.periodEnd <= :soon)
+        WHERE s.complimentary = false AND ((s.lastNotice IS NULL AND (s.paid = false OR s.autoRenew = false) AND s.periodEnd > :now AND s.periodEnd <= :soon)
            OR (s.paid = false AND s.periodEnd <= :now AND s.graceUntil > :now
                AND (s.lastNotice IS NULL OR s.lastNotice <> :trialEnded))
            OR ((s.lastNotice IS NULL OR s.lastNotice <> :readOnly)
                AND ((s.paid = true AND s.autoRenew = false AND s.periodEnd <= :now AND s.periodEnd > :recent)
-                   OR ((s.paid = false OR s.autoRenew = true) AND s.graceUntil <= :now AND s.graceUntil > :recent)))
+                   OR ((s.paid = false OR s.autoRenew = true) AND s.graceUntil <= :now AND s.graceUntil > :recent))))
         ORDER BY s.periodEnd""")
     List<Long> findCompanyIdsWithDueNotice(@Param("now") Instant now, @Param("soon") Instant soon,
         @Param("recent") Instant recent, @Param("trialEnded") Kind trialEnded, @Param("readOnly") Kind readOnly, Limit limit);

@@ -62,6 +62,18 @@ public class PlatformGrpcService extends PlatformServiceGrpc.PlatformServiceImpl
     }
 
     @Override
+    public void setComplimentaryPlan(SetComplimentaryPlanRequest request,
+            StreamObserver<PlatformCompanyDetailResponse> observer) {
+        unary("SetComplimentaryPlan", observer, actor -> {
+            if (request.getCompanyId() <= 0) {
+                throw CommonErrors.invalidCompanyId();
+            }
+            return PlatformGrpcMapper.toResponse(panel.setComplimentary(actor, request.getCompanyId(),
+                request.getComplimentary(), request.getReason()));
+        });
+    }
+
+    @Override
     public void listPlatformPayments(ListPlatformPaymentsRequest request,
             StreamObserver<ListPlatformPaymentsResponse> observer) {
         unary("ListPlatformPayments", observer, actor -> PlatformGrpcMapper.toPayments(panel.payments(actor,

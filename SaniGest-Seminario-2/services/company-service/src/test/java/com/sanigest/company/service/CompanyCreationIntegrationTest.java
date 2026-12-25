@@ -13,6 +13,7 @@ import com.sanigest.contract.company.v1.CompanyResponse;
 import com.sanigest.contract.company.v1.CreateCompanyRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -35,6 +36,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -181,12 +183,16 @@ class CompanyCreationIntegrationTest {
     private CompanyResponse create(String name) {
         var result = new AtomicReference<CompanyResponse>();
         var error = new AtomicReference<Throwable>();
-        grpc.createCompany(request(name),
-            new StreamObserver<>() {
-                @Override public void onNext(CompanyResponse value) { result.set(value); }
-                @Override public void onError(Throwable t) { error.set(t); }
-                @Override public void onCompleted() { }
-            });
+        var jwt = Jwt.withTokenValue("t").header("alg", "RS256").subject("s").build();
+        try (var security = mockStatic(GrpcSecurityContext.class)) {
+            security.when(GrpcSecurityContext::getJwt).thenReturn(jwt);
+            grpc.createCompany(request(name),
+                new StreamObserver<>() {
+                    @Override public void onNext(CompanyResponse value) { result.set(value); }
+                    @Override public void onError(Throwable t) { error.set(t); }
+                    @Override public void onCompleted() { }
+                });
+        }
         if (error.get() instanceof StatusRuntimeException e) throw e;
         assertNull(error.get());
         return result.get();

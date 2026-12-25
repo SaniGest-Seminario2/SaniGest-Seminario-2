@@ -1,7 +1,6 @@
 # Panel de plataforma
 
-Pantallas para los **dueños de SaniGest**, no para las empresas registradas. Solo consulta: empresas, suscripciones,
-cobros y consumo. No muestra ventas, clientes ni facturas de ninguna empresa. En la web: `/platform`.
+Pantallas para los **dueños de SaniGest**, no para las empresas registradas: empresas, suscripciones, cobros y consumo. No muestra ventas, clientes ni facturas de ninguna empresa. En la web: `/platform`.
 
 ## Acceso
 
@@ -13,6 +12,10 @@ Hacen falta las dos cosas, y las comprueban company-service y billing-service en
    configurado no basta. Vale 10 horas; después, o si se acaba de configurar, la web pide iniciar sesión de nuevo.
 
 Sin el rol, la API responde 403 y la web "Página no encontrada".
+
+Una cuenta con el rol **no puede registrar empresas** (`CreateCompany` responde `PERMISSION_DENIED`, aunque la sesión no
+tenga el código). La cuenta de SaniGest solo administra. Si un dueño tiene además una empresa, la registra con otra cuenta,
+como cualquier cliente, y desde el panel le da Pro sin costo.
 
 ### Dar y quitar el acceso
 
@@ -42,10 +45,22 @@ también el código. Hay que revisarlo antes de producción.
 | `GET /platform/summary` | Empresas por estado, ingreso, altas y cancelaciones de seis meses, conversión de las pruebas |
 | `GET /platform/companies?q&status&plan&situation&page&size` | Empresas con plan, estado, usuarios, consumo del mes y última actividad |
 | `POST /platform/companies/{id}/open` `{"reason": "..."}` | Ficha de una empresa y sus últimos cobros. Exige el motivo (5 a 200 caracteres) |
+| `PUT /platform/companies/{id}/complimentary` `{"complimentary": true, "reason": "..."}` | Da (`true`) o quita (`false`) Pro sin costo. Devuelve la ficha |
 | `GET /platform/payments?result=APPROVED\|DECLINED&page&size` | Cobros de las suscripciones |
 | `GET /platform/accesses?page&size` | Registro de accesos |
 
-`situation`: `TRIAL_ENDING`, `RENEWAL_FAILED` o `CANCELLATION`.
+`situation`: `TRIAL_ENDING`, `RENEWAL_FAILED`, `CANCELLATION` o `COMPLIMENTARY`.
+
+## Pro sin costo
+
+Excepción por empresa, pensada para las de los propios dueños (`company_subscriptions.complimentary`). Se da y se quita desde
+la ficha, con motivo, y queda en el registro.
+
+- Mientras dure: plan Pro con sus límites, siempre activa, sin cobros, sin avisos de vencimiento y sin opciones de pago.
+- Al darla se cancelan los próximos cobros. Lo ya pagado no se devuelve.
+- Al quitarla vuelve a lo que le quedaba de prueba o de periodo pagado, sin renovación automática. Si ya no le queda nada,
+  tiene los días de gracia para pagar antes de quedar en solo lectura.
+- Cuenta como activa, pero no en el ingreso esperado ni en las pruebas que terminan pagando.
 
 ## Qué significa cada dato
 
@@ -61,7 +76,8 @@ también el código. Hay que revisarlo antes de producción.
 
 ## Registro de accesos
 
-`platform_accesses` guarda quién, cuándo, qué y por qué. Abrir una empresa se anota siempre, con su motivo; las pantallas
+`platform_accesses` guarda quién, cuándo, qué y por qué. Abrir una empresa y dar o quitar Pro sin costo
+se anotan siempre, con su motivo; las pantallas
 generales, una vez por persona y hora. Un trigger rechaza modificar, borrar o vaciar la tabla. Si no se puede anotar, no se
 muestra nada.
 

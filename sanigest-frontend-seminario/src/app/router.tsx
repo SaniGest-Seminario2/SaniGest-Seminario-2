@@ -55,7 +55,7 @@ import { PlatformSubscriptionsPage } from '@/features/platform/PlatformSubscript
 import { PlatformSummaryPage } from '@/features/platform/PlatformSummaryPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/pages/pages'
-import { RequireAnyPermission, RequireCompany, RequirePermission, RootRedirect } from './guards'
+import { CompanyAccountOnly, RequireAnyPermission, RequireCompany, RequirePermission, RootRedirect } from './guards'
 
 /** Exportadas para montarlas con `createMemoryRouter` en los tests. */
 export const routes: RouteObject[] = [
@@ -65,7 +65,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <RootRedirect /> },
       // Onboarding: OnboardingLayout, sin empresa activa.
       { path: 'welcome', element: <WelcomePage /> },
-      { path: 'companies/new', element: <RegisterCompanyPage /> },
+      { path: 'companies/new', element: <CompanyAccountOnly><RegisterCompanyPage /></CompanyAccountOnly> },
       { path: 'invitations', element: <MyInvitationsPage /> },
       { path: 'invitations/accept', element: <AcceptInvitationPage /> },
       // Dueños de SaniGest: no depende de ninguna empresa. Sin el rol responde "Página no encontrada".

@@ -17,6 +17,7 @@ import styles from './subscription.module.css'
 const TONES = { TRIAL: 'info', ACTIVE: 'success', PAST_DUE: 'warning', READ_ONLY: 'danger', CANCELED: 'neutral' } as const
 
 function summary(s: SubscriptionBody): string {
+  if (s.complimentary) return `SaniGest te da el plan ${PLAN_LABELS[s.plan]} sin costo. No vence y no se te cobrará.`
   const end = formatDateTime(s.periodEnd)
   switch (s.status) {
     case 'TRIAL': return `Tienes el plan ${PLAN_LABELS[s.plan]} gratis hasta el ${end}. Si pagas antes, no pierdes los días restantes.`
@@ -85,8 +86,8 @@ export function SubscriptionTab() {
 
   const details: DetailItem[] = [
     { label: 'Plan', value: PLAN_LABELS[subscription.plan] },
-    { label: subscription.status === 'TRIAL' ? 'Fin de la prueba' : 'Fin del periodo', value: formatDateTime(subscription.periodEnd) },
-    { label: 'Tarjeta', value: subscription.card ? `${subscription.card.brand} terminada en ${subscription.card.last4}` : 'Sin tarjeta' },
+    ...(subscription.complimentary ? [] : [{ label: subscription.status === 'TRIAL' ? 'Fin de la prueba' : 'Fin del periodo', value: formatDateTime(subscription.periodEnd) },
+    { label: 'Tarjeta', value: subscription.card ? `${subscription.card.brand} terminada en ${subscription.card.last4}` : 'Sin tarjeta' }]),
   ]
 
   return (
@@ -105,7 +106,7 @@ export function SubscriptionTab() {
         {renewal.error && <Alert variant="error">{getErrorMessage(renewal.error, { 409: 'La suscripción ya no está activa: elige un plan y paga.' })}</Alert>}
         <DetailList items={details} />
         {subscription.paymentsAvailable && <PlanUsage subscription={subscription} />}
-        {canManage && active && (
+        {canManage && active && !subscription.complimentary && (
           <div className={styles.actions}>
             {subscription.autoRenew
               ? <Button variant="secondary" onClick={() => setCanceling(true)}>Cancelar renovación</Button>
@@ -114,10 +115,12 @@ export function SubscriptionTab() {
         )}
       </Panel>
 
-      <Panel className={styles.panel}>
-        <h3>Planes</h3>
-        <PlanCards subscription={subscription} action={action} />
-      </Panel>
+      {!subscription.complimentary && (
+        <Panel className={styles.panel}>
+          <h3>Planes</h3>
+          <PlanCards subscription={subscription} action={action} />
+        </Panel>
+      )}
 
       {subscription.payments.length > 0 && (
         <Panel className={styles.panel}>

@@ -31,14 +31,14 @@ public final class PlatformViews {
     public record CompanyRow(long id, String name, String legalName, String taxId, String email, SubscriptionPlan plan,
                              SubscriptionStatus status, Instant periodEnd, Instant blockedAt, boolean autoRenew,
                              int failedRenewals, int activeUsers, int assistantQuestions, Instant lastActivity,
-                             Instant createdAt) {}
+                             Instant createdAt, boolean complimentary) {}
 
     public record Payment(UUID id, long companyId, String companyName, SubscriptionPlan plan, BigDecimal amount,
                           String currency, boolean approved, String declineReason, Instant createdAt) {}
 
     public record CompanyDetail(CompanyRow company, List<Payment> payments) {}
 
-    /** {@code companyId}, {@code companyName} y {@code reason} son {@code null} salvo al abrir una empresa. */
+    /** {@code companyId}, {@code companyName} y {@code reason} son {@code null} en las pantallas generales. */
     public record Access(UUID id, Instant occurredAt, String actorEmail, PlatformAction action, Long companyId,
                          String companyName, String reason) {}
 }

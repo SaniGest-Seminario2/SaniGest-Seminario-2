@@ -11,6 +11,8 @@ import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.security.grpc.GrpcSecurityContext;
+import com.sanigest.security.jwt.PlatformAccess;
 import com.sanigest.validation.DominicanTaxId;
 import com.sanigest.validation.ValidationErrors;
 import io.grpc.stub.StreamObserver;
@@ -69,6 +71,11 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             CompanyTaxIdPolicy.violation(companyType, dto.taxId()).ifPresent(m -> errors.reject("taxId", m));
             if (errors.hasErrors()) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+            }
+            // Las cuentas de SaniGest solo administran la plataforma: una empresa se registra con una cuenta normal.
+            if (PlatformAccess.isPlatformAccount(GrpcSecurityContext.getJwt())) {
+                throw new ServiceException(ErrorCode.PERMISSION_DENIED,
+                    "Las cuentas de SaniGest no registran empresas. Use otra cuenta");
             }
             // Llamada remota a User Service fuera de la transacción de CompanyService.create.
             var owner = currentUser.resolve();

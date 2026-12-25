@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { usePlatformAccess } from '@/features/platform/platformAccess'
 import { useGetMeQuery, useGetMyInvitationsQuery } from '@/features/session/sessionApi'
 import { getErrorMessage } from '@/shared/api'
 import { Alert, Button, EmptyState, LinkButton, OnboardingLayout, onboardingStyles as s, Panel, Spinner } from '@/shared/ui'
@@ -9,6 +10,7 @@ import { InvitationLinkInput } from './InvitationLinkInput'
 export function MyInvitationsPage() {
   const { data, error, isLoading, refetch } = useGetMyInvitationsQuery()
   const { data: me } = useGetMeQuery()
+  const platform = usePlatformAccess() !== 'none'
   const [notice, setNotice] = useState<InvitationNotice | null>(null)
 
   let content
@@ -28,7 +30,7 @@ export function MyInvitationsPage() {
           description={me
             ? `Pide al administrador de la empresa que te invite a ${me.email}.`
             : 'Pide al administrador de la empresa que te invite a tu correo.'}
-          action={<Link to="/companies/new">Registrar empresa</Link>} />
+          action={platform ? undefined : <Link to="/companies/new">Registrar empresa</Link>} />
       </Panel>
     )
   } else {

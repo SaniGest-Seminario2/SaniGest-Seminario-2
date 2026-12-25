@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
+import org.hibernate.annotations.ColumnDefault;
+
 /**
  * Suscripción de una empresa a SaniGest (una fila por empresa). El estado no se guarda: se deriva de las fechas con
  * {@link #status}, así que vence a su hora aunque ningún proceso se ejecute.
@@ -37,6 +39,10 @@ public class CompanySubscription {
 
     /** Último aviso de vencimiento enviado por correo en este periodo; {@code null} si ninguno. */
     @Enumerated(EnumType.STRING) @Column(name = "last_notice", length = 30) private Kind lastNotice;
+
+    /** Pro sin costo, dado por SaniGest: mientras dure no vence, no se cobra ni avisa. Lo demás se conserva debajo. */
+    @ColumnDefault("false")
+    @Column(nullable = false) private boolean complimentary;
 
     @Column(name = "card_token", length = 200) private String cardToken;
     @Column(name = "card_brand", length = 30) private String cardBrand;
@@ -67,6 +73,9 @@ public class CompanySubscription {
     }
 
     public SubscriptionStatus status(Instant now) {
+        if (complimentary) {
+            return SubscriptionStatus.ACTIVE;
+        }
         if (now.isBefore(periodEnd)) {
             return paid ? SubscriptionStatus.ACTIVE : SubscriptionStatus.TRIAL;
         }
@@ -93,6 +102,9 @@ public class CompanySubscription {
      * @param tolerance pasado ese tiempo en solo lectura ya no se avisa: sería noticia vieja
      */
     public Kind dueNotice(Instant now, Duration reminder, Duration tolerance) {
+        if (complimentary) {
+            return null;
+        }
         Kind due = null;
         if (!now.isBefore(blockedAt())) {
             due = blockedAt().isAfter(now.minus(tolerance)) ? Kind.READ_ONLY : null;
@@ -165,12 +177,40 @@ public class CompanySubscription {
         }
     }
 
+    /** Deja de cobrarse. La prueba o el periodo pagado siguen corriendo debajo. */
+    public void grantComplimentary() {
+        complimentary = true;
+        autoRenew = false;
+        nextChargeAt = null;
+        failedRenewals = 0;
+    }
+
+    /**
+     * Vuelve a lo que le quedaba de prueba o de periodo pagado. Si ya no le queda nada, tiene la gracia completa para
+     * pagar en vez de bloquearse en el momento.
+     */
+    public void revokeComplimentary(Instant now, Duration grace) {
+        complimentary = false;
+        if (!now.isBefore(periodEnd)) {
+            paid = false;
+            autoRenew = false;
+            nextChargeAt = null;
+            failedRenewals = 0;
+            periodEnd = micros(now);
+            graceUntil = periodEnd.plus(grace);
+            // "Terminó la prueba" no sería cierto; el aviso de solo lectura sí se enviará.
+            lastNotice = Kind.TRIAL_ENDED;
+        }
+    }
+
     private static Instant micros(Instant value) {
         return value.truncatedTo(ChronoUnit.MICROS);
     }
 
     public Long getCompanyId() { return companyId; }
-    public SubscriptionPlan getPlan() { return plan; }
+    /** Plan que se aplica ahora. */
+    public SubscriptionPlan getPlan() { return complimentary ? SubscriptionPlan.PRO : plan; }
+    public boolean isComplimentary() { return complimentary; }
     public SubscriptionPlan getNextPlan() { return nextPlan; }
     public boolean isPaid() { return paid; }
     public Instant getPeriodEnd() { return periodEnd; }

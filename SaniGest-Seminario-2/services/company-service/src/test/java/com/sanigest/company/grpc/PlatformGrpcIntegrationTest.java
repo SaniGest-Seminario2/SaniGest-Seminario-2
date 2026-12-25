@@ -17,6 +17,7 @@ import com.sanigest.company.repository.PlatformRepository;
 import com.sanigest.company.service.*;
 import com.sanigest.company.support.MutableClock;
 import com.sanigest.contract.company.v1.*;
+import com.sanigest.errors.ServiceException;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.company.PlatformServiceClient;
@@ -156,6 +157,8 @@ class PlatformGrpcIntegrationTest {
                 failure(token, client::listPlatformCompanies, ListPlatformCompaniesRequest.getDefaultInstance()).getCode());
             assertEquals(Status.Code.PERMISSION_DENIED, failure(token, client::openPlatformCompany, open).getCode());
             assertEquals(Status.Code.PERMISSION_DENIED,
+                failure(token, client::setComplimentaryPlan, complimentary(id, true)).getCode());
+            assertEquals(Status.Code.PERMISSION_DENIED,
                 failure(token, client::listPlatformPayments, ListPlatformPaymentsRequest.getDefaultInstance()).getCode());
             assertEquals(Status.Code.PERMISSION_DENIED,
                 failure(token, client::listPlatformAccesses, ListPlatformAccessesRequest.getDefaultInstance()).getCode());
@@ -221,9 +224,10 @@ class PlatformGrpcIntegrationTest {
         long id = company("Comercial Uno");
         for (boolean paid : new boolean[] {false, true}) {
             for (boolean autoRenew : new boolean[] {false, true}) {
-                for (int failed : new int[] {0, 1}) {
-                    jdbc.update("UPDATE company_subscriptions SET paid = ?, auto_renew = ?, failed_renewals = ?, "
-                        + "next_charge_at = NULL", paid, autoRenew, failed);
+                for (int failed : new int[] {0, 1, 2}) {
+                    // El 2 representa además a una empresa con Pro sin costo.
+                    jdbc.update("UPDATE company_subscriptions SET plan = 'BASIC', paid = ?, auto_renew = ?, "
+                        + "failed_renewals = ?, complimentary = ?, next_charge_at = NULL", paid, autoRenew, failed, failed == 2);
                     var row = subscriptionRows.findById(id).orElseThrow();
                     for (Instant now : List.of(row.getPeriodEnd().minusSeconds(1), row.getPeriodEnd(),
                             row.getGraceUntil().minusSeconds(1), row.getGraceUntil())) {
@@ -231,6 +235,7 @@ class PlatformGrpcIntegrationTest {
                         var shown = onlyCompany(ListPlatformCompaniesRequest.getDefaultInstance());
                         String context = "paid=" + paid + ", autoRenew=" + autoRenew + ", failed=" + failed + ", " + now;
                         assertEquals(row.status(now).name(), shown.getStatus(), context);
+                        assertEquals(row.getPlan().name(), shown.getPlan(), context);
                         assertEquals(row.blockedAt().getEpochSecond(), shown.getBlockedAt().getSeconds(), context);
                         assertEquals(1, repository.countByStatus(now).get(row.status(now)), context);
                     }
@@ -307,6 +312,81 @@ class PlatformGrpcIntegrationTest {
         assertEquals(1, summary.getMonths(4).getCancellations());
         assertEquals(SubscriptionStatus.PAST_DUE, status(leaves));
         assertEquals(SubscriptionStatus.TRIAL, status(late));
+    }
+
+    @Test
+    void aComplimentaryCompanyIsAlwaysProAndIsNeverChargedOrWarned() {
+        long id = company("Mi empresa");
+        pay(id, "BASIC", "APPROVED");
+
+        var granted = call(client::setComplimentaryPlan, complimentary(id, true)).getCompany();
+        call(client::setComplimentaryPlan, complimentary(id, true));
+
+        assertTrue(granted.getComplimentary());
+        assertEquals("PRO", granted.getPlan());
+        assertEquals(15, granted.getMaxUsers());
+        clock.advance(Duration.ofDays(400));
+        billing.renewDue();
+        billing.notifyDue();
+        assertEquals(SubscriptionStatus.ACTIVE, status(id));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM subscription_payments", Integer.class));
+        var seen = billing.get(id, OWNER);
+        assertTrue(seen.complimentary());
+        assertEquals(SubscriptionPlan.PRO, seen.plan());
+        assertThrows(ServiceException.class, () -> billing.startCheckout(id, OWNER, SubscriptionPlan.PRO));
+        assertThrows(ServiceException.class, () -> billing.updateRenewal(id, OWNER, true, SubscriptionPlan.PRO));
+        assertEquals(List.of("Mi empresa"), names("COMPLIMENTARY"));
+        assertEquals(List.of(), names("CANCELLATION"));
+        assertEquals("0.00", call(client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance()).getExpectedMonthly());
+        var log = call(client::listPlatformAccesses, ListPlatformAccessesRequest.getDefaultInstance()).getAccessesList()
+            .stream().filter(a -> a.getAction().equals("COMPLIMENTARY_GRANTED")).toList();
+        assertEquals(1, log.size(), "Repetirlo no cambia nada ni se anota");
+        assertEquals("Empresa propia", log.getFirst().getReason());
+    }
+
+    @Test
+    void revokingReturnsWhatWasLeftOrGivesTheFullGraceToPay() {
+        long trial = company("En prueba");
+        long expired = company("Vencida");
+        call(client::setComplimentaryPlan, complimentary(trial, true));
+        call(client::setComplimentaryPlan, complimentary(expired, true));
+
+        clock.advance(Duration.ofDays(10));
+        call(client::setComplimentaryPlan, complimentary(trial, false));
+        assertEquals(SubscriptionStatus.TRIAL, status(trial), "Le quedaban 20 días");
+
+        clock.advance(Duration.ofDays(100));
+        call(client::setComplimentaryPlan, complimentary(expired, false));
+        assertEquals(SubscriptionStatus.PAST_DUE, status(expired));
+        clock.advance(Duration.ofDays(5));
+        assertEquals(SubscriptionStatus.READ_ONLY, status(expired));
+        pay(expired, "BASIC", "APPROVED");
+        assertEquals(SubscriptionStatus.ACTIVE, status(expired));
+    }
+
+    @Test
+    void aPaymentLeftOpenIsNotChargedAfterTheCompanyBecomesComplimentary() {
+        long id = company("Mi empresa");
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.BASIC);
+        call(client::setComplimentaryPlan, complimentary(id, true));
+        assertThrows(ServiceException.class, () -> billing.confirmCheckout(id, OWNER, checkout.getId(), "APPROVED"));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM subscription_payments", Integer.class));
+    }
+
+    @Test
+    void complimentaryNeedsAReasonAndAnExistingCompany() {
+        long id = company("Mi empresa");
+        assertEquals(Status.Code.INVALID_ARGUMENT, failure("admin-otp", client::setComplimentaryPlan,
+            complimentary(id, true).toBuilder().setReason("  x ").build()).getCode());
+        assertEquals(Status.Code.NOT_FOUND,
+            failure("admin-otp", client::setComplimentaryPlan, complimentary(id + 1000, true)).getCode());
+        assertEquals(SubscriptionStatus.TRIAL, status(id));
+        assertEquals(0, accesses());
+    }
+
+    private static SetComplimentaryPlanRequest complimentary(long id, boolean value) {
+        return SetComplimentaryPlanRequest.newBuilder().setCompanyId(id).setComplimentary(value)
+            .setReason(" Empresa propia ").build();
     }
 
     @Test

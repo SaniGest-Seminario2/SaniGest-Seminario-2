@@ -487,6 +487,7 @@ message SubscriptionResponse {
   int32 active_users = 14;
   int32 assistant_questions_used = 15;        // en el mes calendario en curso
   string upgrade_price = 16;                  // pasar ahora de BASIC a PRO; vacío si no aplica
+  bool complimentary = 17;                    // Pro por cortesía de SaniGest: no vence ni se cobra
 }
 
 message SubscriptionCheckoutResponse {

@@ -29,6 +29,13 @@ class PlatformAccessTest {
     }
 
     @Test
+    void aPlatformAccountIsRecognizedWithOrWithoutTheSecondFactor() {
+        assertTrue(PlatformAccess.isPlatformAccount(jwt(Map.of("realm_access", ADMIN))));
+        assertFalse(PlatformAccess.isPlatformAccount(jwt(Map.of("realm_access", Map.of("roles", List.of("USER"))))));
+        assertFalse(PlatformAccess.isPlatformAccount(jwt(Map.of("roles", List.of("PLATFORM_ADMIN")))));
+    }
+
+    @Test
     void claimsWithAnotherShapeOrPlaceNeverGrant() {
         // Un rol de cliente, un claim suelto o un texto parecido no son el rol de realm.
         for (var claims : List.<Map<String, Object>>of(
@@ -43,7 +50,10 @@ class PlatformAccessTest {
     }
 
     private static Optional<String> denial(Map<String, Object> claims) {
-        return PlatformAccess.denial(Jwt.withTokenValue("t").header("alg", "RS256").subject("s")
-            .claims(c -> c.putAll(claims)).build());
+        return PlatformAccess.denial(jwt(claims));
+    }
+
+    private static Jwt jwt(Map<String, Object> claims) {
+        return Jwt.withTokenValue("t").header("alg", "RS256").subject("s").claims(c -> c.putAll(claims)).build();
     }
 }

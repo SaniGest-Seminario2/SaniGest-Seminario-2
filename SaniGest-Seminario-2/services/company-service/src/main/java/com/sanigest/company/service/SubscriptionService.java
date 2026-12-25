@@ -137,10 +137,12 @@ public class SubscriptionService {
         if (!checkout.isCompleted() && !clock.instant().isBefore(checkout.getExpiresAt())) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, CHECKOUT_EXPIRED);
         }
-        // Otro pago abierto ya amplió el plan: no se cobra la diferencia dos veces.
-        if (checkout.isUpgrade() && !checkout.isCompleted()
-                && !canUpgrade(subscriptions.findById(companyId).orElseThrow(SubscriptionService::notFound), clock.instant())) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
+        if (!checkout.isCompleted()) {
+            var subscription = subscriptions.findById(companyId).orElseThrow(SubscriptionService::notFound);
+            // Con el pago abierto, SaniGest le dio Pro sin costo u otro pago ya amplió el plan: no se cobra.
+            if (subscription.isComplimentary() || (checkout.isUpgrade() && !canUpgrade(subscription, clock.instant()))) {
+                throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
+            }
         }
         return checkout;
     }
@@ -172,7 +174,7 @@ public class SubscriptionService {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
         var subscription = locked(companyId);
         var status = subscription.status(clock.instant());
-        if (!subscription.isPaid() || status.blocksWrites()) {
+        if (subscription.isComplimentary() || !subscription.isPaid() || status.blocksWrites()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_RENEWABLE);
         }
         if (subscription.isAutoRenew() != autoRenew || subscription.getNextPlan() != nextPlan) {
@@ -185,7 +187,7 @@ public class SubscriptionService {
 
     @Transactional(readOnly = true)
     public List<RenewalCharge> dueRenewals(int limit) {
-        return subscriptions.findByNextChargeAtLessThanEqualOrderByNextChargeAt(clock.instant(), Limit.of(limit)).stream()
+        return subscriptions.findByComplimentaryFalseAndNextChargeAtLessThanEqualOrderByNextChargeAt(clock.instant(), Limit.of(limit)).stream()
             .map(s -> new RenewalCharge(s.getCompanyId(), s.getNextPlan(), properties.priceOf(s.getNextPlan()),
                 s.getCardToken(), s.getFailedRenewals(), "renewal:" + s.getCompanyId() + ":"
                     + s.getPeriodEnd().toEpochMilli() + ":" + s.getFailedRenewals()))
@@ -299,7 +301,7 @@ public class SubscriptionService {
             payments.findTop12ByCompanyIdOrderByCreatedAtDesc(s.getCompanyId()),
             access.activeUsers(s.getCompanyId()),
             subscriptions.assistantQuestions(s.getCompanyId(), SubscriptionProperties.month(now)),
-            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null);
+            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null, s.isComplimentary());
     }
 
     private static ServiceException notFound() {

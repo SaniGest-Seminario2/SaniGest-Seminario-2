@@ -29,10 +29,15 @@ public final class PlatformAccess {
 
     /** Motivo por el que se niega el acceso; vacío si se concede. Un claim ausente o con otra forma lo niega. */
     public static Optional<String> denial(Jwt jwt) {
-        if (!(jwt.getClaim("realm_access") instanceof Map<?, ?> access) || !contains(access.get("roles"), ROLE)) {
+        if (!isPlatformAccount(jwt)) {
             return Optional.of(DENIED);
         }
         return contains(jwt.getClaim("amr"), SECOND_FACTOR) ? Optional.empty() : Optional.of(SECOND_FACTOR_REQUIRED);
+    }
+
+    /** La cuenta es de SaniGest, aunque esta sesión no pueda abrir el panel. Esas cuentas no registran empresas. */
+    public static boolean isPlatformAccount(Jwt jwt) {
+        return jwt.getClaim("realm_access") instanceof Map<?, ?> access && contains(access.get("roles"), ROLE);
     }
 
     private static boolean contains(Object claim, String value) {

@@ -22,6 +22,10 @@ export const platformApi = baseApi.injectEndpoints({
     openPlatformCompany: build.mutation<PlatformCompanyDetail, { companyId: number; reason: string }>({
       query: ({ companyId, reason }) => ({ url: `/platform/companies/${companyId}/open`, method: 'POST', body: { reason } }),
     }),
+    /** Da o quita Pro sin costo; devuelve la ficha actualizada. */
+    setComplimentaryPlan: build.mutation<PlatformCompanyDetail, { companyId: number; complimentary: boolean; reason: string }>({
+      query: ({ companyId, ...body }) => ({ url: `/platform/companies/${companyId}/complimentary`, method: 'PUT', body }),
+    }),
     getPlatformPayments: build.query<Page<PlatformPayment>, PaymentsParams>({
       query: (params) => ({ url: '/platform/payments', params: present(params) }),
     }),
@@ -33,5 +37,5 @@ export const platformApi = baseApi.injectEndpoints({
 
 export const {
   useGetPlatformSummaryQuery, useGetPlatformCompaniesQuery, useOpenPlatformCompanyMutation, useGetPlatformPaymentsQuery,
-  useGetPlatformAccessesQuery,
+  useGetPlatformAccessesQuery, useSetComplimentaryPlanMutation,
 } = platformApi

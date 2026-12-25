@@ -36,6 +36,8 @@ export type PlatformCompany = {
   assistantQuestions: PlatformUsage
   lastActivity: string | null
   createdAt: string
+  /** Pro sin costo, dado por SaniGest: no vence ni se cobra. */
+  complimentary: boolean
 }
 
 export type PlatformCompanyDetail = {
@@ -48,6 +50,7 @@ export type PlatformCompanyDetail = {
 export type PlatformPayment = { companyId: number; companyName: string; payment: SubscriptionPaymentBody }
 
 export type PlatformActionCode = 'SUMMARY_VIEWED' | 'COMPANIES_VIEWED' | 'COMPANY_OPENED' | 'PAYMENTS_VIEWED' | 'ACCESSES_VIEWED'
+  | 'COMPLIMENTARY_GRANTED' | 'COMPLIMENTARY_REVOKED'
 
 export type PlatformAccessEntry = {
   id: string
@@ -59,7 +62,7 @@ export type PlatformAccessEntry = {
   reason: string | null
 }
 
-export const SITUATIONS = ['TRIAL_ENDING', 'RENEWAL_FAILED', 'CANCELLATION'] as const
+export const SITUATIONS = ['TRIAL_ENDING', 'RENEWAL_FAILED', 'CANCELLATION', 'COMPLIMENTARY'] as const
 export type Situation = (typeof SITUATIONS)[number]
 
 export const PLATFORM_STATUSES = ['ACTIVE', 'TRIAL', 'PAST_DUE', 'READ_ONLY', 'CANCELED'] as const satisfies readonly SubscriptionStatus[]
@@ -75,6 +78,8 @@ export const ACTION_LABELS: Readonly<Record<PlatformActionCode, string>> = {
   COMPANY_OPENED: 'Abrió la ficha de',
   PAYMENTS_VIEWED: 'Vio los cobros',
   ACCESSES_VIEWED: 'Vio este registro',
+  COMPLIMENTARY_GRANTED: 'Dio Pro sin costo a',
+  COMPLIMENTARY_REVOKED: 'Quitó Pro sin costo a',
 }
 
 export const REASON_MIN = 5

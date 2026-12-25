@@ -89,6 +89,9 @@ function UserMenu({ area }: { area: 'company' | 'platform' }) {
   const { data: me } = useGetMeQuery()
   const role = useRole()
   const platform = usePlatformAccess() !== 'none'
+  // Una cuenta de SaniGest solo tiene empresas si la invitaron a alguna.
+  const { data: companies } = useGetMyCompaniesQuery(undefined, { skip: !platform })
+  const showCompanies = !platform || (companies?.length ?? 0) > 0
   const position = area === 'platform' ? 'Plataforma' : role && ROLE_LABELS[role]
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -131,7 +134,7 @@ function UserMenu({ area }: { area: 'company' | 'platform' }) {
             <strong>{fullName || 'Mi cuenta'}</strong>
             {me?.email && <><br /><small>{me.email}</small></>}
           </div>
-          <Link className={styles.menuItem} to="/welcome" onClick={() => setOpen(false)}>Mis empresas</Link>
+          {showCompanies && <Link className={styles.menuItem} to="/welcome" onClick={() => setOpen(false)}>Mis empresas</Link>}
           {area === 'company' && <Link className={styles.menuItem} to="/profile" onClick={() => setOpen(false)}>Mi perfil</Link>}
           {area === 'company' && platform && (
             <Link className={styles.menuItem} to="/platform" onClick={() => setOpen(false)}>Panel de plataforma</Link>

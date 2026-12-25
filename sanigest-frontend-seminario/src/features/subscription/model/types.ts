@@ -39,6 +39,8 @@ export type SubscriptionBody = {
   assistantQuestionsUsed: number
   /** Lo que cuesta pasar a Pro ahora; `null` si no se puede. */
   upgradePrice: string | null
+  /** Pro por cortesía de SaniGest: no vence ni se cobra. */
+  complimentary: boolean
 }
 
 export type CheckoutBody = {
