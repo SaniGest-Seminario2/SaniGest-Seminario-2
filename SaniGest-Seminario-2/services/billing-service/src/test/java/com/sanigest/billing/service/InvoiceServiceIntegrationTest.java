@@ -44,6 +44,7 @@ class InvoiceServiceIntegrationTest {
     @Autowired private InvoiceService service;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.sanigest.billing.repository.InvoiceQuota quota;
 
     @BeforeEach
     void clean() {
@@ -55,6 +56,20 @@ class InvoiceServiceIntegrationTest {
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
         jdbc.update("DELETE FROM invoice_usage");
+    }
+
+    @Test
+    void thePlatformPanelCountsOnlyWhatEachCompanyIssuedThisMonth() {
+        for (long company : new long[] {10, 10, 11, 12}) {
+            service.create(new CreateInvoiceCommand(invoice(company, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL,
+                PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+        }
+        service.create(new CreateInvoiceCommand(invoice(13, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+        jdbc.update("INSERT INTO invoice_usage (company_id, month, issued) SELECT 13, (month - interval '1 month')::date, 9 "
+            + "FROM invoice_usage WHERE company_id = 10");
+
+        assertEquals(java.util.Map.of(10L, 2, 11L, 1), quota.issuedThisMonth(java.util.List.of(10L, 11L, 13L)));
     }
 
     @Test

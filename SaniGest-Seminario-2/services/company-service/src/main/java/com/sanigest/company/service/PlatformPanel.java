@@ -1,0 +1,113 @@
+package com.sanigest.company.service;
+
+import com.sanigest.company.config.SubscriptionProperties;
+import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.dtos.PageQuery;
+import com.sanigest.company.dtos.PageResult;
+import com.sanigest.company.dtos.PlatformViews.Access;
+import com.sanigest.company.dtos.PlatformViews.CompanyDetail;
+import com.sanigest.company.dtos.PlatformViews.CompanyFilter;
+import com.sanigest.company.dtos.PlatformViews.CompanyRow;
+import com.sanigest.company.dtos.PlatformViews.Payment;
+import com.sanigest.company.dtos.PlatformViews.Summary;
+import com.sanigest.company.enums.PlatformAction;
+import com.sanigest.company.enums.PlatformSituation;
+import com.sanigest.company.repository.PlatformRepository;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.grpc.CorrelationId;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Consultas de los dueños de SaniGest sobre las empresas (docs/platform-panel.md). Quien llama ya comprobó
+ * {@code PlatformAccess}. Cada consulta anota quién la hizo en la misma transacción que la lee: si no se puede anotar, no
+ * se devuelve nada.
+ */
+@Service
+public class PlatformPanel {
+
+    static final String REASON_LENGTH = "reason: Escriba el motivo, de 5 a 200 caracteres";
+    private static final int MIN_REASON = 5;
+    private static final int MAX_REASON = 200;
+    private static final int MONTHS = 6;
+    private static final int LAST_PAYMENTS = 12;
+    static final Duration TRIAL_ENDING = Duration.ofDays(7);
+    /** Recargar o pasar de página no llena el registro: una anotación por persona, pantalla y hora. */
+    static final Duration REPEATED_VIEW = Duration.ofHours(1);
+
+    private final PlatformRepository repository;
+    private final SubscriptionProperties properties;
+    private final Clock clock;
+
+    public PlatformPanel(PlatformRepository repository, SubscriptionProperties properties, Clock clock) {
+        this.repository = repository;
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public Summary summary(CurrentUserIdentity actor) {
+        viewed(actor, PlatformAction.SUMMARY_VIEWED);
+        Instant now = clock.instant();
+        int[] trials = repository.trialOutcome(now);
+        BigDecimal expected = repository.renewingByPlan(now).entrySet().stream()
+            .map(e -> properties.priceOf(e.getKey()).multiply(BigDecimal.valueOf(e.getValue())))
+            .reduce(new BigDecimal("0.00"), BigDecimal::add);
+        return new Summary(repository.countByStatus(now), expected,
+            repository.months(SubscriptionProperties.month(now), MONTHS), trials[0], trials[1],
+            repository.count(PlatformSituation.TRIAL_ENDING, now, TRIAL_ENDING),
+            repository.count(PlatformSituation.RENEWAL_FAILED, now, TRIAL_ENDING));
+    }
+
+    @Transactional
+    public PageResult<CompanyRow> companies(CurrentUserIdentity actor, CompanyFilter filter) {
+        viewed(actor, PlatformAction.COMPANIES_VIEWED);
+        Instant now = clock.instant();
+        return repository.companies(filter, now, TRIAL_ENDING, SubscriptionProperties.month(now));
+    }
+
+    /** Se anota siempre, con el motivo. */
+    @Transactional
+    public CompanyDetail open(CurrentUserIdentity actor, long companyId, String reason) {
+        String why = reason.strip();
+        if (why.length() < MIN_REASON || why.length() > MAX_REASON) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, REASON_LENGTH);
+        }
+        Instant now = clock.instant();
+        var company = repository.company(companyId, now, SubscriptionProperties.month(now))
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
+        save(actor, PlatformAction.COMPANY_OPENED, companyId, company.name(), why);
+        return new CompanyDetail(company, repository.lastPayments(companyId, LAST_PAYMENTS));
+    }
+
+    @Transactional
+    public PageResult<Payment> payments(CurrentUserIdentity actor, PageQuery page, Boolean approved) {
+        viewed(actor, PlatformAction.PAYMENTS_VIEWED);
+        return repository.payments(page, approved);
+    }
+
+    @Transactional
+    public PageResult<Access> accesses(CurrentUserIdentity actor, PageQuery page) {
+        viewed(actor, PlatformAction.ACCESSES_VIEWED);
+        return repository.accesses(page);
+    }
+
+    private void viewed(CurrentUserIdentity actor, PlatformAction action) {
+        if (!repository.accessedSince(actor.userId(), action, clock.instant().minus(REPEATED_VIEW))) {
+            save(actor, action, null, null, null);
+        }
+    }
+
+    private void save(CurrentUserIdentity actor, PlatformAction action, Long companyId, String companyName, String reason) {
+        repository.saveAccess(new Access(UUID.randomUUID(), clock.instant(), actor.email(), action, companyId, companyName,
+            reason), actor.userId(), CorrelationId.current());
+    }
+}

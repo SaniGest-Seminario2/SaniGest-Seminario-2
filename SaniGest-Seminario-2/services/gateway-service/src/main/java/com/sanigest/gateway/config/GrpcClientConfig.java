@@ -2,6 +2,7 @@ package com.sanigest.gateway.config;
 
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.company.CompanyServiceClient;
+import com.sanigest.grpc.company.PlatformServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
 import com.sanigest.security.service.ServiceClientCredentialsConfig;
@@ -42,5 +43,13 @@ public class GrpcClientConfig {
         @Value("${company.grpc.timeout:10s}") Duration timeout
     ) {
         return new CompanyServiceClient(client, timeout);
+    }
+
+    @Bean
+    PlatformServiceClient platformServiceClient(
+        @Qualifier("companyGrpcClient") GrpcClient client,
+        @Value("${company.grpc.timeout:10s}") Duration timeout
+    ) {
+        return new PlatformServiceClient(client, timeout);
     }
 }

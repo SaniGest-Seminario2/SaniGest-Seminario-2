@@ -113,6 +113,7 @@ sanigest:
             - sanigest.billing.v1.SaleService/*
             - sanigest.billing.v1.CashSessionService/*
             - sanigest.billing.v1.MovementService/*
+            - sanigest.billing.v1.PlatformUsageService/*
         # Assistant Service (Python): solo lecturas, con los permisos del usuario que pregunta.
         - client-id: sanigest-assistant-service
           methods:

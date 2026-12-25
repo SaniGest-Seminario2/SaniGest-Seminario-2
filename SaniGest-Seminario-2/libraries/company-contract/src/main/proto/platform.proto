@@ -1,0 +1,128 @@
+syntax = "proto3";
+package sanigest.company.v1;
+option java_package = "com.sanigest.contract.company.v1";
+option java_multiple_files = true;
+
+import "company.proto";
+import "google/protobuf/timestamp.proto";
+
+// Panel de plataforma: consultas de los dueños de SaniGest sobre las empresas registradas (docs/platform-panel.md).
+// Exige en el JWT el rol PLATFORM_ADMIN de Keycloak y amr=otp; ninguna membresía de empresa lo concede. Todas las
+// llamadas quedan en el registro de accesos. Nunca devuelve ventas, clientes ni facturas de las empresas.
+//
+// Dinero como cadena decimal con 2 decimales.
+service PlatformService {
+  rpc GetPlatformSummary(GetPlatformSummaryRequest) returns (PlatformSummaryResponse);
+  rpc ListPlatformCompanies(ListPlatformCompaniesRequest) returns (ListPlatformCompaniesResponse);
+  // Ficha de una empresa. Exige un motivo, que queda registrado con quién la abrió.
+  rpc OpenPlatformCompany(OpenPlatformCompanyRequest) returns (PlatformCompanyDetailResponse);
+  rpc ListPlatformPayments(ListPlatformPaymentsRequest) returns (ListPlatformPaymentsResponse);
+  rpc ListPlatformAccesses(ListPlatformAccessesRequest) returns (ListPlatformAccessesResponse);
+}
+
+message GetPlatformSummaryRequest {}
+
+message PlatformStatusCount {
+  string status = 1;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED
+  int32 companies = 2;
+}
+
+message PlatformMonth {
+  string month = 1;                           // AAAA-MM (America/Santo_Domingo)
+  int32 new_companies = 2;
+  int32 cancellations = 3;                    // empresas que desactivaron la renovación
+  string collected = 4;                       // cobros aprobados
+}
+
+message PlatformSummaryResponse {
+  string currency = 1;
+  repeated PlatformStatusCount statuses = 2;  // todos los estados, también los que tienen 0
+  string expected_monthly = 3;                // lo que se cobrará si renuevan todas las que tienen renovación activa
+  repeated PlatformMonth months = 4;          // los últimos 6, del más antiguo al actual
+  int32 finished_trials = 5;                  // pruebas que terminaron o que pagaron antes de terminar
+  int32 converted_trials = 6;                 // de esas, las que pagaron alguna vez
+  int32 ending_trials = 7;                    // pruebas que terminan en los próximos 7 días
+  int32 failed_renewals = 8;                  // renovaciones rechazadas y aún sin pagar
+}
+
+message ListPlatformCompaniesRequest {
+  int32 page = 1;                             // base 0
+  int32 size = 2;                             // 0 = 20
+  string query = 3;                           // nombre, razón social, RNC o cédula
+  string status = 4;                          // vacío = todos
+  string plan = 5;                            // vacío = todos
+  string situation = 6;                       // vacío, TRIAL_ENDING, RENEWAL_FAILED o CANCELLATION
+}
+
+message PlatformCompany {
+  int64 company_id = 1;
+  string name = 2;
+  string tax_id = 3;
+  string plan = 4;
+  string status = 5;
+  google.protobuf.Timestamp period_end = 6;
+  google.protobuf.Timestamp blocked_at = 7;   // desde cuándo queda en solo lectura si no paga
+  bool auto_renew = 8;
+  int32 failed_renewals = 9;
+  int32 active_users = 10;
+  int32 max_users = 11;
+  int32 assistant_questions = 12;             // mes en curso
+  int32 max_assistant_questions = 13;
+  int32 max_invoices = 14;                    // las emitidas las cuenta billing-service
+  google.protobuf.Timestamp last_activity = 15;   // ausente si no hay
+  google.protobuf.Timestamp created_at = 16;
+}
+
+message ListPlatformCompaniesResponse {
+  repeated PlatformCompany companies = 1;
+  PageInfo page = 2;
+}
+
+message OpenPlatformCompanyRequest {
+  int64 company_id = 1;
+  string reason = 2;                          // de 5 a 200 caracteres
+}
+
+message PlatformCompanyDetailResponse {
+  PlatformCompany company = 1;
+  string legal_name = 2;
+  string email = 3;                           // correo de contacto de la empresa
+  repeated SubscriptionPayment payments = 4;  // los últimos 12
+}
+
+message ListPlatformPaymentsRequest {
+  int32 page = 1;
+  int32 size = 2;
+  string result = 3;                          // vacío, APPROVED o DECLINED
+}
+
+message PlatformPayment {
+  int64 company_id = 1;
+  string company_name = 2;
+  SubscriptionPayment payment = 3;
+}
+
+message ListPlatformPaymentsResponse {
+  repeated PlatformPayment payments = 1;
+  PageInfo page = 2;
+}
+
+message ListPlatformAccessesRequest {
+  int32 page = 1;
+  int32 size = 2;
+}
+
+message PlatformAccess {
+  string id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  string actor_email = 3;
+  string action = 4;                          // SUMMARY_VIEWED, COMPANIES_VIEWED, COMPANY_OPENED, PAYMENTS_VIEWED, ACCESSES_VIEWED
+  int64 company_id = 5;                       // 0 si no es de una empresa
+  string company_name = 6;
+  string reason = 7;
+}
+
+message ListPlatformAccessesResponse {
+  repeated PlatformAccess accesses = 1;
+  PageInfo page = 2;
+}

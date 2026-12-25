@@ -85,6 +85,9 @@ gateway (cada servicio aplica sus reglas y analítica se llena por los eventos):
   | `contador@sanigest.local` | ACCOUNTANT |
   | `lector@sanigest.local` | VIEWER |
 
+  `plataforma@sanigest.local` no pertenece a ninguna empresa: abre el [panel de plataforma](platform-panel.md). La
+  primera vez, Keycloak le pide configurar la verificación en dos pasos.
+
   Cada miembro entra por invitación del dueño y la acepta, así que los correos quedan en Mailpit
   (http://localhost:8025).
 - **Empresa Comercial Demo**: 5 clientes, 7 productos y servicios, 3 proveedores y 90 días de facturas, compras,

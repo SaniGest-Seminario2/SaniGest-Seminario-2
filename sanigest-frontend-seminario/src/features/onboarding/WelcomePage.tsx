@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { logout } from '@/features/auth/keycloak'
 import { InvitationItem, type InvitationNotice } from '@/features/invitations/InvitationItem'
+import { usePlatformAccess } from '@/features/platform/platformAccess'
 import { useGetMyCompaniesQuery, useGetMyInvitationsQuery } from '@/features/session/sessionApi'
 import { getErrorMessage } from '@/shared/api'
 import { Alert, Button, ChoiceCard, OnboardingLayout, onboardingStyles as s, Spinner } from '@/shared/ui'
@@ -17,6 +18,7 @@ export function WelcomePage() {
   const { data, error, isLoading, refetch } = useGetMyCompaniesQuery()
   const { data: invitations } = useGetMyInvitationsQuery()
   const [notice, setNotice] = useState<InvitationNotice | null>(null)
+  const platform = usePlatformAccess() !== 'none'
   const pending = invitations?.length ?? 0
   const companies = (data ?? []).filter((c) => c.membershipStatus === 'ACTIVE')
   const hasCompanies = companies.length > 0
@@ -43,6 +45,9 @@ export function WelcomePage() {
       {hasCompanies && <CompanyList companies={companies} />}
       {!isLoading && (
         <nav aria-label="Opciones de inicio">
+          {platform && (
+            <ChoiceCard to="/platform" title="Panel de plataforma" description="Empresas, suscripciones y cobros de SaniGest." />
+          )}
           <ChoiceCard to="/companies/new" title={hasCompanies ? 'Registrar otra empresa' : 'Registrar mi empresa'}
             description="Crea un espacio para administrar tu negocio." />
         </nav>

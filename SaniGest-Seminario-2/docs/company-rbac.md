@@ -12,7 +12,7 @@ RBAC (*Role-Based Access Control*) empresarial: cada usuario tiene, en cada empr
 | Alcance | Toda la plataforma | Una empresa concreta |
 | Ejemplos | Administrador de la plataforma | OWNER, ADMIN, CASHIER… |
 
-Un `PLATFORM_ADMIN` de Keycloak **no** obtiene permisos en ninguna empresa por tener ese rol. Los roles empresariales nunca se guardan en Keycloak.
+Un `PLATFORM_ADMIN` de Keycloak **no** obtiene permisos en ninguna empresa por tener ese rol: solo abre el [panel de plataforma](platform-panel.md), que muestra consumo y estado. Los roles empresariales nunca se guardan en Keycloak.
 
 ## Responsabilidades
 

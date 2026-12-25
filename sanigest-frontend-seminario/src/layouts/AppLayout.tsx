@@ -2,12 +2,18 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { SubscriptionBanner } from '@/features/subscription/SubscriptionBanner'
 import { Header } from './Header'
-import { APP_MODULES } from './modules'
+import { APP_MODULES, type AppModule } from './modules'
 import { Sidebar } from './Sidebar'
 import styles from './AppLayout.module.css'
 
+type AppLayoutProps = {
+  modules?: readonly AppModule[]
+  /** `platform`: el panel de los dueños de SaniGest, sin nada de la empresa activa (selector, asistente, avisos). */
+  area?: 'company' | 'platform'
+}
+
 /** Layout de las pantallas de la aplicación (las de onboarding usan OnboardingLayout). */
-export function AppLayout() {
+export function AppLayout({ modules = APP_MODULES, area = 'company' }: AppLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const sidebarId = useId()
   const menuButtonRef = useRef<HTMLButtonElement>(null)
@@ -37,13 +43,13 @@ export function AppLayout() {
 
   return (
     <div className={styles.app}>
-      <Sidebar id={sidebarId} modules={APP_MODULES} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
+      <Sidebar id={sidebarId} modules={modules} home={area === 'platform' ? '/platform' : undefined} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
       {menuOpen && <button type="button" className={styles.scrim} aria-label="Cerrar menú" onClick={closeMenu} />}
       <div className={styles.workspace}>
-        <Header modules={APP_MODULES} sidebarId={sidebarId} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)}
+        <Header modules={modules} area={area} sidebarId={sidebarId} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)}
           menuButtonRef={menuButtonRef} />
         <main className={styles.main}>
-          <SubscriptionBanner />
+          {area === 'company' && <SubscriptionBanner />}
           <Outlet />
         </main>
       </div>

@@ -1,0 +1,11 @@
+package com.sanigest.company.enums;
+
+/** Lo que un dueño de SaniGest hizo en el panel de plataforma. Al añadir uno, ampliar el CHECK de {@code db/platform.sql}. */
+public enum PlatformAction {
+    SUMMARY_VIEWED,
+    COMPANIES_VIEWED,
+    /** Abrió la ficha de una empresa: lleva siempre empresa y motivo. */
+    COMPANY_OPENED,
+    PAYMENTS_VIEWED,
+    ACCESSES_VIEWED
+}

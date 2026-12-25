@@ -1,0 +1,37 @@
+import type { PlanCode, SubscriptionStatus } from '@/features/subscription/model/types'
+import { baseApi, type Page } from '@/shared/api'
+import type {
+  PlatformAccessEntry, PlatformCompany, PlatformCompanyDetail, PlatformPayment, PlatformSummary, Situation,
+} from './types'
+
+type PageParams = { page?: number; size?: number }
+type CompaniesParams = PageParams & { q?: string; status?: SubscriptionStatus; plan?: PlanCode; situation?: Situation }
+type PaymentsParams = PageParams & { result?: 'APPROVED' | 'DECLINED' }
+
+const present = (params: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0))
+
+/** Contrato: docs/platform-panel.md del backend. */
+export const platformApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    getPlatformSummary: build.query<PlatformSummary, void>({ query: () => '/platform/summary' }),
+    getPlatformCompanies: build.query<Page<PlatformCompany>, CompaniesParams>({
+      query: (params) => ({ url: '/platform/companies', params: present(params) }),
+    }),
+    /** Deja constancia de quién la abrió y por qué: por eso no es una consulta que se repita sola. */
+    openPlatformCompany: build.mutation<PlatformCompanyDetail, { companyId: number; reason: string }>({
+      query: ({ companyId, reason }) => ({ url: `/platform/companies/${companyId}/open`, method: 'POST', body: { reason } }),
+    }),
+    getPlatformPayments: build.query<Page<PlatformPayment>, PaymentsParams>({
+      query: (params) => ({ url: '/platform/payments', params: present(params) }),
+    }),
+    getPlatformAccesses: build.query<Page<PlatformAccessEntry>, PageParams>({
+      query: (params) => ({ url: '/platform/accesses', params: present(params) }),
+    }),
+  }),
+})
+
+export const {
+  useGetPlatformSummaryQuery, useGetPlatformCompaniesQuery, useOpenPlatformCompanyMutation, useGetPlatformPaymentsQuery,
+  useGetPlatformAccessesQuery,
+} = platformApi

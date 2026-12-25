@@ -10,12 +10,15 @@ import { readLastCompanyId, selectCompany } from '@/features/company/lastCompany
 import { useGetMyPermissionsQuery } from '@/features/company/permissionsApi'
 import { InvitationLanding } from '@/features/invitations/InvitationLanding'
 import { ACCEPT_PATH, hasPendingInvitation } from '@/features/invitations/pendingInvitation'
+import { isInPlatform, usePlatformAccess } from '@/features/platform/platformAccess'
 import { getErrorMessage } from '@/shared/api'
 import { AuthLayout, Button, LoadingScreen } from '@/shared/ui'
 import { useBootstrapMeMutation, useGetMyCompaniesQuery } from './sessionApi'
 
 /** Rutas usables con sesión pero sin empresa activa: el arranque no redirige desde ellas. */
 const COMPANY_FREE_PATHS = new Set(['/welcome', '/companies/new', '/invitations', '/invitations/accept', '/profile'])
+
+const isCompanyFree = (path: string) => COMPANY_FREE_PATHS.has(path) || path.startsWith('/platform')
 
 const BOOTSTRAP_CONFLICT = 'Tu correo ya está asociado a otra cuenta. Contacta al administrador.'
 
@@ -64,6 +67,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
     if (auth === 'done' && !bootStarted.current) runBootstrap()
   }, [auth, runBootstrap])
 
+  const platform = usePlatformAccess() !== 'none'
+
   // 3. Empresas y elección de la activa, una sola vez por arranque.
   const companies = useGetMyCompaniesQuery(undefined, { skip: boot.status !== 'done' })
   const [decided, setDecided] = useState(false)
@@ -71,7 +76,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   // rutas hijas no llegan a montarse en la ruta original, donde su propia redirección (p. ej. la de `/`) ganaría.
   const [redirectTo, setRedirectTo] = useState<string | null>(null)
   // Al llegar al destino se olvida (ajuste durante el render, sin efecto).
-  if (redirectTo !== null && location.pathname === redirectTo) setRedirectTo(null)
+  if (redirectTo !== null && location.pathname.startsWith(redirectTo)) setRedirectTo(null)
   // Efecto legítimo: la decisión lee almacenamiento externo (empresa de la pestaña, invitación pendiente) y despacha a Redux,
   // así que no puede calcularse durante el render. Se ejecuta una sola vez por arranque (`decided`).
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -86,7 +91,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
       // Ni siquiera con una sola empresa se entra directo: tras iniciar sesión se elige en la bienvenida.
       if (isActive(remembered)) {
         selectCompany(dispatch, remembered as number)
-      } else if (!pendingInvitation && !COMPANY_FREE_PATHS.has(location.pathname)) {
+      } else if (!pendingInvitation && !isCompanyFree(location.pathname)) {
         setRedirectTo('/welcome')
       }
     }
@@ -95,9 +100,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
     } else if (peekAccountAction() !== null) {
       // Vuelve de cambiar el nombre o la contraseña en Keycloak. Sin empresa activa, el perfil lleva a la bienvenida.
       setRedirectTo('/profile')
+    } else if (platform && isInPlatform() && !location.pathname.startsWith('/platform')) {
+      setRedirectTo('/platform')
     }
     setDecided(true)
-  }, [decided, companies.data, companyId, dispatch, location.pathname])
+  }, [decided, companies.data, companyId, dispatch, location.pathname, platform])
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // 4. Permisos de la empresa activa.
@@ -130,7 +137,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     }
     return <LoadingScreen message="Cargando tus empresas…" />
   }
-  if (redirectTo !== null && location.pathname !== redirectTo) {
+  if (redirectTo !== null && !location.pathname.startsWith(redirectTo)) {
     return <Navigate to={redirectTo} replace />
   }
   if (companyId !== null && permissions.data?.companyId !== companyId) {

@@ -1,4 +1,4 @@
-import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
 import { SessionGate } from '@/features/session/SessionGate'
 import { RegisterCompanyPage } from '@/features/companies/RegisterCompanyPage'
 import { CustomerDetailRoute } from '@/features/customers/CustomerDetailPage'
@@ -47,6 +47,12 @@ import { InvitationsTab } from '@/features/team/InvitationsTab'
 import { MembersTab } from '@/features/team/MembersTab'
 import { ChoosePlanPage } from '@/features/subscription/ChoosePlanPage'
 import { TeamIndexRedirect, TeamPage } from '@/features/team/TeamPage'
+import { PlatformAccessesPage } from '@/features/platform/PlatformAccessesPage'
+import { PlatformArea } from '@/features/platform/PlatformArea'
+import { PlatformCompaniesPage } from '@/features/platform/PlatformCompaniesPage'
+import { PlatformCompanyRoute } from '@/features/platform/PlatformCompanyPage'
+import { PlatformSubscriptionsPage } from '@/features/platform/PlatformSubscriptionsPage'
+import { PlatformSummaryPage } from '@/features/platform/PlatformSummaryPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/pages/pages'
 import { RequireAnyPermission, RequireCompany, RequirePermission, RootRedirect } from './guards'
@@ -62,6 +68,19 @@ export const routes: RouteObject[] = [
       { path: 'companies/new', element: <RegisterCompanyPage /> },
       { path: 'invitations', element: <MyInvitationsPage /> },
       { path: 'invitations/accept', element: <AcceptInvitationPage /> },
+      // Dueños de SaniGest: no depende de ninguna empresa. Sin el rol responde "Página no encontrada".
+      {
+        path: 'platform',
+        element: <PlatformArea />,
+        children: [
+          { index: true, element: <Navigate to="/platform/summary" replace /> },
+          { path: 'summary', element: <PlatformSummaryPage /> },
+          { path: 'companies', element: <PlatformCompaniesPage /> },
+          { path: 'companies/:companyId', element: <PlatformCompanyRoute /> },
+          { path: 'subscriptions', element: <PlatformSubscriptionsPage /> },
+          { path: 'accesses', element: <PlatformAccessesPage /> },
+        ],
+      },
       // Con empresa activa: AppLayout. (AuthLayout: solo lo previo a la sesión, en SessionGate.)
       {
         element: <RequireCompany />,

@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
+import { Provider } from 'react-redux'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { routes } from '@/app/router'
+import { makeStore } from '@/app/store'
+import { tokenReceived } from '@/features/auth/authSlice'
+import { initAuth, loginWithCode } from '@/features/auth/keycloak'
+import { apiUrl, fail, ok, server } from '@/test/server'
+import { platformAccessOf } from './platformAccess'
+import type { PlatformCompany } from './types'
+
+vi.mock('@/features/auth/keycloak', () => ({
+  initAuth: vi.fn(), login: vi.fn(), logout: vi.fn(), signIn: vi.fn(), loginWithCode: vi.fn(async () => {}),
+}))
+
+const token = (claims: object) => `h.${btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.s`
+const ROLE = { realm_access: { roles: ['USER', 'PLATFORM_ADMIN'] } }
+const GRANTED = token({ ...ROLE, amr: ['pwd', 'otp'] })
+const WITHOUT_CODE = token({ ...ROLE, amr: ['pwd'] })
+const REGULAR = token({ realm_access: { roles: ['USER'] }, amr: ['otp'] })
+
+const COMPANY: PlatformCompany = {
+  companyId: 2, name: 'Comercial Demo', taxId: '401007551', plan: 'BASIC', status: 'PAST_DUE', periodEnd: '2026-12-20T15:00:00Z',
+  blockedAt: '2026-12-25T15:00:00Z', autoRenew: true, failedRenewals: 2, users: { used: 3, max: 3 }, invoices: { used: 1250, max: 2000 },
+  assistantQuestions: { used: 4, max: 30 }, lastActivity: '2026-12-24T15:00:00Z', createdAt: '2026-10-01T15:00:00Z',
+}
+const PAYMENT = {
+  id: 'p1', plan: 'BASIC', amount: '1500.00', currency: 'DOP', approved: false, declineReason: 'Fondos insuficientes',
+  createdAt: '2026-12-20T15:00:00Z',
+}
+const page = (items: unknown[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })
+
+function renderApp(path: string, accessToken = GRANTED) {
+  vi.mocked(initAuth).mockImplementation(async (store) => { store.dispatch(tokenReceived(accessToken)); return true })
+  const user = { id: 'u1', firstName: 'Paula', lastName: 'Plataforma', email: 'paula@example.com' }
+  const queries: string[] = []
+  server.use(
+    http.post(apiUrl('/users/me/bootstrap'), () => ok(user)),
+    http.get(apiUrl('/users/me'), () => ok(user)),
+    http.get(apiUrl('/users/me/companies'), () => ok([])),
+    http.get(apiUrl('/users/me/invitations'), () => ok([])),
+    http.get(apiUrl('/platform/companies'), ({ request }) => { queries.push(new URL(request.url).search); return ok(page([COMPANY])) }),
+    http.get(apiUrl('/platform/payments'), ({ request }) => {
+      queries.push(new URL(request.url).search)
+      return ok(page([{ companyId: 2, companyName: 'Comercial Demo', payment: PAYMENT }]))
+    }),
+    http.get(apiUrl('/platform/summary'), () => ok({
+      currency: 'DOP', statuses: { ACTIVE: 7, TRIAL: 5, PAST_DUE: 1, READ_ONLY: 2, CANCELED: 0 }, expectedMonthly: '19500.00',
+      months: [
+        { month: '2026-11', newCompanies: 4, cancellations: 1, collected: '9000.00' },
+        { month: '2026-12', newCompanies: 3, cancellations: 0, collected: '12500.00' },
+      ],
+      finishedTrials: 8, convertedTrials: 6, endingTrials: 2, failedRenewals: 1,
+    })),
+  )
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(<Provider store={makeStore()}><RouterProvider router={router} /></Provider>)
+  return { router, queries }
+}
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterEach(() => { cleanup(); server.resetHandlers(); vi.clearAllMocks(); sessionStorage.clear() })
+afterAll(() => server.close())
+
+describe('acceso al panel de plataforma', () => {
+  it('lee el rol y el código de verificación del token', () => {
+    expect(platformAccessOf(GRANTED)).toBe('granted')
+    expect(platformAccessOf(WITHOUT_CODE)).toBe('code-required')
+    expect(platformAccessOf(token(ROLE))).toBe('code-required')
+    expect(platformAccessOf(REGULAR)).toBe('none')
+    for (const invalid of [null, '', 'token', 'a.%%%.c', `h.${btoa('null')}.s`, token({ realm_access: 'PLATFORM_ADMIN' })]) {
+      expect(platformAccessOf(invalid)).toBe('none')
+    }
+  })
+
+  it('sin el rol la dirección no existe y la bienvenida no lo menciona', async () => {
+    renderApp('/platform/companies', REGULAR)
+    expect(await screen.findByText('Página no encontrada')).toBeTruthy()
+    cleanup()
+    renderApp('/', REGULAR)
+    expect(await screen.findByText('Registrar mi empresa')).toBeTruthy()
+    expect(screen.queryByText('Panel de plataforma')).toBeNull()
+  })
+
+  it('con el rol pero sin el código pide iniciar sesión de nuevo y no muestra datos', async () => {
+    const { queries } = renderApp('/platform/companies', WITHOUT_CODE)
+    await userEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión de nuevo' }))
+    expect(loginWithCode).toHaveBeenCalledOnce()
+    expect(queries).toEqual([])
+    expect(sessionStorage.getItem('sanigest.platform')).toBe('1')
+  })
+
+  it('se entra desde la bienvenida; al volver de Keycloak regresa al panel y al salir ya no', async () => {
+    const { router } = renderApp('/')
+    await userEvent.click(await screen.findByRole('link', { name: /Panel de plataforma/ }))
+    expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/platform/summary')
+    expect(screen.queryByLabelText('Empresa')).toBeNull()
+    cleanup()
+    // Una recarga no desmonta la pantalla: la marca de la pestaña sigue.
+    sessionStorage.setItem('sanigest.platform', '1')
+
+    const again = renderApp('/')
+    expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /Menú de usuario/ }))
+    await userEvent.click(screen.getByRole('link', { name: 'Mis empresas' }))
+    await waitFor(() => expect(again.router.state.location.pathname).toBe('/welcome'))
+    expect(sessionStorage.getItem('sanigest.platform')).toBeNull()
+  })
+})
+
+describe('pantallas del panel', () => {
+  it('el resumen muestra empresas, ingresos y conversión, y enlaza a cada lista', async () => {
+    renderApp('/platform/summary')
+    const companies = await screen.findByRole('region', { name: 'Empresas' })
+    expect(within(companies).getByRole('link', { name: /Vencidas\s*2/ }).getAttribute('href')).toBe('/platform/companies?status=READ_ONLY')
+    const money = screen.getByRole('region', { name: 'Ingresos y pruebas' })
+    expect(within(money).getByText('RD$ 19,500.00')).toBeTruthy()
+    expect(within(money).getByText('RD$ 12,500.00')).toBeTruthy()
+    expect(within(money).getByText('75%')).toBeTruthy()
+    expect(within(money).getByText('6 de 8 pruebas terminadas')).toBeTruthy()
+    const rows = within(screen.getByRole('table')).getAllByRole('row')
+    expect(rows[1].textContent).toContain('Diciembre 2026')
+  })
+
+  it('las empresas muestran su consumo y se filtran en el servidor', async () => {
+    const { queries } = renderApp('/platform/companies')
+    const row = (await screen.findByText('Comercial Demo')).closest('tr') as HTMLElement
+    expect(row.textContent).toContain('401-00755-1')
+    expect(row.textContent).toContain('1,250 de 2,000')
+    expect(row.textContent).toContain('Pago pendiente')
+    await userEvent.selectOptions(screen.getByLabelText('Estado'), 'Vencida')
+    await userEvent.selectOptions(screen.getByLabelText('Plan'), 'Pro')
+    await waitFor(() => expect(queries.at(-1)).toBe('?size=20&status=READ_ONLY&plan=PRO'))
+  })
+
+  it('la ficha no se pide hasta escribir el motivo, y lo envía', async () => {
+    const reasons: unknown[] = []
+    renderApp('/platform/companies/2')
+    server.use(http.post(apiUrl('/platform/companies/2/open'), async ({ request }) => {
+      reasons.push(await request.json())
+      return ok({
+        company: { ...COMPANY, invoices: { used: null, max: 300 } }, legalName: 'Comercial Demo SRL',
+        email: 'contacto@example.com', payments: [PAYMENT],
+      })
+    }))
+    const button = await screen.findByRole('button', { name: 'Ver ficha' })
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+    await userEvent.type(screen.getByLabelText(/^Motivo/), '  abc  ')
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+    await userEvent.clear(screen.getByLabelText(/^Motivo/))
+    await userEvent.type(screen.getByLabelText(/^Motivo/), 'Reclamó un cobro ')
+    expect(reasons).toEqual([])
+    await userEvent.click(button)
+    expect(await screen.findByText('Comercial Demo SRL')).toBeTruthy()
+    expect(reasons).toEqual([{ reason: 'Reclamó un cobro' }])
+    expect(screen.getByText('No disponible')).toBeTruthy()
+    expect(screen.getByText('Fondos insuficientes')).toBeTruthy()
+  })
+
+  it('si no se puede abrir la ficha, explica por qué y conserva el motivo', async () => {
+    renderApp('/platform/companies/9')
+    server.use(http.post(apiUrl('/platform/companies/9/open'), () => fail(404, 'Empresa no encontrada')))
+    await userEvent.type(await screen.findByLabelText(/^Motivo/), 'Soporte')
+    await userEvent.click(screen.getByRole('button', { name: 'Ver ficha' }))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect((screen.getByLabelText(/^Motivo/) as HTMLTextAreaElement).value).toBe('Soporte')
+  })
+
+  it('suscripciones: cobros con su motivo de rechazo y las empresas por revisar', async () => {
+    const { queries } = renderApp('/platform/subscriptions')
+    expect(await screen.findByText('Fondos insuficientes')).toBeTruthy()
+    await userEvent.selectOptions(screen.getByLabelText('Resultado'), 'Rechazados')
+    await waitFor(() => expect(queries.at(-1)).toBe('?size=20&result=DECLINED'))
+    await userEvent.click(screen.getByRole('tab', { name: 'Renovaciones fallidas' }))
+    await waitFor(() => expect(queries.at(-1)).toBe('?size=20&situation=RENEWAL_FAILED'))
+    expect(await screen.findByRole('columnheader', { name: 'Queda en solo lectura' })).toBeTruthy()
+    expect(screen.getByText('25/12/2026')).toBeTruthy()
+  })
+
+  it('el registro dice quién, qué y por qué', async () => {
+    renderApp('/platform/accesses')
+    server.use(http.get(apiUrl('/platform/accesses'), () => ok(page([
+      { id: 'a1', occurredAt: '2026-12-25T15:00:00Z', actorEmail: 'paula@example.com', action: 'COMPANY_OPENED', companyId: 2, companyName: 'Comercial Demo', reason: 'Reclamó un cobro' },
+      { id: 'a2', occurredAt: '2026-12-25T14:00:00Z', actorEmail: 'paula@example.com', action: 'SUMMARY_VIEWED', companyId: null, companyName: null, reason: null },
+    ]))))
+    expect(await screen.findByText('Abrió la ficha de Comercial Demo')).toBeTruthy()
+    expect(screen.getByText('Reclamó un cobro')).toBeTruthy()
+    expect(screen.getByText('Vio el resumen')).toBeTruthy()
+  })
+})

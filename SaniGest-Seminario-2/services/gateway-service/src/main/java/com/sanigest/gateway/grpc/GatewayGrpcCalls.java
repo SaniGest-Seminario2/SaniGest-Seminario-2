@@ -81,7 +81,9 @@ public final class GatewayGrpcCalls {
         return Mono.deferContextual(view -> {
                 String correlation = view.getOrDefault(CorrelationIdWebFilter.CONTEXT_KEY, null);
                 return Mono.<T>create(sink -> {
-                    Context base = Context.current();
+                    // ROOT y no current(): una llamada encadenada a la respuesta de otra corre en el contexto de esa
+                    // otra, que se cancela al terminar.
+                    Context base = Context.ROOT;
                     if (CorrelationId.isValid(correlation)) {
                         base = base.withValue(CorrelationId.CONTEXT_KEY, correlation);
                     }

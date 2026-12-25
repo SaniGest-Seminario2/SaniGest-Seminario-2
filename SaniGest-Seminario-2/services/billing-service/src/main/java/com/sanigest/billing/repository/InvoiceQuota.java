@@ -6,6 +6,11 @@ import com.sanigest.errors.ServiceException;
 
 import jakarta.persistence.EntityManager;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,5 +62,17 @@ public class InvoiceQuota {
             .setParameter("companyId", companyId)
             .setParameter("month", calendar.today().withDayOfMonth(1))
             .getSingleResult()).intValue();
+    }
+
+    /** Emitidas este mes por cada empresa; las que no emitieron ninguna no aparecen. Para el panel de plataforma. */
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> issuedThisMonth(Collection<Long> companyIds) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery(
+                "SELECT company_id, issued FROM invoice_usage WHERE month = :month AND company_id IN (:companyIds)")
+            .setParameter("month", calendar.today().withDayOfMonth(1))
+            .setParameter("companyIds", companyIds)
+            .getResultList();
+        return rows.stream().collect(Collectors.toMap(r -> ((Number) r[0]).longValue(), r -> ((Number) r[1]).intValue()));
     }
 }
