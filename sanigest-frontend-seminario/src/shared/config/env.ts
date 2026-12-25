@@ -23,8 +23,10 @@ function flag(value: string | undefined, fallback = false): boolean {
 }
 
 /**
- * Flags de funcionalidades aún sin backend. Se leen al consultarlos (getters), no al cargar el módulo, para que los
- * tests puedan cambiarlos con `vi.stubEnv`; en el build Vite sustituye cada variable por su valor literal.
+ * Módulos de la app: todos encendidos por defecto, porque la imagen que se despliega (infrastructure/edge/Dockerfile del
+ * backend) se construye sin `.env`; con `"false"` se apaga uno. Los `mock*`, en cambio, están apagados. Se leen al
+ * consultarlos (getters), no al cargar el módulo, para que los tests puedan cambiarlos con `vi.stubEnv`; en el build
+ * Vite sustituye cada variable por su valor literal.
  */
 export const featureFlags = {
   /** Pestaña "Configuración" en Empresa y equipo. Encendida por defecto: el backend ya la implementa. */
@@ -53,25 +55,25 @@ export const featureFlags = {
     return flag(import.meta.env.VITE_FEATURE_PRODUCTS, true)
   },
   /**
-   * Compras y gastos (rutas `/purchases/...` y menú). Apagados por defecto: aún no hay backend; el contrato propuesto
+   * Compras y gastos (rutas `/purchases/...` y menú). Los implementa purchasing-service; el contrato
    * está en src/features/purchases/api/contract.md.
    */
   get purchases(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_PURCHASES)
+    return flag(import.meta.env.VITE_FEATURE_PURCHASES, true)
   },
   /**
-   * Facturación (rutas `/invoices/...` y menú). Sin valor queda apagada; `.env.example` la enciende: la implementa
+   * Facturación (rutas `/invoices/...` y menú). La implementa
    * billing-service (docs/invoice-api.md del backend).
    */
   get invoices(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_INVOICES)
+    return flag(import.meta.env.VITE_FEATURE_INVOICES, true)
   },
   /**
    * Ventas (rutas `/sales` y `/sales/:invoiceId`, y su menú): consulta de solo lectura de las facturas emitidas. La
    * implementa billing-service (docs/sale-api.md del backend; notas en src/features/sales/api/contract.md).
    */
   get sales(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_SALES)
+    return flag(import.meta.env.VITE_FEATURE_SALES, true)
   },
   /**
    * Handlers de MSW de ventas (docs/sale-api.md del backend) en el navegador; apagados por defecto, el mock queda para
@@ -86,7 +88,7 @@ export const featureFlags = {
    * del backend). Los datos son eventualmente consistentes: llegan por eventos.
    */
   get dashboard(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_DASHBOARD)
+    return flag(import.meta.env.VITE_FEATURE_DASHBOARD, true)
   },
   /** Handlers de MSW de analítica en el navegador; apagados por defecto, el mock queda para los tests. */
   get mockDashboard(): boolean {
@@ -97,21 +99,21 @@ export const featureFlags = {
    * src/features/receivables/api/contract.md.
    */
   get receivables(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_RECEIVABLES)
+    return flag(import.meta.env.VITE_FEATURE_RECEIVABLES, true)
   },
   /**
-   * Cuentas por pagar (rutas `/payables/...` y menú). Apagadas por defecto: aún no hay backend; el contrato propuesto
+   * Cuentas por pagar (rutas `/payables/...` y menú). Las implementa purchasing-service; el contrato
    * está en src/features/payables/api/contract.md.
    */
   get payables(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_PAYABLES)
+    return flag(import.meta.env.VITE_FEATURE_PAYABLES, true)
   },
   /**
    * Caja y cobros (rutas `/cash` y `/cash/sessions`, y su menú). Los implementa billing-service: contrato en
    * docs/cash-api.md del backend (notas en src/features/cash/api/contract.md).
    */
   get cash(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_CASH)
+    return flag(import.meta.env.VITE_FEATURE_CASH, true)
   },
   /**
    * Handlers de MSW de los turnos de caja (docs/cash-api.md del backend) en el navegador; apagados por defecto, el mock
@@ -164,11 +166,10 @@ export const featureFlags = {
     return flag(import.meta.env.VITE_MOCK_PAYABLES)
   },
   /**
-   * Ingresos y egresos (ruta `/movements` y su menú; billing-service, docs/movement-api.md del backend). Encendidos en
-   * `.env.example`.
+   * Ingresos y egresos (ruta `/movements` y su menú; billing-service, docs/movement-api.md del backend).
    */
   get movements(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_MOVEMENTS)
+    return flag(import.meta.env.VITE_FEATURE_MOVEMENTS, true)
   },
   /**
    * Handlers de MSW de ingresos y egresos en el navegador; apagados por defecto, el mock queda para los tests. Sus
@@ -179,10 +180,10 @@ export const featureFlags = {
   },
   /**
    * Asistente (botón de la barra superior): preguntas sobre los datos de la empresa según el rol. Lo implementa
-   * assistant-service (docs/assistant-api.md del backend). Encendido en `.env.example`.
+   * assistant-service (docs/assistant-api.md del backend).
    */
   get assistant(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_ASSISTANT)
+    return flag(import.meta.env.VITE_FEATURE_ASSISTANT, true)
   },
   /** Handlers de MSW del asistente: respuestas fijas, para ver el panel sin clave de IA. Apagados por defecto. */
   get mockAssistant(): boolean {
