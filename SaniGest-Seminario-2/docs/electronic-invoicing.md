@@ -54,13 +54,27 @@ la envía en segundo plano, así que facturar no espera a la DGII ni falla si es
 | `POST` | `/companies/{id}/invoices/{invoiceId}/electronic/resend` | `INVOICES_RESEND` (OWNER, ADMIN, BILLER) |
 | `GET` | `/companies/{id}/fiscal-sequences` | `COMPANY_SETTINGS_READ` |
 | `PUT` | `/companies/{id}/fiscal-sequences/{series}` | `COMPANY_SETTINGS_UPDATE` |
+| `POST` | `/companies/{id}/fiscal-sequences/{series}/voids` | `COMPANY_SETTINGS_UPDATE` |
+| `POST` | `/companies/{id}/fiscal-sequences/voids/{voidId}/resend` | `COMPANY_SETTINGS_UPDATE` |
 | `PUT` | `/companies/{id}/fiscal-sequences/simulation` | `COMPANY_SETTINGS_UPDATE` |
 
 - La ficha de la factura trae `electronic: { status, message, securityCode, qrUrl, signedAt, simulated } | null` y cada fila
   del listado, `electronicStatus | null`.
-- Rangos: `{ sequences: [{ series, next, rangeEnd, expiresOn }], electronicAvailable, simulatedResult }`.
-- Cargar un rango: `{ from, to, expiresOn? }`, números sin la serie. `from` no puede repetir un número ya emitido.
+- Rangos: `{ sequences: [{ series, next, rangeEnd, expiresOn }], electronicAvailable, simulatedResult, voids }`.
+- Cargar un rango: `{ from, to, expiresOn? }`, números sin la serie. `from` no puede repetir un número ya emitido, ni el
+  rango incluir uno anulado.
 - `simulation`: `{ result }`, solo con el proveedor simulado.
+
+## Anular números sin usar
+
+Para los que ya no se emitirán, por ejemplo porque el rango venció. `{ from, to, reason }`; **no se deshace**: esos números no se
+emiten ni se vuelven a cargar.
+
+- Solo del rango cargado y por uno de sus extremos: desde el próximo número o hasta el último. Así no quedan huecos.
+- Si se va a cargar un rango nuevo, anular antes lo que sobró del anterior: después ya no se puede.
+- Las series E se comunican a la DGII en segundo plano (`status` y `message`, con los mismos estados que una factura). Una
+  rechazada se puede reenviar; sus números siguen sin poder usarse.
+- Las series B tienen `status: null`: la empresa las reporta en el formato 608.
 
 ## Probar en local
 
@@ -74,11 +88,10 @@ El QR apunta a `dgii-simulada.invalid`, una dirección que no existe a propósit
 
 ## Conectar un proveedor real
 
-Implementar `ElectronicInvoiceProvider` (`submit` y `status`) y añadirlo a `ElectronicInvoicingConfig`. `submit` debe ser
+Implementar `ElectronicInvoiceProvider` (`submit`, `status` y `voidRange`) y añadirlo a `ElectronicInvoicingConfig`. `submit` debe ser
 idempotente por e-NCF: un envío se repite si se perdió la respuesta. Las credenciales van por variable de entorno.
 
 ## Pendientes
 
-- Anulación de rangos sin usar.
 - Recibir los e-CF de los proveedores y su aprobación comercial.
 - Proveedor real, certificación ante la DGII y envío del XML al comprador.

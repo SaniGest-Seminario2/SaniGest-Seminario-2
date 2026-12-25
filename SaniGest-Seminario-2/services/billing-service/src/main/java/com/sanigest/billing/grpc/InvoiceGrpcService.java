@@ -16,9 +16,11 @@ import com.sanigest.contract.billing.v1.InvoiceServiceGrpc;
 import com.sanigest.contract.billing.v1.InvoiceUsageResponse;
 import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
 import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
+import com.sanigest.contract.billing.v1.ResendFiscalVoidRequest;
 import com.sanigest.contract.billing.v1.SetElectronicSimulationRequest;
 import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
+import com.sanigest.contract.billing.v1.VoidFiscalRangeRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
@@ -65,6 +67,8 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     private static final String RESEND_NOTE = "ResendCreditNote";
     private static final String SEQUENCES = "GetFiscalSequences";
     private static final String SET_SEQUENCE = "SetFiscalSequence";
+    private static final String VOID_RANGE = "VoidFiscalRange";
+    private static final String RESEND_VOID = "ResendFiscalVoid";
     private static final String SIMULATE = "SetElectronicSimulation";
 
     private final InvoiceGrpcMapper mapper;
@@ -192,6 +196,23 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
             return mapper.toResponse(sequences.set(request.getCompanyId(), request.getSeries(), request.getFrom(),
                 request.getTo(), mapper.toExpiresOn(request.getExpiresOn()), bearer()));
         }, listener(SET_SEQUENCE, false));
+    }
+
+    @Override
+    public void voidFiscalRange(VoidFiscalRangeRequest request, StreamObserver<FiscalSequencesResponse> observer) {
+        GrpcUnaryHandler.unary(log, VOID_RANGE, observer, () -> {
+            requireCompany(request.getCompanyId());
+            return mapper.toResponse(sequences.voidRange(request.getCompanyId(), request.getSeries(), request.getFrom(),
+                request.getTo(), request.getReason(), bearer()));
+        }, listener(VOID_RANGE, false));
+    }
+
+    @Override
+    public void resendFiscalVoid(ResendFiscalVoidRequest request, StreamObserver<FiscalSequencesResponse> observer) {
+        GrpcUnaryHandler.unary(log, RESEND_VOID, observer, () -> {
+            requireCompany(request.getCompanyId());
+            return mapper.toResponse(sequences.resendVoid(request.getCompanyId(), mapper.toVoidId(request.getVoidId()), bearer()));
+        }, listener(RESEND_VOID, false));
     }
 
     @Override

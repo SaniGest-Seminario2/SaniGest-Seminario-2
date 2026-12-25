@@ -10,6 +10,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import com.sanigest.contract.billing.v1.FiscalSequence;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
+import com.sanigest.contract.billing.v1.VoidFiscalRangeRequest;
+import com.sanigest.contract.billing.v1.VoidedFiscalRange;
+import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 
 import io.grpc.stub.StreamObserver;
@@ -51,6 +54,34 @@ class FiscalSequenceGatewayControllerTest {
             .jsonPath("$.data.simulatedResult").isEmpty();
         assertEquals("E31", sent.get().getSeries());
         assertEquals(500, sent.get().getTo());
+    }
+
+    @Test
+    void voidsUnusedNumbers() {
+        var sent = new AtomicReference<VoidFiscalRangeRequest>();
+        doAnswer(call -> {
+            sent.set(call.getArgument(0));
+            StreamObserver<FiscalSequencesResponse> observer = call.getArgument(2);
+            observer.onNext(FiscalSequencesResponse.newBuilder()
+                .addVoids(VoidedFiscalRange.newBuilder().setId("v1").setSeries("E31").setFrom(41).setTo(50)
+                    .setStatus(ElectronicInvoiceStatus.ELECTRONIC_INVOICE_STATUS_PENDING))
+                .addVoids(VoidedFiscalRange.newBuilder().setId("v2").setSeries("B01")).build());
+            observer.onCompleted();
+            return null;
+        }).when(client).voidFiscalRange(any(), eq(TOKEN), any());
+
+        web.post().uri("/companies/10/fiscal-sequences/E31/voids").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(Map.of("from", 41, "to", 50, "reason", "No se usarán")).exchange()
+            .expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.voids[0].status").isEqualTo("PENDING")
+            .jsonPath("$.data.voids[1].status").isEmpty();
+        assertEquals(41, sent.get().getFrom());
+        assertEquals("No se usarán", sent.get().getReason());
+
+        web.post().uri("/companies/10/fiscal-sequences/E31/voids").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("from", 41, "to", 50)).exchange()
+            .expectStatus().isBadRequest();
     }
 
     @Test

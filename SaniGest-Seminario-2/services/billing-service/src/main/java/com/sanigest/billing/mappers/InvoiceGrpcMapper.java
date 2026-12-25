@@ -23,6 +23,7 @@ import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.billing.service.InvoiceService;
+import com.sanigest.billing.service.VoidedRangeService;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
@@ -37,6 +38,7 @@ import com.sanigest.contract.billing.v1.InvoiceSummary;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
+import com.sanigest.contract.billing.v1.VoidedFiscalRange;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -226,7 +228,25 @@ public class InvoiceGrpcMapper {
                 .setNext(s.next()).setRangeEnd(s.rangeEnd() == null ? 0 : s.rangeEnd())
                 .setExpiresOn(s.expiresOn() == null ? "" : s.expiresOn().toString()));
         }
+        for (var v : view.voids()) {
+            var range = VoidedFiscalRange.newBuilder().setId(v.getId().toString()).setSeries(v.getSeries())
+                .setFrom(v.getFrom()).setTo(v.getTo()).setReason(v.getReason()).setCreatedBy(v.getCreatedByName())
+                .setCreatedAt(timestamp(v.getCreatedAt())).setMessage(v.getMessage() == null ? "" : v.getMessage());
+            if (v.getStatus() != null) {
+                range.setStatus(ElectronicInvoiceStatus.valueOf("ELECTRONIC_INVOICE_STATUS_" + v.getStatus().name()));
+            }
+            builder.addVoids(range);
+        }
         return builder.build();
+    }
+
+    /** @throws ServiceException NOT_FOUND si no es un UUID, como una anulación que no existe */
+    public UUID toVoidId(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(ErrorCode.NOT_FOUND, VoidedRangeService.NOT_FOUND);
+        }
     }
 
     /** @throws ServiceException INVALID_ARGUMENT si no es AAAA-MM-DD; {@code null} si está vacía */

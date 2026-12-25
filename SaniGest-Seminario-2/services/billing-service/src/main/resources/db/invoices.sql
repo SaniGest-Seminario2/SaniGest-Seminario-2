@@ -27,6 +27,13 @@ ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_range_end_chec
 ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_range_end_check
     CHECK (range_end IS NULL OR range_end BETWEEN 1 AND 9999999999);
 
+-- Numeros anulados sin usar (VoidedRange). No se deshacen: nunca se emiten ni se vuelven a cargar.
+CREATE INDEX IF NOT EXISTS ix_ncf_voids_company_series ON ncf_voids (company_id, series, from_number);
+CREATE INDEX IF NOT EXISTS ix_ncf_voids_due ON ncf_voids (next_attempt_at) WHERE next_attempt_at IS NOT NULL;
+ALTER TABLE ncf_voids DROP CONSTRAINT IF EXISTS ck_ncf_voids_values;
+ALTER TABLE ncf_voids ADD CONSTRAINT ck_ncf_voids_values
+    CHECK (from_number >= 1 AND to_number >= from_number AND (status IS NULL) = (issuer_tax_id IS NULL));
+
 -- Respuesta de la DGII simulada por empresa (ElectronicSimulation). Solo desarrollo.
 CREATE TABLE IF NOT EXISTS electronic_simulations (
     company_id BIGINT PRIMARY KEY CHECK (company_id > 0),

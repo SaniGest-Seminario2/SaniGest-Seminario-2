@@ -49,6 +49,10 @@ service InvoiceService {
   // Carga el rango autorizado de una serie. Exige COMPANY_SETTINGS_UPDATE. Nunca retrocede: from debe ser mayor que el
   // último número emitido.
   rpc SetFiscalSequence(SetFiscalSequenceRequest) returns (FiscalSequencesResponse);
+  // Anula números sin usar del rango cargado, por uno de sus extremos. No se deshace. Exige COMPANY_SETTINGS_UPDATE.
+  rpc VoidFiscalRange(VoidFiscalRangeRequest) returns (FiscalSequencesResponse);
+  // Vuelve a comunicar una anulación electrónica rechazada. Exige COMPANY_SETTINGS_UPDATE. ALREADY_EXISTS si no lo está.
+  rpc ResendFiscalVoid(ResendFiscalVoidRequest) returns (FiscalSequencesResponse);
   // Solo con el proveedor simulado (desarrollo): qué responderá la DGII. Exige COMPANY_SETTINGS_UPDATE.
   rpc SetElectronicSimulation(SetElectronicSimulationRequest) returns (FiscalSequencesResponse);
 }
@@ -87,6 +91,31 @@ message SetFiscalSequenceRequest {
   string expires_on = 5;                      // AAAA-MM-DD; vacío = sin vencimiento
 }
 
+message VoidFiscalRangeRequest {
+  int64 company_id = 1;
+  string series = 2;
+  int64 from = 3;
+  int64 to = 4;
+  string reason = 5;                          // Obligatorio (máx. 500)
+}
+
+message ResendFiscalVoidRequest {
+  int64 company_id = 1;
+  string void_id = 2;
+}
+
+message VoidedFiscalRange {
+  string id = 1;
+  string series = 2;
+  int64 from = 3;
+  int64 to = 4;
+  string reason = 5;
+  string created_by = 6;                      // Nombre visible
+  google.protobuf.Timestamp created_at = 7;
+  ElectronicInvoiceStatus status = 8;         // UNSPECIFIED en las series tradicionales
+  string message = 9;
+}
+
 message SetElectronicSimulationRequest {
   int64 company_id = 1;
   string result = 2;                          // ACCEPTED, ACCEPTED_CONDITIONAL, REJECTED, IN_PROCESS o UNAVAILABLE
@@ -103,6 +132,7 @@ message FiscalSequencesResponse {
   repeated FiscalSequence sequences = 1;
   bool electronic_available = 2;              // Hay un proveedor de facturación electrónica configurado
   string simulated_result = 3;                // Vacío si el proveedor no es el simulado
+  repeated VoidedFiscalRange voids = 4;       // Los más recientes primero (máx. 100)
 }
 
 enum InvoiceStatus {

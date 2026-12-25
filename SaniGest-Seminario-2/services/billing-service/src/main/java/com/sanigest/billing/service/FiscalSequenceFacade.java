@@ -1,9 +1,12 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.config.ElectronicInvoicing;
 import com.sanigest.billing.dtos.FiscalSequences;
+import com.sanigest.billing.entity.VoidedRange;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.repository.ElectronicSimulation;
@@ -13,6 +16,7 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
@@ -25,14 +29,21 @@ public class FiscalSequenceFacade {
     private final ElectronicSimulation simulation;
     private final ElectronicInvoicing electronic;
     private final BusinessCalendar calendar;
+    private final CurrentUserResolver currentUser;
+    private final InvoiceSenderClient senders;
+    private final VoidedRangeService voids;
 
     public FiscalSequenceFacade(CompanyPermissionClient permissions, NcfSequence sequences,
-            ElectronicSimulation simulation, ElectronicInvoicing electronic, BusinessCalendar calendar) {
+            ElectronicSimulation simulation, ElectronicInvoicing electronic, BusinessCalendar calendar,
+            CurrentUserResolver currentUser, InvoiceSenderClient senders, VoidedRangeService voids) {
         this.permissions = permissions;
         this.sequences = sequences;
         this.simulation = simulation;
         this.electronic = electronic;
         this.calendar = calendar;
+        this.currentUser = currentUser;
+        this.senders = senders;
+        this.voids = voids;
     }
 
     public FiscalSequences get(long companyId, String authorization) {
@@ -62,6 +73,42 @@ public class FiscalSequenceFacade {
         return view(companyId);
     }
 
+    /** Anula números sin usar. No se deshace; los de una serie electrónica se comunican a la DGII en segundo plano. */
+    public FiscalSequences voidRange(long companyId, String series, long from, long to, String reason,
+            String authorization) {
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
+        var errors = new ValidationErrors();
+        String text = reason.strip();
+        if (!NcfSequence.SERIES.contains(series)) {
+            errors.reject("series", "Valor no permitido. Valores: " + String.join(", ", NcfSequence.SERIES));
+        }
+        if (from < 1) errors.reject("from", "Debe ser mayor que 0");
+        if (to < from) errors.reject("to", "Debe ser mayor o igual que el primer número");
+        if (text.isEmpty()) errors.reject("reason", "Es obligatorio");
+        if (text.length() > VoidedRange.MAX_REASON) {
+            errors.reject("reason", "Debe tener como máximo " + VoidedRange.MAX_REASON + " caracteres");
+        }
+        boolean electronicSeries = series.startsWith("E");
+        if (electronicSeries && !electronic.available()) {
+            errors.reject("series", "La facturación electrónica no está disponible");
+        }
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+        String issuer = electronicSeries ? senders.get(companyId, authorization).taxId() : null;
+        voids.create(companyId, series, from, to, text, issuer, actor.userId(),
+            actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName());
+        return view(companyId);
+    }
+
+    /** Vuelve a comunicar a la DGII una anulación rechazada. */
+    public FiscalSequences resendVoid(long companyId, UUID id, String authorization) {
+        permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
+        voids.resend(companyId, id);
+        return view(companyId);
+    }
+
     public FiscalSequences simulate(long companyId, SimulatedResult result, String authorization) {
         permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
         if (!electronic.simulated()) {
@@ -73,6 +120,6 @@ public class FiscalSequenceFacade {
 
     private FiscalSequences view(long companyId) {
         return new FiscalSequences(sequences.list(companyId), electronic.available(),
-            electronic.simulated() ? simulation.get(companyId) : null);
+            electronic.simulated() ? simulation.get(companyId) : null, voids.list(companyId));
     }
 }

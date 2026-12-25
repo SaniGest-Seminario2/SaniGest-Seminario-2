@@ -10,7 +10,9 @@ import com.sanigest.contract.billing.v1.GetFiscalSequencesRequest;
 import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
 import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
 import com.sanigest.contract.billing.v1.SetElectronicSimulationRequest;
+import com.sanigest.contract.billing.v1.ResendFiscalVoidRequest;
 import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
+import com.sanigest.contract.billing.v1.VoidFiscalRangeRequest;
 import com.sanigest.contract.billing.v1.ListCreditNotesRequest;
 import com.sanigest.contract.billing.v1.ListCreditNotesResponse;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
@@ -112,6 +114,16 @@ public class InvoiceServiceClient {
     public void getFiscalSequences(GetFiscalSequencesRequest request, String authorization,
             StreamObserver<FiscalSequencesResponse> observer) {
         authenticatedStub(authorization).getFiscalSequences(request, observer);
+    }
+
+    public void voidFiscalRange(VoidFiscalRangeRequest request, String authorization,
+            StreamObserver<FiscalSequencesResponse> observer) {
+        authenticatedStub(authorization).voidFiscalRange(request, observer);
+    }
+
+    public void resendFiscalVoid(ResendFiscalVoidRequest request, String authorization,
+            StreamObserver<FiscalSequencesResponse> observer) {
+        authenticatedStub(authorization).resendFiscalVoid(request, observer);
     }
 
     public void setFiscalSequence(SetFiscalSequenceRequest request, String authorization,
