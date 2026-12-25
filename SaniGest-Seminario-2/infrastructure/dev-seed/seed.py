@@ -51,6 +51,10 @@ TEAM = [
     ("lector@sanigest.local", "Víctor", "Lector", "VIEWER"),
 ]
 
+# Dueño de SaniGest para el panel de plataforma. No pertenece a ninguna empresa. Al entrar por primera vez, Keycloak le
+# pide configurar la verificación en dos pasos. En un ambiente real el rol se da con platform-admin.sh.
+PLATFORM = "plataforma@sanigest.local"
+
 COMPANY = {
     "name": "Comercial Demo",
     "legalName": "Comercial Demo SRL",
@@ -237,7 +241,8 @@ def ensure_keycloak() -> None:
         if status != 201:
             sys.exit(f"No se pudo crear el cliente {CLIENT_ID} ({status}): {data}")
         log(f"Keycloak: cliente {CLIENT_ID} creado")
-    for email, first, last, _ in [(EMAIL, "Usuario", "Demo", "OWNER"), *TEAM]:
+    people = [(EMAIL, "Usuario", "Demo", "OWNER"), *TEAM, (PLATFORM, "Paula", "Plataforma", None)]
+    for email, first, last, _ in people:
         _, users = http("GET", f"{base}/users?email={urllib.parse.quote(email)}&exact=true", token=token)
         if users:
             continue
@@ -252,12 +257,20 @@ def ensure_keycloak() -> None:
                 "lastName": last,
                 "enabled": True,
                 "emailVerified": True,
-                "requiredActions": [],
+                "requiredActions": ["CONFIGURE_TOTP"] if email == PLATFORM else [],
                 "credentials": [{"type": "password", "value": PASSWORD, "temporary": False}],
             },
         )
         if status != 201:
             sys.exit(f"No se pudo crear el usuario {email} ({status}): {data}")
+        if email == PLATFORM:
+            _, created = http("GET", f"{base}/users?email={urllib.parse.quote(email)}&exact=true", token=token)
+            _, role = http("GET", f"{base}/roles/PLATFORM_ADMIN", token=token)
+            status, data = http(
+                "POST", f"{base}/users/{created[0]['id']}/role-mappings/realm", token=token, body=[role]
+            )
+            if status != 204:
+                sys.exit(f"No se pudo dar el rol de plataforma a {email} ({status}): {data}")
         log(f"Keycloak: usuario {email} creado")
 
 

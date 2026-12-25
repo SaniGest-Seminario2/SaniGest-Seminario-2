@@ -8,6 +8,7 @@ import { logout } from '@/features/auth/keycloak'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { selectCompany } from '@/features/company/lastCompany'
 import { useRole } from '@/features/company/usePermission'
+import { usePlatformAccess } from '@/features/platform/platformAccess'
 import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessionApi'
 import { ROLE_LABELS } from '@/shared/types/session'
 import { recordListPath } from '@/shared/lib/recordNavigation'
@@ -22,10 +23,11 @@ type HeaderProps = {
   onToggleMenu: () => void
   /** El layout devuelve el foco a este botón al cerrar el menú (Escape o fondo). */
   menuButtonRef?: Ref<HTMLButtonElement>
+  area?: 'company' | 'platform'
 }
 
 /** Barra superior de la maqueta (`components/header.js`), sin campana: no hay backend de notificaciones. */
-export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonRef }: HeaderProps) {
+export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonRef, area = 'company' }: HeaderProps) {
   const { pathname } = useLocation()
   const current = modules.find((m) => pathname === m.to || pathname.startsWith(`${m.to}/`))
   return (
@@ -41,9 +43,8 @@ export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonR
         </div>
       </div>
       <div className={styles.topActions}>
-        <Assistant />
-        <CompanySelector />
-        <UserMenu />
+        {area === 'company' && <><Assistant /><CompanySelector /></>}
+        <UserMenu area={area} />
       </div>
     </header>
   )
@@ -84,9 +85,11 @@ function initials(first: string | undefined, last: string | undefined): string {
   return value || '?'
 }
 
-function UserMenu() {
+function UserMenu({ area }: { area: 'company' | 'platform' }) {
   const { data: me } = useGetMeQuery()
   const role = useRole()
+  const platform = usePlatformAccess() !== 'none'
+  const position = area === 'platform' ? 'Plataforma' : role && ROLE_LABELS[role]
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -119,7 +122,7 @@ function UserMenu() {
         <span className={styles.avatar} aria-hidden="true">{initials(me?.firstName, me?.lastName)}</span>
         <span>
           <strong>{fullName || 'Mi cuenta'}</strong>
-          {role && <small>{ROLE_LABELS[role]}</small>}
+          {position && <small>{position}</small>}
         </span>
       </button>
       {open && (
@@ -129,7 +132,10 @@ function UserMenu() {
             {me?.email && <><br /><small>{me.email}</small></>}
           </div>
           <Link className={styles.menuItem} to="/welcome" onClick={() => setOpen(false)}>Mis empresas</Link>
-          <Link className={styles.menuItem} to="/profile" onClick={() => setOpen(false)}>Mi perfil</Link>
+          {area === 'company' && <Link className={styles.menuItem} to="/profile" onClick={() => setOpen(false)}>Mi perfil</Link>}
+          {area === 'company' && platform && (
+            <Link className={styles.menuItem} to="/platform" onClick={() => setOpen(false)}>Panel de plataforma</Link>
+          )}
           <button type="button" className={styles.menuItem} onClick={() => void logout()}>Cerrar sesión</button>
         </div>
       )}

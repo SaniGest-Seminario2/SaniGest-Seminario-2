@@ -1,0 +1,18 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+// Consumo de las empresas para el panel de plataforma (docs/platform-panel.md). Exige en el JWT el rol PLATFORM_ADMIN de
+// Keycloak y amr=otp. Solo cuenta facturas: nunca devuelve su contenido ni sus importes.
+service PlatformUsageService {
+  rpc CountIssuedInvoices(CountIssuedInvoicesRequest) returns (CountIssuedInvoicesResponse);
+}
+
+message CountIssuedInvoicesRequest {
+  repeated int64 company_ids = 1;             // de 1 a 100
+}
+
+message CountIssuedInvoicesResponse {
+  map<int64, int32> issued = 1;               // emitidas en el mes en curso; sin entrada = ninguna
+}

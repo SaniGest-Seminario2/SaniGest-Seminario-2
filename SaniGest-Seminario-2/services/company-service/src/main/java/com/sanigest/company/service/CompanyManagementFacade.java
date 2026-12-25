@@ -69,12 +69,14 @@ public class CompanyManagementFacade {
     private final MemberProfileClient profiles;
     private final CompanySettingsService settings;
     private final SubscriptionBilling subscriptions;
+    private final CompanyActivity activity;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
             CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings,
-            SubscriptionBilling subscriptions) {
+            SubscriptionBilling subscriptions, CompanyActivity activity) {
         this.subscriptions = subscriptions;
+        this.activity = activity;
         this.profiles = profiles;
         this.settings = settings;
         this.currentUser = currentUser;
@@ -97,11 +99,17 @@ public class CompanyManagementFacade {
     }
 
     public EffectivePermissions getMyPermissions(Long companyId) {
-        return run("get_my_permissions", actor -> queries.getMyPermissions(companyId, actor.userId()));
+        var permissions = run("get_my_permissions", actor -> queries.getMyPermissions(companyId, actor.userId()));
+        activity.used(companyId);
+        return permissions;
     }
 
     public PermissionCheck checkPermissions(Long companyId, List<CompanyPermission> permissions) {
-        return run("check_permissions", actor -> queries.checkPermissions(companyId, actor.userId(), permissions));
+        var check = run("check_permissions", actor -> queries.checkPermissions(companyId, actor.userId(), permissions));
+        if (check.role() != null) {
+            activity.used(companyId);
+        }
+        return check;
     }
 
     public PageResult<InvitationView> listInvitations(Long companyId, InvitationQuery query) {

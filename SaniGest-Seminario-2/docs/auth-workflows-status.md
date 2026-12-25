@@ -16,7 +16,7 @@ Estado de los flujos de identidad, RBAC, invitaciones y membresías en la rama `
 | OBS-SEC-005 | Validación JWT en el Gateway | **Resuelta** | `GatewaySecurityTest`. |
 | OBS-SEC-006 | Audiencia específica | **Resuelta y migrada** | El provisionador idempotente (`infrastructure/keycloak/provision-realm.sh`) añadió el mapper `sanigest-api` al realm existente sin recrearlo. |
 | OBS-SEC-007 | Configuración stateless | **Resuelta** | Sin cambios en esta entrega. |
-| OBS-SEC-008 | Conversión de roles globales | **Revisada, sin cambios** | Ningún endpoint depende de `PLATFORM_ADMIN`. |
+| OBS-SEC-008 | Conversión de roles globales | **Revisada, sin cambios** | Solo `/platform/**` depende de `PLATFORM_ADMIN` ([platform-panel.md](platform-panel.md)). |
 | OBS-SEC-009 | Identidad propia entre servicios | **Implementada y verificada en vivo** | Las llamadas usan Client Credentials con un cliente confidencial por servicio. El token de servicio va en `x-service-authorization`; se comprueban `aud`, el scope `sanigest.<svc>.delegated` y la matriz llamador/destino por `azp`. Además se exige el JWT del usuario: cada llamada es delegada. La verificación con grpcurl dentro de Docker está en [service-to-service-auth.md](service-to-service-auth.md). |
 | OBS-CONFIG-004 | Issuer dinámico | **Verificada en vivo** | El token se pidió desde el contenedor del Gateway a `http://keycloak:8080` y su `iss` fue `http://localhost:8080/realms/sanigest`, igual a `KEYCLOAK_ISSUER_URI`. |
 | OBS-INFRA-006 | Health check de Keycloak | **Verificada en vivo** | Tras recrear el contenedor llega a `healthy` (`/dev/tcp` a `:9000/health/ready`). El provisionador espera a `service_healthy`. |
@@ -81,7 +81,6 @@ Se ejecutaron con imágenes reconstruidas desde el código actual (`-Dsanigest.e
 
 1. Construir la suite E2E por el Gateway reutilizando el `Browser` PKCE de `KeycloakAuthLifecycleIntegrationTest`.
 2. Desplegar TLS/mTLS en gRPC y HTTPS en Keycloak y el Gateway; distribuir y rotar los certificados.
-3. Endpoints de administración de plataforma (`PLATFORM_ADMIN`), cuando haga falta el primero.
 
 ## Suite E2E full-stack (21 escenarios) — 2026-12-15
 

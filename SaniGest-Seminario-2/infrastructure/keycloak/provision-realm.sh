@@ -6,6 +6,7 @@
 #   - token settings de seguridad (access token 15 min, rotacion de refresh token sin reutilizacion);
 #   - clientes publicos sanigest-local y sanigest-postman: PKCE S256, sin direct grants, mapper de audiencia
 #     sanigest-api (se crean si faltan, con la misma definicion del JSON de importacion);
+#   - rol PLATFORM_ADMIN y claim amr (panel de plataforma);
 #   - client scopes de servicio sanigest.user.delegated, sanigest.company.delegated, sanigest.customer.delegated,
 #     sanigest.purchasing.delegated, sanigest.catalog.delegated, sanigest.billing.delegated,
 #     sanigest.analytics.delegated y sanigest.assistant.delegated
@@ -212,6 +213,37 @@ ensure_public_app_url() {
   fi
 }
 
+# Panel de plataforma (docs/platform-panel.md). El rol solo se asigna a mano (platform-admin.sh); aqui se asegura que
+# exista y que el access token diga si la sesion paso por el codigo de verificacion: claim amr con el valor "otp".
+ensure_platform_access() {
+  local id executions execution provider config mapper
+  if ! kc get roles -r "$REALM" --fields name --format csv --noquotes | grep -qx PLATFORM_ADMIN; then
+    if change "rol PLATFORM_ADMIN: crear"; then
+      kc create roles -r "$REALM" -s name=PLATFORM_ADMIN -s 'description=Administrador global de SaniGest' >/dev/null
+    fi
+  fi
+  executions=$(kc get authentication/flows/browser/executions -r "$REALM" \
+    --fields id,providerId,authenticationConfig --format csv --noquotes)
+  while IFS=, read -r execution provider config; do
+    [ "$provider" = "auth-otp-form" ] && [ -z "$config" ] || continue
+    if change "flujo browser: el codigo de verificacion se declara como amr=otp"; then
+      # maxAge = ssoSessionMaxLifespan: vale lo que dura la sesion.
+      kc create "authentication/executions/$execution/config" -r "$REALM" -f - >/dev/null <<JSON
+{"alias":"sanigest-otp-reference","config":{"default.reference.value":"otp","default.reference.maxAge":"36000"}}
+JSON
+    fi
+  done <<<"$executions"
+  id=$(find_id clients clientId sanigest-local)
+  [ -n "$id" ] || return 0
+  mapper=$(find_id "clients/$id/protocol-mappers/models" name sanigest-amr)
+  if [ -z "$mapper" ] && change "cliente sanigest-local: crear mapper sanigest-amr"; then
+    kc create "clients/$id/protocol-mappers/models" -r "$REALM" -f - >/dev/null <<JSON
+{"name":"sanigest-amr","protocol":"openid-connect","protocolMapper":"oidc-amr-mapper","consentRequired":false,
+ "config":{"id.token.claim":"false","access.token.claim":"true","introspection.token.claim":"true"}}
+JSON
+  fi
+}
+
 ensure_service_scope() {
   local scope=$1 audience=$2 id include
   id=$(find_id client-scopes name "$scope")
@@ -367,6 +399,7 @@ main() {
   ensure_public_client sanigest-local
   ensure_public_client sanigest-postman
   ensure_public_app_url
+  ensure_platform_access
   ensure_service_scope "$USER_SCOPE" "$USER_SERVICE_AUDIENCE"
   ensure_service_scope "$COMPANY_SCOPE" "$COMPANY_SERVICE_AUDIENCE"
   ensure_service_scope "$CUSTOMER_SCOPE" "$CUSTOMER_SERVICE_AUDIENCE"

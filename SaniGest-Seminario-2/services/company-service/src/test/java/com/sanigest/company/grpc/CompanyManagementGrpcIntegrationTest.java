@@ -153,7 +153,7 @@ class CompanyManagementGrpcIntegrationTest {
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
             new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
-            mock(com.sanigest.company.service.SubscriptionBilling.class));
+            mock(com.sanigest.company.service.SubscriptionBilling.class), mock(com.sanigest.company.service.CompanyActivity.class));
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),

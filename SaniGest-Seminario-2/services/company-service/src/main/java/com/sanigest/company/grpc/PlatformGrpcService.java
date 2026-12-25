@@ -1,0 +1,87 @@
+package com.sanigest.company.grpc;
+
+import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.dtos.PageQuery;
+import com.sanigest.company.mappers.PlatformGrpcMapper;
+import com.sanigest.company.service.PlatformPanel;
+import com.sanigest.contract.company.v1.*;
+import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.security.grpc.GrpcSecurityContext;
+
+import io.grpc.stub.StreamObserver;
+
+import java.util.function.Function;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * Entrada gRPC del panel de plataforma. Toda operación pasa por {@link #unary}, que exige
+ * {@code com.sanigest.security.jwt.PlatformAccess} antes de nada: aquí no valen los permisos de empresa. Ni la búsqueda ni
+ * el motivo se escriben en el log.
+ */
+@Component
+public class PlatformGrpcService extends PlatformServiceGrpc.PlatformServiceImplBase {
+
+    private static final Logger log = LoggerFactory.getLogger(PlatformGrpcService.class);
+
+    private final PlatformPanel panel;
+    private final CurrentUserResolver currentUser;
+
+    public PlatformGrpcService(PlatformPanel panel, CurrentUserResolver currentUser) {
+        this.panel = panel;
+        this.currentUser = currentUser;
+    }
+
+    @Override
+    public void getPlatformSummary(GetPlatformSummaryRequest request, StreamObserver<PlatformSummaryResponse> observer) {
+        unary("GetPlatformSummary", observer, actor -> PlatformGrpcMapper.toResponse(panel.summary(actor)));
+    }
+
+    @Override
+    public void listPlatformCompanies(ListPlatformCompaniesRequest request,
+            StreamObserver<ListPlatformCompaniesResponse> observer) {
+        unary("ListPlatformCompanies", observer,
+            actor -> PlatformGrpcMapper.toCompanies(panel.companies(actor, PlatformGrpcMapper.filter(request))));
+    }
+
+    @Override
+    public void openPlatformCompany(OpenPlatformCompanyRequest request,
+            StreamObserver<PlatformCompanyDetailResponse> observer) {
+        unary("OpenPlatformCompany", observer, actor -> {
+            if (request.getCompanyId() <= 0) {
+                throw CommonErrors.invalidCompanyId();
+            }
+            return PlatformGrpcMapper.toResponse(panel.open(actor, request.getCompanyId(), request.getReason()));
+        });
+    }
+
+    @Override
+    public void listPlatformPayments(ListPlatformPaymentsRequest request,
+            StreamObserver<ListPlatformPaymentsResponse> observer) {
+        unary("ListPlatformPayments", observer, actor -> PlatformGrpcMapper.toPayments(panel.payments(actor,
+            PageQuery.of(request.getPage(), request.getSize()), PlatformGrpcMapper.approved(request.getResult()))));
+    }
+
+    @Override
+    public void listPlatformAccesses(ListPlatformAccessesRequest request,
+            StreamObserver<ListPlatformAccessesResponse> observer) {
+        unary("ListPlatformAccesses", observer, actor -> PlatformGrpcMapper.toAccesses(
+            panel.accesses(actor, PageQuery.of(request.getPage(), request.getSize()))));
+    }
+
+    private <T> void unary(String operation, StreamObserver<T> observer, Function<CurrentUserIdentity, T> call) {
+        GrpcUnaryHandler.unary(log, operation, observer, () -> {
+            com.sanigest.security.jwt.PlatformAccess.denial(GrpcSecurityContext.getJwt()).ifPresent(reason -> {
+                throw new ServiceException(ErrorCode.PERMISSION_DENIED, reason);
+            });
+            // Resuelve la cuenta (activa y con correo verificado) antes de abrir la transacción.
+            return call.apply(currentUser.resolve());
+        });
+    }
+}

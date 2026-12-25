@@ -11,13 +11,14 @@ import styles from './AppLayout.module.css'
 // El CSS de Font Awesome entra con el bundle (import de arriba): sin <style> inyectado en tiempo de ejecución.
 config.autoAddCss = false
 
-type SidebarProps = { id: string; modules: readonly AppModule[]; open: boolean; onNavigate: () => void }
+type SidebarProps = { id: string; modules: readonly AppModule[]; open: boolean; onNavigate: () => void; home?: string }
 
 /** Solo muestra los módulos permitidos; el backend sigue siendo la autoridad. */
-export function Sidebar({ id, modules, open, onNavigate }: SidebarProps) {
+export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: SidebarProps) {
   const { pathname } = useLocation()
   // Sin acceso al Dashboard, `/` lleva a la primera pantalla permitida.
-  const home = useDashboardAccess().canRead ? '/dashboard' : '/'
+  const companyHome = useDashboardAccess().canRead ? '/dashboard' : '/'
+  const home = fixedHome ?? companyHome
   return (
     <aside id={id} className={open ? `${styles.sidebar} ${styles.sidebarOpen}` : styles.sidebar} aria-label="Menú principal">
       <Link to={home} className={styles.brand} onClick={onNavigate}>

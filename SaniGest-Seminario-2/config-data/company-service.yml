@@ -14,7 +14,7 @@ spring:
     init:
       # Indices parciales y CHECK de company_invitations y outbox_events (idempotentes).
       mode: always
-      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql
+      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql,classpath:db/platform.sql
   security:
     oauth2:
       resourceserver:
@@ -124,6 +124,7 @@ sanigest:
         - client-id: sanigest-gateway-service
           methods:
             - sanigest.company.v1.CompanyService/*
+            - sanigest.company.v1.PlatformService/*
         # Autorizacion distribuida: customer-service solo puede preguntar por permisos del usuario delegado.
         - client-id: sanigest-customer-service
           methods:

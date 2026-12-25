@@ -1,0 +1,415 @@
+package com.sanigest.company.grpc;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.sanigest.company.CompanyServiceApplication;
+import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.config.SubscriptionConfig;
+import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.entity.CompanySubscription;
+import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.SubscriptionStatus;
+import com.sanigest.company.payment.SimulatedPaymentGateway;
+import com.sanigest.company.repository.CompanySubscriptionRepository;
+import com.sanigest.company.repository.PlatformRepository;
+import com.sanigest.company.service.*;
+import com.sanigest.company.support.MutableClock;
+import com.sanigest.contract.company.v1.*;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.company.PlatformServiceClient;
+import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
+
+import io.grpc.InsecureChannelCredentials;
+import io.grpc.InsecureServerCredentials;
+import io.grpc.ServerInterceptors;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/** Panel de plataforma por gRPC con PostgreSQL real: quién entra, qué ve y qué queda registrado. */
+@Testcontainers
+@DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "company.subscription.gateway=simulated"})
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+@Import({PlatformPanel.class, PlatformRepository.class, CompanyActivity.class, SubscriptionConfig.class,
+    SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class, SimulatedPaymentGateway.class,
+    CompanyService.class, CompanyAuthorizationService.class, AuditTrail.class, SubscriptionNotices.class,
+    OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class,
+    PlatformGrpcIntegrationTest.Beans.class})
+@DirtiesContext
+class PlatformGrpcIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
+
+    @SpringBootConfiguration
+    @AutoConfigurationPackage(basePackageClasses = CompanyServiceApplication.class)
+    static class JpaTestConfiguration {}
+
+    @TestConfiguration
+    static class Beans {
+        @Bean
+        MutableClock clock() {
+            return new MutableClock(START);
+        }
+    }
+
+    private static final Instant START = Instant.parse("2026-03-10T15:00:00Z");
+    private static final UUID OWNER = UUID.randomUUID();
+    private static final UUID ACTOR = UUID.randomUUID();
+    private static final Map<String, Object> ADMIN = Map.of("roles", List.of("PLATFORM_ADMIN"));
+    private static int nextTaxId = 200_000_000;
+
+    @Autowired private PlatformPanel panel;
+    @Autowired private PlatformRepository repository;
+    @Autowired private CompanyService companies;
+    @Autowired private SubscriptionBilling billing;
+    @Autowired private SubscriptionService subscriptions;
+    @Autowired private CompanySubscriptionRepository subscriptionRows;
+    @Autowired private CompanyActivity activity;
+    @Autowired private MutableClock clock;
+    @Autowired private JdbcTemplate jdbc;
+
+    private GrpcServer server;
+    private GrpcClient channel;
+    private PlatformServiceClient client;
+
+    @BeforeEach
+    void start() throws Exception {
+        clock.set(START);
+        for (var table : List.of("platform_accesses", "audit_events")) {
+            jdbc.execute("ALTER TABLE " + table + " DISABLE TRIGGER USER");
+            jdbc.execute("DELETE FROM " + table);
+            jdbc.execute("ALTER TABLE " + table + " ENABLE TRIGGER USER");
+        }
+        for (var table : List.of("subscription_payments", "subscription_checkouts", "subscription_trials",
+                "company_memberships", "companies")) {
+            jdbc.execute("DELETE FROM " + table);
+        }
+        var resolver = mock(CurrentUserResolver.class);
+        when(resolver.resolve()).thenReturn(new CurrentUserIdentity(ACTOR, "paula@sanigest.test", true));
+        server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(
+            new PlatformGrpcService(panel, resolver), new GrpcAuthenticationInterceptor(PlatformGrpcIntegrationTest::jwt)))
+            .start();
+        channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
+        client = new PlatformServiceClient(channel, Duration.ofSeconds(10));
+    }
+
+    @AfterEach
+    void stop() {
+        channel.close();
+        server.close();
+    }
+
+    /** El "token" de la prueba dice qué claims lleva: {@code admin-otp}, {@code admin} o {@code owner-otp}. */
+    private static Jwt jwt(String token) {
+        var jwt = Jwt.withTokenValue(token).header("alg", "RS256").subject("s").issuer("http://keycloak.test");
+        if (token.startsWith("admin")) jwt.claim("realm_access", ADMIN);
+        if (token.endsWith("otp")) jwt.claim("amr", List.of("pwd", "otp"));
+        return jwt.build();
+    }
+
+    @Test
+    void onlyThePlatformRoleWithTheSecondFactorGetsInAndADenialLeavesNoData() {
+        long id = company("Comercial Uno");
+        var open = OpenPlatformCompanyRequest.newBuilder().setCompanyId(id).setReason("Revisar un cobro").build();
+        for (var token : List.of("owner-otp", "admin")) {
+            assertEquals(Status.Code.PERMISSION_DENIED,
+                failure(token, client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance()).getCode());
+            assertEquals(Status.Code.PERMISSION_DENIED,
+                failure(token, client::listPlatformCompanies, ListPlatformCompaniesRequest.getDefaultInstance()).getCode());
+            assertEquals(Status.Code.PERMISSION_DENIED, failure(token, client::openPlatformCompany, open).getCode());
+            assertEquals(Status.Code.PERMISSION_DENIED,
+                failure(token, client::listPlatformPayments, ListPlatformPaymentsRequest.getDefaultInstance()).getCode());
+            assertEquals(Status.Code.PERMISSION_DENIED,
+                failure(token, client::listPlatformAccesses, ListPlatformAccessesRequest.getDefaultInstance()).getCode());
+        }
+        assertEquals(0, accesses());
+        assertEquals(id, call(client::openPlatformCompany, open).getCompany().getCompanyId());
+    }
+
+    @Test
+    void openingACompanyAlwaysLeavesWhoWhenAndWhy() {
+        long id = company("Comercial Uno");
+        pay(id, "BASIC", "DECLINED");
+        var request = OpenPlatformCompanyRequest.newBuilder().setCompanyId(id).setReason("  Revisar un cobro ").build();
+
+        var detail = call(client::openPlatformCompany, request);
+        call(client::openPlatformCompany, request);
+
+        assertEquals("Comercial Uno SRL", detail.getLegalName());
+        assertEquals(1, detail.getPaymentsCount());
+        assertFalse(detail.getPayments(0).getApproved());
+        var log = call(client::listPlatformAccesses, ListPlatformAccessesRequest.getDefaultInstance());
+        var opened = log.getAccessesList().stream().filter(a -> a.getAction().equals("COMPANY_OPENED")).toList();
+        assertEquals(2, opened.size(), "Cada apertura se anota, aunque sea la misma empresa");
+        assertEquals("paula@sanigest.test", opened.getFirst().getActorEmail());
+        assertEquals("Comercial Uno", opened.getFirst().getCompanyName());
+        assertEquals("Revisar un cobro", opened.getFirst().getReason());
+        assertEquals(START.getEpochSecond(), opened.getFirst().getOccurredAt().getSeconds());
+    }
+
+    @Test
+    void withoutAReasonOrACompanyNothingIsShown() {
+        long id = company("Comercial Uno");
+        for (var reason : List.of("", "    x    ", "x".repeat(201))) {
+            assertEquals(Status.Code.INVALID_ARGUMENT, failure("admin-otp", client::openPlatformCompany,
+                OpenPlatformCompanyRequest.newBuilder().setCompanyId(id).setReason(reason).build()).getCode());
+        }
+        assertEquals(Status.Code.NOT_FOUND, failure("admin-otp", client::openPlatformCompany,
+            OpenPlatformCompanyRequest.newBuilder().setCompanyId(id + 1000).setReason("Revisar un cobro").build()).getCode());
+        assertEquals(0, accesses());
+    }
+
+    @Test
+    void generalViewsAreLoggedOncePerHourAndTheLogCannotBeChanged() {
+        var request = ListPlatformCompaniesRequest.getDefaultInstance();
+        call(client::listPlatformCompanies, request);
+        call(client::listPlatformCompanies, request);
+        assertEquals(1, accesses());
+        clock.advance(Duration.ofMinutes(61));
+        call(client::listPlatformCompanies, request);
+        call(client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance());
+        assertEquals(3, accesses());
+
+        for (var sql : List.of("UPDATE platform_accesses SET reason = 'x'", "DELETE FROM platform_accesses",
+                "TRUNCATE platform_accesses")) {
+            assertThrows(DataAccessException.class, () -> jdbc.execute(sql), sql);
+        }
+        assertEquals(3, accesses());
+    }
+
+    /** El estado se calcula en SQL y en la entidad: deben coincidir en toda combinación de fechas y banderas. */
+    @Test
+    void theStatusMatchesTheOneTheCompanySees() {
+        long id = company("Comercial Uno");
+        for (boolean paid : new boolean[] {false, true}) {
+            for (boolean autoRenew : new boolean[] {false, true}) {
+                for (int failed : new int[] {0, 1}) {
+                    jdbc.update("UPDATE company_subscriptions SET paid = ?, auto_renew = ?, failed_renewals = ?, "
+                        + "next_charge_at = NULL", paid, autoRenew, failed);
+                    var row = subscriptionRows.findById(id).orElseThrow();
+                    for (Instant now : List.of(row.getPeriodEnd().minusSeconds(1), row.getPeriodEnd(),
+                            row.getGraceUntil().minusSeconds(1), row.getGraceUntil())) {
+                        clock.set(now);
+                        var shown = onlyCompany(ListPlatformCompaniesRequest.getDefaultInstance());
+                        String context = "paid=" + paid + ", autoRenew=" + autoRenew + ", failed=" + failed + ", " + now;
+                        assertEquals(row.status(now).name(), shown.getStatus(), context);
+                        assertEquals(row.blockedAt().getEpochSecond(), shown.getBlockedAt().getSeconds(), context);
+                        assertEquals(1, repository.countByStatus(now).get(row.status(now)), context);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void companiesAreSearchedAndFilteredWithTheirUsage() {
+        long uno = company("Comercial Uno");
+        company("Ferretería 100%");
+        pay(uno, "BASIC", "APPROVED");
+        subscriptions.useAssistantQuestion(uno, OWNER);
+        activity.used(uno);
+
+        var found = onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery("COMERCIAL uno").build());
+        assertEquals(uno, found.getCompanyId());
+        assertEquals("BASIC", found.getPlan());
+        assertEquals(1, found.getActiveUsers());
+        assertEquals(3, found.getMaxUsers());
+        assertEquals(1, found.getAssistantQuestions());
+        assertEquals(START.getEpochSecond(), found.getLastActivity().getSeconds());
+
+        String taxId = found.getTaxId();
+        String dashed = taxId.substring(0, 1) + "-" + taxId.substring(1, 3) + "-" + taxId.substring(3);
+        assertEquals(uno, onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery(dashed).build()).getCompanyId());
+        assertEquals("Ferretería 100%",
+            onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery("%").build()).getName(), "% es texto, no comodín");
+        assertFalse(onlyCompany(ListPlatformCompaniesRequest.newBuilder().setStatus("TRIAL").build()).hasLastActivity());
+        assertEquals(uno, onlyCompany(ListPlatformCompaniesRequest.newBuilder().setPlan("BASIC").build()).getCompanyId());
+
+        var page = call(client::listPlatformCompanies, ListPlatformCompaniesRequest.newBuilder().setPage(1).setSize(1).build());
+        assertEquals("Ferretería 100%", page.getCompanies(0).getName());
+        assertEquals(2, page.getPage().getTotalPages());
+        assertEquals(Status.Code.INVALID_ARGUMENT, failure("admin-otp", client::listPlatformCompanies,
+            ListPlatformCompaniesRequest.newBuilder().setStatus("OTRO").build()).getCode());
+    }
+
+    @Test
+    void situationsAndSummaryFollowTrialsRenewalsAndCancellations() {
+        long pays = company("Paga");
+        long cancels = company("Cancela");
+        long fails = company("Falla");
+        long leaves = company("Se va");
+        pay(pays, "PRO", "APPROVED");
+        pay(cancels, "BASIC", "APPROVED");
+        billing.updateRenewal(cancels, OWNER, false, SubscriptionPlan.BASIC);
+        // Cambiar el plan siguiente con la renovación ya desactivada no es otra cancelación.
+        billing.updateRenewal(cancels, OWNER, false, SubscriptionPlan.PRO);
+        pay(fails, "BASIC", "APPROVED");
+        jdbc.update("UPDATE company_subscriptions SET failed_renewals = 1 WHERE company_id = ?", fails);
+
+        assertEquals(0, call(client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance()).getEndingTrials());
+        clock.advance(Duration.ofDays(24));
+        assertEquals(List.of("Se va"), names("TRIAL_ENDING"));
+        assertEquals(List.of("Falla"), names("RENEWAL_FAILED"));
+        assertEquals(List.of("Cancela"), names("CANCELLATION"));
+
+        clock.advance(Duration.ofDays(10));
+        long late = company("Nueva");
+        var summary = call(client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance());
+        var statuses = summary.getStatusesList().stream()
+            .collect(Collectors.toMap(PlatformStatusCount::getStatus, PlatformStatusCount::getCompanies));
+        assertEquals(Map.of("TRIAL", 1, "ACTIVE", 3, "PAST_DUE", 1, "READ_ONLY", 0, "CANCELED", 0), statuses);
+        assertEquals("5000.00", summary.getExpectedMonthly(), "Pro (3500) más Básico (1500); la cancelada no cuenta");
+        assertEquals(4, summary.getFinishedTrials());
+        assertEquals(3, summary.getConvertedTrials());
+        assertEquals(1, summary.getFailedRenewals());
+        assertEquals(6, summary.getMonthsCount());
+        assertEquals("2026-04", summary.getMonths(5).getMonth());
+        assertEquals("0.00", summary.getMonths(5).getCollected());
+        assertEquals("6500.00", summary.getMonths(4).getCollected());
+        assertEquals(1, summary.getMonths(4).getCancellations());
+        assertEquals(SubscriptionStatus.PAST_DUE, status(leaves));
+        assertEquals(SubscriptionStatus.TRIAL, status(late));
+    }
+
+    @Test
+    void newCompaniesCountInTheMonthTheyRegistered() {
+        long id = company("Comercial Uno");
+        jdbc.update("UPDATE companies SET created_at = ? WHERE id = ?",
+            java.time.LocalDateTime.ofInstant(Instant.parse("2026-02-15T12:00:00Z"), java.time.ZoneId.systemDefault()), id);
+        var months = call(client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance()).getMonthsList();
+        assertEquals("2025-10", months.getFirst().getMonth());
+        assertEquals(List.of(0, 0, 0, 0, 1, 0), months.stream().map(PlatformMonth::getNewCompanies).toList());
+    }
+
+    @Test
+    void paymentsAreFilteredByResultNewestFirst() {
+        long id = company("Comercial Uno");
+        pay(id, "BASIC", "DECLINED");
+        clock.advance(Duration.ofMinutes(1));
+        pay(id, "BASIC", "APPROVED");
+
+        var all = call(client::listPlatformPayments, ListPlatformPaymentsRequest.getDefaultInstance());
+        assertEquals(List.of(true, false), all.getPaymentsList().stream().map(p -> p.getPayment().getApproved()).toList());
+        var declined = call(client::listPlatformPayments, ListPlatformPaymentsRequest.newBuilder().setResult("DECLINED").build());
+        assertEquals(1, declined.getPage().getTotalElements());
+        assertEquals("Comercial Uno", declined.getPayments(0).getCompanyName());
+        assertFalse(declined.getPayments(0).getPayment().getDeclineReason().isEmpty());
+        assertEquals(Status.Code.INVALID_ARGUMENT, failure("admin-otp", client::listPlatformPayments,
+            ListPlatformPaymentsRequest.newBuilder().setResult("OTRO").build()).getCode());
+    }
+
+    @Test
+    void activityIsWrittenAtMostOncePerIntervalAndNeverFails() {
+        long id = company("Comercial Uno");
+        activity.used(id);
+        clock.advance(Duration.ofMinutes(9));
+        activity.used(id);
+        assertEquals(START.getEpochSecond(), lastUsed(id));
+        clock.advance(Duration.ofMinutes(1));
+        activity.used(id);
+        assertEquals(START.plusSeconds(600).getEpochSecond(), lastUsed(id));
+        assertDoesNotThrow(() -> activity.used(id + 1000), "Una empresa borrada no rompe la operación");
+    }
+
+    private long company(String name) {
+        return companies.create(new com.sanigest.company.dtos.CompanyRequest(name, name + " SRL",
+            String.valueOf(nextTaxId++), com.sanigest.company.enums.CompanyType.PERSONA_JURIDICA,
+            com.sanigest.company.enums.EconomicActivity.COMERCIO, "contacto@uno.test", "Santo Domingo", "Santo Domingo Este",
+            "DOP", "Calle 1"), OWNER).getId();
+    }
+
+    private void pay(long id, String plan, String result) {
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.valueOf(plan));
+        billing.confirmCheckout(id, OWNER, checkout.getId(), result);
+    }
+
+    private SubscriptionStatus status(long id) {
+        return subscriptionRows.findById(id).map((CompanySubscription s) -> s.status(clock.instant())).orElseThrow();
+    }
+
+    private long lastUsed(long id) {
+        return jdbc.queryForObject("SELECT EXTRACT(EPOCH FROM last_used_at)::bigint FROM company_activity WHERE company_id = ?",
+            Long.class, id);
+    }
+
+    private int accesses() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM platform_accesses", Integer.class);
+    }
+
+    private PlatformCompany onlyCompany(ListPlatformCompaniesRequest request) {
+        var response = call(client::listPlatformCompanies, request);
+        assertEquals(1, response.getCompaniesCount(), request.toString());
+        assertEquals(1, response.getPage().getTotalElements());
+        return response.getCompanies(0);
+    }
+
+    private List<String> names(String situation) {
+        return call(client::listPlatformCompanies, ListPlatformCompaniesRequest.newBuilder().setSituation(situation).build())
+            .getCompaniesList().stream().map(PlatformCompany::getName).toList();
+    }
+
+    private interface Rpc<Q, R> {
+        void invoke(Q request, String authorization, StreamObserver<R> observer);
+    }
+
+    private static <Q, R> R call(Rpc<Q, R> rpc, Q request) {
+        try {
+            return send("admin-otp", rpc, request).get(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static <Q, R> Status failure(String token, Rpc<Q, R> rpc, Q request) {
+        var error = assertThrows(ExecutionException.class, () -> send(token, rpc, request).get(10, TimeUnit.SECONDS));
+        return assertInstanceOf(StatusRuntimeException.class, error.getCause()).getStatus();
+    }
+
+    private static <Q, R> CompletableFuture<R> send(String token, Rpc<Q, R> rpc, Q request) {
+        var result = new CompletableFuture<R>();
+        rpc.invoke(request, "Bearer " + token, new StreamObserver<>() {
+            @Override public void onNext(R value) { result.complete(value); }
+            @Override public void onError(Throwable error) { result.completeExceptionally(error); }
+            @Override public void onCompleted() {}
+        });
+        return result;
+    }
+}

@@ -22,6 +22,7 @@ Leer el documento del área antes de modificarla.
 - [company-membership-management.md](company-membership-management.md) — Gestión de membresías.
 
 - [subscriptions.md](subscriptions.md) — Suscripción de cada empresa: prueba, pagos, renovación y solo lectura.
+- [platform-panel.md](platform-panel.md) — Panel de plataforma: acceso de los dueños de SaniGest, consultas y registro.
 
 ## Eventos (Kafka)
 - [company-outbox.md](company-outbox.md) — Outbox transaccional.

@@ -3,6 +3,7 @@ import Keycloak from 'keycloak-js'
 import { recordAccountAction, type AccountAction } from '@/features/auth/accountAction'
 import { loggedOut, tokenReceived } from '@/features/auth/authSlice'
 import { forgetLastCompany } from '@/features/company/lastCompany'
+import { setInPlatform } from '@/features/platform/platformAccess'
 import { setRefreshHandler } from '@/shared/api'
 import { refreshSession } from '@/shared/api/baseQuery'
 import { keycloakConfig } from '@/shared/config/env'
@@ -52,6 +53,8 @@ export function initAuth(store: { dispatch: Dispatch }): Promise<boolean> {
       void refreshSession(store.dispatch)
     }
     kc.onActionUpdate = recordAccountAction
+    // Se vuelve a `/`: quien abrió una dirección del panel de plataforma regresa a él.
+    if (globalThis.location?.pathname.startsWith('/platform')) setInPlatform(true)
     const authenticated = await kc.init({ ...INIT_OPTIONS, onLoad: 'login-required' })
     if (authenticated && kc.token) {
       store.dispatch(tokenReceived(kc.token))
@@ -84,6 +87,14 @@ export function login(): Promise<void> {
   return instance().login({ redirectUri: REDIRECT_URI })
 }
 
+/**
+ * Vuelve a pedir contraseña y código aunque la sesión siga abierta: el panel de plataforma exige que esta sesión haya
+ * pasado por el código.
+ */
+export function loginWithCode(): Promise<void> {
+  return instance().login({ prompt: 'login', redirectUri: REDIRECT_URI })
+}
+
 /** Abre la pantalla de Keycloak para cambiar el nombre o la contraseña. Conserva la empresa: se vuelve al perfil. */
 export function startAccountAction(action: AccountAction): Promise<void> {
   return instance().login({ action, redirectUri: REDIRECT_URI })
@@ -91,6 +102,7 @@ export function startAccountAction(action: AccountAction): Promise<void> {
 
 export function logout(): Promise<void> {
   forgetLastCompany()
+  setInPlatform(false)
   dispatchRef?.(loggedOut())
   return instance().logout({ redirectUri: REDIRECT_URI })
 }

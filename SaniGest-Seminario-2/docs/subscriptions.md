@@ -145,4 +145,4 @@ lectura de inmediato.
 
 - Pasarela real (Azul) y su página de pago.
 - Precios definitivos: los de `config-data/company-service.yml` son provisionales.
-- Panel de plataforma para los dueños de SaniGest.
+- Extender la prueba, suspender y reactivar desde el [panel de plataforma](platform-panel.md), que hoy solo consulta.

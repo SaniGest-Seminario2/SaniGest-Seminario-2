@@ -35,6 +35,7 @@ Para detener los contenedores sin borrar datos, ejecuta `docker compose down`. E
 - Asegura los ajustes de tokens: access token de 15 min y rotación de refresh token sin reutilización.
 - Asegura PKCE S256, la ausencia de direct grants y el mapper de audiencia `sanigest-api` en los clientes públicos; si faltan, los crea con la definición del JSON.
 - Asegura los client scopes `sanigest.user.delegated`, `sanigest.company.delegated`, `sanigest.customer.delegated`, `sanigest.purchasing.delegated` y `sanigest.catalog.delegated` con sus mappers de audiencia.
+- Asegura el acceso al panel de plataforma: el rol `PLATFORM_ADMIN`, la referencia `otp` en el paso del código de verificación y el mapper `sanigest-amr` en `sanigest-local`. No asigna el rol a nadie: eso lo hace [platform-admin.sh](platform-admin.sh) ([docs/platform-panel.md](../../docs/platform-panel.md)).
 - Asegura los clientes confidenciales de servicio: los secretos salen de `.env` y se quita `default-roles-sanigest` de su service account.
 
 Garantías:
