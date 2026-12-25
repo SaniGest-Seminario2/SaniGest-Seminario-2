@@ -21,7 +21,8 @@ Acreditarla entera es la forma de anularla. Pantallas: el botón "Nota de crédi
 - Una factura electrónica admite notas cuando la DGII la aceptó. Una rechazada se corrige y se reenvía.
 - **E34**: se envía a la DGII como una factura ([electronic-invoicing.md](electronic-invoicing.md)). Si la rechaza, se reenvía
   con otro e-NCF; el saldo, el dinero y las existencias no se repiten.
-- Las ventas, los totales de facturas y la analítica quedan netos de notas, en la fecha de la factura. Una factura acreditada
+- Las ventas, los totales de facturas y el dashboard quedan netos de notas, en la fecha de la factura. El estado de
+  resultados las resta en la fecha de la nota ([report-api.md](report-api.md)). Una factura acreditada
   entera no cuenta como venta.
 - No cuentan en el límite de facturas del plan y no se envían por correo.
 

@@ -157,6 +157,7 @@ export const routes: RouteObject[] = [
               { path: 'reports', element: <ReportsIndexRoute /> },
               { path: 'reports/income-statement', element: <ReportsRoute /> },
               { path: 'reports/cash-flow', element: <ReportsRoute /> },
+              { path: 'reports/month-closing', element: <ReportsRoute /> },
               // Detrás de VITE_FEATURE_CASH: con el flag apagado responde "Página no encontrada".
               { path: 'cash', element: <CashRoute /> },
               { path: 'cash/sessions', element: <CashSessionsRoute /> },

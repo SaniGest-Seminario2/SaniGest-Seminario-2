@@ -197,7 +197,7 @@ desconocidas (400).
 
 | Campo | Regla |
 |---|---|
-| `date` | No posterior a hoy |
+| `date` | No posterior a hoy ni de un [mes cerrado](month-close.md). Tampoco se anula un movimiento de un mes cerrado |
 | `concept` | Obligatorio, ≤ 200 |
 | `amount` | > 0, 2 decimales |
 | `account` | Obligatoria: recibe en un ingreso, paga en un egreso, origen en una transferencia. Id de una cuenta activa de la empresa |
@@ -248,7 +248,7 @@ Estado.
 { "amount": "1000.00", "date": "2026-12-01" }
 ```
 
-`amount`: ≥ 0, 2 decimales. `date`: no posterior a hoy. Repetir el `PUT` da el mismo resultado.
+`amount`: ≥ 0, 2 decimales. `date`: no posterior a hoy; ni ella ni la que reemplaza, de un [mes cerrado](month-close.md). Repetir el `PUT` da el mismo resultado.
 
 El RPC `GetCashFlow` agrupa estos mismos movimientos por actividad: ver [report-api.md](report-api.md).
 

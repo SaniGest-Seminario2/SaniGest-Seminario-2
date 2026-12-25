@@ -54,10 +54,28 @@ class InvoiceFacadeTest {
     void defaults() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
         when(calendar.today()).thenReturn(ISSUE_DATE);
+        closedThrough(null);
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITH_TAX_ID));
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(ITEMS.get(PRODUCT)));
         when(products.find(10, SERVICE, TOKEN)).thenReturn(Optional.of(ITEMS.get(SERVICE)));
+    }
+
+    private void closedThrough(java.time.LocalDate date) {
+        when(permissions.requirePermissionAndInvoiceLimit(anyLong(), any(), any()))
+            .thenReturn(new CompanyPermissionClient.InvoicingTerms(0, new com.sanigest.grpc.company.ClosedMonths(date)));
+    }
+
+    @Test
+    void anInvoiceIsNotIssuedInAClosedMonthButTheDraftIsSaved() {
+        closedThrough(ISSUE_DATE);
+        assertTrue(invalid(InvoiceReceiptType.CONSUMIDOR_FINAL).getMessage().startsWith("issueDate: El mes está cerrado"));
+        facade.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CONSUMIDOR_FINAL,
+            PaymentCondition.CASH), KEY), TOKEN);
+
+        closedThrough(ISSUE_DATE.minusDays(1));
+        facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
+        verify(service, times(2)).create(any(), any(), any(), any(), any());
     }
 
     private static CreateInvoiceCommand create(InvoiceReceiptType receiptType) {

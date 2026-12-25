@@ -55,6 +55,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import({CompanyService.class, SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class,
     SubscriptionConfig.class, SimulatedPaymentGateway.class, CompanyAuthorizationService.class, CompanyQueryService.class,
     AuditTrail.class, SubscriptionNotices.class, OutboxEventService.class,
+    com.sanigest.company.repository.MonthClosingRepository.class,
     com.sanigest.company.mappers.OutboxPayloadSerializer.class, SubscriptionIntegrationTest.Beans.class})
 @DirtiesContext
 class SubscriptionIntegrationTest {

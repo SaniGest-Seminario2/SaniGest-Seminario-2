@@ -41,7 +41,7 @@ Es **devengado** y **sin ITBIS**: cuenta la factura y la compra en su fecha, se 
 
 | Línea | De dónde sale |
 |---|---|
-| Ventas y descuentos | Facturas emitidas por `issueDate`, netas de sus notas de crédito |
+| Ventas y descuentos | Facturas emitidas por `issueDate`, menos las notas de crédito por **su propia** fecha |
 | Costo de ventas | Cantidad vendida × costo promedio de compra (abajo) |
 | Gastos operativos | Compras de tipo `EXPENSE` por fecha del documento; `category` es el código de compras |
 | Otros ingresos y egresos | Movimientos manuales de operación (tabla del flujo), por su fecha |
@@ -49,13 +49,15 @@ Es **devengado** y **sin ITBIS**: cuenta la factura y la compra en su fecha, se 
 - **Costo de un producto vendido:** promedio ponderado, sin ITBIS y con descuento, de todo lo comprado **hasta el día de la
   venta**. Una compra posterior no cambia el costo de ventas anteriores. Si se vendió antes de su primera compra, se usa el
   costo de esa primera compra.
+- **Nota de crédito:** resta la venta y el costo con que se vendió en la fecha de la nota, no en la de la factura: un mes
+  cerrado no cambia ([month-close.md](month-close.md)). Un mes con más devoluciones que ventas puede salir negativo.
 - **Sin costo conocido** (`uncosted`): productos vendidos que nunca se compraron en el sistema. Su venta cuenta y su costo
   no, así que la utilidad queda sobrestimada. Los servicios no llevan costo y no entran aquí.
 
 Criterios por confirmar con un contador:
 
 - El ITBIS de compras y gastos se trata como recuperable: no es costo ni gasto.
-- Una nota de crédito resta en la fecha de su **factura**, no en la suya: puede cambiar un mes ya consultado.
+- Una nota de crédito resta en su propia fecha, no en la de su factura.
 - Los activos no son gasto y no se calcula depreciación.
 - La amortización de préstamos no es gasto. Sus intereses solo aparecen si se registran aparte, en "Otros egresos".
 - No se calcula el impuesto sobre la renta: el resultado es antes de impuestos.

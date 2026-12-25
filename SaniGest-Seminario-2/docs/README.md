@@ -52,6 +52,7 @@ Leer el documento del área antes de modificarla.
 - [sale-api.md](sale-api.md) — Ventas: consulta de facturas emitidas (billing-service).
 - [cash-api.md](cash-api.md) — Caja: turnos, cobros en caja, arqueo y cierre (billing-service).
 - [movement-api.md](movement-api.md) — Ingresos y egresos: cobros, pagos y movimientos manuales (billing-service).
+- [month-close.md](month-close.md) — Cierre de mes: qué se bloquea, quién cierra y quién reabre (company-service, billing y purchasing).
 - [report-api.md](report-api.md) — Reportes financieros: estado de resultados y flujo de efectivo (gateway, analytics y billing).
 - [assistant-api.md](assistant-api.md) — Asistente: preguntas sobre los datos de la empresa según el rol (assistant-service).
 - [payable-api.md](payable-api.md) — Cuentas por pagar y pagos a proveedores (purchasing-service).

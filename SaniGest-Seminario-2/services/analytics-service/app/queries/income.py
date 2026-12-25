@@ -38,10 +38,21 @@ class IncomeStatement:
 
 async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange) -> IncomeStatement:
     params = {"company": company_id, "start": r.start, "end": r.end}
+    # Las ventas se guardan netas de sus notas de crédito. Aquí cada nota vuelve a sumar en la fecha de su factura y
+    # resta en la suya: así una devolución de hoy no cambia un mes que ya se declaró.
     cur = await conn.execute(
         """
         SELECT coalesce(sum(subtotal), 0), coalesce(sum(discount), 0)
-        FROM sales WHERE company_id = %(company)s AND issue_date BETWEEN %(start)s AND %(end)s
+        FROM (
+            SELECT subtotal, discount FROM sales
+            WHERE company_id = %(company)s AND issue_date BETWEEN %(start)s AND %(end)s
+            UNION ALL
+            SELECT subtotal, discount FROM sale_credits
+            WHERE company_id = %(company)s AND sale_date BETWEEN %(start)s AND %(end)s
+            UNION ALL
+            SELECT -subtotal, -discount FROM sale_credits
+            WHERE company_id = %(company)s AND sale_date IS NOT NULL AND credit_date BETWEEN %(start)s AND %(end)s
+        ) parts
         """,
         params,
     )
@@ -49,14 +60,23 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
 
     # Costo unitario: promedio ponderado de lo comprado hasta el día de la venta. Así el costo de un día no depende del
     # rango pedido ni de las compras posteriores. Si se vendió antes de la primera compra, el de esa primera compra.
+    # Lo devuelto sale con el mismo costo con que se vendió.
     cur = await conn.execute(
         """
-        WITH sold AS (
-            SELECT product_id, issue_date, sum(quantity) AS quantity, sum(subtotal - discount) AS net
-            FROM sale_lines
-            WHERE company_id = %(company)s AND issue_date BETWEEN %(start)s AND %(end)s
-              AND item_type = 'PRODUCT' AND quantity > 0
-            GROUP BY product_id, issue_date
+        WITH credited AS (
+            SELECT cl.product_id, c.sale_date, c.credit_date, cl.quantity, cl.subtotal - cl.discount AS net
+            FROM sale_credits c JOIN sale_credit_lines cl USING (credit_note_id)
+            WHERE c.company_id = %(company)s AND c.sale_date IS NOT NULL AND cl.item_type = 'PRODUCT'
+        ), parts AS (
+            SELECT product_id, issue_date, quantity, subtotal - discount AS net FROM sale_lines
+            WHERE company_id = %(company)s AND issue_date BETWEEN %(start)s AND %(end)s AND item_type = 'PRODUCT'
+            UNION ALL
+            SELECT product_id, sale_date, quantity, net FROM credited WHERE sale_date BETWEEN %(start)s AND %(end)s
+            UNION ALL
+            SELECT product_id, sale_date, -quantity, -net FROM credited WHERE credit_date BETWEEN %(start)s AND %(end)s
+        ), sold AS (
+            SELECT product_id, issue_date, sum(quantity) AS quantity, sum(net) AS net
+            FROM parts GROUP BY product_id, issue_date HAVING sum(quantity) <> 0
         ), costed AS (
             SELECT sold.*, coalesce(prior.unit_cost, later.unit_cost) AS unit_cost
             FROM sold
@@ -74,8 +94,8 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
             ) later ON prior.unit_cost IS NULL
         )
         SELECT coalesce(sum(quantity * unit_cost), 0),
-               coalesce(sum(net) FILTER (WHERE unit_cost IS NULL), 0),
-               count(DISTINCT product_id) FILTER (WHERE unit_cost IS NULL)
+               coalesce(sum(net) FILTER (WHERE unit_cost IS NULL AND quantity > 0), 0),
+               count(DISTINCT product_id) FILTER (WHERE unit_cost IS NULL AND quantity > 0)
         FROM costed
         """,
         params,

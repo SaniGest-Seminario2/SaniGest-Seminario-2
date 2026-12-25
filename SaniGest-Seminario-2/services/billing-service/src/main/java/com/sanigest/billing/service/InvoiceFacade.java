@@ -26,6 +26,7 @@ import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.grpc.company.ClosedMonths;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -97,16 +98,16 @@ public class InvoiceFacade {
     public Invoice create(CreateInvoiceCommand command, String authorization) {
         var values = command.values();
         var actor = currentUser.resolve(authorization);
-        int invoicesPerMonth = permissions.requirePermissionAndInvoiceLimit(values.companyId(),
+        var terms = permissions.requirePermissionAndInvoiceLimit(values.companyId(),
             BillingPermission.INVOICES_CREATE.name(), authorization);
         var existing = service.findByIdempotencyKey(values.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
             return existing.get();
         }
-        var references = references(values, authorization);
+        var references = references(values, terms.closedMonths(), authorization);
         var sender = sender(values, authorization);
         var mailing = mailing(sender, references.customer());
-        var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), invoicesPerMonth,
+        var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), terms.invoicesPerMonth(),
             issuer(sender));
         try {
             return withReservedStock(command.invoiceId(), references, authorization,
@@ -138,8 +139,8 @@ public class InvoiceFacade {
 
     /** Consumo del plan. Exige {@code SALES_READ}: cuántas facturas emite la empresa es un dato de ventas. */
     public InvoiceUsage usage(long companyId, String authorization) {
-        int max = permissions.requirePermissionAndInvoiceLimit(companyId, BillingPermission.SALES_READ.name(), authorization);
-        return new InvoiceUsage(service.issuedThisMonth(companyId), max);
+        var terms = permissions.requirePermissionAndInvoiceLimit(companyId, BillingPermission.SALES_READ.name(), authorization);
+        return new InvoiceUsage(service.issuedThisMonth(companyId), terms.invoicesPerMonth());
     }
 
     /**
@@ -148,17 +149,17 @@ public class InvoiceFacade {
      */
     public Invoice update(UpdateInvoiceCommand command, String authorization) {
         var values = command.values();
-        int invoicesPerMonth = permissions.requirePermissionAndInvoiceLimit(values.companyId(),
+        var terms = permissions.requirePermissionAndInvoiceLimit(values.companyId(),
             BillingPermission.INVOICES_CREATE.name(), authorization);
         var current = service.get(values.companyId(), command.invoiceId());
         if (current.getStatus() != InvoiceStatus.DRAFT) {
             throw InvoiceService.alreadyIssued();
         }
-        var references = references(values, authorization);
+        var references = references(values, terms.closedMonths(), authorization);
         var sender = sender(values, authorization);
         var mailing = mailing(sender, references.customer());
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
-            invoicesPerMonth, issuer(sender));
+            terms.invoicesPerMonth(), issuer(sender));
         return withReservedStock(command.invoiceId(), references, authorization,
             () -> service.update(priced, references.customer(), references.products(), mailing),
             () -> Optional.of(service.get(values.companyId(), command.invoiceId())));
@@ -260,7 +261,7 @@ public class InvoiceFacade {
      * Cliente y productos de la factura, comprobados en sus servicios. Todos los errores se informan juntos: el cliente
      * en {@code customerId} o {@code receiptType}, cada producto en las líneas que lo usan.
      */
-    private References references(InvoiceCommand values, String authorization) {
+    private References references(InvoiceCommand values, ClosedMonths closedMonths, String authorization) {
         var errors = new ValidationErrors();
         var customer = customers.find(values.companyId(), values.customerId(), authorization);
         if (customer.isEmpty()) {
@@ -289,8 +290,10 @@ public class InvoiceFacade {
             }
         });
         if (values.status() == InvoiceStatus.ISSUED) {
-            // El NCF se asigna al emitir: no puede llevar una fecha futura. Un borrador sí puede prepararse para otro día.
+            // El NCF se asigna al emitir: no puede llevar una fecha futura ni de un mes cerrado. Un borrador puede guardarse
+            // con cualquiera.
             if (values.issueDate().isAfter(calendar.today())) errors.reject("issueDate", FUTURE_DATE);
+            if (closedMonths.includes(values.issueDate())) errors.reject("issueDate", closedMonths.message());
             // Aviso temprano, junto a los demás errores. Quien decide es la reserva (withReservedStock).
             var shortages = new LinkedHashMap<UUID, BigDecimal>();
             stockDemand(values, items).forEach((productId, requested) -> {

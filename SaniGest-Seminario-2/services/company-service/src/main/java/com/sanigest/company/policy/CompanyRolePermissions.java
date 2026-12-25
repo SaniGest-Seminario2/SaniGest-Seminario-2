@@ -39,7 +39,7 @@ public final class CompanyRolePermissions {
         PURCHASES_READ, PURCHASES_CREATE, PURCHASES_UPDATE, PURCHASES_CANCEL,
         EXPENSES_READ, EXPENSES_CREATE, EXPENSES_UPDATE, EXPENSES_CANCEL,
         INVENTORY_READ, INVENTORY_MANAGE,
-        FINANCE_READ, FINANCE_MANAGE,
+        FINANCE_READ, FINANCE_MANAGE, MONTHS_CLOSE, MONTHS_REOPEN,
         RECEIVABLES_READ, RECEIVABLES_MANAGE,
         PAYABLES_READ, PAYABLES_MANAGE,
         CASH_SESSIONS_READ,
@@ -97,14 +97,15 @@ public final class CompanyRolePermissions {
             INVENTORY_READ, INVENTORY_MANAGE,
             PAYABLES_READ));
 
-        // El contador consulta la configuración (saldos de apertura, ITBIS), pero no la cambia.
+        // El contador consulta la configuración (saldos de apertura, ITBIS), pero no la cambia. Cierra meses y no los
+        // reabre: cambiar lo ya declarado lo decide quien administra la empresa.
         policy.put(CompanyRole.ACCOUNTANT, EnumSet.of(
             COMPANY_READ, COMPANY_SETTINGS_READ,
             CUSTOMERS_READ, PRODUCTS_READ, PRODUCTS_COST_READ, SUPPLIERS_READ,
             SALES_READ, INVOICES_READ, PAYMENTS_READ, PURCHASES_READ,
             EXPENSES_READ, EXPENSES_CREATE, EXPENSES_UPDATE,
             INVENTORY_READ,
-            FINANCE_READ, FINANCE_MANAGE,
+            FINANCE_READ, FINANCE_MANAGE, MONTHS_CLOSE,
             RECEIVABLES_READ, RECEIVABLES_MANAGE,
             PAYABLES_READ, PAYABLES_MANAGE,
             CASH_SESSIONS_READ,

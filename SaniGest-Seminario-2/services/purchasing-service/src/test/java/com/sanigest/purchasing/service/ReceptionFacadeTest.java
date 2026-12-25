@@ -38,9 +38,23 @@ class ReceptionFacadeTest {
             ID);
     }
 
+    private void closedThrough(LocalDate date) {
+        when(permissions.requirePermission(anyLong(), any(), any()))
+            .thenReturn(new com.sanigest.grpc.company.ClosedMonths(date));
+    }
+
+    @Test
+    void aReceptionIsNotRegisteredInAClosedMonth() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        closedThrough(TODAY);
+        assertThrows(ServiceException.class, () -> facade.register(command(), TOKEN));
+        verify(service, never()).register(any(), any(), any(), any());
+    }
+
     @Test
     void eachOperationChecksItsPermission() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        closedThrough(null);
         when(calendar.today()).thenReturn(TODAY);
 
         facade.list(10, ID, TOKEN);

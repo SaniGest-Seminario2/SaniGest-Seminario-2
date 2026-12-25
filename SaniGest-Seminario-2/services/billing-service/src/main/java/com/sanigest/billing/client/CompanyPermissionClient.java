@@ -4,6 +4,7 @@ import com.sanigest.contract.company.v1.CheckPermissionsRequest;
 import com.sanigest.contract.company.v1.CheckPermissionsResponse;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.grpc.company.ClosedMonths;
 import com.sanigest.grpc.company.CompanyServiceClient;
 
 import io.grpc.StatusRuntimeException;
@@ -32,9 +33,14 @@ public class CompanyPermissionClient {
         this.client = Objects.requireNonNull(client, "client");
     }
 
-    /** @throws ServiceException PERMISSION_DENIED con mensaje genérico si el permiso no está concedido */
-    public void requirePermission(long companyId, String permission, String authorization) {
-        require(grantedPermissions(companyId, Set.of(permission), authorization), permission);
+    /**
+     * @return los meses cerrados, que debe comprobar quien escribe algo con fecha
+     * @throws ServiceException PERMISSION_DENIED con mensaje genérico si el permiso no está concedido
+     */
+    public ClosedMonths requirePermission(long companyId, String permission, String authorization) {
+        var response = check(companyId, Set.of(permission), authorization);
+        require(granted(response, Set.of(permission)), permission);
+        return ClosedMonths.of(response);
     }
 
     /** Como {@link #requirePermission}, si basta uno de {@code permissions}. */
@@ -45,12 +51,15 @@ public class CompanyPermissionClient {
     }
 
     /**
-     * Como {@link #requirePermission}, y devuelve cuántas facturas al mes incluye el plan de la empresa (0 = sin límite).
+     * @param invoicesPerMonth facturas al mes que incluye el plan de la empresa; 0 = sin límite
      */
-    public int requirePermissionAndInvoiceLimit(long companyId, String permission, String authorization) {
+    public record InvoicingTerms(int invoicesPerMonth, ClosedMonths closedMonths) {}
+
+    /** Como {@link #requirePermission}, más el límite de facturas del plan. */
+    public InvoicingTerms requirePermissionAndInvoiceLimit(long companyId, String permission, String authorization) {
         var response = check(companyId, Set.of(permission), authorization);
         require(granted(response, Set.of(permission)), permission);
-        return response.getMaxInvoicesPerMonth();
+        return new InvoicingTerms(response.getMaxInvoicesPerMonth(), ClosedMonths.of(response));
     }
 
     /** Sobre el resultado de {@link #grantedPermissions}: PERMISSION_DENIED genérico si falta {@code permission}. */

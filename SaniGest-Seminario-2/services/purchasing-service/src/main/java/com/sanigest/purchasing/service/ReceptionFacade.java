@@ -47,11 +47,12 @@ public class ReceptionFacade {
      */
     public ReceptionResult register(RegisterReceptionCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
-        permissions.requirePermission(command.companyId(), PurchasingPermission.PURCHASES_UPDATE.name(), authorization);
+        var closedMonths = permissions.requirePermission(command.companyId(), PurchasingPermission.PURCHASES_UPDATE.name(), authorization);
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
             return existing.get();
         }
+        closedMonths.requireOpen("receptionDate", command.receptionDate());
         String author = actor.displayName() == null ? PayableFacade.UNKNOWN_AUTHOR : actor.displayName();
         try {
             return service.register(command, actor.userId(), author, calendar.today());

@@ -70,6 +70,9 @@ export const PERMISSIONS = [
   // Ingresos y egresos (src/features/movements/api/contract.md): FINANCE_MANAGE registra movimientos manuales.
   'FINANCE_READ',
   'FINANCE_MANAGE',
+  // Cierre de mes (docs/month-close.md del backend): cerrar, OWNER, ADMIN y ACCOUNTANT; reabrir, OWNER y ADMIN.
+  'MONTHS_CLOSE',
+  'MONTHS_REOPEN',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]

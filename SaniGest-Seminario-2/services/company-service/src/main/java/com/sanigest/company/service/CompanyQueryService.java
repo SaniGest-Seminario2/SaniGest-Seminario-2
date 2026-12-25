@@ -12,6 +12,7 @@ import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.repository.MonthClosingRepository;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -44,12 +45,14 @@ public class CompanyQueryService {
     private final CompanyRepository companies;
     private final CompanyMembershipRepository memberships;
     private final CompanyAuthorizationService authorization;
+    private final MonthClosingRepository closings;
 
     public CompanyQueryService(CompanyRepository companies, CompanyMembershipRepository memberships,
-            CompanyAuthorizationService authorization) {
+            CompanyAuthorizationService authorization, MonthClosingRepository closings) {
         this.companies = companies;
         this.memberships = memberships;
         this.authorization = authorization;
+        this.closings = closings;
     }
 
     /** Empresa visible para un miembro ACTIVE con {@code COMPANY_READ}. */
@@ -111,7 +114,8 @@ public class CompanyQueryService {
             decisions.put(permission, access.map(a -> a.can(permission)).orElse(false));
         }
         return new PermissionCheck(access.map(CompanyAccess::role).orElse(null), decisions,
-            access.map(CompanyAccess::plan).map(SubscriptionPlan::maxInvoicesPerMonth).orElse(0));
+            access.map(CompanyAccess::plan).map(SubscriptionPlan::maxInvoicesPerMonth).orElse(0),
+            access.flatMap(a -> closings.closedThrough(companyId)).orElse(null));
     }
 
     private static void requireIds(Long companyId, UUID userId) {

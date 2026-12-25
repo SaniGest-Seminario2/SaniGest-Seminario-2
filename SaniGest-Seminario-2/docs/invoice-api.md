@@ -100,7 +100,7 @@ se pidieran.
 | `customerId` | UUID de un cliente **ACTIVE** de la empresa |
 | `receiptType` | `CONSUMIDOR_FINAL` o `CREDITO_FISCAL`. Crédito fiscal exige que el cliente tenga RNC o cédula (400 en `receiptType`) |
 | `paymentCondition` | `CASH` o `CREDIT` |
-| `issueDate` | `AAAA-MM-DD`. Al emitir, no posterior a hoy (400 en `issueDate`) |
+| `issueDate` | `AAAA-MM-DD`. Al emitir, no posterior a hoy ni de un [mes cerrado](month-close.md) (400 en `issueDate`) |
 | `dueDate` | Obligatoria con `CREDIT` y ≥ `issueDate`; con `CASH`, 400 `dueDate: Solo aplica con pago a crédito` |
 | `paymentMethod`, `paymentAccount` | Medio (`CASH`, `TRANSFER`, `CARD`, `CHECK`) e id de una [cuenta](movement-api.md#cuentas-de-dinero) activa. Obligatorios al emitir de contado, opcionales en un borrador; con `CREDIT`, 400 |
 | `paymentReference?` | ≤ 50. Obligatoria al emitir de contado con `TRANSFER` o `CHECK`; con `CREDIT`, 400 |
@@ -120,7 +120,7 @@ se pidieran.
   con otra tasa → 400 `lines[i].itbisRate: Una línea exenta debe tener tasa 0`. El importe es el mismo; la marca sirve
   a los reportes fiscales (606/607).
 - **`ncf` no se admite** (400 `ncf: campo no permitido`), como cualquier otra propiedad desconocida.
-- Los borradores se validan igual que las emitidas, salvo las existencias y la fecha futura. Errores 400 con `data: "campo: mensaje; ..."`.
+- Los borradores se validan igual que las emitidas, salvo las existencias, la fecha futura y el mes cerrado. Errores 400 con `data: "campo: mensaje; ..."`.
 
 ### Importes
 

@@ -14,7 +14,7 @@ spring:
     init:
       # Indices parciales y CHECK de company_invitations y outbox_events (idempotentes).
       mode: always
-      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql,classpath:db/platform.sql
+      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql,classpath:db/platform.sql,classpath:db/month-closings.sql
   security:
     oauth2:
       resourceserver:

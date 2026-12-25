@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -32,9 +33,11 @@ class MovementFacadeTest {
     private final MovementFacade facade = new MovementFacade(mock(CurrentUserResolver.class),
         new CompanyPermissionClient(company), service, mock(BusinessCalendar.class), accounts);
 
+    private String closedThrough = "";
+
     private void grant(String... permissions) {
         when(company.checkPermissions(any(CheckPermissionsRequest.class), any())).thenAnswer(call -> {
-            var response = CheckPermissionsResponse.newBuilder();
+            var response = CheckPermissionsResponse.newBuilder().setClosedThrough(closedThrough);
             for (String asked : call.<CheckPermissionsRequest>getArgument(0).getPermissionsList()) {
                 response.addDecisions(PermissionDecision.newBuilder().setPermission(asked)
                     .setAllowed(List.of(permissions).contains(asked)));
@@ -70,6 +73,32 @@ class MovementFacadeTest {
         assertEquals(ErrorCode.PERMISSION_DENIED,
             assertThrows(ServiceException.class, () -> facade.startWith(command, "Bearer t")).getCode());
         verifyNoInteractions(accounts);
+    }
+
+    @Test
+    void aClosedMonthDoesNotAcceptStartingBalancesNorVoidedMovements() {
+        grant("FINANCE_MANAGE");
+        closedThrough = "2026-11-30";
+        var id = java.util.UUID.randomUUID();
+        var closedDay = java.time.LocalDate.parse("2026-11-30");
+        var command = new com.sanigest.billing.dtos.StartingBalanceCommand(10, id, java.math.BigDecimal.ONE,
+            closedDay.plusDays(1));
+        when(accounts.startingDate(10, id)).thenReturn(java.util.Optional.of(closedDay));
+        var e = assertThrows(ServiceException.class, () -> facade.startWith(command, "Bearer t"));
+        assertEquals("date: El mes está cerrado: los libros están cerrados hasta el 30/11/2026", e.getMessage());
+        verify(accounts, never()).startWith(any(), any());
+
+        var movement = mock(com.sanigest.billing.entity.Movement.class);
+        when(movement.getDate()).thenReturn(closedDay);
+        when(service.get(10, id)).thenReturn(movement);
+        assertEquals(ErrorCode.INVALID_ARGUMENT, assertThrows(ServiceException.class, () -> facade.voidMovement(
+            new com.sanigest.billing.dtos.VoidMovementCommand(10, id, "x"), "Bearer t")).getCode());
+        verify(service, never()).voidMovement(any(), any(), any());
+
+        // Una fecha que no se entiende nunca equivale a "nada cerrado".
+        closedThrough = "30/11/2026";
+        assertEquals(ErrorCode.INTERNAL,
+            assertThrows(ServiceException.class, () -> facade.startWith(command, "Bearer t")).getCode());
     }
 
     @Test

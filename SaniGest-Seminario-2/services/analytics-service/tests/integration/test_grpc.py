@@ -224,6 +224,42 @@ async def test_top_products(rpc):
     assert e.value.code() == grpc.StatusCode.INVALID_ARGUMENT
 
 
+async def test_a_credit_note_counts_on_its_own_date(rpc):
+    """La factura es de noviembre y sus notas de diciembre: noviembre no cambia, ni con la venta ya borrada."""
+    stub, _, db = rpc
+    h = handlers(SETTINGS)
+
+    async def month(start, end):
+        r = await stub.GetIncomeStatement(pb.AnalyticsRangeRequest(company_id=10, **{"from": start, "to": end}),
+                                          metadata=auth())
+        return r.sales, r.discounts, r.net_sales, r.cost_of_sales, r.uncosted_products
+
+    november, december = ("2026-11-01", "2026-11-30"), ("2026-12-01", "2026-12-31")
+    bought = purchase(document_date="2026-11-01")
+    await process(db, h[SETTINGS.purchases_topic], SETTINGS.purchases_topic, encode(bought))
+    partial, full = sale(issue_date="2026-11-10"), sale(issue_date="2026-11-20")
+    for event in (partial, full):
+        await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(event))
+    before = await month(*november)
+    assert before == ("5000.00", "400.00", "4600.00", "360.00", 0)
+
+    for note in (credit(partial["data"]["saleId"]), credit(full["data"]["saleId"], "all", number="NC-000002")):
+        await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(note))
+    assert await month(*november) == before
+    # Vuelven 3 resmas de 90 y el servicio.
+    assert await month(*december) == ("-3500.00", "-300.00", "-3200.00", "-270.00", 0)
+    assert (await month("2026-11-01", "2026-12-31"))[:4] == ("1500.00", "100.00", "1400.00", "90.00")
+
+    # La nota que llega antes que su factura espera por ella y no cuenta mientras tanto.
+    late = sale(issue_date="2026-11-25")
+    await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic,
+                  encode(credit(late["data"]["saleId"], "all", number="NC-000003")))
+    assert (await month(*december))[0] == "-3500.00"
+    await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(late))
+    assert (await month(*november))[0] == "7500.00"
+    assert (await month(*december))[0] == "-6000.00"
+
+
 async def test_income_statement(rpc):
     stub, permissions, db = rpc
     h = handlers(SETTINGS)
