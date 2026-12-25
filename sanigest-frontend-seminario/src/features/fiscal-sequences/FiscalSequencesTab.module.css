@@ -1,0 +1,18 @@
+.panel {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 26px;
+}
+.panel h2,
+.panel h3,
+.panel p {
+  margin: 0;
+}
+.form {
+  display: grid;
+  gap: 14px;
+}
+.form p {
+  margin: 0;
+}

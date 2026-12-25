@@ -1,0 +1,81 @@
+# Facturación electrónica (e-CF)
+
+Las empresas con modalidad electrónica emiten con e-NCF y cada factura se envía a la DGII a través de un proveedor. Hoy
+solo existe un proveedor **simulado**: no se envía nada y las facturas dicen "Factura de prueba, sin validez fiscal".
+Es una función fiscal: va en los dos planes ([subscriptions.md](subscriptions.md)).
+
+## Cuándo una factura es electrónica
+
+Hacen falta las dos cosas; si falta alguna, se emite con B01/B02 como siempre:
+
+1. La empresa tiene `fiscal.invoicingMode = ELECTRONIC` ([company-settings.md](company-settings.md)).
+2. El servicio tiene proveedor: `ECF_PROVIDER` (`billing.electronic.provider`).
+
+| `ECF_PROVIDER` | |
+|---|---|
+| `none` | Defecto de `compose.yml`: sin facturación electrónica |
+| `simulated` | Defecto en local (`compose.override.yml`) |
+| otro | El servicio no arranca |
+
+| Comprobante | Tradicional | Electrónico |
+|---|---|---|
+| Crédito fiscal | `B01` + 8 dígitos | `E31` + 10 dígitos |
+| Consumidor final | `B02` + 8 dígitos | `E32` + 10 dígitos |
+
+- Las series E exigen un rango autorizado cargado (400 en `receiptType` si falta, se agotó o venció).
+- Desde RD$ 250,000 (total), el cliente debe tener RNC o cédula (400 en `customerId`).
+
+## Envío
+
+Al emitir se guarda una fila en `electronic_invoices` en la misma transacción que la factura. `ElectronicInvoiceScheduler`
+la envía en segundo plano, así que facturar no espera a la DGII ni falla si está caída.
+
+| Estado | Significado | Qué sigue |
+|---|---|---|
+| `PENDING` | Sin enviar, o no hubo respuesta | Se reintenta sola: a los 15 s, doblando hasta 30 min |
+| `IN_PROCESS` | Recibida, sin resultado | Se consulta cada 10 s |
+| `ACCEPTED` | Válida | |
+| `ACCEPTED_CONDITIONAL` | Válida, con una observación en `message` | |
+| `REJECTED` | Sin validez fiscal, motivo en `message` | Corregir y reenviar |
+
+- Cada intento reserva la fila 2 minutos: dos instancias no la envían a la vez, y si una muere otra la retoma.
+- El correo de la factura (si la empresa lo tiene activo) sale cuando la DGII la acepta, no antes.
+- **Reenvío**: solo una rechazada (409 si no). Usa un e-NCF nuevo y los datos actuales del cliente; el anterior queda en
+  `rejected_ncfs`. No vuelve a contar en las facturas del mes.
+
+## API
+
+| Método | Ruta | Permiso |
+|---|---|---|
+| `POST` | `/companies/{id}/invoices/{invoiceId}/electronic/resend` | `INVOICES_CREATE` |
+| `GET` | `/companies/{id}/fiscal-sequences` | `COMPANY_SETTINGS_READ` |
+| `PUT` | `/companies/{id}/fiscal-sequences/{series}` | `COMPANY_SETTINGS_UPDATE` |
+| `PUT` | `/companies/{id}/fiscal-sequences/simulation` | `COMPANY_SETTINGS_UPDATE` |
+
+- La ficha de la factura trae `electronic: { status, message, securityCode, qrUrl, signedAt, simulated } | null` y cada fila
+  del listado, `electronicStatus | null`.
+- Rangos: `{ sequences: [{ series, next, rangeEnd, expiresOn }], electronicAvailable, simulatedResult }`.
+- Cargar un rango: `{ from, to, expiresOn? }`, números sin la serie. `from` no puede repetir un número ya emitido.
+- `simulation`: `{ result }`, solo con el proveedor simulado.
+
+## Probar en local
+
+1. **Empresa y equipo, Configuración, Fiscal**: modalidad de facturación electrónica.
+2. **Comprobantes**: cargar un rango para E31 y E32 (por ejemplo, 1 a 500).
+3. En la misma pestaña, **DGII simulada** decide la respuesta para esa empresa: `ACCEPTED`, `ACCEPTED_CONDITIONAL`,
+   `REJECTED`, `IN_PROCESS` (se queda así hasta elegir otra) o `UNAVAILABLE`.
+4. Emitir una factura. Su ficha se actualiza sola con el resultado y el QR.
+
+El QR apunta a `dgii-simulada.invalid`, una dirección que no existe a propósito.
+
+## Conectar un proveedor real
+
+Implementar `ElectronicInvoiceProvider` (`submit` y `status`) y añadirlo a `ElectronicInvoicingConfig`. `submit` debe ser
+idempotente por e-NCF: un envío se repite si se perdió la respuesta. Las credenciales van por variable de entorno.
+
+## Pendientes
+
+- Notas de crédito (E34), anulación y anulación de rangos sin usar.
+- Recibir los e-CF de los proveedores y su aprobación comercial.
+- Proveedor real, certificación ante la DGII y envío del XML al comprador.
+- Impresa y correo: faltan el nombre y RNC del emisor en la impresa, y el QR en el correo.

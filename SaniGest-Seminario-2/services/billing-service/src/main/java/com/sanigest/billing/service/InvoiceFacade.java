@@ -6,11 +6,13 @@ import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.config.ElectronicInvoicing;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceMailing;
+import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.dtos.InvoicePage;
 import com.sanigest.billing.dtos.InvoiceQuery;
 import com.sanigest.billing.dtos.InvoiceUsage;
@@ -72,10 +74,11 @@ public class InvoiceFacade {
     private final InvoiceSenderClient senders;
     private final InvoiceService service;
     private final BusinessCalendar calendar;
+    private final ElectronicInvoicing electronic;
 
     public InvoiceFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
             CustomerLookupClient customers, CatalogProductClient products, InvoiceSenderClient senders,
-            InvoiceService service, BusinessCalendar calendar) {
+            InvoiceService service, BusinessCalendar calendar, ElectronicInvoicing electronic) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.customers = customers;
@@ -83,6 +86,7 @@ public class InvoiceFacade {
         this.senders = senders;
         this.service = service;
         this.calendar = calendar;
+        this.electronic = electronic;
     }
 
     /**
@@ -99,9 +103,11 @@ public class InvoiceFacade {
             return existing.get();
         }
         var references = references(values, authorization);
-        var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), invoicesPerMonth);
+        var sender = sender(values, references.customer(), authorization);
+        var mailing = mailing(sender, references.customer());
+        var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), invoicesPerMonth,
+            electronicIssuer(sender));
         try {
-            var mailing = mailing(values, references.customer(), authorization);
             return withReservedStock(command.invoiceId(), references, authorization,
                 () -> service.create(priced, references.customer(), references.products(), actor.userId(), mailing),
                 () -> service.findByIdempotencyKey(values.companyId(), command.idempotencyKey()));
@@ -148,9 +154,10 @@ public class InvoiceFacade {
             throw InvoiceService.alreadyIssued();
         }
         var references = references(values, authorization);
+        var sender = sender(values, references.customer(), authorization);
+        var mailing = mailing(sender, references.customer());
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
-            invoicesPerMonth);
-        var mailing = mailing(values, references.customer(), authorization);
+            invoicesPerMonth, electronicIssuer(sender));
         return withReservedStock(command.invoiceId(), references, authorization,
             () -> service.update(priced, references.customer(), references.products(), mailing),
             () -> Optional.of(service.get(values.companyId(), command.invoiceId())));
@@ -211,15 +218,38 @@ public class InvoiceFacade {
     }
 
     /**
-     * Correo de la factura al cliente: solo al emitir, si el cliente tiene correo y la empresa lo activó. La consulta a
-     * Company Service se hace solo en ese caso; si falla, la emisión falla (fail-closed) en lugar de omitir el correo.
+     * Reenvía a la DGII una factura electrónica rechazada. Vuelve a leer el cliente: corregir su RNC es la forma habitual
+     * de resolver el rechazo.
      */
-    private InvoiceMailing mailing(InvoiceCommand values, InvoiceCustomer customer, String authorization) {
-        if (values.status() != InvoiceStatus.ISSUED || customer.email() == null) {
-            return null;
+    public Invoice resend(long companyId, UUID invoiceId, String authorization) {
+        permissions.requirePermission(companyId, BillingPermission.INVOICES_CREATE.name(), authorization);
+        var invoice = service.get(companyId, invoiceId);
+        var customer = customers.find(companyId, invoice.getCustomerId(), authorization)
+            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, "customerId: " + CUSTOMER_NOT_FOUND));
+        if (invoice.getReceiptType().requiresCustomerTaxId() && customer.taxId() == null) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "receiptType: " + TAX_ID_REQUIRED);
         }
-        var sender = senders.get(values.companyId(), authorization);
-        return sender.emailOnIssue() ? new InvoiceMailing(customer.email(), sender) : null;
+        return service.resend(companyId, invoiceId, customer);
+    }
+
+    /**
+     * Datos de la empresa para emitir: su modalidad de facturación y el envío por correo. Solo se consultan si hacen falta
+     * ({@code null} si no); si Company Service falla, la emisión falla (fail-closed) en lugar de usar un NCF equivocado u
+     * omitir el correo.
+     */
+    private InvoiceSender sender(InvoiceCommand values, InvoiceCustomer customer, String authorization) {
+        boolean needed = values.status() == InvoiceStatus.ISSUED && (electronic.available() || customer.email() != null);
+        return needed ? senders.get(values.companyId(), authorization) : null;
+    }
+
+    /** Correo de la factura: si el cliente tiene correo y la empresa lo activó. */
+    private static InvoiceMailing mailing(InvoiceSender sender, InvoiceCustomer customer) {
+        return sender != null && customer.email() != null && sender.emailOnIssue()
+            ? new InvoiceMailing(customer.email(), sender) : null;
+    }
+
+    private String electronicIssuer(InvoiceSender sender) {
+        return sender != null && electronic.available() && sender.electronicInvoicing() ? sender.taxId() : null;
     }
 
     /** @param values los campos de la factura con el precio unitario del catálogo en cada línea */

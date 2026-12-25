@@ -1,6 +1,9 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.billing.v1.ElectronicInvoice;
+import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
+import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.InvoiceLine;
 import com.sanigest.contract.billing.v1.InvoiceListStatus;
 import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
@@ -11,6 +14,8 @@ import com.sanigest.contract.billing.v1.InvoiceSort;
 import com.sanigest.contract.billing.v1.InvoiceStatus;
 import com.sanigest.contract.billing.v1.InvoiceSummary;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
+import com.sanigest.gateway.dtos.ElectronicInvoiceBody;
+import com.sanigest.gateway.dtos.FiscalSequencesBody;
 import com.sanigest.gateway.dtos.InvoiceAmountsBody;
 import com.sanigest.gateway.dtos.InvoiceBody;
 import com.sanigest.gateway.dtos.InvoiceLineBody;
@@ -96,7 +101,8 @@ public final class InvoiceRestMapper {
             s.getTotal(),
             s.getBalance(),
             paymentStatus(s.getPaymentStatus()),
-            domainName(s.getStatus(), STATUS));
+            domainName(s.getStatus(), STATUS),
+            electronicStatus(s.getElectronicStatus()));
     }
 
     public static InvoiceBody detail(InvoiceResponse r) {
@@ -120,7 +126,26 @@ public final class InvoiceRestMapper {
             paymentStatus(r.getPaymentStatus()),
             r.getVersion(),
             r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null);
+            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
+            r.hasElectronic() ? electronic(r.getElectronic()) : null);
+    }
+
+    private static ElectronicInvoiceBody electronic(ElectronicInvoice e) {
+        return new ElectronicInvoiceBody(electronicStatus(e.getStatus()), emptyToNull(e.getMessage()),
+            emptyToNull(e.getSecurityCode()), emptyToNull(e.getQrUrl()),
+            e.hasSignedAt() ? instant(e.getSignedAt()) : null, e.getSimulated());
+    }
+
+    private static String electronicStatus(ElectronicInvoiceStatus value) {
+        return value == ElectronicInvoiceStatus.ELECTRONIC_INVOICE_STATUS_UNSPECIFIED ? null
+            : domainName(value, "ELECTRONIC_INVOICE_STATUS_");
+    }
+
+    public static FiscalSequencesBody sequences(FiscalSequencesResponse r) {
+        return new FiscalSequencesBody(r.getSequencesList().stream()
+            .map(s -> new FiscalSequencesBody.Sequence(s.getSeries(), s.getNext(),
+                s.getRangeEnd() == 0 ? null : s.getRangeEnd(), emptyToNull(s.getExpiresOn()))).toList(),
+            r.getElectronicAvailable(), emptyToNull(r.getSimulatedResult()));
     }
 
     private static InvoiceLineBody line(InvoiceLine l) {

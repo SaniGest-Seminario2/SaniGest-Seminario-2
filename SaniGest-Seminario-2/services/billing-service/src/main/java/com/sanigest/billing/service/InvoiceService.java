@@ -13,8 +13,10 @@ import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.messaging.InvoiceMailOutbox;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.billing.messaging.SaleRecordedOutbox;
+import com.sanigest.billing.enums.ElectronicStatus;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.repository.ElectronicInvoiceRepository;
 import com.sanigest.billing.repository.InvoiceNumberSequence;
 import com.sanigest.billing.repository.InvoiceQuota;
 import com.sanigest.billing.repository.InvoiceRepository;
@@ -23,6 +25,8 @@ import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,6 +57,11 @@ public class InvoiceService {
     static final String VERSION_CONFLICT = "La factura fue modificada por otro usuario; recárguela antes de guardar";
     static final String ALREADY_ISSUED = "La factura ya fue emitida y no se puede editar";
 
+    static final String NOT_REJECTED = "Solo se reenvía una factura electrónica rechazada por la DGII";
+    static final BigDecimal BUYER_REQUIRED_FROM = new BigDecimal("250000");
+    static final String BUYER_REQUIRED =
+        "customerId: Una factura electrónica de RD$ 250,000 o más exige el RNC o la cédula del cliente";
+
     private final InvoiceRepository repository;
     private final InvoiceNumberSequence numbers;
     private final NcfSequence ncfs;
@@ -60,9 +69,13 @@ public class InvoiceService {
     private final InvoiceStockOutbox stockOutbox;
     private final InvoiceMailOutbox mailOutbox;
     private final SaleRecordedOutbox saleOutbox;
+    private final ElectronicInvoiceService electronicInvoices;
+    private final ElectronicInvoiceRepository electronicRepository;
+    private final Clock clock;
 
     public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs,
-            InvoiceQuota quota, InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox, SaleRecordedOutbox saleOutbox) {
+            InvoiceQuota quota, InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox, SaleRecordedOutbox saleOutbox,
+            ElectronicInvoiceService electronicInvoices, ElectronicInvoiceRepository electronicRepository, Clock clock) {
         this.repository = repository;
         this.numbers = numbers;
         this.ncfs = ncfs;
@@ -70,6 +83,9 @@ public class InvoiceService {
         this.stockOutbox = stockOutbox;
         this.mailOutbox = mailOutbox;
         this.saleOutbox = saleOutbox;
+        this.electronicInvoices = electronicInvoices;
+        this.electronicRepository = electronicRepository;
+        this.clock = clock;
     }
 
     /** Sin correo al cliente. Transaccional también: la llamada interna no pasa por el proxy. */
@@ -99,15 +115,16 @@ public class InvoiceService {
         }
         var values = command.values();
         useQuotaIfIssued(values, command.invoicesPerMonth());
-        var invoice = Invoice.create(command.invoiceId(), values, numbers.next(values.companyId()), ncfIfIssued(values), customer,
-            products, command.idempotencyKey(), actorId);
+        var invoice = Invoice.create(command.invoiceId(), values, numbers.next(values.companyId()),
+            ncfIfIssued(values, command.electronicIssuer()), customer, products, command.idempotencyKey(), actorId);
+        requireBuyerIfLarge(invoice, command.electronicIssuer());
         Invoice saved;
         try {
             saved = repository.saveAndFlush(invoice);
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
         }
-        issued(saved, mailing);
+        issued(saved, mailing, command.electronicIssuer());
         return loaded(saved);
     }
 
@@ -143,10 +160,28 @@ public class InvoiceService {
         }
         var values = command.values();
         useQuotaIfIssued(values, command.invoicesPerMonth());
-        invoice.update(values, ncfIfIssued(values), customer, products);
+        invoice.update(values, ncfIfIssued(values, command.electronicIssuer()), customer, products);
+        requireBuyerIfLarge(invoice, command.electronicIssuer());
         var saved = repository.saveAndFlush(invoice);
-        issued(saved, mailing);
+        issued(saved, mailing, command.electronicIssuer());
         return loaded(saved);
+    }
+
+    /**
+     * Vuelve a enviar a la DGII una factura rechazada, con otro e-NCF y los datos actuales del cliente. No cuenta otra vez
+     * para el plan ni mueve existencias.
+     */
+    @Transactional
+    public Invoice resend(long companyId, UUID invoiceId, InvoiceCustomer customer) {
+        var invoice = repository.findByCompanyIdAndIdForUpdate(companyId, invoiceId).orElseThrow(InvoiceService::notFound);
+        var electronic = electronicRepository.findForUpdate(invoiceId)
+            .filter(e -> e.getStatus() == ElectronicStatus.REJECTED)
+            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_REJECTED));
+        String rejected = invoice.getNcf();
+        invoice.replaceRejectedNcf(ncfs.next(companyId, invoice.getReceiptType(), true, invoice.getIssueDate()), customer);
+        requireBuyerIfLarge(invoice, electronic.getIssuerTaxId());
+        electronic.resend(rejected, clock.instant());
+        return loaded(repository.saveAndFlush(invoice));
     }
 
     /**
@@ -163,13 +198,16 @@ public class InvoiceService {
         return new InvoicePage<>(PageResult.of(page, mapper), withTotals ? repository.totals(query) : null);
     }
 
-    private void issued(Invoice saved, InvoiceMailing mailing) {
+    private void issued(Invoice saved, InvoiceMailing mailing, String electronicIssuer) {
         if (saved.getStatus() != InvoiceStatus.ISSUED) {
             return;
         }
         stockOutbox.issued(saved);
         saleOutbox.issued(saved);
-        if (mailing != null) {
+        if (electronicIssuer != null) {
+            // El correo sale cuando la DGII la acepta.
+            electronicInvoices.issued(saved, electronicIssuer, mailing);
+        } else if (mailing != null) {
             mailOutbox.issued(saved, mailing);
         }
     }
@@ -184,10 +222,18 @@ public class InvoiceService {
         }
     }
 
-    private String ncfIfIssued(InvoiceCommand values) {
+    private String ncfIfIssued(InvoiceCommand values, String electronicIssuer) {
         return values.status() == InvoiceStatus.ISSUED
-            ? ncfs.next(values.companyId(), values.receiptType(), values.issueDate())
+            ? ncfs.next(values.companyId(), values.receiptType(), electronicIssuer != null, values.issueDate())
             : null;
+    }
+
+    /** Regla de la DGII para la factura de consumo electrónica: desde este monto identifica al comprador. */
+    private static void requireBuyerIfLarge(Invoice invoice, String electronicIssuer) {
+        if (electronicIssuer != null && invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getCustomerTaxId() == null
+                && invoice.getTotal().compareTo(BUYER_REQUIRED_FROM) >= 0) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, BUYER_REQUIRED);
+        }
     }
 
     /** Las líneas son perezosas: se cargan antes de salir de la transacción ({@code open-in-view} está apagado). */

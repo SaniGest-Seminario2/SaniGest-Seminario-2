@@ -48,7 +48,7 @@ class InvoiceFacadeTest {
     private final InvoiceService service = mock(InvoiceService.class);
     private final BusinessCalendar calendar = mock(BusinessCalendar.class);
     private final InvoiceFacade facade = new InvoiceFacade(users, permissions, customers, products, senders, service,
-        calendar);
+        calendar, new com.sanigest.billing.config.ElectronicInvoicing(null));
 
     @BeforeEach
     void defaults() {
@@ -114,6 +114,21 @@ class InvoiceFacadeTest {
             PaymentCondition.CASH), KEY), TOKEN);
 
         verify(senders, never()).get(anyLong(), any());
+    }
+
+    @Test
+    void anElectronicCompanyIssuesWithItsTaxIdOnlyWhenThereIsAProvider() {
+        when(senders.get(10, TOKEN)).thenReturn(new InvoiceSender("Ferretería Central", null, false, null, "131000009", true));
+        var captor = org.mockito.ArgumentCaptor.forClass(CreateInvoiceCommand.class);
+
+        facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
+        new InvoiceFacade(users, permissions, customers, products, senders, service, calendar,
+            new com.sanigest.billing.config.ElectronicInvoicing(mock(com.sanigest.billing.client.ElectronicInvoiceProvider.class)))
+            .create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
+
+        verify(service, org.mockito.Mockito.times(2)).create(captor.capture(), any(), any(), any(), any());
+        assertEquals(java.util.Arrays.asList(null, "131000009"),
+            captor.getAllValues().stream().map(CreateInvoiceCommand::electronicIssuer).toList());
     }
 
     @Test

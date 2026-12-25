@@ -11,7 +11,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 /**
- * Datos de la empresa para enviar facturas por correo ({@code GetInvoiceSender}). Con el JWT del usuario: Company
+ * Datos de la empresa para emitir facturas y enviarlas por correo ({@code GetInvoiceSender}). Con el JWT del usuario: Company
  * Service exige su {@code COMPANY_READ}, que tiene cualquier miembro. Llamada remota con deadline: invocarla fuera de
  * la transacción. Fail-closed: si Company Service no responde, la emisión falla en lugar de omitir el correo en
  * silencio.
@@ -31,7 +31,8 @@ public class InvoiceSenderClient {
             var response = client.getInvoiceSender(
                 GetInvoiceSenderRequest.newBuilder().setCompanyId(companyId).build(), authorization);
             return new InvoiceSender(response.getDisplayName(), blankToNull(response.getEmail()),
-                response.getEmailInvoiceOnIssue(), blankToNull(response.getInvoiceFooter()));
+                response.getEmailInvoiceOnIssue(), blankToNull(response.getInvoiceFooter()),
+                blankToNull(response.getTaxId()), response.getElectronicInvoicing());
         } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "empresas");
         }

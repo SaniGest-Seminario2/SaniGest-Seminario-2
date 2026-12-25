@@ -12,6 +12,7 @@ import { formatQuantity } from '@/shared/lib/quantity'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
 import { useGetInvoiceQuery } from './api/invoicesApi'
+import { ElectronicSection } from './ElectronicSection'
 import { InvoicesGuard } from './InvoicesGuard'
 import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
@@ -79,6 +80,7 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
         <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} />
         {isDraft && <span>{DRAFT_NOTE}</span>}
       </div>
+      {i.electronic && <ElectronicSection invoice={i} electronic={i.electronic} canResend={canUpdate} />}
       <Indicators items={[
         { label: 'Total', value: formatMoney(i.totals.total) },
         { label: 'Cobrado', value: formatMoney(isDraft ? '0.00' : subtractMoney(i.totals.total, i.balance)) },
@@ -87,7 +89,7 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
       <div className={styles.content}>
         <DetailList items={[
           { label: 'Tipo de comprobante', value: RECEIPT_TYPE_LABELS[i.receiptType] },
-          { label: 'NCF', value: i.ncf ?? NCF_PENDING },
+          { label: i.electronic ? 'e-NCF' : 'NCF', value: i.ncf ?? NCF_PENDING },
           { label: 'Cliente', value: i.customerTaxId ? `${i.customerName} · RNC/Cédula ${formatTaxId(i.customerTaxId)}` : i.customerName },
           { label: 'Condición de pago', value: PAYMENT_CONDITION_LABELS[i.paymentCondition] },
           { label: 'Fecha de emisión', value: formatBusinessDate(i.issueDate) },

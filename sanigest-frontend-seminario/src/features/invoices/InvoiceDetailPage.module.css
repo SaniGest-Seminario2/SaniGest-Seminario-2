@@ -24,6 +24,42 @@
   color: var(--color-text-soft);
   font-size: var(--font-size-sm);
 }
+.electronic {
+  margin-bottom: 20px;
+}
+.electronic > .screenOnly {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+/* También en la impresa: nadie debe confundirla con una factura real. */
+.simulated {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 2px dashed currentcolor;
+  color: var(--color-error-text);
+  font-weight: 700;
+  text-align: center;
+}
+.seal {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.seal dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.seal dt {
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+}
+.seal dd {
+  margin: 0;
+}
 .content {
   line-height: 1.7;
   min-height: 70px;

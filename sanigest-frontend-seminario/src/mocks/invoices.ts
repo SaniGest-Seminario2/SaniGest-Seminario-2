@@ -205,12 +205,14 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     customerId: r.customerId, customerName: s.customerName, customerTaxId: s.customerTaxId,
     paymentCondition: r.paymentCondition, issueDate: r.issueDate, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
     lines, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
+    electronic: null,
   }
 }
 
 const toSummary = (d: InvoiceDetail): InvoiceSummary => ({
   id: d.id, number: d.number, customerId: d.customerId, customerName: d.customerName, issueDate: d.issueDate, dueDate: d.dueDate,
   paymentCondition: d.paymentCondition, total: d.totals.total, balance: d.balance, paymentStatus: d.paymentStatus, status: d.status,
+  electronicStatus: d.electronic?.status ?? null,
 })
 
 /** Sin borradores (ni anuladas, cuando existan). */

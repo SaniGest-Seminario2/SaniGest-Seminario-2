@@ -53,9 +53,15 @@ export const invoicesApi = baseApi.injectEndpoints({
         }
       },
     }),
+    /** Solo rechazadas por la DGII (409 si no). Gasta otro e-NCF. */
+    resendElectronicInvoice: build.mutation<InvoiceDetail, InvoiceKey>({
+      query: (key) => ({ url: `${invoicePath(key)}/electronic/resend`, method: 'POST' }),
+      invalidatesTags: ['Invoice', 'Receivable'],
+    }),
   }),
 })
 
 export const {
-  useCreateInvoiceMutation, useGetInvoiceQuery, useGetInvoicesQuery, useGetInvoiceUsageQuery, useLazyGetInvoiceQuery, useUpdateInvoiceMutation,
+  useCreateInvoiceMutation, useGetInvoiceQuery, useGetInvoicesQuery, useGetInvoiceUsageQuery, useLazyGetInvoiceQuery,
+  useResendElectronicInvoiceMutation, useUpdateInvoiceMutation,
 } = invoicesApi

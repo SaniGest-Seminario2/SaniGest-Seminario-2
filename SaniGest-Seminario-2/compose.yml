@@ -523,6 +523,8 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       BILLING_DB_URL: jdbc:postgresql://billing-db:5432/sanigest_billing
       BILLING_DB_USERNAME: billing
+      # Facturacion electronica (docs/electronic-invoicing.md).
+      ECF_PROVIDER: ${ECF_PROVIDER:-none}
       # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}

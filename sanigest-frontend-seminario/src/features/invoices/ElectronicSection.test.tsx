@@ -1,0 +1,44 @@
+// @vitest-environment jsdom
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { mockActorBackend, renderAt } from '@/features/team/support/renderTeam'
+import { apiUrl, ok, server } from '@/test/server'
+import { useGetInvoiceQuery } from './api/invoicesApi'
+import { ElectronicSection, NO_FISCAL_VALUE } from './ElectronicSection'
+import type { InvoiceDetail } from './model/types'
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
+
+const REJECTED = {
+  id: 'f1', companyId: 1, ncf: 'E310000000001',
+  electronic: { status: 'REJECTED', message: 'RNC inactivo', securityCode: 'ABC123', qrUrl: 'https://x.invalid', signedAt: null, simulated: true },
+} as unknown as InvoiceDetail
+const ACCEPTED = { ...REJECTED, ncf: 'E310000000002', electronic: { ...REJECTED.electronic!, status: 'ACCEPTED', message: null } } as InvoiceDetail
+
+function Page() {
+  const { data } = useGetInvoiceQuery({ companyId: 1, id: 'f1' })
+  return data?.electronic ? <ElectronicSection invoice={data} electronic={data.electronic} canResend /> : null
+}
+
+it('una rechazada explica el motivo, no muestra el sello y se reenvía', async () => {
+  mockActorBackend('OWNER', ['INVOICES_READ'])
+  let current = REJECTED
+  server.use(
+    http.get(apiUrl('/companies/1/invoices/f1'), () => ok(current)),
+    http.post(apiUrl('/companies/1/invoices/f1/electronic/resend'), () => { current = ACCEPTED; return ok(current) }),
+  )
+  renderAt('/x', '/x', <Page />)
+  expect((await screen.findByRole('alert')).textContent).toContain('RNC inactivo')
+  expect(screen.getByText(NO_FISCAL_VALUE)).toBeTruthy()
+  expect(screen.queryByText('Código de seguridad')).toBeNull()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Reenviar a la DGII' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Reenviar' }))
+  await waitFor(() => expect(screen.getByText('DGII: Aceptada')).toBeTruthy())
+  expect(screen.getByText('ABC123')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Reenviar a la DGII' })).toBeNull()
+})

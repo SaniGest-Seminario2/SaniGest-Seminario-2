@@ -4,6 +4,7 @@ import static com.sanigest.billing.utils.Texts.blankToNull;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.FiscalSequences;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceLineCommand;
 import com.sanigest.billing.dtos.InvoicePage;
@@ -17,9 +18,12 @@ import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.billing.service.InvoiceService;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
+import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
+import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.InvoiceInput;
 import com.sanigest.contract.billing.v1.InvoiceLineInput;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
@@ -43,6 +47,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -165,6 +170,67 @@ public class InvoiceGrpcMapper {
             discount == null && line.getDiscountPercent().isBlank() ? BigDecimal.ZERO : discount,
             decimal(line.getItbisRate(), path + "itbisRate", errors),
             line.getItbisExempt());
+    }
+
+    /** @param electronic su envío a la DGII; {@code null} si no es electrónica */
+    public InvoiceResponse toResponse(Invoice i, com.sanigest.billing.entity.ElectronicInvoice electronic) {
+        var response = toResponse(i);
+        if (electronic == null) {
+            return response;
+        }
+        var detail = com.sanigest.contract.billing.v1.ElectronicInvoice.newBuilder()
+            .setStatus(electronicStatus(electronic))
+            .setMessage(orEmpty(electronic.getMessage()))
+            .setSecurityCode(orEmpty(electronic.getSecurityCode()))
+            .setQrUrl(orEmpty(electronic.getQrUrl()))
+            .setSimulated(electronic.isSimulated());
+        if (electronic.getSignedAt() != null) detail.setSignedAt(timestamp(electronic.getSignedAt()));
+        return response.toBuilder().setElectronic(detail).build();
+    }
+
+    /** Añade a cada fila del listado su estado ante la DGII. */
+    public ListInvoicesResponse withElectronicStatus(ListInvoicesResponse response,
+            Map<UUID, com.sanigest.billing.entity.ElectronicInvoice> electronic) {
+        if (electronic.isEmpty()) {
+            return response;
+        }
+        var builder = response.toBuilder();
+        for (var row : builder.getInvoicesBuilderList()) {
+            var found = electronic.get(UUID.fromString(row.getId()));
+            if (found != null) row.setElectronicStatus(electronicStatus(found));
+        }
+        return builder.build();
+    }
+
+    private static ElectronicInvoiceStatus electronicStatus(com.sanigest.billing.entity.ElectronicInvoice electronic) {
+        return proto(ElectronicInvoiceStatus.class, "ELECTRONIC_INVOICE_STATUS_", electronic.getStatus());
+    }
+
+    public FiscalSequencesResponse toResponse(FiscalSequences view) {
+        var builder = FiscalSequencesResponse.newBuilder().setElectronicAvailable(view.electronicAvailable())
+            .setSimulatedResult(view.simulatedResult() == null ? "" : view.simulatedResult().name());
+        for (var s : view.sequences()) {
+            builder.addSequences(com.sanigest.contract.billing.v1.FiscalSequence.newBuilder().setSeries(s.series())
+                .setNext(s.next()).setRangeEnd(s.rangeEnd() == null ? 0 : s.rangeEnd())
+                .setExpiresOn(s.expiresOn() == null ? "" : s.expiresOn().toString()));
+        }
+        return builder.build();
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT si no es AAAA-MM-DD; {@code null} si está vacía */
+    public LocalDate toExpiresOn(String value) {
+        var errors = new ValidationErrors();
+        var date = date(value, "expiresOn", errors);
+        throwIfInvalid(errors);
+        return date;
+    }
+
+    public SimulatedResult toSimulatedResult(String value) {
+        var errors = new ValidationErrors();
+        var result = value.isBlank() ? null : errors.parseEnum(SimulatedResult.class, value, "result");
+        if (value.isBlank()) errors.reject("result", "Es obligatorio");
+        throwIfInvalid(errors);
+        return result;
     }
 
     public InvoiceResponse toResponse(Invoice i) {

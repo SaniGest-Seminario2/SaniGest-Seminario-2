@@ -84,12 +84,32 @@ export type InvoiceDetail = {
   version: number
   createdAt: string
   updatedAt: string
+  /** Envío a la DGII; `null` si no es electrónica (o es un borrador). */
+  electronic: ElectronicInvoice | null
+}
+
+/**
+ * `PENDING`: aún sin enviar o la DGII no responde (se reintenta solo). `IN_PROCESS`: recibida, falta el resultado.
+ * `REJECTED`: sin validez fiscal; se corrige y se reenvía con otro e-NCF.
+ */
+export type ElectronicStatus = 'PENDING' | 'IN_PROCESS' | 'ACCEPTED' | 'ACCEPTED_CONDITIONAL' | 'REJECTED'
+export type ElectronicInvoice = {
+  status: ElectronicStatus
+  /** Motivo del rechazo, observación o por qué sigue pendiente. */
+  message: string | null
+  securityCode: string | null
+  /** Contenido del QR de la factura impresa. */
+  qrUrl: string | null
+  signedAt: string | null
+  /** Emitida con la DGII simulada: sin validez fiscal. */
+  simulated: boolean
 }
 
 /** Fila de `GET /companies/{companyId}/invoices`. */
 export type InvoiceSummary = Pick<InvoiceDetail,
   'id' | 'number' | 'customerId' | 'customerName' | 'issueDate' | 'dueDate' | 'paymentCondition' | 'balance' | 'paymentStatus' | 'status'> & {
   total: string
+  electronicStatus: ElectronicStatus | null
 }
 
 /** Indicadores sobre **todas** las facturas del filtro (no solo la página), sin borradores ni anuladas. */
@@ -131,6 +151,10 @@ export const PAYMENT_CONDITIONS = ['CASH', 'CREDIT'] as const satisfies readonly
 export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = { PAID: 'Pagada', PENDING: 'Pendiente', PARTIAL: 'Parcial' }
 export const STATUS_FILTER_LABELS: Readonly<Record<InvoiceStatusFilter, string>> = { DRAFT: 'Borrador', ...PAYMENT_STATUS_LABELS }
 export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = { CONSUMIDOR_FINAL: 'Consumidor final', CREDITO_FISCAL: 'Crédito fiscal' }
+export const ELECTRONIC_STATUS_LABELS: Readonly<Record<ElectronicStatus, string>> = {
+  PENDING: 'Pendiente de envío', IN_PROCESS: 'En proceso', ACCEPTED: 'Aceptada', ACCEPTED_CONDITIONAL: 'Aceptada con observaciones',
+  REJECTED: 'Rechazada',
+}
 export const PAYMENT_CONDITION_LABELS: Readonly<Record<PaymentCondition, string>> = { CASH: 'Contado', CREDIT: 'Crédito' }
 /** Serie del NCF de cada comprobante (Norma General 06-2018 de la DGII). */
 export const NCF_SERIES: Readonly<Record<ReceiptType, string>> = { CREDITO_FISCAL: 'B01', CONSUMIDOR_FINAL: 'B02' }

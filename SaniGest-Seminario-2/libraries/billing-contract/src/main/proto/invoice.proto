@@ -26,6 +26,71 @@ service InvoiceService {
   // Facturas emitidas en el mes en curso y las que incluye el plan de la empresa. Exige SALES_READ. Emitir por encima
   // del límite (CreateInvoice, UpdateInvoice) responde RESOURCE_EXHAUSTED; los borradores no cuentan.
   rpc GetInvoiceUsage(GetInvoiceUsageRequest) returns (InvoiceUsageResponse);
+
+  // ---- Facturación electrónica (docs/electronic-invoicing.md). ----
+
+  // Vuelve a enviar una factura electrónica rechazada, con otro e-NCF y los datos actuales del cliente. Exige
+  // INVOICES_CREATE. ALREADY_EXISTS si no está rechazada.
+  rpc ResendElectronicInvoice(ResendElectronicInvoiceRequest) returns (InvoiceResponse);
+  // Rangos de comprobantes autorizados por la DGII. Exige COMPANY_SETTINGS_READ.
+  rpc GetFiscalSequences(GetFiscalSequencesRequest) returns (FiscalSequencesResponse);
+  // Carga el rango autorizado de una serie. Exige COMPANY_SETTINGS_UPDATE. Nunca retrocede: from debe ser mayor que el
+  // último número emitido.
+  rpc SetFiscalSequence(SetFiscalSequenceRequest) returns (FiscalSequencesResponse);
+  // Solo con el proveedor simulado (desarrollo): qué responderá la DGII. Exige COMPANY_SETTINGS_UPDATE.
+  rpc SetElectronicSimulation(SetElectronicSimulationRequest) returns (FiscalSequencesResponse);
+}
+
+// Estado de la factura electrónica ante la DGII.
+enum ElectronicInvoiceStatus {
+  ELECTRONIC_INVOICE_STATUS_UNSPECIFIED = 0;          // No es electrónica
+  ELECTRONIC_INVOICE_STATUS_PENDING = 1;              // Aún no enviada (o la DGII no responde: se reintenta)
+  ELECTRONIC_INVOICE_STATUS_IN_PROCESS = 2;           // Recibida; se consulta el resultado
+  ELECTRONIC_INVOICE_STATUS_ACCEPTED = 3;
+  ELECTRONIC_INVOICE_STATUS_ACCEPTED_CONDITIONAL = 4; // Válida, con observaciones en message
+  ELECTRONIC_INVOICE_STATUS_REJECTED = 5;             // Sin validez: corregir y reenviar
+}
+
+message ElectronicInvoice {
+  ElectronicInvoiceStatus status = 1;
+  string message = 2;                         // Motivo u observación; vacío si no hay
+  string security_code = 3;                   // Vacío hasta que se envía
+  string qr_url = 4;                          // Contenido del QR de la factura impresa
+  google.protobuf.Timestamp signed_at = 5;
+  bool simulated = 6;                         // Emitida con el proveedor simulado: sin validez fiscal
+}
+
+message ResendElectronicInvoiceRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+}
+
+message GetFiscalSequencesRequest { int64 company_id = 1; }
+
+message SetFiscalSequenceRequest {
+  int64 company_id = 1;
+  string series = 2;                          // B01, B02, E31 o E32
+  int64 from = 3;
+  int64 to = 4;
+  string expires_on = 5;                      // AAAA-MM-DD; vacío = sin vencimiento
+}
+
+message SetElectronicSimulationRequest {
+  int64 company_id = 1;
+  string result = 2;                          // ACCEPTED, ACCEPTED_CONDITIONAL, REJECTED, IN_PROCESS o UNAVAILABLE
+}
+
+message FiscalSequence {
+  string series = 1;
+  int64 next = 2;                             // Próximo número
+  int64 range_end = 3;                        // 0 = sin rango cargado
+  string expires_on = 4;
+}
+
+message FiscalSequencesResponse {
+  repeated FiscalSequence sequences = 1;
+  bool electronic_available = 2;              // Hay un proveedor de facturación electrónica configurado
+  string simulated_result = 3;                // Vacío si el proveedor no es el simulado
 }
 
 enum InvoiceStatus {
@@ -54,8 +119,8 @@ enum InvoiceListStatus {
 // Comprobante fiscal de la factura: decide la serie del NCF.
 enum InvoiceReceiptType {
   INVOICE_RECEIPT_TYPE_UNSPECIFIED = 0;       // Inválido
-  INVOICE_RECEIPT_TYPE_CONSUMIDOR_FINAL = 1;  // B02
-  INVOICE_RECEIPT_TYPE_CREDITO_FISCAL = 2;    // B01 (exige RNC o cédula del cliente)
+  INVOICE_RECEIPT_TYPE_CONSUMIDOR_FINAL = 1;  // B02; electrónica, E32
+  INVOICE_RECEIPT_TYPE_CREDITO_FISCAL = 2;    // B01; electrónica, E31 (exige RNC o cédula del cliente)
 }
 
 enum InvoicePaymentCondition {
@@ -174,6 +239,7 @@ message InvoiceResponse {
   google.protobuf.Timestamp created_at = 22;
   google.protobuf.Timestamp updated_at = 23;
   int64 version = 24;
+  ElectronicInvoice electronic = 25;          // Ausente si no es electrónica
 }
 
 message InvoiceSummary {
@@ -188,6 +254,7 @@ message InvoiceSummary {
   string balance = 9;
   InvoicePaymentStatus payment_status = 10;
   InvoiceStatus status = 11;
+  ElectronicInvoiceStatus electronic_status = 12;
 }
 
 // Sumas sobre todas las emitidas del filtro (no solo la página), sin borradores.
