@@ -91,7 +91,10 @@ El QR apunta a `dgii-simulada.invalid`, una dirección que no existe a propósit
 Implementar `ElectronicInvoiceProvider` (`submit`, `status` y `voidRange`) y añadirlo a `ElectronicInvoicingConfig`. `submit` debe ser
 idempotente por e-NCF: un envío se repite si se perdió la respuesta. Las credenciales van por variable de entorno.
 
+## Facturas de proveedores
+
+Ver [received-invoice-api.md](received-invoice-api.md).
+
 ## Pendientes
 
-- Recibir los e-CF de los proveedores y su aprobación comercial.
 - Proveedor real, certificación ante la DGII y envío del XML al comprador.

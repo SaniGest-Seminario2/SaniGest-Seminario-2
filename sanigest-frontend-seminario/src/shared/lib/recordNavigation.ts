@@ -14,6 +14,6 @@ export function listPathFrom(state: unknown, listPath: string): string {
 
 /** Si la ruta es de un registro concreto (ficha o edición, no el alta), su listado; si no, null. */
 export function recordListPath(pathname: string): string | null {
-  const match = /^(\/(?:customers|suppliers|products|purchases))\/(?!new\/?$)[^/]+(?:\/edit)?\/?$/.exec(pathname)
+  const match = /^(\/(?:customers|suppliers|products|purchases\/received|purchases))\/(?!(?:new|received)\/?$)[^/]+(?:\/edit)?\/?$/.exec(pathname)
   return match ? match[1] : null
 }

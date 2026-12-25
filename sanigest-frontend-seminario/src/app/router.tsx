@@ -17,6 +17,8 @@ import { EditPurchaseRoute } from '@/features/purchases/EditPurchasePage'
 import { NewPurchaseRoute } from '@/features/purchases/NewPurchasePage'
 import { PurchaseDetailRoute } from '@/features/purchases/PurchaseDetailPage'
 import { PurchasesListRoute } from '@/features/purchases/PurchasesListPage'
+import { ReceivedInvoiceRoute } from '@/features/purchases/received/ReceivedInvoicePage'
+import { ReceivedInvoicesRoute } from '@/features/purchases/received/ReceivedInvoicesListPage'
 import { CreditNoteRoute } from '@/features/invoices/CreditNotePage'
 import { EditInvoiceRoute } from '@/features/invoices/EditInvoicePage'
 import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
@@ -104,6 +106,8 @@ export const routes: RouteObject[] = [
               // Detrás de VITE_FEATURE_PURCHASES: con el flag apagado responde "Página no encontrada".
               { path: 'purchases', element: <PurchasesListRoute /> },
               { path: 'purchases/new', element: <NewPurchaseRoute /> },
+              { path: 'purchases/received', element: <ReceivedInvoicesRoute /> },
+              { path: 'purchases/received/:receivedId', element: <ReceivedInvoiceRoute /> },
               { path: 'purchases/:purchaseId', element: <PurchaseDetailRoute /> },
               { path: 'purchases/:purchaseId/edit', element: <EditPurchaseRoute /> },
               // Detrás de VITE_FEATURE_DASHBOARD y REPORTS_READ: con el flag apagado responde "Página no encontrada".

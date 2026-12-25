@@ -438,7 +438,7 @@ public class PurchaseGrpcMapper {
     }
 
     /** Cantidad sin ceros a la derecha ({@code "2"}, {@code "2.5"}). */
-    private static String quantity(BigDecimal value) {
+    static String quantity(BigDecimal value) {
         BigDecimal stripped = value.stripTrailingZeros();
         return (stripped.scale() < 0 ? stripped.setScale(0) : stripped).toPlainString();
     }

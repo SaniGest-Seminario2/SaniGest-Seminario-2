@@ -78,7 +78,10 @@ function PurchasesListPage() {
   return (
     <>
       <PageHeader title={PURCHASES_TITLE} description={PURCHASES_DESCRIPTION}
-        actions={canCreate && <LinkButton variant="primary" to="/purchases/new" state={fromList}>+ Registrar compra o gasto</LinkButton>} />
+        actions={<>
+          {can('PURCHASE') && <LinkButton to="/purchases/received">Facturas recibidas</LinkButton>}
+          {canCreate && <LinkButton variant="primary" to="/purchases/new" state={fromList}>+ Registrar compra o gasto</LinkButton>}
+        </>} />
       <Indicators items={[
         ...(can('PURCHASE') ? [{ label: 'Compras', value: money(shown?.summary.purchases) }] : []),
         ...(can('EXPENSE') ? [{ label: 'Gastos operativos', value: money(shown?.summary.expenses) }] : []),

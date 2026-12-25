@@ -1,0 +1,93 @@
+syntax = "proto3";
+package sanigest.purchasing.v1;
+option java_package = "com.sanigest.contract.purchasing.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "supplier.proto";
+import "purchase.proto";
+
+// Facturas electrónicas (E31) que los proveedores emiten a la empresa y su aprobación comercial. Ver
+// docs/received-invoice-api.md. Operaciones delegadas: leer exige PURCHASES_READ; responder y simular, PURCHASES_CREATE.
+//
+// La compra se registra con PurchaseService/CreatePurchase; aquí se reconoce por el RNC del proveedor y el e-NCF.
+service ReceivedInvoiceService {
+  rpc ListReceivedInvoices(ListReceivedInvoicesRequest) returns (ListReceivedInvoicesResponse);
+  rpc GetReceivedInvoice(GetReceivedInvoiceRequest) returns (ReceivedInvoiceResponse);
+  // Aprueba o rechaza, una sola vez: ALREADY_EXISTS si ya se respondió. No se rechaza lo ya registrado.
+  rpc RespondReceivedInvoice(RespondReceivedInvoiceRequest) returns (ReceivedInvoiceResponse);
+  // Solo desarrollo: hace llegar una factura inventada. NOT_FOUND con otro proveedor de facturación.
+  rpc SimulateReceivedInvoice(SimulateReceivedInvoiceRequest) returns (ReceivedInvoiceResponse);
+}
+
+enum ReceivedInvoiceStatus {
+  RECEIVED_INVOICE_STATUS_UNSPECIFIED = 0;    // Todas en el listado; inválido al responder
+  RECEIVED_INVOICE_STATUS_PENDING = 1;
+  RECEIVED_INVOICE_STATUS_APPROVED = 2;
+  RECEIVED_INVOICE_STATUS_REJECTED = 3;
+}
+
+message ListReceivedInvoicesRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  string query = 4;                           // Emisor, RNC o e-NCF
+  ReceivedInvoiceStatus status = 5;
+}
+
+message GetReceivedInvoiceRequest {
+  int64 company_id = 1;
+  string id = 2;
+}
+
+message RespondReceivedInvoiceRequest {
+  int64 company_id = 1;
+  string id = 2;
+  ReceivedInvoiceStatus decision = 3;         // APPROVED o REJECTED
+  string reason = 4;                          // Obligatorio al rechazar
+}
+
+message SimulateReceivedInvoiceRequest {
+  int64 company_id = 1;
+  string supplier_id = 2;                     // Vacío: un emisor que no está registrado
+}
+
+message ReceivedInvoiceLine {
+  string description = 1;
+  string quantity = 2;
+  string unit_price = 3;
+  string discount_percent = 4;
+  string itbis_rate = 5;
+  string total = 6;                           // Con descuento e ITBIS
+}
+
+message ReceivedInvoiceResponse {
+  string id = 1;
+  string issuer_tax_id = 2;                   // Solo dígitos
+  string issuer_name = 3;
+  string ncf = 4;
+  string issue_date = 5;
+  PaymentCondition payment_condition = 6;
+  string due_date = 7;                        // Vacío si el documento no lo trae
+  string subtotal = 8;
+  string discount = 9;
+  string itbis = 10;
+  string total = 11;
+  google.protobuf.Timestamp received_at = 12;
+  ReceivedInvoiceStatus status = 13;
+  string reason = 14;                         // Solo si se rechazó
+  string responded_by = 15;                   // Vacío si está pendiente
+  google.protobuf.Timestamp responded_at = 16;
+  bool response_sent = 17;                    // La respuesta ya se comunicó al emisor y a la DGII
+  string supplier_id = 18;                    // Proveedor con ese RNC; vacío si no está registrado
+  string purchase_id = 19;                    // Registro con ese e-NCF; vacío si no lo hay
+  string purchase_number = 20;
+  repeated ReceivedInvoiceLine lines = 21;    // Vacío en el listado
+}
+
+message ListReceivedInvoicesResponse {
+  repeated ReceivedInvoiceResponse invoices = 1;
+  PageInfo page = 2;
+  bool available = 3;                         // Hay un proveedor de facturación que las recibe
+  bool simulated = 4;
+}

@@ -13,7 +13,7 @@ import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatMoney } from '@/shared/lib/money'
 import {
-  Button, ConfirmDialog, MoneyInput, Panel, SelectField, TextAreaField, TextField,
+  Alert, Button, ConfirmDialog, MoneyInput, Panel, SelectField, TextAreaField, TextField,
 } from '@/shared/ui'
 import { addDays, todayIso, toPurchaseFormValues, trimPercent } from './model/mappers'
 import {
@@ -27,6 +27,8 @@ import {
   REGISTRABLE_RECEPTIONS, type PurchaseDetail, type PurchaseStatus, type PurchaseType,
 } from './model/types'
 import styles from './PurchaseForm.module.css'
+import { receivedToForm } from './received/toPurchaseForm'
+import type { ReceivedInvoice } from './received/types'
 
 const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
   values.map((value) => ({ value, label: labels[value] }))
@@ -44,6 +46,8 @@ type PurchaseFormProps = {
   companyId: number
   /** Borrador que se edita; sin él, es un alta. */
   draft?: PurchaseDetail
+  /** Factura electrónica recibida de la que sale el alta. */
+  received?: ReceivedInvoice
   /** Guarda y resuelve sus errores: los de campo con `setError` y los generales en `notice`. */
   onSubmit: (submit: PurchaseSubmit, setError: UseFormSetError<PurchaseFormValues>) => Promise<void>
   /** Sale del formulario; si hay cambios, `UnsavedChangesDialog` pide confirmación. */
@@ -54,13 +58,14 @@ type PurchaseFormProps = {
 }
 
 /** `#editor-compra` de la maqueta, sin el adjunto (ver api/contract.md): alta y edición de borradores. */
-export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, allowedTypes }: PurchaseFormProps) {
+export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, notice, allowedTypes }: PurchaseFormProps) {
   const defaults = useDocumentDefaults(companyId)
   const { itbisRate, creditTermDays, quantityDecimals } = defaults
   // Se fijan al abrir: una configuración que llega después no cambia lo que ya se ve.
   const [initialValues] = useState(() => (draft
     ? toPurchaseFormValues(draft, itbisRate)
-    : purchaseFormDefaults({ documentDate: todayIso(), itbisRate, type: allowedTypes[0] })))
+    : received ? receivedToForm(received, allowedTypes[0], itbisRate)
+      : purchaseFormDefaults({ documentDate: todayIso(), itbisRate, type: allowedTypes[0] })))
   const resolver = useMemo(
     () => zodResolver(purchaseSchema(quantityDecimals)) as unknown as Resolver<PurchaseFormValues, unknown, PurchaseFormOutput>,
     [quantityDecimals],
@@ -89,7 +94,7 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
   const rateOptions = rates.map((rate) => ({ value: rate, label: /^0+(?:\.0+)?$/.test(rate) ? 'Sin ITBIS' : `${trimPercent(rate)}%` }))
 
   function applyType(next: PurchaseType) {
-    const reset = typeDefaults(itbisRate)
+    const reset = received ? receivedToForm(received, next, itbisRate) : typeDefaults(itbisRate)
     setValue('type', next, { shouldDirty: true })
     lines.replace(reset.lines)
     for (const field of ['receptionStatus', 'warehouse', 'assetCategory', 'expense'] as const) {
@@ -102,7 +107,8 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
   function changeType(next: PurchaseType) {
     if (next === type) return
     const current = getValues()
-    const hasData = current.type === 'EXPENSE'
+    // Lo que trae la factura recibida se vuelve a cargar: solo se pierden los productos elegidos.
+    const hasData = received ? current.lines.some((line) => line.productId !== '') : current.type === 'EXPENSE'
       ? current.expense.concept.trim() !== '' || current.expense.amount !== '0.00'
       : current.lines.some(lineHasData)
     if (hasData) setPendingType(next)
@@ -154,7 +160,7 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
           <SelectField label="Tipo de comprobante" required options={options(RECEIPT_TYPES, RECEIPT_TYPE_LABELS)} {...register('receiptType')}
             error={errors.receiptType?.message} />
           <TextField label="NCF o e-NCF" autoComplete="off" disabled={receiptType === 'OTRO'} required={receiptType !== 'OTRO'}
-            placeholder="B0100000001" hint={receiptType === 'OTRO' ? undefined : NCF_HINT} {...register('ncf')} error={receiptType === 'OTRO' ? undefined : errors.ncf?.message} />
+            readOnly={received !== undefined} placeholder="B0100000001" hint={receiptType === 'OTRO' || received ? undefined : NCF_HINT} {...register('ncf')} error={receiptType === 'OTRO' ? undefined : errors.ncf?.message} />
           <SelectField label="Condición de pago" required options={options(PAYMENT_CONDITIONS, PAYMENT_CONDITION_LABELS)}
             {...register('paymentCondition', { onChange: (event: { target: { value: string } }) => changePaymentCondition(event.target.value) })}
             error={errors.paymentCondition?.message} />
@@ -198,6 +204,9 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
                     <strong>Artículo {index + 1}</strong>
                     <Button variant="secondary" onClick={() => lines.remove(index)}>Eliminar</Button>
                   </div>
+                  {received && !isAsset && watchedLines[index]?.description && (
+                    <p className={styles.hint}>En la factura: {watchedLines[index].description}</p>
+                  )}
                   <div className={styles.grid}>
                     {isAsset
                       ? <TextField label="Descripción del activo" placeholder="Ej.: Computadora portátil 14&quot;" required autoComplete="off" {...register(`lines.${index}.description`)}
@@ -207,8 +216,8 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
                             error={lineErrors?.productId?.message}
                             onChange={(id, product) => {
                               field.onChange(id)
-                              // Se propone su costo si el catálogo lo trae; si no, 0.
-                              if (product) setValue(`lines.${index}.unitCost`, product.cost ?? '0.00', { shouldDirty: true })
+                              // Se propone su costo si el catálogo lo trae; si no, 0. Una factura recibida ya trae el suyo.
+                              if (product && !received) setValue(`lines.${index}.unitCost`, product.cost ?? '0.00', { shouldDirty: true })
                             }} />
                         )} />}
                     <TextField label="Cantidad" placeholder="Ej.: 10" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
@@ -253,6 +262,9 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
           <div><dt>ITBIS</dt><dd><output>{formatMoney(totals.itbis)}</output></dd></div>
           <div className={styles.total}><dt>Total</dt><dd><output>{formatMoney(totals.total)}</output></dd></div>
         </dl>
+        {received && totals.total !== received.total && (
+          <Alert variant="info">La factura del proveedor suma {formatMoney(received.total)}. Revisa los importes antes de registrar.</Alert>
+        )}
         <p className={styles.notice}>{isCredit ? CREDIT_NOTICE : CASH_NOTICE}</p>
         <p className={styles.hint}>Los importes son una vista previa: los definitivos los calcula el servidor al guardar.</p>
 

@@ -163,6 +163,10 @@ recepciones simultáneas no pueden superar lo comprado.
 | Versión vieja o registro ya registrado | 409 |
 | Company/User/Catalog Service caídos o lentos | 503 / 504 |
 
+## Desde una factura electrónica recibida
+
+El alta puede partir de una factura que envió el proveedor: [received-invoice-api.md](received-invoice-api.md).
+
 ## Fuera de alcance (sin backend todavía)
 
 La pestaña **Documentos** de la ficha no tiene API: depende de almacenamiento de archivos (documento de soporte).

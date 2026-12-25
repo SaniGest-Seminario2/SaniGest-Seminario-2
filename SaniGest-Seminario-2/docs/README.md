@@ -46,6 +46,7 @@ Leer el documento del área antes de modificarla.
 - [invoice-api.md](invoice-api.md) — API de facturas (billing-service) y listado/ficha de clientes.
 - [credit-note-api.md](credit-note-api.md) — Notas de crédito: corregir o anular una factura emitida (billing-service).
 - [electronic-invoicing.md](electronic-invoicing.md) — Facturación electrónica: e-NCF, rangos, envío a la DGII y simulador.
+- [received-invoice-api.md](received-invoice-api.md) — Facturas electrónicas que envían los proveedores: respuesta y registro de la compra.
 - [receivable-api.md](receivable-api.md) — Cuentas por cobrar y cobros (billing-service).
 - [sale-api.md](sale-api.md) — Ventas: consulta de facturas emitidas (billing-service).
 - [cash-api.md](cash-api.md) — Caja: turnos, cobros en caja, arqueo y cierre (billing-service).
