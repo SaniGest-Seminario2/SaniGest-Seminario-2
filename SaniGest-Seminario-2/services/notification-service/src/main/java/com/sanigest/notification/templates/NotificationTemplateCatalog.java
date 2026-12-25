@@ -57,7 +57,10 @@ public class NotificationTemplateCatalog {
 
     /** Detalle que {@code subscription-notice} v1 muestra solo si llega. */
     public static final Set<String> SUBSCRIPTION_NOTICE_OPTIONAL = Set.of(
-        "amount", "card", "declineReason", "dateLabel", "date");
+        "amount", "card", "declineReason", "dateLabel", "date", "supportMessage");
+
+    /** Las únicas variables que admiten saltos de línea: texto libre que solo va en el cuerpo. */
+    static final Set<String> MULTILINE = Set.of("supportMessage");
 
     private static final Pattern RESOURCE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*/v[1-9][0-9]{0,3}/[a-z]{2,3}/email\\.(?:html|txt)");
 

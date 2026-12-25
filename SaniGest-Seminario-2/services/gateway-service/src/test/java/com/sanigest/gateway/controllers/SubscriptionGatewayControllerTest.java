@@ -72,6 +72,16 @@ class SubscriptionGatewayControllerTest {
     }
 
     @Test
+    void sendsAMessageToSaniGest() {
+        post("/support", Map.of("message", "Necesito\nayuda")).expectStatus().isAccepted();
+        assertEquals("Necesito\nayuda", ((ContactSupportRequest) received.get(0)).getMessage());
+        received.clear();
+        post("/support", Map.of()).expectStatus().isBadRequest();
+        post("/support", Map.of("message", "Necesito ayuda", "email", "otro@example.com")).expectStatus().isBadRequest();
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
     void mapsAServiceConflictTo409() {
         web.put().uri(BASE + "/renewal").header("Authorization", "Bearer t")
             .bodyValue(Map.of("autoRenew", true, "plan", "PRO")).exchange().expectStatus().isEqualTo(409);
@@ -123,6 +133,11 @@ class SubscriptionGatewayControllerTest {
         public void updateSubscriptionRenewal(UpdateSubscriptionRenewalRequest request,
                 StreamObserver<SubscriptionResponse> observer) {
             observer.onError(Status.ALREADY_EXISTS.withDescription("La suscripción no está activa").asRuntimeException());
+        }
+
+        @Override
+        public void contactSupport(ContactSupportRequest request, StreamObserver<ContactSupportResponse> observer) {
+            reply(request, ContactSupportResponse.getDefaultInstance(), observer);
         }
 
         private <T> void reply(Message request, T response, StreamObserver<T> observer) {

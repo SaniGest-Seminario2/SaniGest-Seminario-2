@@ -89,4 +89,4 @@ export const STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
 
 /** No se arregla pagando: la reactiva SaniGest. */
 export const suspendedText = ({ suspensionReason }: Pick<SubscriptionBody, 'suspensionReason'>) =>
-  `${suspensionReason ? `Motivo: ${suspensionReason.replace(/\.$/, '')}. ` : ''}Puedes consultar y exportar los datos, pero no registrar nada nuevo ni pagar. Escribe a SaniGest para reactivarla.`
+  `${suspensionReason ? `Motivo: ${suspensionReason.replace(/\.$/, '')}. ` : ''}Puedes consultar y exportar los datos, pero no registrar nada nuevo ni pagar.`

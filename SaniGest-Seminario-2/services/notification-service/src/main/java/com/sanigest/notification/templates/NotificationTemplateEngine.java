@@ -97,7 +97,8 @@ public class NotificationTemplateEngine {
         var values = new LinkedHashMap<String, Object>();
         for (var entry : variables.entrySet()) {
             if (!(entry.getValue() instanceof String value) || value.isBlank() || value.length() > VARIABLE_MAX_LENGTH
-                || CONTROL.matcher(value).find()) {
+                || CONTROL.matcher(NotificationTemplateCatalog.MULTILINE.contains(entry.getKey())
+                    ? value.replace("\n", "") : value).find()) {
                 throw new NotificationRenderingException(RenderingFailure.INVALID_TEMPLATE_DATA);
             }
             values.put(entry.getKey(), value);

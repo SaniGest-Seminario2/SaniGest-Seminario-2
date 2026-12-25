@@ -96,6 +96,16 @@
 .banner {
   margin-bottom: 16px;
 }
+.banner .bannerText {
+  margin: 0 0 12px;
+}
+.contact {
+  display: grid;
+  gap: 14px;
+}
+.contact > p {
+  margin: 0;
+}
 .trial {
   margin-top: 0;
   color: var(--color-text-muted);

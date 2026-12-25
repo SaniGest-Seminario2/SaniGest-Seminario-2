@@ -83,6 +83,7 @@ guarda el correo del propietario.
 | `READ_ONLY` | La empresa quedó en solo lectura |
 | `PAYMENT_APPROVED` | Cada cobro aprobado: primer pago, paso a Pro o renovación |
 | `RENEWAL_DECLINED` | Primer rechazo de una renovación. Los reintentos diarios no repiten el correo |
+| `SUPPORT_REQUEST` | La empresa escribió a SaniGest. Llega a `SUPPORT_EMAIL` y se responde a quien lo escribió (`Reply-To`) |
 
 - Cada aviso de vencimiento sale una vez por periodo (`company_subscriptions.last_notice`, que se borra al pagar).
 - No se avisa de un rechazo al pagar en pantalla, ni a una empresa creada sin prueba: ya lo ven en el momento.
@@ -101,6 +102,10 @@ guarda el correo del propietario.
 | POST | `/companies/{id}/subscription/checkouts` | `{"plan": "BASIC"}` |
 | POST | `/companies/{id}/subscription/checkouts/{checkoutId}/confirm` | `{"result": "APPROVED"}` |
 | PUT | `/companies/{id}/subscription/renewal` | `{"autoRenew": true, "plan": "PRO"}` |
+| POST | `/companies/{id}/subscription/support` | `{"message": "..."}` (10 a 1000 caracteres) |
+
+`support` envía un mensaje a SaniGest. Lo usan el propietario y los administradores, también con la empresa suspendida; uno
+cada 10 minutos por empresa (429). Responde 202. En la web, el botón está en el aviso de empresa suspendida.
 
 Un pago rechazado responde 200 con `approved: false` y `declineReason`. Confirmar dos veces el mismo pago cobra una vez.
 `GET /companies/{id}/permissions/me` incluye `readOnly`.

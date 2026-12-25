@@ -8,6 +8,7 @@ import { useNow } from '@/shared/hooks/useNow'
 import { Alert } from '@/shared/ui'
 import { useGetSubscriptionQuery } from './api/subscriptionApi'
 import { PLAN_LABELS, suspendedText, trialDaysLeft } from './model/types'
+import { ContactSupport } from './ContactSupport'
 import styles from './subscription.module.css'
 
 const TRIAL_NOTICE_DAYS = 7
@@ -24,10 +25,13 @@ export function SubscriptionBanner() {
   const now = useNow(60_000).getTime()
   const link = canRead ? <Link to="/team/subscription">Ver suscripción</Link> : 'Avisa al propietario de la empresa.'
 
-  if (permissions?.readOnly && currentData?.status === 'SUSPENDED') {
+  if (permissions?.readOnly && companyId !== null && currentData?.status === 'SUSPENDED') {
     return (
       <div className={styles.banner}>
-        <Alert variant="error" title="SaniGest suspendió esta empresa">{suspendedText(currentData)} {link}</Alert>
+        <Alert variant="error" title="SaniGest suspendió esta empresa">
+          <p className={styles.bannerText}>{suspendedText(currentData)} {link}</p>
+          <ContactSupport companyId={companyId} />
+        </Alert>
       </div>
     )
   }

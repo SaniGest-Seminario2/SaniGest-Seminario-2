@@ -20,6 +20,7 @@ import org.springframework.boot.convert.DurationStyle;
  *
  * @param period   mes calendario ({@code P1M}) o una duración corta ({@code 10m}) para probar renovaciones
  * @param reminder cuánto antes se avisa que termina la prueba o un plan que no se renovará
+ * @param supportEmail correo de SaniGest que recibe los mensajes de las empresas
  */
 @ConfigurationProperties("company.subscription")
 public record SubscriptionProperties(
@@ -29,7 +30,8 @@ public record SubscriptionProperties(
         @DefaultValue("1d") Duration retryInterval,
         @DefaultValue("3d") Duration reminder,
         @DefaultValue("1500.00") BigDecimal basicPrice,
-        @DefaultValue("3500.00") BigDecimal proPrice) {
+        @DefaultValue("3500.00") BigDecimal proPrice,
+        @DefaultValue("soporte@sanigest.local") String supportEmail) {
 
     public static final String CURRENCY = "DOP";
     /** Los meses se cuentan en hora local: renovar "el día 15" es el 15 en República Dominicana. */
@@ -44,6 +46,9 @@ public record SubscriptionProperties(
         }
         if (proPrice.compareTo(basicPrice) <= 0) {
             throw new IllegalArgumentException("company.subscription: el plan Pro debe costar más que el Básico");
+        }
+        if (supportEmail.isBlank()) {
+            throw new IllegalArgumentException("company.subscription.support-email es obligatorio");
         }
         basicPrice = basicPrice.setScale(2, RoundingMode.UNNECESSARY);
         proPrice = proPrice.setScale(2, RoundingMode.UNNECESSARY);

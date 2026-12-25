@@ -3,6 +3,8 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.company.v1.ConfirmSubscriptionCheckoutRequest;
+import com.sanigest.contract.company.v1.ContactSupportRequest;
+import com.sanigest.contract.company.v1.ContactSupportResponse;
 import com.sanigest.contract.company.v1.GetSubscriptionRequest;
 import com.sanigest.contract.company.v1.StartSubscriptionCheckoutRequest;
 import com.sanigest.contract.company.v1.UpdateSubscriptionRenewalRequest;
@@ -109,6 +111,20 @@ public class SubscriptionGatewayController {
             return unary("UpdateSubscriptionRenewal",
                 observer -> client.updateSubscriptionRenewal(request, authorization, observer), HttpStatus.OK,
                 "Renovación actualizada", SubscriptionRestMapper::subscription);
+        });
+    }
+
+    /** Mensaje para SaniGest, que lo recibe por correo. Cuerpo: {@code {message}}. */
+    @PostMapping("/support")
+    public Mono<ResponseEntity<ApiResponse<?>>> contactSupport(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        return write(companyId, authorization, body, Set.of("message"), (shape, json) -> {
+            String message = shape.requiredText(json, "message");
+            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            var request = ContactSupportRequest.newBuilder().setCompanyId(Long.parseLong(companyId)).setMessage(message).build();
+            return unary("ContactSupport", observer -> client.contactSupport(request, authorization, observer),
+                HttpStatus.ACCEPTED, "Mensaje enviado", (ContactSupportResponse r) -> Map.of());
         });
     }
 

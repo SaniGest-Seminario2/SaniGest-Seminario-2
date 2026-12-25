@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { mockActorBackend, renderAt } from '@/features/team/support/renderTeam'
-import { apiUrl, ok, server } from '@/test/server'
+import { apiUrl, fail, ok, server } from '@/test/server'
 import type { SubscriptionBody } from './model/types'
 import { ChoosePlanPage } from './ChoosePlanPage'
 import { SubscriptionBanner } from './SubscriptionBanner'
@@ -158,6 +158,27 @@ describe('SubscriptionBanner', () => {
     expect(await screen.findByText('SaniGest suspendió esta empresa')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toContain('Motivo: Uso indebido.')
     expect(screen.queryByText(/venció/)).toBeNull()
+
+    const bodies: unknown[] = []
+    server.use(
+      http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
+      http.post(apiUrl('/companies/1/subscription/support'), async ({ request }) => {
+        bodies.push(await request.json())
+        return bodies.length === 1 ? fail(429, 'No se pudo procesar', 'Ya envió un mensaje hace poco') : ok({}, 202)
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Contactar a SaniGest' }))
+    const dialog = screen.getByRole('dialog')
+    const send = within(dialog).getByRole('button', { name: 'Enviar' }) as HTMLButtonElement
+    await userEvent.type(within(dialog).getByLabelText(/^Mensaje/), 'Hola')
+    expect(send.disabled).toBe(true)
+    await userEvent.type(within(dialog).getByLabelText(/^Mensaje/), ', ¿qué pasó?')
+    await userEvent.click(send)
+    expect(await within(dialog).findByText('Ya envió un mensaje hace poco')).toBeTruthy()
+    await userEvent.click(send)
+    expect((await screen.findByText(/^Mensaje enviado/)).textContent).toContain('Te responderemos a')
+    expect(bodies).toEqual([{ message: 'Hola, ¿qué pasó?' }, { message: 'Hola, ¿qué pasó?' }])
+    expect(screen.queryByRole('button', { name: 'Contactar a SaniGest' })).toBeNull()
   })
 
   it('avisa del solo lectura a un cajero sin consultar la suscripción', async () => {

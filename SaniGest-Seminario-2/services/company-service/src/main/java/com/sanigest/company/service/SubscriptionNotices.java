@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Registra en el outbox los correos sobre la suscripción, en la misma transacción que el cambio que avisan. Van al correo
- * de la empresa: los vencimientos ocurren sin ningún usuario conectado y Company Service no guarda el del propietario.
+ * de la empresa (salvo {@link #supportRequest}, que va a SaniGest): los vencimientos ocurren sin ningún usuario conectado y Company Service no guarda el del propietario.
  */
 @Component
 public class SubscriptionNotices {
@@ -53,6 +53,14 @@ public class SubscriptionNotices {
         append(s, Kind.RENEWAL_DECLINED, plan, s.getGraceUntil(), amount, card(s), reason, now);
     }
 
+    /** Mensaje de la empresa para SaniGest, que responde a {@code replyTo}. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void supportRequest(CompanySubscription s, String supportEmail, String message, String replyTo, Instant now) {
+        var company = companies.findById(s.getCompanyId()).orElseThrow();
+        append(new SubscriptionNoticeEvent.Data(company.getId(), Kind.SUPPORT_REQUEST, company.getName(), supportEmail,
+            s.getPlan().name(), now, null, null, null, message, replyTo), now);
+    }
+
     private void append(CompanySubscription s, Kind kind, SubscriptionPlan plan, Instant date, BigDecimal amount,
             String card, String reason, Instant now) {
         var company = companies.findById(s.getCompanyId()).orElseThrow();
@@ -60,9 +68,12 @@ public class SubscriptionNotices {
         if (company.getEmail() == null || company.getEmail().isBlank()) {
             return;
         }
-        var event = SubscriptionNoticeEvent.of(UUID.randomUUID(), now, new SubscriptionNoticeEvent.Data(company.getId(),
-            kind, company.getName(), company.getEmail(), plan.name(), date,
-            amount == null ? null : amount.toPlainString(), card, reason));
+        append(new SubscriptionNoticeEvent.Data(company.getId(), kind, company.getName(), company.getEmail(), plan.name(),
+            date, amount == null ? null : amount.toPlainString(), card, reason), now);
+    }
+
+    private void append(SubscriptionNoticeEvent.Data data, Instant now) {
+        var event = SubscriptionNoticeEvent.of(UUID.randomUUID(), now, data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(), event.aggregateType(),
             event.aggregateId(), topic, event.aggregateId(), event));
     }

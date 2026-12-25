@@ -1,6 +1,7 @@
 package com.sanigest.company.service;
 
 import com.sanigest.company.config.SubscriptionProperties;
+import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.dtos.RenewalCharge;
 import com.sanigest.company.dtos.SubscriptionView;
 import com.sanigest.company.entity.Company;
@@ -27,6 +28,7 @@ import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +50,12 @@ public class SubscriptionService {
     static final String ASSISTANT_EXHAUSTED = "La empresa ya usó las %d preguntas al asistente que incluye su plan este mes";
     static final String ASSISTANT_READ_ONLY = "La empresa está en solo lectura: el asistente vuelve al reactivarla";
     static final String SUSPENDED = "SaniGest suspendió esta empresa: no se puede pagar hasta que la reactive";
+    static final String MESSAGE_LENGTH = "message: Escriba el mensaje, de 10 a 1000 caracteres";
+    static final String SUPPORT_COOLDOWN = "Ya envió un mensaje hace poco: espere unos minutos para enviar otro";
+    private static final int MIN_MESSAGE = 10;
+    private static final int MAX_MESSAGE = 1000;
+    static final Duration SUPPORT_INTERVAL = Duration.ofMinutes(10);
+    private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n]]");
     private static final Duration CHECKOUT_TTL = Duration.ofMinutes(30);
     /** Evita avisar de golpe a las empresas que ya llevaban tiempo vencidas. */
     private static final Duration NOTICE_TOLERANCE = Duration.ofDays(1);
@@ -239,6 +247,22 @@ public class SubscriptionService {
             subscription.noticed(kind);
             notices.expiry(subscription, kind, now);
         }
+    }
+
+    /** Mensaje de la empresa a SaniGest, por correo. Uno cada {@link #SUPPORT_INTERVAL}, aunque lo escriban dos personas. */
+    @Transactional
+    public void contactSupport(Long companyId, CurrentUserIdentity actor, String message) {
+        authorization.requirePermission(companyId, actor.userId(), CompanyPermission.SUBSCRIPTION_READ);
+        String text = CONTROL.matcher(message.replace("\r\n", "\n")).replaceAll(" ").strip();
+        if (text.length() < MIN_MESSAGE || text.length() > MAX_MESSAGE) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MESSAGE_LENGTH);
+        }
+        var subscription = locked(companyId);
+        Instant now = clock.instant();
+        if (!subscription.requestSupport(now, SUPPORT_INTERVAL)) {
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, SUPPORT_COOLDOWN);
+        }
+        notices.supportRequest(subscription, properties.supportEmail(), text, actor.email(), now);
     }
 
     /**

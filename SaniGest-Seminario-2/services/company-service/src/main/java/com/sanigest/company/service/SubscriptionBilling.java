@@ -2,6 +2,7 @@ package com.sanigest.company.service;
 
 import com.sanigest.company.config.SubscriptionProperties;
 import com.sanigest.company.dtos.CheckoutResult;
+import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.dtos.RenewalCharge;
 import com.sanigest.company.dtos.SubscriptionView;
 import com.sanigest.company.entity.SubscriptionCheckout;
@@ -57,6 +58,10 @@ public class SubscriptionBilling {
 
     public SubscriptionView updateRenewal(Long companyId, UUID actorId, boolean autoRenew, SubscriptionPlan plan) {
         return service.updateRenewal(companyId, actorId, autoRenew, plan);
+    }
+
+    public void contactSupport(Long companyId, CurrentUserIdentity actor, String message) {
+        service.contactSupport(companyId, actor, message);
     }
 
     public void useAssistantQuestion(Long companyId, UUID actorId) {

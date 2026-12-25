@@ -79,7 +79,9 @@ de 90 días de hoy. No se puede con Pro sin costo ni con la empresa suspendida (
 - Al reactivarla vuelve a lo que le quedaba, con su renovación automática como estaba. Si ya terminó, no se cobra nada: tiene
   los días de gracia para pagar.
 - El propietario y los administradores ven el motivo que se escribió al suspender; el resto del equipo, solo que la empresa
-  está en solo lectura. El motivo de reactivar es interno. No se envía ningún correo.
+  está en solo lectura. El motivo de reactivar es interno. No se le envía ningún correo.
+- Desde ese aviso pueden escribir a SaniGest. El mensaje llega a `SUPPORT_EMAIL` (en local, a Mailpit) con un enlace a esta
+  ficha, y al responder el correo se contesta a quien escribió.
 
 ## Qué significa cada dato
 

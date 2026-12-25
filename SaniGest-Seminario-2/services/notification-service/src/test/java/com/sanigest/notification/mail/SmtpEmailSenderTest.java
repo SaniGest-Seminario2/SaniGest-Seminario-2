@@ -124,6 +124,21 @@ class SmtpEmailSenderTest {
     }
 
     @Test
+    void repliesGoToTheGivenAddressAndAnInvalidOneIsRejected() throws Exception {
+        var plain = email();
+        sender().send(withReplyTo(plain, "ana@cliente.example"));
+        assertArrayEquals(new jakarta.mail.Address[] {new jakarta.mail.internet.InternetAddress("ana@cliente.example")},
+            transmitted().getReplyTo());
+        assertThrows(MailDeliveryException.class,
+            () -> sender().send(withReplyTo(plain, "ana@cliente.example\r\nBcc: otro@example.com")));
+    }
+
+    private static RenderedEmail withReplyTo(RenderedEmail e, String replyTo) {
+        return new RenderedEmail(e.notificationId(), e.template(), e.recipient(), e.subject(), e.htmlBody(), e.textBody(),
+            null, replyTo);
+    }
+
+    @Test
     void anInlineImageTravelsWithTheHtmlThatShowsIt() throws Exception {
         byte[] png = {(byte) 0x89, 'P', 'N', 'G'};
         var plain = email();

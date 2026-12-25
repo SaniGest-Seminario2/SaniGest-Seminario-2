@@ -233,6 +233,7 @@ services:
       COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:-company.subscription-notifications.v1}
       OUTBOX_PUBLISHER_ENABLED: ${OUTBOX_PUBLISHER_ENABLED:-true}
       # Suscripciones (docs/subscriptions.md). La pasarela simulada solo la activan compose.override.yml (local) y compose.dev.yml (dev).
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-soporte@sanigest.local}
       SUBSCRIPTION_TRIAL_DURATION: ${SUBSCRIPTION_TRIAL_DURATION:-30d}
       SUBSCRIPTION_GRACE_DURATION: ${SUBSCRIPTION_GRACE_DURATION:-5d}
       SUBSCRIPTION_PERIOD: ${SUBSCRIPTION_PERIOD:-P1M}

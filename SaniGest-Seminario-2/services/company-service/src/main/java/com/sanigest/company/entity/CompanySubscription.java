@@ -50,6 +50,9 @@ public class CompanySubscription {
     /** Lo ve la empresa. {@code null} si no está suspendida. */
     @Column(name = "suspension_reason", length = 200) private String suspensionReason;
 
+    /** Último mensaje de la empresa a SaniGest: limita cada cuánto puede escribir. */
+    @Column(name = "support_requested_at") private Instant supportRequestedAt;
+
     @Column(name = "card_token", length = 200) private String cardToken;
     @Column(name = "card_brand", length = 30) private String cardBrand;
     @Column(name = "card_last4", length = 4) private String cardLast4;
@@ -198,6 +201,15 @@ public class CompanySubscription {
     public void revokeComplimentary(Instant now, Duration grace) {
         complimentary = false;
         resume(now, grace);
+    }
+
+    /** {@code false} si ya envió un mensaje hace menos de {@code cooldown}. */
+    public boolean requestSupport(Instant now, Duration cooldown) {
+        if (supportRequestedAt != null && now.isBefore(supportRequestedAt.plus(cooldown))) {
+            return false;
+        }
+        supportRequestedAt = micros(now);
+        return true;
     }
 
     public void suspend(String reason) {

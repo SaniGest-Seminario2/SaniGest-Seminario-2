@@ -19,6 +19,12 @@ export const subscriptionApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Subscription', 'Permissions'],
     }),
+    /** SaniGest lo recibe por correo y responde al de quien escribe. */
+    contactSupport: build.mutation<unknown, { companyId: number; message: string }>({
+      query: ({ companyId, message }) => ({
+        url: companyPath(companyId, '/subscription/support'), method: 'POST', body: { message },
+      }),
+    }),
     updateRenewal: build.mutation<SubscriptionBody, { companyId: number; autoRenew: boolean; plan: PlanCode }>({
       query: ({ companyId, autoRenew, plan }) => ({
         url: companyPath(companyId, '/subscription/renewal'), method: 'PUT', body: { autoRenew, plan },
@@ -29,5 +35,5 @@ export const subscriptionApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useGetSubscriptionQuery, useStartCheckoutMutation, useConfirmCheckoutMutation, useUpdateRenewalMutation,
+  useGetSubscriptionQuery, useStartCheckoutMutation, useConfirmCheckoutMutation, useUpdateRenewalMutation, useContactSupportMutation,
 } = subscriptionApi

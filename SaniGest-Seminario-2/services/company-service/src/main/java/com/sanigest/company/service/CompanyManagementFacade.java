@@ -234,6 +234,13 @@ public class CompanyManagementFacade {
             actor -> subscriptions.updateRenewal(companyId, actor.userId(), autoRenew, plan));
     }
 
+    public void contactSupport(Long companyId, String message) {
+        run("contact_support", actor -> {
+            subscriptions.contactSupport(companyId, actor, message);
+            return null;
+        });
+    }
+
     public void useAssistantQuestion(Long companyId) {
         run("use_assistant_question", actor -> {
             subscriptions.useAssistantQuestion(companyId, actor.userId());

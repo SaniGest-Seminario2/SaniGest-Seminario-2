@@ -82,7 +82,7 @@ class SubscriptionNoticeIntegrationTest {
     }
 
     @ParameterizedTest
-    @EnumSource(Kind.class)
+    @EnumSource(value = Kind.class, mode = EnumSource.Mode.EXCLUDE, names = "SUPPORT_REQUEST")
     void everyNoticeBecomesAnEmailWithALinkToTheSubscription(Kind kind) {
         var email = delivered(event(kind));
         assertTrue(email.subject().contains("Ferretería <Central>"));
@@ -93,6 +93,34 @@ class SubscriptionNoticeIntegrationTest {
         assertTrue(email.htmlBody().contains("href=\"http://localhost:3000/team/subscription\""));
         assertTrue(email.htmlBody().contains("Ferretería &lt;Central&gt;"), "HTML escapado");
         assertFalse(email.htmlBody().contains(" th:"));
+        assertNull(email.replyTo());
+        assertFalse(email.textBody().contains("Abrir la ficha"));
+    }
+
+    private static SubscriptionNoticeEvent supportRequest(String message, String replyTo) {
+        return SubscriptionNoticeEvent.of(UUID.randomUUID(), Instant.parse("2027-01-21T15:00:00Z"),
+            new SubscriptionNoticeEvent.Data(42, Kind.SUPPORT_REQUEST, "Ferretería <Central>", "Dueno@Central.example", "PRO",
+                Instant.parse("2027-01-24T15:00:00Z"), null, null, null, message, replyTo));
+    }
+
+    @Test
+    void aMessageForSaniGestIsAnsweredToWhoWroteIt() {
+        var email = delivered(supportRequest("Hola <b>:\n¿por qué me suspendieron?", "Ana@Cliente.example"));
+        assertEquals("Mensaje de Ferretería <Central>", email.subject());
+        assertEquals("ana@cliente.example", email.replyTo());
+        assertTrue(email.textBody().contains("Hola <b>:\n¿por qué me suspendieron?"), email.textBody());
+        assertTrue(email.htmlBody().contains("Hola &lt;b&gt;:"), "HTML escapado");
+        assertTrue(email.htmlBody().contains("href=\"http://localhost:3000/platform/companies/42\""));
+        assertFalse(email.textBody().contains("no respondas"), email.textBody());
+        assertFalse(email.htmlBody().contains("no respondas"));
+    }
+
+    @Test
+    void aSupportMessageNeedsItsTextAndAValidReplyAddress() {
+        for (var bad : new SubscriptionNoticeEvent[] {supportRequest(null, "ana@cliente.example"),
+                supportRequest("Hola\u0000", "ana@cliente.example"), supportRequest("Hola", null), supportRequest("Hola", "ana")}) {
+            assertThrows(InvalidEventException.class, () -> validator.validate(JSON.writeValueAsString(bad), null));
+        }
     }
 
     @Test
