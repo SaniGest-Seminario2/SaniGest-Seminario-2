@@ -76,7 +76,10 @@ jobs:
         run: |
           read -ra services <<< "$SERVICES"
           sed -E 's/^([A-Z0-9_]+)=[[:space:]]*$/\1=ci-placeholder/' .env.example > .env
-          docker compose --ansi always build "${services[@]}"
+          # Sin "--ansi always": exige una consola interactiva, que el runner no tiene.
+          docker compose --progress plain build "${services[@]}"
+          source ../.github/scripts/log.sh
+          log_ok "Imágenes construidas: $SERVICES"
 
       - name: Preparar las librerías internas
         run: mvn -q -T1C install -DskipTests -pl "$MODULE" -am
