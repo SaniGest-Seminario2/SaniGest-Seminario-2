@@ -18,6 +18,8 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 
 public final class PlatformGrpcMapper {
@@ -46,6 +48,14 @@ public final class PlatformGrpcMapper {
             default -> throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
                 "result: Valor no permitido. Valores: APPROVED, DECLINED");
         };
+    }
+
+    public static LocalDate endsOn(String value) {
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "endsOn: Debe ser una fecha AAAA-MM-DD");
+        }
     }
 
     private static <E extends Enum<E>> E optional(Class<E> type, String field, String value) {
@@ -99,7 +109,7 @@ public final class PlatformGrpcMapper {
             .setBlockedAt(timestamp(c.blockedAt())).setAutoRenew(c.autoRenew()).setFailedRenewals(c.failedRenewals())
             .setActiveUsers(c.activeUsers()).setMaxUsers(c.plan().maxUsers()).setAssistantQuestions(c.assistantQuestions())
             .setMaxAssistantQuestions(c.plan().assistantQuestionsPerMonth()).setMaxInvoices(c.plan().maxInvoicesPerMonth())
-            .setCreatedAt(timestamp(c.createdAt())).setComplimentary(c.complimentary());
+            .setCreatedAt(timestamp(c.createdAt())).setComplimentary(c.complimentary()).setPaid(c.paid());
         if (c.lastActivity() != null) {
             company.setLastActivity(timestamp(c.lastActivity()));
         }

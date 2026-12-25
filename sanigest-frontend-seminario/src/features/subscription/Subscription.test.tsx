@@ -137,8 +137,27 @@ describe('SubscriptionTab', () => {
   })
 })
 
+it('una empresa suspendida lo explica y no ofrece pagar', async () => {
+  mockActorBackend('OWNER', OWNER)
+  mockSubscription({ ...ACTIVE, status: 'SUSPENDED' })
+  renderTab()
+  expect(await screen.findByText(/SaniGest suspendió esta empresa/)).toBeTruthy()
+  expect(screen.getByText('Suspendida')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Planes' })).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
 describe('SubscriptionBanner', () => {
   const renderBanner = () => renderAt('/', '/', <><SubscriptionBanner /><p>Contenido</p></>)
+
+  it('suspendida: no dice que venció', async () => {
+    server.use(http.get(apiUrl('/companies/1/permissions/me'), () =>
+      ok({ companyId: 1, membershipId: 'm', role: 'OWNER', permissions: OWNER, readOnly: true })))
+    mockSubscription({ ...ACTIVE, status: 'SUSPENDED' })
+    renderBanner()
+    expect(await screen.findByText('Empresa suspendida')).toBeTruthy()
+    expect(screen.queryByText(/venció/)).toBeNull()
+  })
 
   it('avisa del solo lectura a un cajero sin consultar la suscripción', async () => {
     server.use(http.get(apiUrl('/companies/1/permissions/me'), () =>

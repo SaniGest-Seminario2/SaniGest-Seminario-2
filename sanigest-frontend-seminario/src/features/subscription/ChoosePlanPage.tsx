@@ -43,7 +43,7 @@ export function ChoosePlanPage() {
       </OnboardingLayout>
     )
   }
-  if (!subscription.paymentsAvailable || subscription.status === 'ACTIVE') return <Navigate to="/" replace />
+  if (!subscription.paymentsAvailable || subscription.status === 'ACTIVE' || subscription.status === 'SUSPENDED') return <Navigate to="/" replace />
 
   const pay = async (plan: PlanCode) => {
     const { data } = await startCheckout({ companyId, plan })

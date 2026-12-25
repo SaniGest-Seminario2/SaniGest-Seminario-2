@@ -21,11 +21,12 @@ public final class PlatformBodies {
 
     /**
      * {@code blockedAt}: desde cuándo queda en solo lectura si no paga. {@code lastActivity} es {@code null} si no hay;
-     * {@code invoices.used}, si billing-service no respondió.
+     * {@code invoices.used}, si billing-service no respondió. {@code paid}: tiene o tuvo un plan pagado.
      */
     public record Company(long companyId, String name, String taxId, String plan, String status, String periodEnd,
                           String blockedAt, boolean autoRenew, int failedRenewals, Usage users, Usage invoices,
-                          Usage assistantQuestions, String lastActivity, String createdAt, boolean complimentary) {}
+                          Usage assistantQuestions, String lastActivity, String createdAt, boolean complimentary,
+                          boolean paid) {}
 
     public record CompanyDetail(Company company, String legalName, String email, List<Payment> payments) {}
 

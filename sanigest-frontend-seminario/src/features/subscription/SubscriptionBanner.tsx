@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from '@/shared/lib/formatDate'
 import { useNow } from '@/shared/hooks/useNow'
 import { Alert } from '@/shared/ui'
 import { useGetSubscriptionQuery } from './api/subscriptionApi'
-import { PLAN_LABELS, trialDaysLeft } from './model/types'
+import { PLAN_LABELS, SUSPENDED_TEXT, trialDaysLeft } from './model/types'
 import styles from './subscription.module.css'
 
 const TRIAL_NOTICE_DAYS = 7
@@ -24,11 +24,18 @@ export function SubscriptionBanner() {
   const now = useNow(60_000).getTime()
   const link = canRead ? <Link to="/team/subscription">Ver suscripción</Link> : 'Avisa al propietario de la empresa.'
 
+  if (permissions?.readOnly && currentData?.status === 'SUSPENDED') {
+    return (
+      <div className={styles.banner}>
+        <Alert variant="error" title="Empresa suspendida">{SUSPENDED_TEXT} {link}</Alert>
+      </div>
+    )
+  }
   if (permissions?.readOnly) {
     return (
       <div className={styles.banner}>
         <Alert variant="error" title="Empresa en solo lectura">
-          La suscripción venció: puedes consultar los datos, pero no registrar nada nuevo. Si la DGII
+          {currentData && 'La suscripción venció. '}Puedes consultar los datos, pero no registrar nada nuevo. Si la DGII
           rechazó una factura, aún puedes corregir el cliente y reenviarla. {link}
         </Alert>
       </div>

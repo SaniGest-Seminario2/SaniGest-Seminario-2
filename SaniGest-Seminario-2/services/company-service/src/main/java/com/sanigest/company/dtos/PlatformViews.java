@@ -31,7 +31,7 @@ public final class PlatformViews {
     public record CompanyRow(long id, String name, String legalName, String taxId, String email, SubscriptionPlan plan,
                              SubscriptionStatus status, Instant periodEnd, Instant blockedAt, boolean autoRenew,
                              int failedRenewals, int activeUsers, int assistantQuestions, Instant lastActivity,
-                             Instant createdAt, boolean complimentary) {}
+                             Instant createdAt, boolean complimentary, boolean paid) {}
 
     public record Payment(UUID id, long companyId, String companyName, SubscriptionPlan plan, BigDecimal amount,
                           String currency, boolean approved, String declineReason, Instant createdAt) {}

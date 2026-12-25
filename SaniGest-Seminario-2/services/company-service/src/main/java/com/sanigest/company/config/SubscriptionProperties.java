@@ -75,6 +75,15 @@ public record SubscriptionProperties(
     }
 
     /** Primer día del mes calendario local: los límites mensuales se renuevan con él. */
+    public static LocalDate today(Instant now) {
+        return LocalDate.ofInstant(now, ZONE);
+    }
+
+    /** Último segundo de ese día. */
+    public static Instant endOf(LocalDate day) {
+        return day.plusDays(1).atStartOfDay(ZONE).toInstant().minusSeconds(1);
+    }
+
     public static LocalDate month(Instant now) {
         return LocalDate.ofInstant(now, ZONE).withDayOfMonth(1);
     }

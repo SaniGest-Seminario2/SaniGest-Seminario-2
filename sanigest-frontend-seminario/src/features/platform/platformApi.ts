@@ -26,6 +26,13 @@ export const platformApi = baseApi.injectEndpoints({
     setComplimentaryPlan: build.mutation<PlatformCompanyDetail, { companyId: number; complimentary: boolean; reason: string }>({
       query: ({ companyId, ...body }) => ({ url: `/platform/companies/${companyId}/complimentary`, method: 'PUT', body }),
     }),
+    /** `endsOn`: AAAA-MM-DD, incluido ese día. */
+    extendTrial: build.mutation<PlatformCompanyDetail, { companyId: number; endsOn: string; reason: string }>({
+      query: ({ companyId, ...body }) => ({ url: `/platform/companies/${companyId}/trial`, method: 'PUT', body }),
+    }),
+    setSuspension: build.mutation<PlatformCompanyDetail, { companyId: number; suspended: boolean; reason: string }>({
+      query: ({ companyId, ...body }) => ({ url: `/platform/companies/${companyId}/suspension`, method: 'PUT', body }),
+    }),
     getPlatformPayments: build.query<Page<PlatformPayment>, PaymentsParams>({
       query: (params) => ({ url: '/platform/payments', params: present(params) }),
     }),
@@ -37,5 +44,5 @@ export const platformApi = baseApi.injectEndpoints({
 
 export const {
   useGetPlatformSummaryQuery, useGetPlatformCompaniesQuery, useOpenPlatformCompanyMutation, useGetPlatformPaymentsQuery,
-  useGetPlatformAccessesQuery, useSetComplimentaryPlanMutation,
+  useGetPlatformAccessesQuery, useSetComplimentaryPlanMutation, useExtendTrialMutation, useSetSuspensionMutation,
 } = platformApi

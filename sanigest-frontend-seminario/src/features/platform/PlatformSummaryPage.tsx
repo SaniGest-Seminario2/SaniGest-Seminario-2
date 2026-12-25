@@ -45,6 +45,7 @@ function SummaryView({ summary: s }: { summary: PlatformSummary }) {
         <StatusCard to="PAST_DUE" label="Pago pendiente" value={s.statuses.PAST_DUE} />
         <StatusCard to="READ_ONLY" label="Vencidas" value={s.statuses.READ_ONLY} />
         <StatusCard to="CANCELED" label="Canceladas" value={s.statuses.CANCELED} />
+        <StatusCard to="SUSPENDED" label="Suspendidas" value={s.statuses.SUSPENDED} />
       </section>
       <section className={styles.cards} aria-label="Ingresos y pruebas">
         <div>

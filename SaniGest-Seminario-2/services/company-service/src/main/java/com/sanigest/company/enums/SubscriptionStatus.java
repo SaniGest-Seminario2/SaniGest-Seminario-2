@@ -8,9 +8,11 @@ public enum SubscriptionStatus {
     PAST_DUE,
     READ_ONLY,
     /** El propietario canceló la renovación y el periodo pagado terminó. */
-    CANCELED;
+    CANCELED,
+    /** La suspendió SaniGest: no se arregla pagando. */
+    SUSPENDED;
 
     public boolean blocksWrites() {
-        return this == READ_ONLY || this == CANCELED;
+        return this == READ_ONLY || this == CANCELED || this == SUSPENDED;
     }
 }

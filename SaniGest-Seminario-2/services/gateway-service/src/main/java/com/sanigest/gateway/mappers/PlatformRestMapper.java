@@ -66,7 +66,8 @@ public final class PlatformRestMapper {
             new Usage(c.getActiveUsers(), c.getMaxUsers()),
             new Usage(invoices.map(issued -> issued.getOrDefault(c.getCompanyId(), 0)).orElse(null), c.getMaxInvoices()),
             new Usage(c.getAssistantQuestions(), c.getMaxAssistantQuestions()),
-            c.hasLastActivity() ? instant(c.getLastActivity()) : null, instant(c.getCreatedAt()), c.getComplimentary());
+            c.hasLastActivity() ? instant(c.getLastActivity()) : null, instant(c.getCreatedAt()), c.getComplimentary(),
+            c.getPaid());
     }
 
     private static <T> PageBody<T> page(List<T> items, PageInfo page) {

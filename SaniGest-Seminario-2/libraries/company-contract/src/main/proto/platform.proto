@@ -18,6 +18,10 @@ service PlatformService {
   rpc OpenPlatformCompany(OpenPlatformCompanyRequest) returns (PlatformCompanyDetailResponse);
   // Da o quita el plan Pro sin costo. Exige un motivo, que queda registrado. Repetirlo no cambia nada.
   rpc SetComplimentaryPlan(SetComplimentaryPlanRequest) returns (PlatformCompanyDetailResponse);
+  // Mueve el fin de la prueba de una empresa sin plan pagado. Exige un motivo. Repetir la misma fecha no cambia nada.
+  rpc ExtendTrial(ExtendTrialRequest) returns (PlatformCompanyDetailResponse);
+  // Suspende (solo lectura, sin cobros) o reactiva una empresa. Exige un motivo. Repetirlo no cambia nada.
+  rpc SetCompanySuspension(SetCompanySuspensionRequest) returns (PlatformCompanyDetailResponse);
   rpc ListPlatformPayments(ListPlatformPaymentsRequest) returns (ListPlatformPaymentsResponse);
   rpc ListPlatformAccesses(ListPlatformAccessesRequest) returns (ListPlatformAccessesResponse);
 }
@@ -25,7 +29,7 @@ service PlatformService {
 message GetPlatformSummaryRequest {}
 
 message PlatformStatusCount {
-  string status = 1;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED
+  string status = 1;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED, SUSPENDED
   int32 companies = 2;
 }
 
@@ -74,6 +78,7 @@ message PlatformCompany {
   google.protobuf.Timestamp last_activity = 15;   // ausente si no hay
   google.protobuf.Timestamp created_at = 16;
   bool complimentary = 17;                    // Pro sin costo: no vence ni se cobra
+  bool paid = 18;                             // tiene o tuvo un plan pagado; si no, se puede extender su prueba
 }
 
 message ListPlatformCompaniesResponse {
@@ -89,6 +94,18 @@ message OpenPlatformCompanyRequest {
 message SetComplimentaryPlanRequest {
   int64 company_id = 1;
   bool complimentary = 2;
+  string reason = 3;                          // de 5 a 200 caracteres
+}
+
+message ExtendTrialRequest {
+  int64 company_id = 1;
+  string ends_on = 2;                         // AAAA-MM-DD, incluido ese día (America/Santo_Domingo)
+  string reason = 3;                          // de 5 a 200 caracteres
+}
+
+message SetCompanySuspensionRequest {
+  int64 company_id = 1;
+  bool suspended = 2;
   string reason = 3;                          // de 5 a 200 caracteres
 }
 
@@ -125,7 +142,7 @@ message PlatformAccess {
   string id = 1;
   google.protobuf.Timestamp occurred_at = 2;
   string actor_email = 3;
-  string action = 4;                          // SUMMARY_VIEWED, COMPANIES_VIEWED, COMPANY_OPENED, PAYMENTS_VIEWED, ACCESSES_VIEWED, COMPLIMENTARY_GRANTED, COMPLIMENTARY_REVOKED
+  string action = 4;                          // SUMMARY_VIEWED, COMPANIES_VIEWED, COMPANY_OPENED, PAYMENTS_VIEWED, ACCESSES_VIEWED, COMPLIMENTARY_GRANTED, COMPLIMENTARY_REVOKED, TRIAL_EXTENDED, COMPANY_SUSPENDED, COMPANY_REACTIVATED
   int64 company_id = 5;                       // 0 si no es de una empresa
   string company_name = 6;
   string reason = 7;

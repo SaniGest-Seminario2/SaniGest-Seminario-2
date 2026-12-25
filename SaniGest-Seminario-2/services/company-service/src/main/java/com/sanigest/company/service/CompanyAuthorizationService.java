@@ -37,7 +37,7 @@ public class CompanyAuthorizationService {
     static final String ACCESS_DENIED = "No tiene permisos para realizar esta operación en la empresa";
 
     /** Se muestra solo a un miembro cuyo rol sí tiene el permiso: no revela nada a terceros. */
-    static final String READ_ONLY = "La suscripción de la empresa venció: solo puede consultar sus datos";
+    static final String READ_ONLY = "La empresa está en solo lectura: puede consultar sus datos, pero no modificarlos";
 
     private final CompanyMembershipRepository memberships;
     private final SubscriptionAccess subscriptions;

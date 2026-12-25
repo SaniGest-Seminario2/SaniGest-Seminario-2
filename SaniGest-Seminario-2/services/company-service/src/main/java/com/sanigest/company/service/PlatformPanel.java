@@ -10,6 +10,7 @@ import com.sanigest.company.dtos.PlatformViews.CompanyFilter;
 import com.sanigest.company.dtos.PlatformViews.CompanyRow;
 import com.sanigest.company.dtos.PlatformViews.Payment;
 import com.sanigest.company.dtos.PlatformViews.Summary;
+import com.sanigest.company.entity.CompanySubscription;
 import com.sanigest.company.enums.PlatformAction;
 import com.sanigest.company.enums.PlatformSituation;
 import com.sanigest.company.repository.CompanySubscriptionRepository;
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -36,6 +38,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlatformPanel {
 
     static final String REASON_LENGTH = "reason: Escriba el motivo, de 5 a 200 caracteres";
+    static final String NOT_EXTENDABLE = "Solo se extiende la prueba de una empresa sin plan pagado, sin Pro sin costo y sin suspender";
+    static final int MAX_TRIAL_DAYS = 90;
+    static final String TRIAL_END = "endsOn: Elija una fecha posterior al fin actual de la prueba y a no más de "
+        + MAX_TRIAL_DAYS + " días de hoy";
     private static final int MIN_REASON = 5;
     private static final int MAX_REASON = 200;
     private static final int MONTHS = 6;
@@ -93,19 +99,66 @@ public class PlatformPanel {
     @Transactional
     public CompanyDetail setComplimentary(CurrentUserIdentity actor, long companyId, boolean complimentary, String reason) {
         String why = requireReason(reason);
-        // Bloqueada: un pago o una renovación a la vez se aplica antes o después, no a medias.
-        var subscription = subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(PlatformPanel::notFound);
+        var subscription = locked(companyId);
         boolean changes = subscription.isComplimentary() != complimentary;
         if (changes && complimentary) {
             subscription.grantComplimentary();
         } else if (changes) {
             subscription.revokeComplimentary(clock.instant(), properties.grace());
         }
+        return changed(actor, companyId, changes,
+            complimentary ? PlatformAction.COMPLIMENTARY_GRANTED : PlatformAction.COMPLIMENTARY_REVOKED, why);
+    }
+
+    /**
+     * Alarga la prueba hasta el final de {@code endsOn}, también si ya venció. Se pide la fecha y no los días a sumar para
+     * que repetirlo no la alargue dos veces.
+     */
+    @Transactional
+    public CompanyDetail extendTrial(CurrentUserIdentity actor, long companyId, LocalDate endsOn, String reason) {
+        String why = requireReason(reason);
+        var subscription = locked(companyId);
+        if (subscription.isPaid() || subscription.isComplimentary() || subscription.isSuspended()) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_EXTENDABLE);
+        }
+        Instant now = clock.instant();
+        Instant end = SubscriptionProperties.endOf(endsOn);
+        boolean changes = !end.equals(subscription.getPeriodEnd());
+        if (end.isBefore(subscription.getPeriodEnd()) || !end.isAfter(now)
+                || endsOn.isAfter(SubscriptionProperties.today(now).plusDays(MAX_TRIAL_DAYS))) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, TRIAL_END);
+        }
+        if (changes) {
+            subscription.extendTrial(end, properties.grace());
+        }
+        return changed(actor, companyId, changes, PlatformAction.TRIAL_EXTENDED, why);
+    }
+
+    /** Suspende (solo lectura, sin cobros) o reactiva una empresa. Repetirlo no cambia ni anota nada. */
+    @Transactional
+    public CompanyDetail setSuspended(CurrentUserIdentity actor, long companyId, boolean suspended, String reason) {
+        String why = requireReason(reason);
+        var subscription = locked(companyId);
+        boolean changes = subscription.isSuspended() != suspended;
+        if (changes && suspended) {
+            subscription.suspend();
+        } else if (changes) {
+            subscription.reactivate(clock.instant(), properties.grace());
+        }
+        return changed(actor, companyId, changes,
+            suspended ? PlatformAction.COMPANY_SUSPENDED : PlatformAction.COMPANY_REACTIVATED, why);
+    }
+
+    /** Bloqueada: un pago o una renovación a la vez se aplica antes o después, no a medias. */
+    private CompanySubscription locked(long companyId) {
+        return subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(PlatformPanel::notFound);
+    }
+
+    private CompanyDetail changed(CurrentUserIdentity actor, long companyId, boolean changes, PlatformAction action, String why) {
         subscriptions.flush();
         var detail = detail(companyId);
         if (changes) {
-            save(actor, complimentary ? PlatformAction.COMPLIMENTARY_GRANTED : PlatformAction.COMPLIMENTARY_REVOKED,
-                companyId, detail.company().name(), why);
+            save(actor, action, companyId, detail.company().name(), why);
         }
         return detail;
     }

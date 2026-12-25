@@ -1,6 +1,6 @@
 /** Contrato: docs/subscriptions.md del backend. */
 export type PlanCode = 'BASIC' | 'PRO'
-export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'READ_ONLY' | 'CANCELED'
+export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'READ_ONLY' | 'CANCELED' | 'SUSPENDED'
 
 export type PlanBody = {
   code: PlanCode
@@ -82,4 +82,8 @@ export const STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
   PAST_DUE: 'Pago pendiente',
   READ_ONLY: 'Solo lectura',
   CANCELED: 'Cancelada',
+  SUSPENDED: 'Suspendida',
 }
+
+/** No se arregla pagando: la reactiva SaniGest. */
+export const SUSPENDED_TEXT = 'SaniGest suspendió esta empresa. Puedes consultar y exportar los datos, pero no registrar nada nuevo ni pagar. Escribe a SaniGest para reactivarla.'

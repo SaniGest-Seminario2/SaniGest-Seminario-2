@@ -1,5 +1,6 @@
 package com.sanigest.grpc.company;
 
+import com.sanigest.contract.company.v1.ExtendTrialRequest;
 import com.sanigest.contract.company.v1.GetPlatformSummaryRequest;
 import com.sanigest.contract.company.v1.ListPlatformAccessesRequest;
 import com.sanigest.contract.company.v1.ListPlatformAccessesResponse;
@@ -11,6 +12,7 @@ import com.sanigest.contract.company.v1.OpenPlatformCompanyRequest;
 import com.sanigest.contract.company.v1.PlatformCompanyDetailResponse;
 import com.sanigest.contract.company.v1.PlatformServiceGrpc;
 import com.sanigest.contract.company.v1.PlatformSummaryResponse;
+import com.sanigest.contract.company.v1.SetCompanySuspensionRequest;
 import com.sanigest.contract.company.v1.SetComplimentaryPlanRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
@@ -61,6 +63,16 @@ public class PlatformServiceClient {
     public void setComplimentaryPlan(SetComplimentaryPlanRequest request, String authorization,
             StreamObserver<PlatformCompanyDetailResponse> observer) {
         authenticatedStub(authorization).setComplimentaryPlan(request, observer);
+    }
+
+    public void extendTrial(ExtendTrialRequest request, String authorization,
+            StreamObserver<PlatformCompanyDetailResponse> observer) {
+        authenticatedStub(authorization).extendTrial(request, observer);
+    }
+
+    public void setCompanySuspension(SetCompanySuspensionRequest request, String authorization,
+            StreamObserver<PlatformCompanyDetailResponse> observer) {
+        authenticatedStub(authorization).setCompanySuspension(request, observer);
     }
 
     public void listPlatformPayments(ListPlatformPaymentsRequest request, String authorization,

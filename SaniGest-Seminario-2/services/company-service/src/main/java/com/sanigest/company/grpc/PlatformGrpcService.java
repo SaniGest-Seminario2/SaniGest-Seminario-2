@@ -53,24 +53,28 @@ public class PlatformGrpcService extends PlatformServiceGrpc.PlatformServiceImpl
     @Override
     public void openPlatformCompany(OpenPlatformCompanyRequest request,
             StreamObserver<PlatformCompanyDetailResponse> observer) {
-        unary("OpenPlatformCompany", observer, actor -> {
-            if (request.getCompanyId() <= 0) {
-                throw CommonErrors.invalidCompanyId();
-            }
-            return PlatformGrpcMapper.toResponse(panel.open(actor, request.getCompanyId(), request.getReason()));
-        });
+        unary("OpenPlatformCompany", observer, actor -> PlatformGrpcMapper.toResponse(
+            panel.open(actor, companyId(request.getCompanyId()), request.getReason())));
     }
 
     @Override
     public void setComplimentaryPlan(SetComplimentaryPlanRequest request,
             StreamObserver<PlatformCompanyDetailResponse> observer) {
-        unary("SetComplimentaryPlan", observer, actor -> {
-            if (request.getCompanyId() <= 0) {
-                throw CommonErrors.invalidCompanyId();
-            }
-            return PlatformGrpcMapper.toResponse(panel.setComplimentary(actor, request.getCompanyId(),
-                request.getComplimentary(), request.getReason()));
-        });
+        unary("SetComplimentaryPlan", observer, actor -> PlatformGrpcMapper.toResponse(panel.setComplimentary(actor,
+            companyId(request.getCompanyId()), request.getComplimentary(), request.getReason())));
+    }
+
+    @Override
+    public void extendTrial(ExtendTrialRequest request, StreamObserver<PlatformCompanyDetailResponse> observer) {
+        unary("ExtendTrial", observer, actor -> PlatformGrpcMapper.toResponse(panel.extendTrial(actor,
+            companyId(request.getCompanyId()), PlatformGrpcMapper.endsOn(request.getEndsOn()), request.getReason())));
+    }
+
+    @Override
+    public void setCompanySuspension(SetCompanySuspensionRequest request,
+            StreamObserver<PlatformCompanyDetailResponse> observer) {
+        unary("SetCompanySuspension", observer, actor -> PlatformGrpcMapper.toResponse(panel.setSuspended(actor,
+            companyId(request.getCompanyId()), request.getSuspended(), request.getReason())));
     }
 
     @Override
@@ -85,6 +89,13 @@ public class PlatformGrpcService extends PlatformServiceGrpc.PlatformServiceImpl
             StreamObserver<ListPlatformAccessesResponse> observer) {
         unary("ListPlatformAccesses", observer, actor -> PlatformGrpcMapper.toAccesses(
             panel.accesses(actor, PageQuery.of(request.getPage(), request.getSize()))));
+    }
+
+    private static long companyId(long id) {
+        if (id <= 0) {
+            throw CommonErrors.invalidCompanyId();
+        }
+        return id;
     }
 
     private <T> void unary(String operation, StreamObserver<T> observer, Function<CurrentUserIdentity, T> call) {

@@ -11,7 +11,7 @@ import com.sanigest.company.policy.CompanyRolePermissions;
 /**
  * Acceso verificado de un usuario a una empresa: proviene de una membresía ACTIVE en el momento de la consulta.
  * Inmutable y sin entidades JPA, para poder usarse fuera de la transacción que lo obtuvo.
- * {@code readOnly}: la suscripción de la empresa venció y solo quedan los permisos de consulta.
+ * {@code readOnly}: la suscripción venció o SaniGest suspendió la empresa, y solo quedan los permisos de consulta.
  * {@code plan}: el plan cuyos límites se aplican; {@code null} si no se aplica ninguno.
  */
 public record CompanyAccess(UUID membershipId, Long companyId, UUID userId, CompanyRole role, boolean readOnly,

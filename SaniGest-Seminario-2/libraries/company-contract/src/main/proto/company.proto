@@ -474,7 +474,7 @@ message SubscriptionResponse {
   int64 company_id = 1;
   string plan = 2;
   string next_plan = 3;                       // plan de la próxima renovación
-  string status = 4;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED
+  string status = 4;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED, SUSPENDED
   google.protobuf.Timestamp period_end = 5;
   google.protobuf.Timestamp grace_until = 6;
   bool auto_renew = 7;
