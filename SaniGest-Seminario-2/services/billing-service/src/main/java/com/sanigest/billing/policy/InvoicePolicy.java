@@ -113,7 +113,7 @@ public final class InvoicePolicy {
         }
     }
 
-    private static boolean positive(BigDecimal value, String field, ValidationErrors errors) {
+    static boolean positive(BigDecimal value, String field, ValidationErrors errors) {
         if (value == null) return required(null, field, errors);
         if (value.signum() <= 0) return reject(field, "Debe ser mayor que 0", errors);
         if (value.stripTrailingZeros().scale() > MAX_QUANTITY_DECIMALS) {

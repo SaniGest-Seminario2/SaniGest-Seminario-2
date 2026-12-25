@@ -46,6 +46,30 @@ def sale(sale_id: str | None = None, *, event_id: str | None = None, issue_date:
     }
 
 
+def credit(sale_id: str, quantity: str = "1", *, number: str = "NC-000001") -> dict:
+    """Devuelve ``quantity`` de las 2 resmas de :func:`sale`; con ``"all"``, la venta entera."""
+    note_id = str(uuid.uuid4())
+    part = {"1": ("1000.00", "100.00", "162.00", "1062.00"), "2": ("2000.00", "200.00", "324.00", "2124.00")}
+    keys = ("subtotal", "discount", "itbis", "total")
+    lines = [{"saleLine": 1, "quantity": "2" if quantity == "all" else quantity,
+              **dict(zip(keys, part["2" if quantity == "all" else quantity], strict=True))}]
+    totals = lines[0]
+    if quantity == "all":
+        lines.append({"saleLine": 2, "quantity": "1", "subtotal": "500.00", "discount": "0.00", "itbis": "0.00",
+                      "total": "500.00"})
+        totals = dict(zip(keys, ("2500.00", "200.00", "324.00", "2624.00"), strict=True))
+    return {
+        "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, "credit:" + note_id)),
+        "eventType": "billing.sale.credited",
+        "eventVersion": 1,
+        "occurredAt": "2026-12-22T14:30:00Z",
+        "aggregateType": "SALES_INVOICE",
+        "aggregateId": sale_id,
+        "data": {"creditNoteId": note_id, "saleId": sale_id, "companyId": COMPANY, "number": number,
+                 "creditDate": "2026-12-22", **{k: totals[k] for k in keys}, "lines": lines},
+    }
+
+
 def purchase(kind: str = "PURCHASE", purchase_id: str | None = None, *, document_date: str = "2026-12-20") -> dict:
     purchase_id = purchase_id or str(uuid.uuid4())
     lines = {

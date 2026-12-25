@@ -37,7 +37,7 @@ class InvoiceMailOutboxIntegrationTest {
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final InvoiceMailing MAILING = new InvoiceMailing("compras@duarte.example",
-        new InvoiceSender("Ferretería Central", "ventas@central.example", true, "Gracias por su compra"));
+        new InvoiceSender("Ferretería Central", "ventas@central.example", true, "Gracias por su compra", "131000009", false));
 
     @Autowired private InvoiceService service;
     @Autowired private InvoiceRepository repository;
@@ -78,6 +78,8 @@ class InvoiceMailOutboxIntegrationTest {
         assertEquals("compras@duarte.example", data.recipientEmail());
         assertEquals("Ferretería Central", data.companyName());
         assertEquals("Gracias por su compra", data.invoiceFooter());
+        assertEquals("131000009", data.companyTaxId());
+        assertNull(data.electronic());
     }
 
     @Test

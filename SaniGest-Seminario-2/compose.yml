@@ -435,6 +435,8 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       PURCHASING_DB_URL: jdbc:postgresql://purchasing-db:5432/sanigest_purchasing
       PURCHASING_DB_USERNAME: purchasing
+      # Facturas electronicas de proveedores (docs/received-invoice-api.md).
+      ECF_PROVIDER: ${ECF_PROVIDER:-none}
       # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}

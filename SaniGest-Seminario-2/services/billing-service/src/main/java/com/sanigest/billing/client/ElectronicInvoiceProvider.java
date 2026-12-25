@@ -2,6 +2,7 @@ package com.sanigest.billing.client;
 
 import com.sanigest.billing.dtos.ElectronicInvoiceDocument;
 import com.sanigest.billing.dtos.ElectronicInvoiceResult;
+import com.sanigest.billing.entity.VoidedRange;
 
 /**
  * Quien firma la factura electrónica, la envía a la DGII y consulta el resultado. Cambiar de proveedor es escribir otra
@@ -24,4 +25,11 @@ public interface ElectronicInvoiceProvider {
      * @throws ElectronicProviderUnavailableException si no hay respuesta; se reintenta más tarde
      */
     ElectronicInvoiceResult status(ElectronicInvoiceDocument document);
+
+    /**
+     * Comunica que unos e-NCF no se usarán. Se repite mientras el resultado no sea final: debe ser idempotente por rango.
+     *
+     * @throws ElectronicProviderUnavailableException si no hay respuesta; se reintenta más tarde
+     */
+    ElectronicVoidResult voidRange(VoidedRange range);
 }

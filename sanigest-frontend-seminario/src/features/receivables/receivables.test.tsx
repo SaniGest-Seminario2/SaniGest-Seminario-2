@@ -489,7 +489,7 @@ describe('contrato del backend', () => {
       items: [{
         invoiceId: FIRST, invoiceNumber: 'FAC-000777', ncf: 'B0100000777', customerId: 'c1', customerName: 'Cliente Servidor',
         // Vence en el futuro según el navegador, pero el servidor dice 7 días de atraso: manda el servidor.
-        issueDate: '2026-01-01', dueDate: '2099-01-01', total: '777.00', collected: zero, balance: '777.00',
+        issueDate: '2026-01-01', dueDate: '2099-01-01', total: '777.00', credited: '0.00', collected: zero, balance: '777.00',
         paymentStatus: 'PENDING', daysOverdue: 7,
       }],
       page: 0, size: 20, totalElements: 1, totalPages: 1,

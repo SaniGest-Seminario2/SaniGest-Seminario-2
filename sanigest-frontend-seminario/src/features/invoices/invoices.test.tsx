@@ -10,7 +10,7 @@ import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
-import { createInvoicesHandlers, EXEMPT_RATE, exhaustNcfSequence, NCF_EXHAUSTED, resetInvoicesMock } from '@/mocks/invoices'
+import { createInvoicesHandlers, EXEMPT_RATE, exhaustNcfSequence, MOCK_ISSUER, NCF_EXHAUSTED, resetInvoicesMock } from '@/mocks/invoices'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { ONLY_CASH } from '@/features/shared-ledger/model/cashPayment'
@@ -620,6 +620,21 @@ describe('ficha', () => {
     expect(screen.queryByText(/cobro|anular|nota de crédito/i)).toBeNull()
     await userEvent.click(button('Imprimir'))
     expect(print).toHaveBeenCalledOnce()
+  })
+
+  it('la impresa lleva el nombre y RNC guardados al emitir; un borrador, los de la empresa', async () => {
+    let asked = 0
+    server.use(http.get(apiUrl('/companies/1'), () => {
+      asked += 1
+      return ok({ id: 1, name: 'Nombre actual', taxId: '00100000008' })
+    }))
+    const issuer = async () => (await screen.findByRole('group', { name: 'Emisor' })).textContent
+    setup(FIRST)
+    expect(await issuer()).toBe(`${MOCK_ISSUER.name}RNC 131-00000-9`)
+    expect(asked).toBe(0)
+    cleanup()
+    setup(DRAFT)
+    expect(await issuer()).toBe('Nombre actualCédula 001-0000000-8')
   })
 
   it('líneas exentas y gravadas a tasa 0 se distinguen', async () => {

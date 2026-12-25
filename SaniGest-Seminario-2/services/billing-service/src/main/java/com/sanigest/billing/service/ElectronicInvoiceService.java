@@ -5,8 +5,11 @@ import com.sanigest.billing.dtos.ElectronicInvoiceDocument;
 import com.sanigest.billing.dtos.ElectronicInvoiceResult;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.entity.ElectronicInvoice;
+import com.sanigest.billing.entity.CreditNote;
+import com.sanigest.billing.entity.FiscalDocument;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.messaging.InvoiceMailOutbox;
+import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.ElectronicInvoiceRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 
@@ -41,6 +44,7 @@ public class ElectronicInvoiceService {
 
     private final ElectronicInvoiceRepository repository;
     private final InvoiceRepository invoices;
+    private final CreditNoteRepository creditNotes;
     private final InvoiceMailOutbox mailOutbox;
     private final ElectronicInvoicing electronic;
     private final Clock clock;
@@ -49,12 +53,13 @@ public class ElectronicInvoiceService {
     private final Duration maxBackoff;
 
     public ElectronicInvoiceService(ElectronicInvoiceRepository repository, InvoiceRepository invoices,
-            InvoiceMailOutbox mailOutbox, ElectronicInvoicing electronic, Clock clock,
+            CreditNoteRepository creditNotes, InvoiceMailOutbox mailOutbox, ElectronicInvoicing electronic, Clock clock,
             @Value("${billing.electronic.check-interval:10s}") Duration checkInterval,
             @Value("${billing.electronic.initial-backoff:15s}") Duration initialBackoff,
             @Value("${billing.electronic.max-backoff:30m}") Duration maxBackoff) {
         this.repository = repository;
         this.invoices = invoices;
+        this.creditNotes = creditNotes;
         this.mailOutbox = mailOutbox;
         this.electronic = electronic;
         this.clock = clock;
@@ -69,7 +74,13 @@ public class ElectronicInvoiceService {
         repository.save(new ElectronicInvoice(invoice, issuerTaxId, electronic.simulated(), mailing, now()));
     }
 
-    /** Las de {@code invoiceIds} que son electrónicas. Los ids deben venir de una consulta ya filtrada por empresa. */
+    /** Lo mismo para una nota de crédito. No envía correo. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void issued(CreditNote note, String issuerTaxId) {
+        repository.save(new ElectronicInvoice(note, issuerTaxId, electronic.simulated(), null, now()));
+    }
+
+    /** Las de {@code invoiceIds} (facturas o notas de crédito) que son electrónicas. Los ids deben venir de una consulta ya filtrada por empresa. */
     @Transactional(readOnly = true)
     public Map<UUID, ElectronicInvoice> find(Collection<UUID> invoiceIds) {
         return repository.findAllById(invoiceIds).stream()
@@ -88,10 +99,20 @@ public class ElectronicInvoiceService {
             .filter(e -> e.getNextAttemptAt() != null && !e.getNextAttemptAt().isAfter(now()));
         return row.map(e -> {
             e.claim(now().plus(LEASE));
-            var invoice = invoices.findByCompanyIdAndId(e.getCompanyId(), invoiceId).orElseThrow();
-            invoice.getLines().size();
-            return new ElectronicInvoiceDocument(e.getIssuerTaxId(), invoice, e.getTrackId());
+            return new ElectronicInvoiceDocument(e.getIssuerTaxId(), document(e), e.getTrackId());
         });
+    }
+
+    /** Con las líneas cargadas: se usa fuera de la transacción. */
+    private FiscalDocument document(ElectronicInvoice row) {
+        if (row.isCreditNote()) {
+            var note = creditNotes.findByCompanyIdAndId(row.getCompanyId(), row.getInvoiceId()).orElseThrow();
+            note.getLines().size();
+            return note;
+        }
+        var invoice = invoices.findByCompanyIdAndId(row.getCompanyId(), row.getInvoiceId()).orElseThrow();
+        invoice.getLines().size();
+        return invoice;
     }
 
     /** Guarda la respuesta y, si la DGII la aceptó, deja en el outbox el correo del cliente. */
@@ -105,7 +126,7 @@ public class ElectronicInvoiceService {
         if (row.getStatus().isAccepted()) {
             var mailing = row.takeMailing();
             if (mailing != null) {
-                mailOutbox.issued(invoices.findByCompanyIdAndId(row.getCompanyId(), invoiceId).orElseThrow(), mailing);
+                mailOutbox.issued(invoices.findByCompanyIdAndId(row.getCompanyId(), invoiceId).orElseThrow(), mailing, row);
             }
         }
     }

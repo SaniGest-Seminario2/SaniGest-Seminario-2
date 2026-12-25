@@ -183,6 +183,7 @@ Compatibilidad: tablas `role="presentation"`, CSS **inline** para todo lo esenci
 adaptación móvil, que puede ignorarse sin perder legibilidad), ancho máximo 600 px, botón como celda con fondo
 (`bgcolor`) + enlace, fuentes del sistema, sin JavaScript, CSS Grid, hojas o fuentes remotas, imágenes, formularios,
 iframes ni píxeles de seguimiento. Los comentarios internos son de parser (`<!--/* */-->`) y no llegan al correo.
+La única imagen es el QR de la factura electrónica, incluida en el propio mensaje ([invoice-email.md](invoice-email.md)).
 **No se ha probado en Gmail, Outlook ni Apple Mail reales**: solo se verificó visualmente en un motor Chromium (Edge
 headless) a 760 px y 520 px. Antes de producción conviene una prueba en clientes reales (p. ej. Litmus/Email on Acid o
 envíos a buzones de prueba).

@@ -1,6 +1,9 @@
 /*[- invoice-issued v1 (es), version de texto plano. Modo TEXT: sin escapado HTML (no es HTML).
       Variables: applicationName, companyName, customerName, invoiceNumber, fiscalReceipt, issueDate, paymentTerms,
-      subtotal, discount, itbis, total, contact, footer. -]*/Factura [(${invoiceNumber})] de [(${companyName})]
+      subtotal, discount, itbis, total, contact, footer. Opcionales: issuerTaxId, testNotice, securityCode, signedAt,
+      qrUrl. -]*/Factura [(${invoiceNumber})] de [(${companyName})][# th:if="${issuerTaxId}"] ([(${issuerTaxId})])[/][# th:if="${testNotice}"]
+
+[(${testNotice})][/]
 
 Hola, [(${customerName})]:
 
@@ -14,7 +17,11 @@ Subtotal:  [(${subtotal})]
 Descuento: [(${discount})]
 ITBIS:     [(${itbis})]
 Total:     [(${total})]
-
+[# th:if="${qrUrl}"]
+Verificar en la DGII: [(${qrUrl})]
+[# th:if="${securityCode}"]Código de seguridad: [(${securityCode})]
+[/][# th:if="${signedAt}"]Fecha de firma: [(${signedAt})]
+[/][/]
 [(${contact})]
 
 [(${footer})]

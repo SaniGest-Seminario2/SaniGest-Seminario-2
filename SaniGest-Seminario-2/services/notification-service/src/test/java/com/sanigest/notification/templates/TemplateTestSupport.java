@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.thymeleaf.templatemode.TemplateMode;
 import com.sanigest.notification.dtos.TemplateIdentifier;
@@ -39,7 +40,7 @@ final class TemplateTestSupport {
     static NotificationTemplateCatalog catalogWith(java.util.Set<Integer> versions, java.util.Set<String> languages) {
         return new NotificationTemplateCatalog(Map.of(NotificationType.COMPANY_INVITATION,
             new NotificationTemplateCatalog.Definition(NotificationType.COMPANY_INVITATION, "company-invitation", versions,
-                languages, "es", NotificationTemplateCatalog.COMPANY_INVITATION_VARIABLES)));
+                languages, "es", NotificationTemplateCatalog.COMPANY_INVITATION_VARIABLES, Set.of())));
     }
 
     static Map<String, Object> variables(String companyName) {

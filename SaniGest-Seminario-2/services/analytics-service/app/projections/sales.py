@@ -4,6 +4,7 @@ from psycopg import AsyncConnection
 
 from app.contracts.sale_recorded import SaleRecordedEvent
 from app.projections.common import claim
+from app.projections.credits import subtract_credits
 
 
 async def apply_sale(conn: AsyncConnection, event: SaleRecordedEvent) -> bool:
@@ -34,4 +35,5 @@ async def apply_sale(conn: AsyncConnection, event: SaleRecordedEvent) -> bool:
                       ln.quantity, ln.unit_price, ln.subtotal, ln.discount, ln.itbis, ln.total)
                      for i, ln in enumerate(d.lines, start=1)],
                 )
+            await subtract_credits(conn, d.sale_id)
     return True

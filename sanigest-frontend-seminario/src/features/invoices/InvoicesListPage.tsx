@@ -15,6 +15,7 @@ import { useGetInvoicesQuery } from './api/invoicesApi'
 import { ElectronicStatusBadge } from './ElectronicStatusBadge'
 import { InvoicesGuard } from './InvoicesGuard'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
+import { isAnnulled } from './model/creditNotes'
 import { useInvoicesAccess } from './model/invoicesAccess'
 import {
   PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, STATUS_FILTER_LABELS, STATUS_FILTERS,
@@ -48,7 +49,7 @@ const COLUMNS: readonly Column<InvoiceSummary>[] = [
   { key: 'total', header: 'Total', render: (i) => formatMoney(i.total) },
   { key: 'status', header: 'Estado', render: (i) => (
     <>
-      <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} />
+      <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled(i)} />
       {/* Aceptada es lo normal: solo se muestra lo que falta o hay que resolver. */}
       {i.electronicStatus && i.electronicStatus !== 'ACCEPTED' && <> <ElectronicStatusBadge status={i.electronicStatus} /></>}
     </>

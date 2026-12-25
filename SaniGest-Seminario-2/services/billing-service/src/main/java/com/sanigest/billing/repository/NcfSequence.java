@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Secuencia de NCF por empresa y serie ({@code B01}, {@code B02}) en {@code ncf_sequences} (db/invoices.sql): mismo
+ * Secuencia de NCF por empresa y serie ({@link #SERIES}) en {@code ncf_sequences} (db/invoices.sql): mismo
  * mecanismo atómico que {@link InvoiceNumberSequence}. Se consume solo al emitir; si la transacción se revierte, el NCF
  * no se gasta. El índice único {@code uk_invoices_company_ncf} es la garantía final.
  * <p>
@@ -28,13 +28,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class NcfSequence {
 
     /** Tradicionales ({@code B}, 8 dígitos) y electrónicas ({@code E}, 10 dígitos). */
-    public static final List<String> SERIES = List.of("B01", "B02", "E31", "E32");
+    public static final List<String> SERIES = List.of("B01", "B02", "B04", "E31", "E32", "E34");
 
     static final String RANGE_REQUIRED = "receiptType: Carga el rango de e-NCF autorizado por la DGII en Empresa y "
-        + "equipo, Comprobantes, para emitir facturas electrónicas";
+        + "equipo, Comprobantes, para emitir comprobantes electrónicos";
     static final String ALREADY_USED = "from: Debe ser mayor que el último número emitido (%d)";
     static final String EXHAUSTED = "receiptType: La secuencia de NCF autorizada para este comprobante está agotada";
     static final String EXPIRED = "receiptType: La secuencia de NCF autorizada para este comprobante está vencida";
+
+    static final String VOIDED = "from: Los números %d a %d están anulados";
+    static final String NO_RANGE = "from: Carga primero el rango autorizado";
+    static final String NOTHING_LEFT = "from: No quedan números sin usar en el rango";
+    static final String NOT_AT_AN_END = "from: Anula desde el próximo número (%d) o hasta el último del rango (%d)";
+    static final String OUTSIDE = "from: Solo se anulan números sin usar del rango: del %d al %d";
 
     private final EntityManager entityManager;
 
@@ -42,14 +48,25 @@ public class NcfSequence {
         this.entityManager = entityManager;
     }
 
+    /** El siguiente de una factura. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String next(long companyId, InvoiceReceiptType receiptType, boolean electronic, LocalDate issueDate) {
+        return next(companyId, receiptType.series(electronic), issueDate);
+    }
+
+    /** El siguiente de una nota de crédito. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String nextCreditNote(long companyId, boolean electronic, LocalDate issueDate) {
+        return next(companyId, electronic ? "E34" : "B04", issueDate);
+    }
+
     /**
      * Debe ejecutarse en la transacción de la emisión.
      *
      * @throws ServiceException INVALID_ARGUMENT si la serie está agotada o vencida para {@code issueDate}
      */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public String next(long companyId, InvoiceReceiptType receiptType, boolean electronic, LocalDate issueDate) {
-        String series = receiptType.series(electronic);
+    private String next(long companyId, String series, LocalDate issueDate) {
+        boolean electronic = series.startsWith("E");
         Object[] row = (Object[]) entityManager.createNativeQuery("""
                 INSERT INTO ncf_sequences (company_id, series, last_value) VALUES (:companyId, :series, 1)
                 ON CONFLICT (company_id, series) DO UPDATE SET last_value = ncf_sequences.last_value + 1
@@ -95,7 +112,10 @@ public class NcfSequence {
             .executeUpdate();
         // Todos los de una serie tienen el mismo largo: el mayor como texto es el mayor como número.
         var last = (String) entityManager.createNativeQuery(
-                "SELECT max(ncf) FROM invoices WHERE company_id = :companyId AND ncf LIKE :series || '%'")
+                """
+                SELECT max(ncf) FROM (SELECT company_id, ncf FROM invoices
+                                      UNION ALL SELECT company_id, ncf FROM credit_notes) issued
+                WHERE company_id = :companyId AND ncf LIKE :series || '%'""")
             .setParameter("companyId", companyId)
             .setParameter("series", series)
             .getSingleResult();
@@ -103,6 +123,52 @@ public class NcfSequence {
         if (from <= issued) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ALREADY_USED.formatted(issued));
         }
+        var voided = (Object[]) entityManager.createNativeQuery("""
+                SELECT from_number, to_number FROM ncf_voids
+                WHERE company_id = :companyId AND series = :series AND from_number <= :to AND to_number >= :from
+                ORDER BY from_number LIMIT 1""")
+            .setParameter("companyId", companyId)
+            .setParameter("series", series)
+            .setParameter("from", from)
+            .setParameter("to", to)
+            .getResultStream().findFirst().orElse(null);
+        if (voided != null) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, VOIDED.formatted(voided[0], voided[1]));
+        }
+    }
+
+    /**
+     * Quita del rango números sin usar, por uno de sus dos extremos: así nunca queda un hueco que la emisión deba saltar.
+     *
+     * @throws ServiceException INVALID_ARGUMENT si no están sin usar en el rango cargado
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void removeFromRange(long companyId, String series, long from, long to) {
+        // Bloqueada: una emisión simultánea espera y toma el número siguiente a los anulados.
+        var row = (Object[]) entityManager.createNativeQuery("""
+                SELECT last_value, range_end FROM ncf_sequences
+                WHERE company_id = :companyId AND series = :series FOR UPDATE""")
+            .setParameter("companyId", companyId)
+            .setParameter("series", series)
+            .getResultStream().findFirst().orElse(null);
+        if (row == null || row[1] == null) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NO_RANGE);
+        long next = ((Number) row[0]).longValue() + 1;
+        long end = ((Number) row[1]).longValue();
+        if (next > end) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NOTHING_LEFT);
+        if (from < next || to > end) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, OUTSIDE.formatted(next, end));
+        }
+        if (from != next && to != end) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NOT_AT_AN_END.formatted(next, end));
+        }
+        entityManager.createNativeQuery("""
+                UPDATE ncf_sequences SET last_value = :last, range_end = :end
+                WHERE company_id = :companyId AND series = :series""")
+            .setParameter("companyId", companyId)
+            .setParameter("series", series)
+            .setParameter("last", from == next ? to : next - 1)
+            .setParameter("end", from == next ? end : from - 1)
+            .executeUpdate();
     }
 
     /** Todas las series, también las que aún no se han usado. */

@@ -58,6 +58,19 @@ class InvoiceServiceIntegrationTest {
     }
 
     @Test
+    void anIssuedInvoiceKeepsItsIssuerAndADraftHasNone() {
+        var issuer = new com.sanigest.billing.dtos.InvoiceIssuer("Ferretería Central", "131000009", false);
+        var draft = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID(), 0, null),
+            WITH_TAX_ID, ITEMS, ACTOR);
+        assertNull(draft.getIssuerName());
+        service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED), 0,
+            issuer), WITH_TAX_ID, ITEMS);
+        var issued = service.get(10, draft.getId());
+        assertEquals("Ferretería Central", issued.getIssuerName());
+        assertEquals("131000009", issued.getIssuerTaxId());
+    }
+
+    @Test
     void aCashInvoiceKeepsItsPaymentAndTheAccountMustBeActiveInTheCompany() {
         var invoice = service.get(10, create(cash(10, InvoiceStatus.ISSUED)).getId());
         assertEquals(com.sanigest.billing.enums.PaymentMethod.CASH, invoice.getPaymentMethod());

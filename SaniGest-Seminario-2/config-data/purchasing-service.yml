@@ -18,7 +18,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/suppliers.sql,classpath:db/purchases.sql,classpath:db/payables.sql,classpath:db/sanigest-outbox.sql
+      schema-locations: classpath:db/suppliers.sql,classpath:db/purchases.sql,classpath:db/payables.sql,classpath:db/received-invoices.sql,classpath:db/sanigest-outbox.sql
 
   security:
     oauth2:
@@ -55,6 +55,10 @@ management:
 purchasing:
   grpc:
     port: ${PURCHASING_GRPC_PORT:50054}
+  # Facturas electronicas de proveedores (docs/received-invoice-api.md): none o simulated (solo desarrollo).
+  electronic:
+    provider: ${ECF_PROVIDER:none}
+    poll-interval: ${ECF_POLL_INTERVAL:3s}
 
 # Dependencias gRPC (fuera de la transaccion): identidad del actor y autorizacion (CheckPermissions).
 user:
@@ -89,6 +93,7 @@ sanigest:
             - sanigest.purchasing.v1.SupplierService/*
             - sanigest.purchasing.v1.PurchaseService/*
             - sanigest.purchasing.v1.PayableService/*
+            - sanigest.purchasing.v1.ReceivedInvoiceService/*
         # Proveedor principal de un articulo: solo la ficha, con el permiso SUPPLIERS_READ del usuario delegado.
         - client-id: sanigest-catalog-service
           methods:

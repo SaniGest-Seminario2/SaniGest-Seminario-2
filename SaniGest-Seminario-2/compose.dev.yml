@@ -13,3 +13,6 @@ services:
   billing-service:
     environment:
       ECF_PROVIDER: simulated
+  purchasing-service:
+    environment:
+      ECF_PROVIDER: simulated

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { isApiError, isUncertainWrite } from '@/shared/api'
@@ -32,6 +32,10 @@ export function SuppliersRoute() {
   return <SuppliersGuard need="create"><NewSupplierPage /></SuppliersGuard>
 }
 
+/** Con lo que se llega desde una factura recibida: los datos del emisor y a dónde volver. */
+type FromInvoice = { supplier?: { name: string; taxId: string }; returnTo?: string }
+const useFromInvoice = () => (useLocation().state as FromInvoice | null) ?? {}
+
 /** `#editor-proveedor` de la maqueta (pages/proveedores.html), sin los suministros ni las categorías editables. */
 export function NewSupplierPage() {
   const [created, setCreated] = useState<SupplierBody | null>(null)
@@ -50,6 +54,7 @@ export function NewSupplierPage() {
 function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAnother: () => void }) {
   const navigate = useNavigate()
   const { canRead } = useSuppliersAccess()
+  const { returnTo } = useFromInvoice()
   return (
     <Panel as="article" className={styles.panel}>
       <Alert variant="success">Proveedor registrado correctamente</Alert>
@@ -68,7 +73,9 @@ function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAn
       <div className={styles.actions}>
         <Button variant="secondary" onClick={() => navigate('/')}>Ir al inicio</Button>
         {canRead && <LinkButton to="/suppliers">Ver proveedores</LinkButton>}
-        <Button onClick={onAnother}>Registrar otro proveedor</Button>
+        {returnTo
+          ? <LinkButton variant="primary" to={returnTo}>Volver a la factura</LinkButton>
+          : <Button onClick={onAnother}>Registrar otro proveedor</Button>}
       </div>
     </Panel>
   )
@@ -76,7 +83,8 @@ function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAn
 
 function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) => void }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const leave = useLeaveForm('/suppliers')
+  const { supplier, returnTo } = useFromInvoice()
+  const leave = useLeaveForm(returnTo ?? '/suppliers')
   const [createSupplier] = useCreateSupplierMutation()
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -95,7 +103,9 @@ function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) =>
   }
 
   return (
-    <SupplierForm mode="create" defaultValues={SUPPLIER_FORM_DEFAULTS} onSubmit={submit} onCancel={leave}
+    <SupplierForm mode="create" defaultValues={{
+      ...SUPPLIER_FORM_DEFAULTS, ...(supplier && { name: supplier.name, taxId: formatTaxId(supplier.taxId) }),
+    }} onSubmit={submit} onCancel={leave}
       notice={formError && <Alert variant="error">{formError}</Alert>} />
   )
 }

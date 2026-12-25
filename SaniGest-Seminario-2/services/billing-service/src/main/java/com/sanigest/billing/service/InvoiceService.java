@@ -4,6 +4,7 @@ import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoiceIssuer;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoicePage;
 import com.sanigest.billing.dtos.InvoiceQuery;
@@ -121,6 +122,7 @@ public class InvoiceService {
         useQuotaIfIssued(values, command.invoicesPerMonth());
         var invoice = Invoice.create(command.invoiceId(), values, numbers.next(values.companyId()),
             ncfIfIssued(values, command.electronicIssuer()), customer, products, command.idempotencyKey(), actorId);
+        setIssuerIfIssued(invoice, command.issuer());
         requireBuyerIfLarge(invoice, command.electronicIssuer());
         Invoice saved;
         try {
@@ -166,6 +168,7 @@ public class InvoiceService {
         requireActiveAccount(values);
         useQuotaIfIssued(values, command.invoicesPerMonth());
         invoice.update(values, ncfIfIssued(values, command.electronicIssuer()), customer, products);
+        setIssuerIfIssued(invoice, command.issuer());
         requireBuyerIfLarge(invoice, command.electronicIssuer());
         var saved = repository.saveAndFlush(invoice);
         issued(saved, mailing, command.electronicIssuer());
@@ -213,7 +216,7 @@ public class InvoiceService {
             // El correo sale cuando la DGII la acepta.
             electronicInvoices.issued(saved, electronicIssuer, mailing);
         } else if (mailing != null) {
-            mailOutbox.issued(saved, mailing);
+            mailOutbox.issued(saved, mailing, null);
         }
     }
 
@@ -237,6 +240,10 @@ public class InvoiceService {
         return values.status() == InvoiceStatus.ISSUED
             ? ncfs.next(values.companyId(), values.receiptType(), electronicIssuer != null, values.issueDate())
             : null;
+    }
+
+    private static void setIssuerIfIssued(Invoice invoice, InvoiceIssuer issuer) {
+        if (issuer != null && invoice.getStatus() == InvoiceStatus.ISSUED) invoice.issuedBy(issuer);
     }
 
     /** Regla de la DGII para la factura de consumo electrónica: desde este monto identifica al comprador. */

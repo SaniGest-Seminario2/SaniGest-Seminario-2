@@ -7,8 +7,10 @@ import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
+import { isAnnulled } from '@/features/invoices/model/creditNotes'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { PaymentHistory } from '@/features/shared-ledger/PaymentHistory'
+import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { useGetInvoiceQuery } from '@/features/invoices/api/invoicesApi'
@@ -83,9 +85,10 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
         <h2>{r.invoiceNumber} · {r.customerName}</h2>
         <LinkButton to={listPath}>Volver al listado</LinkButton>
       </div>
-      <div className={styles.status}><LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} /></div>
+      <div className={styles.status}><LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /></div>
       <Indicators items={[
         { label: 'Total', value: formatMoney(r.total) },
+        ...(toCents(r.credited) > 0n ? [{ label: 'Acreditado', value: formatMoney(r.credited) }] : []),
         { label: 'Cobrado', value: formatMoney(r.collected) },
         { label: 'Saldo', value: formatMoney(r.balance) },
       ]} />

@@ -13,5 +13,6 @@ public record ReceivableListItemBody(
     String collected,
     String balance,
     String paymentStatus,
-    int daysOverdue
+    int daysOverdue,
+    String credited
 ) {}

@@ -13,6 +13,7 @@ se corrigen en su módulo.
 | `CASH_SALE` | `INCOME` | `FAC-…` | factura | `invoices` emitidas de contado ([invoice-api.md](invoice-api.md)) |
 | `SUPPLIER_PAYMENT` | `EXPENSE` | `PAG-…` | compra | Purchasing Service, por Kafka ([payable-api.md](payable-api.md)) |
 | `CASH_PURCHASE` | `EXPENSE` | `CMP-…` | compra | Purchasing Service, por el mismo topic ([purchase-api.md](purchase-api.md)) |
+| `CREDIT_NOTE_REFUND` | `EXPENSE` | `NC-…` | factura | `credit_notes` con dinero devuelto ([credit-note-api.md](credit-note-api.md)) |
 | `MANUAL` | cualquiera | `MOV-…`, correlativo por empresa | `null` | `manual_movements`, registrado por esta API |
 
 - Un cobro en caja (`RCJ-…`, [cash-api.md](cash-api.md)) ya crea sus `REC-…`: solo se listan estos, o se contaría dos
@@ -23,7 +24,8 @@ se corrigen en su módulo.
   se listan. Su `createdBy` es `null`: la factura y la compra no guardan quién las registró.
 - Lo registrado antes de pedir la cuenta tiene `account: null`, y las operaciones de contado también `method: null`. No se
   les asigna una por defecto. El filtro `method` no las devuelve.
-- Categoría de un cobro: "Cobros de clientes"; de una venta de contado: "Ventas de contado". La de un pago o una compra
+- Categoría de un cobro: "Cobros de clientes"; de una venta de contado: "Ventas de contado"; de una
+  nota de crédito: "Devoluciones a clientes". La de un pago o una compra
   de contado sale de la compra: "Compras de mercancía", o la categoría
   del gasto o del activo ("Alquiler", "Mobiliario"…).
 

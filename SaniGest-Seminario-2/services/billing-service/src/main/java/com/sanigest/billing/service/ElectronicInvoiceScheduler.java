@@ -11,13 +11,16 @@ import org.springframework.scheduling.annotation.Scheduled;
 public class ElectronicInvoiceScheduler {
 
     private final ElectronicInvoiceSender sender;
+    private final VoidedRangeSender voids;
 
-    public ElectronicInvoiceScheduler(ElectronicInvoiceSender sender) {
+    public ElectronicInvoiceScheduler(ElectronicInvoiceSender sender, VoidedRangeSender voids) {
         this.sender = sender;
+        this.voids = voids;
     }
 
     @Scheduled(fixedDelayString = "${billing.electronic.poll-interval:3s}")
     public void send() {
         sender.sendDue();
+        voids.sendDue();
     }
 }

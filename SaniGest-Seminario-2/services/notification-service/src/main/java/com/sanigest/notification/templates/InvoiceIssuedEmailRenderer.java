@@ -17,7 +17,9 @@ import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
@@ -38,7 +40,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Prepara el correo de una factura emitida (INVOICE_ISSUED por EMAIL) a partir del snapshot guardado del evento.
- * <b>No envía</b> ni cambia estados. No hay enlaces ni secretos: el correo es un resumen de la factura.
+ * <b>No envía</b> ni cambia estados. No hay secretos: el correo es un resumen de la factura, con el sello de la DGII si es
+ * electrónica.
  * <p>
  * Valida el snapshot (y su consistencia con la notificación) antes de renderizar. Los logs solo llevan
  * notificationId, plantilla y motivo.
@@ -50,6 +53,9 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
 
     static final String DEFAULT_FOOTER = "Gracias por su preferencia.";
     static final String CURRENCY = "RD$";
+    static final String TEST_NOTICE = "Factura de prueba, sin validez fiscal";
+    static final String QR_CONTENT_ID = "qr-dgii";
+    private static final DateTimeFormatter SIGNED_AT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -105,16 +111,18 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         }
         requireEligible(n, claimId);
         TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), properties.locale());
-        Map<String, Object> variables = variables(n, template.locale());
+        Map<String, Object> variables = variables(n, template.locale(), properties.zone());
         String subject = EmailSubjectPolicy.requireSafe(
             "Factura " + variables.get("invoiceNumber") + " de " + variables.get("companyName"));
         String html = templates.renderHtml(template, variables);
         String text = templates.renderText(template, variables);
-        return new RenderedEmail(n.notificationId(), template, n.recipient(), subject, html, text);
+        String qrUrl = (String) variables.get("qrUrl");
+        return new RenderedEmail(n.notificationId(), template, n.recipient(), subject, html, text,
+            qrUrl == null ? null : new RenderedEmail.InlineImage(QR_CONTENT_ID, QrCode.png(qrUrl)));
     }
 
     /** Variables de {@code invoice-issued} v1 desde el snapshot, ya formateadas. */
-    static Map<String, Object> variables(NotificationDeliveryData n, Locale locale) {
+    static Map<String, Object> variables(NotificationDeliveryData n, Locale locale, ZoneId zone) {
         JsonNode t = read(n);
         String invoiceId = text(t, "invoiceId");
         JsonNode companyId = t.get("companyId");
@@ -139,7 +147,8 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         v.put("companyName", companyName);
         v.put("customerName", safeName(text(t, "customerName")));
         v.put("invoiceNumber", safeName(number));
-        v.put("fiscalReceipt", ncf == null ? "Sin comprobante fiscal" : "NCF " + ncf);
+        JsonNode electronic = t.get("electronic");
+        v.put("fiscalReceipt", ncf == null ? "Sin comprobante fiscal" : (electronic == null ? "NCF " : "e-NCF ") + ncf);
         v.put("issueDate", dates.format(date(text(t, "issueDate"))));
         v.put("paymentTerms", !credit ? "Contado"
             : dueDate == null ? "Crédito" : "Crédito, vence el " + dates.format(date(dueDate)));
@@ -151,7 +160,37 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
             ? "Si tiene alguna consulta sobre esta factura, comuníquese con " + companyName + "."
             : "Si tiene alguna consulta sobre esta factura, escriba a " + companyEmail + ".");
         v.put("footer", footer == null ? DEFAULT_FOOTER : footer);
+        String companyTaxId = optional(t, "companyTaxId");
+        if (companyTaxId != null) v.put("issuerTaxId", taxId(companyTaxId));
+        if (electronic != null) putSeal(v, electronic, zone);
         return v;
+    }
+
+    /** Lo que falte del sello no se muestra. */
+    private static void putSeal(Map<String, Object> v, JsonNode electronic, ZoneId zone) {
+        if (electronic.path("simulated").asBoolean(false)) v.put("testNotice", TEST_NOTICE);
+        String code = optional(electronic, "securityCode");
+        if (code != null) v.put("securityCode", code);
+        String signedAt = optional(electronic, "signedAt");
+        if (signedAt != null) {
+            try {
+                v.put("signedAt", SIGNED_AT.format(Instant.parse(signedAt).atZone(zone)));
+            } catch (DateTimeParseException e) {
+                throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+            }
+        }
+        String qrUrl = optional(electronic, "qrUrl");
+        if (qrUrl != null) {
+            v.put("qrUrl", qrUrl);
+            v.put("qrImage", "cid:" + QR_CONTENT_ID);
+        }
+    }
+
+    /** {@code RNC 131-00000-9} o {@code Cédula 001-0000000-1}, como en la factura impresa. */
+    static String taxId(String digits) {
+        int last = digits.length() - 1;
+        return (digits.length() == 11 ? "Cédula " : "RNC ") + digits.substring(0, 3) + "-" + digits.substring(3, last)
+            + "-" + digits.charAt(last);
     }
 
     private static JsonNode read(NotificationDeliveryData n) {

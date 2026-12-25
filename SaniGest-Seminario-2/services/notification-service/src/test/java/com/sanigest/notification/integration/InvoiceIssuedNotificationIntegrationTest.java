@@ -62,10 +62,15 @@ class InvoiceIssuedNotificationIntegrationTest {
     }
 
     static InvoiceIssuedEvent event(UUID invoiceId, String ncf, String footer) {
+        return event(invoiceId, ncf, footer, null, null);
+    }
+
+    static InvoiceIssuedEvent event(UUID invoiceId, String ncf, String footer, String companyTaxId,
+            InvoiceIssuedEvent.Electronic electronic) {
         return InvoiceIssuedEvent.of(Instant.parse("2026-12-23T14:00:00Z"), new InvoiceIssuedEvent.Data(invoiceId, 42,
             "FAC-000007", ncf, "2026-12-23", "2027-01-22", InvoiceIssuedEvent.PaymentCondition.CREDIT, "1000.00",
             "0.00", "180.00", "1180.00", "Comercial Duarte SRL", "Compras@Duarte.example", "Ferretería <Central>",
-            "ventas@central.example", footer));
+            "ventas@central.example", footer, companyTaxId, electronic));
     }
 
     private InboxProcessingResult deliver(String json) {
@@ -113,6 +118,62 @@ class InvoiceIssuedNotificationIntegrationTest {
         var email = renderers.render(NotificationDeliveryData.of(n, payloads.findById(n.getId()).orElseThrow()), null);
         assertTrue(email.textBody().contains("Sin comprobante fiscal"));
         assertTrue(email.textBody().contains("Gracias por su preferencia."));
+    }
+
+    private com.sanigest.notification.dtos.RenderedEmail delivered(InvoiceIssuedEvent event) {
+        assertEquals(InboxProcessingResult.PROCESSED, deliver(JSON.writeValueAsString(event)));
+        var n = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(event.eventId()).getFirst();
+        return renderers.render(NotificationDeliveryData.of(n, payloads.findById(n.getId()).orElseThrow()), null);
+    }
+
+    @Test
+    void anElectronicInvoiceCarriesItsSealAndTheQrInsideTheEmail() throws Exception {
+        String url = "https://dgii-simulada.invalid/ConsultaTimbre?RncEmisor=131000009&ENCF=E310000000001";
+        var email = delivered(event(UUID.randomUUID(), "E310000000001", null, "131000009",
+            new InvoiceIssuedEvent.Electronic("A1B2C3", url, Instant.parse("2026-12-23T14:15:16Z"), true)));
+
+        assertTrue(email.textBody().startsWith("Factura FAC-000007 de Ferretería <Central> (RNC 131-00000-9)"));
+        for (String expected : new String[] {"Factura de prueba, sin validez fiscal", "e-NCF E310000000001",
+                "Verificar en la DGII: " + url, "Código de seguridad: A1B2C3", "Fecha de firma: 23/12/2026 10:15:16"}) {
+            assertTrue(email.textBody().contains(expected), expected);
+        }
+        assertTrue(email.htmlBody().contains("src=\"cid:qr-dgii\""));
+        assertTrue(email.htmlBody().contains("RNC 131-00000-9"));
+        assertFalse(email.htmlBody().contains(" th:"));
+
+        assertEquals("qr-dgii", email.image().contentId());
+        var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(email.image().png()));
+        int[] pixels = image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+        var decoded = new com.google.zxing.qrcode.QRCodeReader().decode(new com.google.zxing.BinaryBitmap(
+            new com.google.zxing.common.HybridBinarizer(new com.google.zxing.RGBLuminanceSource(image.getWidth(),
+                image.getHeight(), pixels))));
+        assertEquals(url, decoded.getText());
+    }
+
+    @Test
+    void aTraditionalInvoiceShowsTheTaxIdButNoSeal() {
+        var email = delivered(event(UUID.randomUUID(), "B0100000007", null, "00100000008", null));
+        assertTrue(email.htmlBody().contains("Cédula 001-0000000-8"));
+        assertFalse(email.htmlBody().contains("<img"));
+        assertFalse(email.textBody().contains("DGII"));
+        assertFalse(email.textBody().contains("sin validez fiscal"));
+        assertNull(email.image());
+    }
+
+    @Test
+    void theNewFieldsDoNotChangeTheFingerprintOfOlderEvents() {
+        String json = JSON.writeValueAsString(event(UUID.randomUUID(), null, null));
+        String older = json.replace(",\"companyTaxId\":null", "").replace(",\"electronic\":null", "");
+        assertNotEquals(json, older);
+        assertEquals(validator.validate(json, null).fingerprint(), validator.validate(older, null).fingerprint());
+    }
+
+    @Test
+    void anUnsafeQrAddressIsRejected() {
+        var seal = new InvoiceIssuedEvent.Electronic("A1B2C3", "http://dgii.example/x", null, false);
+        String json = JSON.writeValueAsString(event(UUID.randomUUID(), null, null, null, seal));
+        assertEquals("INVALID_ELECTRONIC_SEAL",
+            assertThrows(InvalidEventException.class, () -> validator.validate(json, null)).code());
     }
 
     @Test

@@ -1,22 +1,27 @@
-import { useLocation, useParams } from 'react-router'
+import { useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useCashPaymentItems } from '@/features/shared-ledger/useCashPaymentItems'
+import { useGetCompanyQuery } from '@/features/team/api/teamApi'
 import { Indicators } from '@/shared/components/Indicators'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatBusinessDate, trimPercent } from '@/shared/lib/businessDate'
-import { subtractMoney } from '@/shared/lib/decimal'
-import { formatTaxId } from '@/shared/lib/dominicanTaxId'
+import { subtractMoney, toCents } from '@/shared/lib/decimal'
+import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
 import { useGetInvoiceQuery } from './api/invoicesApi'
+import { CREDIT_NOTE_TITLE, CreditNoteModal } from './CreditNoteModal'
+import { CreditNotesSection } from './CreditNotesSection'
 import { ElectronicSection } from './ElectronicSection'
 import { InvoicesGuard } from './InvoicesGuard'
 import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
+import { canBeCredited, creditNotePath, isAnnulled } from './model/creditNotes'
 import { useInvoicesAccess } from './model/invoicesAccess'
 import { PAYMENT_CONDITION_LABELS, RECEIPT_TYPE_LABELS, type InvoiceDetail, type InvoiceLine } from './model/types'
 import styles from './InvoiceDetailPage.module.css'
@@ -64,28 +69,50 @@ const LINE_COLUMNS: readonly Column<InvoiceLine>[] = [
   { key: 'total', header: 'Total', render: (l) => formatMoney(l.total) },
 ]
 
+/**
+ * Quién emite la factura, solo en la impresa. Las que no lo guardaron (borradores y emitidas antes de guardarlo)
+ * muestran los datos actuales de la empresa.
+ */
+function Issuer({ invoice: i }: { invoice: InvoiceDetail }) {
+  const { data: company } = useGetCompanyQuery(i.companyId, { skip: i.issuerName !== null })
+  const name = i.issuerName ?? company?.name
+  const taxId = i.issuerName === null ? company?.taxId : i.issuerTaxId
+  if (!name) return null
+  return (
+    <div className={styles.issuer} role="group" aria-label="Emisor">
+      <strong>{name}</strong>
+      {taxId && <span>{taxIdLabel(taxId)} {formatTaxId(taxId)}</span>}
+    </div>
+  )
+}
+
 /** Mismo texto que la ficha de una venta (`features/sales/SaleDetailPage.tsx`). */
 export const BACK_TO_SALES = 'Volver a ventas'
 
 function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
-  const { canUpdate, canResend, createBlockedReason } = useInvoicesAccess()
+  const [crediting, setCrediting] = useState(false)
+  const navigate = useNavigate()
+  const { canUpdate, canResend, canCredit, createBlockedReason } = useInvoicesAccess()
   const paymentItems = useCashPaymentItems(i)
   const from: FromList = { from: listPath }
   const isDraft = i.status === 'DRAFT'
+  const credited = toCents(i.credited) > 0n
   return (
     <Panel as="article" className={styles.panel}>
+      <Issuer invoice={i} />
       <div className={styles.header}>
         <h2>{i.number} · {i.customerName}</h2>
         <LinkButton to={listPath} className={styles.screenOnly}>{backLabel}</LinkButton>
       </div>
       <div className={styles.status}>
-        <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} />
+        <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled({ credited: i.credited, total: i.totals.total })} />
         {isDraft && <span>{DRAFT_NOTE}</span>}
       </div>
       {i.electronic && <ElectronicSection invoice={i} electronic={i.electronic} canResend={canResend} />}
       <Indicators items={[
         { label: 'Total', value: formatMoney(i.totals.total) },
-        { label: 'Cobrado', value: formatMoney(isDraft ? '0.00' : subtractMoney(i.totals.total, i.balance)) },
+        ...(credited ? [{ label: 'Acreditado', value: formatMoney(i.credited) }] : []),
+        { label: 'Cobrado', value: formatMoney(isDraft ? '0.00' : subtractMoney(subtractMoney(i.totals.total, i.credited), i.balance)) },
         { label: 'Pendiente', value: formatMoney(i.balance) },
       ]} />
       <div className={styles.content}>
@@ -108,12 +135,16 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
           <div><dt>ITBIS</dt><dd>{formatMoney(i.totals.itbis)}</dd></div>
           <div className={styles.total}><dt>Total de la factura</dt><dd>{formatMoney(i.totals.total)}</dd></div>
         </dl>
+        {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={i} /></div>}
       </div>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
+        {canCredit && canBeCredited(i) && <Button variant="secondary" onClick={() => setCrediting(true)}>{CREDIT_NOTE_TITLE}</Button>}
         {isDraft && canUpdate && <LinkButton variant="primary" to={`/invoices/${i.id}/edit`} state={from}>Editar</LinkButton>}
         {isDraft && createBlockedReason && <p role="note">{createBlockedReason}</p>}
       </div>
+      <CreditNoteModal open={crediting} invoice={i} onClose={() => setCrediting(false)}
+        onIssued={(note) => void navigate(creditNotePath(note), { state: { saved: true } })} />
     </Panel>
   )
 }

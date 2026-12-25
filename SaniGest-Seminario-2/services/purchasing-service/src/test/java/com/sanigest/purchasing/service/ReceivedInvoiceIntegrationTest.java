@@ -1,0 +1,171 @@
+package com.sanigest.purchasing.service;
+
+import static com.sanigest.purchasing.support.SupplierCommands.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.client.ReceivedInvoiceProvider;
+import com.sanigest.purchasing.client.SimulatedReceivedInvoiceProvider;
+import com.sanigest.purchasing.config.ElectronicReception;
+import com.sanigest.purchasing.config.PostgreSqlTestConfig;
+import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.PurchaseCommand;
+import com.sanigest.purchasing.dtos.ReceivedInvoiceQuery;
+import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
+import com.sanigest.purchasing.entity.ReceivedInvoice;
+import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.ReceivedInvoiceStatus;
+import com.sanigest.purchasing.repository.PurchaseRepository;
+import com.sanigest.purchasing.repository.ReceivedInvoiceRepository;
+import com.sanigest.purchasing.repository.SupplierRepository;
+import com.sanigest.purchasing.support.PurchaseCommands;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Facturas recibidas sobre PostgreSQL real: llegada, respuesta, envío y relación con proveedor y compra. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class ReceivedInvoiceIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 20);
+
+    @Autowired private ReceivedInvoiceService service;
+    @Autowired private ReceivedInvoiceResponder responder;
+    @Autowired private ReceivedInvoiceRepository repository;
+    @Autowired private SupplierService suppliers;
+    @Autowired private SupplierRepository supplierRepository;
+    @Autowired private PurchaseService purchases;
+    @Autowired private PurchaseRepository purchaseRepository;
+    @Autowired private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void clean() {
+        repository.deleteAll();
+        purchaseRepository.deleteAll();
+        supplierRepository.deleteAll();
+    }
+
+    private ReceivedInvoiceView received(long companyId) {
+        return service.receive(companyId, SimulatedReceivedInvoiceProvider.invoice(RNC, "Distribuidora Sol SRL", TODAY));
+    }
+
+    private List<ReceivedInvoiceView> list(String text, ReceivedInvoiceStatus status) {
+        return service.list(new ReceivedInvoiceQuery(10, 0, 20, text, status), v -> v).items();
+    }
+
+    private String register(UUID supplierId, String ncf, PurchaseStatus status) {
+        var e = PurchaseCommands.expense(10, supplierId, status);
+        return purchases.create(new CreatePurchaseCommand(new PurchaseCommand(10, e.type(), supplierId, e.documentDate(),
+            null, e.receiptType(), ncf, e.paymentCondition(), null, null, status, List.of(), null, null, null, e.expense(),
+            e.cashPayment()), UUID.randomUUID()), Map.of(), ACTOR).getNumber();
+    }
+
+    @Test
+    void theSameInvoiceArrivesOnceWithItsAmountsAndLines() {
+        var document = SimulatedReceivedInvoiceProvider.fromUnknownIssuer(TODAY);
+        var first = service.receive(10, document);
+        assertEquals(first.invoice().getId(), service.receive(10, document).invoice().getId());
+        assertNotEquals(first.invoice().getId(), service.receive(11, document).invoice().getId());
+
+        var stored = service.get(10, first.invoice().getId());
+        assertEquals(ReceivedInvoiceStatus.PENDING, stored.invoice().getStatus());
+        // 5 x 285.00 + 3450.00 - 5 %, con 18 % de ITBIS.
+        assertEquals(new BigDecimal("5548.95"), stored.invoice().getTotal());
+        assertEquals(2, stored.invoice().getLines().size());
+        assertEquals("Resma de papel bond 8 1/2 x 11", stored.invoice().getLines().getFirst().getDescription());
+        assertNull(stored.supplierId());
+        assertNull(stored.purchase());
+        // El emisor inventado tiene un RNC válido: se puede registrar.
+        assertDoesNotThrow(() -> suppliers.create(cash(10, document.issuerTaxId()), ACTOR));
+        assertNotNull(service.get(10, first.invoice().getId()).supplierId());
+    }
+
+    @Test
+    void recognizesTheSupplierAndThePurchaseEvenIfItWasRegisteredByHand() {
+        var supplier = suppliers.create(cash(10, RNC), ACTOR).getId();
+        var other = suppliers.create(cash(10, CEDULA), ACTOR).getId();
+        var invoice = received(10).invoice();
+        // El mismo número, de otro proveedor, no es esta factura.
+        register(other, invoice.getNcf(), PurchaseStatus.REGISTERED);
+        assertEquals(supplier, list("", null).getFirst().supplierId());
+        assertNull(list("", null).getFirst().purchase());
+
+        String number = register(supplier, invoice.getNcf(), PurchaseStatus.DRAFT);
+        assertEquals(number, list("", null).getFirst().purchase().number());
+        assertEquals(number, service.get(10, invoice.getId()).purchase().number());
+
+        var e = assertThrows(ServiceException.class, () -> service.respond(10, invoice.getId(), "No es mía", ACTOR, "Ana"));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertTrue(e.getMessage().contains(number));
+        assertEquals(ReceivedInvoiceStatus.APPROVED,
+            service.respond(10, invoice.getId(), null, ACTOR, "Ana").invoice().getStatus());
+    }
+
+    @Test
+    void answersOnceAndTellsTheIssuer() {
+        var id = received(10).invoice().getId();
+        responder.sendDue();
+        assertNull(service.get(10, id).invoice().getResponseSentAt());
+
+        var rejected = service.respond(10, id, "Mercancía no recibida", ACTOR, "Ana").invoice();
+        assertEquals(ReceivedInvoiceStatus.REJECTED, rejected.getStatus());
+        assertEquals("Mercancía no recibida", rejected.getReason());
+        assertEquals(ErrorCode.ALREADY_EXISTS,
+            assertThrows(ServiceException.class, () -> service.respond(10, id, null, ACTOR, "Ana")).getCode());
+
+        // El proveedor de facturación no responde: se reintenta más tarde.
+        var down = new ReceivedInvoiceProvider() {
+            @Override
+            public void respond(ReceivedInvoice invoice) {
+                throw new IllegalStateException("sin respuesta");
+            }
+        };
+        new ReceivedInvoiceResponder(service, new ElectronicReception(down)).sendDue();
+        assertNull(service.get(10, id).invoice().getResponseSentAt());
+        assertTrue(service.dueResponses(10).isEmpty());
+
+        jdbc.update("UPDATE received_invoices SET next_attempt_at = now() - interval '1 minute'");
+        responder.sendDue();
+        var sent = service.get(10, id).invoice();
+        assertNotNull(sent.getResponseSentAt());
+        assertNull(sent.getNextAttemptAt());
+    }
+
+    @Test
+    void filtersByCompanyStatusAndText() {
+        var mine = received(10).invoice();
+        var unknown = service.receive(10, SimulatedReceivedInvoiceProvider.fromUnknownIssuer(TODAY)).invoice();
+        var foreign = received(11).invoice();
+        service.respond(10, unknown.getId(), null, ACTOR, "Ana");
+
+        assertEquals(2, list("", null).size());
+        assertEquals(List.of(mine.getId()), ids(list("", ReceivedInvoiceStatus.PENDING)));
+        assertEquals(List.of(mine.getId()), ids(list("SÓL srl", null)));
+        assertEquals(List.of(unknown.getId()), ids(list(unknown.getNcf().toLowerCase(), null)));
+        assertEquals(List.of(mine.getId()), ids(list(RNC, null)));
+        for (var call : List.<Runnable>of(() -> service.get(10, foreign.getId()),
+                () -> service.respond(10, foreign.getId(), null, ACTOR, "Ana"))) {
+            assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, call::run).getCode());
+        }
+    }
+
+    private static List<UUID> ids(List<ReceivedInvoiceView> views) {
+        return views.stream().map(v -> v.invoice().getId()).toList();
+    }
+}

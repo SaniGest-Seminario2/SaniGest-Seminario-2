@@ -95,6 +95,7 @@ async def test_sales_total_of_invoices_is_not_forwarded_to_anyone():
     ctx = Context(FakeBackends("OWNER"), CALLER, access("OWNER"), date(2026, 12, 24))
     result = await tool.run(ctx, tool.args.model_validate({"cliente_id": CUSTOMER}))
     assert [f["factura"] for f in result.data["facturas"]] == ["FAC-000001"]  # la de otro cliente no entra
+    assert result.data["facturas"][0]["acreditado"] == "50.00"
 
 
 @pytest.mark.parametrize("role", ROLES)

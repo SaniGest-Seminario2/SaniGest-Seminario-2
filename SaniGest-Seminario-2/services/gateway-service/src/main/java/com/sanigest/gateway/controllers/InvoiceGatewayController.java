@@ -2,7 +2,9 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.billing.v1.CreateCreditNoteRequest;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
+import com.sanigest.contract.billing.v1.CreditNoteLineInput;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
 import com.sanigest.contract.billing.v1.InvoiceInput;
@@ -12,8 +14,10 @@ import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoiceReceiptType;
 import com.sanigest.contract.billing.v1.InvoiceSort;
 import com.sanigest.contract.billing.v1.InvoiceStatus;
+import com.sanigest.contract.billing.v1.ListCreditNotesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
 import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
@@ -73,6 +77,10 @@ public class InvoiceGatewayController {
         "dueDate", "notes", "status", "lines", "paymentMethod", "paymentAccount", "paymentReference");
     static final Set<String> LINE_PROPERTIES = Set.of("productId", "quantity", "unitPrice", "discountPercent",
         "itbisRate", "itbisExempt");
+
+    static final Set<String> CREDIT_NOTE_PROPERTIES = Set.of("invoiceVersion", "reason", "restock", "lines",
+        "refundMethod", "refundAccount", "refundReference");
+    static final Set<String> CREDIT_NOTE_LINE_PROPERTIES = Set.of("line", "quantity");
 
     private final InvoiceServiceClient client;
 
@@ -248,6 +256,95 @@ public class InvoiceGatewayController {
         return unary("ResendElectronicInvoice",
             observer -> client.resendElectronicInvoice(request, authorization, observer),
             HttpStatus.OK, "Factura reenviada a la DGII", InvoiceRestMapper::detail);
+    }
+
+    /** Notas de crédito de una factura, de la primera a la última; exige {@code INVOICES_READ}. */
+    @GetMapping("/{invoiceId}/credit-notes")
+    public Mono<ResponseEntity<ApiResponse<?>>> creditNotes(@PathVariable("companyId") String companyId,
+            @PathVariable("invoiceId") String invoiceId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListCreditNotesRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId)).setInvoiceId(invoiceId).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListCreditNotes", observer -> client.listCreditNotes(request, authorization, observer),
+            HttpStatus.OK, "Notas de crédito obtenidas", InvoiceRestMapper::creditNotes);
+    }
+
+    /**
+     * Emite una nota de crédito ({@code invoiceVersion}, {@code reason}, {@code restock}, {@code lines[] {line, quantity}} y,
+     * si hay que devolver dinero, {@code refundMethod}, {@code refundAccount} y {@code refundReference}); exige
+     * {@code INVOICES_CANCEL} e {@code Idempotency-Key}. 409 si la factura cambió.
+     */
+    @PostMapping("/{invoiceId}/credit-notes")
+    public Mono<ResponseEntity<ApiResponse<?>>> createCreditNote(@PathVariable("companyId") String companyId,
+            @PathVariable("invoiceId") String invoiceId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, CREDIT_NOTE_PROPERTIES);
+            String reason = shape.requiredText(json, "reason");
+            var builder = CreateCreditNoteRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setInvoiceId(invoiceId)
+                .setInvoiceVersion(shape.requiredLong(json, "invoiceVersion"))
+                .setReason(reason == null ? "" : reason)
+                .setRestock(shape.requiredBoolean(json, "restock"))
+                .setRefundMethod(shape.enumParam("refundMethod", shape.optionalText(json, "refundMethod"),
+                    ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,
+                    ReceivableRestMapper.METHODS))
+                .setRefundAccountId(shape.optionalUuid(json, "refundAccount"))
+                .setRefundReference(shape.optionalText(json, "refundReference"));
+            if (idempotencyKey == null || idempotencyKey.isBlank()) {
+                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+            } else {
+                builder.setIdempotencyKey(shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
+            }
+            var lines = shape.objectList(json, "lines", MAX_LINES);
+            for (int i = 0; i < lines.size(); i++) {
+                var line = lines.get(i);
+                if (line == null) continue;
+                var lineShape = shape.nested("lines[" + i + "]");
+                lineShape.onlyAllowed(line, CREDIT_NOTE_LINE_PROPERTIES);
+                builder.addLines(CreditNoteLineInput.newBuilder()
+                    .setLine((int) Math.clamp(lineShape.requiredLong(line, "line"), -1, MAX_LINES))
+                    .setQuantity(lineShape.optionalText(line, "quantity")));
+            }
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("CreateCreditNote",
+                observer -> client.createCreditNote(builder.build(), authorization, observer),
+                HttpStatus.CREATED, "Nota de crédito emitida", InvoiceRestMapper::creditNote);
+        });
+    }
+
+    /** Reenvía a la DGII una nota de crédito rechazada, con otro e-NCF; exige {@code INVOICES_RESEND}. */
+    @PostMapping("/credit-notes/{creditNoteId}/electronic/resend")
+    public Mono<ResponseEntity<ApiResponse<?>>> resendCreditNote(@PathVariable("companyId") String companyId,
+            @PathVariable("creditNoteId") String creditNoteId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ResendCreditNoteRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId)).setCreditNoteId(creditNoteId).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ResendCreditNote", observer -> client.resendCreditNote(request, authorization, observer),
+            HttpStatus.OK, "Nota de crédito reenviada a la DGII", InvoiceRestMapper::creditNote);
     }
 
     /** Cuerpo común del alta y la edición. */

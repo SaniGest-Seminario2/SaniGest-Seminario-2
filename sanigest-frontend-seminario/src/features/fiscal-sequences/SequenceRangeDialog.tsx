@@ -3,7 +3,7 @@ import { getErrorMessage, isApiError } from '@/shared/api'
 import { todayIso } from '@/shared/lib/businessDate'
 import { Actions, Alert, Button, Modal, TextField } from '@/shared/ui'
 import { useSetFiscalSequenceMutation } from './fiscalSequencesApi'
-import { isElectronic, SERIES_LABELS, type FiscalSequence } from './types'
+import { canVoid, isElectronic, SERIES_LABELS, type FiscalSequence } from './types'
 import styles from './FiscalSequencesTab.module.css'
 
 type Props = { companyId: number; sequence: FiscalSequence; onSaved: () => void; onClose: () => void }
@@ -27,6 +27,11 @@ export function SequenceRangeDialog({ companyId, sequence, onSaved, onClose }: P
     <Modal open title={`Rango ${sequence.series} · ${SERIES_LABELS[sequence.series]}`} onClose={onClose} busy={isLoading}>
       <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <p>Copia los números de la autorización de la DGII, sin la serie.</p>
+        {canVoid(sequence) && (
+          <Alert variant="info">
+            Si no vas a usar los que quedan (del {sequence.next} al {sequence.rangeEnd}), anúlalos antes: al cargar otro rango ya no se puede.
+          </Alert>
+        )}
         {error && Object.keys(fields).length === 0 && <Alert variant="error">{getErrorMessage(error)}</Alert>}
         <TextField label="Desde" type="number" min={1} max={max} step={1} required value={from} error={fields.from}
           onChange={(event) => setFrom(event.target.value)} />

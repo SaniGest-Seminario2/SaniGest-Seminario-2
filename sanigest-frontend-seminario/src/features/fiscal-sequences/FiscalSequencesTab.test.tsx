@@ -18,7 +18,7 @@ const EMPTY: FiscalSequences = {
     { series: 'B01', next: 5, rangeEnd: null, expiresOn: null }, { series: 'B02', next: 11, rangeEnd: 10, expiresOn: null },
     { series: 'E31', next: 1, rangeEnd: null, expiresOn: null }, { series: 'E32', next: 1, rangeEnd: null, expiresOn: null },
   ],
-  electronicAvailable: true, simulatedResult: 'ACCEPTED',
+  electronicAvailable: true, simulatedResult: 'ACCEPTED', voids: [],
 }
 const row = (name: RegExp) => screen.getByRole('row', { name })
 const renderTab = () => renderAt('/team/receipts', '/team/receipts', <FiscalSequencesTab />)
@@ -53,6 +53,44 @@ describe('FiscalSequencesTab', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar rango' }))
     await waitFor(() => expect(within(row(/E31/)).getByText('497')).toBeTruthy())
     expect(bodies.at(-1)).toEqual({ from: 4, to: 500 })
+  })
+
+  it('anula los números sin usar y reenvía la anulación que rechazó la DGII', async () => {
+    mockActorBackend('OWNER', ['COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE'])
+    let current: FiscalSequences = { ...EMPTY, sequences: EMPTY.sequences.map((s) => (s.series === 'E31' ? { ...s, next: 4, rangeEnd: 50 } : s)) }
+    const bodies: unknown[] = []
+    const range = { id: 'v1', series: 'E31', from: 41, to: 50, reason: 'No se usarán', createdBy: 'Ana', createdAt: '2026-12-25T15:00:00Z' } as const
+    server.use(
+      http.get(URL, () => ok(current)),
+      http.post(`${URL}/E31/voids`, async ({ request }) => {
+        bodies.push(await request.json())
+        current = {
+          ...current, sequences: current.sequences.map((s) => (s.series === 'E31' ? { ...s, rangeEnd: 40 } : s)),
+          voids: [{ ...range, status: 'REJECTED', message: 'Rango no autorizado' }],
+        }
+        return ok(current)
+      }),
+      http.post(`${URL}/voids/v1/resend`, () => {
+        current = { ...current, voids: [{ ...range, status: 'ACCEPTED', message: null }] }
+        return ok(current)
+      }),
+    )
+    renderTab()
+    await screen.findByText(/E31/)
+    // Sin rango o agotada no hay nada que anular.
+    expect(screen.getAllByRole('button', { name: 'Anular sin usar' })).toHaveLength(1)
+    await userEvent.click(within(row(/E31/)).getByRole('button', { name: 'Anular sin usar' }))
+    const dialog = within(screen.getByRole('dialog', { name: /Anular números E31/ }))
+    expect((dialog.getByLabelText(/Desde/) as HTMLInputElement).value).toBe('4')
+    await userEvent.clear(dialog.getByLabelText(/Desde/))
+    await userEvent.type(dialog.getByLabelText(/Desde/), '41')
+    await userEvent.type(dialog.getByLabelText(/Motivo/), 'No se usarán')
+    await userEvent.click(dialog.getByRole('button', { name: 'Anular números' }))
+    expect(await screen.findByText('Rechazada: Rango no autorizado')).toBeTruthy()
+    expect(bodies).toEqual([{ from: 41, to: 50, reason: 'No se usarán' }])
+    await userEvent.click(screen.getByRole('button', { name: 'Reenviar' }))
+    expect(await screen.findByText('Aceptada')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Reenviar' })).toBeNull()
   })
 
   it('sin proveedor electrónico solo muestra las series tradicionales, y sin permiso no edita', async () => {

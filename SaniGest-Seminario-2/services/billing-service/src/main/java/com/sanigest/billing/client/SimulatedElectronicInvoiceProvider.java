@@ -2,6 +2,7 @@ package com.sanigest.billing.client;
 
 import com.sanigest.billing.dtos.ElectronicInvoiceDocument;
 import com.sanigest.billing.dtos.ElectronicInvoiceResult;
+import com.sanigest.billing.entity.VoidedRange;
 import com.sanigest.billing.enums.ElectronicStatus;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.repository.ElectronicSimulation;
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProvider {
 
     static final String REJECTED = "El RNC del comprador no está activo en la DGII (rechazo simulado)";
+    static final String VOID_REJECTED = "El rango no está autorizado para la empresa (rechazo simulado)";
     static final String CONDITIONAL = "El correo del comprador no tiene un formato válido (observación simulada)";
 
     private final ElectronicSimulation simulation;
@@ -35,14 +37,14 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
 
     @Override
     public ElectronicInvoiceResult submit(ElectronicInvoiceDocument document) {
-        var invoice = document.invoice();
+        var fiscal = document.document();
         var result = resultFor(document);
-        String code = UUID.nameUUIDFromBytes((document.issuerTaxId() + invoice.getNcf()).getBytes(StandardCharsets.UTF_8))
+        String code = UUID.nameUUIDFromBytes((document.issuerTaxId() + fiscal.getNcf()).getBytes(StandardCharsets.UTF_8))
             .toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
         String qr = "https://dgii-simulada.invalid/ConsultaTimbre?RncEmisor=" + encode(document.issuerTaxId())
-            + "&ENCF=" + invoice.getNcf() + "&MontoTotal=" + invoice.getTotal().toPlainString()
+            + "&ENCF=" + fiscal.getNcf() + "&MontoTotal=" + fiscal.getTotal().toPlainString()
             + "&CodigoSeguridad=" + code;
-        return new ElectronicInvoiceResult(status(result), message(result), "SIM-" + invoice.getNcf(), code, qr,
+        return new ElectronicInvoiceResult(status(result), message(result), "SIM-" + fiscal.getNcf(), code, qr,
             clock.instant());
     }
 
@@ -53,8 +55,23 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
         return new ElectronicInvoiceResult(status(result), message(result), null, null, null, null);
     }
 
+    @Override
+    public ElectronicVoidResult voidRange(VoidedRange range) {
+        var result = resultFor(range.getCompanyId());
+        // La DGII no hace observaciones a una anulación: solo la acepta o la rechaza.
+        return switch (result) {
+            case REJECTED -> new ElectronicVoidResult(ElectronicStatus.REJECTED, VOID_REJECTED);
+            case IN_PROCESS -> new ElectronicVoidResult(ElectronicStatus.IN_PROCESS, null);
+            default -> new ElectronicVoidResult(ElectronicStatus.ACCEPTED, null);
+        };
+    }
+
     private SimulatedResult resultFor(ElectronicInvoiceDocument document) {
-        var result = simulation.get(document.invoice().getCompanyId());
+        return resultFor(document.document().getCompanyId());
+    }
+
+    private SimulatedResult resultFor(long companyId) {
+        var result = simulation.get(companyId);
         if (result == SimulatedResult.UNAVAILABLE) {
             throw new ElectronicProviderUnavailableException("DGII simulada sin respuesta");
         }

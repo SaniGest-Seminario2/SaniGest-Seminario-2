@@ -1,4 +1,7 @@
 import { delay, http } from 'msw'
+import {
+  creditPreview, quantitiesLeft, onlyLeft, type CreateCreditNoteRequest, type CreditNote,
+} from '@/features/invoices/model/creditNotes'
 import { toInvoiceRequest } from '@/features/invoices/model/mappers'
 import { EXEMPT, invoiceSchema, type InvoiceFormValues } from '@/features/invoices/model/schemas'
 import {
@@ -55,6 +58,7 @@ type Stored = {
   /** Nombre y tipo de cada línea, guardados al escribir. */
   products: { name: string; type: ProductType }[]
   ncf: string | null
+  creditNotes?: CreditNote[]
   /** Solo en la factura de ejemplo con cobro parcial. */
   balanceOverride?: string
   version: number
@@ -70,6 +74,7 @@ type CompanyStore = {
   /** Último correlativo autorizado (`ncf_sequences.range_end`); sin valor, solo el límite de 8 dígitos. */
   ncfRangeEnd: Partial<Record<ReceiptType, number>>
   idempotency: Map<string, string>
+  creditNotes: number
 }
 
 const store = new Map<number, CompanyStore>()
@@ -140,7 +145,7 @@ function nextNcf(current: CompanyStore, receiptType: ReceiptType): string {
 
 function seed(companyId: number): CompanyStore {
   const current: CompanyStore = {
-    rows: [], nextNumber: 1, ncf: { CREDITO_FISCAL: 0, CONSUMIDOR_FINAL: 0 }, ncfRangeEnd: {}, idempotency: new Map(),
+    rows: [], nextNumber: 1, ncf: { CREDITO_FISCAL: 0, CONSUMIDOR_FINAL: 0 }, ncfRangeEnd: {}, idempotency: new Map(), creditNotes: 0,
   }
   seedRows(companyId).forEach(({ request, partial }, i) => {
     const at = new Date(SEED_BASE_TIME + i * 3 * DAY_MS).toISOString()
@@ -187,6 +192,9 @@ const exhausted = () => invalid([`receiptType: ${NCF_EXHAUSTED}`])
 
 // === Respuestas derivadas ===
 
+/** Quién emite las facturas de ejemplo. */
+export const MOCK_ISSUER = { name: 'Ferretería Central', taxId: '131000009' }
+
 function toDetail(companyId: number, s: Stored): InvoiceDetail {
   const r = s.request
   const lines: InvoiceLine[] = r.lines.map((input, i) => {
@@ -201,29 +209,34 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
   const totals = sumAmounts(lines)
   const issued = r.status === 'ISSUED'
   // Al emitir: contado queda cobrada (saldo 0) y crédito, pendiente por el total.
-  const balance = !issued ? '0.00' : s.balanceOverride ?? (r.paymentCondition === 'CREDIT' ? totals.total : '0.00')
+  const notes = s.creditNotes ?? []
+  const credited = addMoney(...notes.map((n) => n.totals.total))
+  const initial = !issued ? '0.00' : s.balanceOverride ?? (r.paymentCondition === 'CREDIT' ? totals.total : '0.00')
+  // Una nota baja primero el saldo; el resto se devolvió.
+  const balance = subtractMoney(initial, subtractMoney(credited, addMoney(...notes.map((n) => n.refunded))))
   let paymentStatus: PaymentStatus | null = null
-  if (issued) paymentStatus = balance === '0.00' ? 'PAID' : balance === totals.total ? 'PENDING' : 'PARTIAL'
+  if (issued) paymentStatus = balance === '0.00' ? 'PAID' : balance === subtractMoney(totals.total, credited) ? 'PENDING' : 'PARTIAL'
   return {
     id: s.id, companyId, number: s.number, status: r.status, receiptType: r.receiptType, ncf: s.ncf,
     customerId: r.customerId, customerName: s.customerName, customerTaxId: s.customerTaxId,
+    issuerName: issued ? MOCK_ISSUER.name : null, issuerTaxId: issued ? MOCK_ISSUER.taxId : null,
     paymentCondition: r.paymentCondition, issueDate: r.issueDate, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
-    electronic: null,
+    credited, electronic: null,
   }
 }
 
 const toSummary = (d: InvoiceDetail): InvoiceSummary => ({
   id: d.id, number: d.number, customerId: d.customerId, customerName: d.customerName, issueDate: d.issueDate, dueDate: d.dueDate,
   paymentCondition: d.paymentCondition, total: d.totals.total, balance: d.balance, paymentStatus: d.paymentStatus, status: d.status,
-  electronicStatus: d.electronic?.status ?? null,
+  credited: d.credited, electronicStatus: d.electronic?.status ?? null,
 })
 
-/** Sin borradores (ni anuladas, cuando existan). */
+/** Sin borradores y netos de notas de crédito. */
 function totalsOf(rows: readonly InvoiceDetail[]): InvoicesTotals {
   const issued = rows.filter((d) => d.status === 'ISSUED')
-  const invoiced = addMoney(...issued.map((d) => d.totals.total))
+  const invoiced = addMoney(...issued.map((d) => subtractMoney(d.totals.total, d.credited)))
   const outstanding = addMoney(...issued.map((d) => d.balance))
   return { invoiced, collected: subtractMoney(invoiced, outstanding), outstanding, count: issued.length }
 }
@@ -392,6 +405,45 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       if (typeof companyId !== 'number') return companyId
       const found = companyStore(companyId).rows.find((s) => s.id === params.id)
       return found ? respond(200, true, 'Factura obtenida', toDetail(companyId, found)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.get(`${collection}/:id/credit-notes`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const found = companyStore(companyId).rows.find((s) => s.id === params.id)
+      return found ? respond(200, true, 'Notas de crédito obtenidas', found.creditNotes ?? []) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.post(`${collection}/:id/credit-notes`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const body = await request.json() as CreateCreditNoteRequest
+      const current = companyStore(companyId)
+      const found = current.rows.find((s) => s.id === params.id)
+      if (!found) return respond(404, false, NOT_FOUND, null)
+      if (body.invoiceVersion !== found.version) return maskedConflict()
+      const invoice = toDetail(companyId, found)
+      const notes = found.creditNotes ?? []
+      const left = quantitiesLeft(invoice.lines, notes)
+      const over = body.lines.findIndex((l) => Number(l.quantity) > Number(left[l.line]))
+      if (over >= 0) return invalid([`lines[${over}].quantity: ${onlyLeft(left[body.lines[over].line])}`])
+      const quantities = invoice.lines.map((_, i) => body.lines.find((l) => l.line === i)?.quantity ?? '')
+      const { totals, refund } = creditPreview(invoice, left, quantities)
+      if (refund !== '0.00' && !body.refundAccount) return invalid([`refundAccount: ${REQUIRED}`])
+      current.creditNotes += 1
+      const note: CreditNote = {
+        id: crypto.randomUUID(), number: `NC-${String(current.creditNotes).padStart(6, '0')}`,
+        ncf: `B04${String(current.creditNotes).padStart(8, '0')}`, invoiceId: found.id, invoiceNumber: found.number,
+        invoiceNcf: found.ncf ?? '', customerName: found.customerName, customerTaxId: found.customerTaxId,
+        issuerName: MOCK_ISSUER.name, issuerTaxId: MOCK_ISSUER.taxId, issueDate: todayIso(), reason: body.reason, restocked: body.restock,
+        lines: invoice.lines.flatMap((line, i) => (quantities[i] === '' ? [] : [{
+          ...line, line: i, quantity: quantities[i], ...creditPreview(invoice, left, quantities.map((q, k) => (k === i ? q : ''))).totals,
+        }])),
+        totals, refunded: refund, refundMethod: body.refundMethod ?? null, refundAccount: body.refundAccount ?? null,
+        refundReference: body.refundReference ?? null, createdBy: 'Ana Pérez', createdAt: new Date().toISOString(), electronic: null,
+      }
+      current.rows = current.rows.map((s) => (s === found ? { ...found, creditNotes: [...notes, note], version: found.version + 1 } : s))
+      return respond(201, true, 'Nota de crédito emitida', note)
     }),
     http.put(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)

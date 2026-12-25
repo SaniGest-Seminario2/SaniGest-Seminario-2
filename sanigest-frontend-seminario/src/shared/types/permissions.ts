@@ -48,11 +48,13 @@ export const PERMISSIONS = [
   // Descargar datos (CSV de ventas): OWNER, ADMIN y ACCOUNTANT.
   'REPORTS_EXPORT',
   // Facturación: Company Service no define INVOICES_UPDATE; editar un borrador exige INVOICES_CREATE
-  // (src/features/invoices/api/contract.md). INVOICES_CANCEL es de la anulación, que aún no existe.
+  // (src/features/invoices/api/contract.md).
   'INVOICES_READ',
   'INVOICES_CREATE',
   // Reenviar a la DGII una factura rechazada; se conserva con la suscripción vencida.
   'INVOICES_RESEND',
+  // Emitir notas de crédito (así se anula una factura emitida): OWNER y ADMIN.
+  'INVOICES_CANCEL',
   // Cuentas por cobrar y cobros (src/features/receivables/api/contract.md). RECEIVABLES_MANAGE aún no tiene pantalla;
   // PAYMENTS_CANCEL (anular cobros) queda fuera de alcance.
   'RECEIVABLES_READ',

@@ -10,7 +10,10 @@ import { STOCK_MOVEMENT_LABELS, type StockMovement } from './model/types'
 
 const PAGE_SIZE = 20
 const NO_MOVEMENTS = 'Aún no hay movimientos de existencias.'
-const HISTORY_HINT = 'Las existencias suben al registrar una compra con recepción completa y bajan al emitir una factura.'
+const HISTORY_HINT = 'Las existencias suben al registrar una compra con recepción completa o una devolución, y bajan al emitir una factura.'
+const RETURN_LABEL = 'Devolución de venta'
+/** Una nota de crédito devuelve existencias con la factura como documento. */
+const isReturn = (m: StockMovement) => m.kind === 'SALES_INVOICE' && !m.quantity.startsWith('-')
 
 /** `"-2.5"` → `"−2.5"`; `"120"` → `"+120"`. */
 const signedQuantity = (value: string) =>
@@ -23,7 +26,7 @@ export function StockHistory({ companyId, id }: { companyId: number; id: string 
     { companyId, id, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const columns: readonly Column<StockMovement>[] = [
     { key: 'date', header: 'Fecha', render: (m) => formatDateTime(m.occurredAt) },
-    { key: 'kind', header: 'Movimiento', render: (m) => STOCK_MOVEMENT_LABELS[m.kind] },
+    { key: 'kind', header: 'Movimiento', render: (m) => (isReturn(m) ? RETURN_LABEL : STOCK_MOVEMENT_LABELS[m.kind]) },
     { key: 'document', header: 'Documento', render: (m) => <DocumentLink movement={m} /> },
     { key: 'quantity', header: 'Cantidad', render: (m) => signedQuantity(m.quantity) },
     { key: 'stockAfter', header: 'Existencias', render: (m) => formatQuantity(m.stockAfter) },

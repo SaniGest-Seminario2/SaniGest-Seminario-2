@@ -1,0 +1,218 @@
+package com.sanigest.billing.service;
+
+import com.sanigest.billing.dtos.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.InvoiceIssuer;
+import com.sanigest.billing.entity.CreditNote;
+import com.sanigest.billing.entity.CreditNoteLine;
+import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.enums.ElectronicStatus;
+import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.messaging.InvoiceStockOutbox;
+import com.sanigest.billing.messaging.SaleRecordedOutbox;
+import com.sanigest.billing.repository.CreditNoteNumberSequence;
+import com.sanigest.billing.repository.CreditNoteRepository;
+import com.sanigest.billing.repository.ElectronicInvoiceRepository;
+import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.billing.repository.NcfSequence;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.ValidationErrors;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Notas de crédito. Sin llamadas remotas: identidad, autorización y datos de la empresa los resuelve
+ * {@link CreditNoteFacade}. La nota, su NCF, el saldo de la factura, la devolución (que se lee como un egreso, ver
+ * {@code Movement}), las existencias y la venta para analítica se escriben juntos o no se escribe nada.
+ */
+@Service
+public class CreditNoteService {
+
+    public static final String NOT_FOUND = "La nota de crédito no existe en la empresa";
+    static final String VERSION_CONFLICT = "La factura cambió; revísala antes de emitir la nota de crédito";
+    static final String DRAFT = "invoiceId: Un borrador no admite notas de crédito";
+    static final String NOT_ACCEPTED =
+        "invoiceId: La DGII aún no ha aceptado esta factura; la nota de crédito se puede emitir después";
+    static final String UNKNOWN_LINE = "No existe en la factura";
+    static final String ONLY_LEFT = "Solo quedan por acreditar ";
+    static final String NO_AMOUNT = "lines: El importe de la nota debe ser mayor que 0";
+    static final String REFUND_REQUIRED = "Es obligatorio: parte de la factura ya está cobrada";
+    static final String NO_REFUND = "No aplica: la nota solo baja el saldo pendiente";
+    static final String NOT_REJECTED = "Solo se reenvía una nota de crédito rechazada por la DGII";
+
+    private final CreditNoteRepository repository;
+    private final InvoiceRepository invoices;
+    private final CreditNoteNumberSequence numbers;
+    private final NcfSequence ncfs;
+    private final ElectronicInvoiceRepository electronicRepository;
+    private final ElectronicInvoiceService electronicInvoices;
+    private final InvoiceStockOutbox stockOutbox;
+    private final SaleRecordedOutbox saleOutbox;
+    private final MoneyAccountService accounts;
+    private final Clock clock;
+
+    public CreditNoteService(CreditNoteRepository repository, InvoiceRepository invoices, CreditNoteNumberSequence numbers,
+            NcfSequence ncfs, ElectronicInvoiceRepository electronicRepository, ElectronicInvoiceService electronicInvoices,
+            InvoiceStockOutbox stockOutbox, SaleRecordedOutbox saleOutbox, MoneyAccountService accounts, Clock clock) {
+        this.repository = repository;
+        this.invoices = invoices;
+        this.numbers = numbers;
+        this.ncfs = ncfs;
+        this.electronicRepository = electronicRepository;
+        this.electronicInvoices = electronicInvoices;
+        this.stockOutbox = stockOutbox;
+        this.saleOutbox = saleOutbox;
+        this.accounts = accounts;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<CreditNote> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
+        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(CreditNoteService::loaded);
+    }
+
+    /** Las de una factura, de la primera a la última. */
+    @Transactional(readOnly = true)
+    public List<CreditNote> list(long companyId, UUID invoiceId) {
+        invoices.findByCompanyIdAndId(companyId, invoiceId).orElseThrow(CreditNoteService::invoiceNotFound);
+        return repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(companyId, invoiceId).stream()
+            .map(CreditNoteService::loaded).toList();
+    }
+
+    /**
+     * Emite la nota con la factura bloqueada: dos notas, o una nota y un cobro, simultáneos se serializan y el segundo ve
+     * el saldo y la versión nuevos.
+     */
+    @Transactional
+    public CreditNote create(CreateCreditNoteCommand command, InvoiceIssuer issuer, UUID actorId, String actorName,
+            LocalDate today) {
+        var existing = findByIdempotencyKey(command.companyId(), command.idempotencyKey());
+        if (existing.isPresent()) return existing.get();
+        var invoice = invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
+            .orElseThrow(CreditNoteService::invoiceNotFound);
+        if (invoice.getStatus() != InvoiceStatus.ISSUED) throw invalid(DRAFT);
+        if (invoice.getVersion() != command.invoiceVersion()) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+        }
+        var sent = electronicRepository.findById(invoice.getId());
+        if (sent.isPresent() && !sent.get().getStatus().isAccepted()) throw invalid(NOT_ACCEPTED);
+
+        var lines = lines(command, invoice);
+        boolean products = lines.stream().anyMatch(l -> l.getCredited().getProductType() == ProductType.PRODUCT);
+        var values = command.restock() && !products ? withoutRestock(command) : command;
+        var note = CreditNote.create(values, invoice, lines, issuer, today, actorId, actorName);
+        if (note.getTotal().signum() == 0) throw invalid(NO_AMOUNT);
+
+        BigDecimal refund = invoice.applyCredit(note.getTotal());
+        requireRefundData(command, refund);
+        if (refund.signum() > 0) {
+            accounts.requireActive(command.companyId(), command.refund().accountId(), "refundAccount");
+            note.refund(refund, command.refund());
+        }
+        // Una factura electrónica solo se corrige con otro comprobante electrónico.
+        boolean electronic = issuer.electronic() || sent.isPresent();
+        note.number(numbers.next(command.companyId()), ncfs.nextCreditNote(command.companyId(), electronic, today));
+        CreditNote saved;
+        try {
+            saved = repository.saveAndFlush(note);
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateIdempotencyKeyException(e);
+        }
+        invoices.saveAndFlush(invoice);
+        stockOutbox.returned(saved);
+        saleOutbox.credited(saved);
+        if (electronic) electronicInvoices.issued(saved, issuer.taxId());
+        return loaded(saved);
+    }
+
+    /** Vuelve a enviar a la DGII una nota rechazada, con otro e-NCF. No repite sus efectos. */
+    @Transactional
+    public CreditNote resend(long companyId, UUID creditNoteId, LocalDate today) {
+        var note = repository.findForUpdate(companyId, creditNoteId).orElseThrow(CreditNoteService::notFound);
+        var electronic = electronicRepository.findForUpdate(creditNoteId)
+            .filter(e -> e.getStatus() == ElectronicStatus.REJECTED)
+            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_REJECTED));
+        String rejected = note.getNcf();
+        note.replaceRejectedNcf(ncfs.nextCreditNote(companyId, true, today));
+        electronic.resend(rejected, clock.instant());
+        return loaded(repository.saveAndFlush(note));
+    }
+
+    /** Las líneas pedidas, con lo que queda por acreditar de cada una comprobado. */
+    private List<CreditNoteLine> lines(CreateCreditNoteCommand command, Invoice invoice) {
+        Map<Integer, BigDecimal> before = new HashMap<>();
+        repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(command.companyId(), invoice.getId())
+            .forEach(n -> n.getLines().forEach(l ->
+                before.merge(l.getInvoiceLine(), l.getCredited().getQuantity(), BigDecimal::add)));
+        var errors = new ValidationErrors();
+        var lines = new ArrayList<CreditNoteLine>();
+        for (int i = 0; i < command.lines().size(); i++) {
+            var requested = command.lines().get(i);
+            int index = requested.invoiceLine();
+            if (index < 0 || index >= invoice.getLines().size()) {
+                errors.reject("lines[" + i + "].line", UNKNOWN_LINE);
+                continue;
+            }
+            var line = invoice.getLines().get(index);
+            var already = before.getOrDefault(index, BigDecimal.ZERO);
+            var left = line.getQuantity().subtract(already);
+            if (requested.quantity().compareTo(left) > 0) {
+                errors.reject("lines[" + i + "].quantity", ONLY_LEFT + left.stripTrailingZeros().toPlainString());
+                continue;
+            }
+            lines.add(new CreditNoteLine(index, line, already, requested.quantity()));
+        }
+        if (errors.hasErrors()) throw invalid(errors.details());
+        return lines;
+    }
+
+    private static void requireRefundData(CreateCreditNoteCommand command, BigDecimal refund) {
+        var payment = command.refund();
+        var errors = new ValidationErrors();
+        if (refund.signum() > 0) {
+            if (payment.method() == null) errors.reject("refundMethod", REFUND_REQUIRED);
+            if (payment.accountId() == null) errors.reject("refundAccount", REFUND_REQUIRED);
+        } else {
+            if (payment.method() != null) errors.reject("refundMethod", NO_REFUND);
+            if (payment.accountId() != null) errors.reject("refundAccount", NO_REFUND);
+            if (payment.reference() != null) errors.reject("refundReference", NO_REFUND);
+        }
+        if (errors.hasErrors()) throw invalid(errors.details());
+    }
+
+    /** Solo servicios: no hay nada que devolver al inventario. */
+    private static CreateCreditNoteCommand withoutRestock(CreateCreditNoteCommand c) {
+        return new CreateCreditNoteCommand(c.companyId(), c.invoiceId(), c.invoiceVersion(), c.reason(), false, c.lines(),
+            c.refund(), c.idempotencyKey());
+    }
+
+    private static CreditNote loaded(CreditNote note) {
+        note.getLines().size();
+        return note;
+    }
+
+    private static ServiceException invalid(String details) {
+        return new ServiceException(ErrorCode.INVALID_ARGUMENT, details);
+    }
+
+    private static ServiceException invoiceNotFound() {
+        return new ServiceException(ErrorCode.NOT_FOUND, InvoiceService.NOT_FOUND);
+    }
+
+    private static ServiceException notFound() {
+        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+    }
+}

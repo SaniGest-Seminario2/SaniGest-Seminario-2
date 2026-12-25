@@ -1,8 +1,11 @@
 package com.sanigest.billing.messaging;
 
+import com.sanigest.billing.entity.CreditNote;
+import com.sanigest.billing.entity.CreditNoteLine;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.contract.billing.event.SaleCreditedEvent;
 import com.sanigest.contract.billing.event.SaleRecordedEvent;
 import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
@@ -48,6 +51,23 @@ public class SaleRecordedOutbox {
         var event = SaleRecordedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             SaleRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
+    }
+
+    /** Lo que una nota de crédito resta a la venta, por el mismo topic: llega después de ella. */
+    public void credited(CreditNote note) {
+        var lines = note.getLines().stream().map(SaleRecordedOutbox::line).toList();
+        var event = SaleCreditedEvent.of(clock.instant(), new SaleCreditedEvent.Data(note.getId(), note.getInvoiceId(),
+            note.getCompanyId(), note.getNumber(), date(note.getIssueDate()), amount(note.getSubtotal()),
+            amount(note.getDiscount()), amount(note.getItbis()), amount(note.getTotal()), lines));
+        outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
+            SaleRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
+    }
+
+    private static SaleCreditedEvent.Line line(CreditNoteLine line) {
+        var credited = line.getCredited();
+        return new SaleCreditedEvent.Line(line.getInvoiceLine() + 1, decimal(credited.getQuantity()),
+            amount(credited.getSubtotal()), amount(credited.getDiscount()), amount(credited.getItbis()),
+            amount(credited.getTotal()));
     }
 
     private static SaleRecordedEvent.Line line(InvoiceLine line) {

@@ -10,6 +10,7 @@ escritura y la confirmación, los mensajes se vuelven a leer y ``processed_event
 """
 
 import asyncio
+import json
 import logging
 from collections.abc import Awaitable, Callable
 
@@ -20,7 +21,10 @@ from pydantic import ValidationError
 
 from app.config.settings import Settings
 from app.contracts.purchase_recorded import parse_purchase
+from app.contracts.sale_credited import EVENT_TYPE as CREDITED
+from app.contracts.sale_credited import parse_credit
 from app.contracts.sale_recorded import parse_sale
+from app.projections.credits import apply_credit
 from app.projections.purchases import apply_purchase
 from app.projections.sales import apply_sale
 
@@ -29,7 +33,18 @@ log = logging.getLogger(__name__)
 Handler = Callable[[AsyncConnection, bytes], Awaitable[bool]]
 
 
+def _event_type(payload: bytes) -> str | None:
+    """Ventas y notas de crédito comparten topic. Un JSON roto lo informa después la validación."""
+    try:
+        body = json.loads(payload)
+    except ValueError:
+        return None
+    return body.get("eventType") if isinstance(body, dict) else None
+
+
 async def _handle_sale(conn: AsyncConnection, payload: bytes) -> bool:
+    if _event_type(payload) == CREDITED:
+        return await apply_credit(conn, parse_credit(payload))
     return await apply_sale(conn, parse_sale(payload))
 
 

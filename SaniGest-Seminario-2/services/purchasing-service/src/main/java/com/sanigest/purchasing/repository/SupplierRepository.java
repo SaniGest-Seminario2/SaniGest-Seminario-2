@@ -4,6 +4,8 @@ import com.sanigest.purchasing.entity.Supplier;
 
 import jakarta.persistence.LockModeType;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,6 +27,8 @@ public interface SupplierRepository extends JpaRepository<Supplier, UUID>, JpaSp
     boolean existsByCompanyIdAndTaxIdAndIdNot(long companyId, String taxId, UUID id);
 
     Optional<Supplier> findByCompanyIdAndId(long companyId, UUID id);
+
+    List<Supplier> findByCompanyIdAndTaxIdIn(long companyId, Collection<String> taxIds);
 
     /** {@code FOR UPDATE}: dos ediciones simultáneas se serializan y la segunda ve la versión nueva (409). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

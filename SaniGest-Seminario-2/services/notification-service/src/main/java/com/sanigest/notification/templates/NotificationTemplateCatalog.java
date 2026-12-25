@@ -41,10 +41,14 @@ public class NotificationTemplateCatalog {
     public static final Set<String> COMPANY_INVITATION_VARIABLES = Set.of(
         "applicationName", "companyName", "recipientEmail", "roleDisplayName", "invitationLink", "formattedExpiration");
 
-    /** Variables de {@code invoice-issued} v1 (todas obligatorias, todas texto ya formateado). */
+    /** Variables de {@code invoice-issued} v1 (obligatorias, todas texto ya formateado). */
     public static final Set<String> INVOICE_ISSUED_VARIABLES = Set.of(
         "applicationName", "companyName", "customerName", "invoiceNumber", "fiscalReceipt", "issueDate",
         "paymentTerms", "subtotal", "discount", "itbis", "total", "contact", "footer");
+
+    /** Variables que {@code invoice-issued} v1 muestra solo si llegan: RNC del emisor y sello de la DGII. */
+    public static final Set<String> INVOICE_ISSUED_OPTIONAL = Set.of(
+        "issuerTaxId", "testNotice", "securityCode", "signedAt", "qrUrl", "qrImage");
 
     private static final Pattern RESOURCE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*/v[1-9][0-9]{0,3}/[a-z]{2,3}/email\\.(?:html|txt)");
 
@@ -54,10 +58,11 @@ public class NotificationTemplateCatalog {
      * @param versions        versiones disponibles
      * @param languages       idiomas disponibles en todas sus versiones
      * @param defaultLanguage idioma de respaldo, incluido en {@code languages}
-     * @param variables       variables exactas que la plantilla espera
+     * @param variables       variables obligatorias
+     * @param optional        variables que la plantilla admite que falten
      */
     public record Definition(NotificationType type, String key, Set<Integer> versions, Set<String> languages,
-                             String defaultLanguage, Set<String> variables) {
+                             String defaultLanguage, Set<String> variables, Set<String> optional) {
         public Definition {
             Objects.requireNonNull(type, "type");
             // Valida la forma de la clave y del idioma predeterminado.
@@ -65,6 +70,7 @@ public class NotificationTemplateCatalog {
             versions = Set.copyOf(versions);
             languages = Set.copyOf(languages);
             variables = Set.copyOf(variables);
+            optional = Set.copyOf(optional);
             if (versions.isEmpty() || languages.isEmpty() || !languages.contains(defaultLanguage) || variables.isEmpty()) {
                 throw new IllegalArgumentException("definición de plantilla incompleta: " + key);
             }
@@ -73,16 +79,18 @@ public class NotificationTemplateCatalog {
 
     /** Recursos y variables de una plantilla concreta (clave, versión e idioma ya autorizados). */
     public record ResolvedTemplate(TemplateIdentifier identifier, String htmlResource, String textResource,
-                                   Set<String> variables) {}
+                                   Set<String> variables, Set<String> optional) {}
 
     private final Map<NotificationType, Definition> definitions;
 
     public NotificationTemplateCatalog() {
         this(Map.of(
             NotificationType.COMPANY_INVITATION, new Definition(NotificationType.COMPANY_INVITATION,
-                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COMPANY_INVITATION_VARIABLES),
+                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COMPANY_INVITATION_VARIABLES,
+                Set.of()),
             NotificationType.INVOICE_ISSUED, new Definition(NotificationType.INVOICE_ISSUED,
-                InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", INVOICE_ISSUED_VARIABLES)));
+                InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", INVOICE_ISSUED_VARIABLES,
+                INVOICE_ISSUED_OPTIONAL)));
     }
 
     NotificationTemplateCatalog(Map<NotificationType, Definition> definitions) {
@@ -151,7 +159,7 @@ public class NotificationTemplateCatalog {
         if (!RESOURCE.matcher(html).matches() || !RESOURCE.matcher(text).matches()) {
             throw new NotificationRenderingException(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER);
         }
-        return new ResolvedTemplate(identifier, html, text, definition.variables());
+        return new ResolvedTemplate(identifier, html, text, definition.variables(), definition.optional());
     }
 
     /**

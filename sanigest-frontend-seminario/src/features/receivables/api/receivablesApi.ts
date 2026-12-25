@@ -6,7 +6,7 @@ import type {
 
 /** La cuenta tras el cobro: saldo, estado y versión del servidor; el cobro se suma al historial si se muestra. */
 export function applyPayment(draft: ReceivableDetail, { payment, balance, paymentStatus, invoiceVersion }: CreatePaymentResponse): void {
-  draft.collected = fromCents(toCents(draft.total) - toCents(balance))
+  draft.collected = fromCents(toCents(draft.total) - toCents(draft.credited) - toCents(balance))
   draft.balance = balance
   draft.paymentStatus = paymentStatus
   draft.invoiceVersion = invoiceVersion

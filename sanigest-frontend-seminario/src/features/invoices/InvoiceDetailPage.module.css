@@ -15,6 +15,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Solo en la impresa: en pantalla ya se sabe en qué empresa se está. */
+.issuer {
+  display: none;
+}
 .status {
   display: flex;
   align-items: center;
@@ -104,6 +108,14 @@
 @media print {
   .screenOnly {
     display: none !important;
+  }
+  .issuer {
+    display: grid;
+    gap: 2px;
+    margin-bottom: 16px;
+  }
+  .issuer strong {
+    font-size: 20px;
   }
   .panel {
     border: 0;

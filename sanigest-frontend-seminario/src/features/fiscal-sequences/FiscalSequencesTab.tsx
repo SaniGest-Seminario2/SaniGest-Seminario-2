@@ -2,13 +2,18 @@ import { useState } from 'react'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission } from '@/features/company/usePermission'
+import { ELECTRONIC_STATUS_LABELS, POLL_MS } from '@/features/invoices/model/types'
 import { getErrorMessage } from '@/shared/api'
 import { useToast } from '@/shared/components/Toast'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
+import { formatDateTime } from '@/shared/lib/formatDate'
 import { Alert, Button, DataTable, Panel, SelectField, type Column } from '@/shared/ui'
-import { useGetFiscalSequencesQuery, useSetSimulatedResultMutation } from './fiscalSequencesApi'
+import { useGetFiscalSequencesQuery, useResendFiscalVoidMutation, useSetSimulatedResultMutation } from './fiscalSequencesApi'
 import { SequenceRangeDialog } from './SequenceRangeDialog'
-import { isElectronic, SERIES_LABELS, SIMULATED_RESULT_LABELS, type FiscalSequence, type SimulatedResult } from './types'
+import { VoidRangeDialog } from './VoidRangeDialog'
+import {
+  canVoid, isElectronic, SERIES_LABELS, SIMULATED_RESULT_LABELS, type FiscalSequence, type SimulatedResult, type VoidedRange,
+} from './types'
 import styles from './FiscalSequencesTab.module.css'
 
 const count = new Intl.NumberFormat('en-US')
@@ -27,11 +32,27 @@ const COLUMNS: readonly Column<FiscalSequence>[] = [
   { key: 'expires', header: 'Vence', render: (s) => (s.expiresOn ? formatBusinessDate(s.expiresOn) : '—') },
 ]
 
+const VOID_COLUMNS: readonly Column<VoidedRange>[] = [
+  { key: 'series', header: 'Serie', render: (v) => v.series },
+  { key: 'numbers', header: 'Números', render: (v) => (v.from === v.to ? count.format(v.from) : `${count.format(v.from)} a ${count.format(v.to)}`) },
+  { key: 'reason', header: 'Motivo', render: (v) => v.reason },
+  { key: 'by', header: 'Anulado por', render: (v) => `${v.createdBy} · ${formatDateTime(v.createdAt)}` },
+  {
+    key: 'status', header: 'DGII',
+    render: (v) => (v.status === null ? 'Reportar en el 608' : [ELECTRONIC_STATUS_LABELS[v.status], v.message].filter(Boolean).join(': ')),
+  },
+]
+const isWaiting = (v: VoidedRange) => v.status === 'PENDING' || v.status === 'IN_PROCESS'
+
 /** Rangos de comprobantes autorizados por la DGII y, en desarrollo, qué responde la DGII simulada. */
 export function FiscalSequencesTab() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const canUpdate = usePermission('COMPANY_SETTINGS_UPDATE')
   const { currentData, error, isFetching, refetch } = useGetFiscalSequencesQuery(companyId, { refetchOnMountOrArgChange: true })
+  // La DGII responde en segundo plano.
+  useGetFiscalSequencesQuery(companyId, { pollingInterval: currentData?.voids.some(isWaiting) ? POLL_MS : 0 })
+  const [resend, resending] = useResendFiscalVoidMutation()
+  const [voiding, setVoiding] = useState<(FiscalSequence & { rangeEnd: number }) | null>(null)
   const [simulate, simulation] = useSetSimulatedResultMutation()
   const [editing, setEditing] = useState<FiscalSequence | null>(null)
   const [toast, showToast] = useToast()
@@ -44,10 +65,25 @@ export function FiscalSequencesTab() {
         <h2>Comprobantes fiscales</h2>
         <p>Los rangos que te autorizó la DGII. {currentData?.electronicAvailable
           && 'Las series E se usan con la modalidad de facturación electrónica (Configuración, Fiscal).'}</p>
-        <DataTable caption="Rangos de comprobantes" columns={COLUMNS} rows={rows} rowKey={(s) => s.series} loading={isFetching}
+        <DataTable caption="Rangos de comprobantes" columns={COLUMNS} rows={rows} rowKey={(s) => s.series} loading={isFetching && !currentData}
           error={error} onRetry={() => void refetch()} bare
-          actions={canUpdate ? (s) => <Button variant="secondary" onClick={() => setEditing(s)}>Cargar rango</Button> : undefined} />
+          actions={canUpdate ? (s) => (
+            <>
+              <Button variant="secondary" onClick={() => setEditing(s)}>Cargar rango</Button>{' '}
+              {canVoid(s) && <Button variant="secondary" onClick={() => setVoiding(s)}>Anular sin usar</Button>}
+            </>
+          ) : undefined} />
       </Panel>
+      {currentData && currentData.voids.length > 0 && (
+        <Panel className={styles.panel}>
+          <h3>Números anulados</h3>
+          {resending.error && <Alert variant="error">{getErrorMessage(resending.error)}</Alert>}
+          <DataTable caption="Números anulados" columns={VOID_COLUMNS} rows={currentData.voids} rowKey={(v) => v.id} bare
+            actions={canUpdate ? (v) => (v.status === 'REJECTED'
+              ? <Button variant="secondary" disabled={resending.isLoading} onClick={() => void resend({ companyId, id: v.id })}>Reenviar</Button>
+              : null) : undefined} />
+        </Panel>
+      )}
       {currentData?.simulatedResult && (
         <Panel className={styles.panel}>
           <h3>DGII simulada</h3>
@@ -57,6 +93,10 @@ export function FiscalSequencesTab() {
             disabled={!canUpdate || simulation.isLoading}
             onChange={(event) => void simulate({ companyId, result: event.target.value as SimulatedResult })} />
         </Panel>
+      )}
+      {voiding && (
+        <VoidRangeDialog companyId={companyId} sequence={voiding} onClose={() => setVoiding(null)}
+          onSaved={() => { setVoiding(null); showToast('Números anulados') }} />
       )}
       {editing && (
         <SequenceRangeDialog companyId={companyId} sequence={editing} onClose={() => setEditing(null)}

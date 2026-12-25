@@ -1,6 +1,7 @@
 package com.sanigest.billing.entity;
 
 import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.policy.InvoiceCalculator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
@@ -72,6 +73,20 @@ public class InvoiceLine {
         this.discount = discount;
         this.itbis = itbis;
         this.total = total;
+    }
+
+    /**
+     * La parte de esta línea que acredita una nota. El importe es la diferencia entre lo acreditado después y antes: así
+     * varias notas parciales suman exactamente la línea, sin centavos de más ni de menos.
+     *
+     * @param before cantidad ya acreditada por notas anteriores
+     */
+    InvoiceLine credit(BigDecimal before, BigDecimal credited) {
+        var until = InvoiceCalculator.line(before.add(credited), unitPrice, discountPercent, itbisRate);
+        var already = InvoiceCalculator.line(before, unitPrice, discountPercent, itbisRate);
+        return new InvoiceLine(productId, productName, productType, credited, unitPrice, discountPercent, itbisRate,
+            itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
+            until.itbis().subtract(already.itbis()), until.total().subtract(already.total()));
     }
 
     public UUID getProductId() { return productId; }

@@ -16,6 +16,7 @@ Purchasing (compra recibida)┘   (misma tx)     inventory.stock-   └─> reje
 | Origen | Condición | Sentido |
 |---|---|---|
 | Factura (`SALES_INVOICE`) | Pasa a `ISSUED` (al crearla o desde un borrador). Solo cuentan las líneas `PRODUCT` | `OUT` |
+| Nota de crédito (`SALES_INVOICE`) | Se emite con `restock`. Solo cuentan las líneas `PRODUCT` | `IN` |
 | Compra (`PURCHASE`) | Tipo `PURCHASE`, pasa a `REGISTERED` y tiene `receptionStatus = COMPLETE` | `IN` |
 | Recepción de una compra (`PURCHASE`) | Se registra una entrega (`RCP-…`). Solo cuentan las cantidades recibidas | `IN` |
 
@@ -63,7 +64,7 @@ Billing: ReserveStock ──> transacción (factura + outbox) ──> Kafka ─�
 - Clave de partición: `companyId`, para que los movimientos de cada empresa lleguen en orden.
 - `eventId`: lo deriva el documento (`StockMovementEvent.eventIdFor`). Cada documento produce como máximo un
   movimiento. Las recepciones usan `StockMovementEvent.ofPart`: el `eventId` sale de la compra y de la recepción, y
-  `source` sigue siendo la compra.
+  `source` sigue siendo la compra. Las notas de crédito hacen lo mismo con la factura.
 - Las líneas se agrupan por producto. Cada cantidad es positiva, con hasta 4 decimales, y el sentido lo da `direction`.
 - El evento lleva solo identificadores y cantidades. No incluye precios, clientes ni proveedores.
 

@@ -66,7 +66,8 @@ public final class SaleRestMapper {
     private static SaleBody sale(SaleSummary s) {
         return new SaleBody(s.getInvoiceId(), s.getNumber(), s.getNcf(), domainName(s.getReceiptType(), RECEIPT_TYPE),
             s.getCustomerId(), s.getCustomerName(), s.getIssueDate(), domainName(s.getPaymentCondition(), CONDITION),
-            s.getTotal(), s.getCollected(), s.getBalance(), domainName(s.getPaymentStatus(), PAYMENT_STATUS));
+            s.getTotal(), s.getCollected(), s.getBalance(), domainName(s.getPaymentStatus(), PAYMENT_STATUS),
+            s.getCredited());
     }
 
     private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {

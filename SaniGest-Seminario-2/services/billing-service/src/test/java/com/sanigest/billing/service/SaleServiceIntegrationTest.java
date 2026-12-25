@@ -93,6 +93,21 @@ class SaleServiceIntegrationTest {
     }
 
     @Test
+    void creditedAmountsAreSubtractedAndAnAnnulledSaleDoesNotCount() {
+        create(cash(10, InvoiceStatus.ISSUED));
+        var annulled = create(cash(10, InvoiceStatus.ISSUED));
+        jdbc.update("UPDATE invoices SET credited = total WHERE id = ?", annulled.getId());
+        var partial = create(cash(10, InvoiceStatus.ISSUED));
+        jdbc.update("UPDATE invoices SET credited = 624 WHERE id = ?", partial.getId());
+
+        var totals = service.list(query(), i -> i).totals();
+        assertEquals(new BigDecimal("4624.00"), totals.total());
+        assertEquals(new BigDecimal("4624.00"), totals.cash());
+        assertEquals(2, totals.count());
+        assertEquals(new BigDecimal("2312.00"), totals.averageTicket());
+    }
+
+    @Test
     void onlyIssuedInvoicesOfTheCompanyWithTotalsOverTheWholeFilter() {
         seed();
         var result = service.list(query(), i -> i);

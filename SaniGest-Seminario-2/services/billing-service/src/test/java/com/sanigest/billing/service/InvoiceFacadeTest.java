@@ -107,8 +107,7 @@ class InvoiceFacadeTest {
     }
 
     @Test
-    void companyIsNotQueriedWhenTheCustomerHasNoEmailOrTheInvoiceIsADraft() {
-        facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
+    void companyIsNotQueriedForADraft() {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITH_EMAIL));
         facade.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
             PaymentCondition.CASH), KEY), TOKEN);
@@ -126,9 +125,14 @@ class InvoiceFacadeTest {
             new com.sanigest.billing.config.ElectronicInvoicing(mock(com.sanigest.billing.client.ElectronicInvoiceProvider.class)))
             .create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
 
+        // Con o sin facturación electrónica, la factura guarda quién la emite.
         verify(service, org.mockito.Mockito.times(2)).create(captor.capture(), any(), any(), any(), any());
         assertEquals(java.util.Arrays.asList(null, "131000009"),
             captor.getAllValues().stream().map(CreateInvoiceCommand::electronicIssuer).toList());
+        captor.getAllValues().forEach(c -> {
+            assertEquals("Ferretería Central", c.issuer().name());
+            assertEquals("131000009", c.issuer().taxId());
+        });
     }
 
     @Test

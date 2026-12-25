@@ -23,6 +23,7 @@ import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.billing.service.InvoiceService;
+import com.sanigest.billing.service.VoidedRangeService;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
@@ -37,6 +38,7 @@ import com.sanigest.contract.billing.v1.InvoiceSummary;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
+import com.sanigest.contract.billing.v1.VoidedFiscalRange;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -185,6 +187,11 @@ public class InvoiceGrpcMapper {
         if (electronic == null) {
             return response;
         }
+        return response.toBuilder().setElectronic(electronic(electronic)).build();
+    }
+
+    static com.sanigest.contract.billing.v1.ElectronicInvoice electronic(
+            com.sanigest.billing.entity.ElectronicInvoice electronic) {
         var detail = com.sanigest.contract.billing.v1.ElectronicInvoice.newBuilder()
             .setStatus(electronicStatus(electronic))
             .setMessage(orEmpty(electronic.getMessage()))
@@ -192,7 +199,7 @@ public class InvoiceGrpcMapper {
             .setQrUrl(orEmpty(electronic.getQrUrl()))
             .setSimulated(electronic.isSimulated());
         if (electronic.getSignedAt() != null) detail.setSignedAt(timestamp(electronic.getSignedAt()));
-        return response.toBuilder().setElectronic(detail).build();
+        return detail.build();
     }
 
     /** Añade a cada fila del listado su estado ante la DGII. */
@@ -221,7 +228,25 @@ public class InvoiceGrpcMapper {
                 .setNext(s.next()).setRangeEnd(s.rangeEnd() == null ? 0 : s.rangeEnd())
                 .setExpiresOn(s.expiresOn() == null ? "" : s.expiresOn().toString()));
         }
+        for (var v : view.voids()) {
+            var range = VoidedFiscalRange.newBuilder().setId(v.getId().toString()).setSeries(v.getSeries())
+                .setFrom(v.getFrom()).setTo(v.getTo()).setReason(v.getReason()).setCreatedBy(v.getCreatedByName())
+                .setCreatedAt(timestamp(v.getCreatedAt())).setMessage(v.getMessage() == null ? "" : v.getMessage());
+            if (v.getStatus() != null) {
+                range.setStatus(ElectronicInvoiceStatus.valueOf("ELECTRONIC_INVOICE_STATUS_" + v.getStatus().name()));
+            }
+            builder.addVoids(range);
+        }
         return builder.build();
+    }
+
+    /** @throws ServiceException NOT_FOUND si no es un UUID, como una anulación que no existe */
+    public UUID toVoidId(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(ErrorCode.NOT_FOUND, VoidedRangeService.NOT_FOUND);
+        }
     }
 
     /** @throws ServiceException INVALID_ARGUMENT si no es AAAA-MM-DD; {@code null} si está vacía */
@@ -252,6 +277,8 @@ public class InvoiceGrpcMapper {
             .setCustomerId(i.getCustomerId().toString())
             .setCustomerName(i.getCustomerName())
             .setCustomerTaxId(orEmpty(i.getCustomerTaxId()))
+            .setIssuerName(orEmpty(i.getIssuerName()))
+            .setIssuerTaxId(orEmpty(i.getIssuerTaxId()))
             .setPaymentCondition(proto(InvoicePaymentCondition.class, PAYMENT_CONDITION, i.getPaymentCondition()))
             .setIssueDate(i.getIssueDate().toString())
             .setDueDate(i.getDueDate() == null ? "" : i.getDueDate().toString())
@@ -263,6 +290,7 @@ public class InvoiceGrpcMapper {
             .setItbis(money(i.getItbis()))
             .setTotal(money(i.getTotal()))
             .setBalance(money(i.getBalance()))
+            .setCredited(money(i.getCredited()))
             .setPaymentStatus(paymentStatus(i))
             .setCreatedBy(i.getCreatedBy().toString())
             .setVersion(i.getVersion());
@@ -271,23 +299,27 @@ public class InvoiceGrpcMapper {
                 i.getPaymentMethod()));
         }
         for (InvoiceLine line : i.getLines()) {
-            builder.addLines(com.sanigest.contract.billing.v1.InvoiceLine.newBuilder()
-                .setProductId(line.getProductId().toString())
-                .setProductName(line.getProductName())
-                .setProductType(proto(InvoiceProductType.class, PRODUCT_TYPE, line.getProductType()))
-                .setQuantity(quantity(line.getQuantity()))
-                .setUnitPrice(money(line.getUnitPrice()))
-                .setDiscountPercent(money(line.getDiscountPercent()))
-                .setItbisRate(money(line.getItbisRate()))
-                .setItbisExempt(line.isItbisExempt())
-                .setSubtotal(money(line.getSubtotal()))
-                .setDiscount(money(line.getDiscount()))
-                .setItbis(money(line.getItbis()))
-                .setTotal(money(line.getTotal())));
+            builder.addLines(line(line));
         }
         if (i.getCreatedAt() != null) builder.setCreatedAt(timestamp(i.getCreatedAt()));
         if (i.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(i.getUpdatedAt()));
         return builder.build();
+    }
+
+    static com.sanigest.contract.billing.v1.InvoiceLine line(InvoiceLine line) {
+        return com.sanigest.contract.billing.v1.InvoiceLine.newBuilder()
+            .setProductId(line.getProductId().toString())
+            .setProductName(line.getProductName())
+            .setProductType(proto(InvoiceProductType.class, PRODUCT_TYPE, line.getProductType()))
+            .setQuantity(quantity(line.getQuantity()))
+            .setUnitPrice(money(line.getUnitPrice()))
+            .setDiscountPercent(money(line.getDiscountPercent()))
+            .setItbisRate(money(line.getItbisRate()))
+            .setItbisExempt(line.isItbisExempt())
+            .setSubtotal(money(line.getSubtotal()))
+            .setDiscount(money(line.getDiscount()))
+            .setItbis(money(line.getItbis()))
+            .setTotal(money(line.getTotal())).build();
     }
 
     public InvoiceSummary toSummary(Invoice i) {
@@ -301,6 +333,7 @@ public class InvoiceGrpcMapper {
             .setPaymentCondition(proto(InvoicePaymentCondition.class, PAYMENT_CONDITION, i.getPaymentCondition()))
             .setTotal(money(i.getTotal()))
             .setBalance(money(i.getBalance()))
+            .setCredited(money(i.getCredited()))
             .setPaymentStatus(paymentStatus(i))
             .setStatus(proto(com.sanigest.contract.billing.v1.InvoiceStatus.class, STATUS, i.getStatus()))
             .build();

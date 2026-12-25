@@ -94,7 +94,7 @@ public final class ReceivableRestMapper {
         return new ReceivableBody(s.getInvoiceId(), s.getInvoiceNumber(), s.getNcf(), s.getCustomerId(),
             s.getCustomerName(), s.getIssueDate(), s.getDueDate(), s.getTotal(), s.getCollected(), s.getBalance(),
             paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), r.getInvoiceVersion(),
-            r.getPaymentsList().stream().map(ReceivableRestMapper::payment).toList());
+            r.getPaymentsList().stream().map(ReceivableRestMapper::payment).toList(), s.getCredited());
     }
 
     public static RegisteredPaymentBody registered(RegisterPaymentResponse r) {
@@ -105,7 +105,7 @@ public final class ReceivableRestMapper {
     private static ReceivableListItemBody listItem(ReceivableSummary s) {
         return new ReceivableListItemBody(s.getInvoiceId(), s.getInvoiceNumber(), s.getNcf(), s.getCustomerId(),
             s.getCustomerName(), s.getIssueDate(), s.getDueDate(), s.getTotal(), s.getCollected(), s.getBalance(),
-            paymentStatus(s.getPaymentStatus()), s.getDaysOverdue());
+            paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), s.getCredited());
     }
 
     private static PaymentBody payment(Payment p) {

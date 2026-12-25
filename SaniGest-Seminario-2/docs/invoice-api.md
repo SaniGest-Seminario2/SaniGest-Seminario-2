@@ -37,7 +37,7 @@ Ya existían en Company Service ([company-rbac.md](company-rbac.md)):
 | Totales del listado (sin él, `summary: null`) | `SALES_READ` | OWNER, ADMIN, BILLER, ACCOUNTANT, VIEWER |
 | Crear | `INVOICES_CREATE` | OWNER, ADMIN, BILLER |
 | Editar un borrador (y emitirlo) | `INVOICES_CREATE` | Igual que crear |
-| Anular (fuera de alcance) | `INVOICES_CANCEL` | OWNER, ADMIN |
+| Corregir o anular una emitida con una [nota de crédito](credit-note-api.md) | `INVOICES_CANCEL` | OWNER, ADMIN |
 
 **No existe `INVOICES_UPDATE`**: quien puede crear una factura puede corregir su borrador antes de emitirla. Además,
 escribir exige `CUSTOMERS_READ` (Customer Service lo comprueba al leer el cliente) y `PRODUCTS_READ` (Catalog Service,
@@ -70,20 +70,21 @@ Base: `/companies/{companyId}/invoices`. Respuestas con el envoltorio `{ success
 {
   "items": [{ "id": "…", "number": "FAC-000012", "customerId": "…", "customerName": "Comercial Duarte SRL",
     "issueDate": "2026-12-20", "dueDate": "2027-01-19", "paymentCondition": "CREDIT", "total": "11800.00",
-    "balance": "11800.00", "paymentStatus": "PENDING", "status": "ISSUED" }],
+    "balance": "11800.00", "credited": "0.00", "paymentStatus": "PENDING", "status": "ISSUED" }],
   "page": 0, "size": 20, "totalElements": 1, "totalPages": 1,
   "summary": { "invoiced": "11800.00", "collected": "0.00", "outstanding": "11800.00", "count": 1 }
 }
 ```
 
-`summary` suma **todas** las facturas emitidas del filtro (no solo la página) y **nunca** los borradores.
+`summary` suma **todas** las facturas emitidas del filtro (no solo la página) y **nunca** los borradores. Es neto de
+notas de crédito, en la fecha de la factura.
 `collected = invoiced − outstanding`. Filtrar por `status=DRAFT` da un `summary` en cero.
 
 ### Ficha
 
-`id, companyId, number, status (DRAFT | ISSUED), receiptType, ncf, customerId, customerName, customerTaxId,
+`id, companyId, number, status (DRAFT | ISSUED), receiptType, ncf, customerId, customerName, customerTaxId, issuerName, issuerTaxId,
 paymentCondition, issueDate, dueDate, notes, paymentMethod, paymentAccount, paymentReference, lines[], totals { subtotal, discount, itbis, total }, balance,
-paymentStatus, version, createdAt, updatedAt`.
+credited, paymentStatus, version, createdAt, updatedAt`. `credited` es la suma de sus notas de crédito.
 
 Cada línea: `productId, productName, productType (PRODUCT | SERVICE), quantity, unitPrice, discountPercent, itbisRate,
 itbisExempt, subtotal, discount, itbis, total`. Nombre y tipo del producto, y nombre y documento del cliente, son los
@@ -138,6 +139,8 @@ Los calcula el servidor: HALF_UP a 2 decimales **por línea** y los totales suma
 - **Rango autorizado (DGII)**: `ncf_sequences.range_end` y `expires_on` limitan la serie; fuera de ellos la emisión es
   400 en `receiptType` (secuencia agotada o vencida) y no se consume nada. Sin valores cargados solo se limita a los 8
   dígitos. Se cargan en Empresa y equipo, Comprobantes.
+- **Emisor**: `issuerName` e `issuerTaxId` son el nombre y RNC de la empresa al emitir; no cambian después. `null` en un
+  borrador y en las emitidas antes de guardarlos.
 - **e-NCF**: con modalidad electrónica la serie es `E31`/`E32` y la factura se envía a la DGII; estados, reenvío y API de
   rangos en [electronic-invoicing.md](electronic-invoicing.md).
 - Al emitir: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `balance = total`. Un borrador tiene
@@ -151,8 +154,8 @@ clave: el índice único parcial `uk_invoices_company_idempotency_key` deja uno 
 
 ### Edición
 
-Solo borradores, con su `version`. 409 si `version` no es la vigente o si la factura ya está `ISSUED` (inmutable: las
-correcciones serán notas de crédito o anulaciones). 404 si no existe en la empresa o el id no es un UUID. La fila se
+Solo borradores, con su `version`. 409 si `version` no es la vigente o si la factura ya está `ISSUED` (inmutable: se
+corrige con una [nota de crédito](credit-note-api.md)). 404 si no existe en la empresa o el id no es un UUID. La fila se
 bloquea (`FOR UPDATE`) durante la edición.
 
 ### Errores
@@ -186,6 +189,5 @@ Billing Service usa `GetCustomer` (gRPC) para validar el cliente y guardar su no
 
 ## Pendientes (fuera de alcance)
 
-- Anulación (`INVOICES_CANCEL`) y notas de crédito.
 - Clientes: `GET .../customers/summary` y `creditTermDays`
   (el frontend usa `defaultCreditTermDays` de la configuración mientras no exista).

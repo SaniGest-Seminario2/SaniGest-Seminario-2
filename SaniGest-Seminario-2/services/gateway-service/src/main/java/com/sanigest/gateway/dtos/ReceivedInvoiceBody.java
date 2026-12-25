@@ -1,0 +1,35 @@
+package com.sanigest.gateway.dtos;
+
+import java.time.Instant;
+import java.util.List;
+
+/** Factura electrónica recibida. {@code lines} viene vacío en el listado. */
+public record ReceivedInvoiceBody(
+    String id,
+    String issuerTaxId,
+    String issuerName,
+    String ncf,
+    String issueDate,
+    String paymentCondition,
+    String dueDate,
+    String subtotal,
+    String discount,
+    String itbis,
+    String total,
+    Instant receivedAt,
+    String status,
+    String reason,
+    String respondedBy,
+    Instant respondedAt,
+    boolean responseSent,
+    String supplierId,
+    Purchase purchase,
+    List<Line> lines
+) {
+
+    /** Lo registrado con el mismo proveedor y e-NCF. */
+    public record Purchase(String id, String number) {}
+
+    public record Line(String description, String quantity, String unitPrice, String discountPercent, String itbisRate,
+        String total) {}
+}

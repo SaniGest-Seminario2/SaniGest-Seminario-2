@@ -1,0 +1,144 @@
+package com.sanigest.gateway.controllers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.google.protobuf.Timestamp;
+import com.sanigest.contract.purchasing.v1.*;
+import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.purchasing.ReceivedInvoiceServiceClient;
+
+import io.grpc.InsecureChannelCredentials;
+import io.grpc.InsecureServerCredentials;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+/** Facturas recibidas contra un Purchasing Service gRPC simulado: traducción y forma. */
+class ReceivedInvoiceGatewayControllerTest {
+
+    private static final String TOKEN = "Bearer test-token";
+    private static final String ID = "00000000-0000-4000-c000-000100000010";
+    private static final String SUPPLIER = "00000000-0000-4000-b000-000000000001";
+    private static final String BASE = "/companies/10/received-invoices";
+
+    private final List<Object> requests = Collections.synchronizedList(new ArrayList<>());
+    private GrpcServer server;
+    private GrpcClient channel;
+    private WebTestClient web;
+
+    @BeforeEach
+    void start() throws Exception {
+        server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
+        channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
+        web = WebTestClient.bindToController(new ReceivedInvoiceGatewayController(
+                new ReceivedInvoiceServiceClient(channel, Duration.ofSeconds(5))))
+            .webFilter(new CorrelationIdWebFilter()).build();
+    }
+
+    @AfterEach
+    void stop() {
+        channel.close();
+        server.close();
+    }
+
+    private WebTestClient.ResponseSpec post(String path, Object body) {
+        return web.post().uri(BASE + path).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(body).exchange();
+    }
+
+    @Test
+    void requiresAuthorization() {
+        web.get().uri(BASE).exchange().expectStatus().isUnauthorized();
+        web.get().uri(BASE + "/" + ID).exchange().expectStatus().isUnauthorized();
+        web.post().uri(BASE + "/simulation").contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of()).exchange()
+            .expectStatus().isUnauthorized();
+        assertTrue(requests.isEmpty());
+    }
+
+    @Test
+    void listsWithFiltersAndLeavesOutWhatDoesNotExist() {
+        web.get().uri(BASE + "?status=PENDING&search=sol&page=1&size=5").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.data.simulated").isEqualTo(true)
+            .jsonPath("$.data.totalElements").isEqualTo(1)
+            .jsonPath("$.data.items[0].paymentCondition").isEqualTo("CREDIT")
+            .jsonPath("$.data.items[0].status").isEqualTo("PENDING")
+            .jsonPath("$.data.items[0].supplierId").doesNotExist()
+            .jsonPath("$.data.items[0].purchase").doesNotExist()
+            .jsonPath("$.data.items[0].respondedAt").doesNotExist();
+        assertEquals(ListReceivedInvoicesRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5).setQuery("sol")
+            .setStatus(ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_PENDING).build(), requests.getFirst());
+        web.get().uri(BASE + "?status=pending").header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
+        assertEquals(1, requests.size());
+    }
+
+    @Test
+    void answersOnlyWithAKnownDecision() {
+        post("/" + ID + "/response", Map.of("decision", "REJECTED", "reason", "Duplicada")).expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.status").isEqualTo("REJECTED")
+            .jsonPath("$.data.purchase.number").isEqualTo("CMP-000001")
+            .jsonPath("$.data.lines[0].unitPrice").isEqualTo("285.00");
+        assertEquals("Duplicada", ((RespondReceivedInvoiceRequest) requests.getFirst()).getReason());
+        for (var body : List.of(Map.of("decision", "PENDING"), Map.of(), Map.of("decision", "APPROVED", "x", 1))) {
+            post("/" + ID + "/response", body).expectStatus().isBadRequest();
+        }
+        assertEquals(1, requests.size());
+    }
+
+    @Test
+    void simulatesWithOrWithoutSupplier() {
+        post("/simulation", Map.of()).expectStatus().isCreated();
+        post("/simulation", Map.of("supplierId", SUPPLIER)).expectStatus().isCreated();
+        post("/simulation", Map.of("supplierId", "x")).expectStatus().isBadRequest();
+        assertEquals(List.of("", SUPPLIER),
+            requests.stream().map(r -> ((SimulateReceivedInvoiceRequest) r).getSupplierId()).toList());
+    }
+
+    private static ReceivedInvoiceResponse.Builder invoice() {
+        return ReceivedInvoiceResponse.newBuilder().setId(ID).setIssuerTaxId("401007551").setIssuerName("Sol SRL")
+            .setNcf("E310000000001").setIssueDate("2026-12-20").setPaymentCondition(PaymentCondition.PAYMENT_CONDITION_CREDIT)
+            .setSubtotal("285.00").setDiscount("0.00").setItbis("51.30").setTotal("336.30")
+            .setReceivedAt(Timestamp.newBuilder().setSeconds(1))
+            .setStatus(ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_PENDING);
+    }
+
+    private final class Backend extends ReceivedInvoiceServiceGrpc.ReceivedInvoiceServiceImplBase {
+        private <T> void reply(Object request, T response, StreamObserver<T> observer) {
+            requests.add(request);
+            observer.onNext(response);
+            observer.onCompleted();
+        }
+
+        @Override
+        public void listReceivedInvoices(ListReceivedInvoicesRequest r, StreamObserver<ListReceivedInvoicesResponse> o) {
+            reply(r, ListReceivedInvoicesResponse.newBuilder().addInvoices(invoice()).setAvailable(true).setSimulated(true)
+                .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(1).setTotalPages(1)).build(), o);
+        }
+
+        @Override
+        public void respondReceivedInvoice(RespondReceivedInvoiceRequest r, StreamObserver<ReceivedInvoiceResponse> o) {
+            reply(r, invoice().setStatus(r.getDecision()).setReason(r.getReason()).setPurchaseId(ID)
+                .setPurchaseNumber("CMP-000001").addLines(ReceivedInvoiceLine.newBuilder().setDescription("Papel")
+                    .setQuantity("1").setUnitPrice("285.00").setDiscountPercent("0.00").setItbisRate("18.00")
+                    .setTotal("336.30")).build(), o);
+        }
+
+        @Override
+        public void simulateReceivedInvoice(SimulateReceivedInvoiceRequest r, StreamObserver<ReceivedInvoiceResponse> o) {
+            reply(r, invoice().build(), o);
+        }
+    }
+}

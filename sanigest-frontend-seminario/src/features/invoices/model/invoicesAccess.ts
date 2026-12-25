@@ -13,6 +13,8 @@ export type InvoicesAccess = {
   canUpdate: boolean
   /** Reenviar a la DGII una factura rechazada: `INVOICES_RESEND`, también con la suscripción vencida. */
   canResend: boolean
+  /** Emitir notas de crédito: `INVOICES_CANCEL` (OWNER y ADMIN). */
+  canCredit: boolean
   /**
    * Con `INVOICES_CREATE` pero sin `CUSTOMERS_READ` o `PRODUCTS_READ`: por qué no se ofrece crear ni editar. `null` si
    * puede escribir o si ni siquiera tiene `INVOICES_CREATE` (no hay nada que explicar).
@@ -34,6 +36,7 @@ export function useInvoicesAccess(): InvoicesAccess {
   const read = usePermission('INVOICES_READ')
   const create = usePermission('INVOICES_CREATE')
   const resend = usePermission('INVOICES_RESEND')
+  const cancel = usePermission('INVOICES_CANCEL')
   const customers = usePermission('CUSTOMERS_READ')
   const products = usePermission('PRODUCTS_READ')
   const sales = usePermission('SALES_READ')
@@ -45,6 +48,7 @@ export function useInvoicesAccess(): InvoicesAccess {
     canCreate: canWrite,
     canUpdate: canWrite,
     canResend: featureFlags.invoices && resend && customers,
+    canCredit: featureFlags.invoices && read && cancel,
     canSeeTotals: featureFlags.invoices && read && sales,
     createBlockedReason: blocked ? NEEDS_CUSTOMERS_AND_PRODUCTS : null,
     isLoading,

@@ -35,7 +35,7 @@ import java.util.Locale;
 public final class MovementRestMapper {
 
     public static final String TYPES = "INCOME, EXPENSE, INTERNAL_TRANSFER";
-    public static final String ORIGINS = "COLLECTION, SUPPLIER_PAYMENT, MANUAL, CASH_SALE, CASH_PURCHASE";
+    public static final String ORIGINS = "COLLECTION, SUPPLIER_PAYMENT, MANUAL, CASH_SALE, CASH_PURCHASE, CREDIT_NOTE_REFUND";
     public static final String ACCOUNT_TYPES = "CASH, BANK, CARD";
 
     private static final String TYPE = "MOVEMENT_TYPE_";

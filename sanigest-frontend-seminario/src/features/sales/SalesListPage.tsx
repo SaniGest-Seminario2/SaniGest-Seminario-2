@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission } from '@/features/company/usePermission'
 import { CustomerPicker } from '@/features/customers/CustomerPicker'
+import { isAnnulled } from '@/features/invoices/model/creditNotes'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { useUuidParam } from '@/features/shared-ledger/useUuidParam'
 import { getErrorMessage } from '@/shared/api'
@@ -114,7 +115,7 @@ function SalesListPage() {
     { key: 'date', header: 'Fecha', render: (s) => formatBusinessDate(s.issueDate) },
     { key: 'condition', header: 'Condición', render: (s) => PAYMENT_CONDITION_LABELS[s.paymentCondition] },
     { key: 'total', header: 'Total', render: (s) => formatMoney(s.total) },
-    { key: 'status', header: 'Estado de pago', render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} /> },
+    { key: 'status', header: 'Estado de pago', render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} /> },
   ]
   const summary = shown?.summary
 

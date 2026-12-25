@@ -93,7 +93,8 @@ public class SaleGrpcMapper {
             .setIssueDate(i.getIssueDate().toString())
             .setPaymentCondition(proto(InvoicePaymentCondition.class, PAYMENT_CONDITION, i.getPaymentCondition()))
             .setTotal(money(i.getTotal()))
-            .setCollected(money(i.getTotal().subtract(i.getBalance())))
+            .setCollected(money(i.getCollected()))
+            .setCredited(money(i.getCredited()))
             .setBalance(money(i.getBalance()))
             .setPaymentStatus(paymentStatus(i))
             .build();

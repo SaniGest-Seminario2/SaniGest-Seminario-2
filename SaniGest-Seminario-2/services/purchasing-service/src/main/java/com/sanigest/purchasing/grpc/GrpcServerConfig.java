@@ -52,6 +52,7 @@ public class GrpcServerConfig {
         SupplierGrpcService suppliers,
         PurchaseGrpcService purchases,
         PayableGrpcService payables,
+        ReceivedInvoiceGrpcService receivedInvoices,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -65,7 +66,8 @@ public class GrpcServerConfig {
             // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
             ServerInterceptors.intercept(suppliers, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(purchases, auth, serviceAuth, CorrelationId.serverInterceptor()),
-            ServerInterceptors.intercept(payables, auth, serviceAuth, CorrelationId.serverInterceptor())
+            ServerInterceptors.intercept(payables, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(receivedInvoices, auth, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {

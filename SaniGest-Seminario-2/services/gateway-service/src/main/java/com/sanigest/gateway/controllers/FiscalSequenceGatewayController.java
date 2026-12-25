@@ -3,8 +3,10 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.billing.v1.GetFiscalSequencesRequest;
+import com.sanigest.contract.billing.v1.ResendFiscalVoidRequest;
 import com.sanigest.contract.billing.v1.SetElectronicSimulationRequest;
 import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
+import com.sanigest.contract.billing.v1.VoidFiscalRangeRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -19,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -100,5 +103,47 @@ public class FiscalSequenceGatewayController {
             return unary("SetFiscalSequence", observer -> client.setFiscalSequence(request, authorization, observer),
                 HttpStatus.OK, "Rango guardado", InvoiceRestMapper::sequences);
         });
+    }
+
+    /** Anula números sin usar de {@code series}: {@code from}, {@code to} y {@code reason}. No se deshace. */
+    @PostMapping("/{series}/voids")
+    public Mono<ResponseEntity<ApiResponse<?>>> voidRange(@PathVariable("companyId") String companyId,
+            @PathVariable("series") String series,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, Set.of("from", "to", "reason"));
+            String reason = shape.requiredText(json, "reason");
+            var request = VoidFiscalRangeRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+                .setSeries(series).setFrom(shape.requiredLong(json, "from")).setTo(shape.requiredLong(json, "to"))
+                .setReason(reason == null ? "" : reason).build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("VoidFiscalRange", observer -> client.voidFiscalRange(request, authorization, observer),
+                HttpStatus.CREATED, "Números anulados", InvoiceRestMapper::sequences);
+        });
+    }
+
+    /** Vuelve a comunicar a la DGII una anulación rechazada (409 si no lo está). */
+    @PostMapping("/voids/{voidId}/resend")
+    public Mono<ResponseEntity<ApiResponse<?>>> resendVoid(@PathVariable("companyId") String companyId,
+            @PathVariable("voidId") String voidId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ResendFiscalVoidRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setVoidId(voidId)
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ResendFiscalVoid", observer -> client.resendFiscalVoid(request, authorization, observer),
+            HttpStatus.OK, "Anulación reenviada a la DGII", InvoiceRestMapper::sequences);
     }
 }
