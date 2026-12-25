@@ -5,6 +5,7 @@ import com.sanigest.customer.client.CurrentUserResolver;
 import com.sanigest.customer.dtos.CreateCustomerCommand;
 import com.sanigest.customer.dtos.CustomerPage;
 import com.sanigest.customer.dtos.CustomerQuery;
+import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.customer.entity.Customer;
 import com.sanigest.customer.enums.CustomerPermission;
 import com.sanigest.customer.policy.CustomerPolicy;
@@ -42,6 +43,14 @@ public class CustomerFacade {
         permissions.requirePermission(normalized.companyId(), CustomerPermission.CUSTOMERS_CREATE.name(),
             authorization);
         return service.create(normalized, actor.userId());
+    }
+
+    /** Edición: exige {@code CUSTOMERS_UPDATE}, también con la suscripción vencida (docs/subscriptions.md). */
+    public Customer update(UpdateCustomerCommand command, String authorization) {
+        var normalized = CustomerPolicy.apply(command.values());
+        permissions.requirePermission(normalized.companyId(), CustomerPermission.CUSTOMERS_UPDATE.name(),
+            authorization);
+        return service.update(new UpdateCustomerCommand(command.customerId(), command.expectedVersion(), normalized));
     }
 
     /**

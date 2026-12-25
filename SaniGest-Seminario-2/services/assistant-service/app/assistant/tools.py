@@ -5,13 +5,15 @@ Reglas:
   dueño del dato vuelve a comprobarlo en cada llamada.
 - La empresa y la identidad salen de ``Caller``; no son argumentos del modelo.
 - Los resultados se arman campo a campo: nunca se copia la respuesta entera del servicio. Cédula, RNC, correos,
-  teléfonos, direcciones, notas y referencias bancarias no salen hacia el proveedor de IA.
+  teléfonos, direcciones, notas, referencias bancarias y conceptos de movimientos (texto libre) no salen hacia el
+  proveedor de IA.
 - Los totales, diferencias y porcentajes se calculan aquí o en el servicio, no en el modelo.
 - Sin ``SALES_READ`` nadie puede reconstruir las ventas: ``buscar_facturas`` solo admite una factura o un cliente, sin
   fechas ni totales, y ``cuentas_por_cobrar`` no ofrece las pagadas ni lo cobrado en un período.
 """
 
 import asyncio
+from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -34,6 +36,7 @@ from app.grpc.generated import (
 )
 
 ROWS = 10
+MAX_ROWS = 100  # máximo que aceptan los servicios
 
 
 @dataclass(frozen=True)
@@ -281,9 +284,10 @@ async def movements(ctx: Context, a: MovementArgs) -> Result:
         "moneda": "RD$", "periodo": view(r.summary, a.desde, a.hasta),
         "egresos_por_categoria": [{"categoria": c.category, "total": c.total} for c in r.summary.expenses_by_category],
         "movimientos_encontrados": r.page.total_elements,
-        "mas_recientes": [_clean(numero=m.number, fecha=m.date, concepto=m.concept, categoria=m.category,
+        "mas_recientes": [_clean(numero=m.number, fecha=m.date, categoria=m.category,
                                  tipo=_MOVEMENT.get(m.type), importe=m.amount) for m in r.movements],
-        "nota": "Dinero que entró y salió de verdad; no son las ventas facturadas.",
+        "nota": "Dinero que entró y salió de verdad; no son las ventas facturadas. El concepto de cada movimiento no "
+                "se consulta aquí: se ve en la pantalla de ingresos y egresos.",
     }
     if a.comparar_desde and a.comparar_hasta:
         p = (await fetch(a.comparar_desde, a.comparar_hasta, 1)).summary
@@ -369,8 +373,24 @@ def _receivable_row(r) -> dict[str, Any]:
             "saldo": r.balance, "dias_de_atraso": r.days_overdue}
 
 
+def _by_customer(r) -> dict[str, Any]:
+    """Facturas agrupadas por cliente con su saldo ya sumado, para que el modelo no sume filas. Si la consulta no trajo
+    todas las facturas no hay total por cliente: se devuelven sueltas."""
+    if r.page.total_elements > len(r.receivables):
+        return {"facturas": [_receivable_row(x) for x in r.receivables[:ROWS]]}
+    names, balances, rows = {}, defaultdict(Decimal), defaultdict(list)
+    for i, x in enumerate(r.receivables):
+        names[x.customer_id] = x.customer_name
+        balances[x.customer_id] += Decimal(x.balance)
+        if i < ROWS:
+            rows[x.customer_id].append({k: v for k, v in _receivable_row(x).items() if k != "cliente"})
+    top = sorted(balances.items(), key=lambda row: row[1], reverse=True)[:ROWS]
+    return {"clientes": [{"cliente": names[c], "debe_en_total": str(total)} | (
+        {"algunas_facturas": rows[c]} if c in rows else {}) for c, total in top]}
+
+
 async def receivables(ctx: Context, a: ReceivableArgs) -> Result:
-    r = await _receivables(ctx, a)
+    r = await _receivables(ctx, a, MAX_ROWS)
     s = r.summary
     query = [*(["status=OVERDUE"] if a.estado == "vencidas" else []),
              *([f"customerId={a.cliente_id}"] if a.cliente_id else [])]
@@ -379,7 +399,7 @@ async def receivables(ctx: Context, a: ReceivableArgs) -> Result:
         "vencido": s.overdue, "por_vencer": s.current,
         "vencido_por_antiguedad": {"1_a_30_dias": s.d1_30, "31_a_60": s.d31_60, "61_a_90": s.d61_90,
                                    "mas_de_90": s.d90_plus},
-        "facturas": [_receivable_row(x) for x in r.receivables],
+        **_by_customer(r),
     }, [Link("Ver cuentas por cobrar", "/receivables" + ("?" + "&".join(query) if query else ""))],
         empty=not r.receivables)
 
@@ -546,8 +566,8 @@ TOOLS: tuple[Tool, ...] = (
         Busca clientes por nombre. Devuelve el id que piden otras herramientas. Si hay varios parecidos, pregunta al
         usuario cuál es."""),
     _tool("cuentas_por_cobrar", "receivables", {"RECEIVABLES_READ"}, ReceivableArgs, receivables, """
-        Facturas a crédito con saldo: total pendiente, vencido, antigüedad y detalle. Con cliente_id, lo que debe ese
-        cliente."""),
+        Facturas a crédito con saldo: total pendiente, saldo por cliente, vencido, antigüedad y detalle. Con cliente_id,
+        lo que debe ese cliente."""),
     _tool("detalle_de_cuenta_por_cobrar", "receivables", {"RECEIVABLES_READ"}, ReceivableDetailArgs,
           receivable_detail, "Saldo y cobros recibidos de una factura a crédito."),
     _tool("buscar_productos", "products", {"PRODUCTS_READ"}, ProductArgs, products, """

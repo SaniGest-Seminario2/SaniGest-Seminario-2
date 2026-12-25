@@ -6,6 +6,7 @@ import com.sanigest.contract.customer.v1.CustomerServiceGrpc;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
+import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
@@ -44,6 +45,12 @@ public class CustomerServiceClient {
     public void createCustomer(CreateCustomerRequest request, String authorization,
             StreamObserver<CustomerResponse> observer) {
         authenticatedStub(authorization).createCustomer(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. {@code request} es SENSIBLE y no se registra aquí. */
+    public void updateCustomer(UpdateCustomerRequest request, String authorization,
+            StreamObserver<CustomerResponse> observer) {
+        authenticatedStub(authorization).updateCustomer(request, observer);
     }
 
     /** Lectura de la ficha. La respuesta es SENSIBLE. */

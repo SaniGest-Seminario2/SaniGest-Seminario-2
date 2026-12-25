@@ -39,6 +39,7 @@ class CustomerGatewayControllerTest {
 
     private final List<CreateCustomerRequest> received = Collections.synchronizedList(new ArrayList<>());
     private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<UpdateCustomerRequest> updated = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -151,12 +152,44 @@ class CustomerGatewayControllerTest {
             .expectBody().jsonPath("$.data").isEqualTo("taxId: Debe ser un RNC válido (9 dígitos)");
     }
 
+    @Test
+    void updatesWithTheVersionReadAndRequiresIt() {
+        var body = Map.<String, Object>of("customerType", "INDIVIDUAL", "fullName", "Juan Pérez", "version", 3);
+        put(body).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Cliente actualizado correctamente")
+            .jsonPath("$.data.version").isEqualTo(4);
+        var request = updated.get();
+        assertEquals(CUSTOMER_ID, request.getCustomerId());
+        assertEquals(3, request.getVersion());
+        assertEquals(10, request.getCustomer().getCompanyId());
+
+        put(Map.of("customerType", "INDIVIDUAL", "fullName", "Juan Pérez")).expectStatus().isBadRequest();
+    }
+
+    private WebTestClient.ResponseSpec put(Map<String, Object> body) {
+        return web.put().uri("/companies/10/customers/" + CUSTOMER_ID).header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
     private WebTestClient.ResponseSpec post(String uri, Map<String, Object> body) {
         return web.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body).exchange();
     }
 
     private final class Backend extends CustomerServiceGrpc.CustomerServiceImplBase {
+        @Override
+        public void updateCustomer(UpdateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
+            updated.set(request);
+            observer.onNext(CustomerResponse.newBuilder().setId(request.getCustomerId())
+                .setCompanyId(request.getCustomer().getCompanyId()).setCustomerType(request.getCustomer().getCustomerType())
+                .setFullName(request.getCustomer().getFullName()).setCountry("República Dominicana")
+                .setFiscalReceiptType(FiscalReceiptType.FISCAL_RECEIPT_TYPE_FINAL_CONSUMER)
+                .setPaymentTerm(PaymentTerm.PAYMENT_TERM_CASH).setCategory(CustomerCategory.CUSTOMER_CATEGORY_REGULAR)
+                .setStatus(CustomerStatus.CUSTOMER_STATUS_ACTIVE).setCreatedBy(USER)
+                .setVersion(request.getVersion() + 1).build());
+            observer.onCompleted();
+        }
+
         @Override
         public void createCustomer(CreateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
             received.add(request);

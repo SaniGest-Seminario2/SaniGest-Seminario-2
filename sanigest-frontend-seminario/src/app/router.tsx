@@ -42,6 +42,7 @@ import { FiscalSequencesTab } from '@/features/fiscal-sequences/FiscalSequencesT
 import { CompanyTab } from '@/features/team/CompanyTab'
 import { InvitationsTab } from '@/features/team/InvitationsTab'
 import { MembersTab } from '@/features/team/MembersTab'
+import { ChoosePlanPage } from '@/features/subscription/ChoosePlanPage'
 import { TeamIndexRedirect, TeamPage } from '@/features/team/TeamPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/pages/pages'
@@ -62,6 +63,8 @@ export const routes: RouteObject[] = [
       {
         element: <RequireCompany />,
         children: [
+          // Último paso del registro: con la empresa ya activa, pero aún fuera del menú.
+          { path: 'companies/plan', element: <ChoosePlanPage /> },
           {
             element: <AppLayout />,
             children: [

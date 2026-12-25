@@ -10,6 +10,7 @@
   margin-bottom: 8px;
 }
 .head h2,
+.panel > h2,
 .panel h3 {
   margin: 0;
 }
@@ -94,6 +95,12 @@
 }
 .banner {
   margin-bottom: 16px;
+}
+.trial {
+  margin-top: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: right;
 }
 @media print {
   .banner {

@@ -42,12 +42,14 @@ la envía en segundo plano, así que facturar no espera a la DGII ni falla si es
 - El correo de la factura (si la empresa lo tiene activo) sale cuando la DGII la acepta, no antes.
 - **Reenvío**: solo una rechazada (409 si no). Usa un e-NCF nuevo y los datos actuales del cliente; el anterior queda en
   `rejected_ncfs`. No vuelve a contar en las facturas del mes.
+- **Suscripción vencida**: no se emiten facturas nuevas, pero las ya emitidas se siguen enviando, y una rechazada se puede
+  corregir (`CUSTOMERS_UPDATE`) y reenviar (`INVOICES_RESEND`).
 
 ## API
 
 | Método | Ruta | Permiso |
 |---|---|---|
-| `POST` | `/companies/{id}/invoices/{invoiceId}/electronic/resend` | `INVOICES_CREATE` |
+| `POST` | `/companies/{id}/invoices/{invoiceId}/electronic/resend` | `INVOICES_RESEND` (OWNER, ADMIN, BILLER) |
 | `GET` | `/companies/{id}/fiscal-sequences` | `COMPANY_SETTINGS_READ` |
 | `PUT` | `/companies/{id}/fiscal-sequences/{series}` | `COMPANY_SETTINGS_UPDATE` |
 | `PUT` | `/companies/{id}/fiscal-sequences/simulation` | `COMPANY_SETTINGS_UPDATE` |

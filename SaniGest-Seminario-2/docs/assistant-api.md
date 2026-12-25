@@ -39,11 +39,17 @@ facturas una a una, igual que en la pantalla de Facturación.
 
 Compras, cuentas por pagar, proveedores y caja aún no se consultan: responde `NOT_SUPPORTED`.
 
+## Cifras
+
+Un importe solo se muestra si está en los datos consultados para esa pregunta o ya se había mostrado en la conversación. Si
+el modelo escribe otro (inventado o mal sumado), se le pide una vez que lo corrija; si insiste, se responde que no hay datos
+(`NO_DATA`). La comprobación (`figures.py`) no cubre porcentajes ni cantidades sin formato de importe.
+
 ## Privacidad
 
 - A la API de Claude viajan la pregunta, el contexto de la conversación y los datos que responden a esa pregunta (nombres de
-  clientes y montos incluidos). **No** se envían RNC, cédulas, correos, teléfonos, direcciones, referencias ni notas. Lo que
-  el usuario escriba en la pregunta se envía tal cual.
+  clientes y montos incluidos). **No** se envían RNC, cédulas, correos, teléfonos, direcciones, referencias, notas ni el
+  concepto de los movimientos. Lo que el usuario escriba en la pregunta se envía tal cual.
 - SaniGest no guarda las conversaciones: viven en la memoria del navegador. El log registra solo resultado, tema y rol.
 - Claude Opus 5.6 (modelo por defecto) exige que Anthropic retenga los datos 30 días.
 

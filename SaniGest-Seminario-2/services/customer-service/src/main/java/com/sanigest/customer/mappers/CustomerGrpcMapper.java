@@ -7,8 +7,10 @@ import com.sanigest.contract.customer.v1.CustomerResponse;
 import com.sanigest.contract.customer.v1.CustomerSummary;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
+import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
 import com.sanigest.customer.dtos.CustomerPage;
 import com.sanigest.customer.dtos.CustomerQuery;
+import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.customer.enums.CustomerSort;
 import com.sanigest.customer.service.CustomerService;
 import com.sanigest.errors.CommonErrors;
@@ -80,6 +82,12 @@ public class CustomerGrpcMapper {
         return command;
     }
 
+    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT como en el alta */
+    public UpdateCustomerCommand toCommand(UpdateCustomerRequest request) {
+        return new UpdateCustomerCommand(toCustomerId(request.getCustomerId()), request.getVersion(),
+            toCommand(request.getCustomer()));
+    }
+
     public CustomerResponse toResponse(Customer customer) {
         var builder = CustomerResponse.newBuilder()
             .setId(customer.getId().toString())
@@ -104,7 +112,8 @@ public class CustomerGrpcMapper {
             .setStatus(com.sanigest.contract.customer.v1.CustomerStatus.valueOf(
                 "CUSTOMER_STATUS_" + customer.getStatus().name()))
             .setNotes(orEmpty(customer.getNotes()))
-            .setCreatedBy(customer.getCreatedBy().toString());
+            .setCreatedBy(customer.getCreatedBy().toString())
+            .setVersion(customer.getVersion());
         if (customer.getCreatedAt() != null) builder.setCreatedAt(timestamp(customer.getCreatedAt()));
         if (customer.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(customer.getUpdatedAt()));
         return builder.build();

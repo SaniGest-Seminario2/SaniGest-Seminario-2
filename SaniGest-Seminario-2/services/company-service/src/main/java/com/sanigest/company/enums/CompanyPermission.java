@@ -70,6 +70,8 @@ public enum CompanyPermission {
     INVOICES_READ,
     INVOICES_CREATE,
     INVOICES_CANCEL,
+    /** Reenviar a la DGII una factura electrónica rechazada. Aparte de INVOICES_CREATE: se conserva en solo lectura. */
+    INVOICES_RESEND,
 
     // Pagos
     PAYMENTS_READ,

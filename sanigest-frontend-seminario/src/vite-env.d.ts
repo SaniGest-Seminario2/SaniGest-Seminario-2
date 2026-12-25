@@ -8,10 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_KEYCLOAK_CLIENT_ID?: string
   /** `"true"` muestra la pestaña Configuración de Empresa y equipo. */
   readonly VITE_FEATURE_COMPANY_SETTINGS?: string
-  /** `"false"` oculta el listado y la ficha de clientes (encendidos por defecto). El alta no depende del flag. */
+  /** `"false"` oculta el listado, la ficha y la edición de clientes (encendidos por defecto). El alta no depende del flag. */
   readonly VITE_FEATURE_CUSTOMERS?: string
-  /** `"true"` muestra la edición de clientes y los indicadores del listado (aún sin backend). */
-  readonly VITE_FEATURE_CUSTOMERS_EDIT?: string
   /** `"true"` muestra proveedores (listado, alta, ficha y edición) y su menú. */
   readonly VITE_FEATURE_SUPPLIERS?: string
   /** `"true"` muestra productos y servicios (listado, alta, ficha y edición) y su menú. */

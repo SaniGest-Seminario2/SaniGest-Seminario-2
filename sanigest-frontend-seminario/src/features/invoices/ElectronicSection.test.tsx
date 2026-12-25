@@ -2,7 +2,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { mockActorBackend, renderAt } from '@/features/team/support/renderTeam'
 import { apiUrl, ok, server } from '@/test/server'
 import { useGetInvoiceQuery } from './api/invoicesApi'
@@ -10,11 +10,14 @@ import { ElectronicSection, NO_FISCAL_VALUE } from './ElectronicSection'
 import type { InvoiceDetail } from './model/types'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  server.resetHandlers()
+  vi.unstubAllEnvs()
+})
 afterAll(() => server.close())
 
 const REJECTED = {
-  id: 'f1', companyId: 1, ncf: 'E310000000001',
+  id: 'f1', companyId: 1, ncf: 'E310000000001', customerId: 'c1',
   electronic: { status: 'REJECTED', message: 'RNC inactivo', securityCode: 'ABC123', qrUrl: 'https://x.invalid', signedAt: null, simulated: true },
 } as unknown as InvoiceDetail
 const ACCEPTED = { ...REJECTED, ncf: 'E310000000002', electronic: { ...REJECTED.electronic!, status: 'ACCEPTED', message: null } } as InvoiceDetail
@@ -25,7 +28,8 @@ function Page() {
 }
 
 it('una rechazada explica el motivo, no muestra el sello y se reenvía', async () => {
-  mockActorBackend('OWNER', ['INVOICES_READ'])
+  vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
+  mockActorBackend('OWNER', ['INVOICES_READ', 'CUSTOMERS_UPDATE'])
   let current = REJECTED
   server.use(
     http.get(apiUrl('/companies/1/invoices/f1'), () => ok(current)),
@@ -35,6 +39,7 @@ it('una rechazada explica el motivo, no muestra el sello y se reenvía', async (
   expect((await screen.findByRole('alert')).textContent).toContain('RNC inactivo')
   expect(screen.getByText(NO_FISCAL_VALUE)).toBeTruthy()
   expect(screen.queryByText('Código de seguridad')).toBeNull()
+  expect((await screen.findByRole('link', { name: 'Corregir cliente' })).getAttribute('href')).toBe('/customers/c1/edit')
 
   await userEvent.click(screen.getByRole('button', { name: 'Reenviar a la DGII' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Reenviar' }))

@@ -8,7 +8,8 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, ConfirmDialog, DetailList, Panel, Spinner, type DetailItem } from '@/shared/ui'
 import { useGetSubscriptionQuery, useStartCheckoutMutation, useUpdateRenewalMutation } from './api/subscriptionApi'
-import { IN_BOTH_PLANS, PLAN_EXTRAS, PLAN_LABELS, STATUS_LABELS, type CheckoutBody, type PlanBody, type PlanCode, type SubscriptionBody } from './model/types'
+import { PLAN_LABELS, STATUS_LABELS, type CheckoutBody, type PlanBody, type PlanCode, type SubscriptionBody } from './model/types'
+import { PlanCards } from './PlanCards'
 import { PlanUsage } from './PlanUsage'
 import { SimulatedPaymentDialog } from './SimulatedPaymentDialog'
 import styles from './subscription.module.css'
@@ -82,19 +83,6 @@ export function SubscriptionTab() {
     return <>{upgrade}{atRenewal}</>
   }
 
-  /** Qué implica elegir un plan menor, antes de pagarlo. */
-  const caution = (plan: PlanBody) => {
-    if (plan.code !== 'BASIC' || subscription.plan !== 'PRO') return null
-    const overUsers = subscription.activeUsers > plan.maxUsers
-    if (!overUsers && subscription.status !== 'TRIAL') return null
-    return (
-      <small>
-        {subscription.status === 'TRIAL' && 'Si lo pagas durante la prueba, sus límites se aplican desde hoy. '}
-        {overUsers && `Tienes ${subscription.activeUsers} usuarios: nadie pierde el acceso, pero no podrás agregar más.`}
-      </small>
-    )
-  }
-
   const details: DetailItem[] = [
     { label: 'Plan', value: PLAN_LABELS[subscription.plan] },
     { label: subscription.status === 'TRIAL' ? 'Fin de la prueba' : 'Fin del periodo', value: formatDateTime(subscription.periodEnd) },
@@ -128,23 +116,7 @@ export function SubscriptionTab() {
 
       <Panel className={styles.panel}>
         <h3>Planes</h3>
-        <p>Los dos incluyen: {IN_BOTH_PLANS}.</p>
-        <div className={styles.plans}>
-          {subscription.plans.map((plan) => (
-            <article key={plan.code} className={styles.plan} aria-label={`Plan ${PLAN_LABELS[plan.code]}`}>
-              <h4>{PLAN_LABELS[plan.code]}</h4>
-              <p className={styles.price}>{formatMoney(plan.price)} <small>al mes</small></p>
-              <ul>
-                <li>Hasta {plan.maxUsers} usuarios</li>
-                <li>Hasta {plan.maxInvoicesPerMonth.toLocaleString('en-US')} facturas al mes</li>
-                <li>{plan.assistantQuestionsPerMonth} preguntas al asistente al mes</li>
-                {PLAN_EXTRAS[plan.code].map((extra) => <li key={extra}>{extra}</li>)}
-              </ul>
-              {caution(plan)}
-              {action(plan)}
-            </article>
-          ))}
-        </div>
+        <PlanCards subscription={subscription} action={action} />
       </Panel>
 
       {subscription.payments.length > 0 && (

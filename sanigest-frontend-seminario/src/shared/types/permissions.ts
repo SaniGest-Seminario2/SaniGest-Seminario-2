@@ -51,6 +51,8 @@ export const PERMISSIONS = [
   // (src/features/invoices/api/contract.md). INVOICES_CANCEL es de la anulación, que aún no existe.
   'INVOICES_READ',
   'INVOICES_CREATE',
+  // Reenviar a la DGII una factura rechazada; se conserva con la suscripción vencida.
+  'INVOICES_RESEND',
   // Cuentas por cobrar y cobros (src/features/receivables/api/contract.md). RECEIVABLES_MANAGE aún no tiene pantalla;
   // PAYMENTS_CANCEL (anular cobros) queda fuera de alcance.
   'RECEIVABLES_READ',

@@ -16,6 +16,7 @@ algo que ya existe.
 | Facturas emitidas al mes | 300 | 2,000 |
 | Preguntas al asistente al mes | 30 | 500 |
 | Ventas, facturación con NCF, caja, inventario, compras, cobros y pagos | ✓ | ✓ |
+| Facturación electrónica | ✓ | ✓ |
 | Roles, dashboard, más vendidos y exportar a CSV | ✓ | ✓ |
 | Proyección de ventas y alertas (caídas, clientes que dejaron de comprar) | | ✓ |
 | Factura por correo al emitirla | | ✓ |
@@ -52,8 +53,8 @@ El estado no se guarda; se calcula de las fechas, así que vence a su hora aunqu
 | `READ_ONLY` | Terminó la gracia, o el RNC/cédula ya había usado su prueba | No |
 | `CANCELED` | Canceló la renovación y terminó el periodo pagado | No |
 
-En solo lectura quedan los permisos de consulta, `REPORTS_EXPORT` y los de suscripción
-(`CompanyRolePermissions.ALLOWED_WHEN_READ_ONLY`). Un permiso nuevo queda bloqueado hasta agregarlo ahí. Los demás
+En solo lectura quedan los permisos de consulta, `REPORTS_EXPORT`, los de suscripción y los necesarios para dejar válida una
+factura ya emitida que la DGII rechazó: `CUSTOMERS_UPDATE` e `INVOICES_RESEND` (`CompanyRolePermissions.ALLOWED_WHEN_READ_ONLY`). Un permiso nuevo queda bloqueado hasta agregarlo ahí. Los demás
 servicios no cambian: reciben la decisión por `CheckPermissions`.
 
 ## Reglas
@@ -84,7 +85,8 @@ Pro ahora, o `null`. El mismo `POST .../checkouts` con `PRO` abre ese pago (`upg
 
 ## Probar en local
 
-`docker compose up` activa la pasarela simulada (`compose.override.yml`). En la app: **Empresa y equipo → Suscripción**.
+`docker compose up` activa la pasarela simulada (`compose.override.yml`). En la app: al registrar una empresa
+(**Elige cómo empezar**: prueba gratis o pagar) y, después, en **Empresa y equipo → Suscripción**.
 
 | Tarjeta simulada | Resultado |
 |---|---|

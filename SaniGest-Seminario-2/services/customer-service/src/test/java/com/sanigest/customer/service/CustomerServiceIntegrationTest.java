@@ -4,6 +4,7 @@ import static com.sanigest.customer.support.CustomerCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.customer.config.PostgreSqlTestConfig;
+import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.customer.repository.CustomerRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -63,6 +64,32 @@ class CustomerServiceIntegrationTest {
         service.create(individual(10, null), ACTOR);
         service.create(individual(10, null), ACTOR);
         assertEquals(4, repository.count());
+    }
+
+    @Test
+    void updatesWithTheCurrentVersionAndKeepsTheAuthor() {
+        var created = service.create(individual(10, null), ACTOR);
+
+        var updated = service.update(new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, CEDULA)));
+
+        assertEquals(CEDULA, updated.getTaxId());
+        assertEquals(ACTOR, updated.getCreatedBy());
+        assertEquals(created.getVersion() + 1, updated.getVersion());
+        var stale = new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, null));
+        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(stale)).getCode());
+        // Guardar otra vez con su propio documento no es un duplicado.
+        service.update(new UpdateCustomerCommand(created.getId(), updated.getVersion(), individual(10, CEDULA)));
+    }
+
+    @Test
+    void cannotTakeAnotherCustomersTaxIdNorEditAnotherCompany() {
+        service.create(individual(10, CEDULA), ACTOR);
+        var other = service.create(individual(10, null), ACTOR);
+
+        var duplicate = new UpdateCustomerCommand(other.getId(), other.getVersion(), individual(10, CEDULA));
+        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(duplicate)).getCode());
+        var foreign = new UpdateCustomerCommand(other.getId(), other.getVersion(), individual(20, null));
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, () -> service.update(foreign)).getCode());
     }
 
     @Test

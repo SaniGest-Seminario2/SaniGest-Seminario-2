@@ -25,7 +25,8 @@ OTHER_CUSTOMER = "22222222-2222-4222-8222-222222222222"
 INVOICE = "33333333-3333-4333-8333-333333333333"
 PRODUCT = "44444444-4444-4444-8444-444444444444"
 # Datos personales que devuelven los servicios y que no deben llegar al modelo.
-SECRETS = ("131246789", "8095551234", "ana@correo.test", "Calle Secreta 5", "REF-BANCO-99", "nota privada")
+SECRETS = ("131246789", "8095551234", "ana@correo.test", "Calle Secreta 5", "REF-BANCO-99", "nota privada",
+           "Pago a Juan, cuenta 123456")
 
 
 def role_matrix() -> dict[str, frozenset[str]]:
@@ -123,7 +124,7 @@ class FakeBackends:
             page={"total_elements": 2}, summary=summary)
 
     def _receivable(self):
-        return receivable_pb2.ReceivableSummary(invoice_id=INVOICE, invoice_number="FAC-000001",
+        return receivable_pb2.ReceivableSummary(invoice_id=INVOICE, customer_id=CUSTOMER, invoice_number="FAC-000001",
                                                 customer_name="Ana Pérez", due_date="2026-12-10", total="500.00",
                                                 collected="300.00", balance="200.00", days_overdue=14)
 
@@ -145,7 +146,7 @@ class FakeBackends:
                                           summary={"total": total, "count": 3, "average_ticket": "400.00"})
 
     def list_movements(self, _):
-        m = movement_pb2.Movement(number="MOV-1", date="2026-12-02", concept="Alquiler", category="Alquiler",
+        m = movement_pb2.Movement(number="MOV-1", date="2026-12-02", concept=SECRETS[6], category="Alquiler",
                                   type="MOVEMENT_TYPE_EXPENSE", amount="50.00")
         return movement_pb2.ListMovementsResponse(movements=[m], page={"total_elements": 1},
                                                   summary={"income": "300.00", "expense": "50.00", "net": "250.00"})

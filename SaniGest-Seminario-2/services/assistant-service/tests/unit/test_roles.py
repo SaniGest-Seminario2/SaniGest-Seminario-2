@@ -10,6 +10,7 @@ from app.assistant.prompt import system_prompt
 from app.assistant.tools import TOOLS, Context, allowed_tools
 from app.clients.backends import BackendDenied, Caller
 from app.clients.company_permissions import Access
+from app.grpc.generated import receivable_pb2
 from tests.fakes import CUSTOMER, INVOICE, MATRIX, PRODUCT, ROLES, RPC_PERMISSION, SECRETS, FakeBackends, access
 
 CALLER = Caller(10, "Bearer x")
@@ -31,7 +32,7 @@ FULL = {t.name for t in TOOLS}
 
 
 def test_the_documented_matrix_was_read():
-    assert (len(MATRIX["OWNER"]), len(MATRIX["CASHIER"]), len(MATRIX["VIEWER"])) == (59, 8, 16)
+    assert (len(MATRIX["OWNER"]), len(MATRIX["CASHIER"]), len(MATRIX["VIEWER"])) == (60, 8, 16)
 
 
 @pytest.mark.parametrize("role, tools", [
@@ -136,3 +137,19 @@ def test_catalog_checks_every_permission_it_uses():
     used = set().union(*(t.permissions for t in TOOLS)) | set(RPC_PERMISSION.values())
     assert used <= catalog.PERMISSIONS <= MATRIX["OWNER"]
     assert len(catalog.PERMISSIONS) <= 50  # máximo de CheckPermissions
+
+
+async def test_balance_by_customer_is_added_by_the_service_or_not_given():
+    def invoice(customer, name, balance):
+        return receivable_pb2.ReceivableSummary(customer_id=customer, customer_name=name, balance=balance)
+
+    rows = [invoice("a", "Ana", "10.10"), invoice("b", "Luis", "15.00"), invoice("a", "Ana", "10.20")]
+    tool = next(t for t in TOOLS if t.name == "cuentas_por_cobrar")
+    by_customer = [{"cliente": "Ana", "debe_en_total": "20.30"}, {"cliente": "Luis", "debe_en_total": "15.00"}]
+    for total, expected in ((3, by_customer), (101, None)):
+        backends = FakeBackends("CASHIER")
+        backends.list_receivables = lambda _, n=total: receivable_pb2.ListReceivablesResponse(
+            receivables=rows, page={"total_elements": n})
+        ctx = Context(backends, CALLER, access("CASHIER"), date(2026, 12, 24))
+        given = (await tool.run(ctx, tool.args())).data.get("clientes")
+        assert expected == (given and [{k: c[k] for k in ("cliente", "debe_en_total")} for c in given])

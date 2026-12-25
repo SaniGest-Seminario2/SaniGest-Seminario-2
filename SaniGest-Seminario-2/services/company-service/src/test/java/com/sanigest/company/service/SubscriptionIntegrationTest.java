@@ -112,6 +112,9 @@ class SubscriptionIntegrationTest {
         assertTrue(can(id, CompanyPermission.INVOICES_READ));
         assertTrue(can(id, CompanyPermission.REPORTS_EXPORT));
         assertTrue(can(id, CompanyPermission.SUBSCRIPTION_MANAGE));
+        // Una factura ya emitida que la DGII rechazó se puede corregir y reenviar.
+        assertTrue(can(id, CompanyPermission.INVOICES_RESEND));
+        assertTrue(can(id, CompanyPermission.CUSTOMERS_UPDATE));
         var effective = queries.getMyPermissions(id, OWNER);
         assertTrue(effective.readOnly());
         assertFalse(effective.permissions().contains(CompanyPermission.CUSTOMERS_CREATE));

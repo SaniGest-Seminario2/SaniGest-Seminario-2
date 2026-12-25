@@ -6,6 +6,7 @@ import com.sanigest.contract.customer.v1.CustomerServiceGrpc;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
+import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.customer.mappers.CustomerGrpcMapper;
 import com.sanigest.customer.metrics.CustomerOperationMetrics;
@@ -33,6 +34,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
 
     private static final Logger log = LoggerFactory.getLogger(CustomerGrpcService.class);
     private static final String CREATE = "CreateCustomer";
+    private static final String UPDATE = "UpdateCustomer";
     private static final String GET = "GetCustomer";
     private static final String LIST = "ListCustomers";
 
@@ -51,20 +53,30 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     public void createCustomer(CreateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
             var command = mapper.toCommand(request);
-            var customer = customers.create(command, "Bearer " + GrpcSecurityContext.getJwt().getTokenValue());
-            return mapper.toResponse(customer);
-        }, new GrpcUnaryHandler.Listener<>() {
+            return mapper.toResponse(customers.create(command, bearer()));
+        }, writeListener(CREATE));
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void updateCustomer(UpdateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
+        GrpcUnaryHandler.unary(log, UPDATE, observer,
+            () -> mapper.toResponse(customers.update(mapper.toCommand(request), bearer())), writeListener(UPDATE));
+    }
+
+    private GrpcUnaryHandler.Listener<CustomerResponse> writeListener(String operation) {
+        return new GrpcUnaryHandler.Listener<>() {
             @Override
             public void succeeded(CustomerResponse response, Duration elapsed) {
-                metrics.succeeded(CREATE, elapsed);
-                log.info("CreateCustomer: companyId={}, customerId={}", response.getCompanyId(), response.getId());
+                metrics.succeeded(operation, elapsed);
+                log.info("{}: companyId={}, customerId={}", operation, response.getCompanyId(), response.getId());
             }
 
             @Override
             public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(CREATE, code, elapsed);
+                metrics.failed(operation, code, elapsed);
             }
-        });
+        };
     }
 
     /** Ficha. Solo lectura. */

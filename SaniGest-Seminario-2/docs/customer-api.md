@@ -1,6 +1,6 @@
 # API de clientes (Customer Service)
 
-Alta de clientes de una empresa: formulario **Clientes → Nuevo cliente** del frontend.
+Alta y edición de clientes de una empresa: formularios **Clientes → Nuevo cliente** y **Editar** del frontend.
 
 ## Arquitectura
 
@@ -57,7 +57,7 @@ Cualquier otra propiedad es 400 (`campo: campo no permitido`). El actor (`create
 ```
 
 201 → `ApiResponse.success("Cliente registrado correctamente", cliente)`, con `id` (UUID), los campos normalizados,
-`createdBy`, `createdAt` y `updatedAt` (ISO-8601 UTC). Los opcionales sin valor son `null`.
+`createdBy`, `createdAt`, `updatedAt` (ISO-8601 UTC) y `version`. Los opcionales sin valor son `null`.
 
 | Situación | HTTP |
 |---|---|
@@ -66,6 +66,17 @@ Cualquier otra propiedad es 400 (`campo: campo no permitido`). El actor (`create
 | Sin membresía activa o sin `CUSTOMERS_CREATE` | 403 (mensaje único, no revela si la empresa existe) |
 | Documento ya registrado en la empresa | 409 |
 | Company/User Service caídos o lentos | 503 / 504 (no se reintenta: tras un 504 el alta pudo confirmarse; repetirla da 409) |
+
+## `PUT /companies/{companyId}/customers/{customerId}`
+
+Permiso: `CUSTOMERS_UPDATE` (OWNER, ADMIN, BILLER). Se conserva con la suscripción vencida, para poder corregir el cliente
+de una factura que la DGII rechazó ([electronic-invoicing.md](electronic-invoicing.md)).
+
+- Cuerpo: el del alta más `version` (obligatoria, la de la última ficha leída). Reemplaza todos los campos editables: un
+  opcional que no se envía queda vacío o con su valor por defecto. Mismas reglas que el alta.
+- 200 → `"Cliente actualizado correctamente"` y la ficha con la `version` nueva.
+- 404 si no existe en la empresa. 409 si otra persona lo modificó antes o si el documento es de otro cliente.
+- Las facturas ya emitidas conservan los datos con los que se emitieron.
 
 ## Datos y seguridad
 

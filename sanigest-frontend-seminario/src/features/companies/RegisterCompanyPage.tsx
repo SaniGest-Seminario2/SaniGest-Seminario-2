@@ -48,7 +48,7 @@ export function RegisterCompanyPage() {
       // La moneda es fija por ahora (DOP); el backend la valida como código ISO.
       const company = await createCompany({ ...values, currency: 'DOP' }).unwrap()
       selectCompany(dispatch, company.id)
-      navigate('/', { replace: true })
+      navigate('/companies/plan', { replace: true })
     } catch (error) {
       if (isUncertainWrite(error)) {
         setFormError(UNCERTAIN)

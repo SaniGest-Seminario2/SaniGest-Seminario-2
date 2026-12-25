@@ -182,5 +182,5 @@ Billing Service usa `GetCustomer` (gRPC) para validar el cliente y guardar su no
 ## Pendientes (fuera de alcance)
 
 - Anulación (`INVOICES_CANCEL`) y notas de crédito.
-- Clientes: `GET .../customers/summary`, `PUT .../customers/{id}`, `version` en la ficha y `creditTermDays`
+- Clientes: `GET .../customers/summary` y `creditTermDays`
   (el frontend usa `defaultCreditTermDays` de la configuración mientras no exista).
