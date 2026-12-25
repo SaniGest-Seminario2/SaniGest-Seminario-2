@@ -593,7 +593,7 @@ def cash_shift(cashier: Session, base: str, today: date, accounts: dict[str, str
     iso = today.isoformat()
     if page_items(cashier.call("GET", f"{base}/cash-sessions?from={iso}&to={iso}&size=1")):
         return None
-    session = cashier.call("POST", f"{base}/cash-sessions", {"openingFloat": "2000.00"}, uuid.uuid5(NS, f"cash:{iso}"))
+    session = cashier.call("POST", f"{base}/cash-sessions", {"openingFloat": "2000.00", "durationHours": 8}, uuid.uuid5(NS, f"cash:{iso}"))
     version = session["version"]
     receivables = cashier.all(f"{base}/receivables?status=PENDING")[:3]
     for n, row in enumerate(receivables):

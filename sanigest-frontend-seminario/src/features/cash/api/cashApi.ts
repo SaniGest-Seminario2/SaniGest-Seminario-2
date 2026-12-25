@@ -4,7 +4,7 @@ import { baseApi, companyPath, isApiError, isUncertainWrite } from '@/shared/api
 import { fromCents, toCents } from '@/shared/lib/decimal'
 import type {
   CashSession, CashSessionDetail, CashSessionsPage, CashSessionsParams, CloseSessionRequest, CreateCollectionRequest,
-  CreateCollectionResponse, OpenSessionRequest,
+  CreateCollectionResponse, ExtendSessionRequest, OpenSessionRequest,
 } from '../model/types'
 
 type CompanyKey = { companyId: number }
@@ -48,6 +48,13 @@ export const cashApi = baseApi.injectEndpoints({
     openSession: build.mutation<CashSession, CompanyKey & Write<OpenSessionRequest>>({
       query: ({ companyId, body, idempotencyKey }) => ({
         url: sessions(companyId), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
+      }),
+      invalidatesTags: (_r, error) => (changed(error) ? ['CashSession'] : []),
+    }),
+    /** Sin clave: `version` impide sumar las horas dos veces. */
+    extendSession: build.mutation<CashSession, SessionKey & { body: ExtendSessionRequest }>({
+      query: ({ companyId, sessionId, body }) => ({
+        url: sessions(companyId, `/${encodeURIComponent(sessionId)}/extend`), method: 'POST', body,
       }),
       invalidatesTags: (_r, error) => (changed(error) ? ['CashSession'] : []),
     }),
@@ -116,6 +123,6 @@ export const cashApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCloseSessionMutation, useCreateCollectionMutation, useGetCurrentSessionQuery, useGetSessionQuery, useGetSessionsQuery,
-  useOpenSessionMutation,
+  useCloseSessionMutation, useCreateCollectionMutation, useExtendSessionMutation, useGetCurrentSessionQuery, useGetSessionQuery,
+  useGetSessionsQuery, useOpenSessionMutation,
 } = cashApi

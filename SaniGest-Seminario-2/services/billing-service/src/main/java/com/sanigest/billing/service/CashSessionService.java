@@ -5,6 +5,7 @@ import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
 import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CollectionResult;
+import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
@@ -26,6 +27,8 @@ import com.sanigest.errors.ServiceException;
 import jakarta.persistence.criteria.Predicate;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -54,6 +57,9 @@ public class CashSessionService {
     static final String NO_OPEN_SESSION = "No tienes un turno de caja abierto";
     static final String ALREADY_OPEN = "Ya tienes un turno de caja abierto";
     static final String SESSION_CLOSED = "El turno de caja está cerrado";
+    static final String SESSION_EXPIRED = "El turno de caja venció: haz el arqueo para cerrarlo";
+    static final String NOT_EXTENDABLE = "Este turno no tiene vencimiento";
+    static final String STILL_IN_USE = "El turno sigue vigente: solo lo cierra su cajero";
     static final String SESSION_CHANGED = "El turno cambió; revisa los datos antes de continuar";
     private static final ZoneId ZONE = ZoneId.of(BusinessCalendar.ZONE);
 
@@ -64,10 +70,11 @@ public class CashSessionService {
     private final PaymentRepository payments;
     private final PaymentNumberSequence paymentNumbers;
     private final MoneyAccountService accounts;
+    private final Clock clock;
 
     public CashSessionService(CashSessionRepository sessions, CashCollectionRepository collections,
             CashNumberSequence numbers, InvoiceRepository invoices, PaymentRepository payments,
-            PaymentNumberSequence paymentNumbers, MoneyAccountService accounts) {
+            PaymentNumberSequence paymentNumbers, MoneyAccountService accounts, Clock clock) {
         this.sessions = sessions;
         this.collections = collections;
         this.numbers = numbers;
@@ -75,6 +82,7 @@ public class CashSessionService {
         this.payments = payments;
         this.paymentNumbers = paymentNumbers;
         this.accounts = accounts;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -144,7 +152,8 @@ public class CashSessionService {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_OPEN);
         }
         var session = CashSession.open(command.companyId(), numbers.nextSession(command.companyId()), cashierId,
-            cashierName, command.openingFloat(), command.idempotencyKey());
+            cashierName, command.openingFloat(), Duration.ofHours(command.durationHours()), command.idempotencyKey(),
+            clock.instant());
         try {
             return sessions.saveAndFlush(session);
         } catch (DataIntegrityViolationException e) {
@@ -152,15 +161,39 @@ public class CashSessionService {
         }
     }
 
+    /** Alarga el turno propio, bloqueado. Vencido ya no se extiende: primero el arqueo. */
+    @Transactional
+    public CashSession extend(ExtendSessionCommand command, UUID actorId) {
+        var session = own(command.companyId(), command.sessionId(), actorId);
+        var now = clock.instant();
+        if (!session.isOpen()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CLOSED);
+        if (session.isExpired(now)) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_EXPIRED);
+        if (session.getExpiresAt() == null) throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_EXTENDABLE);
+        if (session.getVersion() != command.version()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CHANGED);
+        var extra = Duration.ofHours(command.hours());
+        if (session.getExpiresAt().plus(extra).isAfter(now.plus(Duration.ofHours(CashPolicy.MAX_HOURS)))) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "hours: " + CashPolicy.EXTENSION_TOO_LONG);
+        }
+        session.extend(extra);
+        return sessions.saveAndFlush(session);
+    }
+
     /**
-     * Cierra el turno propio con el arqueo, bloqueado ({@code FOR UPDATE}). Orden: el turno existe y es suyo; luego el
-     * conflicto (cerrado o versión vieja, 409); después las notas obligatorias si la diferencia no es cero (400).
+     * Cierra el turno con el arqueo, bloqueado ({@code FOR UPDATE}). Con {@code anyCashier} también el de otro cajero, pero
+     * solo si venció o no tiene vencimiento: uno vigente puede estar cobrando. Orden: el turno existe y puede cerrarlo;
+     * luego el conflicto (cerrado, vigente de otro o versión vieja, 409); después las notas obligatorias si la diferencia
+     * no es cero (400).
      */
     @Transactional
-    public CashSession close(CloseSessionCommand command, UUID actorId, String actorName) {
+    public CashSession close(CloseSessionCommand command, UUID actorId, String actorName, boolean anyCashier) {
         var existing = sessions.findByCompanyIdAndCloseIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
-        var session = own(command.companyId(), command.sessionId(), actorId);
+        var session = sessions.findByCompanyIdAndIdForUpdate(command.companyId(), command.sessionId())
+            .filter(s -> anyCashier || s.getCashierId().equals(actorId)).orElseThrow(CashSessionService::notFound);
+        if (session.isOpen() && !session.getCashierId().equals(actorId) && session.getExpiresAt() != null
+                && !session.isExpired(clock.instant())) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, STILL_IN_USE);
+        }
         if (!session.isOpen() || session.getVersion() != command.version()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, session.isOpen() ? SESSION_CHANGED : SESSION_CLOSED);
         }
@@ -178,8 +211,8 @@ public class CashSessionService {
 
     /**
      * Cobro en caja con el turno y la factura bloqueados ({@code FOR UPDATE}, siempre en ese orden). Orden de las
-     * comprobaciones: el turno es del cajero y la factura es una cuenta por cobrar; luego los conflictos (turno cerrado
-     * o cambiado, factura pagada o cambiada: 409), porque con una factura ya pagada el motivo no es el monto; después el
+     * comprobaciones: el turno es del cajero y la factura es una cuenta por cobrar; luego los conflictos (turno cerrado,
+     * vencido o cambiado, factura pagada o cambiada: 409), porque con una factura ya pagada el motivo no es el monto; después el
      * excedente frente al efectivo (400). Crea un cobro de factura por medio con importe aplicado.
      */
     @Transactional
@@ -190,6 +223,7 @@ public class CashSessionService {
         var invoice = invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
             .filter(Invoice::isReceivable).orElseThrow(ReceivableService::notFound);
         if (!session.isOpen()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CLOSED);
+        if (session.isExpired(clock.instant())) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_EXPIRED);
         if (session.getVersion() != command.sessionVersion()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CHANGED);
         }

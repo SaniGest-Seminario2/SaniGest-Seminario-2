@@ -52,7 +52,7 @@ public final class CashRestMapper {
 
     public static CashSessionBody session(CashSession s) {
         return new CashSessionBody(s.getId(), s.getNumber(), s.getCashierId(), s.getOpenedBy(), instant(s.getOpenedAt()),
-            s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(), totals(s.getTotals()),
+            s.hasExpiresAt() ? instant(s.getExpiresAt()) : null, s.getExpired(), s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(), totals(s.getTotals()),
             emptyToNull(s.getCountedCash()), emptyToNull(s.getDifference()),
             s.hasClosedAt() ? instant(s.getClosedAt()) : null, emptyToNull(s.getClosedBy()), emptyToNull(s.getNotes()));
     }
@@ -60,7 +60,8 @@ public final class CashRestMapper {
     public static CashSessionDetailBody detail(CashSessionDetailResponse r) {
         var s = r.getSession();
         return new CashSessionDetailBody(s.getId(), s.getNumber(), s.getCashierId(), s.getOpenedBy(),
-            instant(s.getOpenedAt()), s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(),
+            instant(s.getOpenedAt()), s.hasExpiresAt() ? instant(s.getExpiresAt()) : null, s.getExpired(),
+            s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(),
             totals(s.getTotals()), emptyToNull(s.getCountedCash()), emptyToNull(s.getDifference()),
             s.hasClosedAt() ? instant(s.getClosedAt()) : null, emptyToNull(s.getClosedBy()), emptyToNull(s.getNotes()),
             r.getCollectionsList().stream().map(CashRestMapper::collection).toList());

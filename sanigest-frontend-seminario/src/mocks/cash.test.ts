@@ -30,7 +30,7 @@ async function call(method: string, path: string, { body, key, token = 't' }: { 
   const json = await response.json() as { data: unknown; message: string }
   return { status: response.status, message: json.message, data: json.data as Json & { [k: string]: unknown } }
 }
-const open = (openingFloat = '2000.00', opts = {}) => call('POST', '/cash-sessions', { body: { openingFloat }, ...opts })
+const open = (openingFloat = '2000.00', opts = {}) => call('POST', '/cash-sessions', { body: { openingFloat, durationHours: 8 }, ...opts })
 const invoice = async (i: number) => (await call('GET', `/receivables/${invoiceId(i)}`)).data as Json & { balance: string; invoiceVersion: number }
 
 async function collect(sessionId: string, i: number, tenders: Json[], extra: Json = {}, key?: string) {
@@ -124,7 +124,7 @@ describe('mock de caja', () => {
   })
 
   it('propiedades desconocidas: 400, también dentro de los medios', async () => {
-    expect((await call('POST', '/cash-sessions', { body: { openingFloat: '1.00', extra: 1 } })).status).toBe(400)
+    expect((await call('POST', '/cash-sessions', { body: { openingFloat: '1.00', durationHours: 8, extra: 1 } })).status).toBe(400)
     const id = (await open()).data.id as string
     const r = await collect(id, 11, [{ method: 'CASH', amount: '1.00', notes: 'x' }])
     expect(r.status).toBe(400)

@@ -1,6 +1,7 @@
 package com.sanigest.billing.policy;
 
 import com.sanigest.billing.dtos.CloseSessionCommand;
+import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
 import com.sanigest.billing.enums.PaymentMethod;
@@ -20,6 +21,11 @@ public final class CashPolicy {
     public static final int MAX_TENDERS = 5;
     public static final int MAX_NOTES = PaymentPolicy.MAX_NOTES;
 
+    /** Duración máxima de un turno, y lo más lejos que puede vencer al extenderlo. */
+    public static final int MAX_HOURS = 12;
+    public static final String HOURS_RANGE = "Debe estar entre 1 y " + MAX_HOURS + " horas";
+    public static final String EXTENSION_TOO_LONG = "El turno no puede vencer a más de " + MAX_HOURS + " horas de ahora";
+
     static final String REQUIRED = "Es obligatorio";
     public static final String AMOUNT_NOT_NEGATIVE = "No puede ser negativo";
     public static final String TENDERS_RANGE = "Entre 1 y " + MAX_TENDERS + " medios de pago";
@@ -30,7 +36,17 @@ public final class CashPolicy {
 
     public static void validate(OpenSessionCommand c, ValidationErrors errors) {
         money(c.openingFloat(), "openingFloat", errors);
+        hours(c.durationHours(), "durationHours", errors);
         if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+    }
+
+    public static void validate(ExtendSessionCommand c, ValidationErrors errors) {
+        hours(c.hours(), "hours", errors);
+        if (c.version() < 0) errors.reject("version", "No puede ser negativa");
+    }
+
+    private static void hours(int value, String field, ValidationErrors errors) {
+        if (value < 1 || value > MAX_HOURS) errors.reject(field, HOURS_RANGE);
     }
 
     public static void validate(CloseSessionCommand c, ValidationErrors errors) {

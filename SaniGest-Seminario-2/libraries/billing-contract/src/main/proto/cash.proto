@@ -21,16 +21,20 @@ service CashSessionService {
   rpc GetCurrentSession(GetCurrentSessionRequest) returns (CashSessionResponse);
   // Abre un turno. Idempotente por idempotency_key. ALREADY_EXISTS si el usuario ya tiene uno abierto.
   rpc OpenSession(OpenSessionRequest) returns (CashSessionResponse);
-  // Cierra el turno propio con el arqueo. Idempotente por idempotency_key. ALREADY_EXISTS si ya está cerrado o si
+  // Cierra el turno propio con el arqueo. Con PAYMENTS_CREATE y CASH_SESSIONS_READ, también el de otro cajero si venció o
+  // no tiene vencimiento. Idempotente por idempotency_key. ALREADY_EXISTS si ya está cerrado o si
   // version no es la vigente; INVALID_ARGUMENT si la diferencia no es cero y faltan las notas.
   rpc CloseSession(CloseSessionRequest) returns (CashSessionResponse);
+  // Alarga el turno propio antes de que venza. ALREADY_EXISTS si está cerrado, si ya venció, si no tiene vencimiento o si
+  // version no es la vigente: por eso repetirla no lo alarga dos veces.
+  rpc ExtendSession(ExtendSessionRequest) returns (CashSessionResponse);
   // Ficha con los cobros (del más reciente al más antiguo). NOT_FOUND si no existe o, sin CASH_SESSIONS_READ, si es de
   // otro cajero.
   rpc GetSession(GetSessionRequest) returns (CashSessionDetailResponse);
   // Historial paginado, por apertura descendente. Sin CASH_SESSIONS_READ solo devuelve los turnos propios.
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
   // Cobro en caja en el turno abierto propio. Idempotente por idempotency_key. ALREADY_EXISTS si la factura ya está
-  // pagada, si invoice_version o session_version no son las vigentes o si el turno está cerrado.
+  // pagada, si invoice_version o session_version no son las vigentes o si el turno está cerrado o venció.
   rpc RegisterCollection(RegisterCollectionRequest) returns (RegisterCollectionResponse);
 }
 
@@ -48,6 +52,14 @@ message OpenSessionRequest {
   int64 company_id = 1;
   string opening_float = 2;                   // >= 0, 2 decimales
   string idempotency_key = 3;                 // UUID obligatorio
+  int32 duration_hours = 4;                   // 1 a 12, obligatorio: al cumplirse, el turno deja de admitir cobros
+}
+
+message ExtendSessionRequest {
+  int64 company_id = 1;
+  string session_id = 2;
+  int32 hours = 3;                            // >= 1; el turno no puede vencer a más de 12 horas de ahora
+  int64 version = 4;
 }
 
 message CloseSessionRequest {
@@ -119,6 +131,8 @@ message CashSession {
   google.protobuf.Timestamp closed_at = 12;
   string closed_by = 13;
   string notes = 14;
+  google.protobuf.Timestamp expires_at = 15;  // Ausente en los turnos abiertos antes de pedir la duración
+  bool expired = 16;                          // Abierto y vencido: solo admite el arqueo
 }
 
 // SENSIBLE: importes y datos del cliente.

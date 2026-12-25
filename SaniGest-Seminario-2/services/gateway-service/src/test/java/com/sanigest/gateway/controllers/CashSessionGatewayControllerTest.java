@@ -112,9 +112,24 @@ class CashSessionGatewayControllerTest {
 
     @Test
     void writesNeedAnIdempotencyKey() {
-        post("", Map.of("openingFloat", "500.00"), null).expectStatus().isBadRequest();
-        post("", Map.of("openingFloat", "500.00"), KEY).expectStatus().isCreated()
-            .expectBody().jsonPath("$.message").isEqualTo("Caja abierta correctamente");
+        post("", Map.of("openingFloat", "500.00", "durationHours", 8), null).expectStatus().isBadRequest();
+        post("", Map.of("openingFloat", "500.00"), KEY).expectStatus().isBadRequest();
+        post("", Map.of("openingFloat", "500.00", "durationHours", "8"), KEY).expectStatus().isBadRequest();
+        post("", Map.of("openingFloat", "500.00", "durationHours", 8), KEY).expectStatus().isCreated()
+            .expectBody().jsonPath("$.message").isEqualTo("Caja abierta correctamente")
+            .jsonPath("$.data.expiresAt").isEqualTo("2027-01-15T16:00:00Z")
+            .jsonPath("$.data.expired").isEqualTo(false);
+    }
+
+    @Test
+    void extendsForwardingHoursAndVersion() {
+        post("/" + SESSION + "/extend", Map.of("hours", 2, "version", 7), null).expectStatus().isOk()
+            .expectBody().jsonPath("$.data.version").isEqualTo(7)
+            .jsonPath("$.data.expired").isEqualTo(true)
+            .jsonPath("$.data.expiresAt").isEmpty();
+        post("/" + SESSION + "/extend", Map.of("hours", 2), null).expectStatus().isBadRequest();
+        failWith.set(Status.ALREADY_EXISTS.withDescription("El turno de caja venció"));
+        post("/" + SESSION + "/extend", Map.of("hours", 2, "version", 7), null).expectStatus().isEqualTo(409);
     }
 
     @Test
@@ -181,6 +196,7 @@ class CashSessionGatewayControllerTest {
     private static CashSession session(CashSessionStatus status) {
         return CashSession.newBuilder().setId(SESSION).setNumber("CAJ-000001").setCashierId(KEY)
             .setOpenedBy("Ana Cajera").setOpenedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000))
+            .setExpiresAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800028800))
             .setOpeningFloat("0.00").setStatus(status).setVersion(2).setTotals(totals()).build();
     }
 
@@ -209,6 +225,15 @@ class CashSessionGatewayControllerTest {
         @Override
         public void openSession(OpenSessionRequest request, StreamObserver<CashSessionResponse> observer) {
             reply(observer, CashSessionStatus.CASH_SESSION_STATUS_OPEN);
+        }
+
+        /** Devuelve la versión pedida, vencido y sin fecha, para comprobar que se traducen. */
+        @Override
+        public void extendSession(ExtendSessionRequest request, StreamObserver<CashSessionResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(CashSessionResponse.newBuilder().setSession(session(CashSessionStatus.CASH_SESSION_STATUS_OPEN)
+                .toBuilder().setVersion(request.getVersion()).setExpired(true).clearExpiresAt()).build());
+            observer.onCompleted();
         }
 
         @Override

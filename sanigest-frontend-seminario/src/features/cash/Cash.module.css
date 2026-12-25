@@ -98,6 +98,31 @@
   margin: 12px 0 0;
 }
 
+/* Duración del turno: control deslizante y casilla. */
+.duration {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.duration input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  accent-color: var(--color-primary);
+}
+.duration input[type='number'] {
+  flex: none;
+  width: 84px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-white);
+  color: var(--color-text);
+}
+.duration input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
 /* `.modal-acciones`. */
 .actions {
   display: flex;

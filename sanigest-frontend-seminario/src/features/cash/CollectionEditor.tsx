@@ -38,6 +38,8 @@ type Props = {
   onAlreadyPaid: () => void
   /** Al releerlo tras un 409, el turno ya no estaba abierto. */
   onSessionClosed: () => void
+  /** Al releerlo tras un 409, el turno había vencido. */
+  onSessionExpired: () => void
 }
 
 /**
@@ -76,7 +78,7 @@ function EditorBody(props: BodyProps) {
 type Invoice = NonNullable<ReturnType<typeof useGetReceivableQuery>['data']>
 type FormProps = BodyProps & { invoice: Invoice; refreshing: boolean; refetchInvoice: () => PromiseLike<{ data?: Invoice }> }
 
-function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, onCollected, onAlreadyPaid, onSessionClosed, onBusy, firstField }: FormProps) {
+function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, onCollected, onAlreadyPaid, onSessionClosed, onSessionExpired, onBusy, firstField }: FormProps) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { refetch: refetchSession } = useGetCurrentSessionQuery({ companyId })
   const [createCollection] = useCreateCollectionMutation()
@@ -108,6 +110,7 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
         setNotice({ text: INVOICE_CHANGED })
         const [{ data: freshSession, error: sessionError }, { data: freshInvoice }] = await Promise.all([refetchSession(), refetchInvoice()])
         if (!sessionError && (!freshSession || freshSession.id !== session.id || freshSession.status !== 'OPEN')) onSessionClosed()
+        else if (freshSession?.expired) onSessionExpired()
         else if (freshInvoice && (freshInvoice.paymentStatus === 'PAID' || toCents(freshInvoice.balance) === 0n)) onAlreadyPaid()
       } else {
         if (isApiError(failure) && failure.status === 400) idempotency.rejected()

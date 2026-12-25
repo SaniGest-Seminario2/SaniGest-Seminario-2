@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
@@ -10,7 +10,7 @@ import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { invoicesApi } from '@/features/invoices/api/invoicesApi'
-import { createCashHandlers, OTHER_CASHIER, resetCashMock } from '@/mocks/cash'
+import { addOtherOpenSession, createCashHandlers, OTHER_CASHIER, resetCashMock } from '@/mocks/cash'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
@@ -22,7 +22,8 @@ import { EXCESS_OVER_CASH } from './model/cashMath'
 import { CASHIER_FILTER } from './CashSessionsPage'
 import { GO_TO_CASH } from './CashSessionDetailPage'
 import {
-  ALREADY_OPEN, ALREADY_PAID, INVOICE_CHANGED, MOCK_BADGE, NO_COLLECTIONS, OPEN_FIRST, SESSION_CHANGED, SESSION_NOT_FOUND, SESSION_NOT_OPEN, UNCERTAIN,
+  ALREADY_OPEN, ALREADY_PAID, COUNT_FIRST, COUNT_LABEL, EXPIRED_NOTICE, EXTEND_LABEL, INVOICE_CHANGED, MOCK_BADGE, NO_COLLECTIONS, OPEN_FIRST,
+  OPENING_PROMPT, SESSION_CHANGED, SESSION_EXPIRED, SESSION_NOT_FOUND, SESSION_NOT_OPEN, UNCERTAIN,
 } from './model/texts'
 import { CLOSE_TITLE, CONFIRM_CLOSE, OPEN_TITLE } from './SessionDialog'
 
@@ -33,6 +34,8 @@ const CARMEN = 'Carmen Báez 3'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
+  // Solo la fecha: los temporizadores siguen siendo los reales.
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   vi.stubEnv('VITE_FEATURE_CASH', 'true')
   vi.stubEnv('VITE_MOCK_CASH', 'false')
   vi.spyOn(window, 'alert').mockImplementation(() => undefined)
@@ -42,6 +45,7 @@ afterEach(() => {
   // Ningún diálogo nativo en ningún flujo.
   expect(window.alert).not.toHaveBeenCalled()
   expect(window.confirm).not.toHaveBeenCalled()
+  vi.useRealTimers()
   server.resetHandlers()
   resetCashMock()
   resetMovementsMock()
@@ -65,7 +69,7 @@ function setup(entry = '/cash', permissions = CASHIER, overrides: Parameters<typ
     http.get(apiUrl('/users/me/companies'), () => ok([
       { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'CASHIER', membershipStatus: 'ACTIVE', joinedAt: null },
     ])),
-    ...createCashHandlers({ latencyMs: 0, now: () => NOW, readAll: permissions.includes('CASH_SESSIONS_READ') }),
+    ...createCashHandlers({ latencyMs: 0, readAll: permissions.includes('CASH_SESSIONS_READ') }),
     ...createReceivablesHandlers({ latencyMs: 0, now: () => NOW }),
     ...createCustomersHandlers({ latencyMs: 0 }),
     ...createMovementsHandlers({ latencyMs: 0 }),
@@ -99,7 +103,7 @@ async function openCash(user: ReturnType<typeof userEvent.setup>, amount = '2000
   await waitFor(() => expect(status().textContent).toBe('Caja cerrada'))
   await user.click(screen.getByRole('button', { name: 'Abrir caja' }))
   const dialog = screen.getByRole('dialog', { name: OPEN_TITLE })
-  expect(within(dialog).getByText('Introduce el fondo inicial del turno.')).toBeTruthy()
+  expect(within(dialog).getByText(OPENING_PROMPT)).toBeTruthy()
   await user.type(within(dialog).getByLabelText(/^Efectivo/), amount)
   await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
   await waitFor(() => expect(status().textContent).toMatch(/^Caja abierta/))
@@ -152,7 +156,7 @@ describe('pantalla de caja', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
     const { user } = setup()
     await openCash(user)
-    expect(status().textContent).toBe(`Caja abierta · CAJ-000003 desde el ${formatDateTime(NOW)} · Fondo RD$ 2,000.00`)
+    expect(status().textContent).toBe(`Caja abierta · CAJ-000003 desde el ${formatDateTime(NOW)} · Fondo RD$ 2,000.00 · Vence hoy a las 4:03 p. m.`)
     expect(screen.getByRole('button', { name: 'Arqueo y cierre' })).toBeTruthy()
     expect(await screen.findByText(NO_COLLECTIONS)).toBeTruthy()
 
@@ -312,6 +316,114 @@ describe('pantalla de caja', () => {
   })
 })
 
+/** Pasa el tiempo y vuelve a la pestaña, que es cuando la página mira la hora sin esperar a su temporizador. */
+function advanceTo(iso: string) {
+  vi.setSystemTime(new Date(iso))
+  act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+}
+
+describe('duración del turno', () => {
+  it('al abrir: control deslizante y casilla sincronizados, hora de vencimiento y rango de 1 a 12', async () => {
+    const { user } = setup()
+    await waitFor(() => expect(status().textContent).toBe('Caja cerrada'))
+    await user.click(screen.getByRole('button', { name: 'Abrir caja' }))
+    const dialog = screen.getByRole('dialog', { name: OPEN_TITLE })
+    const slider = within(dialog).getByRole('slider') as HTMLInputElement
+    const box = within(dialog).getByRole('spinbutton') as HTMLInputElement
+    expect([slider.value, box.value]).toEqual(['8', '8'])
+    expect(within(dialog).getByText('Vence hoy a las 4:03 p. m.')).toBeTruthy()
+    fireEvent.change(slider, { target: { value: '5' } })
+    expect(box.value).toBe('5')
+    expect(within(dialog).getByText('Vence hoy a la 1:03 p. m.')).toBeTruthy()
+    await user.type(within(dialog).getByLabelText(/^Efectivo/), '100')
+    await user.clear(box)
+    await user.type(box, '13')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
+    expect(within(dialog).getByText('Debe estar entre 1 y 12 horas')).toBeTruthy()
+    await user.clear(box)
+    await user.type(box, '2')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(status().textContent).toMatch(/Vence hoy a las 10:03 a\. m\.$/))
+  })
+
+  it('avisa 15 minutos antes y permite extender', async () => {
+    const { user } = setup()
+    await openCash(user)
+    advanceTo('2026-12-23T19:40:00Z')
+    expect(screen.queryByRole('button', { name: EXTEND_LABEL })).toBeNull()
+    advanceTo('2026-12-23T19:50:00Z')
+    await user.click(await screen.findByRole('button', { name: EXTEND_LABEL }))
+    const dialog = screen.getByRole('dialog', { name: EXTEND_LABEL })
+    // No puede vencer a más de 12 horas de ahora: 11 enteras.
+    expect((within(dialog).getByRole('slider') as HTMLInputElement).max).toBe('11')
+    fireEvent.change(within(dialog).getByRole('slider'), { target: { value: '2' } })
+    expect(within(dialog).getByText('Vence hoy a las 6:03 p. m.')).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Extender' }))
+    expect(await screen.findByText('Turno extendido: vence hoy a las 6:03 p. m.')).toBeTruthy()
+    await waitFor(() => expect(status().textContent).toMatch(/Vence hoy a las 6:03 p\. m\.$/))
+    expect(screen.queryByRole('button', { name: EXTEND_LABEL })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('al vencer: no se cobra, y tras el arqueo se puede abrir otro', async () => {
+    const { user } = setup()
+    await openCash(user)
+    advanceTo('2026-12-24T14:00:00Z')
+    expect(await screen.findByText(EXPIRED_NOTICE)).toBeTruthy()
+    expect(screen.getByText(/^Turno vencido, pendiente de arqueo · CAJ-000003 .* · Venció ayer a las 4:03 p\. m\.$/)).toBeTruthy()
+    const cobrar = within(await row('FAC-900001')).getByRole('button', { name: 'Cobrar' }) as HTMLButtonElement
+    expect([cobrar.disabled, cobrar.title]).toEqual([true, COUNT_FIRST])
+    await user.click(screen.getByRole('button', { name: COUNT_LABEL }))
+    const dialog = screen.getByRole('dialog', { name: CLOSE_TITLE })
+    await user.type(within(dialog).getByLabelText(/^Efectivo/), '2000')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
+    await user.click(within(dialog).getByRole('button', { name: CONFIRM_CLOSE }))
+    await screen.findByRole('article', { name: CLOSING_TITLE })
+    await openCash(user)
+  })
+
+  it('si vence con el cobro a medias: el servidor lo rechaza y se explica', async () => {
+    const { user } = setup()
+    await openCash(user)
+    const editor = await startCollection(user)
+    await user.type(within(editor).getByLabelText(/^Monto recibido/), '100')
+    vi.setSystemTime(new Date('2026-12-23T20:03:00Z'))
+    await user.click(confirm())
+    expect(await screen.findByText(SESSION_EXPIRED)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText(EXPIRED_NOTICE)).toBeTruthy()
+  })
+
+  it.each([
+    ['vencido', new Date(NOW.getTime() - 60_000), true], ['sin vencimiento', null, true], ['vigente', new Date(NOW.getTime() + 60_000), false],
+  ])('OWNER ante el turno ajeno %s', async (_name, expiresAt, allowed) => {
+    const id = addOtherOpenSession(1, new Date(NOW.getTime() - 9 * 3_600_000), expiresAt)
+    const { user } = setup(`/cash/sessions/${id}`, OWNER)
+    await screen.findByText(`Cajero: ${OTHER_CASHIER}`)
+    if (!allowed) {
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(screen.queryByRole('button', { name: COUNT_LABEL })).toBeNull()
+      return
+    }
+    await user.click(await screen.findByRole('button', { name: COUNT_LABEL }))
+    const dialog = screen.getByRole('dialog', { name: CLOSE_TITLE })
+    await user.type(within(dialog).getByLabelText(/^Efectivo/), '1000')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
+    await user.click(within(dialog).getByRole('button', { name: CONFIRM_CLOSE }))
+    expect((await screen.findByText('Cerrado por')).nextElementSibling?.textContent).toBe('Usuario de prueba')
+    expect(screen.queryByRole('button', { name: COUNT_LABEL })).toBeNull()
+  })
+
+  it('ACCOUNTANT ve "Vencido" en el historial, pero no puede hacer el arqueo', async () => {
+    const id = addOtherOpenSession(1, new Date(NOW.getTime() - 9 * 3_600_000), new Date(NOW.getTime() - 60_000))
+    const { router } = setup('/cash/sessions', ACCOUNTANT)
+    expect(await screen.findByText('Vencido')).toBeTruthy()
+    await act(() => router.navigate(`/cash/sessions/${id}`))
+    await screen.findByText(`Cajero: ${OTHER_CASHIER}`)
+    expect(screen.queryByRole('button', { name: COUNT_LABEL })).toBeNull()
+  })
+})
+
 describe('historial de turnos y permisos', () => {
   it('CASHIER: ve sus turnos, con el cerrado previo y su diferencia negativa', async () => {
     setup('/cash/sessions')
@@ -437,7 +549,7 @@ describe('contrato con el backend', () => {
     await waitFor(() => expect(seen).toHaveLength(3))
     expect(seen.every((s) => UUID.test(s.key ?? ''))).toBe(true)
     expect(new Set(seen.map((s) => s.key)).size).toBe(3)
-    expect(seen[0].body).toStrictEqual({ openingFloat: '500.00' })
+    expect(seen[0].body).toStrictEqual({ openingFloat: '500.00', durationHours: 8 })
     expect(seen[1].body).toStrictEqual({
       invoiceId: FAC_900012, invoiceVersion: expect.any(Number), tenders: [
         { method: 'CASH', account: ACCOUNT, amount: '1000.00' }, { method: 'CARD', account: accountIdOf(1, 'CARDS_RECEIVABLE'), amount: '500.00' },
@@ -473,12 +585,12 @@ describe('contrato con el backend', () => {
   it('409 al abrir: ya hay un turno abierto en otra pestaña → se muestra ese turno', async () => {
     const { user } = setup()
     await waitFor(() => expect(status().textContent).toBe('Caja cerrada'))
-    await direct('POST', '/cash-sessions', { openingFloat: '750.00' })
+    await direct('POST', '/cash-sessions', { openingFloat: '750.00', durationHours: 10 })
     await user.click(screen.getByRole('button', { name: 'Abrir caja' }))
     const dialog = screen.getByRole('dialog', { name: OPEN_TITLE })
     await user.type(within(dialog).getByLabelText(/^Efectivo/), '500')
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
-    await waitFor(() => expect(status().textContent).toBe(`Caja abierta · CAJ-000003 desde el ${formatDateTime(NOW)} · Fondo RD$ 750.00`))
+    await waitFor(() => expect(status().textContent).toBe(`Caja abierta · CAJ-000003 desde el ${formatDateTime(NOW)} · Fondo RD$ 750.00 · Vence hoy a las 6:03 p. m.`))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(await screen.findByText(ALREADY_OPEN)).toBeTruthy()
   })

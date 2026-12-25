@@ -1,0 +1,79 @@
+import { useState } from 'react'
+import { useAppSelector } from '@/app/hooks'
+import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
+import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { Alert, Button, Modal } from '@/shared/ui'
+import { useExtendSessionMutation, useGetCurrentSessionQuery } from './api/cashApi'
+import { DurationField } from './DurationField'
+import { extensionLimit, hoursRange, parseHours, relativeTime } from './model/sessionTime'
+import { EXTEND_LABEL, EXTEND_UNCERTAIN, SESSION_CHANGED } from './model/texts'
+import type { CashSession } from './model/types'
+import { useNow } from './model/useNow'
+import styles from './Cash.module.css'
+
+/** Un turno con vencimiento. */
+export type ExpiringSession = CashSession & { expiresAt: string }
+type Props = {
+  /** `null` = cerrado. */
+  session: ExpiringSession | null
+  onClose: () => void
+  onExtended: (session: CashSession) => void
+}
+
+/** Suma horas al turno antes de que venza. */
+export function ExtendDialog({ session, onClose, onExtended }: Props) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Modal open={session !== null} title={EXTEND_LABEL} onClose={onClose} busy={busy}>
+      {session && <ExtendForm session={session} onClose={onClose} onExtended={onExtended} onBusy={setBusy} />}
+    </Modal>
+  )
+}
+
+type FormProps = Omit<Props, 'session'> & { session: ExpiringSession; onBusy: (busy: boolean) => void }
+
+function ExtendForm({ session, onClose, onExtended, onBusy }: FormProps) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const [extendSession] = useExtendSessionMutation()
+  const { refetch } = useGetCurrentSessionQuery({ companyId })
+  const now = useNow()
+  const [value, setValue] = useState('1')
+  const [notice, setNotice] = useState<string | null>(null)
+  const max = extensionLimit(session.expiresAt, now)
+  const hours = parseHours(value, max)
+
+  const [submit, saving] = useSingleSubmit(async (body: { hours: number; version: number }) => {
+    onBusy(true)
+    try {
+      const result = await extendSession({ companyId, sessionId: session.id, body })
+      if (result.data) onExtended(result.data)
+      else if (isUncertainWrite(result.error)) setNotice(EXTEND_UNCERTAIN)
+      else if (isApiError(result.error) && result.error.status === 409) {
+        // Si ya venció o se cerró, la relectura cierra este diálogo y la página lo explica.
+        setNotice(SESSION_CHANGED)
+        await refetch()
+      } else setNotice(getErrorMessage(result.error))
+    } finally {
+      onBusy(false)
+    }
+  })
+
+  return (
+    <form noValidate onSubmit={(event) => {
+      event.preventDefault()
+      if (hours !== null) void submit({ hours, version: session.version })
+    }}>
+      <p>El turno vence {relativeTime(session.expiresAt, now)}</p>
+      {notice && <Alert variant="info"><p>{notice}</p></Alert>}
+      {max < 1 ? <p>Aún no se puede extender más.</p> : (
+        <DurationField label="Horas adicionales" value={value} max={max} from={Date.parse(session.expiresAt)} now={now}
+          error={hours === null ? hoursRange(max) : undefined} onChange={setValue} />
+      )}
+      <div className={styles.actions}>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
+        <Button type="submit" loading={saving} loadingText="Extendiendo…" disabled={hours === null}>Extender</Button>
+      </div>
+    </form>
+  )
+}

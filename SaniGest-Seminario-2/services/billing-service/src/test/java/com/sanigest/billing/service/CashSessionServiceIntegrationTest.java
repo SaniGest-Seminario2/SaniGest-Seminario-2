@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.billing.config.PostgreSqlTestConfig;
 import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
 import com.sanigest.billing.entity.CashSession;
@@ -16,6 +17,7 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.PaymentStatus;
+import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.repository.CashCollectionRepository;
 import com.sanigest.billing.repository.CashSessionRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
@@ -79,7 +81,7 @@ class CashSessionServiceIntegrationTest {
     }
 
     private CashSession open(UUID cashier, String openingFloat) {
-        return service.open(new OpenSessionCommand(10, new BigDecimal(openingFloat), UUID.randomUUID()), cashier,
+        return service.open(new OpenSessionCommand(10, new BigDecimal(openingFloat), 8, UUID.randomUUID()), cashier,
             "Ana Cajera");
     }
 
@@ -114,7 +116,7 @@ class CashSessionServiceIntegrationTest {
         assertEquals(new BigDecimal("2124.00"), after.expectedCash());
 
         var closed = service.close(new CloseSessionCommand(10, session.getId(), new BigDecimal("2124.00"), null,
-            after.getVersion(), UUID.randomUUID()), CASHIER, "Ana");
+            after.getVersion(), UUID.randomUUID()), CASHIER, "Ana", false);
         assertEquals(CashSessionStatus.CLOSED, closed.getStatus());
         assertEquals(0, closed.getDifference().signum());
         assertEquals(1, service.get(10, session.getId(), CASHIER).collections().size());
@@ -150,16 +152,99 @@ class CashSessionServiceIntegrationTest {
             assertThrows(ServiceException.class, () -> service.collect(stale, CASHIER, "Ana", TODAY)).getCode());
 
         var notes = assertThrows(ServiceException.class, () -> service.close(new CloseSessionCommand(10,
-            session.getId(), new BigDecimal("5.00"), null, session.getVersion(), UUID.randomUUID()), CASHIER, "Ana"));
+            session.getId(), new BigDecimal("5.00"), null, session.getVersion(), UUID.randomUUID()), CASHIER, "Ana", false));
         assertEquals(ErrorCode.INVALID_ARGUMENT, notes.getCode());
         assertTrue(notes.getMessage().startsWith("notes:"));
 
         var closed = service.close(new CloseSessionCommand(10, session.getId(), new BigDecimal("5.00"), "Sobrante",
-            session.getVersion(), UUID.randomUUID()), CASHIER, "Ana");
+            session.getVersion(), UUID.randomUUID()), CASHIER, "Ana", false);
         assertEquals(new BigDecimal("5.00"), closed.getDifference());
         var late = assertThrows(ServiceException.class, () -> service.collect(collect(closed, invoice,
             List.of(tender(PaymentMethod.CASH, "1.00"))), CASHIER, "Ana", TODAY));
         assertEquals(ErrorCode.ALREADY_EXISTS, late.getCode());
+    }
+
+    /** Como si hubiera pasado el tiempo: el turno venció hace un minuto. */
+    private CashSession expire(CashSession session) {
+        jdbc.update("UPDATE cash_sessions SET opened_at = now() - interval '9 hours', "
+            + "expires_at = now() - interval '1 minute' WHERE id = ?", session.getId());
+        return sessionRepository.findById(session.getId()).orElseThrow();
+    }
+
+    private static CloseSessionCommand count(CashSession session, String counted) {
+        return new CloseSessionCommand(10, session.getId(), new BigDecimal(counted), null, session.getVersion(),
+            UUID.randomUUID());
+    }
+
+    private static void assertConflict(String message, org.junit.jupiter.api.function.Executable action) {
+        var error = assertThrows(ServiceException.class, action);
+        assertEquals(ErrorCode.ALREADY_EXISTS, error.getCode());
+        assertEquals(message, error.getMessage());
+    }
+
+    @Test
+    void anExpiredSessionOnlyAcceptsTheCount() {
+        var fresh = open(CASHIER, "100.00");
+        assertEquals(java.time.Duration.ofHours(8), java.time.Duration.between(fresh.getOpenedAt(), fresh.getExpiresAt()));
+        assertFalse(fresh.isExpired(java.time.Instant.now()));
+        var command = collect(fresh, credit(), List.of(tender(PaymentMethod.CASH, "50.00")));
+        service.collect(command, CASHIER, "Ana", TODAY);
+
+        var session = expire(fresh);
+        assertTrue(session.isExpired(java.time.Instant.now()));
+        // Repetir un cobro ya hecho sigue devolviendo ese cobro; uno nuevo no entra.
+        assertEquals(new BigDecimal("50.00"), service.collect(command, CASHIER, "Ana", TODAY).collection().getApplied());
+        assertConflict(CashSessionService.SESSION_EXPIRED, () -> service.collect(collect(session, credit(),
+            List.of(tender(PaymentMethod.CASH, "1.00"))), CASHIER, "Ana", TODAY));
+        assertConflict(CashSessionService.SESSION_EXPIRED,
+            () -> service.extend(new ExtendSessionCommand(10, session.getId(), 1, session.getVersion()), CASHIER));
+        // Sigue siendo su turno actual: no puede abrir otro sin el arqueo.
+        assertEquals(session.getId(), service.current(10, CASHIER).getId());
+        assertConflict(CashSessionService.ALREADY_OPEN, () -> open(CASHIER, "0.00"));
+
+        var closed = service.close(count(session, "150.00"), CASHIER, "Ana", false);
+        assertFalse(closed.isExpired(java.time.Instant.now()));
+        assertNotNull(open(CASHIER, "0.00"));
+    }
+
+    @Test
+    void extendsOnceAndNeverBeyondTheMaximum() {
+        var session = open(CASHIER, "0.00");
+        var command = new ExtendSessionCommand(10, session.getId(), 2, session.getVersion());
+        var extended = service.extend(command, CASHIER);
+        assertEquals(session.getExpiresAt().plus(java.time.Duration.ofHours(2)), extended.getExpiresAt());
+        assertConflict(CashSessionService.SESSION_CHANGED, () -> service.extend(command, CASHIER));
+        var tooLong = assertThrows(ServiceException.class, () -> service.extend(
+            new ExtendSessionCommand(10, session.getId(), 3, extended.getVersion()), CASHIER));
+        assertEquals("hours: " + CashPolicy.EXTENSION_TOO_LONG, tooLong.getMessage());
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, () -> service.extend(
+            new ExtendSessionCommand(10, session.getId(), 1, extended.getVersion()), OTHER)).getCode());
+    }
+
+    @Test
+    void anotherUserClosesItOnlyWhenAllowedAndNoLongerInUse() {
+        var session = open(CASHIER, "0.00");
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class,
+            () -> service.close(count(session, "0.00"), OTHER, "Otro", false)).getCode());
+        assertConflict(CashSessionService.STILL_IN_USE, () -> service.close(count(session, "0.00"), OTHER, "Otro", true));
+
+        var closed = service.close(count(expire(session), "0.00"), OTHER, "Dueña", true);
+        assertEquals(OTHER, closed.getClosedBy());
+        assertEquals("Dueña", closed.getClosedByName());
+        assertEquals("Ana Cajera", closed.getCashierName());
+    }
+
+    @Test
+    void sessionsOpenedBeforeAskingTheDurationNeverExpire() {
+        var id = open(CASHIER, "0.00").getId();
+        jdbc.update("UPDATE cash_sessions SET opened_at = now() - interval '3 days', expires_at = NULL WHERE id = ?", id);
+        var session = sessionRepository.findById(id).orElseThrow();
+        assertFalse(session.isExpired(java.time.Instant.now()));
+        assertConflict(CashSessionService.NOT_EXTENDABLE,
+            () -> service.extend(new ExtendSessionCommand(10, id, 1, session.getVersion()), CASHIER));
+        var result = service.collect(collect(session, credit(), List.of(tender(PaymentMethod.CASH, "10.00"))), CASHIER,
+            "Ana", TODAY);
+        assertNotNull(service.close(count(result.session(), "10.00"), OTHER, "Dueña", true).getClosedAt());
     }
 
     @Test

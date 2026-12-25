@@ -6,6 +6,7 @@ import {
   SESSION_STATUSES, TENDER_METHODS, type CashSession, type CashSessionDetail, type Collection, type CreateCollectionResponse,
   type SessionTotals, type TenderMethod,
 } from '@/features/cash/model/types'
+import { extensionLimit, hoursRange, MAX_HOURS, plusHours } from '@/features/cash/model/sessionTime'
 import type { ReceivableDetail } from '@/features/receivables/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
@@ -35,7 +36,8 @@ export const OTHER_CASHIER_ID = '00000000-0000-4000-e000-000000000001'
 export const NO_OPEN_SESSION = 'No tienes un turno de caja abierto'
 export const SESSION_NOT_FOUND = 'El turno de caja no existe en la empresa'
 
-type Session = Omit<CashSession, 'totals'> & { collections: Collection[] }
+/** `expired` y los totales se derivan al responder. */
+type Session = Omit<CashSession, 'totals' | 'expired'> & { collections: Collection[] }
 type CompanyStore = {
   sessions: Session[]
   /** Usuarios ya sembrados (con su turno cerrado previo). */
@@ -62,6 +64,18 @@ function companyStore(companyId: number): CompanyStore {
   return current
 }
 
+/** Turno abierto de otra cajera (para los tests). `expiresAt: null` = abierto antes de pedir la duración. */
+export function addOtherOpenSession(companyId: number, openedAt: Date, expiresAt: Date | null): string {
+  const current = companyStore(companyId)
+  const id = crypto.randomUUID()
+  current.sessions.push({
+    id, number: `CAJ-${pad(900 + current.sessions.length, 6)}`, cashierId: OTHER_CASHIER_ID, openedBy: OTHER_CASHIER, openedAt: openedAt.toISOString(),
+    expiresAt: expiresAt?.toISOString() ?? null, openingFloat: '1000.00', status: 'OPEN', version: 0, countedCash: null, difference: null,
+    closedAt: null, closedBy: null, notes: null, collections: [],
+  })
+  return id
+}
+
 /** Vacía la memoria (entre tests). */
 export function resetCashMock(): void {
   store.clear()
@@ -81,8 +95,12 @@ function totalsOf(s: Session): SessionTotals {
   }
 }
 
-const toSession = ({ collections: _c, ...s }: Session): CashSession => ({ ...s, totals: totalsOf({ ...s, collections: _c }) })
-const toDetail = (s: Session): CashSessionDetail => ({ ...toSession(s), collections: [...s.collections].reverse() })
+const isExpired = (s: Session, now: Date) => s.status === 'OPEN' && s.expiresAt !== null && now.getTime() >= Date.parse(s.expiresAt)
+const toSession = (session: Session, now: Date): CashSession => {
+  const { collections, ...s } = session
+  return { ...s, expired: isExpired(session, now), totals: totalsOf({ ...s, collections }) }
+}
+const toDetail = (s: Session, now: Date): CashSessionDetail => ({ ...toSession(s, now), collections: [...s.collections].reverse() })
 
 const sessionNumber = (n: number) => `CAJ-${pad(n, 6)}`
 
@@ -100,7 +118,7 @@ function seedUser(current: CompanyStore, userKey: string, user: string, now: Dat
     tenders: [{ method: 'CASH', amount: '1500.00', reference: null }], notes: null, createdAt: openedAt,
   }
   const session: Session = {
-    id: crypto.randomUUID(), number: sessionNumber(n), cashierId: userId(current, userKey), openedBy: user, openedAt, openingFloat: '2000.00',
+    id: crypto.randomUUID(), number: sessionNumber(n), cashierId: userId(current, userKey), openedBy: user, openedAt, expiresAt: plusHours(Date.parse(openedAt), 10), openingFloat: '2000.00',
     status: 'CLOSED', version: 3, countedCash: '3350.00', difference: '-150.00', closedAt, closedBy: user,
     notes: 'Faltante por cambio mal entregado', collections: [collection],
   }
@@ -112,7 +130,7 @@ function seedUser(current: CompanyStore, userKey: string, user: string, now: Dat
 function seedOther(current: CompanyStore, now: Date) {
   current.sessions.push({
     id: crypto.randomUUID(), number: sessionNumber(current.nextSession++), cashierId: OTHER_CASHIER_ID, openedBy: OTHER_CASHIER,
-    openedAt: new Date(now.getTime() - 50 * 3_600_000).toISOString(), openingFloat: '1000.00', status: 'CLOSED', version: 1,
+    openedAt: new Date(now.getTime() - 50 * 3_600_000).toISOString(), expiresAt: null, openingFloat: '1000.00', status: 'CLOSED', version: 1,
     countedCash: '1000.00', difference: '0.00', closedAt: new Date(now.getTime() - 42 * 3_600_000).toISOString(),
     closedBy: OTHER_CASHIER, notes: null, collections: [],
   })
@@ -134,6 +152,7 @@ function unknownFields(body: Record<string, unknown>, allowed: readonly string[]
 }
 
 const asObject = (raw: unknown) => (raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : null)
+const isHours = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_HOURS
 const isVersion = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
 
 type Options = {
@@ -177,7 +196,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const ctx = context(request, params.companyId)
       if ('error' in ctx) return ctx.error
       const open = ctx.current.sessions.find((s) => s.cashierId === ctx.cashierId && s.status === 'OPEN')
-      return open ? respond(200, true, 'Turno de caja obtenido', toSession(open)) : respond(404, false, NO_OPEN_SESSION, null)
+      return open ? respond(200, true, 'Turno de caja obtenido', toSession(open, now())) : respond(404, false, NO_OPEN_SESSION, null)
     }),
     http.get(`${base}/cash-sessions`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -198,7 +217,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
         .filter((s) => (!status || s.status === status) && (!cashierId || s.cashierId === cashierId))
         .filter((s) => { const day = todayIso(new Date(s.openedAt)); return (!from || day >= from) && (!to || day <= to) })
         .sort((a, b) => b.openedAt.localeCompare(a.openedAt) || b.number.localeCompare(a.number))
-        .map(toSession)
+        .map((s) => toSession(s, now()))
       return respond(200, true, 'Turnos obtenidos', {
         items: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size),
       })
@@ -209,7 +228,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       if ('error' in ctx) return ctx.error
       // Uno ajeno, sin CASH_SESSIONS_READ, responde como uno inexistente.
       const found = ctx.current.sessions.find((s) => s.id === params.sessionId && (ctx.readAll || s.cashierId === ctx.cashierId))
-      return found ? respond(200, true, 'Turno de caja obtenido', toDetail(found)) : respond(404, false, SESSION_NOT_FOUND, null)
+      return found ? respond(200, true, 'Turno de caja obtenido', toDetail(found, now())) : respond(404, false, SESSION_NOT_FOUND, null)
     }),
     http.post(`${base}/cash-sessions`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -221,18 +240,39 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       if ('error' in memo) return memo.error
       if ('replay' in memo) return memo.replay
       if (!body) return invalid(['body: Debe ser un objeto JSON'])
-      const errors = unknownFields(body, ['openingFloat'])
-      const openingFloat = body.openingFloat
+      const errors = unknownFields(body, ['openingFloat', 'durationHours'])
+      const { openingFloat, durationHours } = body
       if (typeof openingFloat !== 'string' || !NORMALIZED_MONEY.test(openingFloat)) errors.push('openingFloat: Debe ser un monto ≥ 0 con 2 decimales')
+      if (!isHours(durationHours)) errors.push(`durationHours: ${hoursRange(MAX_HOURS)}`)
       if (errors.length > 0) return invalid(errors)
+      const openedAt = now()
       if (ctx.current.sessions.some((s) => s.cashierId === ctx.cashierId && s.status === 'OPEN')) return maskedConflict()
       const session: Session = {
         id: crypto.randomUUID(), number: sessionNumber(ctx.current.nextSession++), cashierId: ctx.cashierId, openedBy: user,
-        openedAt: now().toISOString(), openingFloat: openingFloat as string, status: 'OPEN', version: 0, countedCash: null,
+        openedAt: openedAt.toISOString(), expiresAt: plusHours(openedAt.getTime(), durationHours as number), openingFloat: openingFloat as string, status: 'OPEN', version: 0, countedCash: null,
         difference: null, closedAt: null, closedBy: null, notes: null, collections: [],
       }
       ctx.current.sessions.push(session)
-      return store201(ctx.current, memo.id, 201, 'Caja abierta', toSession(session))
+      return store201(ctx.current, memo.id, 201, 'Caja abierta', toSession(session, now()))
+    }),
+    // Sin Idempotency-Key: la versión impide sumar las horas dos veces.
+    http.post(`${base}/cash-sessions/:sessionId/extend`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const ctx = context(request, params.companyId)
+      if ('error' in ctx) return ctx.error
+      const body = asObject(await request.json().catch(() => null))
+      const found = ctx.current.sessions.find((s) => s.id === params.sessionId && s.cashierId === ctx.cashierId)
+      if (!found) return respond(404, false, SESSION_NOT_FOUND, null)
+      if (!body) return invalid(['body: Debe ser un objeto JSON'])
+      const errors = unknownFields(body, ['hours', 'version'])
+      if (!isHours(body.hours)) errors.push(`hours: ${hoursRange(MAX_HOURS)}`)
+      if (!isVersion(body.version)) errors.push('version: Es obligatorio y debe ser un entero')
+      if (errors.length > 0) return invalid(errors)
+      if (found.status !== 'OPEN' || found.expiresAt === null || isExpired(found, now()) || body.version !== found.version) return maskedConflict()
+      if ((body.hours as number) > extensionLimit(found.expiresAt, now().getTime())) return invalid(['hours: El turno no puede vencer a más de 12 horas de ahora'])
+      found.expiresAt = plusHours(Date.parse(found.expiresAt), body.hours as number)
+      found.version += 1
+      return respond(200, true, 'Turno extendido correctamente', toSession(found, now()))
     }),
     http.post(`${base}/cash-sessions/:sessionId/close`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -242,7 +282,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const memo = remembered(ctx.current, 'close', request.headers.get('Idempotency-Key'))
       if ('error' in memo) return memo.error
       if ('replay' in memo) return memo.replay
-      const found = ctx.current.sessions.find((s) => s.id === params.sessionId && s.cashierId === ctx.cashierId)
+      const found = ctx.current.sessions.find((s) => s.id === params.sessionId && (ctx.readAll || s.cashierId === ctx.cashierId))
       if (!found) return respond(404, false, SESSION_NOT_FOUND, null)
       if (!body) return invalid(['body: Debe ser un objeto JSON'])
       const errors = unknownFields(body, ['countedCash', 'notes', 'version'])
@@ -251,7 +291,9 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       if (notes !== undefined && notes !== null && (typeof notes !== 'string' || notes.trim().length > NOTES_MAX)) errors.push(`notes: No debe superar ${NOTES_MAX} caracteres`)
       if (!isVersion(version)) errors.push('version: Es obligatorio y debe ser un entero')
       if (errors.length > 0) return invalid(errors)
-      if (found.status !== 'OPEN' || version !== found.version) return maskedConflict()
+      // El turno vigente de otro cajero puede estar cobrando.
+      const inUse = found.cashierId !== ctx.cashierId && found.expiresAt !== null && !isExpired(found, now())
+      if (found.status !== 'OPEN' || inUse || version !== found.version) return maskedConflict()
       const expected = totalsOf(found).expectedCash
       const difference = cashDifference(countedCash as string, expected) as string
       const text = typeof notes === 'string' ? notes.trim() : ''
@@ -259,7 +301,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       Object.assign(found, {
         status: 'CLOSED', countedCash, difference, closedAt: now().toISOString(), closedBy: user, notes: text || null, version: found.version + 1,
       })
-      return store201(ctx.current, memo.id, 200, 'Caja cerrada', toSession(found))
+      return store201(ctx.current, memo.id, 200, 'Caja cerrada', toSession(found, now()))
     }),
     http.post(`${base}/cash-sessions/:sessionId/collections`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -307,7 +349,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       if (!read.ok) return respond(read.status, false, 'No se pudo leer la cuenta por cobrar', null)
       const invoice = (await read.json() as { data: ReceivableDetail }).data
       // El conflicto se decide antes que el saldo: con la factura ya pagada, el motivo es el 409, no el monto.
-      if (session.status !== 'OPEN' || body.sessionVersion !== session.version || toCents(invoice.balance) === 0n
+      if (session.status !== 'OPEN' || isExpired(session, now()) || body.sessionVersion !== session.version || toCents(invoice.balance) === 0n
         || body.invoiceVersion !== invoice.invoiceVersion) return maskedConflict()
       const check = validateCollection(invoice.balance, tenders, notes)
       if (!check.valid) {

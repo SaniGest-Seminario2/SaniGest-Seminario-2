@@ -8,6 +8,17 @@ turnos y su detalle).
 Un **turno de caja** (`cash_sessions`, número `CAJ-000001` por empresa) pertenece a un cajero y está `OPEN` o
 `CLOSED`. Cada cajero tiene como mucho un turno abierto por empresa (índice parcial `uk_cash_sessions_one_open`).
 
+Al abrir se indica la **duración**, de 1 a 12 horas, que fija `expiresAt`. Al cumplirse, el turno está **vencido**
+(`expired: true`):
+
+- Sigue `OPEN` y es el turno actual del cajero: hay que hacer el arqueo antes de abrir otro. No se cierra solo, porque
+  el arqueo exige contar el efectivo.
+- No admite cobros ni extensiones (409). Repetir con su clave un cobro ya hecho sigue devolviendo ese cobro.
+- `expired` se calcula con la hora del servidor en cada lectura; no hay tarea programada ni otro valor de `status`.
+
+Antes de vencer, su cajero puede extenderlo, sin pasar de 12 horas desde ese momento. Los turnos abiertos antes de
+pedir la duración tienen `expiresAt: null` y no vencen.
+
 Un **cobro en caja** (`cash_collections`, número `RCJ-000001`) salda una cuenta por cobrar con 1 a 5 medios de pago
 (`tenders`). En la misma transacción crea un **cobro de factura** (`invoice_payments`, `REC-…`, ver
 [receivable-api.md](receivable-api.md)) por cada medio que aplica importe. Esos cobros bajan el `balance` de la
@@ -64,15 +75,18 @@ Piezas:
 | Acción | Permiso | Roles |
 |---|---|---|
 | Abrir, cobrar, cerrar y ver los turnos propios | `PAYMENTS_CREATE` | OWNER, ADMIN, CASHIER |
+| Arqueo del turno de otro cajero, si venció o no tiene vencimiento | `PAYMENTS_CREATE` y `CASH_SESSIONS_READ` | OWNER, ADMIN |
 | Ver los turnos de todos los cajeros (`/cash/sessions`, filtro `cashierId`) | `CASH_SESSIONS_READ` (nuevo) | OWNER, ADMIN, ACCOUNTANT |
 
 Sin `CASH_SESSIONS_READ`, el listado y el detalle se limitan a los turnos del usuario y `cashierId` se ignora. Un
-turno ajeno responde 404, como uno inexistente. Solo el dueño del turno puede cobrar en él o cerrarlo.
+turno ajeno responde 404, como uno inexistente. Solo el dueño del turno puede cobrar en él o
+extenderlo. `closedBy` guarda quién hizo el arqueo.
 
 ## Endpoints
 
 Todas exigen `Authorization: Bearer <JWT>` y responden con el sobre `ApiResponse`. Las escrituras exigen
-`Idempotency-Key` (UUID): con la misma clave, la respuesta repite el resultado original. Dinero como string con 2
+`Idempotency-Key` (UUID): con la misma clave, la respuesta repite el resultado original. La excepción es `extend`, donde
+`version` impide sumar las horas dos veces. Dinero como string con 2
 decimales. Los cuerpos rechazan propiedades desconocidas (400).
 
 | Método y ruta | Respuesta |
@@ -81,12 +95,13 @@ decimales. Los cuerpos rechazan propiedades desconocidas (400).
 | `GET /companies/{companyId}/cash-sessions?status=&from=&to=&cashierId=&page=&size=` | Página de turnos, del más reciente al más antiguo |
 | `GET /companies/{companyId}/cash-sessions/{sessionId}` | Turno más `collections[]` |
 | `POST /companies/{companyId}/cash-sessions` | 201 |
+| `POST /companies/{companyId}/cash-sessions/{sessionId}/extend` | 200 |
 | `POST /companies/{companyId}/cash-sessions/{sessionId}/close` | 200 |
 | `POST /companies/{companyId}/cash-sessions/{sessionId}/collections` | 201 |
 
 Parámetros del listado:
 
-- `status`: `OPEN` o `CLOSED`.
+- `status`: `OPEN` (incluye los vencidos) o `CLOSED`.
 - `from` y `to`: `AAAA-MM-DD` sobre la fecha de apertura en `America/Santo_Domingo`.
 - `page`: base 0.
 - `size`: máximo 100.
@@ -95,7 +110,10 @@ Cuerpos:
 
 ```jsonc
 // POST /cash-sessions
-{ "openingFloat": "500.00" }
+{ "openingFloat": "500.00", "durationHours": 8 }
+
+// POST /cash-sessions/{id}/extend
+{ "hours": 2, "version": 4 }
 
 // POST /cash-sessions/{id}/close
 { "countedCash": "2124.00", "notes": null, "version": 4 }
@@ -131,10 +149,10 @@ Respuesta del cobro:
 
 | Código | Caso |
 |---|---|
-| 400 | Forma inválida, el excedente supera el efectivo (`tenders: …`), o falta `notes` con una diferencia distinta de cero (`notes: Explica la diferencia del arqueo`) |
+| 400 | Forma inválida, duración fuera de 1 a 12 horas, extensión a más de 12 horas de ahora, el excedente supera el efectivo (`tenders: …`), o falta `notes` con una diferencia distinta de cero (`notes: Explica la diferencia del arqueo`) |
 | 403 | Sin el permiso necesario |
 | 404 | Turno inexistente o ajeno, o la factura no es una cuenta por cobrar de la empresa |
-| 409 | Ya hay un turno abierto, el turno está cerrado o cambió (`sessionVersion`/`version`), la factura ya está pagada o cambió (`invoiceVersion`) |
+| 409 | Ya hay un turno abierto, el turno está cerrado, venció (al cobrar o extender) o cambió (`sessionVersion`/`version`), el turno de otro cajero sigue vigente (al cerrar), el turno no tiene vencimiento (al extender), la factura ya está pagada o cambió (`invoiceVersion`) |
 
 Diferencia con la propuesta inicial del frontend: el recibo del cobro en caja usa su propio correlativo `RCJ-`. Los
 `REC-` son los cobros de factura que crea.

@@ -7,6 +7,7 @@ import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
 import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CollectionResult;
+import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.PageResult;
@@ -27,7 +28,8 @@ import org.springframework.stereotype.Component;
  * después delega en {@link CashSessionService}.
  * <p>
  * <b>Permisos</b>: turno actual, abrir, cerrar y cobrar exigen {@code PAYMENTS_CREATE} (OWNER, ADMIN y CASHIER), y solo
- * sobre el turno propio. Historial y ficha: {@code PAYMENTS_CREATE} (solo los propios) o {@code CASH_SESSIONS_READ}
+ * sobre el turno propio, salvo el cierre de uno vencido, que también puede hacer quien tiene además
+ * {@code CASH_SESSIONS_READ} (OWNER y ADMIN). Historial y ficha: {@code PAYMENTS_CREATE} (solo los propios) o {@code CASH_SESSIONS_READ}
  * (los de todos: OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que en
  * facturas y cobros).
  */
@@ -80,12 +82,19 @@ public class CashSessionFacade {
         }
     }
 
+    public CashSession extend(ExtendSessionCommand command, String authorization) {
+        return service.extend(command, operator(command.companyId(), authorization).userId());
+    }
+
+    /** Quien además ve los turnos de todos (OWNER y ADMIN) puede cerrar el de otro cajero que venció. */
     public CashSession close(CloseSessionCommand command, String authorization) {
-        var actor = operator(command.companyId(), authorization);
+        var actor = currentUser.resolve(authorization);
+        var granted = permissions.grantedPermissions(command.companyId(), Set.of(OPERATE, READ_ALL), authorization);
+        CompanyPermissionClient.require(granted, OPERATE);
         var existing = service.findClosedWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         try {
-            return service.close(command, actor.userId(), name(actor));
+            return service.close(command, actor.userId(), name(actor), granted.contains(READ_ALL));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findClosedWith(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));

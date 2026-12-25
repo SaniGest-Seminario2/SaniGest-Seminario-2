@@ -7,6 +7,7 @@ import com.sanigest.contract.billing.v1.CashSessionDetailResponse;
 import com.sanigest.contract.billing.v1.CashSessionResponse;
 import com.sanigest.contract.billing.v1.CashSessionServiceGrpc;
 import com.sanigest.contract.billing.v1.CloseSessionRequest;
+import com.sanigest.contract.billing.v1.ExtendSessionRequest;
 import com.sanigest.contract.billing.v1.GetCurrentSessionRequest;
 import com.sanigest.contract.billing.v1.GetSessionRequest;
 import com.sanigest.contract.billing.v1.ListSessionsRequest;
@@ -38,6 +39,7 @@ public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionSe
     private static final Logger log = LoggerFactory.getLogger(CashSessionGrpcService.class);
     private static final String CURRENT = "GetCurrentSession";
     private static final String OPEN = "OpenSession";
+    private static final String EXTEND = "ExtendSession";
     private static final String CLOSE = "CloseSession";
     private static final String GET = "GetSession";
     private static final String LIST = "ListSessions";
@@ -69,6 +71,16 @@ public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionSe
             log.info("{}: companyId={}, sessionId={}", OPEN, command.companyId(), session.getId());
             return mapper.toResponse(session);
         }, listener(OPEN));
+    }
+
+    @Override
+    public void extendSession(ExtendSessionRequest request, StreamObserver<CashSessionResponse> observer) {
+        GrpcUnaryHandler.unary(log, EXTEND, observer, () -> {
+            var command = mapper.toCommand(request);
+            var session = cash.extend(command, bearer());
+            log.info("{}: companyId={}, sessionId={}", EXTEND, command.companyId(), session.getId());
+            return mapper.toResponse(session);
+        }, listener(EXTEND));
     }
 
     @Override
