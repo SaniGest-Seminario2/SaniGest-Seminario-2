@@ -31,7 +31,9 @@ export function SimulatedPaymentDialog({ companyId, checkout, onPaid, onClose }:
   return (
     <Modal open title="Pago simulado" onClose={onClose} busy={isLoading}>
       <form onSubmit={(event) => { event.preventDefault(); void pay() }}>
-        <p>Plan {PLAN_LABELS[checkout.plan]}: <strong>{formatMoney(checkout.amount)}</strong> al mes. No se cobra dinero real.</p>
+        <p>Plan {PLAN_LABELS[checkout.plan]}: <strong>{formatMoney(checkout.amount)}</strong>{checkout.upgrade
+          ? ' ahora, la diferencia por lo que queda del periodo. '
+          : ' al mes. '}No se cobra dinero real.</p>
         {declined && <Alert variant="error" title="Pago rechazado">{declined}. Prueba con otra tarjeta.</Alert>}
         {error && <Alert variant="error">{getErrorMessage(error)}</Alert>}
         <fieldset className={styles.cards} disabled={isLoading}>

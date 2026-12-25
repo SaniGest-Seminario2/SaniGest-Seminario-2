@@ -25,12 +25,13 @@ public final class SubscriptionRestMapper {
             s.getPlansList().stream().map(p -> new Plan(p.getCode(), p.getPrice(), p.getMaxUsers(),
                 p.getMaxInvoicesPerMonth(), p.getAssistantQuestionsPerMonth())).toList(),
             s.getPaymentsList().stream().map(p -> new Payment(p.getId(), p.getPlan(), p.getAmount(), p.getCurrency(),
-                p.getApproved(), blankToNull(p.getDeclineReason()), instant(p.getCreatedAt()))).toList());
+                p.getApproved(), blankToNull(p.getDeclineReason()), instant(p.getCreatedAt()))).toList(),
+            s.getActiveUsers(), s.getAssistantQuestionsUsed(), blankToNull(s.getUpgradePrice()));
     }
 
     public static Checkout checkout(SubscriptionCheckoutResponse c) {
         return new Checkout(c.getCheckoutId(), c.getPlan(), c.getAmount(), c.getCurrency(), c.getProvider(),
-            instant(c.getExpiresAt()));
+            instant(c.getExpiresAt()), c.getUpgrade());
     }
 
     public static Confirmation confirmation(ConfirmSubscriptionCheckoutResponse c) {

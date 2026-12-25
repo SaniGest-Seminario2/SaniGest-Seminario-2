@@ -87,6 +87,8 @@ class SubscriptionIntegrationTest {
     @Autowired private CompanyRepository companies;
     @Autowired private MutableClock clock;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private SubscriptionAccess access;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate transaction;
 
     @BeforeEach
     void reset() {
@@ -269,6 +271,93 @@ class SubscriptionIntegrationTest {
     }
 
     @Test
+    void basicLimitsUsersAndInsightsButKeepsWhatWasAlreadyThere() {
+        long id = company();
+        var company = companies.findById(id).orElseThrow();
+        for (int i = 0; i < 4; i++) {
+            memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
+        }
+        assertTrue(can(id, CompanyPermission.INSIGHTS_READ), "La prueba es del plan Pro");
+        seat(id);
+
+        pay(id, SubscriptionPlan.BASIC);
+
+        assertFalse(can(id, CompanyPermission.INSIGHTS_READ));
+        assertTrue(can(id, CompanyPermission.REPORTS_READ));
+        assertTrue(can(id, CompanyPermission.REPORTS_EXPORT));
+        assertEquals(300, queries.checkPermissions(id, OWNER, List.of(CompanyPermission.COMPANY_READ)).invoicesPerMonth());
+        assertEquals(5, billing.get(id, OWNER).activeUsers(), "Bajar de plan no expulsa a nadie");
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> seat(id));
+    }
+
+    @Test
+    void upgradingChargesOnlyTheDifferenceForTheTimeLeftAndKeepsTheRenewalDate() {
+        long id = company();
+        clock.advance(Duration.ofDays(60));
+        pay(id, SubscriptionPlan.BASIC);
+        Instant start = clock.instant();
+        Instant end = billing.get(id, OWNER).periodEnd();
+        clock.set(start.plus(Duration.between(start, end).dividedBy(2)));
+        assertEquals(new java.math.BigDecimal("1000.00"), billing.get(id, OWNER).upgradePrice());
+
+        var first = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
+        var second = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
+        assertEquals(new java.math.BigDecimal("1000.00"), first.getAmount());
+        assertFalse(billing.confirmCheckout(id, OWNER, first.getId(), "DECLINED").approved());
+        assertEquals(SubscriptionPlan.BASIC, billing.get(id, OWNER).plan());
+        assertTrue(billing.confirmCheckout(id, OWNER, first.getId(), "APPROVED").approved());
+
+        var view = billing.get(id, OWNER);
+        assertEquals(SubscriptionPlan.PRO, view.plan());
+        assertEquals(SubscriptionPlan.PRO, view.nextPlan());
+        assertEquals(end, view.periodEnd());
+        assertNull(view.upgradePrice());
+        assertTrue(can(id, CompanyPermission.INSIGHTS_READ));
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> billing.confirmCheckout(id, OWNER, second.getId(), "APPROVED"));
+
+        clock.set(end);
+        billing.renewDue();
+        assertEquals(new java.math.BigDecimal("3500.00"), billing.get(id, OWNER).payments().getFirst().getAmount());
+    }
+
+    @Test
+    void anUpgradeOpenedJustBeforeTheRenewalCannotPayForTheNextMonth() {
+        long id = company();
+        clock.advance(Duration.ofDays(60));
+        pay(id, SubscriptionPlan.BASIC);
+        Instant end = billing.get(id, OWNER).periodEnd();
+        clock.set(end.minus(Duration.ofMinutes(5)));
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
+
+        clock.set(end.plusSeconds(1));
+        billing.renewDue();
+
+        assertCode(ErrorCode.INVALID_ARGUMENT, () -> billing.confirmCheckout(id, OWNER, checkout.getId(), "APPROVED"));
+        assertEquals(SubscriptionPlan.BASIC, billing.get(id, OWNER).plan());
+    }
+
+    @Test
+    void assistantQuestionsAreCountedPerMonthAndReturnedWhenUnanswered() {
+        long id = company();
+        pay(id, SubscriptionPlan.BASIC);
+        for (int i = 0; i < 30; i++) billing.useAssistantQuestion(id, OWNER);
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> billing.useAssistantQuestion(id, OWNER));
+        assertEquals(30, billing.get(id, OWNER).assistantQuestions());
+
+        billing.returnAssistantQuestion(id, OWNER);
+        billing.useAssistantQuestion(id, OWNER);
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> billing.useAssistantQuestion(id, UUID.randomUUID()));
+
+        clock.set(Instant.parse("2026-02-01T04:00:00Z"));
+        billing.useAssistantQuestion(id, OWNER);
+        assertEquals(1, billing.get(id, OWNER).assistantQuestions());
+
+        long expired = company();
+        clock.advance(Duration.ofDays(60));
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> billing.useAssistantQuestion(expired, OWNER));
+    }
+
+    @Test
     void companiesFromBeforeSubscriptionsGetATrialOnce() {
         long id = company("131000001");
         jdbc.update("DELETE FROM company_subscriptions WHERE company_id = ?", id);
@@ -290,6 +379,15 @@ class SubscriptionIntegrationTest {
         return companyService.create(new CompanyRequest("Acme", "Acme SRL", taxId, CompanyType.PERSONA_JURIDICA,
             EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo", "Santo Domingo Este", "DOP",
             "Calle principal 1"), OWNER).getId();
+    }
+
+    private void pay(long id, SubscriptionPlan plan) {
+        assertTrue(billing.confirmCheckout(id, OWNER, billing.startCheckout(id, OWNER, plan).getId(), "APPROVED").approved());
+    }
+
+    /** Como al reactivar a un miembro: exige una plaza libre dentro de una transacción. */
+    private void seat(long id) {
+        transaction.executeWithoutResult(status -> access.requireSeatToActivate(id));
     }
 
     private com.sanigest.company.dtos.CheckoutResult pay(long id, String card) {

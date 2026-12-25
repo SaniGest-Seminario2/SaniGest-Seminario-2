@@ -52,6 +52,50 @@ class InvoiceServiceIntegrationTest {
         repository.deleteAll();
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
+        jdbc.update("DELETE FROM invoice_usage");
+    }
+
+    @Test
+    void thePlanLimitCountsOnlyIssuedInvoicesAndRejectsTheNextWithoutSpendingAnNcf() {
+        create(cash(11, InvoiceStatus.ISSUED));
+        var draft = create(cash(10, InvoiceStatus.DRAFT));
+        for (int i = 0; i < 2; i++) {
+            service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID(), 2), WITH_TAX_ID, ITEMS, ACTOR);
+        }
+        assertEquals(2, service.issuedThisMonth(10));
+
+        var emit = new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED), 2);
+        var error = assertThrows(ServiceException.class, () -> service.update(emit, WITH_TAX_ID, ITEMS));
+        assertEquals(ErrorCode.RESOURCE_EXHAUSTED, error.getCode());
+        service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID(), 2), WITH_TAX_ID, ITEMS, ACTOR);
+
+        // Al ampliar el plan, el mismo borrador se emite y sigue la numeración.
+        var issued = service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(),
+            cash(10, InvoiceStatus.ISSUED), 3), WITH_TAX_ID, ITEMS);
+        assertEquals("B0200000003", issued.getNcf());
+        assertEquals(3, service.issuedThisMonth(10));
+    }
+
+    @Test
+    void simultaneousIssuesNeverExceedThePlan() throws Exception {
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(6)) {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (int i = 0; i < 6; i++) {
+                results.add(pool.submit(() -> {
+                    try {
+                        service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID(), 4),
+                            WITH_TAX_ID, ITEMS, ACTOR);
+                        return true;
+                    } catch (ServiceException e) {
+                        return false;
+                    }
+                }));
+            }
+            int issued = 0;
+            for (var result : results) if (result.get()) issued++;
+            assertEquals(4, issued);
+        }
+        assertEquals(4, repository.count());
     }
 
     private Invoice create(InvoiceCommand values) {

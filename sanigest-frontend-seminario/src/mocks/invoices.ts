@@ -369,6 +369,8 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       current.idempotency.set(key, created.id)
       return respond(201, true, 'Factura registrada correctamente', toDetail(companyId, created))
     }),
+    // Sin límite de facturas, como el backend sin cobro configurado.
+    http.get(`${collection}/usage`, () => respond(200, true, 'Consumo de facturas', { used: 0, max: null })),
     http.get(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

@@ -2,10 +2,12 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
+import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.InvoiceResponse;
 import com.sanigest.contract.billing.v1.InvoiceServiceGrpc;
+import com.sanigest.contract.billing.v1.InvoiceUsageResponse;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
@@ -39,6 +41,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     private static final String LIST = "ListInvoices";
     private static final String GET = "GetInvoice";
     private static final String UPDATE = "UpdateInvoice";
+    private static final String USAGE = "GetInvoiceUsage";
 
     private final InvoiceGrpcMapper mapper;
     private final InvoiceFacade invoices;
@@ -89,6 +92,18 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
             var command = mapper.toCommand(request);
             return mapper.toResponse(invoices.update(command, bearer()));
         }, listener(UPDATE, true));
+    }
+
+    /** Facturas emitidas este mes y las que incluye el plan. */
+    @Override
+    public void getInvoiceUsage(GetInvoiceUsageRequest request, StreamObserver<InvoiceUsageResponse> observer) {
+        GrpcUnaryHandler.unary(log, USAGE, observer, () -> {
+            if (request.getCompanyId() <= 0) {
+                throw CommonErrors.invalidCompanyId();
+            }
+            var usage = invoices.usage(request.getCompanyId(), bearer());
+            return InvoiceUsageResponse.newBuilder().setUsed(usage.used()).setMax(usage.max()).build();
+        }, listener(USAGE, false));
     }
 
     private static String bearer() {

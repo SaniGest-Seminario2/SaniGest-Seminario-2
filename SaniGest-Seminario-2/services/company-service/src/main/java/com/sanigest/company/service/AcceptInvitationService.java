@@ -69,6 +69,7 @@ public class AcceptInvitationService {
 
     private final CompanyInvitationRepository invitations;
     private final CompanyMembershipRepository memberships;
+    private final SubscriptionAccess subscriptions;
     private final InvitationTokenGenerator tokenGenerator;
     private final AuditTrail audit;
     private final InvitationDeliveryOutbox deliveryOutbox;
@@ -77,6 +78,7 @@ public class AcceptInvitationService {
     public AcceptInvitationService(
         CompanyInvitationRepository invitations,
         CompanyMembershipRepository memberships,
+        SubscriptionAccess subscriptions,
         InvitationTokenGenerator tokenGenerator,
         AuditTrail audit,
         InvitationDeliveryOutbox deliveryOutbox,
@@ -84,6 +86,7 @@ public class AcceptInvitationService {
     ) {
         this.invitations = invitations;
         this.memberships = memberships;
+        this.subscriptions = subscriptions;
         this.tokenGenerator = tokenGenerator;
         this.audit = audit;
         this.deliveryOutbox = deliveryOutbox;
@@ -131,6 +134,7 @@ public class AcceptInvitationService {
                 : new ServiceException(ErrorCode.PERMISSION_DENIED, MEMBERSHIP_NOT_ACTIVE);
         }
 
+        subscriptions.requireSeatToActivate(companyId);
         invitation.markAccepted(userId, now);
         CompanyMembership membership;
         boolean rejoined = existing.isPresent();

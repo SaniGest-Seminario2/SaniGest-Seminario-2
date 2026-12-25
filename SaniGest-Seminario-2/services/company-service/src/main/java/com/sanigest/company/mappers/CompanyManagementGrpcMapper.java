@@ -214,7 +214,8 @@ public class CompanyManagementGrpcMapper {
     }
 
     public CheckPermissionsResponse toResponse(PermissionCheck check) {
-        var builder = CheckPermissionsResponse.newBuilder().setAllowed(check.allowed());
+        var builder = CheckPermissionsResponse.newBuilder().setAllowed(check.allowed())
+            .setMaxInvoicesPerMonth(check.invoicesPerMonth());
         if (check.role() != null) {
             builder.setRole(toProto(check.role()));
         }

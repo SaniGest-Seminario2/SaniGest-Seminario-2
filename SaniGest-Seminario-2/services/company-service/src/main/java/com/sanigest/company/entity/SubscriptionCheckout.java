@@ -20,6 +20,8 @@ public class SubscriptionCheckout {
     @Column(nullable = false, updatable = false, precision = 15, scale = 2) private BigDecimal amount;
     @Column(nullable = false, updatable = false, length = 3) private String currency;
     @Column(nullable = false, updatable = false, length = 30) private String provider;
+    /** Paso inmediato de Básico a Pro: cobra la diferencia y no cambia la fecha de renovación. */
+    @Column(nullable = false, updatable = false, columnDefinition = "boolean default false") private boolean upgrade;
     @Column(name = "created_by", nullable = false, updatable = false) private UUID createdBy;
     @Column(name = "expires_at", nullable = false, updatable = false) private Instant expiresAt;
     @Column(nullable = false) private boolean completed;
@@ -27,7 +29,7 @@ public class SubscriptionCheckout {
     protected SubscriptionCheckout() {}
 
     public SubscriptionCheckout(Long companyId, SubscriptionPlan plan, BigDecimal amount, String currency,
-            String provider, UUID createdBy, Instant expiresAt) {
+            String provider, UUID createdBy, Instant expiresAt, boolean upgrade) {
         this.id = UUID.randomUUID();
         this.companyId = companyId;
         this.plan = plan;
@@ -35,6 +37,7 @@ public class SubscriptionCheckout {
         this.currency = currency;
         this.provider = provider;
         this.createdBy = createdBy;
+        this.upgrade = upgrade;
         this.expiresAt = expiresAt.truncatedTo(ChronoUnit.MICROS);
     }
 
@@ -47,5 +50,6 @@ public class SubscriptionCheckout {
     public String getCurrency() { return currency; }
     public String getProvider() { return provider; }
     public Instant getExpiresAt() { return expiresAt; }
+    public boolean isUpgrade() { return upgrade; }
     public boolean isCompleted() { return completed; }
 }

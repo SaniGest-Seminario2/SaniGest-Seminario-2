@@ -55,7 +55,7 @@ class CompanyRolePermissionsTest {
     void viewerHasExactlyTheAuthorizedReadPermissions() {
         assertEquals(Set.of(COMPANY_READ, CUSTOMERS_READ, PRODUCTS_READ, PRODUCTS_COST_READ, SUPPLIERS_READ, SALES_READ,
                 INVOICES_READ, PAYMENTS_READ, PURCHASES_READ, EXPENSES_READ, INVENTORY_READ, FINANCE_READ, RECEIVABLES_READ,
-                PAYABLES_READ, REPORTS_READ),
+                PAYABLES_READ, REPORTS_READ, INSIGHTS_READ),
             CompanyRolePermissions.getPermissions(CompanyRole.VIEWER));
     }
 

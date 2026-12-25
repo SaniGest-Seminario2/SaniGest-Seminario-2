@@ -149,13 +149,13 @@ class InvoiceFacadeTest {
         when(service.create(any(), eq(WITH_TAX_ID), eq(ITEMS), eq(ACTOR), isNull())).thenReturn(created);
 
         assertSame(created, facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN));
-        verify(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
+        verify(permissions).requirePermissionAndInvoiceLimit(10, "INVOICES_CREATE", TOKEN);
     }
 
     @Test
     void creationWithoutPermissionStopsBeforeAnyLookup() {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
-            .when(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
+            .when(permissions).requirePermissionAndInvoiceLimit(10, "INVOICES_CREATE", TOKEN);
 
         assertThrows(ServiceException.class, () -> facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN));
         verifyNoInteractions(customers, products);
@@ -369,7 +369,7 @@ class InvoiceFacadeTest {
         var e = assertThrows(ServiceException.class, () -> facade.update(command, TOKEN));
 
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        verify(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
+        verify(permissions).requirePermissionAndInvoiceLimit(10, "INVOICES_CREATE", TOKEN);
         verifyNoInteractions(customers, products);
     }
 }

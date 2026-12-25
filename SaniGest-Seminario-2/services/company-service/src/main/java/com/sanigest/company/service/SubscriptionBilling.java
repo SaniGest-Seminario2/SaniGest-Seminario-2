@@ -59,6 +59,14 @@ public class SubscriptionBilling {
         return service.updateRenewal(companyId, actorId, autoRenew, plan);
     }
 
+    public void useAssistantQuestion(Long companyId, UUID actorId) {
+        service.useAssistantQuestion(companyId, actorId);
+    }
+
+    public void returnAssistantQuestion(Long companyId, UUID actorId) {
+        service.returnAssistantQuestion(companyId, actorId);
+    }
+
     /** Un fallo en una empresa no detiene a las demás; se reintenta en la siguiente ronda con la misma clave. */
     public void renewDue() {
         if (gateway == null) {

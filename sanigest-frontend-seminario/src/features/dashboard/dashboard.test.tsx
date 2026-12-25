@@ -40,7 +40,7 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-function setup(entry = '/dashboard', permissions: string[] = ['REPORTS_READ', 'CUSTOMERS_READ']) {
+function setup(entry = '/dashboard', permissions: string[] = ['REPORTS_READ', 'INSIGHTS_READ', 'CUSTOMERS_READ']) {
   const urls: URL[] = []
   server.use(
     permissionsHandler({ 1: permissions }),
@@ -260,6 +260,17 @@ describe('dashboard', () => {
     expect(await screen.findByText(/No se pudo cargar la proyección/)).toBeTruthy()
     await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
     expect(screen.queryByText('No se pudo cargar el dashboard')).toBeNull()
+  })
+
+  it('con el plan Básico ofrece la proyección y las alertas sin pedirlas al servidor', async () => {
+    let asked = 0
+    server.events.on('request:start', ({ request }) => { if (/alerts|projection/.test(request.url)) asked++ })
+    setup('/dashboard', ['REPORTS_READ', 'SUBSCRIPTION_READ'])
+    expect(await screen.findByText('Incluido en el plan Pro')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver planes' }).getAttribute('href')).toBe('/team/subscription')
+    await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
+    server.events.removeAllListeners()
+    expect(asked).toBe(0)
   })
 
   it('muestra el error del servidor con reintentar', async () => {

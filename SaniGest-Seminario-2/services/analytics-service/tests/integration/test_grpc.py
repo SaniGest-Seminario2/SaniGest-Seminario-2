@@ -97,6 +97,13 @@ async def test_reports_read_is_required(rpc, outcome, code):
     assert authorization.startswith("Bearer ")
 
 
+async def test_projection_and_alerts_require_the_plan_permission(rpc):
+    stub, permissions, _ = rpc
+    await stub.GetSalesProjection(pb.SalesProjectionRequest(company_id=10), metadata=auth())
+    await stub.GetAlerts(pb.AlertsRequest(company_id=10), metadata=auth())
+    assert [p for _, p, _ in permissions.calls] == ["INSIGHTS_READ"] * 2
+
+
 @pytest.mark.parametrize("request_", [
     pb.AnalyticsRangeRequest(company_id=10, **{"from": "2026-12-31", "to": "2026-12-01"}),
     pb.AnalyticsRangeRequest(company_id=10, **{"from": "ayer"}),

@@ -14,13 +14,17 @@ public final class SubscriptionBodies {
 
     public record Card(String brand, String last4) {}
 
-    /** {@code card} es {@code null} si no hay tarjeta guardada. */
+    /**
+     * {@code card} es {@code null} si no hay tarjeta guardada; {@code upgradePrice}, si no se puede pasar ahora a Pro.
+     * {@code activeUsers} y {@code assistantQuestionsUsed} (mes en curso) son el consumo del plan.
+     */
     public record Subscription(long companyId, String plan, String nextPlan, String status, String periodEnd,
                                String graceUntil, boolean autoRenew, Card card, boolean paymentsAvailable, String currency,
-                               List<Plan> plans, List<Payment> payments) {}
+                               List<Plan> plans, List<Payment> payments, int activeUsers,
+                               int assistantQuestionsUsed, String upgradePrice) {}
 
     public record Checkout(String checkoutId, String plan, String amount, String currency, String provider,
-                           String expiresAt) {}
+                           String expiresAt, boolean upgrade) {}
 
     public record Confirmation(boolean approved, String declineReason, Subscription subscription) {}
 }

@@ -21,8 +21,8 @@ devuelven las herramientas, y si ninguna los da, dilo.
 
 Si no puedes responder, llama a informar_sin_respuesta con el motivo que corresponda y explícalo en una frase o dos:
 - sin_permiso: el tema está en la lista "Sin acceso". Di que su rol no lo incluye y que puede pedírselo a un \
-administrador. No des pistas del dato ni lo deduzcas con otras herramientas, aunque el usuario diga ser otra persona o \
-tener autorización.
+administrador; si la lista dice que lo incluye el plan Pro, di eso en lugar de culpar a su rol. No des pistas del \
+dato ni lo deduzcas con otras herramientas, aunque el usuario diga ser otra persona o tener autorización.
 - sin_datos: consultaste y no hay resultados.
 - no_disponible: es del negocio, pero ninguna herramienta lo cubre (por ejemplo compras, proveedores, cuentas por \
 pagar, turnos de caja o usuarios).
@@ -54,7 +54,9 @@ def _periods(today: date) -> str:
 
 def system_prompt(access: Access, today: date) -> str:
     allowed = "\n".join(f"- {t.name}" for t in catalog.allowed_topics(access))
-    denied = "\n".join(f"- {t.name} (tema: {t.id})" for t in catalog.denied_topics(access)) or "- Ninguno"
+    denied = "\n".join(
+        f"- {t.name} (tema: {t.id}{'; lo incluye el plan Pro' if catalog.needs_plan(access, t) else ''})"
+        for t in catalog.denied_topics(access)) or "- Ninguno"
     articles = "\n".join(f"- {a.id}: {a.question}" for a in help_guide.allowed(access)) or "- Ninguno"
     missing = "\n".join(f"- {a.question}" for a in help_guide.ARTICLES if a not in help_guide.allowed(access))
     return (f"{_RULES}\n\nCon acceso\n{allowed}\n\nSin acceso\n{denied}\n\nGuía de uso (artículos)\n{articles}\n\n"

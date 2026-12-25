@@ -16,6 +16,7 @@ import com.sanigest.billing.messaging.SaleRecordedOutbox;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceNumberSequence;
+import com.sanigest.billing.repository.InvoiceQuota;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.InvoiceSpecifications;
 import com.sanigest.billing.repository.NcfSequence;
@@ -55,15 +56,17 @@ public class InvoiceService {
     private final InvoiceRepository repository;
     private final InvoiceNumberSequence numbers;
     private final NcfSequence ncfs;
+    private final InvoiceQuota quota;
     private final InvoiceStockOutbox stockOutbox;
     private final InvoiceMailOutbox mailOutbox;
     private final SaleRecordedOutbox saleOutbox;
 
     public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs,
-            InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox, SaleRecordedOutbox saleOutbox) {
+            InvoiceQuota quota, InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox, SaleRecordedOutbox saleOutbox) {
         this.repository = repository;
         this.numbers = numbers;
         this.ncfs = ncfs;
+        this.quota = quota;
         this.stockOutbox = stockOutbox;
         this.mailOutbox = mailOutbox;
         this.saleOutbox = saleOutbox;
@@ -95,6 +98,7 @@ public class InvoiceService {
             return loaded(existing.get());
         }
         var values = command.values();
+        useQuotaIfIssued(values, command.invoicesPerMonth());
         var invoice = Invoice.create(command.invoiceId(), values, numbers.next(values.companyId()), ncfIfIssued(values), customer,
             products, command.idempotencyKey(), actorId);
         Invoice saved;
@@ -110,6 +114,11 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public Optional<Invoice> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
         return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(InvoiceService::loaded);
+    }
+
+    @Transactional(readOnly = true)
+    public int issuedThisMonth(long companyId) {
+        return quota.used(companyId);
     }
 
     @Transactional(readOnly = true)
@@ -133,6 +142,7 @@ public class InvoiceService {
             throw alreadyIssued();
         }
         var values = command.values();
+        useQuotaIfIssued(values, command.invoicesPerMonth());
         invoice.update(values, ncfIfIssued(values), customer, products);
         var saved = repository.saveAndFlush(invoice);
         issued(saved, mailing);
@@ -166,6 +176,12 @@ public class InvoiceService {
 
     static ServiceException alreadyIssued() {
         return new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ISSUED);
+    }
+
+    private void useQuotaIfIssued(InvoiceCommand values, int invoicesPerMonth) {
+        if (values.status() == InvoiceStatus.ISSUED) {
+            quota.use(values.companyId(), invoicesPerMonth);
+        }
     }
 
     private String ncfIfIssued(InvoiceCommand values) {

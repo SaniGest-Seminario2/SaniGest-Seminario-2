@@ -53,7 +53,7 @@ RPC_PERMISSION = {
     "list_products": "PRODUCTS_READ", "list_invoices": "INVOICES_READ", "list_receivables": "RECEIVABLES_READ",
     "get_receivable": "RECEIVABLES_READ", "list_sales": "SALES_READ", "list_movements": "FINANCE_READ",
     "get_summary": "REPORTS_READ", "get_daily_sales": "REPORTS_READ", "get_top_products": "REPORTS_READ",
-    "get_sales_projection": "REPORTS_READ", "get_alerts": "REPORTS_READ",
+    "get_sales_projection": "INSIGHTS_READ", "get_alerts": "INSIGHTS_READ",
 }
 
 
@@ -77,6 +77,8 @@ class FakeBackends:
                 role=f"COMPANY_ROLE_{self.role}",
                 decisions=[company_pb2.PermissionDecision(permission=p, allowed=p in self.permissions)
                            for p in request.permissions])
+        if name in ("use_question", "return_question"):
+            return company_pb2.AssistantUsageResponse()
         if RPC_PERMISSION[name] not in self.permissions:
             raise BackendDenied
         return getattr(self, name)(request)

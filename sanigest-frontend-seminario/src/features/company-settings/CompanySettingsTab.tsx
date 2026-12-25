@@ -11,6 +11,7 @@ import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import {
   Actions, Alert, Button, ConfirmDialog, MoneyInput, Panel, SelectField, Spinner, Tabs, TextField, type TabItem,
 } from '@/shared/ui'
+import { InvoiceEmailPlanNote } from '@/features/subscription/InvoiceEmailPlanNote'
 import { useGetCompanySettingsQuery, useUpdateCompanySettingsMutation } from './api/companySettingsApi'
 import { MESSAGES } from './model/messages'
 import {
@@ -354,6 +355,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
                 {checkbox('Mostrar logo', 'documents.showLogo')}
                 {checkbox('Mostrar contacto', 'documents.showContact')}
                 {checkbox('Enviar factura por correo al emitir', 'documents.emailInvoiceOnIssue')}
+                <InvoiceEmailPlanNote companyId={companyId} />
               </div>
             </section>
           </fieldset>

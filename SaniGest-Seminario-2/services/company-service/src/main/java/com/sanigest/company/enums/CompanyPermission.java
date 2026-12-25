@@ -110,5 +110,7 @@ public enum CompanyPermission {
 
     // Reportes
     REPORTS_READ,
+    /** Proyección de ventas y alertas. Además del rol, exige el plan Pro ({@code SubscriptionPlan.includes}). */
+    INSIGHTS_READ,
     REPORTS_EXPORT
 }

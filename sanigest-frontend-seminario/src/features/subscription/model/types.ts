@@ -34,6 +34,11 @@ export type SubscriptionBody = {
   currency: string
   plans: PlanBody[]
   payments: SubscriptionPaymentBody[]
+  /** Consumo del plan: miembros activos y preguntas al asistente en el mes. */
+  activeUsers: number
+  assistantQuestionsUsed: number
+  /** Lo que cuesta pasar a Pro ahora; `null` si no se puede. */
+  upgradePrice: string | null
 }
 
 export type CheckoutBody = {
@@ -43,11 +48,25 @@ export type CheckoutBody = {
   currency: string
   provider: string
   expiresAt: string
+  /** Cobra solo la diferencia por lo que queda del periodo. */
+  upgrade: boolean
 }
 
 export type ConfirmationBody = { approved: boolean; declineReason: string | null; subscription: SubscriptionBody }
 
 export const PLAN_LABELS: Readonly<Record<PlanCode, string>> = { BASIC: 'Básico', PRO: 'Pro' }
+
+/** Lo que tienen los dos planes: el Básico opera el negocio completo. */
+export const IN_BOTH_PLANS = 'ventas, facturas con NCF, caja, inventario, compras, cobros, pagos, dashboard, roles y exportar a CSV'
+
+export const PLAN_EXTRAS: Readonly<Record<PlanCode, readonly string[]>> = {
+  BASIC: ['Todo lo necesario para operar el negocio'],
+  PRO: [
+    'Proyección de ventas del mes',
+    'Alertas: caídas de ventas y clientes que dejaron de comprar',
+    'Factura por correo al cliente al emitirla',
+  ],
+}
 
 export const STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
   TRIAL: 'Prueba gratis',

@@ -1,6 +1,7 @@
 """Implementación de ``sanigest.analytics.v1.AnalyticsService`` (``libraries/analytics-contract``).
 
-Cada RPC: rango válido → ``REPORTS_READ`` en Company Service → consulta → respuesta. La autenticación (los dos JWT)
+Cada RPC: rango válido → ``REPORTS_READ`` (proyección y alertas: ``INSIGHTS_READ``) en Company Service → consulta →
+respuesta. La autenticación (los dos JWT)
 ya la hizo ``AuthenticationInterceptor``. Errores como los servicios Java (``ErrorMapper``): INVALID_ARGUMENT con
 mensaje para el cliente; PERMISSION_DENIED/UNAVAILABLE genéricos.
 """
@@ -26,6 +27,7 @@ from app.queries.ranges import DateRange, InvalidRange, business_today, resolve
 log = logging.getLogger(__name__)
 
 REPORTS_READ = "REPORTS_READ"
+INSIGHTS_READ = "INSIGHTS_READ"  # proyección y alertas: además del rol, exige el plan Pro
 DEFAULT_TOP_LIMIT = 10
 MAX_TOP_LIMIT = 50
 _CENT = Decimal("0.01")
@@ -59,7 +61,7 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
                         default_days=self._settings.default_range_days, max_days=self._settings.max_range_days)
         except InvalidRange as e:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(e))
-        await self._require_reports_read(company_id, context)
+        await self._require(company_id, REPORTS_READ, context)
         return r
 
     @staticmethod
@@ -67,10 +69,10 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
         if company_id <= 0:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "company_id: Debe ser positivo")
 
-    async def _require_reports_read(self, company_id: int, context) -> None:
+    async def _require(self, company_id: int, permission: str, context) -> None:
         metadata = dict(context.invocation_metadata() or ())
         try:
-            await self._permissions.require(company_id, REPORTS_READ, metadata["authorization"],
+            await self._permissions.require(company_id, permission, metadata["authorization"],
                                             metadata.get("x-correlation-id"))
         except PermissionDenied:
             await context.abort(grpc.StatusCode.PERMISSION_DENIED, "No tiene permiso para ver los reportes")
@@ -122,7 +124,7 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
 
     async def GetSalesProjection(self, request, context):
         await self._require_company(request.company_id, context)
-        await self._require_reports_read(request.company_id, context)
+        await self._require(request.company_id, INSIGHTS_READ, context)
         async with self._pool.connection() as conn:
             p = await projection.sales_projection(conn, request.company_id,
                                                   business_today(self._settings.business_timezone))
@@ -134,7 +136,7 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
 
     async def GetAlerts(self, request, context):
         await self._require_company(request.company_id, context)
-        await self._require_reports_read(request.company_id, context)
+        await self._require(request.company_id, INSIGHTS_READ, context)
         today = business_today(self._settings.business_timezone)
         async with self._pool.connection() as conn:
             sales = await alerts.sales_check(conn, request.company_id, today)

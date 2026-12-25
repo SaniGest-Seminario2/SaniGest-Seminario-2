@@ -43,6 +43,8 @@ export const PERMISSIONS = [
   'SALES_READ',
   // Dashboard (docs/analytics-api.md del backend): lo tienen OWNER, ADMIN, ACCOUNTANT y VIEWER.
   'REPORTS_READ',
+  // Proyección y alertas: los mismos roles que REPORTS_READ, pero solo si el plan de la empresa es Pro.
+  'INSIGHTS_READ',
   // Descargar datos (CSV de ventas): OWNER, ADMIN y ACCOUNTANT.
   'REPORTS_EXPORT',
   // Facturación: Company Service no define INVOICES_UPDATE; editar un borrador exige INVOICES_CREATE

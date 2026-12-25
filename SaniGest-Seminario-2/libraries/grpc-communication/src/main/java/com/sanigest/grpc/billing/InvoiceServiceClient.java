@@ -2,10 +2,12 @@ package com.sanigest.grpc.billing;
 
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
+import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.InvoiceResponse;
 import com.sanigest.contract.billing.v1.InvoiceServiceGrpc;
+import com.sanigest.contract.billing.v1.InvoiceUsageResponse;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
@@ -52,6 +54,12 @@ public class InvoiceServiceClient {
     public void getInvoice(GetInvoiceRequest request, String authorization,
             StreamObserver<InvoiceResponse> observer) {
         authenticatedStub(authorization).getInvoice(request, observer);
+    }
+
+    /** Lectura del consumo del plan. */
+    public void getInvoiceUsage(GetInvoiceUsageRequest request, String authorization,
+            StreamObserver<InvoiceUsageResponse> observer) {
+        authenticatedStub(authorization).getInvoiceUsage(request, observer);
     }
 
     /** Escritura idempotente por clave: nunca se reintenta automáticamente. */

@@ -7,6 +7,14 @@ CREATE TABLE IF NOT EXISTS subscription_trials (
     started_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Preguntas al asistente por mes calendario.
+CREATE TABLE IF NOT EXISTS assistant_usage (
+    company_id bigint  NOT NULL REFERENCES companies (id) ON DELETE CASCADE,
+    month      date    NOT NULL,
+    questions  integer NOT NULL CHECK (questions >= 0),
+    PRIMARY KEY (company_id, month)
+);
+
 ALTER TABLE company_subscriptions
     DROP CONSTRAINT IF EXISTS fk_company_subscriptions_company,
     ADD CONSTRAINT fk_company_subscriptions_company

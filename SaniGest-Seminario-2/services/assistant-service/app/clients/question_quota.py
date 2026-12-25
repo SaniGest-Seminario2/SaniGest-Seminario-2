@@ -1,0 +1,27 @@
+"""Preguntas al mes que incluye el plan de la empresa. Las cuenta Company Service, de forma atómica."""
+
+import logging
+from contextlib import asynccontextmanager
+
+from app.clients.backends import Backends, Caller
+from app.grpc.generated import company_pb2 as pb
+
+log = logging.getLogger(__name__)
+
+
+class QuestionQuota:
+    def __init__(self, backends: Backends):
+        self._backends = backends
+
+    @asynccontextmanager
+    async def question(self, caller: Caller):
+        """Cuenta la pregunta (``BackendExhausted`` si no quedan) y la devuelve si no se pudo responder."""
+        await self._backends.call("use_question", pb.UseAssistantQuestionRequest(), caller)
+        try:
+            yield
+        except Exception:
+            try:
+                await self._backends.call("return_question", pb.ReturnAssistantQuestionRequest(), caller)
+            except Exception as e:
+                log.warning("No se pudo devolver la pregunta (company_id=%s): %s", caller.company_id, type(e).__name__)
+            raise

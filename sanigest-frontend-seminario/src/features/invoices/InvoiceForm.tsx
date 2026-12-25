@@ -35,6 +35,7 @@ import {
   type InvoiceDetail, type InvoiceStatus, type PaymentCondition,
 } from './model/types'
 import { availableHint, insufficientStock, linesOverStock, type StockByProduct } from './model/stock'
+import { InvoiceQuotaNotice } from './InvoiceQuotaNotice'
 import styles from './InvoiceForm.module.css'
 
 export const PRELIMINARY_NOTE = 'Cálculos preliminares; el servidor confirma los importes al guardar.'
@@ -311,6 +312,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
           <div><dt>ITBIS</dt><dd>{formatMoney(totals.itbis)}</dd></div>
           <div className={styles.total}><dt>Total de la factura</dt><dd>{formatMoney(totals.total)}</dd></div>
         </dl>
+        <InvoiceQuotaNotice companyId={companyId} />
         <p className={styles.note}>{showServerTotals ? SERVER_TOTALS_NOTE : PRELIMINARY_NOTE}</p>
 
         <div className={styles.actions}>

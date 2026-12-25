@@ -16,8 +16,15 @@ import jwt
 from app.assistant import catalog
 from app.assistant.agent import Agent, ModelUnavailable, Turn
 from app.assistant.limits import LimitExceeded, QuestionLimiter
-from app.clients.backends import BackendDenied, BackendUnauthenticated, BackendUnavailable, Caller
+from app.clients.backends import (
+    BackendDenied,
+    BackendExhausted,
+    BackendUnauthenticated,
+    BackendUnavailable,
+    Caller,
+)
 from app.clients.company_permissions import CompanyPermissionClient
+from app.clients.question_quota import QuestionQuota
 from app.config.settings import Settings
 from app.grpc.generated import assistant_pb2 as pb
 from app.grpc.generated import assistant_pb2_grpc
@@ -36,8 +43,10 @@ def _suggestions(items: Iterable[catalog.Suggestion]) -> list[pb.Suggestion]:
 
 
 class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
-    def __init__(self, settings: Settings, permissions: CompanyPermissionClient, agent: Agent):
+    def __init__(self, settings: Settings, permissions: CompanyPermissionClient, quota: QuestionQuota,
+                 agent: Agent):
         self._permissions = permissions
+        self._quota = quota
         self._agent = agent
         self._limiter = QuestionLimiter(settings.questions_per_minute, settings.questions_per_day)
         self._timezone = ZoneInfo(settings.business_timezone)
@@ -58,7 +67,7 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
             await context.abort(grpc.StatusCode.PERMISSION_DENIED, "No tiene acceso a esta empresa")
         except BackendUnauthenticated:
             await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Se requiere autenticación")
-        except LimitExceeded as e:
+        except (LimitExceeded, BackendExhausted) as e:
             await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(e))
         except ModelUnavailable as e:
             log.warning("El asistente no pudo responder: %s", e)
@@ -90,7 +99,10 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
         async with self._errors(context):
             access = await self._permissions.access(caller, catalog.PERMISSIONS)
             self._limiter.check(self._subject(caller))
-            answer = await self._agent.ask(caller, access, question, history, datetime.now(self._timezone).date())
+            if not self._agent.available:
+                raise ModelUnavailable("sin ANTHROPIC_API_KEY ni ASSISTANT_BASE_URL")
+            async with self._quota.question(caller):
+                answer = await self._agent.ask(caller, access, question, history, datetime.now(self._timezone).date())
         return pb.AskResponse(
             answer=answer.text, outcome=pb.AnswerOutcome.Value(f"ANSWER_OUTCOME_{answer.outcome}"),
             links=[pb.AnswerLink(label=link.label, path=link.path) for link in answer.links],

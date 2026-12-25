@@ -6,8 +6,10 @@ from datetime import date
 import pytest
 
 from app.assistant import catalog, help_guide
+from app.assistant.prompt import system_prompt
 from app.assistant.tools import TOOLS, Context, allowed_tools
 from app.clients.backends import BackendDenied, Caller
+from app.clients.company_permissions import Access
 from tests.fakes import CUSTOMER, INVOICE, MATRIX, PRODUCT, ROLES, RPC_PERMISSION, SECRETS, FakeBackends, access
 
 CALLER = Caller(10, "Bearer x")
@@ -29,7 +31,7 @@ FULL = {t.name for t in TOOLS}
 
 
 def test_the_documented_matrix_was_read():
-    assert (len(MATRIX["OWNER"]), len(MATRIX["CASHIER"]), len(MATRIX["VIEWER"])) == (58, 8, 15)
+    assert (len(MATRIX["OWNER"]), len(MATRIX["CASHIER"]), len(MATRIX["VIEWER"])) == (59, 8, 16)
 
 
 @pytest.mark.parametrize("role, tools", [
@@ -40,6 +42,13 @@ def test_the_documented_matrix_was_read():
 ])
 def test_tools_offered_to_each_role(role, tools):
     assert {t.name for t in allowed_tools(access(role))} == tools
+
+
+def test_the_basic_plan_hides_only_projection_and_alerts_and_does_not_blame_the_role():
+    basic = Access("OWNER", MATRIX["OWNER"] - {"INSIGHTS_READ"})
+    assert FULL - {t.name for t in allowed_tools(basic)} == {"proyeccion_del_mes", "alertas_del_negocio"}
+    assert "(tema: insights; lo incluye el plan Pro)" in system_prompt(basic, date(2026, 12, 24))
+    assert "lo incluye el plan Pro)" not in system_prompt(access("CASHIER"), date(2026, 12, 24))
 
 
 @pytest.mark.parametrize("role", ROLES)

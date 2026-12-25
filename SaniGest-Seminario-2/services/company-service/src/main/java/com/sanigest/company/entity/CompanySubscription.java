@@ -89,10 +89,21 @@ public class CompanySubscription {
         periodEnd = micros(newPeriodEnd);
         graceUntil = periodEnd.plus(grace);
         failedRenewals = 0;
+        saveCard(card);
+        nextChargeAt = autoRenew ? periodEnd : null;
+    }
+
+    /** Paso inmediato a un plan superior: mismo periodo y misma fecha de renovación. */
+    public void upgrade(SubscriptionPlan higher, SavedCard card) {
+        plan = Objects.requireNonNull(higher, "higher");
+        nextPlan = higher;
+        saveCard(card);
+    }
+
+    private void saveCard(SavedCard card) {
         cardToken = card.token();
         cardBrand = card.brand();
         cardLast4 = card.last4();
-        nextChargeAt = autoRenew ? periodEnd : null;
     }
 
     /** Un pago hecho por el propietario también reactiva la renovación automática con ese plan. */

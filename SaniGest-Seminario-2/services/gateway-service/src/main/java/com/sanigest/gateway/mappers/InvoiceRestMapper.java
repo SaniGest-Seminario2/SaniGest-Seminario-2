@@ -45,6 +45,10 @@ public final class InvoiceRestMapper {
 
     private InvoiceRestMapper() {}
 
+    public static com.sanigest.gateway.dtos.InvoiceUsageBody usage(com.sanigest.contract.billing.v1.InvoiceUsageResponse u) {
+        return new com.sanigest.gateway.dtos.InvoiceUsageBody(u.getUsed(), u.getMax() == 0 ? null : u.getMax());
+    }
+
     public static InvoiceStatus parseStatus(String value) {
         return parse(value, STATUS, InvoiceStatus.class, InvoiceStatus.INVOICE_STATUS_UNSPECIFIED);
     }
