@@ -14,6 +14,7 @@ import { createCashHandlers, OTHER_CASHIER, resetCashMock } from '@/mocks/cash'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
+import { formatDateTime } from '@/shared/lib/formatDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { CLOSING_TITLE, RECEIPT_TITLE } from './CashPage'
 import { CONFIRM_COLLECTION } from './CollectionEditor'
@@ -107,7 +108,7 @@ async function openCash(user: ReturnType<typeof userEvent.setup>, amount = '2000
 /** FAC-900012 del mock de cuentas por cobrar: RD$ 2,950.00 pendientes. */
 async function startCollection(user: ReturnType<typeof userEvent.setup>, invoice = 'FAC-900012') {
   await user.click(within(await row(invoice)).getByRole('button', { name: 'Cobrar' }))
-  const editor = await screen.findByRole('article', { name: 'Registrar cobro' })
+  const editor = await screen.findByRole('dialog', { name: 'Registrar cobro' })
   await within(editor).findByRole('option', { name: 'Caja general' })
   await chooseCash(user, editor, 0)
   return editor
@@ -151,7 +152,7 @@ describe('pantalla de caja', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
     const { user } = setup()
     await openCash(user)
-    expect(status().textContent).toBe('Caja abierta · CAJ-000003 desde 08:03 · Fondo RD$ 2,000.00')
+    expect(status().textContent).toBe(`Caja abierta · CAJ-000003 desde el ${formatDateTime(NOW)} · Fondo RD$ 2,000.00`)
     expect(screen.getByRole('button', { name: 'Arqueo y cierre' })).toBeTruthy()
     expect(await screen.findByText(NO_COLLECTIONS)).toBeTruthy()
 
@@ -254,6 +255,24 @@ describe('pantalla de caja', () => {
     expect(keys).toHaveLength(3)
     expect(keys[1]).not.toBe(keys[0])
     expect(keys[2]).toBe(keys[1])
+  })
+
+  it('"Cobrar" abre un modal: foco en el primer campo, Escape lo cierra sin cobrar y el foco vuelve al botón', async () => {
+    const { user } = setup()
+    await openCash(user)
+    const editor = await startCollection(user)
+    await user.type(within(editor).getByLabelText(/^Monto recibido/), '100')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const button = within(await row('FAC-900012')).getByRole('button', { name: 'Cobrar' })
+    expect(document.activeElement).toBe(button)
+    // Al volver a abrirlo empieza de cero.
+    await user.click(button)
+    const again = await screen.findByRole('dialog', { name: 'Registrar cobro' })
+    const method = await within(again).findByLabelText(/^Método/)
+    expect(document.activeElement).toBe(method)
+    expect((within(again).getByLabelText(/^Monto recibido/) as HTMLInputElement).value).toBe('')
+    expect(screen.getByText(NO_COLLECTIONS)).toBeTruthy()
   })
 
   it('cierre 409: aviso y relectura; 504: reintento con la misma clave', async () => {
@@ -459,7 +478,7 @@ describe('contrato con el backend', () => {
     const dialog = screen.getByRole('dialog', { name: OPEN_TITLE })
     await user.type(within(dialog).getByLabelText(/^Efectivo/), '500')
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
-    await waitFor(() => expect(status().textContent).toBe('Caja abierta · CAJ-000003 desde 08:03 · Fondo RD$ 750.00'))
+    await waitFor(() => expect(status().textContent).toBe(`Caja abierta · CAJ-000003 desde el ${formatDateTime(NOW)} · Fondo RD$ 750.00`))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(await screen.findByText(ALREADY_OPEN)).toBeTruthy()
   })
@@ -474,7 +493,7 @@ describe('contrato con el backend', () => {
     await user.click(confirm())
     await waitFor(() => expect(status().textContent).toBe('Caja cerrada'))
     expect(await screen.findByText(SESSION_NOT_OPEN)).toBeTruthy()
-    expect(screen.queryByRole('article', { name: 'Registrar cobro' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Registrar cobro' })).toBeNull()
   })
 
   it('409 al cobrar una factura saldada en otra pestaña → se cierra el editor con "Esta factura ya fue saldada"', async () => {
@@ -488,7 +507,7 @@ describe('contrato con el backend', () => {
     await user.type(within(editor).getByLabelText(/^Monto recibido/), '100')
     await user.click(confirm())
     expect(await screen.findByText(ALREADY_PAID)).toBeTruthy()
-    await waitFor(() => expect(screen.queryByRole('article', { name: 'Registrar cobro' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar cobro' })).toBeNull())
     expect(status().textContent).toMatch(/^Caja abierta/)
   })
 

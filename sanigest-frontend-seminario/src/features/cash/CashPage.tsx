@@ -18,7 +18,7 @@ import { CashGuard } from './CashGuard'
 import { CollectionEditor } from './CollectionEditor'
 import { useCashAccess } from './model/cashAccess'
 import {
-  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, formatTime, MOCK_BADGE, NO_COLLECTIONS,
+  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, collected, formatTime, MOCK_BADGE, NO_COLLECTIONS,
   NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER, SESSION_NOT_OPEN,
 } from './model/texts'
 import { differenceTone } from './model/cashMath'
@@ -107,12 +107,10 @@ function CashPage() {
         />
       )}
       {!open && <span id="cash-open-first" hidden>{OPEN_FIRST}</span>}
-      {open && editing && (
-        <CollectionEditor key={editing} invoiceId={editing} session={open} onCancel={() => setEditing(null)}
-          onCollected={(result) => { setEditing(null); setReceipt(result) }}
-          onAlreadyPaid={() => { setEditing(null); showToast(ALREADY_PAID) }}
-          onSessionClosed={() => { setEditing(null); setReceipt(null); showToast(SESSION_NOT_OPEN) }} />
-      )}
+      <CollectionEditor invoiceId={editing} session={open} onCancel={() => setEditing(null)}
+        onCollected={(result) => { setEditing(null); setReceipt(result); showToast(collected(result.collection.number)) }}
+        onAlreadyPaid={() => { setEditing(null); showToast(ALREADY_PAID) }}
+        onSessionClosed={() => { setEditing(null); setReceipt(null); showToast(SESSION_NOT_OPEN) }} />
       {receipt && <Receipt result={receipt} />}
       {open && <SessionHistory session={open} />}
       {toast}

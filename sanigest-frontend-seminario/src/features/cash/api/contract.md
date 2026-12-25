@@ -28,6 +28,8 @@ el mismo PR.
 - **Cuerpos exactos** (el backend rechaza propiedades desconocidas): `notes: null` si está vacía; `reference` solo si
   tiene valor y nunca en efectivo.
 - **Cuenta**: cada medio lleva `account`, el id de la cuenta de dinero donde entra. Las respuestas no la devuelven.
+- **Cobro**: "Cobrar" abre un modal (`CollectionEditor.tsx`). Mientras se envía no se puede cerrar.
+- **Turno abierto**: el estado muestra la fecha y la hora de apertura; un turno puede seguir abierto desde otro día.
 - **Cambio** (`model/cashMath.ts`): mismas reglas que `CashPolicy.split`. `appliedByTender` descuenta el cambio del
   **último** medio en efectivo. Tras cobrar, el recibo muestra los importes del servidor.
 - **Recibo**: el número es `RCJ-…`. Cada medio con `paymentId` muestra su cobro de factura `REC-…`, leído del
@@ -35,7 +37,7 @@ el mismo PR.
 - **Idempotencia**: cada editor de cobro y cada apertura del diálogo de turno tienen su clave.
   - 504: "Reintentar" con la misma clave.
   - 409: clave nueva y relectura de `/current` y de la factura. Si el turno ya no está abierto, vuelve a "Caja cerrada"
-    con un aviso. Si la factura quedó saldada, se cierra el editor con "Esta factura ya fue saldada". Si no, el editor
+    con un aviso. Si la factura quedó saldada, se cierra el modal con "Esta factura ya fue saldada". Si no, el editor
     sigue con las versiones y el saldo nuevos.
   - 409 al abrir: se lee `/current` y, si hay turno abierto (otra pestaña), se muestra ese turno.
   - 400: la clave se renueva si cambia el cuerpo.

@@ -20,7 +20,7 @@
   margin: 0 0 12px;
   font-size: 22px;
 }
-.panel h3 {
+.section h3 {
   margin: 0;
   font-size: 17px;
 }
@@ -52,7 +52,7 @@
 
 /* `.factura-notas`. */
 .notes {
-  margin: 24px 0;
+  margin: 16px 0;
 }
 .notes textarea {
   resize: vertical;
@@ -67,7 +67,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 0;
+  padding: 4px 0;
 }
 .totals dt {
   color: var(--color-text-soft);
@@ -103,7 +103,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  margin-top: 26px;
+  margin-top: 16px;
   flex-wrap: wrap;
 }
 

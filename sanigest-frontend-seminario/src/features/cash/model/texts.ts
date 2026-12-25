@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 
 export const CASH_TITLE = 'Caja y cobros'
@@ -27,6 +28,8 @@ export const UNCERTAIN = 'No sabemos si se registró: el servidor tardó demasia
 const time = new Intl.DateTimeFormat('es-DO', { timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 export const formatTime = (iso: string) => time.format(new Date(iso))
 
+/** Con la fecha: un turno puede seguir abierto desde otro día. */
 export const openStatus = (number: string, openedAt: string, openingFloat: string) =>
-  `Caja abierta · ${number} desde ${formatTime(openedAt)} · Fondo ${formatMoney(openingFloat)}`
+  `Caja abierta · ${number} desde el ${formatDateTime(openedAt)} · Fondo ${formatMoney(openingFloat)}`
+export const collected = (number: string) => `Cobro ${number} registrado`
 export const closingPrompt = (expected: string) => `Efectivo esperado: ${formatMoney(expected)}. Introduce el efectivo contado.`
