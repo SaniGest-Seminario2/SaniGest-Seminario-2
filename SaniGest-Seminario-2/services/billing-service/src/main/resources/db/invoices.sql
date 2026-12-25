@@ -11,12 +11,34 @@ CREATE TABLE IF NOT EXISTS invoice_sequences (
 -- vencimiento; NULL = sin limite cargado (solo los 8 digitos del formato).
 CREATE TABLE IF NOT EXISTS ncf_sequences (
     company_id BIGINT NOT NULL CHECK (company_id > 0),
-    series VARCHAR(3) NOT NULL CHECK (series IN ('B01', 'B02')),
-    last_value BIGINT NOT NULL CHECK (last_value > 0),
-    range_end BIGINT CHECK (range_end IS NULL OR range_end BETWEEN 1 AND 99999999),
+    series VARCHAR(3) NOT NULL CHECK (series IN ('B01', 'B02', 'E31', 'E32')),
+    last_value BIGINT NOT NULL CHECK (last_value >= 0),
+    range_end BIGINT CHECK (range_end IS NULL OR range_end BETWEEN 1 AND 9999999999),
     expires_on DATE,
     PRIMARY KEY (company_id, series)
 );
+
+-- Tablas creadas antes de las series electronicas y de la carga de rangos (last_value = 0: nada emitido aun).
+ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_series_check;
+ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_series_check CHECK (series IN ('B01', 'B02', 'E31', 'E32'));
+ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_last_value_check;
+ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_last_value_check CHECK (last_value >= 0);
+ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_range_end_check;
+ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_range_end_check
+    CHECK (range_end IS NULL OR range_end BETWEEN 1 AND 9999999999);
+
+-- Respuesta de la DGII simulada por empresa (ElectronicSimulation). Solo desarrollo.
+CREATE TABLE IF NOT EXISTS electronic_simulations (
+    company_id BIGINT PRIMARY KEY CHECK (company_id > 0),
+    result VARCHAR(30) NOT NULL
+);
+
+-- Envios a la DGII: comparten el id de la factura.
+ALTER TABLE electronic_invoices DROP CONSTRAINT IF EXISTS fk_electronic_invoices_invoice;
+ALTER TABLE electronic_invoices ADD CONSTRAINT fk_electronic_invoices_invoice
+    FOREIGN KEY (invoice_id) REFERENCES invoices (id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS ix_electronic_invoices_due
+    ON electronic_invoices (next_attempt_at) WHERE next_attempt_at IS NOT NULL;
 
 -- Facturas emitidas por mes calendario, para el limite del plan (InvoiceQuota).
 CREATE TABLE IF NOT EXISTS invoice_usage (
@@ -66,12 +88,12 @@ ALTER TABLE invoices ADD CONSTRAINT ck_invoices_issued_fields
     CHECK ((status = 'DRAFT' AND ncf IS NULL AND payment_status IS NULL)
         OR (status = 'ISSUED' AND ncf IS NOT NULL AND payment_status IS NOT NULL));
 
--- NCF: serie segun el comprobante + 8 digitos.
+-- NCF: serie segun el comprobante + 8 digitos; e-NCF: + 10 digitos.
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_ncf_series;
 ALTER TABLE invoices ADD CONSTRAINT ck_invoices_ncf_series
     CHECK (ncf IS NULL
-        OR (receipt_type = 'CREDITO_FISCAL' AND ncf ~ '^B01[0-9]{8}$')
-        OR (receipt_type = 'CONSUMIDOR_FINAL' AND ncf ~ '^B02[0-9]{8}$'));
+        OR (receipt_type = 'CREDITO_FISCAL' AND ncf ~ '^(B01[0-9]{8}|E31[0-9]{10})$')
+        OR (receipt_type = 'CONSUMIDOR_FINAL' AND ncf ~ '^(B02[0-9]{8}|E32[0-9]{10})$'));
 
 -- Credito fiscal exige el documento del cliente.
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_tax_credit_customer;

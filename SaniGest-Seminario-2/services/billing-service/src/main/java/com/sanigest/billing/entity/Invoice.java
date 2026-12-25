@@ -69,7 +69,7 @@ public class Invoice implements Persistable<UUID> {
     @Column(name = "receipt_type", nullable = false, length = 30)
     private InvoiceReceiptType receiptType;
 
-    /** Se asigna al emitir ({@code B01}/{@code B02} + 8 dígitos); {@code null} en borradores. */
+    /** Se asigna al emitir ({@code B01}/{@code B02} + 8 dígitos; electrónica, {@code E31}/{@code E32} + 10); {@code null} en borradores. */
     @Column(length = 13)
     private String ncf;
 
@@ -231,6 +231,20 @@ public class Invoice implements Persistable<UUID> {
             balance = total;
         }
 
+        searchText = SearchText.join(Stream.of(number, ncf, customerName));
+    }
+
+    /**
+     * Otro e-NCF para una factura electrónica que la DGII rechazó, con los datos actuales del cliente (la causa habitual del
+     * rechazo). Es lo único que cambia en una emitida: la rechazada nunca tuvo validez fiscal.
+     */
+    public void replaceRejectedNcf(String ncf, InvoiceCustomer customer) {
+        if (status != InvoiceStatus.ISSUED || !customer.id().equals(customerId)) {
+            throw new IllegalStateException("Solo se reenvía una factura emitida, al mismo cliente");
+        }
+        this.ncf = Objects.requireNonNull(ncf, "ncf");
+        customerName = customer.name();
+        customerTaxId = customer.taxId();
         searchText = SearchText.join(Stream.of(number, ncf, customerName));
     }
 

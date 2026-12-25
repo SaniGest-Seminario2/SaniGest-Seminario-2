@@ -132,7 +132,9 @@ Los calcula el servidor: HALF_UP a 2 decimales **por línea** y los totales suma
   Un borrador tiene `ncf: null`. Índice único `(company_id, ncf)` como garantía final.
 - **Rango autorizado (DGII)**: `ncf_sequences.range_end` y `expires_on` limitan la serie; fuera de ellos la emisión es
   400 en `receiptType` (secuencia agotada o vencida) y no se consume nada. Sin valores cargados solo se limita a los 8
-  dígitos. Aún no hay API ni pantalla para cargarlos (ver Pendientes).
+  dígitos. Se cargan en Empresa y equipo, Comprobantes.
+- **e-NCF**: con modalidad electrónica la serie es `E31`/`E32` y la factura se envía a la DGII; estados, reenvío y API de
+  rangos en [electronic-invoicing.md](electronic-invoicing.md).
 - Al emitir: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `balance = total`. Un borrador tiene
   `paymentStatus: null` y `balance: "0.00"`. `PARTIAL` y `PAID` de las de crédito los mueven los cobros ([receivable-api.md](receivable-api.md)).
 
@@ -179,7 +181,6 @@ Billing Service usa `GetCustomer` (gRPC) para validar el cliente y guardar su no
 
 ## Pendientes (fuera de alcance)
 
-- Anulación (`INVOICES_CANCEL`), notas de crédito y e-CF.
-- API/pantalla para cargar los rangos de NCF autorizados por la DGII (`ncf_sequences.range_end`, `expires_on`).
+- Anulación (`INVOICES_CANCEL`) y notas de crédito.
 - Clientes: `GET .../customers/summary`, `PUT .../customers/{id}`, `version` en la ficha y `creditTermDays`
   (el frontend usa `defaultCreditTermDays` de la configuración mientras no exista).

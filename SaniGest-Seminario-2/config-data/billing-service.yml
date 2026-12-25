@@ -55,6 +55,15 @@ management:
 billing:
   grpc:
     port: ${BILLING_GRPC_PORT:50056}
+  # Facturacion electronica (docs/electronic-invoicing.md). Proveedor: none (todo con NCF tradicional) o simulated (solo
+  # desarrollo, sin validez fiscal). Un valor desconocido impide arrancar.
+  electronic:
+    provider: ${ECF_PROVIDER:none}
+    poll-interval: ${ECF_POLL_INTERVAL:3s}
+    # Consulta de las que la DGII dejo en proceso, y espera (se duplica) cuando no responde.
+    check-interval: ${ECF_CHECK_INTERVAL:10s}
+    initial-backoff: ${ECF_INITIAL_BACKOFF:15s}
+    max-backoff: ${ECF_MAX_BACKOFF:30m}
   # Pagos a proveedores de Purchasing Service, para ingresos y egresos (docs/movement-api.md). Kafka no forma parte de
   # readiness: el consumidor se reintenta en su propio hilo y supplier_payment_movements deduplica.
   kafka:

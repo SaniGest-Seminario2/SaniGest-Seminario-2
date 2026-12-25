@@ -13,6 +13,7 @@ import com.sanigest.contract.billing.v1.InvoiceReceiptType;
 import com.sanigest.contract.billing.v1.InvoiceSort;
 import com.sanigest.contract.billing.v1.InvoiceStatus;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
+import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
@@ -223,6 +224,28 @@ public class InvoiceGatewayController {
             return unary("UpdateInvoice", observer -> client.updateInvoice(request, authorization, observer),
                 HttpStatus.OK, UPDATED_MESSAGE, InvoiceRestMapper::detail);
         });
+    }
+
+    /**
+     * Reenvía a la DGII una factura electrónica rechazada, con otro e-NCF; exige {@code INVOICES_CREATE}. 409 si no está
+     * rechazada.
+     */
+    @PostMapping("/{invoiceId}/electronic/resend")
+    public Mono<ResponseEntity<ApiResponse<?>>> resend(@PathVariable("companyId") String companyId,
+            @PathVariable("invoiceId") String invoiceId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ResendElectronicInvoiceRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId)).setInvoiceId(invoiceId).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ResendElectronicInvoice",
+            observer -> client.resendElectronicInvoice(request, authorization, observer),
+            HttpStatus.OK, "Factura reenviada a la DGII", InvoiceRestMapper::detail);
     }
 
     /** Cuerpo común del alta y la edición. */

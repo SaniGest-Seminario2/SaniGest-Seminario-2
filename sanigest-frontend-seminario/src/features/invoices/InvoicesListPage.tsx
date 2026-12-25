@@ -12,6 +12,7 @@ import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Badge, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetInvoicesQuery } from './api/invoicesApi'
+import { ElectronicStatusBadge } from './ElectronicStatusBadge'
 import { InvoicesGuard } from './InvoicesGuard'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { useInvoicesAccess } from './model/invoicesAccess'
@@ -45,7 +46,13 @@ const COLUMNS: readonly Column<InvoiceSummary>[] = [
   { key: 'customer', header: 'Cliente', render: (i) => i.customerName },
   { key: 'issueDate', header: 'Emisión', render: (i) => formatBusinessDate(i.issueDate) },
   { key: 'total', header: 'Total', render: (i) => formatMoney(i.total) },
-  { key: 'status', header: 'Estado', render: (i) => <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} /> },
+  { key: 'status', header: 'Estado', render: (i) => (
+    <>
+      <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} />
+      {/* Aceptada es lo normal: solo se muestra lo que falta o hay que resolver. */}
+      {i.electronicStatus && i.electronicStatus !== 'ACCEPTED' && <> <ElectronicStatusBadge status={i.electronicStatus} /></>}
+    </>
+  ) },
 ]
 
 export function InvoicesListRoute() {

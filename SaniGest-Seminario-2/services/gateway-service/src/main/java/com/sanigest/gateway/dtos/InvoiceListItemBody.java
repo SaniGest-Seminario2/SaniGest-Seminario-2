@@ -1,6 +1,8 @@
 package com.sanigest.gateway.dtos;
 
-/** Fila del listado de facturas; {@code dueDate} es {@code null} con CASH y {@code paymentStatus} en borradores. */
+/**
+ * Fila del listado de facturas; {@code dueDate} es {@code null} con CASH y {@code paymentStatus} en borradores.
+ * {@code electronicStatus} es {@code null} si no es electrónica. */
 public record InvoiceListItemBody(
     String id,
     String number,
@@ -12,5 +14,6 @@ public record InvoiceListItemBody(
     String total,
     String balance,
     String paymentStatus,
-    String status
+    String status,
+    String electronicStatus
 ) {}

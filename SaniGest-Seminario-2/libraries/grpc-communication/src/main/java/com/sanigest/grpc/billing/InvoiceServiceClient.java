@@ -3,6 +3,11 @@ package com.sanigest.grpc.billing;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
+import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
+import com.sanigest.contract.billing.v1.GetFiscalSequencesRequest;
+import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
+import com.sanigest.contract.billing.v1.SetElectronicSimulationRequest;
+import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.InvoiceResponse;
@@ -72,6 +77,28 @@ public class InvoiceServiceClient {
     public void updateInvoice(UpdateInvoiceRequest request, String authorization,
             StreamObserver<InvoiceResponse> observer) {
         authenticatedStub(authorization).updateInvoice(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente (gastaría otro e-NCF). */
+    public void resendElectronicInvoice(ResendElectronicInvoiceRequest request, String authorization,
+            StreamObserver<InvoiceResponse> observer) {
+        authenticatedStub(authorization).resendElectronicInvoice(request, observer);
+    }
+
+    /** Lectura de los rangos de comprobantes. */
+    public void getFiscalSequences(GetFiscalSequencesRequest request, String authorization,
+            StreamObserver<FiscalSequencesResponse> observer) {
+        authenticatedStub(authorization).getFiscalSequences(request, observer);
+    }
+
+    public void setFiscalSequence(SetFiscalSequenceRequest request, String authorization,
+            StreamObserver<FiscalSequencesResponse> observer) {
+        authenticatedStub(authorization).setFiscalSequence(request, observer);
+    }
+
+    public void setElectronicSimulation(SetElectronicSimulationRequest request, String authorization,
+            StreamObserver<FiscalSequencesResponse> observer) {
+        authenticatedStub(authorization).setElectronicSimulation(request, observer);
     }
 
     private InvoiceServiceGrpc.InvoiceServiceStub authenticatedStub(String authorization) {

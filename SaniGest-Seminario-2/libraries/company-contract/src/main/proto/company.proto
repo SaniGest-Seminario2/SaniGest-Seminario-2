@@ -415,6 +415,8 @@ message InvoiceSenderResponse {
   string email = 3;                           // correo de la empresa; vacío si no tiene
   bool email_invoice_on_issue = 4;            // documents.email_invoice_on_issue
   string invoice_footer = 5;                  // documents.invoice_footer
+  string tax_id = 6;                          // RNC o cédula de la empresa
+  bool electronic_invoicing = 7;              // fiscal.invoicing_mode = ELECTRONIC
 }
 
 message CompanySettingsResponse {

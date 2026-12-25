@@ -25,6 +25,10 @@ billing:
   # Sin broker: los registros se entregan directamente a SupplierPaymentConsumer.
   kafka:
     enabled: false
+  # Las pruebas llaman a ElectronicInvoiceSender directamente.
+  electronic:
+    provider: simulated
+    sender-enabled: false
 
 # Matriz de servicios y credencial saliente de prueba (valor ficticio: el endpoint de tokens no existe en las pruebas,
 # y los canales solo piden token al hacer una llamada).
