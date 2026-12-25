@@ -3,16 +3,19 @@ package com.sanigest.billing.service;
 import com.sanigest.billing.client.CompanyPermissionClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.AccountBalance;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
+import com.sanigest.billing.dtos.StartingBalanceCommand;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -24,7 +27,7 @@ import org.springframework.stereotype.Component;
  * Orquesta ingresos y egresos: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la
  * transacción; después delega en {@link MovementService}.
  * <p>
- * <b>Permisos</b>: listado y detalle {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT y VIEWER); la lista de cuentas,
+ * <b>Permisos</b>: listado, detalle y saldos {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT y VIEWER); la lista de cuentas,
  * además quien factura, cobra, compra o paga, porque tiene que elegir una ({@link #ACCOUNT_READERS}); registrar
  * y gestionar cuentas {@code FINANCE_MANAGE} (OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que
  * en facturas y cobros).
@@ -64,6 +67,17 @@ public class MovementFacade {
     public MoneyAccount saveAccount(SaveMoneyAccountCommand command, String authorization) {
         permissions.requirePermission(command.companyId(), MANAGE, authorization);
         return command.accountId() == null ? accounts.create(command) : accounts.update(command);
+    }
+
+    /** Exige {@code FINANCE_READ}: quien solo elige una cuenta para cobrar o pagar no ve cuánto tiene. */
+    public List<AccountBalance> balances(long companyId, LocalDate from, LocalDate to, String authorization) {
+        permissions.requirePermission(companyId, READ, authorization);
+        return accounts.balances(companyId, from, to);
+    }
+
+    public AccountBalance startWith(StartingBalanceCommand command, String authorization) {
+        permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        return accounts.startWith(command, calendar.today());
     }
 
     public <T> MovementPage<T> list(MovementQuery query, String authorization, Function<Movement, T> mapper) {

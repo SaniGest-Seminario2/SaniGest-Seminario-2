@@ -28,6 +28,10 @@ service MovementService {
   rpc CreateMoneyAccount(CreateMoneyAccountRequest) returns (MoneyAccount);
   // Cambia nombre, tipo y estado. Una cuenta no se borra: se desactiva. NOT_FOUND como en GetMovement.
   rpc UpdateMoneyAccount(UpdateMoneyAccountRequest) returns (MoneyAccount);
+  // Saldos por cuenta en un período. FINANCE_READ: a diferencia de ListMoneyAccounts, no basta con registrar dinero.
+  rpc ListAccountBalances(ListAccountBalancesRequest) returns (ListAccountBalancesResponse);
+  // Fija o corrige el saldo de partida de una cuenta. NOT_FOUND como en GetMovement.
+  rpc SetStartingBalance(SetStartingBalanceRequest) returns (AccountBalance);
 }
 
 enum MovementType {
@@ -80,6 +84,32 @@ message UpdateMoneyAccountRequest {
   string name = 3;
   MoneyAccountType type = 4;
   bool active = 5;
+}
+
+message ListAccountBalancesRequest {
+  int64 company_id = 1;
+  string from = 2;                            // AAAA-MM-DD, inclusive; vacía = desde el saldo de partida
+  string to = 3;                              // Inclusive; vacía = hasta el último movimiento
+}
+
+message ListAccountBalancesResponse {
+  repeated AccountBalance balances = 1;       // Todas las cuentas, por nombre
+}
+
+message SetStartingBalanceRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  string amount = 3;                          // >= 0: lo que había al empezar el día
+  string date = 4;                            // No posterior a hoy. Cuentan los movimientos desde ese día
+}
+
+// Los saldos van vacíos si la cuenta no tiene saldo de partida o si este es posterior al período.
+message AccountBalance {
+  MoneyAccount account = 1;
+  string starting_balance = 2;
+  string starting_date = 3;
+  string opening_balance = 4;                 // Al empezar el período, o el de partida si es posterior a ese día
+  string closing_balance = 5;                 // Al terminarlo; puede ser negativo, igual que el inicial
 }
 
 message MoneyAccountRef {
@@ -167,6 +197,9 @@ message MovementSummary {
   repeated MovementDayFlow by_day = 4;        // Del día más antiguo al más reciente
   repeated MovementCategoryTotal expenses_by_category = 5;  // De mayor a menor
   repeated string categories = 6;             // Las del filtro sin aplicar category
+  // Suma de las cuentas con saldo en ese período. Solo dependen de from y to; vacíos si ninguna lo tiene.
+  string opening_balance = 7;
+  string closing_balance = 8;
 }
 
 message ListMovementsResponse {

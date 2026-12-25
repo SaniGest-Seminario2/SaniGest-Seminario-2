@@ -160,3 +160,10 @@ CASHIER,cajero@sanigest.local,/analytics/products/top,/analytics/products/top,40
 PURCHASING_MANAGER,compras@sanigest.local,/analytics/products/top,/analytics/products/top,403
 ACCOUNTANT,contador@sanigest.local,/analytics/products/top,/analytics/products/top,200
 VIEWER,lector@sanigest.local,/analytics/products/top,/analytics/products/top,200
+OWNER,demo@sanigest.local,/money-accounts/balances,/money-accounts/balances,200
+ADMIN,admin@sanigest.local,/money-accounts/balances,/money-accounts/balances,200
+BILLER,facturador@sanigest.local,/money-accounts/balances,/money-accounts/balances,403
+CASHIER,cajero@sanigest.local,/money-accounts/balances,/money-accounts/balances,403
+PURCHASING_MANAGER,compras@sanigest.local,/money-accounts/balances,/money-accounts/balances,403
+ACCOUNTANT,contador@sanigest.local,/money-accounts/balances,/money-accounts/balances,200
+VIEWER,lector@sanigest.local,/money-accounts/balances,/money-accounts/balances,200

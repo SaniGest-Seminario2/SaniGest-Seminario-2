@@ -4,6 +4,7 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
+import com.sanigest.billing.dtos.AccountBalance;
 import com.sanigest.billing.dtos.CashPayment;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
@@ -16,6 +17,7 @@ import com.sanigest.billing.dtos.MovementSummary.DayFlow;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.RegisterPaymentCommand;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
+import com.sanigest.billing.dtos.StartingBalanceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
@@ -315,6 +317,75 @@ class MovementServiceIntegrationTest {
         accounts.update(new SaveMoneyAccountCommand(10, bank.getId(), "BHD", MoneyAccountType.BANK, false));
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(10, bank.getId(), "account"));
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(11, accountId("Caja chica"), "account"));
+    }
+
+    private void startWith(String account, String amount, String date) {
+        accounts.startWith(new StartingBalanceCommand(10, accountId(account), new BigDecimal(amount),
+            LocalDate.parse(date)), TODAY);
+    }
+
+    /** "inicial → final" de cada cuenta, por nombre. */
+    private List<String> balances(String from, String to) {
+        return accounts.balances(10, from == null ? null : LocalDate.parse(from), to == null ? null : LocalDate.parse(to))
+            .stream().map(b -> b.account().getName() + ": " + b.opening() + " → " + b.closing()).toList();
+    }
+
+    @Test
+    void balancesCountMovementsFromTheStartingDate() {
+        register(MovementType.INCOME, "Otros ingresos", "Anterior", "999.00", "2027-01-09");
+        register(MovementType.INCOME, "Otros ingresos", "El mismo día", "100.00", "2027-01-10");
+        register(MovementType.EXPENSE, "Otros egresos", "Multa", "30.00", "2027-01-12");
+        register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "200.00", "2027-01-15");
+        collect("300.00", "2027-01-20", "TRX-77");
+        assertEquals(List.of("Caja chica: null → null", "Caja general: null → null", "Tarjetas por liquidar: null → null"),
+            balances(null, null));
+        assertTrue(list(all()).balances().stream().allMatch(b -> b.opening() == null));
+
+        startWith("Caja general", "1000.00", "2027-01-10");
+        startWith("Caja chica", "50.00", "2027-01-15");
+        assertEquals(List.of("Caja chica: 50.00 → 250.00", "Caja general: 1000.00 → 1170.00",
+            "Tarjetas por liquidar: null → null"), balances(null, null));
+        // El inicial es el del comienzo del día "from"; "to" se incluye. Caja chica empezó dentro del período.
+        assertEquals(List.of("Caja chica: 50.00 → 250.00", "Caja general: 1100.00 → 870.00",
+            "Tarjetas por liquidar: null → null"), balances("2027-01-12", "2027-01-15"));
+        // Antes del saldo de partida no se sabe cuánto había.
+        assertEquals(List.of("Caja chica: null → null", "Caja general: 1000.00 → 1070.00",
+            "Tarjetas por liquidar: null → null"), balances("2027-01-01", "2027-01-14"));
+        assertEquals(List.of("Caja chica: 250.00 → 250.00", "Caja general: 1170.00 → 1170.00",
+            "Tarjetas por liquidar: null → null"), balances("2027-01-21", null));
+
+        // El listado suma las cuentas con saldo y no depende de los demás filtros.
+        var page = list(query("", LocalDate.parse("2027-01-12"), MovementType.EXPENSE, null, null));
+        assertEquals(new BigDecimal("1150.00"), AccountBalance.total(page.balances(), AccountBalance::opening));
+        assertEquals(new BigDecimal("1420.00"), AccountBalance.total(page.balances(), AccountBalance::closing));
+    }
+
+    @Test
+    void balancesIncludeCashSalesAndPurchasesOfTheirAccount() {
+        var sale = cashSale(new CashPayment(PaymentMethod.CARD, accountId("Tarjetas por liquidar"), "V-1"));
+        receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accountId("Caja chica")), 1);
+        receive(cashPurchase(null, null), 2);
+        startWith("Tarjetas por liquidar", "0.00", sale.getIssueDate().toString());
+        startWith("Caja chica", "10.00", "2027-01-21");
+        // Sin cuenta no cuenta en ninguna. Un saldo puede quedar negativo.
+        assertEquals(List.of("Caja chica: 10.00 → -70.00", "Caja general: null → null",
+            "Tarjetas por liquidar: 0.00 → " + sale.getTotal()), balances(null, null));
+    }
+
+    @Test
+    void theStartingBalanceCanBeCorrectedButNotDatedInTheFuture() {
+        startWith("Caja general", "10.00", "2027-01-10");
+        startWith("Caja general", "20.00", "2027-01-11");
+        var account = accounts.list(10).stream().filter(a -> a.getName().equals("Caja general")).findFirst().orElseThrow();
+        assertEquals(new BigDecimal("20.00"), account.getStartingBalance());
+        assertEquals(LocalDate.parse("2027-01-11"), account.getStartingDate());
+
+        assertFails(ErrorCode.INVALID_ARGUMENT, () -> startWith("Caja general", "1.00", "2027-01-26"));
+        assertFails(ErrorCode.NOT_FOUND, () -> accounts.startWith(
+            new StartingBalanceCommand(11, account.getId(), BigDecimal.TEN, TODAY), TODAY));
+        // Renombrarla no lo borra.
+        accounts.update(new SaveMoneyAccountCommand(10, account.getId(), "Caja 1", MoneyAccountType.CASH, true));
+        assertTrue(balances(null, null).contains("Caja 1: 20.00 → 20.00"));
     }
 
     @Test

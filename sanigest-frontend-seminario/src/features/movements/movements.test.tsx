@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
@@ -15,9 +15,10 @@ import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { MOCK_ORIGIN_HINT, NO_ACCOUNT, OPEN_ORIGIN } from './MovementDetailModal'
 import { EXPENSES_TITLE, FILTERED_NOTE, FLOW_TITLE, NO_CHART_DATA } from './MovementsCharts'
-import { ACCOUNTS_TITLE, ADD_ACCOUNT, DUPLICATE_ACCOUNT } from './AccountsModal'
+import { ACCOUNTS_TITLE, ADD_ACCOUNT, DUPLICATE_ACCOUNT, NO_ACCOUNT_BALANCE } from './AccountsModal'
 import { ACCOUNTS_LABEL, EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL } from './MovementsPage'
 import { CSV_FILE, tooManyRows } from './model/csv'
+import { BEFORE_BALANCES, NO_STARTING_BALANCES, ONLY_DATES } from './model/format'
 import { SAME_ACCOUNT } from './model/schemas'
 import { MANUAL_CATEGORIES, type MovementDetail, type MovementsPageData } from './model/types'
 import { NEW_NOTE, SUBMIT_LABEL, UNCERTAIN } from './NewMovementModal'
@@ -438,6 +439,45 @@ describe('cuentas de dinero', () => {
     await user.type(field('Nombre*'), 'Banco BHD')
     await user.click(within(dialog()).getByRole('button', { name: 'Guardar cuenta' }))
     expect(await within(dialog()).findByText('Banco BHD')).toBeTruthy()
+  })
+
+  it('saldo de partida: pasa de "Sin datos" al saldo de la cuenta y a los indicadores', async () => {
+    const bodies: unknown[] = []
+    const { user } = await open()
+    server.use(http.put(apiUrl('/companies/1/money-accounts/:id/starting-balance'), async ({ request }) => {
+      bodies.push(await request.clone().json())
+      return undefined
+    }))
+    expect(screen.getByText(NO_STARTING_BALANCES)).toBeTruthy()
+    expect(within(dialog()).getAllByText(NO_ACCOUNT_BALANCE)).toHaveLength(5)
+    await user.click(within(dialog()).getByRole('button', { name: 'Saldo de partida de Caja chica' }))
+    await user.click(within(dialog()).getByRole('button', { name: 'Guardar saldo' }))
+    expect(await within(dialog()).findByText('Es obligatorio')).toBeTruthy()
+    await user.type(field(/^Saldo/), '1000')
+    fireEvent.change(field(/^Fecha/), { target: { value: '2999-01-01' } })
+    await user.click(within(dialog()).getByRole('button', { name: 'Guardar saldo' }))
+    expect(await within(dialog()).findByText('No puede ser posterior a hoy')).toBeTruthy()
+    expect(bodies).toHaveLength(0)
+    fireEvent.change(field(/^Fecha/), { target: { value: '2026-01-01' } })
+    await user.click(within(dialog()).getByRole('button', { name: 'Guardar saldo' }))
+
+    // Tres reposiciones de caja chica en los datos del mock: 5,000.00 + 5,125.75 + 5,251.50.
+    expect(await within(dialog()).findByText('Saldo: RD$ 16,377.25')).toBeTruthy()
+    expect(bodies).toStrictEqual([{ amount: '1000.00', date: '2026-01-01' }])
+    await waitFor(() => expect([card('Saldo inicial'), card('Saldo final')]).toEqual(['RD$ 1,000.00', 'RD$ 16,377.25']))
+    expect(await screen.findByText(/^Los saldos no incluyen: Banco Popular, Banreservas, Caja general, Tarjetas por liquidar/)).toBeTruthy()
+    expect(screen.queryByText(ONLY_DATES)).toBeNull()
+    // Corregirlo parte del valor guardado.
+    await user.click(within(dialog()).getByRole('button', { name: 'Saldo de partida de Caja chica' }))
+    expect(field(/^Fecha/).value).toBe('2026-01-01')
+    await user.click(within(dialog()).getByRole('button', { name: 'Volver' }))
+    await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }))
+    await user.selectOptions(select('Tipo'), 'Egreso')
+    expect(await screen.findByText(ONLY_DATES)).toBeTruthy()
+    expect(card('Saldo final')).toBe('RD$ 16,377.25')
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2025-12-31' } })
+    expect(await screen.findByText(BEFORE_BALANCES)).toBeTruthy()
+    await waitFor(() => expect(card('Saldo final')).toBe('Sin datos'))
   })
 
   it('una cuenta desactivada deja de ofrecerse en los movimientos nuevos', async () => {

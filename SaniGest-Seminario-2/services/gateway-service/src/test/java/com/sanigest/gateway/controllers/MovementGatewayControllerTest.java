@@ -105,6 +105,7 @@ class MovementGatewayControllerTest {
             .jsonPath("$.data.items[0].category").isEmpty()
             .jsonPath("$.data.summary.net").isEqualTo("-25.00")
             .jsonPath("$.data.summary.openingBalance").isEmpty()
+            .jsonPath("$.data.summary.closingBalance").isEqualTo("1070.00")
             .jsonPath("$.data.summary.byDay[0].day").isEqualTo("2026-12-23")
             .jsonPath("$.data.summary.expensesByCategory[0].category").isEqualTo("Alquiler")
             .jsonPath("$.data.summary.categories[0]").isEqualTo("Alquiler");
@@ -208,6 +209,28 @@ class MovementGatewayControllerTest {
         account("", Map.of("name", "Banco BHD", "type", "BANK")).expectStatus().isEqualTo(409);
     }
 
+    @Test
+    void readsBalancesAndSetsTheStartingOne() {
+        web.get().uri("/companies/10/money-accounts/balances").exchange().expectStatus().isUnauthorized();
+        web.get().uri("/companies/10/money-accounts/balances?from=2026-12-01&to=2026-12-31")
+            .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].id").isEqualTo(CASH)
+            .jsonPath("$.data[0].openingBalance").isEqualTo("2026-12-01")
+            .jsonPath("$.data[0].closingBalance").isEqualTo("2026-12-31")
+            .jsonPath("$.data[0].startingBalance").isEmpty()
+            .jsonPath("$.data[0].startingDate").isEmpty();
+
+        String path = "/" + CASH + "/starting-balance";
+        account(path, Map.of("amount", "1000.00", "date", "2026-12-01")).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.id").isEqualTo(CASH)
+            .jsonPath("$.data.startingBalance").isEqualTo("1000.00")
+            .jsonPath("$.data.startingDate").isEqualTo("2026-12-01");
+        account(path, Map.of("amount", "1000.00")).expectStatus().isBadRequest();
+        account(path, Map.of("amount", "1.00", "date", "2026-12-01", "x", "y")).expectStatus().isBadRequest();
+        failWith.set(Status.PERMISSION_DENIED.withDescription("denied"));
+        account(path, Map.of("amount", "1.00", "date", "2026-12-01")).expectStatus().isForbidden();
+    }
+
     /** POST sin ruta; PUT con ella. */
     private WebTestClient.ResponseSpec account(String path, Map<String, Object> body) {
         return (path.isEmpty() ? web.post() : web.put()).uri("/companies/10/money-accounts" + path)
@@ -247,7 +270,7 @@ class MovementGatewayControllerTest {
                 .setSummary(MovementSummary.newBuilder().setIncome("0.00").setExpense("25.00").setNet("-25.00")
                     .addByDay(MovementDayFlow.newBuilder().setDay("2026-12-23").setIncome("0.00").setExpense("25.00"))
                     .addExpensesByCategory(MovementCategoryTotal.newBuilder().setCategory("Alquiler").setTotal("25.00"))
-                    .addCategories("Alquiler"))
+                    .addCategories("Alquiler").setClosingBalance("1070.00"))
                 .build());
         }
 
@@ -267,6 +290,25 @@ class MovementGatewayControllerTest {
                 StreamObserver<ListMoneyAccountsResponse> observer) {
             reply(observer, ListMoneyAccountsResponse.newBuilder().addAccounts(MoneyAccount.newBuilder().setId(CASH)
                 .setName("Caja general").setType(MoneyAccountType.MONEY_ACCOUNT_TYPE_CASH).setActive(true)).build());
+        }
+
+        /** Devuelve el período pedido como saldos, para comprobar que se reenvía. */
+        @Override
+        public void listAccountBalances(ListAccountBalancesRequest request,
+                StreamObserver<ListAccountBalancesResponse> observer) {
+            reply(observer, ListAccountBalancesResponse.newBuilder().addBalances(AccountBalance.newBuilder()
+                .setAccount(cash()).setOpeningBalance(request.getFrom()).setClosingBalance(request.getTo())).build());
+        }
+
+        @Override
+        public void setStartingBalance(SetStartingBalanceRequest request, StreamObserver<AccountBalance> observer) {
+            reply(observer, AccountBalance.newBuilder().setAccount(cash().setId(request.getAccountId()))
+                .setStartingBalance(request.getAmount()).setStartingDate(request.getDate()).build());
+        }
+
+        private static MoneyAccount.Builder cash() {
+            return MoneyAccount.newBuilder().setId(CASH).setName("Caja general")
+                .setType(MoneyAccountType.MONEY_ACCOUNT_TYPE_CASH).setActive(true);
         }
 
         @Override

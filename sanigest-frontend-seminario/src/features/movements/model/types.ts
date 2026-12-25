@@ -31,6 +31,16 @@ export const ACCOUNT_TYPE_LABELS: Readonly<Record<MoneyAccountType, string>> = {
 
 /** Cuenta de dinero de la empresa. No se borra: una inactiva no admite movimientos nuevos. */
 export type MoneyAccount = { id: string; name: string; type: MoneyAccountType; active: boolean }
+/** Lo que había en la cuenta al empezar ese día. */
+export type StartingBalance = { amount: string; date: string }
+/** Cuenta con sus saldos en el período consultado. Pueden ser negativos. */
+export type AccountBalance = MoneyAccount & {
+  startingBalance: string | null
+  startingDate: string | null
+  /** `null` los dos si no tiene saldo de partida o si es posterior al período. */
+  openingBalance: string | null
+  closingBalance: string | null
+}
 /** Cuenta citada por un movimiento, con su nombre actual. */
 export type MoneyAccountRef = Pick<MoneyAccount, 'id' | 'name'>
 
@@ -66,7 +76,7 @@ export type MovementsSummary = {
   expense: string
   /** `income − expense`; puede ser negativo. */
   net: string
-  /** `null` mientras el servidor no pueda calcularlo. */
+  /** Suma de las cuentas con saldo; `null` si ninguna lo tiene. Solo dependen de las fechas del filtro. */
   openingBalance: string | null
   closingBalance: string | null
   /** Del día más antiguo al más reciente, solo los que tienen entradas o salidas. */

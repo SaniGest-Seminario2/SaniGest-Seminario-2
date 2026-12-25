@@ -3,8 +3,10 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
+import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
 import com.sanigest.contract.billing.v1.ListMoneyAccountsRequest;
 import com.sanigest.contract.billing.v1.MoneyAccountType;
+import com.sanigest.contract.billing.v1.SetStartingBalanceRequest;
 import com.sanigest.contract.billing.v1.UpdateMoneyAccountRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.MovementRestMapper;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 
@@ -42,6 +45,7 @@ public class MoneyAccountGatewayController {
 
     static final Set<String> CREATE_PROPERTIES = Set.of("name", "type");
     static final Set<String> UPDATE_PROPERTIES = Set.of("name", "type", "active");
+    static final Set<String> STARTING_BALANCE_PROPERTIES = Set.of("amount", "date");
 
     private final MovementServiceClient client;
 
@@ -94,6 +98,40 @@ public class MoneyAccountGatewayController {
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             return unary("UpdateMoneyAccount", observer -> client.updateMoneyAccount(request, authorization, observer),
                 HttpStatus.OK, "Cuenta actualizada correctamente", MovementRestMapper::account);
+        });
+    }
+
+    /** Todas las cuentas con sus saldos entre {@code from} y {@code to}, ambos opcionales e incluidos. */
+    @GetMapping("/balances")
+    public Mono<ResponseEntity<ApiResponse<?>>> balances(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to) {
+        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
+        var shape = new RequestShape();
+        var request = ListAccountBalancesRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+            .setFrom(from == null ? "" : from.strip()).setTo(to == null ? "" : to.strip()).build();
+        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        return unary("ListAccountBalances", observer -> client.listAccountBalances(request, authorization, observer),
+            HttpStatus.OK, "Saldos obtenidos", MovementRestMapper::balances);
+    }
+
+    /** Fija o corrige el saldo de partida. Repetirla da el mismo resultado. */
+    @PutMapping("/{accountId}/starting-balance")
+    public Mono<ResponseEntity<ApiResponse<?>>> startWith(@PathVariable("companyId") String companyId,
+            @PathVariable("accountId") String accountId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, STARTING_BALANCE_PROPERTIES);
+            var request = SetStartingBalanceRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+                .setAccountId(accountId).setAmount(required(shape, json, "amount"))
+                .setDate(required(shape, json, "date")).build();
+            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            return unary("SetStartingBalance", observer -> client.setStartingBalance(request, authorization, observer),
+                HttpStatus.OK, "Saldo de partida guardado", MovementRestMapper::balance);
         });
     }
 

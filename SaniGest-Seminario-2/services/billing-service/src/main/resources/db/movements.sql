@@ -7,6 +7,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_money_accounts_company_name ON money_accoun
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_money_accounts_company_code ON money_accounts (company_id, code);
 
+-- Saldo de partida: importe y fecha, o ninguno de los dos.
+ALTER TABLE money_accounts DROP CONSTRAINT IF EXISTS ck_money_accounts_starting_balance;
+ALTER TABLE money_accounts ADD CONSTRAINT ck_money_accounts_starting_balance
+    CHECK ((starting_balance IS NULL) = (starting_date IS NULL) AND (starting_balance IS NULL OR starting_balance >= 0));
+
 -- Migracion de la lista fija: hasta aqui las cuentas eran un texto en manual_movements.account. to_jsonb permite leer
 -- esas columnas sin fallar cuando ya no existen. Solo afecta a empresas con movimientos sin migrar.
 INSERT INTO money_accounts (id, company_id, code, name, type, active, created_at)

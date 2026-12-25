@@ -1,8 +1,9 @@
 import { delay, http } from 'msw'
-import { accountSchema, movementSchema, toMovementRequest } from '@/features/movements/model/schemas'
+import { accountSchema, movementSchema, startingBalanceSchema, toMovementRequest } from '@/features/movements/model/schemas'
 import {
   MOVEMENT_ORIGINS, MOVEMENT_TYPES, PAYMENT_METHODS,
-  type CreateMovementRequest, type MoneyAccount, type MovementDetail, type MovementRow, type MovementsSummary,
+  type AccountBalance, type CreateMovementRequest, type MoneyAccount, type MovementDetail, type MovementRow, type MovementsSummary,
+  type StartingBalance,
 } from '@/features/movements/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
@@ -14,7 +15,7 @@ import { companyOf, maskedConflict, dateParam, enumParam, fold, MOCK_LATENCY_MS,
  *
  * Es **autónomo**: sus cobros (`REC-9xxxxx`) y pagos (`PAG-9xxxxx`) no existen en cuentas por cobrar ni por pagar. Guarda
  * los movimientos en memoria por empresa. "Hoy" sale de `now` (inyectable): los datos de ejemplo se fechan respecto de
- * él. Los saldos van `null`: como en el backend, aún no está decidido cómo se calculan.
+ * él. Las cuentas empiezan sin saldo de partida, así que los saldos van `null` hasta fijar alguno.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -22,6 +23,8 @@ export const MOCK_USER = 'Usuario de prueba'
 
 type CompanyStore = {
   accounts: MoneyAccount[]
+  /** Por id de cuenta. */
+  starting: Map<string, StartingBalance>
   rows: MovementDetail[]
   nextManual: number
   /** Clave → movimiento del primer envío con ella. */
@@ -73,7 +76,7 @@ const manualNumber = (n: number) => `MOV-${pad(n, 6)}`
 function seed(companyId: number, today: string, extra: number): CompanyStore {
   const accountRef = (account?: MockAccount) => (account ? { id: accountIdOf(companyId, account), name: ACCOUNT_SEED[account].name } : null)
   const accounts = Object.entries(ACCOUNT_SEED).map(([key, value]) => ({ ...value, id: accountIdOf(companyId, key as MockAccount), active: true }))
-  const current: CompanyStore = { accounts, rows: [], nextManual: 1, idempotency: new Map() }
+  const current: CompanyStore = { accounts, starting: new Map(), rows: [], nextManual: 1, idempotency: new Map() }
   // Del más antiguo al más reciente, para que los números sean correlativos. Dos operaciones por día.
   for (let index = MOVEMENTS_SEED + extra - 1; index >= 0; index -= 1) {
     const row = SEED[index % SEED.length]
@@ -129,6 +132,28 @@ export function summaryOf(rows: readonly MovementRow[], scope: readonly Movement
       .sort((a, b) => Number(toCents(b.total) - toCents(a.total)) || a.category.localeCompare(b.category, 'es')),
     categories: unique(scope.map((r) => r.category)).sort((a, b) => a.localeCompare(b, 'es')),
   }
+}
+
+const sorted = (accounts: readonly MoneyAccount[]) => [...accounts].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+
+/** Saldo de partida más los movimientos desde ese día, como `MoneyAccountService`. */
+function balanceOf({ starting, rows }: CompanyStore, account: MoneyAccount, from = '', to = '9999-12-31'): AccountBalance {
+  const start = starting.get(account.id)
+  const base = { ...account, startingBalance: start?.amount ?? null, startingDate: start?.date ?? null }
+  if (!start || start.date > to) return { ...base, openingBalance: null, closingBalance: null }
+  const until = (keep: (date: string) => boolean) => fromCents(rows
+    .filter((r) => r.date >= start.date && r.date <= to && keep(r.date))
+    .reduce((sum, r) => {
+      if (r.destinationAccount?.id === account.id || (r.account?.id === account.id && r.type === 'INCOME')) return sum + toCents(r.amount)
+      return r.account?.id === account.id ? sum - toCents(r.amount) : sum
+    }, toCents(start.amount)))
+  return { ...base, openingBalance: until((date) => date < from), closingBalance: until(() => true) }
+}
+
+/** Suma de las cuentas con saldo; `null` si ninguna lo tiene. */
+function totalBalance(balances: readonly AccountBalance[], key: 'openingBalance' | 'closingBalance'): string | null {
+  const known = balances.map((b) => b[key]).filter((v) => v !== null)
+  return known.length === 0 ? null : fromCents(known.reduce((sum, v) => sum + toCents(v), 0n))
 }
 
 // === Validación del alta ===
@@ -192,8 +217,29 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
     http.get(accountsUrl, async ({ params, request }) => {
       const current = await accountStore(request, params.companyId)
       return 'accounts' in current
-        ? respond(200, true, 'Cuentas obtenidas', [...current.accounts].sort((a, b) => a.name.localeCompare(b.name, 'es')))
+        ? respond(200, true, 'Cuentas obtenidas', sorted(current.accounts))
         : current
+    }),
+    http.get(`${accountsUrl}/balances`, async ({ params, request }) => {
+      const current = await accountStore(request, params.companyId)
+      if (!('accounts' in current)) return current
+      const url = new URL(request.url)
+      const errors: string[] = []
+      const from = dateParam(url, 'from', errors)
+      const to = dateParam(url, 'to', errors)
+      if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
+      if (errors.length > 0) return invalid(errors)
+      return respond(200, true, 'Saldos obtenidos', sorted(current.accounts).map((a) => balanceOf(current, a, from, to)))
+    }),
+    http.put(`${accountsUrl}/:id/starting-balance`, async ({ params, request }) => {
+      const current = await accountStore(request, params.companyId)
+      if (!('accounts' in current)) return current
+      const parsed = startingBalanceSchema({ today: todayIso(now()) }).strict().safeParse(await request.json())
+      if (!parsed.success) return invalid(parsed.error.issues.map((i) => `${String(i.path[0] ?? 'body')}: ${i.message}`))
+      const account = current.accounts.find((a) => a.id === params.id)
+      if (!account) return respond(404, false, NOT_FOUND, null)
+      current.starting.set(account.id, parsed.data)
+      return respond(200, true, 'Saldo de partida guardado', balanceOf(current, account))
     }),
     http.post(accountsUrl, async ({ params, request }) => {
       const current = await accountStore(request, params.companyId)
@@ -222,7 +268,9 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       const size = queryInt(url, 'size', 1, 100, 20, errors)
       if (errors.length > 0) return invalid(errors)
 
-      const scope = companyStore(companyId, todayIso(now()), extra).rows.filter((r) =>
+      const current = companyStore(companyId, todayIso(now()), extra)
+      const balances = current.accounts.map((a) => balanceOf(current, a, from, to))
+      const scope = current.rows.filter((r) =>
         (!type || r.type === type) && (!origin || r.origin === origin) && (!method || r.method === method)
         && (!from || r.date >= from) && (!to || r.date <= to)
         && (!search || [r.number, r.concept, r.reference].some((v) => v !== null && fold(v).includes(fold(search)))))
@@ -232,7 +280,10 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       return respond(200, true, 'Movimientos obtenidos', {
         items: matching.slice(page * size, (page + 1) * size).map(toRow),
         page, size, totalElements: matching.length, totalPages: Math.ceil(matching.length / size),
-        summary: summaryOf(matching, scope),
+        summary: {
+          ...summaryOf(matching, scope),
+          openingBalance: totalBalance(balances, 'openingBalance'), closingBalance: totalBalance(balances, 'closingBalance'),
+        },
       })
     }),
     http.get(`${base}/:id`, async ({ params, request }) => {

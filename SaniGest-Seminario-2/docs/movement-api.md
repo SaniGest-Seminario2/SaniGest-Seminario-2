@@ -36,6 +36,19 @@ Cada empresa tiene su catálogo (`money_accounts`): cajas (`CASH`), bancos (`BAN
 - Los movimientos anteriores al catálogo usaban una lista fija. `db/movements.sql` los migra al arrancar y elimina las
   columnas antiguas: **volver a una versión anterior de billing-service exige restaurar la base**.
 
+### Saldos
+
+- Cada cuenta puede tener un **saldo de partida**: lo que había al **empezar** el día `startingDate`. Se puede corregir.
+- Desde ese día, incluido, suman las entradas y restan las salidas que lleven esa cuenta. Una transferencia interna resta
+  en el origen y suma en el destino.
+- En un período, el saldo inicial es el del comienzo de `from`, o el de partida si la cuenta empezó después. El final
+  incluye `to`. Así, final − inicial son siempre los movimientos contados.
+- Son `null` sin saldo de partida, o si este es posterior al período.
+- Los totales del listado suman las cuentas con saldo, también las inactivas. Solo dependen de `from` y `to`: con otro
+  filtro, inicial + `net` no tiene por qué dar el final.
+- Lo que tiene la cuenta sin especificar no cuenta en ninguna: conviene que el saldo de partida sea posterior.
+- El saldo de partida no puede ser negativo; el calculado, sí.
+
 ## Arquitectura
 
 ```
@@ -81,9 +94,9 @@ Frontend ──REST──▶ gateway-service ──gRPC MovementService──▶
 
 | Acción | Permiso | Roles |
 |---|---|---|
-| Listado y detalle | `FINANCE_READ` | OWNER, ADMIN, ACCOUNTANT, VIEWER |
+| Listado, detalle y saldos | `FINANCE_READ` | OWNER, ADMIN, ACCOUNTANT, VIEWER |
 | Leer las cuentas | `FINANCE_READ` o uno de los que registran dinero: `INVOICES_CREATE`, `PAYMENTS_CREATE`, `PURCHASES_CREATE`, `EXPENSES_CREATE`, `PAYABLES_MANAGE` | Los de cada permiso |
-| Registrar; crear y editar cuentas | `FINANCE_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
+| Registrar; crear y editar cuentas; fijar su saldo de partida | `FINANCE_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
 
 El CSV se arma en el navegador y lo limita `REPORTS_EXPORT`, solo en el frontend.
 
@@ -100,6 +113,8 @@ siempre positivo salvo `net`; fechas `AAAA-MM-DD` en `America/Santo_Domingo`.
 | `GET /companies/{companyId}/money-accounts` | 200 con todas las cuentas, por nombre |
 | `POST /companies/{companyId}/money-accounts` | 201 con la cuenta, activa |
 | `PUT /companies/{companyId}/money-accounts/{id}` | 200 con la cuenta |
+| `GET /companies/{companyId}/money-accounts/balances` | 200 con todas las cuentas y sus saldos, por nombre |
+| `PUT /companies/{companyId}/money-accounts/{id}/starting-balance` | 200 con la cuenta y su saldo actual |
 
 ### Listado
 
@@ -135,7 +150,7 @@ Del más reciente al más antiguo; no hay parámetro de orden. Parámetros, todo
 - `byDay`: del día más antiguo al más reciente, solo los que tienen entradas o salidas.
 - `expensesByCategory`: de mayor a menor.
 - `categories`: sin aplicar el filtro `category`, para que al elegir una no desaparezcan las demás.
-- `openingBalance` y `closingBalance`: siempre `null` por ahora (ver "Pendiente").
+- `openingBalance` y `closingBalance`: ver "Saldos". `null` si ninguna cuenta tiene saldo en el período.
 
 ### Detalle
 
@@ -184,6 +199,16 @@ Categorías:
 
 `name`: obligatorio, ≤ 60. El `PUT` no lleva versión: gana el último.
 
+```jsonc
+// GET …/balances?from=2026-12-01&to=2026-12-31 (ambos opcionales)
+{ "id": "…", "name": "Banco Popular", "type": "BANK", "active": true, "startingBalance": "1000.00",
+  "startingDate": "2026-12-01", "openingBalance": "1000.00", "closingBalance": "1250.00" }
+// PUT …/{id}/starting-balance: responde lo mismo, sin límite de fechas
+{ "amount": "1000.00", "date": "2026-12-01" }
+```
+
+`amount`: ≥ 0, 2 decimales. `date`: no posterior a hoy. Repetir el `PUT` da el mismo resultado.
+
 ## Errores
 
 | Código | Caso |
@@ -197,5 +222,4 @@ Categorías:
 
 ## Pendiente
 
-- **Saldos inicial y final**: hace falta que la empresa indique el saldo de partida de cada cuenta.
 - Anular un movimiento manual, adjuntar el documento de soporte y exportar en el servidor.

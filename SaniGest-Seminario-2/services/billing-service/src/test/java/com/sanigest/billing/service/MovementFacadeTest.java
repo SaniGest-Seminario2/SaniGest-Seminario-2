@@ -51,9 +51,22 @@ class MovementFacadeTest {
             assertEquals(List.of(), facade.accounts(10, "Bearer t"));
         }
         grant("INVOICES_CREATE");
+        // Elegir una cuenta no da a ver cuánto tiene.
+        assertEquals(ErrorCode.PERMISSION_DENIED,
+            assertThrows(ServiceException.class, () -> facade.balances(10, null, null, "Bearer t")).getCode());
         assertEquals(ErrorCode.PERMISSION_DENIED,
             assertThrows(ServiceException.class, () -> facade.list(new com.sanigest.billing.dtos.MovementQuery(10, 0,
                 20, "", null, null, null, null, null, null), "Bearer t", m -> m)).getCode());
+    }
+
+    @Test
+    void onlyWhoManagesFinancesSetsTheStartingBalance() {
+        grant("FINANCE_READ");
+        var command = new com.sanigest.billing.dtos.StartingBalanceCommand(10, java.util.UUID.randomUUID(),
+            java.math.BigDecimal.ONE, java.time.LocalDate.parse("2027-01-01"));
+        assertEquals(ErrorCode.PERMISSION_DENIED,
+            assertThrows(ServiceException.class, () -> facade.startWith(command, "Bearer t")).getCode());
+        verifyNoInteractions(accounts);
     }
 
     @Test

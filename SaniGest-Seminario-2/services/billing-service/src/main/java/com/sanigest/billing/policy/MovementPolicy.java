@@ -2,6 +2,7 @@ package com.sanigest.billing.policy;
 
 import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
+import com.sanigest.billing.dtos.StartingBalanceCommand;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.validation.ValidationErrors;
 
@@ -58,6 +59,15 @@ public final class MovementPolicy {
         if (c.name() == null) errors.reject("name", REQUIRED);
         maxLength("name", c.name(), MAX_ACCOUNT_NAME, errors);
         if (c.type() == null) errors.reject("type", REQUIRED);
+    }
+
+    /** Que la fecha no sea futura lo comprueba {@code MoneyAccountService}, que conoce "hoy". */
+    public static void validate(StartingBalanceCommand c, ValidationErrors errors) {
+        if (c.amount() == null) errors.reject("amount", REQUIRED);
+        else if (c.amount().stripTrailingZeros().scale() > 2) errors.reject("amount", PaymentPolicy.AMOUNT_DECIMALS);
+        else if (c.amount().signum() < 0) errors.reject("amount", "No puede ser negativo");
+        else if (c.amount().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "Excede el máximo permitido");
+        if (c.date() == null) errors.reject("date", REQUIRED);
     }
 
     private static void transfer(RegisterMovementCommand c, ValidationErrors errors) {

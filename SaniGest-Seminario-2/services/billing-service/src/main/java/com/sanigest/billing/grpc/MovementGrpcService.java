@@ -3,8 +3,11 @@ package com.sanigest.billing.grpc;
 import com.sanigest.billing.mappers.MovementGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
 import com.sanigest.billing.service.MovementFacade;
+import com.sanigest.contract.billing.v1.AccountBalance;
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.GetMovementRequest;
+import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
+import com.sanigest.contract.billing.v1.ListAccountBalancesResponse;
 import com.sanigest.contract.billing.v1.ListMoneyAccountsRequest;
 import com.sanigest.contract.billing.v1.ListMoneyAccountsResponse;
 import com.sanigest.contract.billing.v1.ListMovementsRequest;
@@ -13,6 +16,7 @@ import com.sanigest.contract.billing.v1.MoneyAccount;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
 import com.sanigest.contract.billing.v1.MovementServiceGrpc;
 import com.sanigest.contract.billing.v1.RegisterMovementRequest;
+import com.sanigest.contract.billing.v1.SetStartingBalanceRequest;
 import com.sanigest.contract.billing.v1.UpdateMoneyAccountRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
@@ -41,6 +45,8 @@ public class MovementGrpcService extends MovementServiceGrpc.MovementServiceImpl
     private static final String LIST_ACCOUNTS = "ListMoneyAccounts";
     private static final String CREATE_ACCOUNT = "CreateMoneyAccount";
     private static final String UPDATE_ACCOUNT = "UpdateMoneyAccount";
+    private static final String LIST_BALANCES = "ListAccountBalances";
+    private static final String SET_STARTING_BALANCE = "SetStartingBalance";
 
     private final MovementGrpcMapper mapper;
     private final MovementFacade movements;
@@ -99,6 +105,25 @@ public class MovementGrpcService extends MovementServiceGrpc.MovementServiceImpl
         GrpcUnaryHandler.unary(log, UPDATE_ACCOUNT, observer,
             () -> mapper.toAccount(movements.saveAccount(mapper.toCommand(request), bearer())),
             listener(UPDATE_ACCOUNT));
+    }
+
+    @Override
+    public void listAccountBalances(ListAccountBalancesRequest request,
+            StreamObserver<ListAccountBalancesResponse> observer) {
+        GrpcUnaryHandler.unary(log, LIST_BALANCES, observer, () -> {
+            var range = mapper.toRange(request);
+            return mapper.toBalances(movements.balances(range.companyId(), range.from(), range.to(), bearer()));
+        }, listener(LIST_BALANCES));
+    }
+
+    @Override
+    public void setStartingBalance(SetStartingBalanceRequest request, StreamObserver<AccountBalance> observer) {
+        GrpcUnaryHandler.unary(log, SET_STARTING_BALANCE, observer, () -> {
+            var command = mapper.toCommand(request);
+            var balance = movements.startWith(command, bearer());
+            log.info("{}: companyId={}, accountId={}", SET_STARTING_BALANCE, command.companyId(), command.accountId());
+            return mapper.toBalance(balance);
+        }, listener(SET_STARTING_BALANCE));
     }
 
     private static String bearer() {

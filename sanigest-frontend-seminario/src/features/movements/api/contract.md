@@ -21,8 +21,10 @@ notas en el mismo PR.
 - **Filtros en la URL**: `q` (al API como `search`), `from`, `to`, `type`, `origin`, `method`, `category` y `page`.
 - **Vistas**: un botón alterna el listado y "Flujo de efectivo por fecha" (`view=flow` en la URL, no va al API). Los
   filtros solo se ven en el listado, pero siguen aplicados en el flujo, que lo avisa.
-- **Indicadores y gráficos**: siempre del `summary`; el cliente no suma filas ni calcula saldos. `openingBalance` y
-  `closingBalance` llegan `null` por ahora.
+- **Indicadores y gráficos**: siempre del `summary`; el cliente no suma filas ni calcula saldos.
+- **Saldos**: suman las cuentas con saldo de partida y solo dependen de las fechas. Con `null` se muestra "Sin datos". Una
+  nota bajo los indicadores dice qué cuentas activas faltan (`balanceNotes`, con `GET /money-accounts/balances`).
+- **Saldo de partida**: se fija o corrige en "Cuentas", que también muestra el saldo actual de cada una.
 - **Pagos a proveedores y compras de contado**: llegan a billing-service por Kafka; uno recién registrado puede tardar unos segundos en
   aparecer.
 - **Idempotencia**: una clave por apertura del formulario. Tras un 504 los campos se bloquean y solo cabe "Reintentar"

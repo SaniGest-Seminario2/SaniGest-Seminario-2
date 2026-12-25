@@ -63,7 +63,7 @@ dialog.formModal {
   gap: 16px;
   /* Reinicio del <fieldset>. */
   border: 0;
-  margin: 0;
+  margin: 0 0 16px;
   padding: 0;
   min-width: 0;
 }
@@ -84,6 +84,12 @@ dialog.formModal {
   gap: 12px;
   padding: 10px 0;
   border-bottom: 1px solid var(--color-bg);
+}
+.accountActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 .accounts strong {
   overflow-wrap: anywhere;
