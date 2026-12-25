@@ -12,7 +12,10 @@ public enum NotificationType {
     COMPANY_INVITATION(true, true, true),
 
     /** Factura emitida enviada al cliente: companyId y referenceId (id de la factura) obligatorios; no vence. */
-    INVOICE_ISSUED(true, true, false);
+    INVOICE_ISSUED(true, true, false),
+
+    /** Aviso sobre la suscripción de la empresa: companyId y referenceId (también la empresa) obligatorios; no vence. */
+    SUBSCRIPTION_NOTICE(true, true, false);
 
     private final boolean requiresCompany;
     private final boolean requiresReference;

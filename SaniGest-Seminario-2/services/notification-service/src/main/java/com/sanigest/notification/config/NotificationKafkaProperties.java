@@ -41,6 +41,7 @@ public record NotificationKafkaProperties(
      * @param groupId           consumer group exclusivo de Notification Service
      * @param invitationTopic   topic de entrega de invitaciones
      * @param invoiceTopic      topic de facturas emitidas que se envían por correo
+     * @param subscriptionTopic topic de avisos sobre la suscripción
      * @param autoOffsetReset   {@code earliest} (grupo nuevo: procesa lo retenido) o {@code latest}; no afecta a un
      *                          grupo con offsets confirmados
      * @param maxPollRecords    registros por poll
@@ -51,6 +52,7 @@ public record NotificationKafkaProperties(
         @DefaultValue("sanigest-notification-service-v1") String groupId,
         @DefaultValue("company.invitation.delivery.v1") String invitationTopic,
         @DefaultValue("billing.invoice-notifications.v1") String invoiceTopic,
+        @DefaultValue("company.subscription-notifications.v1") String subscriptionTopic,
         @DefaultValue("earliest") String autoOffsetReset,
         @DefaultValue("20") int maxPollRecords,
         @DefaultValue("500ms") Duration pollTimeout,
@@ -64,6 +66,7 @@ public record NotificationKafkaProperties(
             requireText(groupId, "notification.kafka.consumer.group-id");
             requireText(invitationTopic, "notification.kafka.consumer.invitation-topic");
             requireText(invoiceTopic, "notification.kafka.consumer.invoice-topic");
+            requireText(subscriptionTopic, "notification.kafka.consumer.subscription-topic");
             requireText(autoOffsetReset, "notification.kafka.consumer.auto-offset-reset");
             autoOffsetReset = autoOffsetReset.strip().toLowerCase(Locale.ROOT);
             if (!Set.of("earliest", "latest").contains(autoOffsetReset)) {

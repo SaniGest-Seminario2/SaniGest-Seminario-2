@@ -82,6 +82,20 @@ public class SubscriptionBilling {
         }
     }
 
+    /** Avisos de vencimiento. Sin pasarela no hay: nada se bloquea y nadie podría pagar. */
+    public void notifyDue() {
+        if (gateway == null) {
+            return;
+        }
+        for (Long companyId : service.companiesWithDueNotice(BATCH)) {
+            try {
+                service.sendDueNotice(companyId);
+            } catch (RuntimeException e) {
+                log.error("No se pudo avisar del vencimiento: companyId={}", companyId, e);
+            }
+        }
+    }
+
     private PaymentGateway requireGateway() {
         if (gateway == null) {
             throw new ServiceException(ErrorCode.UNAVAILABLE, NO_GATEWAY);

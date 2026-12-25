@@ -70,12 +70,15 @@ company:
     period: ${SUBSCRIPTION_PERIOD:P1M}
     retry-interval: ${SUBSCRIPTION_RETRY_INTERVAL:1d}
     check-interval: ${SUBSCRIPTION_CHECK_INTERVAL:1m}
+    # Antelacion del correo "tu prueba (o tu plan cancelado) termina pronto".
+    reminder: ${SUBSCRIPTION_REMINDER:3d}
     # Precios PROVISIONALES en DOP: decidir antes de cobrar.
     basic-price: ${SUBSCRIPTION_BASIC_PRICE:1500.00}
     pro-price: ${SUBSCRIPTION_PRO_PRICE:3500.00}
   outbox:
     topics:
       invitation-delivery: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
+      subscription-notifications: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:company.subscription-notifications.v1}
     # Outbox Publisher (at-least-once). lease-duration >= 2 x publish-timeout y
     # publish-timeout > kafka.producer.max-block + delivery-timeout; se valida al arrancar.
     publisher:

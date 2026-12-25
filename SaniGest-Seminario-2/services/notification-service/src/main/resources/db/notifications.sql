@@ -96,4 +96,4 @@ ALTER TABLE notifications
 -- Al anadir un valor a NotificationType, anadirlo tambien aqui.
 ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS notifications_type_check,
-    ADD CONSTRAINT notifications_type_check CHECK (type IN ('COMPANY_INVITATION', 'INVOICE_ISSUED'));
+    ADD CONSTRAINT notifications_type_check CHECK (type IN ('COMPANY_INVITATION', 'INVOICE_ISSUED', 'SUBSCRIPTION_NOTICE'));

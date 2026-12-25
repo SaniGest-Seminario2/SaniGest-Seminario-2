@@ -1,6 +1,7 @@
 package com.sanigest.company.repository;
 
 import com.sanigest.company.entity.CompanySubscription;
+import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
 
 import jakarta.persistence.LockModeType;
 
@@ -23,6 +24,24 @@ public interface CompanySubscriptionRepository extends JpaRepository<CompanySubs
     Optional<CompanySubscription> findByCompanyIdForUpdate(@Param("companyId") Long companyId);
 
     List<CompanySubscription> findByNextChargeAtLessThanEqualOrderByNextChargeAt(Instant now, Limit limit);
+
+    /**
+     * Empresas con un aviso de vencimiento por enviar; el aviso lo decide {@link CompanySubscription#dueNotice}.
+     *
+     * @param soon   {@code now} más la antelación del recordatorio
+     * @param recent antes de este momento, un paso a solo lectura ya no se avisa
+     */
+    @Query("""
+        SELECT s.companyId FROM CompanySubscription s
+        WHERE (s.lastNotice IS NULL AND (s.paid = false OR s.autoRenew = false) AND s.periodEnd > :now AND s.periodEnd <= :soon)
+           OR (s.paid = false AND s.periodEnd <= :now AND s.graceUntil > :now
+               AND (s.lastNotice IS NULL OR s.lastNotice <> :trialEnded))
+           OR ((s.lastNotice IS NULL OR s.lastNotice <> :readOnly)
+               AND ((s.paid = true AND s.autoRenew = false AND s.periodEnd <= :now AND s.periodEnd > :recent)
+                   OR ((s.paid = false OR s.autoRenew = true) AND s.graceUntil <= :now AND s.graceUntil > :recent)))
+        ORDER BY s.periodEnd""")
+    List<Long> findCompanyIdsWithDueNotice(@Param("now") Instant now, @Param("soon") Instant soon,
+        @Param("recent") Instant recent, @Param("trialEnded") Kind trialEnded, @Param("readOnly") Kind readOnly, Limit limit);
 
     /** Empresas anteriores a las suscripciones. */
     @Query("SELECT c.id FROM Company c WHERE NOT EXISTS (SELECT 1 FROM CompanySubscription s WHERE s.companyId = c.id)")

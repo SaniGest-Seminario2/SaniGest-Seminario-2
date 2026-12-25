@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 import com.sanigest.notification.dtos.TemplateIdentifier;
 import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
 import com.sanigest.notification.handlers.InvoiceIssuedEventHandler;
+import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
 
 /**
  * Catálogo cerrado de plantillas: qué plantilla corresponde a cada {@link NotificationType}, con qué versiones, idiomas
@@ -49,6 +50,14 @@ public class NotificationTemplateCatalog {
     /** Variables que {@code invoice-issued} v1 muestra solo si llegan: RNC del emisor y sello de la DGII. */
     public static final Set<String> INVOICE_ISSUED_OPTIONAL = Set.of(
         "issuerTaxId", "testNotice", "securityCode", "signedAt", "qrUrl", "qrImage");
+
+    /** Variables de {@code subscription-notice} v1 (obligatorias, todas texto ya formateado). */
+    public static final Set<String> SUBSCRIPTION_NOTICE_VARIABLES = Set.of(
+        "applicationName", "companyName", "heading", "message", "planName", "actionLabel", "actionLink");
+
+    /** Detalle que {@code subscription-notice} v1 muestra solo si llega. */
+    public static final Set<String> SUBSCRIPTION_NOTICE_OPTIONAL = Set.of(
+        "amount", "card", "declineReason", "dateLabel", "date");
 
     private static final Pattern RESOURCE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*/v[1-9][0-9]{0,3}/[a-z]{2,3}/email\\.(?:html|txt)");
 
@@ -90,7 +99,10 @@ public class NotificationTemplateCatalog {
                 Set.of()),
             NotificationType.INVOICE_ISSUED, new Definition(NotificationType.INVOICE_ISSUED,
                 InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", INVOICE_ISSUED_VARIABLES,
-                INVOICE_ISSUED_OPTIONAL)));
+                INVOICE_ISSUED_OPTIONAL),
+            NotificationType.SUBSCRIPTION_NOTICE, new Definition(NotificationType.SUBSCRIPTION_NOTICE,
+                SubscriptionNoticeEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", SUBSCRIPTION_NOTICE_VARIABLES,
+                SUBSCRIPTION_NOTICE_OPTIONAL)));
     }
 
     NotificationTemplateCatalog(Map<NotificationType, Definition> definitions) {

@@ -17,11 +17,18 @@ public record OutboxProperties(@DefaultValue Topics topics) {
     /**
      * @param invitationDelivery topic de entrega de invitaciones; transporta material secreto cifrado, por lo
      *                           que su acceso debe restringirse al consumidor autorizado
+     * @param subscriptionNotifications topic de los correos sobre la suscripción
      */
-    public record Topics(@DefaultValue("company.invitation.delivery.v1") String invitationDelivery) {
+    public record Topics(@DefaultValue("company.invitation.delivery.v1") String invitationDelivery,
+                         @DefaultValue("company.subscription-notifications.v1") String subscriptionNotifications) {
         public Topics {
-            if (invitationDelivery == null || !TOPIC_NAME.matcher(invitationDelivery).matches()) {
-                throw new IllegalArgumentException("company.outbox.topics.invitation-delivery no es un nombre de topic válido");
+            requireTopic(invitationDelivery, "invitation-delivery");
+            requireTopic(subscriptionNotifications, "subscription-notifications");
+        }
+
+        private static void requireTopic(String topic, String property) {
+            if (topic == null || !TOPIC_NAME.matcher(topic).matches()) {
+                throw new IllegalArgumentException("company.outbox.topics." + property + " no es un nombre de topic válido");
             }
         }
     }

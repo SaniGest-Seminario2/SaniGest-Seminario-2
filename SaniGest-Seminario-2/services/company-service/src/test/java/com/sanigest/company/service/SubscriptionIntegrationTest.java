@@ -54,7 +54,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({CompanyService.class, SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class,
     SubscriptionConfig.class, SimulatedPaymentGateway.class, CompanyAuthorizationService.class, CompanyQueryService.class,
-    AuditTrail.class, SubscriptionIntegrationTest.Beans.class})
+    AuditTrail.class, SubscriptionNotices.class, OutboxEventService.class,
+    com.sanigest.company.mappers.OutboxPayloadSerializer.class, SubscriptionIntegrationTest.Beans.class})
 @DirtiesContext
 class SubscriptionIntegrationTest {
 
@@ -372,6 +373,121 @@ class SubscriptionIntegrationTest {
         service.backfillTrial(id);
 
         assertEquals(START.plus(Duration.ofDays(30)), billing.get(id, OWNER).periodEnd());
+    }
+
+    @Test
+    void theTrialWarnsOnceBeforeEndingOnceWhenItEndsAndOnceWhenItBlocks() {
+        long id = company();
+        clock.advance(Duration.ofDays(27).minusSeconds(1));
+        notifyTwice();
+        assertEquals(List.of(), notices(id));
+
+        clock.advance(Duration.ofSeconds(1));
+        notifyTwice();
+        assertEquals(List.of("TRIAL_ENDING"), notices(id));
+        clock.advance(Duration.ofDays(3));
+        notifyTwice();
+        assertEquals(List.of("TRIAL_ENDING", "TRIAL_ENDED"), notices(id));
+        clock.advance(Duration.ofDays(5));
+        notifyTwice();
+        assertEquals(List.of("TRIAL_ENDING", "TRIAL_ENDED", "READ_ONLY"), notices(id));
+
+        var data = jdbc.queryForMap("SELECT topic, partition_key, payload #>> '{data,recipientEmail}' AS email, "
+            + "payload #>> '{data,date}' AS date FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
+            + "AND aggregate_id = ? AND payload #>> '{data,kind}' = 'TRIAL_ENDED'", String.valueOf(id));
+        assertEquals("company.subscription-notifications.v1", data.get("topic"));
+        assertEquals(String.valueOf(id), data.get("partition_key"));
+        assertEquals("contacto@example.com", data.get("email"));
+        assertEquals(START.plus(Duration.ofDays(35)).toString(), data.get("date"));
+    }
+
+    @Test
+    void aLongExpiredCompanyAndOneWithoutTrialAreNotWarned() {
+        long expired = company("401007552");
+        long withoutTrial = company("401007552");
+        notifyTwice();
+        clock.advance(Duration.ofDays(36));
+        notifyTwice();
+        assertEquals(List.of(), notices(expired));
+        assertEquals(List.of(), notices(withoutTrial));
+    }
+
+    @Test
+    void everyChargeIsConfirmedAndOnlyTheFirstDeclinedRenewalIsWarned() {
+        long id = company();
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
+        billing.confirmCheckout(id, OWNER, checkout.getId(), "DECLINED");
+        assertEquals(List.of(), notices(id), "El rechazo ya se ve en pantalla");
+        billing.confirmCheckout(id, OWNER, checkout.getId(), "RENEWAL_FAILS");
+        billing.confirmCheckout(id, OWNER, checkout.getId(), "RENEWAL_FAILS");
+        assertEquals(List.of("PAYMENT_APPROVED"), notices(id));
+
+        clock.set(billing.get(id, OWNER).periodEnd());
+        for (int day = 0; day < 6; day++) {
+            billing.renewDue();
+            notifyTwice();
+            clock.advance(Duration.ofDays(1));
+        }
+        assertEquals(List.of("PAYMENT_APPROVED", "RENEWAL_DECLINED", "READ_ONLY"), notices(id));
+        var declined = jdbc.queryForMap("SELECT payload #>> '{data,amount}' AS amount, payload #>> '{data,card}' AS card, "
+            + "payload #>> '{data,declineReason}' AS reason FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
+            + "AND aggregate_id = ? AND payload #>> '{data,kind}' = 'RENEWAL_DECLINED'", String.valueOf(id));
+        assertEquals("3500.00", declined.get("amount"));
+        assertEquals("Mastercard terminada en 0341", declined.get("card"));
+        assertEquals("Fondos insuficientes", declined.get("reason"));
+
+        pay(id, "APPROVED");
+        clock.set(billing.get(id, OWNER).periodEnd());
+        billing.renewDue();
+        notifyTwice();
+        assertEquals(List.of("PAYMENT_APPROVED", "RENEWAL_DECLINED", "READ_ONLY", "PAYMENT_APPROVED", "PAYMENT_APPROVED"),
+            notices(id));
+    }
+
+    @Test
+    void aCanceledPlanWarnsBeforeItEndsAndAnActiveOneDoesNot() {
+        long canceled = company();
+        long active = company();
+        pay(canceled, "APPROVED");
+        pay(active, "APPROVED");
+        billing.updateRenewal(canceled, OWNER, false, SubscriptionPlan.PRO);
+        var end = billing.get(canceled, OWNER).periodEnd();
+
+        clock.set(end.minus(Duration.ofDays(3)));
+        notifyTwice();
+        // Reactivar y volver a cancelar no repite el aviso.
+        billing.updateRenewal(canceled, OWNER, true, SubscriptionPlan.PRO);
+        billing.updateRenewal(canceled, OWNER, false, SubscriptionPlan.PRO);
+        notifyTwice();
+        assertEquals(List.of("PAYMENT_APPROVED", "PLAN_ENDING"), notices(canceled));
+        clock.set(end);
+        notifyTwice();
+        assertEquals(List.of("PAYMENT_APPROVED", "PLAN_ENDING", "READ_ONLY"), notices(canceled));
+        assertEquals(List.of("PAYMENT_APPROVED"), notices(active));
+    }
+
+    @Test
+    void twoInstancesAtOnceSendASingleNotice() throws Exception {
+        long id = company();
+        clock.advance(Duration.ofDays(28));
+        Callable<Void> send = () -> {
+            service.sendDueNotice(id);
+            return null;
+        };
+        try (var pool = Executors.newFixedThreadPool(4)) {
+            for (var result : pool.invokeAll(List.of(send, send, send, send))) result.get();
+        }
+        assertEquals(List.of("TRIAL_ENDING"), notices(id));
+    }
+
+    private void notifyTwice() {
+        billing.notifyDue();
+        billing.notifyDue();
+    }
+
+    private List<String> notices(long id) {
+        return jdbc.queryForList("SELECT payload #>> '{data,kind}' FROM outbox_events WHERE aggregate_type = "
+            + "'COMPANY_SUBSCRIPTION' AND aggregate_id = ? ORDER BY created_at", String.class, String.valueOf(id));
     }
 
     private long company() {

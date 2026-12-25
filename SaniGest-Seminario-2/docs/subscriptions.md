@@ -67,6 +67,29 @@ servicios no cambian: reciben la decisión por `CheckPermissions`.
 - Solo el OWNER paga o cambia la renovación (`SUBSCRIPTION_MANAGE`); el ADMIN consulta (`SUBSCRIPTION_READ`).
 - SaniGest nunca recibe el número de la tarjeta: guarda el token de la pasarela, la marca y los últimos 4 dígitos.
 
+## Correos
+
+Llegan al correo registrado de la empresa: los vencimientos ocurren sin ningún usuario conectado y company-service no
+guarda el correo del propietario.
+
+| Aviso | Cuándo |
+|---|---|
+| `TRIAL_ENDING` | 3 días antes de que termine la prueba (`SUBSCRIPTION_REMINDER`) |
+| `TRIAL_ENDED` | Terminó la prueba y empezó la gracia |
+| `PLAN_ENDING` | 3 días antes de que termine un plan con la renovación cancelada |
+| `READ_ONLY` | La empresa quedó en solo lectura |
+| `PAYMENT_APPROVED` | Cada cobro aprobado: primer pago, paso a Pro o renovación |
+| `RENEWAL_DECLINED` | Primer rechazo de una renovación. Los reintentos diarios no repiten el correo |
+
+- Cada aviso de vencimiento sale una vez por periodo (`company_subscriptions.last_notice`, que se borra al pagar).
+- No se avisa de un rechazo al pagar en pantalla, ni a una empresa creada sin prueba: ya lo ven en el momento.
+- Una empresa que lleva más de un día en solo lectura no recibe el aviso: evita un envío masivo al activar los pagos.
+- Sin pasarela no hay avisos de vencimiento, porque nada se bloquea.
+- El aviso se guarda en el outbox en la misma transacción que el cobro o el cambio. Contrato
+  `company.subscription.notice` v1 (`SubscriptionNoticeEvent`), topic `company.subscription-notifications.v1`
+  (`COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC`), clave = companyId. Notification Service usa la plantilla
+  `subscription-notice` v1.
+
 ## API (gateway)
 
 | Método | Ruta | Cuerpo |
@@ -102,10 +125,11 @@ SUBSCRIPTION_GRACE_DURATION=3m
 SUBSCRIPTION_PERIOD=10m
 SUBSCRIPTION_RETRY_INTERVAL=1m
 SUBSCRIPTION_CHECK_INTERVAL=30s
+SUBSCRIPTION_REMINDER=3m
 ```
 
 y `docker compose up -d company-service`. Las duraciones se aplican a las pruebas y pagos nuevos: crea una empresa nueva,
-con un RNC que no hayas usado.
+con un RNC que no hayas usado. Los correos se ven en Mailpit (http://localhost:8025).
 
 ## Pasarela
 
@@ -121,5 +145,4 @@ lectura de inmediato.
 
 - Pasarela real (Azul) y su página de pago.
 - Precios definitivos: los de `config-data/company-service.yml` son provisionales.
-- Correos de vencimiento, pago y rechazo.
 - Panel de plataforma para los dueños de SaniGest.
