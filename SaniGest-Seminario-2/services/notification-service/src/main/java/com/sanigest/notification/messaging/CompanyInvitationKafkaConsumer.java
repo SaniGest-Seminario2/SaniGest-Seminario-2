@@ -28,8 +28,9 @@ import com.sanigest.notification.service.RejectedMessageService;
 
 /**
  * Consumidor de un topic de notificaciones sobre {@link MessagingService#subscribeRecords}: el de invitaciones
- * ({@code company.invitation.delivery.v1}, {@link #CONSUMER_NAME}) y el de facturas emitidas
- * ({@code billing.invoice-notifications.v1}, {@link #INVOICE_CONSUMER_NAME}). Cada uno con su validador y su
+ * ({@code company.invitation.delivery.v1}, {@link #CONSUMER_NAME}), el de facturas emitidas
+ * ({@code billing.invoice-notifications.v1}, {@link #INVOICE_CONSUMER_NAME}) y el de avisos de suscripción
+ * ({@code company.subscription-notifications.v1}, {@link #SUBSCRIPTION_CONSUMER_NAME}). Cada uno con su validador y su
  * nombre de consumidor en el Inbox.
  * <p>
  * {@link #onRecord} se ejecuta en el hilo del consumidor de kafka-messaging, de forma secuencial por partición.
@@ -52,6 +53,8 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
     public static final String CONSUMER_NAME = "notification-service:company-invitation-delivery";
     /** Consumidor lógico de las facturas emitidas. No cambiar: es parte de la clave de deduplicación. */
     public static final String INVOICE_CONSUMER_NAME = "notification-service:invoice-issued";
+    /** Consumidor lógico de los avisos de suscripción. No cambiar: es parte de la clave de deduplicación. */
+    public static final String SUBSCRIPTION_CONSUMER_NAME = "notification-service:subscription-notice";
 
     static final String PERSISTENCE_REJECTED = "PERSISTENCE_REJECTED";
     static final String NO_HANDLER = "NO_HANDLER";

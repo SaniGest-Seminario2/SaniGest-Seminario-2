@@ -56,6 +56,10 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        # Avisos sobre la suscripcion que se envian por correo (Company -> Notification). Clave = companyId.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:-company.subscription-notifications.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
         # Ventas y compras registradas para analitica (Billing/Purchasing -> Analytics). Clave = companyId.
         # Sin datos personales: 30 dias de retencion para poder reconstruir proyecciones.
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
@@ -226,6 +230,7 @@ services:
       INVITATION_ENCRYPTION_KEY_ID: ${INVITATION_ENCRYPTION_KEY_ID:-invitation-key-v1}
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
+      COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:-company.subscription-notifications.v1}
       OUTBOX_PUBLISHER_ENABLED: ${OUTBOX_PUBLISHER_ENABLED:-true}
       # Suscripciones (docs/subscriptions.md). La pasarela simulada solo la activan compose.override.yml (local) y compose.dev.yml (dev).
       SUBSCRIPTION_TRIAL_DURATION: ${SUBSCRIPTION_TRIAL_DURATION:-30d}
@@ -233,6 +238,7 @@ services:
       SUBSCRIPTION_PERIOD: ${SUBSCRIPTION_PERIOD:-P1M}
       SUBSCRIPTION_RETRY_INTERVAL: ${SUBSCRIPTION_RETRY_INTERVAL:-1d}
       SUBSCRIPTION_CHECK_INTERVAL: ${SUBSCRIPTION_CHECK_INTERVAL:-1m}
+      SUBSCRIPTION_REMINDER: ${SUBSCRIPTION_REMINDER:-3d}
       SUBSCRIPTION_BASIC_PRICE: ${SUBSCRIPTION_BASIC_PRICE:-1500.00}
       SUBSCRIPTION_PRO_PRICE: ${SUBSCRIPTION_PRO_PRICE:-3500.00}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
@@ -722,6 +728,7 @@ services:
       # el consumidor reintenta la conexion en su propio hilo y la liveness no depende del broker.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
+      COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:-company.subscription-notifications.v1}
       BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
       NOTIFICATION_KAFKA_ENABLED: ${NOTIFICATION_KAFKA_ENABLED:-true}
       NOTIFICATION_KAFKA_GROUP_ID: ${NOTIFICATION_KAFKA_GROUP_ID:-sanigest-notification-service-v1}

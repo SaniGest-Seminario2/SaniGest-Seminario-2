@@ -105,7 +105,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
-    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
+    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
     CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,

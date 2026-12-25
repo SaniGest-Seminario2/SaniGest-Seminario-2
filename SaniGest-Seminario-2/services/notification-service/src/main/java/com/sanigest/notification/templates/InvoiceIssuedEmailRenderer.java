@@ -123,7 +123,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
 
     /** Variables de {@code invoice-issued} v1 desde el snapshot, ya formateadas. */
     static Map<String, Object> variables(NotificationDeliveryData n, Locale locale, ZoneId zone) {
-        JsonNode t = read(n);
+        JsonNode t = read(n, InvoiceIssuedEventValidator.SOURCE_SERVICE);
         String invoiceId = text(t, "invoiceId");
         JsonNode companyId = t.get("companyId");
         boolean consistent = invoiceId.equals(n.referenceId())
@@ -193,8 +193,8 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
             + "-" + digits.charAt(last);
     }
 
-    private static JsonNode read(NotificationDeliveryData n) {
-        if (n.templateData() == null || !InvoiceIssuedEventValidator.SOURCE_SERVICE.equals(n.sourceService())) {
+    static JsonNode read(NotificationDeliveryData n, String sourceService) {
+        if (n.templateData() == null || !sourceService.equals(n.sourceService())) {
             throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
         JsonNode t;
@@ -209,7 +209,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         return t;
     }
 
-    private static void requireEligible(NotificationDeliveryData n, UUID claimId) {
+    static void requireEligible(NotificationDeliveryData n, UUID claimId) {
         boolean allowed = n.status() != null && switch (n.status()) {
             case PENDING -> claimId == null;
             case PROCESSING -> claimId != null && claimId.equals(n.claimId());
@@ -220,7 +220,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         }
     }
 
-    private static boolean recipientMatches(String snapshotRecipient, String notificationRecipient) {
+    static boolean recipientMatches(String snapshotRecipient, String notificationRecipient) {
         try {
             String normalized = RecipientPolicy.normalize(NotificationChannel.EMAIL, notificationRecipient);
             return normalized.equals(notificationRecipient)
@@ -231,7 +231,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
     }
 
     /** Nombre apto para el asunto y el cuerpo: sin caracteres de control ni secuencias que el asunto rechaza. */
-    private static String safeName(String value) {
+    static String safeName(String value) {
         String stripped = value.strip();
         if (stripped.isEmpty() || CONTROL.matcher(stripped).find() || !EmailSubjectPolicy.isSafeFragment(stripped)) {
             throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
@@ -239,7 +239,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         return stripped;
     }
 
-    private static String text(JsonNode parent, String name) {
+    static String text(JsonNode parent, String name) {
         JsonNode node = parent.get(name);
         if (node == null || !node.isString() || node.stringValue().isBlank()) {
             throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
@@ -247,7 +247,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         return node.stringValue();
     }
 
-    private static String optional(JsonNode parent, String name) {
+    static String optional(JsonNode parent, String name) {
         JsonNode node = parent.get(name);
         return node == null || node.isNull() ? null : text(parent, name);
     }
@@ -272,7 +272,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         return CURRENCY + " " + format.format(value);
     }
 
-    private static NotificationRenderingException failure(RenderingFailure failure) {
+    static NotificationRenderingException failure(RenderingFailure failure) {
         return new NotificationRenderingException(failure);
     }
 }

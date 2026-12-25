@@ -16,6 +16,7 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySubscriptionRepository;
 import com.sanigest.company.repository.SubscriptionCheckoutRepository;
 import com.sanigest.company.repository.SubscriptionPaymentRepository;
+import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -47,6 +48,8 @@ public class SubscriptionService {
     static final String ASSISTANT_EXHAUSTED = "La empresa ya usó las %d preguntas al asistente que incluye su plan este mes";
     static final String ASSISTANT_READ_ONLY = "La suscripción de la empresa venció: el asistente vuelve al reactivarla";
     private static final Duration CHECKOUT_TTL = Duration.ofMinutes(30);
+    /** Evita avisar de golpe a las empresas que ya llevaban tiempo vencidas. */
+    private static final Duration NOTICE_TOLERANCE = Duration.ofDays(1);
     private static final Logger log = LoggerFactory.getLogger(SubscriptionService.class);
 
     private final CompanySubscriptionRepository subscriptions;
@@ -56,13 +59,14 @@ public class SubscriptionService {
     private final CompanyAuthorizationService authorization;
     private final SubscriptionAccess access;
     private final SubscriptionProperties properties;
+    private final SubscriptionNotices notices;
     private final AuditTrail audit;
     private final Clock clock;
 
     public SubscriptionService(CompanySubscriptionRepository subscriptions, SubscriptionCheckoutRepository checkouts,
             SubscriptionPaymentRepository payments, CompanyRepository companies,
             CompanyAuthorizationService authorization, SubscriptionAccess access, SubscriptionProperties properties,
-            AuditTrail audit, Clock clock) {
+            SubscriptionNotices notices, AuditTrail audit, Clock clock) {
         this.subscriptions = subscriptions;
         this.checkouts = checkouts;
         this.payments = payments;
@@ -70,6 +74,7 @@ public class SubscriptionService {
         this.authorization = authorization;
         this.access = access;
         this.properties = properties;
+        this.notices = notices;
         this.audit = audit;
         this.clock = clock;
     }
@@ -152,6 +157,7 @@ public class SubscriptionService {
                 extend(subscription, checkout.getPlan(), result);
                 subscription.renewWith(checkout.getPlan());
             }
+            notices.paymentApproved(subscription, checkout.getAmount(), clock.instant());
             checkout.complete();
             audit.record(AuditAction.SUBSCRIPTION_ACTIVATED, actorId, companyId, null, "SUBSCRIPTION", companyId,
                 "plan=" + checkout.getPlan() + ",upgrade=" + checkout.isUpgrade());
@@ -199,10 +205,34 @@ public class SubscriptionService {
         }
         if (record(subscription, charge.plan(), charge.amount(), result)) {
             extend(subscription, charge.plan(), result);
+            notices.paymentApproved(subscription, charge.amount(), now);
         } else if (!result.approved()) {
+            // Solo el primer rechazo: los reintentos diarios no repiten el correo.
+            if (subscription.getFailedRenewals() == 0) {
+                notices.renewalDeclined(subscription, charge.plan(), charge.amount(), result.declineReason(), now);
+            }
             subscription.renewalDeclined(now, properties.retryInterval());
         }
         log.info("Renovación: companyId={}, plan={}, approved={}", charge.companyId(), charge.plan(), result.approved());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> companiesWithDueNotice(int limit) {
+        Instant now = clock.instant();
+        return subscriptions.findCompanyIdsWithDueNotice(now, now.plus(properties.reminder()), now.minus(NOTICE_TOLERANCE),
+            Kind.TRIAL_ENDED, Kind.READ_ONLY, Limit.of(limit));
+    }
+
+    /** Con la fila bloqueada: dos instancias a la vez envían un solo aviso, y ninguno si acaban de pagar. */
+    @Transactional
+    public void sendDueNotice(Long companyId) {
+        var subscription = locked(companyId);
+        Instant now = clock.instant();
+        Kind kind = subscription.dueNotice(now, properties.reminder(), NOTICE_TOLERANCE);
+        if (kind != null) {
+            subscription.noticed(kind);
+            notices.expiry(subscription, kind, now);
+        }
     }
 
     /**

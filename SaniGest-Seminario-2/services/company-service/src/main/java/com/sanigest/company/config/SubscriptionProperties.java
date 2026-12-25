@@ -18,7 +18,8 @@ import org.springframework.boot.convert.DurationStyle;
 /**
  * Suscripciones ({@code company.subscription.*}).
  *
- * @param period mes calendario ({@code P1M}) o una duración corta ({@code 10m}) para probar renovaciones
+ * @param period   mes calendario ({@code P1M}) o una duración corta ({@code 10m}) para probar renovaciones
+ * @param reminder cuánto antes se avisa que termina la prueba o un plan que no se renovará
  */
 @ConfigurationProperties("company.subscription")
 public record SubscriptionProperties(
@@ -26,6 +27,7 @@ public record SubscriptionProperties(
         @DefaultValue("5d") Duration grace,
         @DefaultValue("P1M") String period,
         @DefaultValue("1d") Duration retryInterval,
+        @DefaultValue("3d") Duration reminder,
         @DefaultValue("1500.00") BigDecimal basicPrice,
         @DefaultValue("3500.00") BigDecimal proPrice) {
 
@@ -34,7 +36,7 @@ public record SubscriptionProperties(
     private static final ZoneId ZONE = ZoneId.of("America/Santo_Domingo");
 
     public SubscriptionProperties {
-        if (trial.isNegative() || grace.isNegative() || !retryInterval.isPositive()) {
+        if (trial.isNegative() || grace.isNegative() || reminder.isNegative() || !retryInterval.isPositive()) {
             throw new IllegalArgumentException("company.subscription: duraciones no válidas");
         }
         if (basicPrice.signum() <= 0 || proPrice.signum() <= 0) {

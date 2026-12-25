@@ -82,7 +82,7 @@ class CompanyInvitationServiceTest {
         org.mockito.Mockito.mock(SubscriptionAccess.class), new CompanyRoleDelegationPolicy(),
         tokens, new InvitationProperties(Duration.ofHours(48)),
         new InvitationDeliveryOutbox(encryption, outbox,
-            new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1"))),
+            new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1", "company.subscription-notifications.v1"))),
         audit, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach

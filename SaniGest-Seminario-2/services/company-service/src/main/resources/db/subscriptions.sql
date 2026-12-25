@@ -25,6 +25,9 @@ ALTER TABLE company_subscriptions
         AND failed_renewals >= 0
         AND (next_charge_at IS NULL OR (paid AND auto_renew AND card_token IS NOT NULL)));
 
+-- El CHECK que genera Hibernate no se amplia al anadir un aviso nuevo y lo rechazaria.
+ALTER TABLE company_subscriptions DROP CONSTRAINT IF EXISTS company_subscriptions_last_notice_check;
+
 CREATE INDEX IF NOT EXISTS ix_company_subscriptions_next_charge
     ON company_subscriptions (next_charge_at) WHERE next_charge_at IS NOT NULL;
 

@@ -3,6 +3,7 @@ package com.sanigest.company.entity;
 import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.enums.SubscriptionStatus;
 import com.sanigest.company.payment.PaymentResult.SavedCard;
+import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
 
 import jakarta.persistence.*;
 
@@ -34,6 +35,9 @@ public class CompanySubscription {
     /** Cuándo intentar el próximo cobro automático; {@code null} si no hay ninguno previsto. */
     @Column(name = "next_charge_at") private Instant nextChargeAt;
 
+    /** Último aviso de vencimiento enviado por correo en este periodo; {@code null} si ninguno. */
+    @Enumerated(EnumType.STRING) @Column(name = "last_notice", length = 30) private Kind lastNotice;
+
     @Column(name = "card_token", length = 200) private String cardToken;
     @Column(name = "card_brand", length = 30) private String cardBrand;
     @Column(name = "card_last4", length = 4) private String cardLast4;
@@ -56,7 +60,10 @@ public class CompanySubscription {
 
     /** Sin prueba (ese RNC o cédula ya la usó): solo lectura hasta que pague. */
     public static CompanySubscription withoutTrial(Long companyId, Instant now) {
-        return trial(companyId, now, Duration.ZERO, Duration.ZERO);
+        var s = trial(companyId, now, Duration.ZERO, Duration.ZERO);
+        // Se le dice en pantalla al crear la empresa.
+        s.lastNotice = Kind.READ_ONLY;
+        return s;
     }
 
     public SubscriptionStatus status(Instant now) {
@@ -71,6 +78,36 @@ public class CompanySubscription {
             return paid && failedRenewals == 0 ? SubscriptionStatus.ACTIVE : SubscriptionStatus.PAST_DUE;
         }
         return SubscriptionStatus.READ_ONLY;
+    }
+
+    /** Desde cuándo queda en solo lectura si nadie paga. */
+    public Instant blockedAt() {
+        return paid && !autoRenew ? periodEnd : graceUntil;
+    }
+
+    /**
+     * Aviso de vencimiento que toca ahora y aún no se envió, o {@code null}. Misma regla que
+     * {@code CompanySubscriptionRepository.findCompanyIdsWithDueNotice}.
+     *
+     * @param reminder  cuánto antes del fin se avisa
+     * @param tolerance pasado ese tiempo en solo lectura ya no se avisa: sería noticia vieja
+     */
+    public Kind dueNotice(Instant now, Duration reminder, Duration tolerance) {
+        Kind due = null;
+        if (!now.isBefore(blockedAt())) {
+            due = blockedAt().isAfter(now.minus(tolerance)) ? Kind.READ_ONLY : null;
+        } else if (paid && autoRenew) {
+            return null;
+        } else if (!now.isBefore(periodEnd)) {
+            due = Kind.TRIAL_ENDED;
+        } else if (lastNotice == null && !now.isBefore(periodEnd.minus(reminder))) {
+            due = paid ? Kind.PLAN_ENDING : Kind.TRIAL_ENDING;
+        }
+        return due == lastNotice ? null : due;
+    }
+
+    public void noticed(Kind kind) {
+        lastNotice = Objects.requireNonNull(kind, "kind");
     }
 
     /**
@@ -89,6 +126,7 @@ public class CompanySubscription {
         periodEnd = micros(newPeriodEnd);
         graceUntil = periodEnd.plus(grace);
         failedRenewals = 0;
+        lastNotice = null;
         saveCard(card);
         nextChargeAt = autoRenew ? periodEnd : null;
     }

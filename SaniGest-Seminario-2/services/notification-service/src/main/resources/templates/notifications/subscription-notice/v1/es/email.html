@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!--/*
+  subscription-notice v1 (es). Plantilla controlada por el equipo de SaniGest: versionada, empaquetada en el JAR.
+  Reglas: datos externos SOLO con th:text / th:href (escapan). Nunca th:utext, nunca preprocesado (__...__).
+  Variables: applicationName, companyName, heading, message, planName, actionLabel, actionLink.
+  Opcionales (th:if): amount, card, declineReason, dateLabel, date.
+  Compatibilidad: tablas + CSS inline, ancho máximo 600 px, fuentes del sistema, sin JavaScript, imágenes,
+  hojas externas, fuentes remotas, formularios ni recursos de seguimiento.
+*/-->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title th:text="${heading}">Tu prueba gratis termina pronto</title>
+  <style>
+    @media only screen and (max-width: 620px) {
+      .sg-container { width: 100% !important; }
+      .sg-pad { padding-left: 24px !important; padding-right: 24px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#F3F5F8; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F3F5F8;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <table role="presentation" class="sg-container" width="600" cellpadding="0" cellspacing="0" border="0"
+               style="width:600px; max-width:600px; background-color:#FFFFFF; border:1px solid #E5E7EB; border-radius:8px;">
+
+          <tr>
+            <td class="sg-pad" style="background-color:#14254D; padding:24px 40px; border-radius:8px 8px 0 0;">
+              <span style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:22px; line-height:28px; font-weight:700; color:#FFFFFF;"
+                    th:text="${applicationName}">SaniGest</span>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" style="padding:36px 40px 8px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#1F2937;">
+              <h1 style="margin:0 0 16px 0; font-size:22px; line-height:30px; font-weight:700; color:#14254D;"
+                  th:text="${heading}">Tu prueba gratis termina pronto</h1>
+              <p style="margin:0 0 16px 0; font-size:16px; line-height:24px;"
+                 th:text="${message}">Elige un plan para seguir trabajando sin interrupciones.</p>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" style="padding:8px 40px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="background-color:#F3F5F8; border:1px solid #E5E7EB; border-radius:6px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#1F2937;">
+                <tr><td style="padding:6px 20px; color:#64748B;">Empresa</td>
+                    <td align="right" style="padding:6px 20px;" th:text="${companyName}">Ferretería Central</td></tr>
+                <tr><td style="padding:6px 20px; color:#64748B;">Plan</td>
+                    <td align="right" style="padding:6px 20px;" th:text="${planName}">Pro</td></tr>
+                <tr th:if="${amount}"><td style="padding:6px 20px; color:#64748B;">Importe</td>
+                    <td align="right" style="padding:6px 20px;" th:text="${amount}">RD$ 3,500.00</td></tr>
+                <tr th:if="${card}"><td style="padding:6px 20px; color:#64748B;">Tarjeta</td>
+                    <td align="right" style="padding:6px 20px;" th:text="${card}">Visa terminada en 4242</td></tr>
+                <tr th:if="${declineReason}"><td style="padding:6px 20px; color:#64748B;">Motivo del rechazo</td>
+                    <td align="right" style="padding:6px 20px;" th:text="${declineReason}">Fondos insuficientes</td></tr>
+                <tr th:if="${dateLabel}"><td style="padding:6px 20px; color:#64748B;" th:text="${dateLabel}">Fecha</td>
+                    <td align="right" style="padding:6px 20px;" th:text="${date}">24 de enero de 2027, 11:00 a. m.</td></tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" align="left" style="padding:24px 40px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" bgcolor="#2563EB" style="background-color:#2563EB; border-radius:6px;">
+                    <a th:href="${actionLink}" th:text="${actionLabel}" href="https://app.example.com/team/subscription"
+                       target="_blank" rel="noopener noreferrer"
+                       style="display:inline-block; padding:14px 28px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:16px; line-height:20px; font-weight:700; color:#FFFFFF; text-decoration:none; border-radius:6px;">Elegir un plan</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:16px 0 0 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:13px; line-height:20px; color:#64748B;">
+                Solo el propietario de la empresa puede pagar o cambiar el plan.
+              </p>
+            </td>
+          </tr>
+        </table>
+
+        <table role="presentation" class="sg-container" width="600" cellpadding="0" cellspacing="0" border="0"
+               style="width:600px; max-width:600px;">
+          <tr>
+            <td class="sg-pad" align="center" style="padding:20px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#64748B;">
+              Recibes este correo porque es el registrado para <span th:text="${companyName}">Ferretería Central</span> en
+              <span th:text="${applicationName}">SaniGest</span>.<br>
+              Este es un mensaje automático; no respondas a este correo.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

@@ -159,6 +159,7 @@ notification:
       group-id: ${NOTIFICATION_KAFKA_GROUP_ID:sanigest-notification-service-v1}
       invitation-topic: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
       invoice-topic: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:billing.invoice-notifications.v1}
+      subscription-topic: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:company.subscription-notifications.v1}
       auto-offset-reset: ${NOTIFICATION_KAFKA_AUTO_OFFSET_RESET:earliest}
       max-poll-records: ${NOTIFICATION_KAFKA_MAX_POLL_RECORDS:20}
       poll-timeout: 500ms

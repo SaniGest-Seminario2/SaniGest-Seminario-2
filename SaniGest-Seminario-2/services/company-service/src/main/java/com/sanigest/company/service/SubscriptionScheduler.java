@@ -6,7 +6,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** Prueba inicial para las empresas que ya existían (al arrancar) y renovaciones periódicas. */
+/** Prueba inicial para las empresas que ya existían (al arrancar), renovaciones y avisos de vencimiento. */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 public class SubscriptionScheduler {
@@ -28,5 +28,11 @@ public class SubscriptionScheduler {
         initialDelayString = "${company.subscription.check-interval:1m}")
     public void renewDue() {
         billing.renewDue();
+    }
+
+    @Scheduled(fixedDelayString = "${company.subscription.check-interval:1m}",
+        initialDelayString = "${company.subscription.check-interval:1m}")
+    public void notifyDue() {
+        billing.notifyDue();
     }
 }
