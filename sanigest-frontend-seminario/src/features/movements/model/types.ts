@@ -11,8 +11,8 @@ export const MOVEMENT_TYPES = ['INCOME', 'EXPENSE', 'INTERNAL_TRANSFER'] as cons
 export type MovementType = (typeof MOVEMENT_TYPES)[number]
 export const MOVEMENT_ORIGINS = ['COLLECTION', 'SUPPLIER_PAYMENT', 'MANUAL'] as const
 export type MovementOrigin = (typeof MOVEMENT_ORIGINS)[number]
-export const MOVEMENT_ACCOUNTS = ['GENERAL_CASH', 'PETTY_CASH', 'BANCO_POPULAR', 'BANRESERVAS', 'CARDS_RECEIVABLE'] as const
-export type MovementAccount = (typeof MOVEMENT_ACCOUNTS)[number]
+export const MONEY_ACCOUNT_TYPES = ['CASH', 'BANK', 'CARD'] as const
+export type MoneyAccountType = (typeof MONEY_ACCOUNT_TYPES)[number]
 
 export const TYPE_LABELS: Readonly<Record<MovementType, string>> = {
   INCOME: 'Ingreso', EXPENSE: 'Egreso', INTERNAL_TRANSFER: 'Transferencia interna',
@@ -24,10 +24,14 @@ export const ORIGIN_LABELS: Readonly<Record<MovementOrigin, string>> = {
 export const METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
   CASH: 'Efectivo', TRANSFER: 'Transferencia bancaria', CARD: 'Tarjeta', CHECK: 'Cheque',
 }
-export const ACCOUNT_LABELS: Readonly<Record<MovementAccount, string>> = {
-  GENERAL_CASH: 'Caja general', PETTY_CASH: 'Caja chica', BANCO_POPULAR: 'Banco Popular', BANRESERVAS: 'Banreservas',
-  CARDS_RECEIVABLE: 'Tarjetas por liquidar',
+export const ACCOUNT_TYPE_LABELS: Readonly<Record<MoneyAccountType, string>> = {
+  CASH: 'Caja', BANK: 'Banco', CARD: 'Tarjetas por liquidar',
 }
+
+/** Cuenta de dinero de la empresa. No se borra: una inactiva no admite movimientos nuevos. */
+export type MoneyAccount = { id: string; name: string; type: MoneyAccountType; active: boolean }
+/** Cuenta citada por un movimiento, con su nombre actual. */
+export type MoneyAccountRef = Pick<MoneyAccount, 'id' | 'name'>
 
 /** Categorías de un movimiento manual. Una transferencia interna no lleva. */
 export const MANUAL_CATEGORIES: Readonly<Record<MovementType, readonly string[]>> = {
@@ -95,9 +99,9 @@ export type MovementListParams = {
 
 export type MovementDetail = MovementRow & {
   /** `null` en los cobros y pagos: aún no guardan la cuenta. */
-  account: MovementAccount | null
+  account: MoneyAccountRef | null
   /** Solo en una transferencia interna. */
-  destinationAccount: MovementAccount | null
+  destinationAccount: MoneyAccountRef | null
   party: string | null
   reference: string | null
   notes: string | null
@@ -110,7 +114,8 @@ export type MovementDetail = MovementRow & {
 type CreateCommon = {
   date: string
   concept: string
-  account: MovementAccount
+  /** Id de la cuenta. */
+  account: string
   reference: string | null
   amount: string
   notes: string | null
@@ -118,4 +123,4 @@ type CreateCommon = {
 /** Solo viajan los campos que muestra el formulario para ese tipo. */
 export type CreateMovementRequest =
   | (CreateCommon & { type: 'INCOME' | 'EXPENSE'; category: string; method: PaymentMethod; party: string | null })
-  | (CreateCommon & { type: 'INTERNAL_TRANSFER'; destinationAccount: MovementAccount })
+  | (CreateCommon & { type: 'INTERNAL_TRANSFER'; destinationAccount: string })

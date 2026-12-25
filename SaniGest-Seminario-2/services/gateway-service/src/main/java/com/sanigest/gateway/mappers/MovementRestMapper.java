@@ -1,14 +1,18 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.billing.v1.ListMoneyAccountsResponse;
 import com.sanigest.contract.billing.v1.ListMovementsResponse;
+import com.sanigest.contract.billing.v1.MoneyAccount;
+import com.sanigest.contract.billing.v1.MoneyAccountRef;
+import com.sanigest.contract.billing.v1.MoneyAccountType;
 import com.sanigest.contract.billing.v1.Movement;
-import com.sanigest.contract.billing.v1.MovementAccount;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.MovementSummary;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.gateway.dtos.MoneyAccountBody;
 import com.sanigest.gateway.dtos.MovementBody;
 import com.sanigest.gateway.dtos.MovementDetailBody;
 import com.sanigest.gateway.dtos.MovementPageBody;
@@ -17,6 +21,7 @@ import com.sanigest.gateway.dtos.MovementSummaryBody;
 import io.grpc.Status;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -27,11 +32,11 @@ public final class MovementRestMapper {
 
     public static final String TYPES = "INCOME, EXPENSE, INTERNAL_TRANSFER";
     public static final String ORIGINS = "COLLECTION, SUPPLIER_PAYMENT, MANUAL";
-    public static final String ACCOUNTS = "GENERAL_CASH, PETTY_CASH, BANCO_POPULAR, BANRESERVAS, CARDS_RECEIVABLE";
+    public static final String ACCOUNT_TYPES = "CASH, BANK, CARD";
 
     private static final String TYPE = "MOVEMENT_TYPE_";
     private static final String ORIGIN = "MOVEMENT_ORIGIN_";
-    private static final String ACCOUNT = "MOVEMENT_ACCOUNT_";
+    private static final String ACCOUNT = "MONEY_ACCOUNT_TYPE_";
     private static final String METHOD = "PAYMENT_METHOD_";
 
     private MovementRestMapper() {}
@@ -44,8 +49,16 @@ public final class MovementRestMapper {
         return parse(value, ORIGIN, MovementOrigin.class, MovementOrigin.MOVEMENT_ORIGIN_UNSPECIFIED);
     }
 
-    public static MovementAccount parseAccount(String value) {
-        return parse(value, ACCOUNT, MovementAccount.class, MovementAccount.MOVEMENT_ACCOUNT_UNSPECIFIED);
+    public static MoneyAccountType parseAccountType(String value) {
+        return parse(value, ACCOUNT, MoneyAccountType.class, MoneyAccountType.MONEY_ACCOUNT_TYPE_UNSPECIFIED);
+    }
+
+    public static List<MoneyAccountBody> accounts(ListMoneyAccountsResponse r) {
+        return r.getAccountsList().stream().map(MovementRestMapper::account).toList();
+    }
+
+    public static MoneyAccountBody account(MoneyAccount a) {
+        return new MoneyAccountBody(a.getId(), a.getName(), domainName(a.getType(), ACCOUNT), a.getActive());
     }
 
     public static MovementPageBody movements(ListMovementsResponse r) {
@@ -57,7 +70,8 @@ public final class MovementRestMapper {
     public static MovementDetailBody detail(MovementDetailResponse r) {
         var m = row(r.getMovement());
         return new MovementDetailBody(m.id(), m.number(), m.date(), m.concept(), m.category(), m.type(), m.origin(),
-            m.method(), m.amount(), account(r.getAccount()), account(r.getDestinationAccount()),
+            m.method(), m.amount(), r.hasAccount() ? ref(r.getAccount()) : null,
+            r.hasDestinationAccount() ? ref(r.getDestinationAccount()) : null,
             emptyToNull(r.getParty()), emptyToNull(r.getReference()), emptyToNull(r.getNotes()),
             emptyToNull(r.getSourceId()), r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
     }
@@ -78,8 +92,8 @@ public final class MovementRestMapper {
             s.getCategoriesList().stream().toList());
     }
 
-    private static String account(MovementAccount value) {
-        return value == MovementAccount.MOVEMENT_ACCOUNT_UNSPECIFIED ? null : domainName(value, ACCOUNT);
+    private static MoneyAccountBody.Ref ref(MoneyAccountRef account) {
+        return new MoneyAccountBody.Ref(account.getId(), account.getName());
     }
 
     private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {

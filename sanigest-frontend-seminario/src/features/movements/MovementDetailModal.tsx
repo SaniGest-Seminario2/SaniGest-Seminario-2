@@ -10,7 +10,7 @@ import { printSection } from '@/shared/lib/printSection'
 import { Actions, Alert, Button, DetailList, LinkButton, Modal, Spinner } from '@/shared/ui'
 import { useGetMovementQuery } from './api/movementsApi'
 import { useMovementsAccess } from './model/movementsAccess'
-import { ACCOUNT_LABELS, METHOD_LABELS, ORIGIN_LABELS, TYPE_LABELS, type MovementDetail } from './model/types'
+import { METHOD_LABELS, ORIGIN_LABELS, TYPE_LABELS, type MovementDetail } from './model/types'
 import styles from './Movements.module.css'
 
 export const DETAIL_TITLE = 'Detalle del movimiento'
@@ -66,8 +66,8 @@ function detailItems(m: MovementDetail) {
     { label: 'Origen', value: ORIGIN_LABELS[m.origin] },
     { label: 'Medio', value: m.method && METHOD_LABELS[m.method] },
     // Los cobros y pagos aún no guardan la cuenta (docs/movement-api.md del backend).
-    { label: 'Cuenta', value: m.account ? ACCOUNT_LABELS[m.account] : NO_ACCOUNT },
-    { label: 'Destino', value: m.destinationAccount && ACCOUNT_LABELS[m.destinationAccount] },
+    { label: 'Cuenta', value: m.account?.name ?? NO_ACCOUNT },
+    { label: 'Destino', value: m.destinationAccount?.name ?? null },
     { label: 'Importe', value: formatMoney(m.amount) },
     { label: 'Entidad', value: m.party },
     { label: 'Comprobante', value: m.reference },

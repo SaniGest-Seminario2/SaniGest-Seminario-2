@@ -1,11 +1,16 @@
 package com.sanigest.grpc.billing;
 
+import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.GetMovementRequest;
+import com.sanigest.contract.billing.v1.ListMoneyAccountsRequest;
+import com.sanigest.contract.billing.v1.ListMoneyAccountsResponse;
 import com.sanigest.contract.billing.v1.ListMovementsRequest;
 import com.sanigest.contract.billing.v1.ListMovementsResponse;
+import com.sanigest.contract.billing.v1.MoneyAccount;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
 import com.sanigest.contract.billing.v1.MovementServiceGrpc;
 import com.sanigest.contract.billing.v1.RegisterMovementRequest;
+import com.sanigest.contract.billing.v1.UpdateMoneyAccountRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
@@ -54,6 +59,21 @@ public class MovementServiceClient {
     public void registerMovement(RegisterMovementRequest request, String authorization,
             StreamObserver<MovementDetailResponse> observer) {
         stub(authorization).registerMovement(request, observer);
+    }
+
+    public void listMoneyAccounts(ListMoneyAccountsRequest request, String authorization,
+            StreamObserver<ListMoneyAccountsResponse> observer) {
+        stub(authorization).listMoneyAccounts(request, observer);
+    }
+
+    public void createMoneyAccount(CreateMoneyAccountRequest request, String authorization,
+            StreamObserver<MoneyAccount> observer) {
+        stub(authorization).createMoneyAccount(request, observer);
+    }
+
+    public void updateMoneyAccount(UpdateMoneyAccountRequest request, String authorization,
+            StreamObserver<MoneyAccount> observer) {
+        stub(authorization).updateMoneyAccount(request, observer);
     }
 
     private MovementServiceGrpc.MovementServiceStub stub(String authorization) {

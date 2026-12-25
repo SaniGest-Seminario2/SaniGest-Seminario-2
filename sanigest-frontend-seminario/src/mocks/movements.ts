@@ -1,13 +1,13 @@
 import { delay, http } from 'msw'
-import { movementSchema, toMovementRequest } from '@/features/movements/model/schemas'
+import { accountSchema, movementSchema, toMovementRequest } from '@/features/movements/model/schemas'
 import {
   MOVEMENT_ORIGINS, MOVEMENT_TYPES, PAYMENT_METHODS,
-  type CreateMovementRequest, type MovementDetail, type MovementRow, type MovementsSummary,
+  type CreateMovementRequest, type MoneyAccount, type MovementDetail, type MovementRow, type MovementsSummary,
 } from '@/features/movements/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
-import { companyOf, dateParam, enumParam, fold, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
+import { companyOf, maskedConflict, dateParam, enumParam, fold, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
  * Backend simulado de ingresos y egresos (docs/movement-api.md del backend): para los tests (MSW en Node) y, con VITE_MOCK_MOVEMENTS, en el navegador.
@@ -21,6 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const MOCK_USER = 'Usuario de prueba'
 
 type CompanyStore = {
+  accounts: MoneyAccount[]
   rows: MovementDetail[]
   nextManual: number
   /** Clave → movimiento del primer envío con ella. */
@@ -35,8 +36,18 @@ export function resetMovementsMock(): void {
 
 // === Datos de ejemplo ===
 
+const ACCOUNT_SEED = {
+  GENERAL_CASH: { name: 'Caja general', type: 'CASH' }, PETTY_CASH: { name: 'Caja chica', type: 'CASH' },
+  BANCO_POPULAR: { name: 'Banco Popular', type: 'BANK' }, BANRESERVAS: { name: 'Banreservas', type: 'BANK' },
+  CARDS_RECEIVABLE: { name: 'Tarjetas por liquidar', type: 'CARD' },
+} as const satisfies Record<string, Pick<MoneyAccount, 'name' | 'type'>>
+export type MockAccount = keyof typeof ACCOUNT_SEED
+/** Id de una cuenta inicial del mock (para los tests). */
+export const accountIdOf = (companyId: number, account: MockAccount) =>
+  `00000000-0000-4000-ac00-${String(companyId).padStart(4, '0')}${String(Object.keys(ACCOUNT_SEED).indexOf(account)).padStart(8, '0')}`
+
 type SeedRow = Pick<MovementRow, 'origin' | 'type' | 'concept' | 'category' | 'method' | 'amount'>
-  & Partial<Pick<MovementDetail, 'account' | 'destinationAccount' | 'party' | 'reference' | 'notes'>>
+  & Partial<Pick<MovementDetail, 'party' | 'reference' | 'notes'>> & { account?: MockAccount; destinationAccount?: MockAccount }
 
 /** Un ciclo de operaciones; se repite {@link CYCLES} veces hacia atrás, con importes algo distintos. */
 const SEED: readonly SeedRow[] = [
@@ -60,7 +71,9 @@ export const sourceIdOf = (companyId: number, index: number) => `00000000-0000-4
 const manualNumber = (n: number) => `MOV-${pad(n, 6)}`
 
 function seed(companyId: number, today: string, extra: number): CompanyStore {
-  const current: CompanyStore = { rows: [], nextManual: 1, idempotency: new Map() }
+  const accountRef = (account?: MockAccount) => (account ? { id: accountIdOf(companyId, account), name: ACCOUNT_SEED[account].name } : null)
+  const accounts = Object.entries(ACCOUNT_SEED).map(([key, value]) => ({ ...value, id: accountIdOf(companyId, key as MockAccount), active: true }))
+  const current: CompanyStore = { accounts, rows: [], nextManual: 1, idempotency: new Map() }
   // Del más antiguo al más reciente, para que los números sean correlativos. Dos operaciones por día.
   for (let index = MOVEMENTS_SEED + extra - 1; index >= 0; index -= 1) {
     const row = SEED[index % SEED.length]
@@ -72,7 +85,7 @@ function seed(companyId: number, today: string, extra: number): CompanyStore {
       number: row.origin === 'MANUAL' ? manualNumber(current.nextManual) : `${PREFIX[row.origin]}${pad(MOVEMENTS_SEED + extra - index, 5)}`,
       date, concept: row.concept, category: row.category, type: row.type, origin: row.origin, method: row.method,
       amount: fromCents(toCents(row.amount) + BigInt(cycle % 10) * 12_575n),
-      account: row.account ?? null, destinationAccount: row.destinationAccount ?? null, party: row.party ?? null,
+      account: accountRef(row.account), destinationAccount: accountRef(row.destinationAccount), party: row.party ?? null,
       reference: row.reference ?? null, notes: row.notes ?? null, sourceId: manual ? null : sourceIdOf(companyId, index),
       createdBy: MOCK_USER, createdAt: `${date}T${index % 2 === 0 ? '15' : '14'}:00:00.000Z`,
     })
@@ -124,7 +137,7 @@ const FORM_FIELDS = ['type', 'date', 'category', 'concept', 'method', 'account',
 const NOT_IN_TRANSFER = ['category', 'method', 'party']
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
 
-function validate(raw: unknown, today: string): { errors: string[] } | { request: CreateMovementRequest } {
+function validate(raw: unknown, today: string, accounts: readonly MoneyAccount[]): { errors: string[] } | { request: CreateMovementRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
   const errors = new Map<string, string>()
@@ -140,6 +153,11 @@ function validate(raw: unknown, today: string): { errors: string[] } | { request
   // El esquema es el del formulario: una transferencia no trae medio, pero el campo existe con un valor válido.
   const parsed = movementSchema({ today }).safeParse(transfer ? { ...values, method: 'CASH' } : values)
   for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0] ?? 'body'), issue.message)
+  for (const key of ['account', 'destinationAccount']) {
+    if (text(key) === '') continue
+    const account = accounts.find((a) => a.id === text(key))
+    if (!account?.active) add(key, account ? 'La cuenta está inactiva' : 'La cuenta no existe')
+  }
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
   return { request: toMovementRequest(parsed.data) }
 }
@@ -154,7 +172,37 @@ type Options = {
 
 export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_USER, extra = 0 }: Options = {}) {
   const base = `${apiBaseUrl}/companies/:companyId/movements`
+  const accountsUrl = `${apiBaseUrl}/companies/:companyId/money-accounts`
+  const accountStore = async (request: Request, rawCompanyId: unknown) => {
+    await delay(latencyMs)
+    const companyId = companyOf(request, rawCompanyId)
+    return typeof companyId === 'number' ? companyStore(companyId, todayIso(now()), extra) : companyId
+  }
+  /** Alta (sin `id`) o edición; el nombre no se repite en la empresa. */
+  const saveAccount = (current: CompanyStore, body: unknown, id?: string) => {
+    const parsed = accountSchema.safeParse(id === undefined ? { ...(body as object), active: true } : body)
+    if (!parsed.success) return invalid(parsed.error.issues.map((i) => `${String(i.path[0] ?? 'body')}: ${i.message}`))
+    if (id !== undefined && !current.accounts.some((a) => a.id === id)) return respond(404, false, NOT_FOUND, null)
+    if (current.accounts.some((a) => a.id !== id && a.name.toLowerCase() === parsed.data.name.toLowerCase())) return maskedConflict()
+    const saved: MoneyAccount = { ...parsed.data, id: id ?? crypto.randomUUID() }
+    current.accounts = [...current.accounts.filter((a) => a.id !== id), saved]
+    return respond(id === undefined ? 201 : 200, true, 'Cuenta guardada', saved)
+  }
   return [
+    http.get(accountsUrl, async ({ params, request }) => {
+      const current = await accountStore(request, params.companyId)
+      return 'accounts' in current
+        ? respond(200, true, 'Cuentas obtenidas', [...current.accounts].sort((a, b) => a.name.localeCompare(b.name, 'es')))
+        : current
+    }),
+    http.post(accountsUrl, async ({ params, request }) => {
+      const current = await accountStore(request, params.companyId)
+      return 'accounts' in current ? saveAccount(current, await request.json()) : current
+    }),
+    http.put(`${accountsUrl}/:id`, async ({ params, request }) => {
+      const current = await accountStore(request, params.companyId)
+      return 'accounts' in current ? saveAccount(current, await request.json(), String(params.id)) : current
+    }),
     http.get(base, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -206,10 +254,13 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       const current = companyStore(companyId, today, extra)
       const repeated = current.idempotency.get(key)
       if (repeated) return respond(201, true, 'Movimiento registrado correctamente', repeated)
-      const result = validate(body, today)
+      const result = validate(body, today, current.accounts)
       if ('errors' in result) return invalid(result.errors)
+      const refOf = (id: string) => current.accounts.filter((a) => a.id === id).map(({ name }) => ({ id, name })).at(0)
       const created: MovementDetail = {
-        category: null, method: null, destinationAccount: null, party: null, ...result.request,
+        category: null, method: null, party: null, ...result.request,
+        account: refOf(result.request.account) ?? null,
+        destinationAccount: result.request.type === 'INTERNAL_TRANSFER' ? refOf(result.request.destinationAccount) ?? null : null,
         id: crypto.randomUUID(), number: manualNumber(current.nextManual), origin: 'MANUAL', sourceId: null,
         createdBy: user, createdAt: now().toISOString(),
       }

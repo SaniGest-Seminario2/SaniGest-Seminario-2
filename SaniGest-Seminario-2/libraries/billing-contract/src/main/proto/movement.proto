@@ -21,6 +21,12 @@ service MovementService {
   rpc GetMovement(GetMovementRequest) returns (MovementDetailResponse);
   // Registra un movimiento manual. Idempotente por idempotency_key.
   rpc RegisterMovement(RegisterMovementRequest) returns (MovementDetailResponse);
+  // Cuentas de dinero de la empresa, activas e inactivas, por nombre. La primera consulta crea las iniciales.
+  rpc ListMoneyAccounts(ListMoneyAccountsRequest) returns (ListMoneyAccountsResponse);
+  // ALREADY_EXISTS si otra cuenta de la empresa tiene ese nombre.
+  rpc CreateMoneyAccount(CreateMoneyAccountRequest) returns (MoneyAccount);
+  // Cambia nombre, tipo y estado. Una cuenta no se borra: se desactiva. NOT_FOUND como en GetMovement.
+  rpc UpdateMoneyAccount(UpdateMoneyAccountRequest) returns (MoneyAccount);
 }
 
 enum MovementType {
@@ -37,13 +43,45 @@ enum MovementOrigin {
   MOVEMENT_ORIGIN_MANUAL = 3;
 }
 
-enum MovementAccount {
-  MOVEMENT_ACCOUNT_UNSPECIFIED = 0;           // Sin cuenta: cobros y pagos aún no la guardan
-  MOVEMENT_ACCOUNT_GENERAL_CASH = 1;
-  MOVEMENT_ACCOUNT_PETTY_CASH = 2;
-  MOVEMENT_ACCOUNT_BANCO_POPULAR = 3;
-  MOVEMENT_ACCOUNT_BANRESERVAS = 4;
-  MOVEMENT_ACCOUNT_CARDS_RECEIVABLE = 5;
+enum MoneyAccountType {
+  MONEY_ACCOUNT_TYPE_UNSPECIFIED = 0;
+  MONEY_ACCOUNT_TYPE_CASH = 1;
+  MONEY_ACCOUNT_TYPE_BANK = 2;
+  MONEY_ACCOUNT_TYPE_CARD = 3;                // Tarjetas por liquidar
+}
+
+message MoneyAccount {
+  string id = 1;
+  string name = 2;
+  MoneyAccountType type = 3;
+  bool active = 4;                            // Una inactiva no admite movimientos nuevos
+}
+
+message ListMoneyAccountsRequest {
+  int64 company_id = 1;
+}
+
+message ListMoneyAccountsResponse {
+  repeated MoneyAccount accounts = 1;
+}
+
+message CreateMoneyAccountRequest {
+  int64 company_id = 1;
+  string name = 2;                            // Obligatorio (máx. 60), único en la empresa sin distinguir mayúsculas
+  MoneyAccountType type = 3;
+}
+
+message UpdateMoneyAccountRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  string name = 3;
+  MoneyAccountType type = 4;
+  bool active = 5;
+}
+
+message MoneyAccountRef {
+  string id = 1;
+  string name = 2;
 }
 
 message ListMovementsRequest {
@@ -71,13 +109,14 @@ message RegisterMovementRequest {
   string category = 4;                        // De la lista de su tipo; vacía en una transferencia interna
   string concept = 5;                         // Obligatorio (máx. 200)
   PaymentMethod method = 6;                   // Sin valor en una transferencia interna
-  MovementAccount account = 7;                // Recibe en un ingreso, paga en un egreso, origen en una transferencia
-  MovementAccount destination_account = 8;    // Solo en una transferencia interna; distinta de account
+  reserved 7, 8;                              // Cuentas como enum, antes del catálogo por empresa
   string party = 9;                           // Opcional (máx. 200); vacía en una transferencia interna
   string reference = 10;                      // Obligatoria con TRANSFER y CHECK (máx. 50)
   string amount = 11;                         // > 0
   string notes = 12;                          // Opcional (máx. 500)
   string idempotency_key = 13;                // UUID obligatorio
+  string account_id = 14;                     // Recibe en un ingreso, paga en un egreso, origen en una transferencia
+  string destination_account_id = 15;         // Solo en una transferencia interna; distinta de account_id
 }
 
 message Movement {
@@ -95,14 +134,15 @@ message Movement {
 // SENSIBLE: datos de terceros, referencia bancaria y notas.
 message MovementDetailResponse {
   Movement movement = 1;
-  MovementAccount account = 2;
-  MovementAccount destination_account = 3;
+  reserved 2, 3;                              // Cuentas como enum, antes del catálogo por empresa
   string party = 4;
   string reference = 5;
   string notes = 6;
   string source_id = 7;                       // Factura del cobro o compra del pago; vacío si es manual
   string created_by = 8;                      // Nombre visible del autor
   google.protobuf.Timestamp created_at = 9;
+  MoneyAccountRef account = 10;               // Ausente en cobros y pagos: aún no la guardan
+  MoneyAccountRef destination_account = 11;
 }
 
 message MovementDayFlow {

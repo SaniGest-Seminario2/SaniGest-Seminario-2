@@ -1,7 +1,6 @@
 package com.sanigest.billing.entity;
 
 import com.sanigest.billing.dtos.RegisterMovementCommand;
-import com.sanigest.billing.enums.MovementAccount;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
 
@@ -56,13 +55,12 @@ public class ManualMovement {
     @Column(updatable = false, length = 20)
     private PaymentMethod method;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false, length = 30)
-    private MovementAccount account;
+    /** {@link MoneyAccount}. Su NOT NULL va en db/movements.sql, después de migrar las filas antiguas. */
+    @Column(name = "account_id", updatable = false)
+    private UUID accountId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "destination_account", updatable = false, length = 30)
-    private MovementAccount destinationAccount;
+    @Column(name = "destination_account_id", updatable = false)
+    private UUID destinationAccountId;
 
     @Column(updatable = false, length = 200)
     private String party;
@@ -103,8 +101,8 @@ public class ManualMovement {
         movement.category = c.category();
         movement.concept = Objects.requireNonNull(c.concept(), "concept");
         movement.method = c.method();
-        movement.account = Objects.requireNonNull(c.account(), "account");
-        movement.destinationAccount = c.destinationAccount();
+        movement.accountId = Objects.requireNonNull(c.accountId(), "accountId");
+        movement.destinationAccountId = c.destinationAccountId();
         movement.party = c.party();
         movement.reference = c.reference();
         movement.amount = Objects.requireNonNull(c.amount(), "amount");

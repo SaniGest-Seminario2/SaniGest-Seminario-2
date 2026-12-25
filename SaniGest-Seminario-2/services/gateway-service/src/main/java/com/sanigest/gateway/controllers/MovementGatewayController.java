@@ -4,7 +4,6 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.billing.v1.GetMovementRequest;
 import com.sanigest.contract.billing.v1.ListMovementsRequest;
-import com.sanigest.contract.billing.v1.MovementAccount;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.contract.billing.v1.PaymentMethod;
@@ -135,12 +134,9 @@ public class MovementGatewayController {
                 .setMethod(shape.enumParam("method", shape.optionalText(json, "method"),
                     ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,
                     ReceivableRestMapper.METHODS))
-                .setAccount(shape.enumParam("account", required(shape, json, "account"),
-                    MovementRestMapper::parseAccount, MovementAccount.MOVEMENT_ACCOUNT_UNSPECIFIED,
-                    MovementRestMapper.ACCOUNTS))
-                .setDestinationAccount(shape.enumParam("destinationAccount",
-                    shape.optionalText(json, "destinationAccount"), MovementRestMapper::parseAccount,
-                    MovementAccount.MOVEMENT_ACCOUNT_UNSPECIFIED, MovementRestMapper.ACCOUNTS))
+                .setAccountId(uuid(shape, "account", required(shape, json, "account")))
+                .setDestinationAccountId(uuid(shape, "destinationAccount",
+                    shape.optionalText(json, "destinationAccount")))
                 .setParty(shape.optionalText(json, "party"))
                 .setReference(shape.optionalText(json, "reference"))
                 .setAmount(required(shape, json, "amount"))
@@ -156,6 +152,10 @@ public class MovementGatewayController {
     private static String required(RequestShape shape, Map<String, Object> json, String field) {
         String value = shape.requiredText(json, field);
         return value == null ? "" : value;
+    }
+
+    private static String uuid(RequestShape shape, String field, String value) {
+        return value.isEmpty() ? "" : shape.uuid(field, value);
     }
 
     private static String text(RequestShape shape, String field, String value) {

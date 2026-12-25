@@ -13,6 +13,8 @@ notas en el mismo PR.
 - **Acceso** (`model/movementsAccess.ts`, el único sitio que lo decide; solo oculta, el servidor autoriza):
   `FINANCE_READ` para ver, `FINANCE_MANAGE` para registrar y `REPORTS_EXPORT` para el CSV. "Consultar origen" exige
   además el acceso a Cuentas por cobrar o por pagar.
+- **Cuentas**: el botón "Cuentas" (`FINANCE_MANAGE`) gestiona el catálogo de la empresa. El formulario solo ofrece las
+  activas; el detalle muestra el nombre actual.
 - **Filtros en la URL**: `q` (al API como `search`), `from`, `to`, `type`, `origin`, `method`, `category` y `page`.
 - **Vistas**: un botón alterna el listado y "Flujo de efectivo por fecha" (`view=flow` en la URL, no va al API). Los
   filtros solo se ven en el listado, pero siguen aplicados en el flujo, que lo avisa.
