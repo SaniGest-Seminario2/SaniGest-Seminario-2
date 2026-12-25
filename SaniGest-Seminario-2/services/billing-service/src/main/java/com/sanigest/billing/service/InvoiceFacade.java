@@ -11,6 +11,7 @@ import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoiceIssuer;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.dtos.InvoicePage;
@@ -103,10 +104,10 @@ public class InvoiceFacade {
             return existing.get();
         }
         var references = references(values, authorization);
-        var sender = sender(values, references.customer(), authorization);
+        var sender = sender(values, authorization);
         var mailing = mailing(sender, references.customer());
         var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), invoicesPerMonth,
-            electronicIssuer(sender));
+            issuer(sender));
         try {
             return withReservedStock(command.invoiceId(), references, authorization,
                 () -> service.create(priced, references.customer(), references.products(), actor.userId(), mailing),
@@ -154,10 +155,10 @@ public class InvoiceFacade {
             throw InvoiceService.alreadyIssued();
         }
         var references = references(values, authorization);
-        var sender = sender(values, references.customer(), authorization);
+        var sender = sender(values, authorization);
         var mailing = mailing(sender, references.customer());
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
-            invoicesPerMonth, electronicIssuer(sender));
+            invoicesPerMonth, issuer(sender));
         return withReservedStock(command.invoiceId(), references, authorization,
             () -> service.update(priced, references.customer(), references.products(), mailing),
             () -> Optional.of(service.get(values.companyId(), command.invoiceId())));
@@ -233,13 +234,12 @@ public class InvoiceFacade {
     }
 
     /**
-     * Datos de la empresa para emitir: su modalidad de facturación y el envío por correo. Solo se consultan si hacen falta
-     * ({@code null} si no); si Company Service falla, la emisión falla (fail-closed) en lugar de usar un NCF equivocado u
+     * Datos de la empresa para emitir: nombre, RNC, modalidad de facturación y envío por correo; {@code null} en un
+     * borrador. Si Company Service falla, la emisión falla (fail-closed) en lugar de usar un NCF equivocado u
      * omitir el correo.
      */
-    private InvoiceSender sender(InvoiceCommand values, InvoiceCustomer customer, String authorization) {
-        boolean needed = values.status() == InvoiceStatus.ISSUED && (electronic.available() || customer.email() != null);
-        return needed ? senders.get(values.companyId(), authorization) : null;
+    private InvoiceSender sender(InvoiceCommand values, String authorization) {
+        return values.status() == InvoiceStatus.ISSUED ? senders.get(values.companyId(), authorization) : null;
     }
 
     /** Correo de la factura: si el cliente tiene correo y la empresa lo activó. */
@@ -248,8 +248,9 @@ public class InvoiceFacade {
             ? new InvoiceMailing(customer.email(), sender) : null;
     }
 
-    private String electronicIssuer(InvoiceSender sender) {
-        return sender != null && electronic.available() && sender.electronicInvoicing() ? sender.taxId() : null;
+    private InvoiceIssuer issuer(InvoiceSender sender) {
+        return sender == null ? null : new InvoiceIssuer(sender.companyName(), sender.taxId(),
+            electronic.available() && sender.electronicInvoicing());
     }
 
     /** @param values los campos de la factura con el precio unitario del catálogo en cada línea */

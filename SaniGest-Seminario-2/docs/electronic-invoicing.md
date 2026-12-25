@@ -39,7 +39,8 @@ la envía en segundo plano, así que facturar no espera a la DGII ni falla si es
 | `REJECTED` | Sin validez fiscal, motivo en `message` | Corregir y reenviar |
 
 - Cada intento reserva la fila 2 minutos: dos instancias no la envían a la vez, y si una muere otra la retoma.
-- El correo de la factura (si la empresa lo tiene activo) sale cuando la DGII la acepta, no antes.
+- El correo de la factura (si la empresa lo tiene activo) sale cuando la DGII la acepta, no antes, con el
+  QR, el código de seguridad y la fecha de firma ([invoice-email.md](invoice-email.md)).
 - **Reenvío**: solo una rechazada (409 si no). Usa un e-NCF nuevo y los datos actuales del cliente; el anterior queda en
   `rejected_ncfs`. No vuelve a contar en las facturas del mes.
 - **Suscripción vencida**: no se emiten facturas nuevas, pero las ya emitidas se siguen enviando, y una rechazada se puede
@@ -80,4 +81,3 @@ idempotente por e-NCF: un envío se repite si se perdió la respuesta. Las crede
 - Notas de crédito (E34), anulación y anulación de rangos sin usar.
 - Recibir los e-CF de los proveedores y su aprobación comercial.
 - Proveedor real, certificación ante la DGII y envío del XML al comprador.
-- Impresa y correo: faltan el nombre y RNC del emisor en la impresa, y el QR en el correo.

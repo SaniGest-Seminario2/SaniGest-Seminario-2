@@ -72,6 +72,9 @@ export type InvoiceDetail = CashPaymentDetail & {
   /** Nombre y documento guardados al escribir. */
   customerName: string
   customerTaxId: string | null
+  /** Quién la emite, guardado al emitir; `null` en un borrador y en las emitidas antes de guardarlo. */
+  issuerName: string | null
+  issuerTaxId: string | null
   paymentCondition: PaymentCondition
   issueDate: string
   dueDate: string | null

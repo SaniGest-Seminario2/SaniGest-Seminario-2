@@ -105,7 +105,7 @@ public class ElectronicInvoiceService {
         if (row.getStatus().isAccepted()) {
             var mailing = row.takeMailing();
             if (mailing != null) {
-                mailOutbox.issued(invoices.findByCompanyIdAndId(row.getCompanyId(), invoiceId).orElseThrow(), mailing);
+                mailOutbox.issued(invoices.findByCompanyIdAndId(row.getCompanyId(), invoiceId).orElseThrow(), mailing, row);
             }
         }
     }

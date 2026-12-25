@@ -165,7 +165,8 @@ public class ElectronicInvoice implements Persistable<UUID> {
         if (mailTo == null) {
             return null;
         }
-        var mailing = new InvoiceMailing(mailTo, new InvoiceSender(mailCompanyName, mailCompanyEmail, true, mailFooter));
+        var mailing = new InvoiceMailing(mailTo, new InvoiceSender(mailCompanyName, mailCompanyEmail, true, mailFooter,
+            issuerTaxId, true));
         mailTo = null;
         mailCompanyName = null;
         mailCompanyEmail = null;

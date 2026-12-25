@@ -82,6 +82,14 @@ public class InvoiceIssuedEventHandler implements IncomingEventHandler {
         node.put("companyName", data.companyName());
         putIfPresent(node, "companyEmail", data.companyEmail());
         putIfPresent(node, "invoiceFooter", data.invoiceFooter());
+        putIfPresent(node, "companyTaxId", data.companyTaxId());
+        if (data.electronic() != null) {
+            ObjectNode seal = node.putObject("electronic");
+            putIfPresent(seal, "securityCode", data.electronic().securityCode());
+            putIfPresent(seal, "qrUrl", data.electronic().qrUrl());
+            putIfPresent(seal, "signedAt", data.electronic().signedAt() == null ? null : data.electronic().signedAt().toString());
+            seal.put("simulated", data.electronic().simulated());
+        }
         return JSON.writeValueAsString(node);
     }
 

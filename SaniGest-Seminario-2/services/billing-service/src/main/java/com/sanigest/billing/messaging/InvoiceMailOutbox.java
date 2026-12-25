@@ -1,6 +1,7 @@
 package com.sanigest.billing.messaging;
 
 import com.sanigest.billing.dtos.InvoiceMailing;
+import com.sanigest.billing.entity.ElectronicInvoice;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
@@ -33,8 +34,13 @@ public class InvoiceMailOutbox {
         this.topic = topic;
     }
 
-    /** Llamar dentro de la transacción en la que {@code invoice} pasa a emitida, después del flush. */
-    public void issued(Invoice invoice, InvoiceMailing mailing) {
+    /**
+     * Llamar dentro de la transacción en la que {@code invoice} pasa a emitida, después del flush, o en la que la DGII la
+     * acepta.
+     *
+     * @param electronic su envío a la DGII; {@code null} si no es electrónica
+     */
+    public void issued(Invoice invoice, InvoiceMailing mailing, ElectronicInvoice electronic) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
             throw new IllegalStateException("Solo se envía por correo una factura emitida");
         }
@@ -44,7 +50,9 @@ public class InvoiceMailOutbox {
             InvoiceIssuedEvent.PaymentCondition.valueOf(invoice.getPaymentCondition().name()),
             amount(invoice.getSubtotal()), amount(invoice.getDiscount()), amount(invoice.getItbis()),
             amount(invoice.getTotal()), invoice.getCustomerName(), mailing.recipientEmail(), sender.companyName(),
-            sender.email(), oneLine(sender.invoiceFooter()));
+            sender.email(), oneLine(sender.invoiceFooter()), sender.taxId(), electronic == null ? null
+                : new InvoiceIssuedEvent.Electronic(electronic.getSecurityCode(), electronic.getQrUrl(),
+                    electronic.getSignedAt(), electronic.isSimulated()));
         var event = InvoiceIssuedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             InvoiceIssuedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));

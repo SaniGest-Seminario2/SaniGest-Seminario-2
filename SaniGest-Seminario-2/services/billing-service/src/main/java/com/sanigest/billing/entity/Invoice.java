@@ -3,6 +3,7 @@ package com.sanigest.billing.entity;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoiceIssuer;
 import com.sanigest.billing.dtos.InvoiceLineCommand;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
@@ -82,6 +83,13 @@ public class Invoice implements Persistable<UUID> {
 
     @Column(name = "customer_tax_id", length = 11)
     private String customerTaxId;
+
+    /** Nombre y RNC de la empresa al emitir; {@code null} en borradores y en las emitidas antes de guardarlos. */
+    @Column(name = "issuer_name", length = 255)
+    private String issuerName;
+
+    @Column(name = "issuer_tax_id", length = 11)
+    private String issuerTaxId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_condition", nullable = false, length = 20)
@@ -250,6 +258,15 @@ public class Invoice implements Persistable<UUID> {
         searchText = SearchText.join(Stream.of(number, ncf, customerName));
     }
 
+    /** Fija quién la emite. Llamar en la transacción que la emite, antes de guardarla. */
+    public void issuedBy(InvoiceIssuer issuer) {
+        if (status != InvoiceStatus.ISSUED) {
+            throw new IllegalStateException("Un borrador no tiene emisor");
+        }
+        issuerName = issuer.name();
+        issuerTaxId = issuer.taxId();
+    }
+
     /**
      * Otro e-NCF para una factura electrónica que la DGII rechazó, con los datos actuales del cliente (la causa habitual del
      * rechazo). Es lo único que cambia en una emitida: la rechazada nunca tuvo validez fiscal.
@@ -310,6 +327,8 @@ public class Invoice implements Persistable<UUID> {
     public UUID getCustomerId() { return customerId; }
     public String getCustomerName() { return customerName; }
     public String getCustomerTaxId() { return customerTaxId; }
+    public String getIssuerName() { return issuerName; }
+    public String getIssuerTaxId() { return issuerTaxId; }
     public PaymentCondition getPaymentCondition() { return paymentCondition; }
     public LocalDate getIssueDate() { return issueDate; }
     public LocalDate getDueDate() { return dueDate; }

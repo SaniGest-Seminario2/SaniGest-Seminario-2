@@ -24,7 +24,7 @@ import com.sanigest.notification.metrics.RenderingMetrics;
  * Responsabilidades: resolver la plantilla autorizada, comprobar que existe, validar las variables y renderizar.
  * <b>No</b> recupera secretos, no consulta PostgreSQL, no genera enlaces, no envía correos y no cambia estados.
  * <p>
- * <b>Variables</b>: exactamente las que declara el catálogo, todas {@link String} no vacíos y sin caracteres de
+ * <b>Variables</b>: solo las que declara el catálogo, con todas las obligatorias; todas {@link String} no vacíos y sin caracteres de
  * control. No se aceptan objetos (entidades, beans, mapas anidados): el contexto de la plantilla solo ve valores, y los
  * valores nunca se evalúan como expresiones. En HTML las plantillas usan {@code th:text}/{@code th:href}, que escapan
  * el contenido; {@code th:utext} está prohibido para datos externos.
@@ -90,7 +90,8 @@ public class NotificationTemplateEngine {
     }
 
     private static Map<String, Object> validate(ResolvedTemplate template, Map<String, ?> variables) {
-        if (variables == null || !variables.keySet().equals(template.variables())) {
+        if (variables == null || !variables.keySet().containsAll(template.variables()) || !variables.keySet().stream()
+                .allMatch(name -> template.variables().contains(name) || template.optional().contains(name))) {
             throw new NotificationRenderingException(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
         var values = new LinkedHashMap<String, Object>();

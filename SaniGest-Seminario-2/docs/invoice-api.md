@@ -81,7 +81,7 @@ Base: `/companies/{companyId}/invoices`. Respuestas con el envoltorio `{ success
 
 ### Ficha
 
-`id, companyId, number, status (DRAFT | ISSUED), receiptType, ncf, customerId, customerName, customerTaxId,
+`id, companyId, number, status (DRAFT | ISSUED), receiptType, ncf, customerId, customerName, customerTaxId, issuerName, issuerTaxId,
 paymentCondition, issueDate, dueDate, notes, paymentMethod, paymentAccount, paymentReference, lines[], totals { subtotal, discount, itbis, total }, balance,
 paymentStatus, version, createdAt, updatedAt`.
 
@@ -138,6 +138,8 @@ Los calcula el servidor: HALF_UP a 2 decimales **por línea** y los totales suma
 - **Rango autorizado (DGII)**: `ncf_sequences.range_end` y `expires_on` limitan la serie; fuera de ellos la emisión es
   400 en `receiptType` (secuencia agotada o vencida) y no se consume nada. Sin valores cargados solo se limita a los 8
   dígitos. Se cargan en Empresa y equipo, Comprobantes.
+- **Emisor**: `issuerName` e `issuerTaxId` son el nombre y RNC de la empresa al emitir; no cambian después. `null` en un
+  borrador y en las emitidas antes de guardarlos.
 - **e-NCF**: con modalidad electrónica la serie es `E31`/`E32` y la factura se envía a la DGII; estados, reenvío y API de
   rangos en [electronic-invoicing.md](electronic-invoicing.md).
 - Al emitir: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `balance = total`. Un borrador tiene

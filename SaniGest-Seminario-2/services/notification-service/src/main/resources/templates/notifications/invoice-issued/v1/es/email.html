@@ -3,9 +3,10 @@
   invoice-issued v1 (es). Plantilla controlada por el equipo de SaniGest: versionada, empaquetada en el JAR.
   Reglas: datos externos SOLO con th:text (escapa). Nunca th:utext, nunca preprocesado (__...__).
   Variables: applicationName, companyName, customerName, invoiceNumber, fiscalReceipt, issueDate, paymentTerms,
-  subtotal, discount, itbis, total, contact, footer.
-  Compatibilidad: tablas + CSS inline, ancho máximo 600 px, fuentes del sistema, sin JavaScript, imágenes,
-  hojas externas, fuentes remotas, formularios ni recursos de seguimiento.
+  subtotal, discount, itbis, total, contact, footer. Opcionales (th:if): issuerTaxId, testNotice, securityCode,
+  signedAt, qrUrl, qrImage (cid: de la imagen incluida en el correo).
+  Compatibilidad: tablas + CSS inline, ancho máximo 600 px, fuentes del sistema, sin JavaScript, imágenes
+  remotas, hojas externas, fuentes remotas, formularios ni recursos de seguimiento.
 */-->
 <html lang="es">
 <head>
@@ -37,7 +38,13 @@
             <td class="sg-pad" style="background-color:#14254D; padding:24px 40px; border-radius:8px 8px 0 0;">
               <span style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:22px; line-height:28px; font-weight:700; color:#FFFFFF;"
                     th:text="${companyName}">Ferretería Central</span>
+              <div th:if="${issuerTaxId}" th:text="${issuerTaxId}" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:20px; color:#D5DBE8;">RNC 131-00000-9</div>
             </td>
+          </tr>
+
+          <tr th:if="${testNotice}">
+            <td class="sg-pad" align="center" style="padding:12px 40px; background-color:#FDECEC; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:20px; font-weight:700; color:#9B1C1C;"
+                th:text="${testNotice}">Factura de prueba, sin validez fiscal</td>
           </tr>
 
           <tr>
@@ -79,6 +86,25 @@
                 <tr><td style="padding:12px 0 4px 0; border-top:1px solid #E5E7EB; font-size:16px; font-weight:700; color:#14254D;">Total</td>
                     <td align="right" style="padding:12px 0 4px 0; border-top:1px solid #E5E7EB; font-size:16px; font-weight:700; color:#14254D;"
                         th:text="${total}">RD$ 1,180.00</td></tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr th:if="${qrImage}">
+            <td class="sg-pad" style="padding:16px 40px 8px 40px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"
+                     style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#1F2937;">
+                <tr>
+                  <td style="padding:0 20px 0 0;">
+                    <img th:src="${qrImage}" src="cid:qr-dgii" width="160" height="160" alt="Código QR para verificar la factura en la DGII"
+                         style="display:block; border:0;">
+                  </td>
+                  <td valign="middle">
+                    <div style="color:#64748B;">Escanéalo para verificar la factura en la DGII.</div>
+                    <div th:if="${securityCode}">Código de seguridad: <strong th:text="${securityCode}">A1B2C3</strong></div>
+                    <div th:if="${signedAt}">Fecha de firma: <span th:text="${signedAt}">23/12/2026 10:15:00</span></div>
+                  </td>
+                </tr>
               </table>
             </td>
           </tr>

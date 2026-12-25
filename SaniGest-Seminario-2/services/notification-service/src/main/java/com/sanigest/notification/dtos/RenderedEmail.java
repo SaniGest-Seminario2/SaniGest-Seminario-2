@@ -28,15 +28,31 @@ public final class RenderedEmail {
     private final String subject;
     private final String htmlBody;
     private final String textBody;
+    private final InlineImage image;
+
+    /** PNG que el HTML muestra con {@code cid:<contentId>}: va dentro del correo, no se descarga de ningún sitio. */
+    public record InlineImage(String contentId, byte[] png) {
+        public InlineImage {
+            requireText(contentId, "contentId");
+            Objects.requireNonNull(png, "png");
+        }
+    }
 
     public RenderedEmail(UUID notificationId, TemplateIdentifier template, String recipient, String subject,
                          String htmlBody, String textBody) {
+        this(notificationId, template, recipient, subject, htmlBody, textBody, null);
+    }
+
+    /** @param image imagen del HTML; {@code null} si no lleva */
+    public RenderedEmail(UUID notificationId, TemplateIdentifier template, String recipient, String subject,
+                         String htmlBody, String textBody, InlineImage image) {
         this.notificationId = Objects.requireNonNull(notificationId, "notificationId");
         this.template = Objects.requireNonNull(template, "template");
         this.recipient = requireText(recipient, "recipient");
         this.subject = requireText(subject, "subject");
         this.htmlBody = requireText(htmlBody, "htmlBody");
         this.textBody = requireText(textBody, "textBody");
+        this.image = image;
     }
 
     public UUID notificationId() { return notificationId; }
@@ -45,6 +61,8 @@ public final class RenderedEmail {
     public String subject() { return subject; }
     public String htmlBody() { return htmlBody; }
     public String textBody() { return textBody; }
+    /** {@code null} si no lleva. */
+    public InlineImage image() { return image; }
 
     private static String requireText(String value, String field) {
         if (value == null || value.isBlank()) {

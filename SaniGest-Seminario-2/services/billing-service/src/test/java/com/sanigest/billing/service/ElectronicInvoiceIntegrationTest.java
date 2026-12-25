@@ -7,6 +7,7 @@ import com.sanigest.billing.config.PostgreSqlTestConfig;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoiceIssuer;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.entity.ElectronicInvoice;
@@ -36,6 +37,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /** Emisión, envío, rechazo y reenvío con el proveedor simulado y PostgreSQL real. */
 @SpringBootTest(properties = {
@@ -70,7 +73,8 @@ class ElectronicInvoiceIntegrationTest {
     }
 
     private Invoice issue(InvoiceCommand values, InvoiceCustomer customer) {
-        return service.create(new CreateInvoiceCommand(values, UUID.randomUUID(), 0, ISSUER), customer, ITEMS, ACTOR, MAILING);
+        return service.create(new CreateInvoiceCommand(values, UUID.randomUUID(), 0,
+            new InvoiceIssuer("Ferretería Central", ISSUER, true)), customer, ITEMS, ACTOR, MAILING);
     }
 
     private Invoice issue() {
@@ -108,6 +112,14 @@ class ElectronicInvoiceIntegrationTest {
         assertTrue(sent.getQrUrl().contains("ENCF=E310000000100"));
         assertNull(sent.getNextAttemptAt());
         assertEquals(1, mails());
+        var mail = JsonMapper.builder().build().readValue(jdbc.queryForObject(
+            "SELECT payload::text FROM outbox_events WHERE topic = ?", String.class, InvoiceIssuedEvent.DEFAULT_TOPIC),
+            InvoiceIssuedEvent.class).data();
+        assertEquals(ISSUER, mail.companyTaxId());
+        // La firma va con los nanosegundos que PostgreSQL redondea: se compara aparte.
+        assertNotNull(mail.electronic().signedAt());
+        assertEquals(new InvoiceIssuedEvent.Electronic(sent.getSecurityCode(), sent.getQrUrl(),
+            mail.electronic().signedAt(), true), mail.electronic());
     }
 
     @Test

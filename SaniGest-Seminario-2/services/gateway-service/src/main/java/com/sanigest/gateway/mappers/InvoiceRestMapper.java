@@ -132,7 +132,9 @@ public final class InvoiceRestMapper {
             r.getVersion(),
             r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
             r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
-            r.hasElectronic() ? electronic(r.getElectronic()) : null);
+            r.hasElectronic() ? electronic(r.getElectronic()) : null,
+            emptyToNull(r.getIssuerName()),
+            emptyToNull(r.getIssuerTaxId()));
     }
 
     private static ElectronicInvoiceBody electronic(ElectronicInvoice e) {

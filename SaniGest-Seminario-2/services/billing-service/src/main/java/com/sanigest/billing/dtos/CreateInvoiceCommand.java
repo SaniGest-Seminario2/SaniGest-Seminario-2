@@ -8,10 +8,10 @@ import java.util.UUID;
  * Alta idempotente: la misma {@code idempotencyKey} en la empresa devuelve la factura creada la primera vez.
  *
  * @param invoicesPerMonth facturas al mes que incluye el plan de la empresa; 0 = sin límite
- * @param electronicIssuer RNC de la empresa si factura electrónicamente; {@code null} con NCF tradicional
+ * @param issuer           empresa que emite; {@code null} en un borrador
  */
 public record CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey, int invoicesPerMonth,
-        String electronicIssuer) {
+        InvoiceIssuer issuer) {
 
     public CreateInvoiceCommand {
         Objects.requireNonNull(values, "values");
@@ -32,6 +32,11 @@ public record CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey, i
      */
     public UUID invoiceId() {
         return UUID.nameUUIDFromBytes(("invoice:" + companyId() + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** RNC de la empresa si factura electrónicamente; {@code null} con NCF tradicional. */
+    public String electronicIssuer() {
+        return issuer != null && issuer.electronic() ? issuer.taxId() : null;
     }
 
     public long companyId() {

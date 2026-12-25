@@ -14,7 +14,7 @@ Al emitir una factura (al crearla emitida o al emitir un borrador), y solo si se
 4. La emisión se confirma. El correo se registra en el outbox en la misma transacción, así que una emisión
    revertida no envía nada.
 
-Si el cliente no tiene correo, no se consulta Company Service. Si Company Service no responde al emitir, la
+Una factura electrónica envía el correo cuando la DGII la acepta. Si Company Service no responde al emitir, la
 emisión falla (fail-closed) en lugar de omitir el correo sin avisar.
 
 ## Flujo
@@ -41,8 +41,17 @@ Notification (InvoiceIssuedEventValidator → Inbox → InvoiceIssuedEventHandle
   o reentregas.
 - Es un snapshot tomado al emitir: el correo no cambia si después cambian el cliente o la empresa.
 - Fechas en `yyyy-MM-dd`; importes como texto con dos decimales. El pie se envía en una sola línea.
-- Opcionales: `ncf`, `dueDate`, `companyEmail` e `invoiceFooter`. Sin NCF, el correo dice "Sin comprobante
+- Opcionales: `ncf`, `dueDate`, `companyEmail`, `invoiceFooter`, `companyTaxId` y `electronic`. Sin NCF, el correo dice "Sin comprobante
   fiscal"; sin pie, dice "Gracias por su preferencia.".
+- `electronic` (`securityCode`, `qrUrl`, `signedAt`, `simulated`) solo viene en una electrónica aceptada. La dirección
+  del QR debe ser `https`. Los eventos anteriores a estos dos campos se siguen aceptando igual.
+
+## Sello de la DGII
+
+El correo de una electrónica muestra el e-NCF, el código de seguridad, la fecha de firma y el QR. El QR lo genera
+Notification Service (`QrCode`) y viaja dentro del mensaje como imagen incluida (`cid:qr-dgii`,
+`multipart/related`), así que se ve sin descargar nada de fuera; la versión de texto lleva la dirección. Con la DGII
+simulada, el correo avisa "Factura de prueba, sin validez fiscal".
 
 Lleva datos personales (nombre y correo del cliente): ningún log los registra.
 

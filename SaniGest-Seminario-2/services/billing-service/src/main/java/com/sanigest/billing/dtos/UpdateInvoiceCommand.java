@@ -7,10 +7,10 @@ import java.util.UUID;
  * Edición de un borrador con concurrencia optimista: {@code expectedVersion} es la que leyó el cliente.
  *
  * @param invoicesPerMonth facturas al mes que incluye el plan de la empresa; 0 = sin límite
- * @param electronicIssuer RNC de la empresa si factura electrónicamente; {@code null} con NCF tradicional
+ * @param issuer           empresa que emite; {@code null} en un borrador
  */
 public record UpdateInvoiceCommand(UUID invoiceId, long expectedVersion, InvoiceCommand values, int invoicesPerMonth,
-        String electronicIssuer) {
+        InvoiceIssuer issuer) {
 
     public UpdateInvoiceCommand {
         Objects.requireNonNull(invoiceId, "invoiceId");
@@ -23,6 +23,11 @@ public record UpdateInvoiceCommand(UUID invoiceId, long expectedVersion, Invoice
 
     public UpdateInvoiceCommand(UUID invoiceId, long expectedVersion, InvoiceCommand values, int invoicesPerMonth) {
         this(invoiceId, expectedVersion, values, invoicesPerMonth, null);
+    }
+
+    /** RNC de la empresa si factura electrónicamente; {@code null} con NCF tradicional. */
+    public String electronicIssuer() {
+        return issuer != null && issuer.electronic() ? issuer.taxId() : null;
     }
 
     public long companyId() {

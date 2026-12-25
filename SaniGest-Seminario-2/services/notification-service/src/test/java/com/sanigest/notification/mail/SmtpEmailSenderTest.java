@@ -124,6 +124,25 @@ class SmtpEmailSenderTest {
     }
 
     @Test
+    void anInlineImageTravelsWithTheHtmlThatShowsIt() throws Exception {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G'};
+        var plain = email();
+        sender().send(new RenderedEmail(plain.notificationId(), plain.template(), plain.recipient(), plain.subject(),
+            plain.htmlBody(), plain.textBody(), new RenderedEmail.InlineImage("qr-dgii", png)));
+
+        var alternative = (jakarta.mail.internet.MimeMultipart) transmitted().getContent();
+        assertEquals(2, alternative.getCount());
+        assertTrue(alternative.getBodyPart(0).isMimeType("text/plain"));
+        assertTrue(alternative.getBodyPart(1).isMimeType("multipart/related"));
+        var related = (jakarta.mail.internet.MimeMultipart) alternative.getBodyPart(1).getContent();
+        assertTrue(related.getBodyPart(0).isMimeType("text/html"));
+        var image = (jakarta.mail.internet.MimeBodyPart) related.getBodyPart(1);
+        assertTrue(image.isMimeType("image/png"));
+        assertEquals("<qr-dgii>", image.getContentID());
+        assertArrayEquals(png, image.getInputStream().readAllBytes());
+    }
+
+    @Test
     void t02To10BuildsOneMultipartAlternativeMessageWithUtf8TextAndHtml() throws Exception {
         EmailDeliveryResult result = sender().send(email());
         MimeMessage sent = transmitted();

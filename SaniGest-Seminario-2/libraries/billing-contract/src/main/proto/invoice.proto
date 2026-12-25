@@ -256,6 +256,8 @@ message InvoiceResponse {
   PaymentMethod payment_method = 26;          // UNSPECIFIED a crédito y en las de contado que no lo registraron
   string payment_account_id = 27;             // Igual que payment_method
   string payment_reference = 28;
+  string issuer_name = 29;                    // Empresa al emitir; vacío en borradores y en las anteriores a guardarla
+  string issuer_tax_id = 30;                  // Igual que issuer_name
 }
 
 message InvoiceSummary {

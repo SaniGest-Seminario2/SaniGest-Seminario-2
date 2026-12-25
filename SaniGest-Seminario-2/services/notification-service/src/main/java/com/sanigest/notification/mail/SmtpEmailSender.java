@@ -5,12 +5,14 @@ import com.sanigest.notification.policy.SmtpTargetPolicy.SmtpTarget;
 import com.sanigest.notification.enums.NotificationChannel;
 import com.sanigest.notification.dtos.RenderedEmail;
 
+import jakarta.activation.DataHandler;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.util.ByteArrayDataSource;
 
 import java.io.UnsupportedEncodingException;
 import java.time.Clock;
@@ -49,7 +51,7 @@ import com.sanigest.notification.policy.SmtpTargetPolicy;
  *   <li>Destinatario, asunto y contenido del {@link RenderedEmail}: se <b>rechazan</b>, nunca se sanean ni se
  *       sustituyen.</li>
  *   <li>Mensaje MIME: From (solo de configuración), un único To, Subject y Date; cuerpo {@code multipart/alternative}
- *       con {@code text/plain} y {@code text/html} en UTF-8; {@code Message-ID} propio.</li>
+ *       con {@code text/plain} y {@code text/html} en UTF-8 (este, con su imagen en {@code multipart/related} si lleva); {@code Message-ID} propio.</li>
  *   <li>Un único {@code JavaMailSender.send}; los fallos se clasifican ({@link SmtpFailureClassifier}).</li>
  * </ol>
  * <b>Message-ID</b>: {@code <uuid-aleatorio@dominio-del-remitente>}, nuevo en cada llamada. Así no se filtra el
@@ -126,7 +128,7 @@ public class SmtpEmailSender implements EmailSender {
         requireContent(email.htmlBody(), email.textBody());
 
         String messageId = newMessageId();
-        MimeMessage message = prepare(recipient, subject, email.htmlBody(), email.textBody(), messageId);
+        MimeMessage message = prepare(recipient, subject, email, messageId);
         try {
             mailSender.send(message);
         } catch (RuntimeException e) {
@@ -201,7 +203,7 @@ public class SmtpEmailSender implements EmailSender {
 
     // ---------- mensaje MIME ----------
 
-    private MimeMessage prepare(InternetAddress recipient, String subject, String html, String text, String messageId) {
+    private MimeMessage prepare(InternetAddress recipient, String subject, RenderedEmail email, String messageId) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             var helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_NO, CHARSET);
@@ -212,14 +214,29 @@ public class SmtpEmailSender implements EmailSender {
 
             // multipart/alternative en la raíz: texto primero, HTML después (el cliente muestra la última que soporte).
             var alternative = new MimeMultipart("alternative");
-            alternative.addBodyPart(textPart(text, "plain"));
-            alternative.addBodyPart(textPart(html, "html"));
+            alternative.addBodyPart(textPart(email.textBody(), "plain"));
+            alternative.addBodyPart(email.image() == null ? textPart(email.htmlBody(), "html")
+                : withImage(email.htmlBody(), email.image()));
             message.setContent(alternative);
             message.setHeader("Message-ID", messageId);
             return message;
         } catch (MessagingException | UnsupportedEncodingException | RuntimeException e) {
             throw new MailDeliveryException(MailDeliveryFailure.MAIL_PREPARATION_FAILED, null, e.getClass().getSimpleName());
         }
+    }
+
+    /** {@code multipart/related}: el HTML y la imagen que muestra. */
+    private static MimeBodyPart withImage(String html, RenderedEmail.InlineImage image) throws MessagingException {
+        var picture = new MimeBodyPart();
+        picture.setDataHandler(new DataHandler(new ByteArrayDataSource(image.png(), "image/png")));
+        picture.setContentID("<" + image.contentId() + ">");
+        picture.setDisposition(MimeBodyPart.INLINE);
+        var related = new MimeMultipart("related");
+        related.addBodyPart(textPart(html, "html"));
+        related.addBodyPart(picture);
+        var part = new MimeBodyPart();
+        part.setContent(related);
+        return part;
     }
 
     private static MimeBodyPart textPart(String body, String subtype) throws MessagingException {

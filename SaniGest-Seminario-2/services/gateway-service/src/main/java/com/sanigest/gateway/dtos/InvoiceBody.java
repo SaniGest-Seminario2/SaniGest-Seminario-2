@@ -32,7 +32,9 @@ public record InvoiceBody(
     long version,
     Instant createdAt,
     Instant updatedAt,
-    ElectronicInvoiceBody electronic
+    ElectronicInvoiceBody electronic,
+    String issuerName,
+    String issuerTaxId
 ) {
 
     /** Sin NCF, documento, notas ni importes: un log accidental no debe registrar datos fiscales. */

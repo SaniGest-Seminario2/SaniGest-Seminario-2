@@ -14,7 +14,7 @@ class InvoiceIssuedEventTest {
     private static InvoiceIssuedEvent.Data data(UUID invoiceId) {
         return new InvoiceIssuedEvent.Data(invoiceId, 7, "FAC-000001", "B0100000001", "2026-12-23", null,
             InvoiceIssuedEvent.PaymentCondition.CASH, "100.00", "0.00", "18.00", "118.00", "Ana Pérez",
-            "ana@example.com", "Ferretería Central", null, null);
+            "ana@example.com", "Ferretería Central", null, null, "131000009", null);
     }
 
     @Test

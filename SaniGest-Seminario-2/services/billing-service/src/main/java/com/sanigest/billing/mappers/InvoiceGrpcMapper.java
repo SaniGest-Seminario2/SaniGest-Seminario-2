@@ -252,6 +252,8 @@ public class InvoiceGrpcMapper {
             .setCustomerId(i.getCustomerId().toString())
             .setCustomerName(i.getCustomerName())
             .setCustomerTaxId(orEmpty(i.getCustomerTaxId()))
+            .setIssuerName(orEmpty(i.getIssuerName()))
+            .setIssuerTaxId(orEmpty(i.getIssuerTaxId()))
             .setPaymentCondition(proto(InvoicePaymentCondition.class, PAYMENT_CONDITION, i.getPaymentCondition()))
             .setIssueDate(i.getIssueDate().toString())
             .setDueDate(i.getDueDate() == null ? "" : i.getDueDate().toString())

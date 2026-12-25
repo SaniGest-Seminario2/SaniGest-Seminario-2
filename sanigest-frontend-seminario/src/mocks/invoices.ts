@@ -187,6 +187,9 @@ const exhausted = () => invalid([`receiptType: ${NCF_EXHAUSTED}`])
 
 // === Respuestas derivadas ===
 
+/** Quién emite las facturas de ejemplo. */
+export const MOCK_ISSUER = { name: 'Ferretería Central', taxId: '131000009' }
+
 function toDetail(companyId: number, s: Stored): InvoiceDetail {
   const r = s.request
   const lines: InvoiceLine[] = r.lines.map((input, i) => {
@@ -207,6 +210,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
   return {
     id: s.id, companyId, number: s.number, status: r.status, receiptType: r.receiptType, ncf: s.ncf,
     customerId: r.customerId, customerName: s.customerName, customerTaxId: s.customerTaxId,
+    issuerName: issued ? MOCK_ISSUER.name : null, issuerTaxId: issued ? MOCK_ISSUER.taxId : null,
     paymentCondition: r.paymentCondition, issueDate: r.issueDate, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,

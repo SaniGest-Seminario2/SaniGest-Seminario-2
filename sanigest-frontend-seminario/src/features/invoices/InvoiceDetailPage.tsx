@@ -2,12 +2,13 @@ import { useLocation, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useCashPaymentItems } from '@/features/shared-ledger/useCashPaymentItems'
+import { useGetCompanyQuery } from '@/features/team/api/teamApi'
 import { Indicators } from '@/shared/components/Indicators'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatBusinessDate, trimPercent } from '@/shared/lib/businessDate'
 import { subtractMoney } from '@/shared/lib/decimal'
-import { formatTaxId } from '@/shared/lib/dominicanTaxId'
+import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
@@ -64,6 +65,23 @@ const LINE_COLUMNS: readonly Column<InvoiceLine>[] = [
   { key: 'total', header: 'Total', render: (l) => formatMoney(l.total) },
 ]
 
+/**
+ * Quién emite la factura, solo en la impresa. Las que no lo guardaron (borradores y emitidas antes de guardarlo)
+ * muestran los datos actuales de la empresa.
+ */
+function Issuer({ invoice: i }: { invoice: InvoiceDetail }) {
+  const { data: company } = useGetCompanyQuery(i.companyId, { skip: i.issuerName !== null })
+  const name = i.issuerName ?? company?.name
+  const taxId = i.issuerName === null ? company?.taxId : i.issuerTaxId
+  if (!name) return null
+  return (
+    <div className={styles.issuer} role="group" aria-label="Emisor">
+      <strong>{name}</strong>
+      {taxId && <span>{taxIdLabel(taxId)} {formatTaxId(taxId)}</span>}
+    </div>
+  )
+}
+
 /** Mismo texto que la ficha de una venta (`features/sales/SaleDetailPage.tsx`). */
 export const BACK_TO_SALES = 'Volver a ventas'
 
@@ -74,6 +92,7 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
   const isDraft = i.status === 'DRAFT'
   return (
     <Panel as="article" className={styles.panel}>
+      <Issuer invoice={i} />
       <div className={styles.header}>
         <h2>{i.number} · {i.customerName}</h2>
         <LinkButton to={listPath} className={styles.screenOnly}>{backLabel}</LinkButton>

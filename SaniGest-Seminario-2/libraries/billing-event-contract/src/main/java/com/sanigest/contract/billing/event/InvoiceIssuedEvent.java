@@ -44,6 +44,8 @@ public record InvoiceIssuedEvent(
      * @param dueDate        {@code null} en las facturas de contado
      * @param companyEmail   correo de contacto de la empresa; {@code null} si no tiene
      * @param invoiceFooter  pie de factura configurado; {@code null} si no hay
+     * @param companyTaxId   RNC o cédula de la empresa; {@code null} en los eventos anteriores a que se enviara
+     * @param electronic     sello de la DGII; {@code null} si la factura no es electrónica
      */
     public record Data(
         UUID invoiceId,
@@ -61,7 +63,9 @@ public record InvoiceIssuedEvent(
         String recipientEmail,
         String companyName,
         String companyEmail,
-        String invoiceFooter
+        String invoiceFooter,
+        String companyTaxId,
+        Electronic electronic
     ) {
         public Data {
             Objects.requireNonNull(invoiceId, "invoiceId");
@@ -86,6 +90,13 @@ public record InvoiceIssuedEvent(
             return "Data[invoiceId=" + invoiceId + ", companyId=" + companyId + "]";
         }
     }
+
+    /**
+     * Sello de una factura electrónica aceptada, para verificarla en la DGII.
+     *
+     * @param simulated emitida con la DGII simulada: sin validez fiscal
+     */
+    public record Electronic(String securityCode, String qrUrl, Instant signedAt, boolean simulated) {}
 
     public InvoiceIssuedEvent {
         Objects.requireNonNull(eventId, "eventId");
