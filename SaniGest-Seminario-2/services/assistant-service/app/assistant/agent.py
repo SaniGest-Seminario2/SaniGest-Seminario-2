@@ -11,15 +11,16 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 from typing import Any, Literal
 
 import anthropic
 from pydantic import Field, ValidationError
 
-from app.assistant import catalog
+from app.assistant import catalog, figures
 from app.assistant.catalog import Suggestion
 from app.assistant.prompt import system_prompt
-from app.assistant.tools import Args, Context, Link, Tool, allowed_tools
+from app.assistant.tools import TOOLS, Args, Context, Link, Tool, allowed_tools
 from app.clients.backends import (
     BackendDenied,
     BackendInvalid,
@@ -41,6 +42,19 @@ _FALLBACK_BETA = "server-side-fallback-2026-07-01"
 _REPORT = "informar_sin_respuesta"
 _REASONS = {"sin_permiso": NO_PERMISSION, "sin_datos": NO_DATA, "no_disponible": NOT_SUPPORTED, "ajeno": OFF_TOPIC}
 _DECLINED = "No puedo ayudarte con esa pregunta. Prueba con otra sobre tu negocio."
+_EXPLAINED = {
+    NO_PERMISSION: "Tu rol o el plan de tu empresa no incluye esa información. Consúltalo con un administrador.",
+    NO_DATA: "No encontré datos para responder esa pregunta.",
+    NOT_SUPPORTED: "Todavía no puedo consultar esa información.",
+    OFF_TOPIC: _DECLINED,
+}
+_UNSUPPORTED = ("No puedo darte esa cifra: no la encontré en los datos que puedo consultar para ti. Puede que tu rol "
+                "no la incluya. Prueba a preguntarlo de otra forma o revísalo en su pantalla.")
+_UNREADABLE = "No pude preparar bien la respuesta. Prueba a preguntarlo de otra forma."
+_RETRY_FIGURES = ("Estos importes de tu respuesta no están en los datos: {}. Escribe la respuesta otra vez, sin "
+                  "mencionar este aviso. Copia los importes tal cual de los resultados, sin sumar filas. Si necesitas "
+                  "otro dato, consulta su herramienta; si ninguna lo da, llama a informar_sin_respuesta.")
+_RETRY_TEXT = "Escribiste una llamada en lugar de hacerla. Haz la llamada, o responde al usuario en español claro."
 
 
 class ModelUnavailable(Exception):
@@ -74,6 +88,9 @@ class _State:
     outcome: str = ANSWERED
     topic: str | None = None
     links: list[Link] = field(default_factory=list)
+    figures: set[Decimal] = field(default_factory=set)  # importes que la respuesta puede afirmar
+    asked: set[Decimal] = field(default_factory=set)  # los que escribió el usuario: valen si se consultó algo
+    consulted: bool = False
 
 
 def _definition(name: str, description: str, args: type[Args]) -> dict[str, Any]:
@@ -90,6 +107,17 @@ def _definitions(tools: Sequence[Tool]) -> list[dict[str, Any]]:
 def _plain(text: str) -> str:
     """El panel muestra texto plano: quita las negritas y los títulos de Markdown que el modelo añada igualmente."""
     return re.sub(r"^#{1,6} +", "", re.sub(r"\*\*(.+?)\*\*", r"\1", text), flags=re.MULTILINE).strip()
+
+
+_TOOL_NAME = re.compile(rf"\b(?:{'|'.join([*(t.name for t in TOOLS), _REPORT])})\b")
+
+
+_TOOL_SENTENCE = re.compile(rf"[^.\n]*{_TOOL_NAME.pattern}[^.\n]*\.?")
+
+
+def _is_call(text: str) -> bool:
+    """Un modelo pequeño a veces escribe la llamada a la herramienta en lugar de hacerla."""
+    return bool(re.match(r"(?:```\w*\s*)?\[?\s*\{", text))
 
 
 def _after_fallback(content: Sequence[Any]) -> tuple[list[Any], list[Any]]:
@@ -145,6 +173,11 @@ class Agent:
         while messages and messages[0]["role"] == "assistant":
             messages.pop(0)
         messages.append({"role": "user", "content": question})
+        state.asked = figures.amounts(question)
+        for turn in history:
+            if turn.role == "assistant":
+                state.figures |= figures.amounts(turn.text)
+        retried = False
 
         for round_ in range(self._settings.max_rounds):
             last = round_ == self._settings.max_rounds - 1
@@ -154,14 +187,45 @@ class Agent:
                 return _DECLINED
             content, calls = _after_fallback(response.content)
             if response.stop_reason != "tool_use" or not calls:
-                text = _plain("\n".join(b.text for b in content if b.type == "text"))
-                if not text:
+                raw = _plain("\n".join(b.text for b in content if b.type == "text"))
+                if not raw:
                     raise ModelUnavailable(f"respuesta vacía ({response.stop_reason})")
-                return text
+                # «Puedes usar detalle_de_cuenta_por_cobrar»: esa frase no le sirve al usuario.
+                text = raw if _is_call(raw) else _TOOL_SENTENCE.sub("", raw).strip()
+                problem = self._problem(state, text)
+                if problem is None:
+                    return text
+                reason, retry, shown = problem
+                if retried or last or state.outcome != ANSWERED:
+                    log.warning("Respuesta descartada: %s", reason)
+                    if state.outcome == ANSWERED:
+                        state.outcome = NO_DATA
+                        return shown
+                    return _EXPLAINED[state.outcome]
+                retried = True
+                messages += [{"role": "assistant", "content": content},
+                             {"role": "user", "content": retry}]
+                continue
             messages.append({"role": "assistant", "content": content})
             results = await asyncio.gather(*(self._run(state, c) for c in calls))
             messages.append({"role": "user", "content": list(results)})
         raise ModelUnavailable("demasiadas vueltas")
+
+    @staticmethod
+    def _problem(state: _State, text: str) -> tuple[str, str, str] | None:
+        """Si un texto no se puede mostrar: el motivo para el log (sin citarlo), el aviso al modelo y qué decir."""
+        if not text or _is_call(text):
+            reason = re.search(rf'{_REPORT}.*?"motivo"\s*:\s*"(\w+)"', text, re.DOTALL)
+            if reason and reason[1] in _REASONS:
+                state.outcome = _REASONS[reason[1]]
+                topic = re.search(r'"tema"\s*:\s*"(\w+)"', text)
+                state.topic = topic[1] if topic and topic[1] in catalog.TOPIC_IDS else None
+            return "contiene texto técnico", _RETRY_TEXT, _UNREADABLE
+        valid = state.figures | (state.asked | {Decimal(0)} if state.consulted else set())
+        if wrong := figures.unsupported(text, valid):
+            return ("contiene importes que ninguna herramienta devolvió", _RETRY_FIGURES.format("; ".join(wrong)),
+                    _UNSUPPORTED)
+        return None
 
     async def _create(self, tools: list[dict], system: str, messages: list[dict], final: bool):
         if self._settings.base_url:
@@ -210,5 +274,7 @@ class Agent:
             return {"error": str(e)}, True
         except BackendUnavailable:
             return {"error": "Ese dato no está disponible ahora; no es un problema de permisos"}, True
+        state.consulted |= tool.topic != "help"
+        state.figures.update(figures.known(result.data))
         state.links.extend(link for link in result.links if link not in state.links)
         return ({"sin_resultados": True} if result.empty else {}) | result.data, False
