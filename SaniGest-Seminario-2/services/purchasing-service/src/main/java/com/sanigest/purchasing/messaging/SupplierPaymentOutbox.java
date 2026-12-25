@@ -6,7 +6,9 @@ import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierPayment;
+import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 
@@ -14,7 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Registra en el outbox, dentro de la transacción que guarda el pago, el egreso para "Ingresos y egresos"
+ * Registra en el outbox, dentro de la transacción que guarda el pago o la compra de contado, el egreso para "Ingresos y egresos"
  * ({@link SupplierPaymentRegisteredEvent}). Billing Service lo consume de forma asíncrona: el pago no depende de él.
  */
 @Component
@@ -37,17 +39,41 @@ public class SupplierPaymentOutbox {
         if (!payment.getPurchaseId().equals(purchase.getId())) {
             throw new IllegalArgumentException("El pago no es de ese registro");
         }
-        var data = new SupplierPaymentRegisteredEvent.Data(payment.getId(), payment.getCompanyId(),
+        append(new SupplierPaymentRegisteredEvent.Data(payment.getId(), payment.getCompanyId(),
             payment.getNumber(), purchase.getId(), purchase.getNumber(),
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), purchase.getConcept(),
             name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()), purchase.getSupplierName(),
-            payment.getPaymentDate().toString(),
-            SupplierPaymentRegisteredEvent.Method.valueOf(payment.getMethod().name()),
-            payment.getAmount().setScale(2, RoundingMode.UNNECESSARY).toPlainString(), payment.getReference(),
-            payment.getNotes(), payment.getCreatedByName(), payment.getCreatedAt());
+            payment.getPaymentDate().toString(), method(payment.getMethod()), money(payment.getAmount()),
+            payment.getReference(), payment.getNotes(), payment.getCreatedByName(), payment.getCreatedAt(),
+            payment.getAccountId()));
+    }
+
+    /** Igual, para un registro de contado ({@link Purchase#isPaidInCash()}): su fecha es la del documento. */
+    public void paidInCash(Purchase purchase) {
+        if (!purchase.isPaidInCash()) {
+            throw new IllegalArgumentException("El registro no es de contado");
+        }
+        // Las notas de una compra admiten más texto que las de un pago: se consultan en la compra.
+        append(new SupplierPaymentRegisteredEvent.Data(purchase.getId(), purchase.getCompanyId(),
+            purchase.getNumber(), purchase.getId(), purchase.getNumber(),
+            PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), purchase.getConcept(),
+            name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()), purchase.getSupplierName(),
+            purchase.getDocumentDate().toString(), method(purchase.getPaymentMethod()), money(purchase.getTotal()),
+            purchase.getPaymentReference(), null, null, purchase.getCreatedAt(), purchase.getPaymentAccountId()));
+    }
+
+    private void append(SupplierPaymentRegisteredEvent.Data data) {
         var event = SupplierPaymentRegisteredEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
-            SupplierPaymentRegisteredEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
+            event.aggregateType(), event.aggregateId(), topic, event.partitionKey(), event));
+    }
+
+    private static SupplierPaymentRegisteredEvent.Method method(SupplierPaymentMethod value) {
+        return value == null ? null : SupplierPaymentRegisteredEvent.Method.valueOf(value.name());
+    }
+
+    private static String money(BigDecimal value) {
+        return value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
     private static String name(Enum<?> value) {

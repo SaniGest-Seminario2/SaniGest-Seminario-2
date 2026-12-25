@@ -1,12 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState, type ReactNode } from 'react'
 import {
-  Controller, useFieldArray, useForm, useWatch, type Resolver, type UseFormSetError,
+  Controller, useFieldArray, useForm, useWatch, type Control, type Resolver, type UseFormSetError, type UseFormSetValue,
 } from 'react-hook-form'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { ProductPicker } from '@/features/products/ProductPicker'
 import { SupplierPicker } from '@/features/products/SupplierPicker'
+import { CashPaymentFields } from '@/features/shared-ledger/CashPaymentFields'
+import type { CashPaymentValues } from '@/features/shared-ledger/model/cashPayment'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatMoney } from '@/shared/lib/money'
@@ -30,7 +32,7 @@ const options = <T extends string>(values: readonly T[], labels: Readonly<Record
   values.map((value) => ({ value, label: labels[value] }))
 
 export const CREDIT_NOTICE = 'La obligación pendiente se gestionará en Cuentas por pagar.'
-export const CASH_NOTICE = 'El desembolso debe registrarse y confirmarse en Cuentas por pagar.'
+export const CASH_NOTICE = 'Al registrarla, el desembolso queda anotado en Ingresos y egresos.'
 
 export const NCF_HINT = 'Obligatorio para registrar; un borrador puede guardarse sin él.'
 export const RECEPTION_HINT = 'Si llega por partes, elige pendiente y anota cada entrega en la pestaña Recepciones.'
@@ -158,6 +160,10 @@ export function PurchaseForm({ companyId, draft, onSubmit, onCancel, notice, all
             error={errors.paymentCondition?.message} />
           {isCredit && (
             <TextField label="Vencimiento" type="date" required {...register('dueDate')} error={errors.dueDate?.message} />
+          )}
+          {!isCredit && (
+            <CashPaymentFields control={control as unknown as Control<CashPaymentValues>}
+              setValue={setValue as unknown as UseFormSetValue<CashPaymentValues>} />
           )}
         </div>
 

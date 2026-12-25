@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
@@ -16,13 +16,17 @@ import { Alert, Badge, Button, LinkButton, PageHeader, Panel, Spinner, type Colu
 import { useGetCurrentSessionQuery, useGetSessionQuery } from './api/cashApi'
 import { CashGuard } from './CashGuard'
 import { CollectionEditor } from './CollectionEditor'
+import { ExtendDialog, type ExpiringSession } from './ExtendDialog'
 import { useCashAccess } from './model/cashAccess'
+import { WARNING_MS } from './model/sessionTime'
 import {
-  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, formatTime, MOCK_BADGE, NO_COLLECTIONS,
-  NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER, SESSION_NOT_OPEN,
+  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, collected, COUNT_FIRST, COUNT_LABEL,
+  EXPIRED_NOTICE, expiresSoon, EXTEND_LABEL, extended, formatTime, MOCK_BADGE, NO_COLLECTIONS, NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST,
+  OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER, SESSION_EXPIRED, SESSION_NOT_OPEN,
 } from './model/texts'
 import { differenceTone } from './model/cashMath'
 import { TENDER_METHOD_LABELS, type CashSession, type CreateCollectionResponse } from './model/types'
+import { useNow } from './model/useNow'
 import { SessionDialog } from './SessionDialog'
 import styles from './Cash.module.css'
 
@@ -40,6 +44,15 @@ function CashPage() {
   const { canReadReceivables } = useCashAccess()
   const { data: session, error: sessionError, isLoading, refetch } = useGetCurrentSessionQuery({ companyId })
   const open = session && session.status === 'OPEN' ? session : null
+  const now = useNow()
+  const expiresAt = open?.expiresAt ? Date.parse(open.expiresAt) : null
+  const overdue = expiresAt !== null && now >= expiresAt && !open?.expired
+  // Que venció lo dice el servidor; el reloj del equipo, que puede ir mal, solo decide cuándo volver a preguntar.
+  useEffect(() => { if (overdue) void refetch() }, [overdue, now, refetch])
+  const expiring = open && !open.expired && expiresAt !== null ? open as ExpiringSession : null
+  const soon = expiring && expiresAt !== null && expiresAt - now <= WARNING_MS ? expiring : null
+  const blocked = !open ? OPEN_FIRST : open.expired ? COUNT_FIRST : null
+  const [extending, setExtending] = useState(false)
   const [dialog, setDialog] = useState<'open' | CashSession | null>(null)
   const [closed, setClosed] = useState<CashSession | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
@@ -66,11 +79,17 @@ function CashPage() {
         </Button>
       } />
       <p className={styles.status} role="status">
-        {isLoading ? 'Consultando la caja…' : open ? openStatus(open.number, open.openedAt, open.openingFloat) : CLOSED_STATUS}
+        {isLoading ? 'Consultando la caja…' : open ? openStatus(open, now) : CLOSED_STATUS}
         {featureFlags.mockCash && <Badge tone="info">{MOCK_BADGE}</Badge>}
       </p>
       {sessionError && (
         <Alert variant="error"><p>{getErrorMessage(sessionError)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
+      )}
+      {open?.expired && (
+        <Alert variant="error"><p>{EXPIRED_NOTICE}</p><Button variant="link" onClick={() => setDialog(open)}>{COUNT_LABEL}</Button></Alert>
+      )}
+      {soon && (
+        <Alert variant="info"><p>{expiresSoon(soon.expiresAt, now)}</p><Button variant="link" onClick={() => setExtending(true)}>{EXTEND_LABEL}</Button></Alert>
       )}
       <Indicators items={[
         { label: 'Cobros del turno', value: formatMoney(open?.totals.collected ?? '0.00') },
@@ -82,6 +101,8 @@ function CashPage() {
         onOpened={() => { setDialog(null); setReceipt(null); showToast('Caja abierta') }}
         onAlreadyOpen={() => { setDialog(null); setReceipt(null); showToast(ALREADY_OPEN) }}
         onClosed={(result) => { setDialog(null); setEditing(null); setReceipt(null); setClosed(result) }} />
+      <ExtendDialog session={extending ? expiring : null} onClose={() => setExtending(false)}
+        onExtended={(result) => { setExtending(false); if (result.expiresAt) showToast(extended(result.expiresAt, Date.now())) }} />
       {closed && <ClosingResult session={closed} onDismiss={() => setClosed(null)} />}
       {canReadReceivables && (
         <ListPanel
@@ -92,7 +113,7 @@ function CashPage() {
           rowKey={(r) => r.invoiceId}
           actionsHeader="Acción"
           actions={(r) => (
-            <Button variant="primary" disabled={!open} title={open ? undefined : OPEN_FIRST} aria-describedby={open ? undefined : 'cash-open-first'}
+            <Button variant="primary" disabled={blocked !== null} title={blocked ?? undefined} aria-describedby={blocked ? 'cash-blocked' : undefined}
               onClick={() => { setReceipt(null); setEditing(r.invoiceId) }}>Cobrar</Button>
           )}
           data={pending.data}
@@ -106,13 +127,12 @@ function CashPage() {
           showTotal
         />
       )}
-      {!open && <span id="cash-open-first" hidden>{OPEN_FIRST}</span>}
-      {open && editing && (
-        <CollectionEditor key={editing} invoiceId={editing} session={open} onCancel={() => setEditing(null)}
-          onCollected={(result) => { setEditing(null); setReceipt(result) }}
-          onAlreadyPaid={() => { setEditing(null); showToast(ALREADY_PAID) }}
-          onSessionClosed={() => { setEditing(null); setReceipt(null); showToast(SESSION_NOT_OPEN) }} />
-      )}
+      {blocked && <span id="cash-blocked" hidden>{blocked}</span>}
+      <CollectionEditor invoiceId={editing} session={open} onCancel={() => setEditing(null)}
+        onCollected={(result) => { setEditing(null); setReceipt(result); showToast(collected(result.collection.number)) }}
+        onAlreadyPaid={() => { setEditing(null); showToast(ALREADY_PAID) }}
+        onSessionClosed={() => { setEditing(null); setReceipt(null); showToast(SESSION_NOT_OPEN) }}
+        onSessionExpired={() => { setEditing(null); setReceipt(null); showToast(SESSION_EXPIRED) }} />
       {receipt && <Receipt result={receipt} />}
       {open && <SessionHistory session={open} />}
       {toast}

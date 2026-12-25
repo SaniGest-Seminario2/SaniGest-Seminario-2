@@ -35,6 +35,7 @@ public final class SupplierPaymentPolicy {
         }
         if (c.paymentDate() == null) errors.reject("paymentDate", REQUIRED);
         if (c.method() == null) errors.reject("method", REQUIRED);
+        if (c.accountId() == null) errors.reject("account", REQUIRED);
         if (c.reference() != null && c.reference().length() > MAX_REFERENCE) {
             errors.reject("reference", "Debe tener como máximo " + MAX_REFERENCE + " caracteres");
         } else if (c.method() != null && c.method().requiresReference() && c.reference() == null) {

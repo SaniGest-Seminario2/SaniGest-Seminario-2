@@ -1,5 +1,6 @@
 package com.sanigest.purchasing.support;
 
+import com.sanigest.purchasing.dtos.CashPayment;
 import com.sanigest.purchasing.dtos.ExpenseCommand;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseLineCommand;
@@ -10,6 +11,7 @@ import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceiptType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -21,6 +23,10 @@ public final class PurchaseCommands {
 
     public static final UUID PRODUCT = UUID.fromString("7b0e5c47-2f43-4f0a-9d5e-0c6f2a1b3c4d");
     public static final LocalDate DATE = LocalDate.of(2026, 3, 10);
+
+    public static final UUID ACCOUNT = UUID.fromString("5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b");
+    /** Pagado en efectivo. */
+    public static final CashPayment PAID = new CashPayment(SupplierPaymentMethod.CASH, ACCOUNT, null);
 
     private PurchaseCommands() {}
 
@@ -38,7 +44,7 @@ public final class PurchaseCommands {
             condition == PaymentCondition.CREDIT ? DATE.plusDays(30) : null, null, status,
             List.of(new PurchaseLineCommand(PRODUCT, null, new BigDecimal("2"), new BigDecimal("100.00"),
                 new BigDecimal("10"), new BigDecimal("18"))),
-            reception, "Principal", null, null);
+            reception, "Principal", null, null, condition == PaymentCondition.CASH ? PAID : null);
     }
 
     /** 1000.00 + 18 % = 1180.00. */
@@ -46,7 +52,7 @@ public final class PurchaseCommands {
         return new PurchaseCommand(companyId, PurchaseType.EXPENSE, supplierId, DATE, null, ReceiptType.CONSUMO,
             null, PaymentCondition.CASH, null, null, status, List.of(), null, null, null,
             new ExpenseCommand(ExpenseCategory.ELECTRICITY, "Electricidad de marzo", new BigDecimal("1000.00"),
-                new BigDecimal("18")));
+                new BigDecimal("18")), PAID);
     }
 
     /** 1 × 500.00 sin ITBIS = 500.00. */
@@ -55,6 +61,6 @@ public final class PurchaseCommands {
             PaymentCondition.CASH, null, null, status,
             List.of(new PurchaseLineCommand(null, "Escritorio de oficina", BigDecimal.ONE, new BigDecimal("500"),
                 BigDecimal.ZERO, BigDecimal.ZERO)),
-            null, null, AssetCategory.FURNITURE, null);
+            null, null, AssetCategory.FURNITURE, null, PAID);
     }
 }

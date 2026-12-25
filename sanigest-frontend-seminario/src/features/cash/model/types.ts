@@ -44,6 +44,10 @@ export type CashSession = {
   /** Nombre visible de quien lo abrió. */
   openedBy: string
   openedAt: string
+  /** Desde aquí solo admite el arqueo. `null` en los turnos abiertos antes de pedir la duración: no vencen. */
+  expiresAt: string | null
+  /** Abierto y vencido, según el servidor. */
+  expired: boolean
   openingFloat: string
   status: SessionStatus
   version: number
@@ -57,10 +61,20 @@ export type CashSession = {
   notes: string | null
 }
 
+/** Un medio en el cuerpo del `POST`. */
+export type TenderInput = {
+  method: TenderMethod
+  /** Id de la cuenta donde entra el dinero. */
+  account: string
+  amount: string
+  /** Solo si tiene valor. */
+  reference?: string
+}
+
 export type Tender = {
   method: TenderMethod
   amount: string
-  /** En el cuerpo del `POST`, solo si tiene valor; en las respuestas, `null` si no hay. */
+  /** `null` si no hay. */
   reference?: string | null
   /** Solo en respuestas: el cobro de factura (`REC-…`) que creó este medio; `null` si no aplicó importe. */
   paymentId?: string | null
@@ -99,13 +113,16 @@ export type CashSessionsParams = {
   size?: number
 }
 
-export type OpenSessionRequest = { openingFloat: string }
+/** `durationHours`: de 1 a 12. */
+export type OpenSessionRequest = { openingFloat: string; durationHours: number }
+/** `version` impide sumar las horas dos veces: esta escritura no lleva `Idempotency-Key`. */
+export type ExtendSessionRequest = { hours: number; version: number }
 export type CloseSessionRequest = { countedCash: string; notes: string | null; version: number }
 
 export type CreateCollectionRequest = {
   invoiceId: string
   invoiceVersion: number
-  tenders: Tender[]
+  tenders: TenderInput[]
   notes: string | null
   sessionVersion: number
 }

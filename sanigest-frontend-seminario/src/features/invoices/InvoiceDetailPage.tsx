@@ -1,6 +1,7 @@
 import { useLocation, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useCashPaymentItems } from '@/features/shared-ledger/useCashPaymentItems'
 import { Indicators } from '@/shared/components/Indicators'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
@@ -68,6 +69,7 @@ export const BACK_TO_SALES = 'Volver a ventas'
 
 function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
   const { canUpdate, canResend, createBlockedReason } = useInvoicesAccess()
+  const paymentItems = useCashPaymentItems(i)
   const from: FromList = { from: listPath }
   const isDraft = i.status === 'DRAFT'
   return (
@@ -92,6 +94,7 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
           { label: i.electronic ? 'e-NCF' : 'NCF', value: i.ncf ?? NCF_PENDING },
           { label: 'Cliente', value: i.customerTaxId ? `${i.customerName} · RNC/Cédula ${formatTaxId(i.customerTaxId)}` : i.customerName },
           { label: 'Condición de pago', value: PAYMENT_CONDITION_LABELS[i.paymentCondition] },
+          ...paymentItems,
           { label: 'Fecha de emisión', value: formatBusinessDate(i.issueDate) },
           { label: 'Fecha de vencimiento', value: i.dueDate && formatBusinessDate(i.dueDate) },
           { label: 'Observaciones', value: i.notes },

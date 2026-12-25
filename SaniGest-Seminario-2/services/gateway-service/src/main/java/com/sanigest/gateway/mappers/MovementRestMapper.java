@@ -1,6 +1,8 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.billing.v1.AccountBalance;
+import com.sanigest.contract.billing.v1.ListAccountBalancesResponse;
 import com.sanigest.contract.billing.v1.ListMoneyAccountsResponse;
 import com.sanigest.contract.billing.v1.ListMovementsResponse;
 import com.sanigest.contract.billing.v1.MoneyAccount;
@@ -12,6 +14,7 @@ import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.MovementSummary;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.gateway.dtos.AccountBalanceBody;
 import com.sanigest.gateway.dtos.MoneyAccountBody;
 import com.sanigest.gateway.dtos.MovementBody;
 import com.sanigest.gateway.dtos.MovementDetailBody;
@@ -31,7 +34,7 @@ import java.util.Locale;
 public final class MovementRestMapper {
 
     public static final String TYPES = "INCOME, EXPENSE, INTERNAL_TRANSFER";
-    public static final String ORIGINS = "COLLECTION, SUPPLIER_PAYMENT, MANUAL";
+    public static final String ORIGINS = "COLLECTION, SUPPLIER_PAYMENT, MANUAL, CASH_SALE, CASH_PURCHASE";
     public static final String ACCOUNT_TYPES = "CASH, BANK, CARD";
 
     private static final String TYPE = "MOVEMENT_TYPE_";
@@ -61,6 +64,17 @@ public final class MovementRestMapper {
         return new MoneyAccountBody(a.getId(), a.getName(), domainName(a.getType(), ACCOUNT), a.getActive());
     }
 
+    public static List<AccountBalanceBody> balances(ListAccountBalancesResponse r) {
+        return r.getBalancesList().stream().map(MovementRestMapper::balance).toList();
+    }
+
+    public static AccountBalanceBody balance(AccountBalance b) {
+        var a = b.getAccount();
+        return new AccountBalanceBody(a.getId(), a.getName(), domainName(a.getType(), ACCOUNT), a.getActive(),
+            emptyToNull(b.getStartingBalance()), emptyToNull(b.getStartingDate()),
+            emptyToNull(b.getOpeningBalance()), emptyToNull(b.getClosingBalance()));
+    }
+
     public static MovementPageBody movements(ListMovementsResponse r) {
         var page = r.getPage();
         return new MovementPageBody(r.getMovementsList().stream().map(MovementRestMapper::row).toList(),
@@ -73,7 +87,7 @@ public final class MovementRestMapper {
             m.method(), m.amount(), r.hasAccount() ? ref(r.getAccount()) : null,
             r.hasDestinationAccount() ? ref(r.getDestinationAccount()) : null,
             emptyToNull(r.getParty()), emptyToNull(r.getReference()), emptyToNull(r.getNotes()),
-            emptyToNull(r.getSourceId()), r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
+            emptyToNull(r.getSourceId()), emptyToNull(r.getCreatedBy()), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
     }
 
     private static MovementBody row(Movement m) {
@@ -84,7 +98,8 @@ public final class MovementRestMapper {
     }
 
     private static MovementSummaryBody summary(MovementSummary s) {
-        return new MovementSummaryBody(s.getIncome(), s.getExpense(), s.getNet(), null, null,
+        return new MovementSummaryBody(s.getIncome(), s.getExpense(), s.getNet(),
+            emptyToNull(s.getOpeningBalance()), emptyToNull(s.getClosingBalance()),
             s.getByDayList().stream()
                 .map(d -> new MovementSummaryBody.DayFlow(d.getDay(), d.getIncome(), d.getExpense())).toList(),
             s.getExpensesByCategoryList().stream()

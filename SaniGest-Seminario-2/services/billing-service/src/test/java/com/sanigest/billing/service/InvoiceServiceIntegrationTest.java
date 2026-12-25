@@ -19,6 +19,7 @@ import com.sanigest.billing.enums.ProductType;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.support.Invoices;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -46,6 +47,7 @@ class InvoiceServiceIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         // Los cobros referencian facturas (FK): otra clase de prueba puede haberlos dejado.
         jdbc.update("DELETE FROM invoice_payments");
         jdbc.update("DELETE FROM payment_sequences");
@@ -53,6 +55,22 @@ class InvoiceServiceIntegrationTest {
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
         jdbc.update("DELETE FROM invoice_usage");
+    }
+
+    @Test
+    void aCashInvoiceKeepsItsPaymentAndTheAccountMustBeActiveInTheCompany() {
+        var invoice = service.get(10, create(cash(10, InvoiceStatus.ISSUED)).getId());
+        assertEquals(com.sanigest.billing.enums.PaymentMethod.CASH, invoice.getPaymentMethod());
+        assertEquals(Invoices.account(10), invoice.getPaymentAccountId());
+
+        jdbc.update("UPDATE money_accounts SET active = FALSE WHERE company_id = 11");
+        try {
+            var e = assertThrows(ServiceException.class, () -> create(cash(11, InvoiceStatus.ISSUED)));
+            assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+            assertEquals("paymentAccount: La cuenta está inactiva", e.getMessage());
+        } finally {
+            jdbc.update("UPDATE money_accounts SET active = TRUE WHERE company_id = 11");
+        }
     }
 
     @Test

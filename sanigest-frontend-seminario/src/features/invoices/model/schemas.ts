@@ -1,5 +1,6 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
+import { CASH_PAYMENT_FIELDS, cashPaymentShape, cashPaymentValues, type CashPaymentValues } from '@/features/shared-ledger/model/cashPayment'
 import { DATE_MESSAGE, isPercent, moneyField, PERCENT_MESSAGE, quantityField } from '@/shared/forms/decimalFields'
 import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
@@ -44,7 +45,7 @@ export type InvoiceLineFormValues = {
  * Valores del formulario. `customerTaxId` no se envía: es el RNC o cédula del cliente elegido, para validar el crédito
  * fiscal en el cliente igual que el servidor (que lo vuelve a comprobar con su ficha).
  */
-export type InvoiceFormValues = {
+export type InvoiceFormValues = CashPaymentValues & {
   customerId: string
   customerTaxId: string
   receiptType: ReceiptType
@@ -57,7 +58,7 @@ export type InvoiceFormValues = {
 
 /**
  * Reglas del contrato, compartidas por el formulario y el mock. `quantityDecimals` viene de la configuración de la
- * empresa. Un borrador se valida igual que una factura emitida.
+ * empresa. Un borrador se valida igual que una factura emitida, salvo el medio de pago y la cuenta (`cashPaymentIssues`).
  */
 export const invoiceSchema = (quantityDecimals: number) => z.object({
   customerId: z.string().min(1, CUSTOMER_REQUIRED),
@@ -66,6 +67,7 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
   paymentCondition: z.enum(PAYMENT_CONDITIONS, { error: REQUIRED }),
   issueDate: z.string().refine(isIsoDate, DATE_MESSAGE),
   dueDate: z.string().trim(),
+  ...cashPaymentShape,
   notes: optionalText(NOTES_MAX),
   lines: z.array(z.object({
     productId: z.string().min(1, PRODUCT_REQUIRED),
@@ -98,6 +100,7 @@ export const emptyInvoiceLine = (itbis: string): InvoiceLineFormValues => ({
 export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: string; itbisRate: string }): InvoiceFormValues {
   return {
     customerId: '', customerTaxId: '', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', issueDate, dueDate: '', notes: '',
+    ...cashPaymentValues(),
     lines: [emptyInvoiceLine(itbisRate)],
   }
 }
@@ -106,6 +109,6 @@ const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itb
 
 /** Campos que pueden recibir un error del servidor; el resto va al aviso general. */
 export const INVOICE_FORM_FIELDS = [
-  'customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', 'notes', 'lines',
+  'customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'lines',
   ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),
 ] as Path<InvoiceFormValues>[]

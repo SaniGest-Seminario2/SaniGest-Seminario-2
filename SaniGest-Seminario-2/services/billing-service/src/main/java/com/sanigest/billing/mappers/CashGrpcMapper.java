@@ -16,6 +16,7 @@ import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
 import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CollectionResult;
+import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
@@ -30,6 +31,7 @@ import com.sanigest.contract.billing.v1.CashSessionResponse;
 import com.sanigest.contract.billing.v1.CashSessionTotals;
 import com.sanigest.contract.billing.v1.CashTender;
 import com.sanigest.contract.billing.v1.CloseSessionRequest;
+import com.sanigest.contract.billing.v1.ExtendSessionRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListSessionsRequest;
 import com.sanigest.contract.billing.v1.ListSessionsResponse;
@@ -41,6 +43,7 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -60,11 +63,27 @@ public class CashGrpcMapper {
     static final int MAX_SIZE = 100;
     static final int MAX_PAGE = 10_000;
 
+    private final Clock clock;
+
+    public CashGrpcMapper(Clock clock) {
+        this.clock = clock;
+    }
+
     public OpenSessionCommand toCommand(OpenSessionRequest r) {
         company(r.getCompanyId());
         var errors = new ValidationErrors();
         var command = new OpenSessionCommand(r.getCompanyId(), decimal(r.getOpeningFloat(), "openingFloat", errors),
-            uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
+            r.getDurationHours(), uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
+        CashPolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    public ExtendSessionCommand toCommand(ExtendSessionRequest r) {
+        company(r.getCompanyId());
+        UUID sessionId = toSessionId(r.getSessionId());
+        var errors = new ValidationErrors();
+        var command = new ExtendSessionCommand(r.getCompanyId(), sessionId, r.getHours(), r.getVersion());
         CashPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
@@ -95,6 +114,7 @@ public class CashGrpcMapper {
             String field = "tenders[" + i + "].";
             tenders.add(new RegisterCollectionCommand.Tender(
                 toDomain(PaymentMethod.class, t.getMethod(), METHOD, null, field + "method", errors),
+                uuid(t.getAccountId(), field + "account", errors),
                 decimal(t.getAmount(), field + "amount", errors), blankToNull(t.getReference())));
         }
         var command = new RegisterCollectionCommand(r.getCompanyId(), sessionId, invoiceId, r.getInvoiceVersion(),
@@ -176,7 +196,9 @@ public class CashGrpcMapper {
             .setCountedCash(s.getCountedCash() == null ? "" : money(s.getCountedCash()))
             .setDifference(s.getDifference() == null ? "" : money(s.getDifference()))
             .setClosedBy(orEmpty(s.getClosedByName()))
-            .setNotes(orEmpty(s.getNotes()));
+            .setNotes(orEmpty(s.getNotes()))
+            .setExpired(s.isExpired(clock.instant()));
+        if (s.getExpiresAt() != null) builder.setExpiresAt(timestamp(s.getExpiresAt()));
         if (s.getClosedAt() != null) builder.setClosedAt(timestamp(s.getClosedAt()));
         return builder.build();
     }

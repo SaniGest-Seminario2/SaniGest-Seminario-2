@@ -83,11 +83,13 @@ empresa.
 Header `Idempotency-Key: <UUID>` obligatorio. Body (solo estas propiedades):
 
 ```json
-{ "amount": "500.00", "paymentDate": "2027-01-10", "method": "TRANSFER", "reference": "TRX-1",
-  "notes": null, "purchaseVersion": 3 }
+{ "amount": "500.00", "paymentDate": "2027-01-10", "method": "TRANSFER",
+  "account": "<id de la cuenta>", "reference": "TRX-1", "notes": null, "purchaseVersion": 3 }
 ```
 
 `method`: `CASH`, `TRANSFER`, `CARD`, `CHECK` (`reference` obligatoria con `TRANSFER` y `CHECK`, ≤ 50; `notes` ≤ 500).
+`account`: la [cuenta de dinero](movement-api.md#cuentas-de-dinero), obligatoria. Solo se
+comprueba su forma: el catálogo es de Billing Service.
 201 con `{payment, balance, paymentStatus, purchaseVersion}`. Repetir con la misma clave (p. ej. tras un 504) devuelve
 el mismo pago sin duplicarlo.
 

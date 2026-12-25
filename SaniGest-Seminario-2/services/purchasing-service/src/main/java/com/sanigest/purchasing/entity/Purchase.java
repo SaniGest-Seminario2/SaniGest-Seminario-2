@@ -10,6 +10,7 @@ import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceiptType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.purchasing.policy.PurchaseCalculator;
 import com.sanigest.purchasing.utils.SearchText;
 
@@ -98,6 +99,18 @@ public class Purchase {
 
     @Column(length = 1000)
     private String notes;
+
+    /** Cómo se pagó de contado; {@code null} a crédito y en los registrados antes de pedirlo. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 20)
+    private SupplierPaymentMethod paymentMethod;
+
+    /** Cuenta de dinero (Billing Service) de la que salió; {@code null} como {@code paymentMethod}. */
+    @Column(name = "payment_account_id")
+    private UUID paymentAccountId;
+
+    @Column(name = "payment_reference", length = 50)
+    private String paymentReference;
 
     @ElementCollection
     @CollectionTable(name = "purchase_lines", joinColumns = @JoinColumn(name = "purchase_id"))
@@ -220,6 +233,9 @@ public class Purchase {
         paymentCondition = Objects.requireNonNull(c.paymentCondition(), "paymentCondition");
         dueDate = c.dueDate();
         notes = c.notes();
+        paymentMethod = c.cashPayment().method();
+        paymentAccountId = c.cashPayment().accountId();
+        paymentReference = c.cashPayment().reference();
         receptionStatus = c.receptionStatus();
         warehouse = c.warehouse();
         assetCategory = c.assetCategory();
@@ -300,6 +316,11 @@ public class Purchase {
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
     }
 
+    /** Registro de contado con importe: su salida de dinero es el propio registro, sin pago aparte. */
+    public boolean isPaidInCash() {
+        return status == PurchaseStatus.REGISTERED && paymentCondition == PaymentCondition.CASH && total.signum() > 0;
+    }
+
     /** Compra de productos registrada: la única que recibe mercancía. */
     public boolean isReceivable() {
         return status == PurchaseStatus.REGISTERED && type == PurchaseType.PURCHASE;
@@ -350,6 +371,9 @@ public class Purchase {
     public PaymentCondition getPaymentCondition() { return paymentCondition; }
     public LocalDate getDueDate() { return dueDate; }
     public String getNotes() { return notes; }
+    public SupplierPaymentMethod getPaymentMethod() { return paymentMethod; }
+    public UUID getPaymentAccountId() { return paymentAccountId; }
+    public String getPaymentReference() { return paymentReference; }
     public List<PurchaseLine> getLines() { return Collections.unmodifiableList(lines); }
     public ReceptionStatus getReceptionStatus() { return receptionStatus; }
     public String getWarehouse() { return warehouse; }

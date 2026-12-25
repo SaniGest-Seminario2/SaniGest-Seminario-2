@@ -1,5 +1,8 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
+import {
+  CASH_PAYMENT_FIELDS, cashPaymentIssues, cashPaymentShape, cashPaymentValues, type CashPaymentValues,
+} from '@/features/shared-ledger/model/cashPayment'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { toCents } from '@/shared/lib/decimal'
@@ -46,6 +49,7 @@ const common = {
   ncf: z.string().trim().toUpperCase(),
   paymentCondition: z.enum(PAYMENT_CONDITIONS, { error: REQUIRED }),
   dueDate: z.string().trim(),
+  ...cashPaymentShape,
   notes: optionalText(NOTES_MAX),
 }
 
@@ -94,13 +98,14 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
 export type PurchaseFormOutput = z.output<ReturnType<typeof purchaseSchema>>
 
 /**
- * Lo que un borrador puede dejar pendiente y un registro no (`PurchasePolicy` y `PurchaseFacade`): el NCF, los costos y
- * una fecha que no sea futura. `today`, en `AAAA-MM-DD`.
+ * Lo que un borrador puede dejar pendiente y un registro no (`PurchasePolicy` y `PurchaseFacade`): el NCF, los costos, el
+ * medio de pago y la cuenta si es de contado, y una fecha que no sea futura. `today`, en `AAAA-MM-DD`.
  */
 export function registrationIssues(values: PurchaseFormOutput, today: string): { path: Path<PurchaseFormValues>; message: string }[] {
   const issues: { path: Path<PurchaseFormValues>; message: string }[] = []
   if (values.documentDate > today) issues.push({ path: 'documentDate', message: DATE_IN_FUTURE })
   if (values.receiptType !== 'OTRO' && values.ncf === '') issues.push({ path: 'ncf', message: NCF_REQUIRED })
+  issues.push(...cashPaymentIssues(values))
   if (values.type === 'EXPENSE') {
     if (toCents(values.expense.amount) === 0n) issues.push({ path: 'expense.amount', message: AMOUNT_POSITIVE })
   } else {
@@ -125,7 +130,7 @@ export type LineFormValues = {
  * Valores del formulario: todos los campos de los tres tipos, para que react-hook-form los registre sin cambiar de
  * forma. Al cambiar de tipo se reinician los del tipo anterior (`typeChanges`).
  */
-export type PurchaseFormValues = {
+export type PurchaseFormValues = CashPaymentValues & {
   type: PurchaseType
   supplierId: string
   documentDate: string
@@ -163,6 +168,7 @@ export function purchaseFormDefaults(
   return {
     type, supplierId: '', documentDate, supplierInvoiceNumber: '', receiptType: 'CREDITO_FISCAL', ncf: '',
     paymentCondition: 'CASH', dueDate: '', notes: '',
+    ...cashPaymentValues(),
     ...typeDefaults(itbisRate),
   }
 }
@@ -175,7 +181,7 @@ const LINE_KEYS = ['productId', 'description', 'quantity', 'unitCost', 'discount
 
 /** Campos que pueden recibir un error del servidor; el resto va al aviso general. */
 export const PURCHASE_FORM_FIELDS = [
-  'type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition', 'dueDate', 'notes',
+  'type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes',
   'lines', 'receptionStatus', 'warehouse', 'assetCategory',
   'expense.category', 'expense.concept', 'expense.amount', 'expense.itbisRate',
   ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),

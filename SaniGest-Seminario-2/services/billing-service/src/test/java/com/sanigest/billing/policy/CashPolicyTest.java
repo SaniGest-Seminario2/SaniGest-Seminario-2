@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class CashPolicyTest {
 
     private static Tender tender(PaymentMethod method, String amount) {
-        return new Tender(method, new BigDecimal(amount), null);
+        return new Tender(method, null, new BigDecimal(amount), null);
     }
 
     private static List<BigDecimal> amounts(String... values) {

@@ -1,6 +1,7 @@
 import { useLocation, useParams, useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useCashPaymentItems } from '@/features/shared-ledger/useCashPaymentItems'
 import { Indicators } from '@/shared/components/Indicators'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
@@ -118,6 +119,7 @@ const LINE_COLUMNS: readonly Column<PurchaseLine>[] = [
 ]
 
 function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
+  const paymentItems = useCashPaymentItems(p)
   return (
     <>
       <DetailList items={[
@@ -128,6 +130,7 @@ function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
         { label: 'Tipo de comprobante', value: RECEIPT_TYPE_LABELS[p.receiptType] },
         { label: 'NCF o e-NCF', value: p.ncf },
         { label: 'Condición de pago', value: PAYMENT_CONDITION_LABELS[p.paymentCondition] },
+        ...paymentItems,
         ...(p.dueDate ? [{ label: 'Vencimiento', value: formatBusinessDate(p.dueDate) }] : []),
         ...(p.type === 'PURCHASE' ? [
           { label: 'Recepción', value: p.receptionStatus && RECEPTION_STATUS_LABELS[p.receptionStatus] },

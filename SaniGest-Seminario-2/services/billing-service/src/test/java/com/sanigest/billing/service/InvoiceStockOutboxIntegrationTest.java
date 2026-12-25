@@ -9,6 +9,7 @@ import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
+import com.sanigest.billing.support.Invoices;
 
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,7 @@ class InvoiceStockOutboxIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         jdbc.update("DELETE FROM invoice_payments");
         jdbc.update("DELETE FROM payment_sequences");
         repository.deleteAll();
@@ -92,7 +94,7 @@ class InvoiceStockOutboxIntegrationTest {
     void invoiceWithOnlyServicesRegistersNothing() {
         var onlyService = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER,
             com.sanigest.billing.enums.InvoiceReceiptType.CONSUMIDOR_FINAL, com.sanigest.billing.enums.PaymentCondition.CASH,
-            ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)));
+            ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)), Invoices.paid(10));
         service.create(new CreateInvoiceCommand(onlyService, UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 
         assertTrue(outbox().isEmpty());

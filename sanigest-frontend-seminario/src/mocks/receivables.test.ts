@@ -31,7 +31,8 @@ async function call(method: string, path: string, { body, key }: { body?: unknow
 }
 const list = async (query = '') => (await call('GET', `/receivables${query}`)).data as { items: Row[]; totalElements: number; summary: Record<string, string> }
 const detail = async (i: number) => (await call('GET', `/receivables/${idOf(i)}`)).data as Row & { invoiceVersion: number; payments: Json[] }
-const pay = (i: number, body: Json, key?: string) => call('POST', `/invoices/${idOf(i)}/payments`, { body, key })
+const pay = (i: number, body: Json, key?: string) => call('POST', `/invoices/${idOf(i)}/payments`, { body: { account: ACCOUNT, ...body }, key })
+const ACCOUNT = '00000000-0000-4000-ac00-000100000000'
 
 describe('mock de cuentas por cobrar', () => {
   it('15 cuentas: por vencer, vencidas en cada tramo, 3 parciales y 2 pagadas; clientes repetidos', async () => {
@@ -101,6 +102,8 @@ describe('mock de cuentas por cobrar', () => {
     expect(await errorOf({ ...base, amount: '1.00', paymentDate: '2026-12-24' })).toMatch(/^paymentDate: /)
     expect(await errorOf({ ...base, amount: '1.00', paymentDate: '2026-01-01' })).toMatch(/^paymentDate: /)
     expect(await errorOf({ ...base, amount: '1.00', extra: 1 })).toMatch(/^extra: /)
+    expect(await errorOf({ ...base, amount: '1.00', account: undefined })).toBe('account: Es obligatorio')
+    expect(await errorOf({ ...base, amount: '1.00', account: 'x' })).toBe('account: Debe ser un UUID')
   })
 
   it('409 enmascarado si la factura ya está pagada o si su versión cambió', async () => {

@@ -208,11 +208,18 @@ class PurchaseGatewayControllerTest {
         body.put("documentDate", "2026-03-10");
         body.put("receiptType", "CONSUMO");
         body.put("paymentCondition", "CASH");
+        body.put("paymentMethod", "CHECK");
+        body.put("paymentAccount", "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b");
+        body.put("paymentReference", "CHK-1");
         body.put("status", "DRAFT");
         body.put("expense", Map.of("category", "RENT", "concept", "Alquiler", "amount", "25000.00",
             "itbisRate", "18"));
         post(body, KEY).expectStatus().isCreated();
-        var expense = created.getFirst().getPurchase().getExpense();
+        var purchase = created.getFirst().getPurchase();
+        assertEquals("5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b", purchase.getPaymentAccountId());
+        assertEquals("SUPPLIER_PAYMENT_METHOD_CHECK", purchase.getPaymentMethod().name());
+        assertEquals("CHK-1", purchase.getPaymentReference());
+        var expense = purchase.getExpense();
         assertEquals(ExpenseCategory.EXPENSE_CATEGORY_RENT, expense.getCategory());
         assertEquals("25000.00", expense.getAmount());
 

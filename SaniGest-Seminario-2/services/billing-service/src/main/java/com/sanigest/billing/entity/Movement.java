@@ -21,8 +21,9 @@ import org.hibernate.annotations.Synchronize;
 
 /**
  * Entrada o salida efectiva de dinero, de solo lectura. No tiene tabla: une los cobros de factura
- * ({@code invoice_payments}), los pagos a proveedores recibidos por Kafka ({@code supplier_payment_movements}) y los
- * movimientos manuales ({@code manual_movements}), así que ningún cobro se guarda dos veces. Un cobro en caja
+ * ({@code invoice_payments}), las facturas emitidas de contado ({@code invoices}), los pagos a proveedores y las compras
+ * de contado recibidos por Kafka ({@code supplier_payment_movements}) y los movimientos manuales
+ * ({@code manual_movements}), así que nada se guarda dos veces. Un cobro en caja
  * ({@code RCJ-}) ya está en sus {@code REC-} y no se incluye.
  * <p>
  * {@code searchText} replica {@code SearchText.key} en SQL para las letras acentuadas del español.
@@ -37,14 +38,20 @@ import org.hibernate.annotations.Synchronize;
     FROM (
         SELECT p.id, p.company_id, p.number, p.payment_date AS movement_date, 'Cobro de ' || i.number AS concept,
                'Cobros de clientes' AS category, 'INCOME' AS type, 'COLLECTION' AS origin, p.method, p.amount,
-               CAST(NULL AS uuid) AS account_id, CAST(NULL AS uuid) AS destination_account_id,
+               p.account_id, CAST(NULL AS uuid) AS destination_account_id,
                i.customer_name AS party, p.reference, p.notes, p.invoice_id AS source_id, p.created_by_name,
                p.created_at
         FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
         UNION ALL
+        SELECT v.id, v.company_id, v.number, v.issue_date, 'Venta de contado', 'Ventas de contado', 'INCOME',
+               'CASH_SALE', v.payment_method, v.total, v.payment_account_id, NULL, v.customer_name,
+               v.payment_reference, v.notes, v.id, NULL, v.created_at
+        FROM invoices v WHERE v.status = 'ISSUED' AND v.payment_condition = 'CASH' AND v.total > 0
+        UNION ALL
         SELECT s.payment_id, s.company_id, s.number, s.payment_date, s.concept, s.category, 'EXPENSE',
-               'SUPPLIER_PAYMENT', s.method, s.amount, NULL, NULL, s.supplier_name, s.reference, s.notes,
-               s.purchase_id, s.created_by_name, s.created_at
+               CASE WHEN s.payment_id = s.purchase_id THEN 'CASH_PURCHASE' ELSE 'SUPPLIER_PAYMENT' END, s.method,
+               s.amount, s.account_id, NULL, s.supplier_name, s.reference, s.notes, s.purchase_id, s.created_by_name,
+               s.created_at
         FROM supplier_payment_movements s
         UNION ALL
         SELECT o.id, o.company_id, o.number, o.movement_date, o.concept, o.category, o.type, 'MANUAL', o.method,
@@ -123,10 +130,10 @@ public class Movement {
     public String getCategory() { return category; }
     public MovementType getType() { return type; }
     public MovementOrigin getOrigin() { return origin; }
-    /** {@code null} en una transferencia interna. */
+    /** {@code null} en una transferencia interna y en las ventas y compras de contado que no lo registraron. */
     public PaymentMethod getMethod() { return method; }
     public BigDecimal getAmount() { return amount; }
-    /** {@code null} en los cobros y pagos: aún no guardan la cuenta. */
+    /** {@code null} en los movimientos registrados antes de pedir la cuenta. */
     public UUID getAccountId() { return accountId; }
     /** Nombre actual de la cuenta, no el que tenía al registrar. */
     public String getAccountName() { return accountName; }
@@ -135,8 +142,9 @@ public class Movement {
     public String getParty() { return party; }
     public String getReference() { return reference; }
     public String getNotes() { return notes; }
-    /** Factura del cobro o compra del pago; {@code null} si es manual. */
+    /** Factura o compra de origen; {@code null} si es manual. */
     public UUID getSourceId() { return sourceId; }
+    /** {@code null} en las ventas y compras de contado: no guardan el nombre de su autor. */
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }
 

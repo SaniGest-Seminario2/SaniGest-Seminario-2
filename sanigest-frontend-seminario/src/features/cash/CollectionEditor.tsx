@@ -1,13 +1,14 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useGetReceivableQuery } from '@/features/receivables/api/receivablesApi'
+import { AccountField } from '@/features/shared-ledger/AccountField'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
-import { Alert, Button, MoneyInput, Panel, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
+import { Alert, Button, Modal, MoneyInput, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
 import { useCreateCollectionMutation, useGetCurrentSessionQuery } from './api/cashApi'
 import { MAX_TENDERS, NOTES_MAX, REFERENCE_MAX, toTenders, validateCollection, type TenderDraft } from './model/cashMath'
 import { INVOICE_CHANGED, UNCERTAIN } from './model/texts'
@@ -23,10 +24,13 @@ export const ADD_TENDER = '+ Agregar medio'
 const METHOD_OPTIONS = TENDER_METHODS.map((value) => ({ value, label: TENDER_METHOD_LABELS[value] }))
 
 type Line = TenderDraft & { key: number }
+const emptyLine = (key: number): Line => ({ key, method: 'CASH', account: '', amount: '', reference: '' })
 
 type Props = {
-  invoiceId: string
-  session: CashSession
+  /** `null` = cerrado. */
+  invoiceId: string | null
+  /** El turno abierto; sin él no se puede cobrar. */
+  session: CashSession | null
   onCancel: () => void
   /** Tras el cobro, con la respuesta del servidor (el recibo). */
   onCollected: (result: CreateCollectionResponse) => void
@@ -34,41 +38,64 @@ type Props = {
   onAlreadyPaid: () => void
   /** Al releerlo tras un 409, el turno ya no estaba abierto. */
   onSessionClosed: () => void
+  /** Al releerlo tras un 409, el turno había vencido. */
+  onSessionExpired: () => void
 }
 
-/** `#editor-cobro` de la maqueta: varios medios de pago, cambio solo en efectivo y cálculo decimal exacto. */
-export function CollectionEditor(props: Props) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { data, error, refetch, isFetching } = useGetReceivableQuery({ companyId, invoiceId: props.invoiceId }, { refetchOnMountOrArgChange: true })
+/**
+ * `#editor-cobro` de la maqueta dentro del modal accesible: varios medios de pago, cambio solo en efectivo y cálculo
+ * decimal exacto. El cuerpo se monta en cada apertura, con su propia `Idempotency-Key`.
+ */
+export function CollectionEditor({ invoiceId, session, ...rest }: Props) {
+  const [busy, setBusy] = useState(false)
+  const firstField = useRef<HTMLSelectElement>(null)
+  const target = invoiceId !== null && session !== null ? { invoiceId, session } : null
   return (
-    <Panel as="article" className={styles.panel} aria-labelledby="cash-editor-title">
-      <h2 id="cash-editor-title">{EDITOR_TITLE}</h2>
-      {data ? <EditorForm {...props} invoice={data} refreshing={isFetching} refetchInvoice={refetch} />
-        : error ? (
-          <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
-        ) : <Spinner />}
-    </Panel>
+    <Modal open={target !== null} title={EDITOR_TITLE} onClose={rest.onCancel} busy={busy} initialFocusRef={firstField} wide>
+      {target && <EditorBody key={target.invoiceId} {...rest} {...target} onBusy={setBusy} firstField={firstField} />}
+    </Modal>
   )
 }
 
-type Invoice = NonNullable<ReturnType<typeof useGetReceivableQuery>['data']>
-type FormProps = Props & { invoice: Invoice; refreshing: boolean; refetchInvoice: () => PromiseLike<{ data?: Invoice }> }
+type BodyProps = Omit<Props, 'invoiceId' | 'session'> & {
+  invoiceId: string
+  session: CashSession
+  onBusy: (busy: boolean) => void
+  /** Primer medio de pago: recibe el foco al abrir. */
+  firstField: RefObject<HTMLSelectElement | null>
+}
 
-function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, onCollected, onAlreadyPaid, onSessionClosed }: FormProps) {
+function EditorBody(props: BodyProps) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { data, error, refetch, isFetching } = useGetReceivableQuery({ companyId, invoiceId: props.invoiceId }, { refetchOnMountOrArgChange: true })
+  if (data) return <EditorForm {...props} invoice={data} refreshing={isFetching} refetchInvoice={refetch} />
+  if (error) {
+    return <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
+  }
+  return <Spinner />
+}
+
+type Invoice = NonNullable<ReturnType<typeof useGetReceivableQuery>['data']>
+type FormProps = BodyProps & { invoice: Invoice; refreshing: boolean; refetchInvoice: () => PromiseLike<{ data?: Invoice }> }
+
+function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, onCollected, onAlreadyPaid, onSessionClosed, onSessionExpired, onBusy, firstField }: FormProps) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { refetch: refetchSession } = useGetCurrentSessionQuery({ companyId })
   const [createCollection] = useCreateCollectionMutation()
   const nextKey = useRef(1)
-  const [lines, setLines] = useState<Line[]>([{ key: 0, method: 'CASH', amount: '', reference: '' }])
+  const [lines, setLines] = useState<Line[]>([emptyLine(0)])
   const [notes, setNotes] = useState('')
   const [touched, setTouched] = useState(false)
   const [notice, setNotice] = useState<{ text: string; retry?: CreateCollectionRequest } | null>(null)
   const idempotency = useIdempotencyKey()
+  // Si la factura tardó en leerse, el modal ya se abrió sin este campo: recibe el foco al aparecer.
+  useEffect(() => firstField.current?.focus(), [firstField])
   const { valid, errors, totals } = validateCollection(invoice.balance, lines, notes)
 
   const update = (key: number, change: Partial<TenderDraft>) => setLines((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)))
 
   async function send(body: CreateCollectionRequest) {
+    onBusy(true)
     try {
       const result = await createCollection({ companyId, sessionId: session.id, body, idempotencyKey: idempotency.keyFor(body) })
       if (result.data) {
@@ -83,6 +110,7 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
         setNotice({ text: INVOICE_CHANGED })
         const [{ data: freshSession, error: sessionError }, { data: freshInvoice }] = await Promise.all([refetchSession(), refetchInvoice()])
         if (!sessionError && (!freshSession || freshSession.id !== session.id || freshSession.status !== 'OPEN')) onSessionClosed()
+        else if (freshSession?.expired) onSessionExpired()
         else if (freshInvoice && (freshInvoice.paymentStatus === 'PAID' || toCents(freshInvoice.balance) === 0n)) onAlreadyPaid()
       } else {
         if (isApiError(failure) && failure.status === 400) idempotency.rejected()
@@ -90,6 +118,8 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
       }
     } catch {
       setNotice({ text: getErrorMessage(null) })
+    } finally {
+      onBusy(false)
     }
   }
   const [submit, saving] = useSingleSubmit(send)
@@ -115,7 +145,7 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
       <div className={styles.section}>
         <h3>Medios de pago</h3>
         <Button variant="secondary" disabled={lines.length >= MAX_TENDERS}
-          onClick={() => setLines((all) => [...all, { key: nextKey.current++, method: 'CASH', amount: '', reference: '' }])}>
+          onClick={() => setLines((all) => [...all, emptyLine(nextKey.current++)])}>
           {ADD_TENDER}
         </Button>
       </div>
@@ -124,8 +154,10 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
         const needsReference = TENDERS_WITH_REFERENCE.includes(line.method)
         return (
           <fieldset key={line.key} className={styles.tender} aria-label={`Medio de pago ${i + 1}`} style={{ minInlineSize: 0 }}>
-            <SelectField label="Método" required options={METHOD_OPTIONS} value={line.method}
+            <SelectField ref={i === 0 ? firstField : undefined} label="Método" required options={METHOD_OPTIONS} value={line.method}
               onChange={(event) => update(line.key, { method: event.target.value as TenderMethod })} />
+            <AccountField method={line.method} value={line.account} error={touched || line.amount !== '' ? e.account : undefined}
+              onChange={(account) => update(line.key, { account })} onSuggest={(account) => update(line.key, { account })} />
             <MoneyInput label="Monto recibido (RD$)" showPrefix={false} required allowEmpty value={line.amount}
               error={touched || line.amount !== '' ? e.amount : undefined} onChange={(amount) => update(line.key, { amount })} />
             {line.method !== 'CASH' && (
@@ -139,7 +171,7 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
         )
       })}
       <div className={styles.notes}>
-        <TextAreaField label="Observaciones" placeholder="Detalle adicional del cobro..." maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
+        <TextAreaField label="Observaciones" placeholder="Detalle adicional del cobro..." maxLength={NOTES_MAX} rows={2} value={notes} error={errors.notes}
           onChange={(event) => setNotes(event.target.value)} />
       </div>
       <dl className={styles.totals} aria-live="polite">

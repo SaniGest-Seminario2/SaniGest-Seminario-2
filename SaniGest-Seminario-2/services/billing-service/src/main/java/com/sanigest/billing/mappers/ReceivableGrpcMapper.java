@@ -131,6 +131,7 @@ public class ReceivableGrpcMapper {
             decimal(request.getAmount(), "amount", errors),
             date(request.getPaymentDate(), "paymentDate", errors),
             toDomain(PaymentMethod.class, request.getMethod(), METHOD, null, "method", errors),
+            uuid(request.getAccountId(), "account", errors),
             blankToNull(request.getReference()),
             blankToNull(request.getNotes()),
             request.getInvoiceVersion(),

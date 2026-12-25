@@ -12,6 +12,7 @@ import com.sanigest.contract.billing.v1.InvoiceLineInput;
 import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoiceReceiptType;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
+import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -24,6 +25,7 @@ class InvoiceGrpcMapperTest {
 
     private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
     private static final String CUSTOMER = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+    private static final String ACCOUNT = "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b";
     private static final String PRODUCT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
     private final InvoiceGrpcMapper mapper = new InvoiceGrpcMapper();
@@ -40,6 +42,8 @@ class InvoiceGrpcMapperTest {
             .setReceiptType(InvoiceReceiptType.INVOICE_RECEIPT_TYPE_CONSUMIDOR_FINAL)
             .setPaymentCondition(InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_CASH)
             .setIssueDate("2026-12-20")
+            .setPaymentMethod(PaymentMethod.PAYMENT_METHOD_CASH)
+            .setPaymentAccountId(ACCOUNT)
             .setStatus(com.sanigest.contract.billing.v1.InvoiceStatus.INVOICE_STATUS_ISSUED)
             .addLines(line());
     }
@@ -85,6 +89,28 @@ class InvoiceGrpcMapperTest {
         assertTrue(invalid(create(credit)).getMessage().contains("dueDate: Es obligatorio"));
         assertTrue(invalid(create(credit.setDueDate("2026-12-19"))).getMessage()
             .contains("dueDate: Debe ser igual o posterior a issueDate"));
+    }
+
+    @Test
+    void anIssuedCashInvoiceSaysHowAndWhereItWasPaid() {
+        var values = mapper.toCommand(create(input())).values();
+        assertEquals(com.sanigest.billing.enums.PaymentMethod.CASH, values.cashPayment().method());
+        assertEquals(ACCOUNT, values.cashPayment().accountId().toString());
+
+        var missing = input().clearPaymentMethod().clearPaymentAccountId();
+        String details = invalid(create(missing)).getMessage();
+        assertTrue(details.contains("paymentMethod: Es obligatorio"), details);
+        assertTrue(details.contains("paymentAccount: Es obligatorio"), details);
+        assertTrue(invalid(create(input().setPaymentMethod(PaymentMethod.PAYMENT_METHOD_TRANSFER))).getMessage()
+            .contains("paymentReference: Es obligatoria con transferencia o cheque"));
+
+        // Un borrador puede dejarlo para después.
+        mapper.toCommand(create(missing.setStatus(com.sanigest.contract.billing.v1.InvoiceStatus.INVOICE_STATUS_DRAFT)));
+
+        String credit = invalid(create(input().setDueDate("2027-01-19")
+            .setPaymentCondition(InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_CREDIT))).getMessage();
+        assertTrue(credit.contains("paymentMethod: Solo se admite con pago de contado"), credit);
+        assertTrue(credit.contains("paymentAccount: Solo se admite con pago de contado"), credit);
     }
 
     @Test

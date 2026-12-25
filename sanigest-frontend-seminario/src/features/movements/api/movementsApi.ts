@@ -1,5 +1,7 @@
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
-import type { CreateMovementRequest, MoneyAccount, MovementDetail, MovementListParams, MovementsPageData } from '../model/types'
+import type {
+  AccountBalance, CreateMovementRequest, MoneyAccount, MovementDetail, MovementListParams, MovementsPageData, StartingBalance,
+} from '../model/types'
 
 /**
  * Ingresos y egresos de billing-service (docs/movement-api.md del backend; notas en ./contract.md). El alta lleva
@@ -32,6 +34,20 @@ export const movementsApi = baseApi.injectEndpoints({
       query: ({ companyId }) => companyPath(companyId, '/money-accounts'),
       providesTags: ['MoneyAccount'],
     }),
+    /** Todas las cuentas con sus saldos. Exige `FINANCE_READ`; la lista de arriba, no. */
+    getAccountBalances: build.query<AccountBalance[], { companyId: number; from?: string; to?: string }>({
+      query: ({ companyId, from, to }) => ({
+        url: companyPath(companyId, '/money-accounts/balances'), params: { ...(from && { from }), ...(to && { to }) },
+      }),
+      providesTags: ['MoneyAccount', 'Movement'],
+    }),
+    /** Fija o corrige el saldo de partida: cambia también los saldos del listado. */
+    setStartingBalance: build.mutation<AccountBalance, { companyId: number; id: string; body: StartingBalance }>({
+      query: ({ companyId, id, body }) => ({
+        url: companyPath(companyId, `/money-accounts/${encodeURIComponent(id)}/starting-balance`), method: 'PUT', body,
+      }),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['MoneyAccount', 'Movement']),
+    }),
     /** Sin `id` crea la cuenta, siempre activa; con él la reemplaza. */
     saveMoneyAccount: build.mutation<MoneyAccount, { companyId: number; account: Omit<MoneyAccount, 'id'> & { id?: string } }>({
       query: ({ companyId, account: { id, name, type, active } }) => (id === undefined
@@ -43,5 +59,6 @@ export const movementsApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateMovementMutation, useGetMoneyAccountsQuery, useGetMovementQuery, useGetMovementsQuery, useSaveMoneyAccountMutation,
+  useCreateMovementMutation, useGetAccountBalancesQuery, useGetMoneyAccountsQuery, useGetMovementQuery, useGetMovementsQuery,
+  useSaveMoneyAccountMutation, useSetStartingBalanceMutation,
 } = movementsApi

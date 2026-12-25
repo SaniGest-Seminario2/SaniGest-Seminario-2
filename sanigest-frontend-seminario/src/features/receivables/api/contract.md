@@ -20,7 +20,7 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 - **Listado**: búsqueda en la URL como `q` y al API como `search`; `status`, `aging`, `includePaid`, `customerId`,
   `from` y `to` en la URL. `includePaid=true` solo se envía sin `status`. `sort` no se envía (`dueDate`). Clic en un
   tramo aplica ese `aging` (otro clic lo quita).
-- **Cuerpo del POST** (`model/schemas.ts#toPaymentRequest`): solo `amount, paymentDate, method, reference, notes,
+- **Cuerpo del POST** (`model/schemas.ts#toPaymentRequest`): solo `amount, paymentDate, method, account, reference, notes,
   invoiceVersion`; `reference` y `notes` vacías van `null`.
 - **Respuesta del POST** `{ payment, balance, paymentStatus, invoiceVersion }`: actualiza el detalle en caché
   (`api/receivablesApi.ts#applyPayment`) y se invalidan `Receivable` (listado y `summary`), `Invoice` (ficha y listado

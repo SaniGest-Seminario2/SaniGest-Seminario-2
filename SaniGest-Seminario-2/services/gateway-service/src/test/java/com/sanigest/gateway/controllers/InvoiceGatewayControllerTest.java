@@ -134,6 +134,26 @@ class InvoiceGatewayControllerTest {
     }
 
     @Test
+    void forwardsHowACashInvoiceWasPaid() {
+        var body = invoiceBody();
+        body.put("paymentCondition", "CASH");
+        body.remove("dueDate");
+        body.put("paymentMethod", "TRANSFER");
+        body.put("paymentAccount", "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b");
+        body.put("paymentReference", "TRX-9");
+        post(body, KEY).expectStatus().isCreated();
+        var invoice = created.getFirst().getInvoice();
+        assertEquals("PAYMENT_METHOD_TRANSFER", invoice.getPaymentMethod().name());
+        assertEquals("5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b", invoice.getPaymentAccountId());
+        assertEquals("TRX-9", invoice.getPaymentReference());
+
+        body.put("paymentMethod", "BITCOIN");
+        body.put("paymentAccount", "caja");
+        post(body, KEY).expectStatus().isBadRequest();
+        assertEquals(1, created.size());
+    }
+
+    @Test
     void aDraftHasNoNcfNorPaymentStatus() {
         var body = invoiceBody();
         body.put("status", "DRAFT");

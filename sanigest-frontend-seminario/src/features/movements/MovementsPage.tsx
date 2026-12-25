@@ -16,12 +16,12 @@ import { collectPages, CSV_PAGE_SIZE, downloadCsv } from '@/shared/lib/csv'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, PageHeader, type Column } from '@/shared/ui'
 import { AccountsModal } from './AccountsModal'
-import { movementsApi, useGetMovementsQuery } from './api/movementsApi'
+import { movementsApi, useGetAccountBalancesQuery, useGetMovementsQuery } from './api/movementsApi'
 import { MovementDetailModal } from './MovementDetailModal'
 import { FLOW_TITLE, MovementsCharts } from './MovementsCharts'
 import { MovementsGuard } from './MovementsGuard'
 import { CSV_FILE, movementsCsv, tooManyRows } from './model/csv'
-import { registeredToast, signedAmount } from './model/format'
+import { balanceNotes, methodLabel, registeredToast, signedAmount } from './model/format'
 import { useMovementsAccess } from './model/movementsAccess'
 import {
   METHOD_LABELS, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, TYPE_LABELS,
@@ -57,7 +57,7 @@ const COLUMNS: readonly Column<MovementRow>[] = [
   { key: 'concept', header: 'Concepto', render: (m) => m.concept },
   { key: 'category', header: 'Categoría', render: (m) => m.category ?? '—' },
   { key: 'origin', header: 'Origen', render: (m) => ORIGIN_LABELS[m.origin] },
-  { key: 'method', header: 'Medio', render: (m) => (m.method ? METHOD_LABELS[m.method] : '—') },
+  { key: 'method', header: 'Medio', render: (m) => methodLabel(m) ?? '—' },
   { key: 'amount', header: 'Importe', render: (m) => <span className={styles.nowrap}>{signedAmount(m)}</span> },
 ]
 
@@ -115,6 +115,8 @@ function MovementsPage() {
   // Los cobros y pagos se registran en otras pantallas: al entrar siempre se relee.
   const { data, error, isFetching, refetch } = useGetMovementsQuery(
     rangeError ? skipToken : { ...params, page: list.page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+  // Solo explica qué incluyen los saldos: si falla, los importes del `summary` siguen siendo válidos.
+  const { data: balances } = useGetAccountBalancesQuery(rangeError ? skipToken : { companyId, from, to }, { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data
   const summary = shown?.summary
   const filtered = list.hasFilters || category !== undefined
@@ -158,6 +160,9 @@ function MovementsPage() {
         { label: 'Saldo final', value: summary && balanceText(summary.closingBalance) },
         { label: 'Movimientos', value: shown && new Intl.NumberFormat('es-DO').format(shown.totalElements) },
       ]} />
+      {summary && balances && balanceNotes(balances, {
+        filtered: Boolean(list.q || type || origin || method || category), canManage: canCreate,
+      }).map((note) => <p key={note} className={styles.note}>{note}</p>)}
       {!showFlow && (
         <ListPanel
           caption="Movimientos"

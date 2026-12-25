@@ -1,7 +1,7 @@
 import { fromCents, toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
-import { maxLengthMessage } from '@/shared/forms/fieldSchemas'
-import { TENDERS_WITH_REFERENCE, type Tender, type TenderMethod } from './types'
+import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { TENDERS_WITH_REFERENCE, type TenderInput, type TenderMethod } from './types'
 
 /**
  * Reglas del cobro en caja y del arqueo (las de `caja.js` de la maqueta), con aritmética decimal exacta en centavos.
@@ -22,8 +22,8 @@ export const NOTES_REQUIRED = 'Explica la diferencia del arqueo'
 export const COUNTED_REQUIRED = 'Escribe el efectivo contado'
 export const FLOAT_REQUIRED = 'Escribe el fondo inicial'
 
-/** Un medio en el formulario: `amount` normalizado (`"1234.50"`) o vacío. */
-export type TenderDraft = { method: TenderMethod; amount: string; reference: string }
+/** Un medio en el formulario: `account` es el id de la cuenta, o vacío; `amount`, normalizado (`"1234.50"`) o vacío. */
+export type TenderDraft = { method: TenderMethod; account: string; amount: string; reference: string }
 
 export type CollectionTotals = {
   received: string
@@ -51,7 +51,7 @@ export function collectionTotals(balance: string, tenders: readonly Pick<TenderD
   }
 }
 
-export type TenderErrors = { amount?: string; reference?: string }
+export type TenderErrors = { account?: string; amount?: string; reference?: string }
 export type CollectionErrors = { tenders?: string; lines: TenderErrors[]; notes?: string }
 
 /** Errores del cobro; vacío (`valid`) si cumple el contrato. */
@@ -60,6 +60,7 @@ export function validateCollection(balance: string, tenders: readonly TenderDraf
   const totals = collectionTotals(balance, tenders)
   const lines = tenders.map((t): TenderErrors => {
     const e: TenderErrors = {}
+    if (t.account === '') e.account = REQUIRED
     if (t.amount === '') e.amount = AMOUNT_REQUIRED
     else if (!NORMALIZED_MONEY.test(t.amount)) e.amount = 'Debe ser un monto válido con 2 decimales'
     else if (toCents(t.amount) <= 0n) e.amount = AMOUNT_POSITIVE
@@ -72,7 +73,7 @@ export function validateCollection(balance: string, tenders: readonly TenderDraf
   if (tenders.length < 1 || tenders.length > MAX_TENDERS) errors.tenders = TENDERS_RANGE
   else if (totals.excessOverCash) errors.tenders = EXCESS_OVER_CASH
   if (notes.trim().length > NOTES_MAX) errors.notes = maxLengthMessage(NOTES_MAX)
-  const valid = !errors.tenders && !errors.notes && lines.every((l) => !l.amount && !l.reference) && toCents(balance) > 0n
+  const valid = !errors.tenders && !errors.notes && lines.every((l) => !l.account && !l.amount && !l.reference) && toCents(balance) > 0n
   return { valid, errors, totals }
 }
 
@@ -96,10 +97,10 @@ export function appliedByTender(balance: string, tenders: readonly Pick<TenderDr
  * Formulario → medios del `POST`. `reference` solo va si tiene valor (nunca en efectivo): el backend rechaza propiedades
  * desconocidas, y una referencia vacía no aporta nada.
  */
-export const toTenders = (tenders: readonly TenderDraft[]): Tender[] =>
+export const toTenders = (tenders: readonly TenderDraft[]): TenderInput[] =>
   tenders.map((t) => {
     const reference = t.method === 'CASH' ? '' : t.reference.trim()
-    return reference === '' ? { method: t.method, amount: t.amount } : { method: t.method, amount: t.amount, reference }
+    return { method: t.method, account: t.account, amount: t.amount, ...(reference === '' ? {} : { reference }) }
   })
 
 /** Diferencia del arqueo, `contado − esperado`; `null` si aún no hay monto. */

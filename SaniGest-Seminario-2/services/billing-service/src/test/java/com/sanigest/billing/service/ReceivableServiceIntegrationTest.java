@@ -21,6 +21,7 @@ import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.support.Invoices;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -54,6 +55,7 @@ class ReceivableServiceIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         paymentRepository.deleteAll();
         invoiceRepository.deleteAll();
         jdbc.update("DELETE FROM invoice_sequences");
@@ -72,7 +74,8 @@ class ReceivableServiceIntegrationTest {
 
     private static RegisterPaymentCommand pay(Invoice invoice, long version, String amount, UUID key) {
         return new RegisterPaymentCommand(invoice.getCompanyId(), invoice.getId(), new BigDecimal(amount),
-            LocalDate.parse("2027-01-10"), PaymentMethod.TRANSFER, "TRX-1", null, version, key);
+            LocalDate.parse("2027-01-10"), PaymentMethod.TRANSFER, Invoices.account(invoice.getCompanyId()), "TRX-1",
+            null, version, key);
     }
 
     private static ReceivableQuery query(ReceivableStatusFilter status, ReceivableAging aging, boolean includePaid) {

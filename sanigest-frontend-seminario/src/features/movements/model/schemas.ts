@@ -42,6 +42,12 @@ export const accountSchema = z.object({
 })
 export type AccountFormValues = z.infer<typeof accountSchema>
 
+/** Saldo de partida: puede ser 0, pero no negativo ni con fecha futura. */
+export const startingBalanceSchema = ({ today }: { today: string }) => z.object({
+  amount: z.string().min(1, REQUIRED).refine((v) => v === '' || NORMALIZED_MONEY.test(v), 'Debe ser un monto válido con 2 decimales'),
+  date: z.string().refine(isIsoDate, DATE_MESSAGE).refine((v) => !isIsoDate(v) || v <= today, DATE_IN_FUTURE),
+})
+
 /** Reglas del contrato, compartidas por el formulario y el mock. Lo que el tipo oculta no se valida. */
 export const movementSchema = ({ today }: { today: string }) => z.object({
   type: z.enum(MOVEMENT_TYPES, { error: REQUIRED }),

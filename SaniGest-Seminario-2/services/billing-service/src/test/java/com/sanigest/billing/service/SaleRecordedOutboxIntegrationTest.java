@@ -9,6 +9,7 @@ import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.contract.billing.event.SaleRecordedEvent;
+import com.sanigest.billing.support.Invoices;
 
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,7 @@ class SaleRecordedOutboxIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         jdbc.update("DELETE FROM invoice_payments");
         jdbc.update("DELETE FROM payment_sequences");
         repository.deleteAll();

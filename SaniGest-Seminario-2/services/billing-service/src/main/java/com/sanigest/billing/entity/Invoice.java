@@ -7,6 +7,7 @@ import com.sanigest.billing.dtos.InvoiceLineCommand;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.PaymentStatus;
 import com.sanigest.billing.policy.InvoiceCalculator;
 import com.sanigest.billing.utils.SearchText;
@@ -94,6 +95,18 @@ public class Invoice implements Persistable<UUID> {
 
     @Column(length = 1000)
     private String notes;
+
+    /** Cómo se cobró de contado; {@code null} a crédito y en las emitidas antes de pedirlo. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 20)
+    private PaymentMethod paymentMethod;
+
+    /** Cuenta de dinero que recibió la venta de contado; {@code null} como {@code paymentMethod}. */
+    @Column(name = "payment_account_id")
+    private UUID paymentAccountId;
+
+    @Column(name = "payment_reference", length = 50)
+    private String paymentReference;
 
     @ElementCollection
     @CollectionTable(name = "invoice_lines", joinColumns = @JoinColumn(name = "invoice_id"))
@@ -197,6 +210,9 @@ public class Invoice implements Persistable<UUID> {
         issueDate = Objects.requireNonNull(c.issueDate(), "issueDate");
         dueDate = c.dueDate();
         notes = c.notes();
+        paymentMethod = c.cashPayment().method();
+        paymentAccountId = c.cashPayment().accountId();
+        paymentReference = c.cashPayment().reference();
 
         var newLines = new ArrayList<InvoiceLine>();
         for (InvoiceLineCommand line : c.lines()) {
@@ -298,6 +314,9 @@ public class Invoice implements Persistable<UUID> {
     public LocalDate getIssueDate() { return issueDate; }
     public LocalDate getDueDate() { return dueDate; }
     public String getNotes() { return notes; }
+    public PaymentMethod getPaymentMethod() { return paymentMethod; }
+    public UUID getPaymentAccountId() { return paymentAccountId; }
+    public String getPaymentReference() { return paymentReference; }
     public List<InvoiceLine> getLines() { return Collections.unmodifiableList(lines); }
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }

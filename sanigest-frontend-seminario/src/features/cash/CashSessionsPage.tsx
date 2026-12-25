@@ -14,6 +14,7 @@ import { useGetSessionsQuery } from './api/cashApi'
 import { CashGuard } from './CashGuard'
 import { differenceTone } from './model/cashMath'
 import { useCashAccess } from './model/cashAccess'
+import { sessionBadge } from './model/sessionTime'
 import { MOCK_BADGE, SESSIONS_TITLE } from './model/texts'
 import { SESSION_STATUS_LABELS, SESSION_STATUSES, type CashSession, type SessionStatus } from './model/types'
 import styles from './Cash.module.css'
@@ -74,7 +75,7 @@ function CashSessionsPage() {
       key: 'difference', header: 'Diferencia',
       render: (s) => (s.difference === null ? '—' : <span className={styles[differenceTone(s.difference)]}>{formatMoney(s.difference)}</span>),
     },
-    { key: 'status', header: 'Estado', render: (s) => <Badge tone={s.status === 'OPEN' ? 'success' : 'neutral'}>{SESSION_STATUS_LABELS[s.status]}</Badge> },
+    { key: 'status', header: 'Estado', render: (s) => { const { tone, label } = sessionBadge(s); return <Badge tone={tone}>{label}</Badge> } },
   ]
 
   return (

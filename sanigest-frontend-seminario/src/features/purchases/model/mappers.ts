@@ -1,3 +1,4 @@
+import { cashPaymentValues, toCashPayment } from '@/features/shared-ledger/model/cashPayment'
 import { trimPercent } from '@/shared/lib/businessDate'
 import { percentText, quantityText } from '@/shared/forms/decimalFields'
 import { typeDefaults, type PurchaseFormOutput, type PurchaseFormValues } from './schemas'
@@ -17,6 +18,7 @@ export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseSt
     ...(values.supplierInvoiceNumber ? { supplierInvoiceNumber: values.supplierInvoiceNumber } : {}),
     ...(values.receiptType !== 'OTRO' && values.ncf ? { ncf: values.ncf } : {}),
     ...(values.paymentCondition === 'CREDIT' ? { dueDate: values.dueDate } : {}),
+    ...toCashPayment(values),
     ...(values.notes ? { notes: values.notes } : {}),
   }
   const amounts = (line: { quantity: string; unitCost: string; discountPercent: string; itbisRate: string }) => ({
@@ -52,6 +54,7 @@ export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string):
     ncf: detail.ncf ?? '',
     paymentCondition: detail.paymentCondition,
     dueDate: detail.dueDate ?? '',
+    ...cashPaymentValues(detail),
     notes: detail.notes ?? '',
     lines: detail.lines.length === 0 ? defaults.lines : detail.lines.map((line) => ({
       productId: line.productId ?? '', description: line.description ?? '', quantity: line.quantity, unitCost: line.unitCost,

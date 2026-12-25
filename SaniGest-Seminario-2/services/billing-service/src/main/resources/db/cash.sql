@@ -38,7 +38,7 @@ ALTER TABLE cash_collection_tenders ADD CONSTRAINT fk_cash_collection_tenders_pa
 
 ALTER TABLE cash_sessions DROP CONSTRAINT IF EXISTS ck_cash_sessions_values;
 ALTER TABLE cash_sessions ADD CONSTRAINT ck_cash_sessions_values
-    CHECK (company_id > 0 AND opening_float >= 0 AND status IN ('OPEN', 'CLOSED')
+    CHECK (company_id > 0 AND opening_float >= 0 AND (expires_at IS NULL OR expires_at > opened_at) AND status IN ('OPEN', 'CLOSED')
         AND (status = 'OPEN' OR (counted_cash IS NOT NULL AND difference IS NOT NULL AND closed_at IS NOT NULL)));
 
 ALTER TABLE cash_collections DROP CONSTRAINT IF EXISTS ck_cash_collections_values;

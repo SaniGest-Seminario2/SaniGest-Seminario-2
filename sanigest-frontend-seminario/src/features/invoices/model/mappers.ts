@@ -1,3 +1,4 @@
+import { cashPaymentValues, toCashPayment } from '@/features/shared-ledger/model/cashPayment'
 import { percentText, quantityText } from '@/shared/forms/decimalFields'
 import { addDays, trimPercent } from '@/shared/lib/businessDate'
 import { calculateLineAmounts, sumAmounts, type Amounts } from '@/shared/lib/decimal'
@@ -13,6 +14,7 @@ export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatu
     issueDate: values.issueDate,
     status,
     ...(values.paymentCondition === 'CREDIT' ? { dueDate: values.dueDate } : {}),
+    ...toCashPayment(values),
     ...(values.notes ? { notes: values.notes } : {}),
     lines: values.lines.map((line): InvoiceLineInput => ({
       productId: line.productId,
@@ -34,6 +36,7 @@ export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): I
     paymentCondition: detail.paymentCondition,
     issueDate: detail.issueDate,
     dueDate: detail.dueDate ?? '',
+    ...cashPaymentValues(detail),
     notes: detail.notes ?? '',
     lines: detail.lines.length === 0 ? [emptyInvoiceLine(itbisRate)] : detail.lines.map((line) => ({
       productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice,

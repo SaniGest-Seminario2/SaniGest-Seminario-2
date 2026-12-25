@@ -128,6 +128,14 @@ message ExpenseInput {
   string itbis_rate = 4;                      // 0-100, hasta 2 decimales
 }
 
+enum SupplierPaymentMethod {
+  SUPPLIER_PAYMENT_METHOD_UNSPECIFIED = 0;    // Inválido
+  SUPPLIER_PAYMENT_METHOD_CASH = 1;
+  SUPPLIER_PAYMENT_METHOD_TRANSFER = 2;       // Exige referencia
+  SUPPLIER_PAYMENT_METHOD_CARD = 3;
+  SUPPLIER_PAYMENT_METHOD_CHECK = 4;          // Exige referencia
+}
+
 // Campos editables, comunes al alta y la edición. El actor nunca viaja en el mensaje.
 message PurchaseInput {
   int64 company_id = 1;
@@ -146,6 +154,11 @@ message PurchaseInput {
   string warehouse = 14;                      // Opcional en compras (máx. 100)
   AssetCategory asset_category = 15;          // Obligatorio en activos
   ExpenseInput expense = 16;                  // Obligatorio en gastos; ausente en el resto
+  // Cómo se pagó de contado: medio y cuenta obligatorios al registrar con CASH, opcionales en borrador; no se admiten
+  // con CREDIT.
+  SupplierPaymentMethod payment_method = 17;
+  string payment_account_id = 18;             // UUID; no se comprueba (ver RegisterSupplierPaymentRequest)
+  string payment_reference = 19;              // Obligatoria al registrar con TRANSFER y CHECK (máx. 50)
 }
 
 message CreatePurchaseRequest {
@@ -229,6 +242,9 @@ message PurchaseResponse {
   google.protobuf.Timestamp created_at = 27;
   google.protobuf.Timestamp updated_at = 28;
   int64 version = 29;
+  SupplierPaymentMethod payment_method = 30;          // UNSPECIFIED a crédito y en las de contado que no lo registraron
+  string payment_account_id = 31;             // Igual que payment_method
+  string payment_reference = 32;
 }
 
 message PurchaseSummary {

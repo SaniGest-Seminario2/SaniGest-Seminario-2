@@ -6,6 +6,7 @@ import com.sanigest.contract.billing.v1.CashSessionResponse;
 import com.sanigest.contract.billing.v1.CashSessionStatus;
 import com.sanigest.contract.billing.v1.CashTender;
 import com.sanigest.contract.billing.v1.CloseSessionRequest;
+import com.sanigest.contract.billing.v1.ExtendSessionRequest;
 import com.sanigest.contract.billing.v1.GetCurrentSessionRequest;
 import com.sanigest.contract.billing.v1.GetSessionRequest;
 import com.sanigest.contract.billing.v1.ListSessionsRequest;
@@ -55,15 +56,17 @@ public class CashSessionGatewayController {
     static final String CURRENT_MESSAGE = "Turno de caja obtenido";
     static final String LISTED_MESSAGE = "Turnos de caja obtenidos";
     static final String OPENED_MESSAGE = "Caja abierta correctamente";
+    static final String EXTENDED_MESSAGE = "Turno extendido correctamente";
     static final String CLOSED_MESSAGE = "Caja cerrada correctamente";
     static final String COLLECTED_MESSAGE = "Cobro registrado correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_TENDERS = 5;
-    static final Set<String> OPEN_PROPERTIES = Set.of("openingFloat");
+    static final Set<String> OPEN_PROPERTIES = Set.of("openingFloat", "durationHours");
+    static final Set<String> EXTEND_PROPERTIES = Set.of("hours", "version");
     static final Set<String> CLOSE_PROPERTIES = Set.of("countedCash", "notes", "version");
     static final Set<String> COLLECTION_PROPERTIES = Set.of("invoiceId", "invoiceVersion", "tenders", "notes",
         "sessionVersion");
-    static final Set<String> TENDER_PROPERTIES = Set.of("method", "amount", "reference");
+    static final Set<String> TENDER_PROPERTIES = Set.of("method", "account", "amount", "reference");
 
     private final CashSessionServiceClient client;
 
@@ -126,7 +129,7 @@ public class CashSessionGatewayController {
             HttpStatus.OK, CURRENT_MESSAGE, CashRestMapper::detail);
     }
 
-    /** Abre el turno del usuario con {@code openingFloat} (≥ 0). 201; 409 si ya tiene uno abierto. */
+    /** Abre el turno del usuario con {@code openingFloat} (≥ 0) y {@code durationHours} (1 a 12). 201; 409 si ya tiene uno abierto. */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> open(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -141,6 +144,7 @@ public class CashSessionGatewayController {
             var request = OpenSessionRequest.newBuilder()
                 .setCompanyId(shape.companyId(companyId))
                 .setOpeningFloat(openingFloat == null ? "" : openingFloat)
+                .setDurationHours(hours(shape, json, "durationHours"))
                 .setIdempotencyKey(key)
                 .build();
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
@@ -150,7 +154,34 @@ public class CashSessionGatewayController {
     }
 
     /**
-     * Arqueo y cierre del turno propio: {@code countedCash}, {@code notes} (obligatorias si la diferencia no es cero) y
+     * Suma {@code hours} al vencimiento del turno propio. Sin {@code Idempotency-Key}: {@code version} impide sumarlas dos
+     * veces. 409 si está cerrado, si ya venció, si no tiene vencimiento o si la versión no es la vigente.
+     */
+    @PostMapping("/{sessionId}/extend")
+    public Mono<ResponseEntity<ApiResponse<?>>> extend(@PathVariable("companyId") String companyId,
+            @PathVariable("sessionId") String sessionId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, EXTEND_PROPERTIES);
+            var request = ExtendSessionRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+                .setSessionId(sessionId).setHours(hours(shape, json, "hours"))
+                .setVersion(shape.requiredLong(json, "version")).build();
+            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            return unary("ExtendSession", observer -> client.extendSession(request, authorization, observer),
+                HttpStatus.OK, EXTENDED_MESSAGE, (CashSessionResponse response) -> CashRestMapper.session(response));
+        });
+    }
+
+    /** El rango lo valida el servicio; aquí, que sea un entero que quepa en el contrato. */
+    private static int hours(RequestShape shape, Map<String, Object> json, String field) {
+        return (int) Math.clamp(shape.requiredLong(json, field), Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Arqueo y cierre del turno propio, o del de otro cajero si venció y se ven los de todos: {@code countedCash}, {@code notes} (obligatorias si la diferencia no es cero) y
      * {@code version}. 200 con el turno cerrado; 409 si ya está cerrado o la versión no es la vigente.
      */
     @PostMapping("/{sessionId}/close")
@@ -218,6 +249,7 @@ public class CashSessionGatewayController {
                         : nested.enumParam("method", method, ReceivableRestMapper::parseMethod,
                             PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, ReceivableRestMapper.METHODS))
                     .setAmount(amount == null ? "" : amount)
+                    .setAccountId(nested.requiredUuid(tender, "account"))
                     .setReference(nested.optionalText(tender, "reference")));
             }
             if (shape.hasProblems()) return Mono.just(shape.badRequest());

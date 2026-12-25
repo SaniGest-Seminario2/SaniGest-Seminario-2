@@ -271,7 +271,8 @@ class InvoiceFacadeTest {
         var lines = new java.util.ArrayList<>(lines());
         lines.add(lines.getFirst()); // 2 + 2 = 4 > 3
         var values = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER, InvoiceReceiptType.CONSUMIDOR_FINAL,
-            PaymentCondition.CASH, ISSUE_DATE, null, null, InvoiceStatus.ISSUED, lines);
+            PaymentCondition.CASH, ISSUE_DATE, null, null, InvoiceStatus.ISSUED, lines,
+            com.sanigest.billing.support.Invoices.paid(10));
 
         var e = assertThrows(ServiceException.class, () -> facade.create(new CreateInvoiceCommand(values, KEY), TOKEN));
         assertTrue(e.getMessage().contains("lines[0].quantity"), e.getMessage());

@@ -37,6 +37,13 @@ public class CompanyPermissionClient {
         require(grantedPermissions(companyId, Set.of(permission), authorization), permission);
     }
 
+    /** Como {@link #requirePermission}, si basta uno de {@code permissions}. */
+    public void requireAnyPermission(long companyId, Set<String> permissions, String authorization) {
+        if (grantedPermissions(companyId, permissions, authorization).isEmpty()) {
+            throw new ServiceException(ErrorCode.PERMISSION_DENIED, RemoteErrors.DENIED);
+        }
+    }
+
     /**
      * Como {@link #requirePermission}, y devuelve cuántas facturas al mes incluye el plan de la empresa (0 = sin límite).
      */

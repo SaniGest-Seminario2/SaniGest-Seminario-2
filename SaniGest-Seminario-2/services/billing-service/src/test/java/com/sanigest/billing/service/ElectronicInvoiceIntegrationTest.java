@@ -22,6 +22,7 @@ import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.support.Invoices;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -59,6 +60,7 @@ class ElectronicInvoiceIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         jdbc.update("DELETE FROM invoice_payments");
         jdbc.update("DELETE FROM electronic_simulations");
         repository.deleteAll();

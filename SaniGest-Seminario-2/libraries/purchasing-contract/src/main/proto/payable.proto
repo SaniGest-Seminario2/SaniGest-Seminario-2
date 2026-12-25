@@ -53,14 +53,6 @@ enum PayableSort {
   PAYABLE_SORT_BALANCE_DESC = 3;
 }
 
-enum SupplierPaymentMethod {
-  SUPPLIER_PAYMENT_METHOD_UNSPECIFIED = 0;    // Inválido
-  SUPPLIER_PAYMENT_METHOD_CASH = 1;
-  SUPPLIER_PAYMENT_METHOD_TRANSFER = 2;       // Exige referencia
-  SUPPLIER_PAYMENT_METHOD_CARD = 3;
-  SUPPLIER_PAYMENT_METHOD_CHECK = 4;          // Exige referencia
-}
-
 message ListPayablesRequest {
   int64 company_id = 1;
   int32 page = 2;                             // base 0
@@ -91,6 +83,8 @@ message RegisterSupplierPaymentRequest {
   string notes = 7;                           // Opcional (máx. 500)
   int64 purchase_version = 8;                 // La de la última ficha leída
   string idempotency_key = 9;                 // UUID obligatorio, uno por intento
+  string account_id = 10;                     // Obligatoria: cuenta de dinero (Billing Service) de la que sale. No se
+                                              // comprueba aquí: si no es de la empresa, el egreso queda sin cuenta
 }
 
 // SENSIBLE: datos fiscales (NCF, importes).

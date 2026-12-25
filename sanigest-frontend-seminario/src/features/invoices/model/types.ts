@@ -1,3 +1,4 @@
+import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import type { Amounts } from '@/shared/lib/decimal'
 import type { ProductType } from '@/features/products/model/types'
 
@@ -31,7 +32,7 @@ export type InvoiceLineInput = {
 }
 
 /** Cuerpo del `POST`. El NCF nunca lo envía el cliente: lo asigna el servidor al emitir. */
-export type CreateInvoiceRequest = {
+export type CreateInvoiceRequest = CashPaymentInput & {
   customerId: string
   receiptType: ReceiptType
   paymentCondition: PaymentCondition
@@ -58,7 +59,7 @@ export type InvoiceLine = Amounts & {
   itbisExempt: boolean
 }
 
-export type InvoiceDetail = {
+export type InvoiceDetail = CashPaymentDetail & {
   id: string
   companyId: number
   /** `FAC-000123`: correlativo interno, también en los borradores. */

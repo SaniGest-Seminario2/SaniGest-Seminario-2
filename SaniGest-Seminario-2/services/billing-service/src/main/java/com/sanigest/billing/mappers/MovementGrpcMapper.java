@@ -12,10 +12,12 @@ import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
 import static com.sanigest.billing.utils.Texts.blankToNull;
 
+import com.sanigest.billing.dtos.AccountBalance;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
+import com.sanigest.billing.dtos.StartingBalanceCommand;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.enums.MoneyAccountType;
@@ -27,6 +29,8 @@ import com.sanigest.billing.service.MoneyAccountService;
 import com.sanigest.billing.service.MovementService;
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
+import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
+import com.sanigest.contract.billing.v1.ListAccountBalancesResponse;
 import com.sanigest.contract.billing.v1.ListMoneyAccountsResponse;
 import com.sanigest.contract.billing.v1.ListMovementsRequest;
 import com.sanigest.contract.billing.v1.ListMovementsResponse;
@@ -36,10 +40,12 @@ import com.sanigest.contract.billing.v1.MovementDayFlow;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
 import com.sanigest.contract.billing.v1.MovementSummary;
 import com.sanigest.contract.billing.v1.RegisterMovementRequest;
+import com.sanigest.contract.billing.v1.SetStartingBalanceRequest;
 import com.sanigest.contract.billing.v1.UpdateMoneyAccountRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.validation.ValidationErrors;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -131,7 +137,7 @@ public class MovementGrpcMapper {
             .setReference(orEmpty(m.getReference()))
             .setNotes(orEmpty(m.getNotes()))
             .setSourceId(m.getSourceId() == null ? "" : m.getSourceId().toString())
-            .setCreatedBy(m.getCreatedByName())
+            .setCreatedBy(orEmpty(m.getCreatedByName()))
             .setCreatedAt(timestamp(m.getCreatedAt()));
         if (m.getAccountId() != null) builder.setAccount(ref(m.getAccountId(), m.getAccountName()));
         if (m.getDestinationAccountId() != null) {
@@ -147,7 +153,9 @@ public class MovementGrpcMapper {
             .setIncome(money(totals.income()))
             .setExpense(money(totals.expense()))
             .setNet(money(totals.net()))
-            .addAllCategories(totals.categories());
+            .addAllCategories(totals.categories())
+            .setOpeningBalance(optionalMoney(AccountBalance.total(result.balances(), AccountBalance::opening)))
+            .setClosingBalance(optionalMoney(AccountBalance.total(result.balances(), AccountBalance::closing)));
         totals.byDay().forEach(d -> summary.addByDay(MovementDayFlow.newBuilder().setDay(d.day().toString())
             .setIncome(money(d.income())).setExpense(money(d.expense()))));
         totals.expensesByCategory().forEach(c -> summary.addExpensesByCategory(MovementCategoryTotal.newBuilder()
@@ -191,6 +199,49 @@ public class MovementGrpcMapper {
     public ListMoneyAccountsResponse toAccounts(List<MoneyAccount> accounts) {
         return ListMoneyAccountsResponse.newBuilder()
             .addAllAccounts(accounts.stream().map(this::toAccount).toList()).build();
+    }
+
+    /** Período de los saldos, ya validado. */
+    public BalanceRange toRange(ListAccountBalancesRequest r) {
+        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        var range = new BalanceRange(r.getCompanyId(), date(r.getFrom(), "from", errors), date(r.getTo(), "to", errors));
+        if (range.from() != null && range.to() != null && range.from().isAfter(range.to())) {
+            errors.reject("from", "Debe ser anterior o igual a to");
+        }
+        throwIfInvalid(errors);
+        return range;
+    }
+
+    public record BalanceRange(long companyId, LocalDate from, LocalDate to) {}
+
+    public StartingBalanceCommand toCommand(SetStartingBalanceRequest r) {
+        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        UUID id = canonicalUuid(r.getAccountId());
+        if (id == null) throw MoneyAccountService.notFound();
+        var errors = new ValidationErrors();
+        var command = new StartingBalanceCommand(r.getCompanyId(), id, decimal(r.getAmount(), "amount", errors),
+            date(r.getDate(), "date", errors));
+        MovementPolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    public com.sanigest.contract.billing.v1.AccountBalance toBalance(AccountBalance b) {
+        var account = b.account();
+        return com.sanigest.contract.billing.v1.AccountBalance.newBuilder().setAccount(toAccount(account))
+            .setStartingBalance(optionalMoney(account.getStartingBalance()))
+            .setStartingDate(account.getStartingDate() == null ? "" : account.getStartingDate().toString())
+            .setOpeningBalance(optionalMoney(b.opening())).setClosingBalance(optionalMoney(b.closing())).build();
+    }
+
+    public ListAccountBalancesResponse toBalances(List<AccountBalance> balances) {
+        return ListAccountBalancesResponse.newBuilder().addAllBalances(balances.stream().map(this::toBalance).toList())
+            .build();
+    }
+
+    private static String optionalMoney(BigDecimal value) {
+        return value == null ? "" : money(value);
     }
 
     private static MoneyAccountRef ref(UUID id, String name) {

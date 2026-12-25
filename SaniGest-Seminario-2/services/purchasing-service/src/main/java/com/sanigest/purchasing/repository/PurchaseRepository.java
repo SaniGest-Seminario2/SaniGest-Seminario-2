@@ -46,4 +46,17 @@ public interface PurchaseRepository extends JpaRepository<Purchase, UUID>, JpaSp
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Purchase p WHERE p.companyId = :companyId AND p.id = :id")
     Optional<Purchase> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
+
+    /**
+     * Registros de contado con importe ({@link Purchase#isPaidInCash()}) de cualquier empresa sin evento de egreso en el
+     * outbox, del más antiguo al más reciente. Solo para la carga inicial.
+     */
+    @Query(nativeQuery = true, value = """
+        SELECT p.* FROM purchases p
+        WHERE p.status = 'REGISTERED' AND p.payment_condition = 'CASH' AND p.total > 0
+          AND NOT EXISTS (SELECT 1 FROM outbox_events e
+                          WHERE e.aggregate_type = :aggregateType AND e.aggregate_id = CAST(p.id AS text))
+        ORDER BY p.created_at, p.id
+        LIMIT :limit""")
+    List<Purchase> findCashWithoutEvent(@Param("aggregateType") String aggregateType, @Param("limit") int limit);
 }

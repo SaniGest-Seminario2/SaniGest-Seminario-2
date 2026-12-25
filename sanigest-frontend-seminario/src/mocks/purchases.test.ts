@@ -31,6 +31,7 @@ const purchase = (changes: Json = {}): Json => ({
   type: 'PURCHASE', supplierId: SUPPLIER, documentDate: '2026-12-10', receiptType: 'CREDITO_FISCAL', ncf: 'B0100000001', paymentCondition: 'CASH',
   status: 'REGISTERED', receptionStatus: 'PENDING',
   lines: [{ productId: PAPER, quantity: '10', unitCost: '250.00', discountPercent: '0.00', itbisRate: '18.00' }],
+  ...(changes.paymentCondition === 'CREDIT' ? {} : { paymentMethod: 'CASH', paymentAccount: '00000000-0000-4000-ac00-000100000000' }),
   ...changes,
 })
 

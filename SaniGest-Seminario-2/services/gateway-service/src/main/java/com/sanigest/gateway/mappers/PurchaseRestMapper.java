@@ -18,6 +18,7 @@ import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.Reception;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionResponse;
+import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
 import com.sanigest.gateway.dtos.PurchaseBody;
 import com.sanigest.gateway.dtos.PurchaseExpenseBody;
 import com.sanigest.gateway.dtos.PurchaseLineBody;
@@ -145,6 +146,10 @@ public final class PurchaseRestMapper {
             domainName(r.getPaymentCondition(), PAYMENT_CONDITION),
             emptyToNull(r.getDueDate()),
             emptyToNull(r.getNotes()),
+            r.getPaymentMethod() == SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED ? null
+                : domainName(r.getPaymentMethod(), "SUPPLIER_PAYMENT_METHOD_"),
+            emptyToNull(r.getPaymentAccountId()),
+            emptyToNull(r.getPaymentReference()),
             r.getLinesList().stream().map(PurchaseRestMapper::line).toList(),
             // Opcionales por tipo: UNSPECIFIED significa "no aplica", no un contrato desalineado.
             r.getReceptionStatus() == ReceptionStatus.RECEPTION_STATUS_UNSPECIFIED ? null

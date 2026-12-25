@@ -10,7 +10,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
@@ -43,6 +45,14 @@ public class MoneyAccount {
     @Column(nullable = false)
     private boolean active;
 
+    /** Lo que había al empezar {@link #startingDate}; {@code null} mientras la empresa no lo indique. */
+    @Column(name = "starting_balance", precision = 18, scale = 2)
+    private BigDecimal startingBalance;
+
+    /** Desde este día, incluido, los movimientos cuentan en el saldo. */
+    @Column(name = "starting_date")
+    private LocalDate startingDate;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -62,6 +72,11 @@ public class MoneyAccount {
         this.active = active;
     }
 
+    public void startWith(BigDecimal balance, LocalDate date) {
+        startingBalance = Objects.requireNonNull(balance, "balance");
+        startingDate = Objects.requireNonNull(date, "date");
+    }
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -73,4 +88,6 @@ public class MoneyAccount {
     public String getName() { return name; }
     public MoneyAccountType getType() { return type; }
     public boolean isActive() { return active; }
+    public BigDecimal getStartingBalance() { return startingBalance; }
+    public LocalDate getStartingDate() { return startingDate; }
 }

@@ -62,3 +62,12 @@ ALTER TABLE purchase_receptions ADD CONSTRAINT fk_purchase_receptions_purchase
 
 ALTER TABLE purchase_reception_lines DROP CONSTRAINT IF EXISTS ck_purchase_reception_lines_quantity;
 ALTER TABLE purchase_reception_lines ADD CONSTRAINT ck_purchase_reception_lines_quantity CHECK (quantity > 0);
+
+-- Medio y cuenta solo en los de contado; en un registro, ambos o ninguno (los anteriores a pedirlos). La cuenta es de
+-- Billing Service: sin clave foranea.
+ALTER TABLE purchases DROP CONSTRAINT IF EXISTS ck_purchases_cash_payment;
+ALTER TABLE purchases ADD CONSTRAINT ck_purchases_cash_payment
+    CHECK ((payment_method IS NULL OR payment_method IN ('CASH', 'TRANSFER', 'CARD', 'CHECK'))
+        AND (payment_condition = 'CASH'
+            OR (payment_method IS NULL AND payment_account_id IS NULL AND payment_reference IS NULL))
+        AND (status = 'DRAFT' OR (payment_method IS NULL) = (payment_account_id IS NULL)));

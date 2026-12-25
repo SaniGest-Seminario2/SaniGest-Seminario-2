@@ -4,6 +4,7 @@ import com.sanigest.contract.billing.v1.CashSessionDetailResponse;
 import com.sanigest.contract.billing.v1.CashSessionResponse;
 import com.sanigest.contract.billing.v1.CashSessionServiceGrpc;
 import com.sanigest.contract.billing.v1.CloseSessionRequest;
+import com.sanigest.contract.billing.v1.ExtendSessionRequest;
 import com.sanigest.contract.billing.v1.GetCurrentSessionRequest;
 import com.sanigest.contract.billing.v1.GetSessionRequest;
 import com.sanigest.contract.billing.v1.ListSessionsRequest;
@@ -53,6 +54,12 @@ public class CashSessionServiceClient {
     /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
     public void openSession(OpenSessionRequest request, String authorization, StreamObserver<CashSessionResponse> observer) {
         stub(authorization).openSession(request, observer);
+    }
+
+    /** Sin clave: la versión impide aplicarla dos veces. Nunca se reintenta automáticamente. */
+    public void extendSession(ExtendSessionRequest request, String authorization,
+            StreamObserver<CashSessionResponse> observer) {
+        stub(authorization).extendSession(request, observer);
     }
 
     /** Escritura idempotente por clave: nunca se reintenta automáticamente. */

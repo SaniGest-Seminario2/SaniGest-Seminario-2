@@ -146,6 +146,7 @@ SUPPLIERS = [
 RENT = ("RENT", "Alquiler del local", 35000, 35000)
 UTILITIES = [("ELECTRICITY", "Factura de luz", 6500, 9500), ("TELECOM", "Internet y teléfono", 3200, 3200)]
 OCCASIONAL = [("TRANSPORT", "Combustible y mensajería", 1500, 4000), ("MAINTENANCE", "Limpieza del local", 2000, 3500)]
+BANK = "Banco Popular"
 
 
 def log(message: str) -> None:
@@ -374,7 +375,17 @@ def ensure(api: Session, path: str, name_field: str, wanted: list[dict]) -> list
 # --- Documentos ------------------------------------------------------------------------------------------------------
 
 
-def seed_day(api: Session, base: str, company: int, day: date, customers, products, suppliers) -> tuple[int, int]:
+def ensure_accounts(api: Session, base: str) -> dict[str, str]:
+    """Id de la cuenta de dinero de cada medio de pago. La primera consulta crea las cajas; el banco lo añade la semilla."""
+    path = f"{base}/money-accounts"
+    by_name = {a["name"]: a["id"] for a in api.call("GET", path)}
+    if BANK not in by_name:
+        by_name[BANK] = api.call("POST", path, {"name": BANK, "type": "BANK"})["id"]
+    bank = by_name[BANK]
+    return {"CASH": by_name["Caja general"], "CARD": by_name["Tarjetas por liquidar"], "TRANSFER": bank, "CHECK": bank}
+
+
+def seed_day(api: Session, base: str, company: int, day: date, customers, products, suppliers, accounts) -> tuple[int, int]:
     rnd = random.Random(f"{SEED}:{company}:{day.isoformat()}")
     iso = day.isoformat()
     goods = [p for p in products if p["type"] == "PRODUCT"]
@@ -390,6 +401,11 @@ def seed_day(api: Session, base: str, company: int, day: date, customers, produc
 
     def due(days: int = 30) -> str:
         return (day + timedelta(days=days)).isoformat()
+
+    def paid(method: str, kind: str, n: int) -> dict:
+        """Medio de pago y cuenta de una operación de contado."""
+        reference = {"paymentReference": f"TRX-{key(kind, n).hex[:8].upper()}"} if method == "TRANSFER" else {}
+        return {"paymentMethod": method, "paymentAccount": accounts[method], **reference}
 
     if day.weekday() == 0:  # Reposición los lunes: entra al stock (COMPLETE).
         credit = rnd.random() < 0.5
@@ -407,7 +423,7 @@ def seed_day(api: Session, base: str, company: int, day: date, customers, produc
                 "receiptType": "CREDITO_FISCAL",
                 "ncf": ncf("B01", 0),
                 "paymentCondition": "CREDIT" if credit else "CASH",
-                **({"dueDate": due()} if credit else {}),
+                **({"dueDate": due()} if credit else paid("TRANSFER", "purchase", 0)),
                 "status": "REGISTERED",
                 "receptionStatus": "COMPLETE",
                 "lines": lines,
@@ -429,6 +445,7 @@ def seed_day(api: Session, base: str, company: int, day: date, customers, produc
                 "receiptType": "GASTOS_MENORES",
                 "ncf": ncf("B13", n),
                 "paymentCondition": "CASH",
+                **paid("TRANSFER", "expense", n),
                 "status": "REGISTERED",
                 "expense": {
                     "category": category,
@@ -451,6 +468,7 @@ def seed_day(api: Session, base: str, company: int, day: date, customers, produc
                 "receiptType": "CREDITO_FISCAL",
                 "ncf": ncf("B01", 1),
                 "paymentCondition": "CASH",
+                **paid("TRANSFER", "asset", 0),
                 "status": "REGISTERED",
                 "assetCategory": "IT_EQUIPMENT",
                 "lines": [
@@ -477,7 +495,11 @@ def seed_day(api: Session, base: str, company: int, day: date, customers, produc
                 "receiptType": "CONSUMIDOR_FINAL",
                 "issueDate": iso,
                 "paymentCondition": "CREDIT" if credit else "CASH",
-                **({"dueDate": due()} if credit else {}),
+                **(
+                    {"dueDate": due()}
+                    if credit
+                    else paid("CASH" if fraction(f"sale:{key('invoice', n)}") < 0.6 else "CARD", "invoice", n)
+                ),
                 "status": "ISSUED",
                 "lines": [
                     {
@@ -523,7 +545,7 @@ def fraction(text: str) -> float:
     return uuid.uuid5(NS, text).int % 10_000 / 10_000
 
 
-def settle(api: Session, base: str, kind: str, today: date) -> int:
+def settle(api: Session, base: str, kind: str, today: date, accounts: dict[str, str]) -> int:
     """Cobra (``receivables``) o paga (``payables``) parte de los documentos a crédito, con fechas realistas.
 
     Cada documento recibe un único pago: ~45 % completo, ~25 % parcial y el resto queda pendiente (algunos vencidos).
@@ -547,13 +569,15 @@ def settle(api: Session, base: str, kind: str, today: date) -> int:
         amount = balance if r < 0.45 else str((Decimal(balance) * share).quantize(Decimal("0.01")))
         version = api.call("GET", f"{base}/{kind}/{doc_id}")[version_field]
         transfer = fraction(f"method:{doc_id}") < 0.6
+        method = "TRANSFER" if transfer else "CHECK" if kind == "payables" else "CASH"
         api.call(
             "POST",
             f"{base}/{path}/{doc_id}/payments",
             {
                 "amount": amount,
                 "paymentDate": paid_on.isoformat(),
-                "method": "TRANSFER" if transfer else "CHECK" if kind == "payables" else "CASH",
+                "method": method,
+                "account": accounts[method],
                 **({"reference": f"TRX-{doc_id[:8].upper()}"} if transfer or kind == "payables" else {}),
                 version_field: version,
             },
@@ -564,12 +588,12 @@ def settle(api: Session, base: str, kind: str, today: date) -> int:
     return done
 
 
-def cash_shift(cashier: Session, base: str, today: date) -> str | None:
+def cash_shift(cashier: Session, base: str, today: date, accounts: dict[str, str]) -> str | None:
     """Un turno de caja del día (no se pueden fechar en el pasado): abre, cobra unas facturas y cierra cuadrado."""
     iso = today.isoformat()
     if page_items(cashier.call("GET", f"{base}/cash-sessions?from={iso}&to={iso}&size=1")):
         return None
-    session = cashier.call("POST", f"{base}/cash-sessions", {"openingFloat": "2000.00"}, uuid.uuid5(NS, f"cash:{iso}"))
+    session = cashier.call("POST", f"{base}/cash-sessions", {"openingFloat": "2000.00", "durationHours": 8}, uuid.uuid5(NS, f"cash:{iso}"))
     version = session["version"]
     receivables = cashier.all(f"{base}/receivables?status=PENDING")[:3]
     for n, row in enumerate(receivables):
@@ -583,9 +607,14 @@ def cash_shift(cashier: Session, base: str, today: date) -> str | None:
                 "invoiceVersion": detail["invoiceVersion"],
                 "sessionVersion": version,
                 "tenders": [
-                    {"method": "CARD", "amount": row["balance"], "reference": f"{4400 + n}"}
+                    {
+                        "method": "CARD",
+                        "account": accounts["CARD"],
+                        "amount": row["balance"],
+                        "reference": f"{4400 + n}",
+                    }
                     if card
-                    else {"method": "CASH", "amount": row["balance"]}
+                    else {"method": "CASH", "account": accounts["CASH"], "amount": row["balance"]}
                 ],
             },
             uuid.uuid5(NS, f"collect:{iso}:{row['invoiceId']}"),
@@ -638,6 +667,8 @@ def main() -> None:
         api, f"{base}/suppliers", "name", [{**s, "paymentTerm": "BOTH", "creditTermDays": 30} for s in SUPPLIERS]
     )
 
+    accounts = ensure_accounts(api, base)
+
     today = date.today()
     start = today - timedelta(days=DAYS)
     latest = api.call("GET", f"{base}/invoices?size=1&sort=-issueDate")["items"]
@@ -647,16 +678,16 @@ def main() -> None:
     log(f"Empresa {company}: documentos del {start} al {today}...")
     day = start
     while day <= today:
-        s, p = seed_day(api, base, company, day, customers, products, suppliers)
+        s, p = seed_day(api, base, company, day, customers, products, suppliers, accounts)
         sales, purchases = sales + s, purchases + p
         day += timedelta(days=1)
     log(f"Documentos: {sales} facturas y {purchases} compras/gastos enviados")
 
     log("Equipo:")
     ensure_team(api, company)
-    log(f"Cobros registrados: {settle(api, base, 'receivables', today)}")
-    log(f"Pagos a proveedores registrados: {settle(api, base, 'payables', today)}")
-    shift = cash_shift(Session(TEAM[2][0]), base, today)
+    log(f"Cobros registrados: {settle(api, base, 'receivables', today, accounts)}")
+    log(f"Pagos a proveedores registrados: {settle(api, base, 'payables', today, accounts)}")
+    shift = cash_shift(Session(TEAM[2][0]), base, today, accounts)
     log(f"Caja: {'turno ' + shift if shift else 'el turno de hoy ya existe'}")
     log(
         f"Listo en {time.monotonic() - started:.0f}s. Usuarios (contraseña DEV_SEED_PASSWORD): {EMAIL} (OWNER), "

@@ -51,13 +51,15 @@ public class ReceivableService {
     private final PaymentRepository payments;
     private final PaymentNumberSequence numbers;
     private final ReceivableTotalsQuery totals;
+    private final MoneyAccountService accounts;
 
     public ReceivableService(InvoiceRepository invoices, PaymentRepository payments, PaymentNumberSequence numbers,
-            ReceivableTotalsQuery totals) {
+            ReceivableTotalsQuery totals, MoneyAccountService accounts) {
         this.invoices = invoices;
         this.payments = payments;
         this.numbers = numbers;
         this.totals = totals;
+        this.accounts = accounts;
     }
 
     /** Página ya convertida dentro de la transacción, más los totales del filtro completo. Orden estable. */
@@ -130,9 +132,11 @@ public class ReceivableService {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.toString());
         }
 
+        accounts.requireActive(command.companyId(), command.accountId(), "account");
+
         var payment = Payment.create(invoice, numbers.next(command.companyId()), command.amount(),
-            command.paymentDate(), command.method(), command.reference(), command.notes(), command.idempotencyKey(),
-            actorId, actorName);
+            command.paymentDate(), command.method(), command.accountId(), command.reference(), command.notes(),
+            command.idempotencyKey(), actorId, actorName);
         invoice.applyPayment(command.amount());
         try {
             payments.saveAndFlush(payment);

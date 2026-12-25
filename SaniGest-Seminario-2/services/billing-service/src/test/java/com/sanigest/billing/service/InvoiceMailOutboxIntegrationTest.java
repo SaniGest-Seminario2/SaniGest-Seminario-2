@@ -11,6 +11,7 @@ import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
+import com.sanigest.billing.support.Invoices;
 
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,7 @@ class InvoiceMailOutboxIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         jdbc.update("DELETE FROM invoice_payments");
         jdbc.update("DELETE FROM payment_sequences");
         repository.deleteAll();

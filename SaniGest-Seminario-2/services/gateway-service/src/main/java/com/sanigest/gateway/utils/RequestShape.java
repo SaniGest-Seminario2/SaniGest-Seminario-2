@@ -186,6 +186,18 @@ public final class RequestShape {
         return text.strip();
     }
 
+    /** Obligatorio y con forma de UUID; {@code ""} si falta o no lo es (queda registrado). */
+    public String requiredUuid(Map<String, Object> json, String field) {
+        String value = requiredText(json, field);
+        return value == null ? "" : uuid(field, value);
+    }
+
+    /** Como {@link #requiredUuid}, pero puede faltar. */
+    public String optionalUuid(Map<String, Object> json, String field) {
+        String value = optionalText(json, field);
+        return value.isEmpty() ? "" : uuid(field, value);
+    }
+
     /**
      * Entero opcional de un cuerpo JSON: ausente o {@code null} ⇒ 0 (así lo representa gRPC). Un decimal, un texto o
      * un valor fuera de {@code int} es un problema; el rango de negocio lo valida el servicio.

@@ -80,7 +80,8 @@ class SupplierPaymentOutboxIntegrationTest {
 
     private RegisterSupplierPaymentCommand pay(String amount, UUID key) {
         return new RegisterSupplierPaymentCommand(10, purchase.getId(), new BigDecimal(amount),
-            LocalDate.parse("2026-03-20"), SupplierPaymentMethod.TRANSFER, "TRX-1", null, purchase.getVersion(), key);
+            LocalDate.parse("2026-03-20"), SupplierPaymentMethod.TRANSFER, ACCOUNT, "TRX-1", null,
+            purchase.getVersion(), key);
     }
 
     private void register(RegisterSupplierPaymentCommand command) {
@@ -108,6 +109,7 @@ class SupplierPaymentOutboxIntegrationTest {
         assertEquals("100.00", data.amount());
         assertEquals("2026-03-20", data.paymentDate());
         assertEquals("Carla Contable", data.createdByName());
+        assertEquals(ACCOUNT, data.accountId());
         assertEquals(paymentRepository.findAll().getFirst().getCreatedAt(), data.createdAt());
     }
 
@@ -128,5 +130,44 @@ class SupplierPaymentOutboxIntegrationTest {
         assertEquals(0, backfill.run());
         assertEquals(original.eventId(), events().getFirst().eventId());
         assertEquals(original.data(), events().getFirst().data());
+    }
+
+    private Purchase cash(PurchaseStatus status) {
+        return purchases.create(new CreatePurchaseCommand(purchase(10, purchase.getSupplierId(), status,
+            PaymentCondition.CASH), UUID.randomUUID()), Map.of(PRODUCT, "Papel bond carta"), ACTOR);
+    }
+
+    @Test
+    void aCashPurchaseIsPublishedWhenRegisteredNotAsADraft() {
+        var draft = cash(PurchaseStatus.DRAFT);
+        assertTrue(events().isEmpty());
+        purchases.update(new com.sanigest.purchasing.dtos.UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
+            purchase(10, purchase.getSupplierId(), PurchaseStatus.REGISTERED, PaymentCondition.CASH)),
+            Map.of(PRODUCT, "Papel bond carta"));
+
+        assertEquals(1, events().size());
+        var data = events().getFirst().data();
+        assertTrue(data.ofCashPurchase());
+        assertEquals(draft.getNumber(), data.number());
+        assertEquals("212.40", data.amount());
+        assertEquals("2026-03-10", data.paymentDate());
+        assertEquals(SupplierPaymentRegisteredEvent.Method.CASH, data.method());
+        assertEquals(ACCOUNT, data.accountId());
+        assertEquals(0, backfill.run());
+    }
+
+    @Test
+    void theBackfillPublishesOldCashPurchasesWithoutMethodNorAccount() {
+        var old = cash(PurchaseStatus.REGISTERED);
+        cash(PurchaseStatus.DRAFT);
+        jdbc.update("UPDATE purchases SET payment_method = NULL, payment_account_id = NULL WHERE id = ?", old.getId());
+        jdbc.update("TRUNCATE outbox_events");
+
+        assertEquals(1, backfill.run());
+        assertEquals(0, backfill.run());
+        var data = events().getFirst().data();
+        assertEquals(old.getId(), data.paymentId());
+        assertEquals(null, data.method());
+        assertEquals(null, data.accountId());
     }
 }

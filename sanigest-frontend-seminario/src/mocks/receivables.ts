@@ -25,7 +25,7 @@ import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS,
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'reference', 'notes', 'invoiceVersion']
+const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes', 'invoiceVersion']
 export const MOCK_USER = 'Usuario de prueba'
 
 type Stored = {
@@ -171,17 +171,19 @@ function validatePayment(raw: unknown, s: Stored, todayDate: string): { errors: 
   const body = raw as Record<string, unknown>
   const errors = new Map<string, string>()
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
+  const text = (v: unknown) => (typeof v === 'string' ? v : '')
   for (const key of Object.keys(body)) if (!PAYMENT_FIELDS.includes(key)) add(key, 'campo no permitido')
-  for (const key of ['amount', 'paymentDate', 'method', 'reference', 'notes']) {
+  for (const key of ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes']) {
     if (body[key] !== undefined && body[key] !== null && typeof body[key] !== 'string') add(key, 'Debe ser texto')
   }
   if (!PAYMENT_METHODS.includes(body.method as PaymentMethod)) add('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
+  if (text(body.account) !== '' && !UUID.test(text(body.account))) add('account', 'Debe ser un UUID')
   const version = body.invoiceVersion
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) add('invoiceVersion', 'Es obligatorio y debe ser un entero')
-  const text = (v: unknown) => (typeof v === 'string' ? v : '')
   // El saldo se valida después del 409: con la factura ya pagada, el motivo es el conflicto, no el monto.
   const parsed = paymentSchema({ balance: '9999999999999.99', issueDate: s.issueDate, today: todayDate }).safeParse({
-    amount: text(body.amount), paymentDate: text(body.paymentDate), method: body.method, reference: text(body.reference), notes: text(body.notes),
+    amount: text(body.amount), paymentDate: text(body.paymentDate), method: body.method,
+    account: text(body.account), reference: text(body.reference), notes: text(body.notes),
   })
   for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0] ?? 'body'), issue.message)
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }

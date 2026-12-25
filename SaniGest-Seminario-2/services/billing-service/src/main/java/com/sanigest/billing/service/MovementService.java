@@ -56,12 +56,13 @@ public class MovementService {
         this.accounts = accounts;
     }
 
-    /** Página ya convertida dentro de la transacción, más el resumen del filtro completo. */
+    /** Página ya convertida dentro de la transacción, más el resumen del filtro completo y los saldos del período. */
     @Transactional(readOnly = true)
     public <T> MovementPage<T> list(MovementQuery query, Function<Movement, T> mapper) {
         var page = movements.findAll(MovementSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), NEWEST_FIRST));
-        return new MovementPage<>(PageResult.of(page, mapper), summaries.summary(query));
+        return new MovementPage<>(PageResult.of(page, mapper), summaries.summary(query),
+            accounts.balancesForTotals(query.companyId(), query.from(), query.to()));
     }
 
     @Transactional(readOnly = true)

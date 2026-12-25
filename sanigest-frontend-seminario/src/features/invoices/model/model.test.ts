@@ -103,7 +103,7 @@ describe('payload', () => {
     expect(body).not.toHaveProperty('customerTaxId')
     expect(body).not.toHaveProperty('dueDate')
     expect(body).toEqual({
-      customerId: 'c1', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', issueDate: '2026-12-15', status: 'ISSUED',
+      customerId: 'c1', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', issueDate: '2026-12-15', status: 'ISSUED', paymentMethod: 'CASH',
       lines: [{ productId: 'p1', quantity: '2', unitPrice: '100.00', discountPercent: '10.00', itbisRate: '18.00' }],
     })
   })
@@ -138,7 +138,7 @@ describe('payload', () => {
     } as unknown as InvoiceDetail
     expect(toInvoiceFormValues(detail, '18.00')).toEqual({
       customerId: 'c1', customerTaxId: '', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CREDIT', issueDate: '2026-12-01',
-      dueDate: '2026-12-31', notes: '', lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10', itbis: EXEMPT }],
+      dueDate: '2026-12-31', paymentMethod: 'CASH', paymentAccount: '', paymentReference: '', notes: '', lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10', itbis: EXEMPT }],
     })
   })
 })

@@ -2,6 +2,7 @@ package com.sanigest.billing.policy;
 
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceLineCommand;
+import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.validation.ValidationErrors;
 
@@ -28,6 +29,7 @@ public final class InvoicePolicy {
 
     static final String REQUIRED = "Es obligatorio";
     static final String DUE_DATE_CASH = "Solo aplica con pago a crédito";
+    static final String ONLY_CASH = "Solo se admite con pago de contado";
     static final String EXEMPT_RATE = "Una línea exenta debe tener tasa 0";
 
     private InvoicePolicy() {}
@@ -50,8 +52,30 @@ public final class InvoicePolicy {
         } else if (c.paymentCondition() == PaymentCondition.CASH && c.dueDate() != null) {
             errors.reject("dueDate", DUE_DATE_CASH);
         }
+        cashPayment(c, errors);
 
         lines(c, errors);
+    }
+
+    /** Una emitida de contado dice cómo y dónde se cobró; un borrador puede dejarlo para después. */
+    private static void cashPayment(InvoiceCommand c, ValidationErrors errors) {
+        var payment = c.cashPayment();
+        if (c.paymentCondition() == PaymentCondition.CREDIT) {
+            if (payment.method() != null) errors.reject("paymentMethod", ONLY_CASH);
+            if (payment.accountId() != null) errors.reject("paymentAccount", ONLY_CASH);
+            if (payment.reference() != null) errors.reject("paymentReference", ONLY_CASH);
+            return;
+        }
+        if (payment.reference() != null && payment.reference().length() > PaymentPolicy.MAX_REFERENCE) {
+            errors.reject("paymentReference", "Debe tener como máximo " + PaymentPolicy.MAX_REFERENCE + " caracteres");
+        }
+        if (c.paymentCondition() == PaymentCondition.CASH && c.status() == InvoiceStatus.ISSUED) {
+            required(payment.method(), "paymentMethod", errors);
+            required(payment.accountId(), "paymentAccount", errors);
+            if (payment.method() != null && payment.method().requiresReference() && payment.reference() == null) {
+                errors.reject("paymentReference", PaymentPolicy.REFERENCE_REQUIRED);
+            }
+        }
     }
 
     private static void lines(InvoiceCommand c, ValidationErrors errors) {

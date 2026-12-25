@@ -5,7 +5,8 @@ import java.util.List;
 
 /**
  * Ficha de una factura. Dinero, cantidades y tasas son cadenas decimales; los opcionales sin valor son {@code null}.
- * {@code ncf} y {@code paymentStatus} son {@code null} en los borradores; {@code electronic}, si no es electrónica.
+ * {@code ncf} y {@code paymentStatus} son {@code null} en los borradores; {@code electronic}, si no es electrónica. {@code paymentMethod} y
+ * {@code paymentAccount} (id) solo están en las de contado que los registraron.
  */
 public record InvoiceBody(
     String id,
@@ -21,6 +22,9 @@ public record InvoiceBody(
     String issueDate,
     String dueDate,
     String notes,
+    String paymentMethod,
+    String paymentAccount,
+    String paymentReference,
     List<InvoiceLineBody> lines,
     InvoiceAmountsBody totals,
     String balance,

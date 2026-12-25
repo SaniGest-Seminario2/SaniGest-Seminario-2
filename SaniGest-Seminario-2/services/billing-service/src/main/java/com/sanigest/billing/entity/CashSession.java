@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
@@ -51,6 +52,10 @@ public class CashSession {
 
     @Column(name = "opened_at", nullable = false, updatable = false)
     private Instant openedAt;
+
+    /** Desde aquí no admite cobros, solo el arqueo. {@code null} en los turnos anteriores a pedir la duración. */
+    @Column(name = "expires_at")
+    private Instant expiresAt;
 
     @Column(name = "open_idempotency_key", nullable = false, updatable = false)
     private UUID openIdempotencyKey;
@@ -100,7 +105,7 @@ public class CashSession {
     protected CashSession() {}
 
     public static CashSession open(long companyId, String number, UUID cashierId, String cashierName,
-            BigDecimal openingFloat, UUID idempotencyKey) {
+            BigDecimal openingFloat, Duration duration, UUID idempotencyKey, Instant now) {
         var session = new CashSession();
         session.id = UUID.randomUUID();
         session.companyId = companyId;
@@ -111,7 +116,8 @@ public class CashSession {
         session.openIdempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         session.status = CashSessionStatus.OPEN;
         // PostgreSQL guarda microsegundos: así la respuesta del alta coincide con la de una lectura posterior.
-        session.openedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        session.openedAt = now.truncatedTo(ChronoUnit.MICROS);
+        session.expiresAt = session.openedAt.plus(duration);
         session.collected = InvoiceCalculator.ZERO;
         session.cashReceived = InvoiceCalculator.ZERO;
         session.cashChange = InvoiceCalculator.ZERO;
@@ -121,6 +127,16 @@ public class CashSession {
 
     public boolean isOpen() {
         return status == CashSessionStatus.OPEN;
+    }
+
+    /** Vencido y sin arqueo. No es un estado guardado: depende solo de la hora. */
+    public boolean isExpired(Instant now) {
+        return isOpen() && expiresAt != null && !now.isBefore(expiresAt);
+    }
+
+    public void extend(Duration duration) {
+        if (!isOpen() || expiresAt == null) throw new IllegalStateException("El turno no se puede extender");
+        expiresAt = expiresAt.plus(duration);
     }
 
     /** Suma un cobro ya validado. Hibernate sube la versión: una lectura previa queda desactualizada. */
@@ -163,6 +179,7 @@ public class CashSession {
     public BigDecimal getOpeningFloat() { return openingFloat; }
     public CashSessionStatus getStatus() { return status; }
     public Instant getOpenedAt() { return openedAt; }
+    public Instant getExpiresAt() { return expiresAt; }
     public UUID getOpenIdempotencyKey() { return openIdempotencyKey; }
     public BigDecimal getCollected() { return collected; }
     public BigDecimal getCashReceived() { return cashReceived; }

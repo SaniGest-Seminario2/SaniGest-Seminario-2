@@ -126,8 +126,8 @@ public class PayableService {
         }
 
         var payment = SupplierPayment.create(purchase, numbers.next(command.companyId()), command.amount(),
-            command.paymentDate(), command.method(), command.reference(), command.notes(), command.idempotencyKey(),
-            actorId, actorName);
+            command.paymentDate(), command.method(), command.accountId(), command.reference(), command.notes(),
+            command.idempotencyKey(), actorId, actorName);
         purchase.applyPayment(command.amount());
         SupplierPaymentResult result;
         try {

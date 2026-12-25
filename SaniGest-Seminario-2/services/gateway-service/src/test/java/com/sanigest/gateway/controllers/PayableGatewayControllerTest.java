@@ -62,6 +62,7 @@ class PayableGatewayControllerTest {
         body.put("amount", "500.00");
         body.put("paymentDate", "2027-01-10");
         body.put("method", "CHECK");
+        body.put("account", "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b");
         body.put("reference", "CHK-1");
         body.put("purchaseVersion", 3);
         return body;
@@ -128,6 +129,17 @@ class PayableGatewayControllerTest {
     }
 
     @Test
+    void thePaymentNeedsAnAccount() {
+        var body = paymentBody();
+        body.remove("account");
+        pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("account: Es obligatorio");
+        body.put("account", "GENERAL_CASH");
+        pay(body, KEY).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("account: Debe ser un UUID válido");
+        assertTrue(registered.isEmpty());
+    }
+
+    @Test
     void registersAPaymentForwardingKeyAndVersion() {
         pay(paymentBody(), KEY)
             .expectStatus().isCreated()
@@ -141,6 +153,7 @@ class PayableGatewayControllerTest {
 
         var request = registered.getFirst();
         assertEquals(KEY, request.getIdempotencyKey());
+        assertEquals("5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b", request.getAccountId());
         assertEquals(3, request.getPurchaseVersion());
         assertEquals(SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_CHECK, request.getMethod());
     }

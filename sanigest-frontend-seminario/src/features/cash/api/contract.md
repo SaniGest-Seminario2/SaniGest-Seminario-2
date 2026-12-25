@@ -18,8 +18,8 @@ el mismo PR.
     redirige allí.
   - El filtro "Cajero" de `/cash/sessions` solo aparece con `CASH_SESSIONS_READ` (sin él, el backend ignora
     `cashierId`). Sus opciones salen de los 100 turnos más recientes: ACCOUNTANT no puede leer los miembros.
-  - El detalle (`/cash/sessions/:id`) solo ofrece "Ir a caja" si es el turno abierto del usuario. Solo el dueño cobra y
-    cierra.
+  - El detalle (`/cash/sessions/:id`) ofrece "Ir a caja" si es el turno abierto del usuario. En uno ajeno, OWNER y
+    ADMIN (los dos permisos) tienen "Hacer arqueo" si venció o no tiene vencimiento.
   - Las facturas pendientes exigen `RECEIVABLES_READ`.
 - **`GET /current`**: el 404 ("No tienes un turno de caja abierto") es la caja cerrada, sin aviso. Otros errores (403,
   5xx) sí se muestran.
@@ -27,6 +27,15 @@ el mismo PR.
 - **Listado**: del más reciente al más antiguo; no hay parámetro de orden. `size` ≤ 100.
 - **Cuerpos exactos** (el backend rechaza propiedades desconocidas): `notes: null` si está vacía; `reference` solo si
   tiene valor y nunca en efectivo.
+- **Cuenta**: cada medio lleva `account`, el id de la cuenta de dinero donde entra. Las respuestas no la devuelven.
+- **Cobro**: "Cobrar" abre un modal (`CollectionEditor.tsx`). Mientras se envía no se puede cerrar.
+- **Turno abierto**: el estado muestra la fecha y la hora de apertura; un turno puede seguir abierto desde otro día.
+- **Duración** (`model/sessionTime.ts`, `DurationField.tsx`): de 1 a 12 horas, 8 por defecto.
+  - Que un turno venció lo dice el servidor (`expired`). El reloj del equipo solo decide cuándo avisar (15 minutos
+    antes, con "Extender turno") y cuándo volver a leer `/current`.
+  - Vencido: "Cobrar" se deshabilita y se pide el arqueo. Si vence con un cobro a medias, el 409 cierra el modal y lo
+    explica.
+  - `extend` no lleva `Idempotency-Key`. Tras un 504 se relee el turno y se pide revisar el vencimiento.
 - **Cambio** (`model/cashMath.ts`): mismas reglas que `CashPolicy.split`. `appliedByTender` descuenta el cambio del
   **último** medio en efectivo. Tras cobrar, el recibo muestra los importes del servidor.
 - **Recibo**: el número es `RCJ-…`. Cada medio con `paymentId` muestra su cobro de factura `REC-…`, leído del
@@ -34,7 +43,7 @@ el mismo PR.
 - **Idempotencia**: cada editor de cobro y cada apertura del diálogo de turno tienen su clave.
   - 504: "Reintentar" con la misma clave.
   - 409: clave nueva y relectura de `/current` y de la factura. Si el turno ya no está abierto, vuelve a "Caja cerrada"
-    con un aviso. Si la factura quedó saldada, se cierra el editor con "Esta factura ya fue saldada". Si no, el editor
+    con un aviso. Si la factura quedó saldada, se cierra el modal con "Esta factura ya fue saldada". Si no, el editor
     sigue con las versiones y el saldo nuevos.
   - 409 al abrir: se lee `/current` y, si hay turno abierto (otra pestaña), se muestra ese turno.
   - 400: la clave se renueva si cambia el cuerpo.

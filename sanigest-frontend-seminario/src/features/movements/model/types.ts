@@ -9,7 +9,7 @@ export { PAYMENT_METHODS, type PaymentMethod }
 
 export const MOVEMENT_TYPES = ['INCOME', 'EXPENSE', 'INTERNAL_TRANSFER'] as const
 export type MovementType = (typeof MOVEMENT_TYPES)[number]
-export const MOVEMENT_ORIGINS = ['COLLECTION', 'SUPPLIER_PAYMENT', 'MANUAL'] as const
+export const MOVEMENT_ORIGINS = ['COLLECTION', 'CASH_SALE', 'SUPPLIER_PAYMENT', 'CASH_PURCHASE', 'MANUAL'] as const
 export type MovementOrigin = (typeof MOVEMENT_ORIGINS)[number]
 export const MONEY_ACCOUNT_TYPES = ['CASH', 'BANK', 'CARD'] as const
 export type MoneyAccountType = (typeof MONEY_ACCOUNT_TYPES)[number]
@@ -18,7 +18,8 @@ export const TYPE_LABELS: Readonly<Record<MovementType, string>> = {
   INCOME: 'Ingreso', EXPENSE: 'Egreso', INTERNAL_TRANSFER: 'Transferencia interna',
 }
 export const ORIGIN_LABELS: Readonly<Record<MovementOrigin, string>> = {
-  COLLECTION: 'Caja y cobros', SUPPLIER_PAYMENT: 'Cuentas por pagar', MANUAL: 'Manual',
+  COLLECTION: 'Caja y cobros', CASH_SALE: 'Ventas de contado', SUPPLIER_PAYMENT: 'Cuentas por pagar',
+  CASH_PURCHASE: 'Compras de contado', MANUAL: 'Manual',
 }
 /** Como la maqueta: "Transferencia bancaria", para no confundirla con el tipo "Transferencia interna". */
 export const METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
@@ -30,6 +31,16 @@ export const ACCOUNT_TYPE_LABELS: Readonly<Record<MoneyAccountType, string>> = {
 
 /** Cuenta de dinero de la empresa. No se borra: una inactiva no admite movimientos nuevos. */
 export type MoneyAccount = { id: string; name: string; type: MoneyAccountType; active: boolean }
+/** Lo que había en la cuenta al empezar ese día. */
+export type StartingBalance = { amount: string; date: string }
+/** Cuenta con sus saldos en el período consultado. Pueden ser negativos. */
+export type AccountBalance = MoneyAccount & {
+  startingBalance: string | null
+  startingDate: string | null
+  /** `null` los dos si no tiene saldo de partida o si es posterior al período. */
+  openingBalance: string | null
+  closingBalance: string | null
+}
 /** Cuenta citada por un movimiento, con su nombre actual. */
 export type MoneyAccountRef = Pick<MoneyAccount, 'id' | 'name'>
 
@@ -43,7 +54,7 @@ export const MANUAL_CATEGORIES: Readonly<Record<MovementType, readonly string[]>
 /** Una entrada o salida efectiva de dinero, inmutable. Dinero: string con 2 decimales, siempre positivo. */
 export type MovementRow = {
   id: string
-  /** `REC-…`, `PAG-…` o `MOV-…`, según el origen. */
+  /** `REC-…`, `FAC-…`, `PAG-…`, `CMP-…` o `MOV-…`, según el origen. */
   number: string
   date: string
   concept: string
@@ -51,7 +62,7 @@ export type MovementRow = {
   category: string | null
   type: MovementType
   origin: MovementOrigin
-  /** `null` en una transferencia interna. */
+  /** `null` en una transferencia interna y en las operaciones de contado anteriores a que se pidiera. */
   method: PaymentMethod | null
   amount: string
 }
@@ -65,7 +76,7 @@ export type MovementsSummary = {
   expense: string
   /** `income − expense`; puede ser negativo. */
   net: string
-  /** `null` mientras el servidor no pueda calcularlo. */
+  /** Suma de las cuentas con saldo; `null` si ninguna lo tiene. Solo dependen de las fechas del filtro. */
   openingBalance: string | null
   closingBalance: string | null
   /** Del día más antiguo al más reciente, solo los que tienen entradas o salidas. */
@@ -98,16 +109,17 @@ export type MovementListParams = {
 }
 
 export type MovementDetail = MovementRow & {
-  /** `null` en los cobros y pagos: aún no guardan la cuenta. */
+  /** `null` en lo registrado antes de que se pidiera la cuenta. */
   account: MoneyAccountRef | null
   /** Solo en una transferencia interna. */
   destinationAccount: MoneyAccountRef | null
   party: string | null
   reference: string | null
   notes: string | null
-  /** `invoiceId` de un cobro o `purchaseId` de un pago; `null` si es manual. */
+  /** `invoiceId` de un cobro o venta, `purchaseId` de un pago o compra; `null` si es manual. */
   sourceId: string | null
-  createdBy: string
+  /** `null` en las operaciones de contado: la factura y la compra no guardan quién las registró. */
+  createdBy: string | null
   createdAt: string
 }
 
