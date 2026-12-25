@@ -1,0 +1,11 @@
+# Hallazgos revisados que no son secretos. Formato: commit:archivo:regla:línea.
+
+# Claves RSA de prueba (ya eliminadas del repositorio).
+b3c9d87bdf5ccab70d56c91ee67290db18e21782:services/company-service/src/test/resources/jwt-test-private.pem:private-key:1
+b3c9d87bdf5ccab70d56c91ee67290db18e21782:services/identity-service/src/test/resources/jwt-test-private.pem:private-key:1
+
+# JWT inválido a propósito: la prueba comprueba que el gateway responde 401.
+f1d55b6a0436fd30311b55856295c08ebc2076fc:services/gateway-service/src/test/java/com/sanigest/gateway/e2e/SaniGestFullStackE2ETest.java:jwt:860
+
+# URL JDBC de la base de datos de Keycloak, sin contraseña.
+5da9f6bbabaad96e21e2b573681656a6222110aa:compose.yml:generic-api-key:28

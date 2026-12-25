@@ -1,0 +1,32 @@
+name: Images
+
+# Comprueba que las imágenes Docker construyen cuando cambia algo que las define. Sin esto, un Dockerfile roto (p. ej.
+# una librería nueva sin su COPY) no se descubre hasta desplegar. No publica nada.
+on:
+  pull_request:
+    branches: [main, release]
+    # Mantener igual al filtro de .github/scripts/plan-images.sh.
+    paths:
+      - "**/Dockerfile"
+      - "**/*.dockerignore"
+      - "**/pom.xml"
+      - "**/pyproject.toml"
+      - .github/images.json
+      - .github/scripts/plan-images.sh
+      - .github/workflows/build-images.yml
+      - .github/workflows/images.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    name: Images
+    uses: ./.github/workflows/build-images.yml
+    with:
+      push: false

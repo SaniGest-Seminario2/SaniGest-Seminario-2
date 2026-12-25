@@ -32,6 +32,8 @@ public final class E2EStack implements AutoCloseable {
     public final String notificationDbPassword = UUID.randomUUID().toString();
     public final String gatewayClientSecret    = UUID.randomUUID().toString();
     public final String companyClientSecret    = UUID.randomUUID().toString();
+    /** Servicios que el realm conoce pero que esta suite no autentica. */
+    private final String unusedClientSecret    = UUID.randomUUID().toString();
     // Clave de cifrado SOLO DE PRUEBA (bytes 0..31)
     public static final String TEST_INVITATION_KEY    = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     public static final String TEST_INVITATION_KEY_ID = "test-key-v1";
@@ -169,10 +171,18 @@ public final class E2EStack implements AutoCloseable {
                 .withEnv("KEYCLOAK_ADMIN_PASSWORD", keycloakAdminPassword)
                 .withEnv("GATEWAY_SERVICE_CLIENT_SECRET", gatewayClientSecret)
                 .withEnv("COMPANY_SERVICE_CLIENT_SECRET", companyClientSecret)
+                // El script exige el secreto de todos los servicios, aunque estos no se arranquen aquí.
+                .withEnv("CUSTOMER_SERVICE_CLIENT_SECRET", unusedClientSecret)
+                .withEnv("PURCHASING_SERVICE_CLIENT_SECRET", unusedClientSecret)
+                .withEnv("CATALOG_SERVICE_CLIENT_SECRET", unusedClientSecret)
+                .withEnv("BILLING_SERVICE_CLIENT_SECRET", unusedClientSecret)
+                .withEnv("ANALYTICS_SERVICE_CLIENT_SECRET", unusedClientSecret)
+                .withEnv("ASSISTANT_SERVICE_CLIENT_SECRET", unusedClientSecret)
+                .withEnv("USER_SERVICE_CLIENT_SECRET", unusedClientSecret)
                 .withFileSystemBind(root.resolve("infrastructure/keycloak/provision-realm.sh").toString(),
                     "/opt/sanigest/provision-realm.sh", BindMode.READ_ONLY)
                 .withStartupCheckStrategy(new org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy()
-                    .withTimeout(Duration.ofMinutes(3)))) {
+                    .withTimeout(Duration.ofMinutes(8)))) {
             provisioner.start();
         }
         E2EHttp.configureRealmSmtp(publicUrl, adminToken, "mailpit", 1025);

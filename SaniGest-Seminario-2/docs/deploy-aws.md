@@ -26,7 +26,7 @@ Internet ──443──▶ Caddy (edge) ─┬─ <dominio>        → frontend
 | Instalación de Docker y swap (primer arranque) | [user_data.sh](../infrastructure/terraform/user_data.sh) |
 | Despliegue en la instancia (genera secretos, `.env`, `compose up`) | [remote-deploy.sh](../infrastructure/aws/remote-deploy.sh) |
 | Caddy + build del frontend | [infrastructure/edge](../infrastructure/edge) |
-| CI/CD | `.github/workflows/deploy.yml` (push a `release`) y `power.yml` (encender/apagar) |
+| CI/CD | `.github/workflows/deploy.yml` (push a `release`) y `power.yml` (encender/apagar); lanzan [ssm-deploy.sh](../infrastructure/aws/ssm-deploy.sh) e [instance-power.sh](../infrastructure/aws/instance-power.sh) |
 
 ## Flujo de ramas
 

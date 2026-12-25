@@ -1,0 +1,10 @@
+# Configuración de Gitleaks (.github/workflows/security.yml).
+[extend]
+useDefault = true
+
+# Las pruebas usan claves de idempotencia y de cifrado ficticias. Solo se excluye la regla genérica: una clave privada
+# o un token con formato conocido se sigue detectando también en las pruebas.
+[[allowlists]]
+description = "Valores ficticios en pruebas"
+targetRules = ["generic-api-key"]
+paths = ['''src/test/''']
