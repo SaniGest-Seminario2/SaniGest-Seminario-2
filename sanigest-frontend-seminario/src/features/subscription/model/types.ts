@@ -41,6 +41,8 @@ export type SubscriptionBody = {
   upgradePrice: string | null
   /** Pro por cortesía de SaniGest: no vence ni se cobra. */
   complimentary: boolean
+  /** Por qué la suspendió SaniGest; `null` si no está suspendida. */
+  suspensionReason: string | null
 }
 
 export type CheckoutBody = {
@@ -86,4 +88,5 @@ export const STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
 }
 
 /** No se arregla pagando: la reactiva SaniGest. */
-export const SUSPENDED_TEXT = 'SaniGest suspendió esta empresa. Puedes consultar y exportar los datos, pero no registrar nada nuevo ni pagar. Escribe a SaniGest para reactivarla.'
+export const suspendedText = ({ suspensionReason }: Pick<SubscriptionBody, 'suspensionReason'>) =>
+  `${suspensionReason ? `Motivo: ${suspensionReason.replace(/\.$/, '')}. ` : ''}Puedes consultar y exportar los datos, pero no registrar nada nuevo ni pagar. Escribe a SaniGest para reactivarla.`

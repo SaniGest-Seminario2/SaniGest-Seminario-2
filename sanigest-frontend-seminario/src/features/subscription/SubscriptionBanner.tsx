@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from '@/shared/lib/formatDate'
 import { useNow } from '@/shared/hooks/useNow'
 import { Alert } from '@/shared/ui'
 import { useGetSubscriptionQuery } from './api/subscriptionApi'
-import { PLAN_LABELS, SUSPENDED_TEXT, trialDaysLeft } from './model/types'
+import { PLAN_LABELS, suspendedText, trialDaysLeft } from './model/types'
 import styles from './subscription.module.css'
 
 const TRIAL_NOTICE_DAYS = 7
@@ -27,7 +27,7 @@ export function SubscriptionBanner() {
   if (permissions?.readOnly && currentData?.status === 'SUSPENDED') {
     return (
       <div className={styles.banner}>
-        <Alert variant="error" title="Empresa suspendida">{SUSPENDED_TEXT} {link}</Alert>
+        <Alert variant="error" title="SaniGest suspendió esta empresa">{suspendedText(currentData)} {link}</Alert>
       </div>
     )
   }

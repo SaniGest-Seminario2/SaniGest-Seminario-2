@@ -458,6 +458,7 @@ class PlatformGrpcIntegrationTest {
         assertFalse(access.can(CompanyPermission.COMPANY_UPDATE));
         assertTrue(access.can(CompanyPermission.REPORTS_EXPORT));
         assertNull(billing.get(id, OWNER).upgradePrice());
+        assertEquals("Uso indebido", billing.get(id, OWNER).suspensionReason(), "La empresa sabe por qué");
         assertThrows(ServiceException.class, () -> billing.startCheckout(id, OWNER, SubscriptionPlan.PRO));
         assertThrows(ServiceException.class, () -> billing.confirmCheckout(id, OWNER, checkout.getId(), "APPROVED"));
         assertThrows(ServiceException.class, () -> billing.updateRenewal(id, OWNER, false, SubscriptionPlan.BASIC));
@@ -485,6 +486,7 @@ class PlatformGrpcIntegrationTest {
             call(client::setCompanySuspension, suspension(id, false));
         }
         assertEquals(SubscriptionStatus.TRIAL, status(trial));
+        assertNull(billing.get(trial, OWNER).suspensionReason());
         assertEquals(SubscriptionStatus.ACTIVE, status(paying));
         assertTrue(subscriptionRows.findById(paying).orElseThrow().isAutoRenew(), "Su renovación sigue como estaba");
         assertEquals(SubscriptionStatus.ACTIVE, status(exempt));

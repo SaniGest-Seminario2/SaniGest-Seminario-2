@@ -78,7 +78,8 @@ de 90 días de hoy. No se puede con Pro sin costo ni con la empresa suspendida (
 - La prueba o el periodo pagado siguen corriendo. No se devuelve lo pagado.
 - Al reactivarla vuelve a lo que le quedaba, con su renovación automática como estaba. Si ya terminó, no se cobra nada: tiene
   los días de gracia para pagar.
-- La empresa ve que SaniGest la suspendió, pero no el motivo. No se le envía ningún correo.
+- El propietario y los administradores ven el motivo que se escribió al suspender; el resto del equipo, solo que la empresa
+  está en solo lectura. El motivo de reactivar es interno. No se envía ningún correo.
 
 ## Qué significa cada dato
 

@@ -106,7 +106,7 @@ message ExtendTrialRequest {
 message SetCompanySuspensionRequest {
   int64 company_id = 1;
   bool suspended = 2;
-  string reason = 3;                          // de 5 a 200 caracteres
+  string reason = 3;                          // de 5 a 200 caracteres; al suspender, la empresa lo ve
 }
 
 message PlatformCompanyDetailResponse {

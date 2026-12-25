@@ -311,7 +311,8 @@ public class SubscriptionService {
             payments.findTop12ByCompanyIdOrderByCreatedAtDesc(s.getCompanyId()),
             access.activeUsers(s.getCompanyId()),
             subscriptions.assistantQuestions(s.getCompanyId(), SubscriptionProperties.month(now)),
-            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null, s.isComplimentary());
+            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null, s.isComplimentary(),
+            s.getSuspensionReason());
     }
 
     private static ServiceException notFound() {

@@ -134,14 +134,14 @@ public class PlatformPanel {
         return changed(actor, companyId, changes, PlatformAction.TRIAL_EXTENDED, why);
     }
 
-    /** Suspende (solo lectura, sin cobros) o reactiva una empresa. Repetirlo no cambia ni anota nada. */
+    /** Suspende (solo lectura, sin cobros) o reactiva una empresa. La empresa ve por qué se suspendió. Repetirlo no cambia ni anota nada. */
     @Transactional
     public CompanyDetail setSuspended(CurrentUserIdentity actor, long companyId, boolean suspended, String reason) {
         String why = requireReason(reason);
         var subscription = locked(companyId);
         boolean changes = subscription.isSuspended() != suspended;
         if (changes && suspended) {
-            subscription.suspend();
+            subscription.suspend(why);
         } else if (changes) {
             subscription.reactivate(clock.instant(), properties.grace());
         }

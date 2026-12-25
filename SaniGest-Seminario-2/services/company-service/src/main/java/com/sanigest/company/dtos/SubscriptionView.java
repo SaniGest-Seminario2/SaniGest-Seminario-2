@@ -15,4 +15,4 @@ public record SubscriptionView(Long companyId, SubscriptionPlan plan, Subscripti
                                String cardBrand, String cardLast4, boolean paymentsAvailable, String currency,
                                Map<SubscriptionPlan, BigDecimal> prices, List<SubscriptionPayment> payments,
                                long activeUsers, int assistantQuestions, BigDecimal upgradePrice,
-                               boolean complimentary) {}
+                               boolean complimentary, String suspensionReason) {}

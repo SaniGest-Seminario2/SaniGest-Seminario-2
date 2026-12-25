@@ -47,6 +47,8 @@ public class CompanySubscription {
     /** Suspendida por SaniGest: solo lectura, sin cobros ni avisos. Las fechas siguen corriendo debajo. */
     @ColumnDefault("false")
     @Column(nullable = false) private boolean suspended;
+    /** Lo ve la empresa. {@code null} si no está suspendida. */
+    @Column(name = "suspension_reason", length = 200) private String suspensionReason;
 
     @Column(name = "card_token", length = 200) private String cardToken;
     @Column(name = "card_brand", length = 30) private String cardBrand;
@@ -198,13 +200,15 @@ public class CompanySubscription {
         resume(now, grace);
     }
 
-    public void suspend() {
+    public void suspend(String reason) {
         suspended = true;
+        suspensionReason = Objects.requireNonNull(reason, "reason");
     }
 
     /** Vuelve a lo que le quedaba, con la gracia completa si ya no le queda nada. */
     public void reactivate(Instant now, Duration grace) {
         suspended = false;
+        suspensionReason = null;
         if (!complimentary) {
             resume(now, grace);
         }
@@ -243,6 +247,7 @@ public class CompanySubscription {
     public SubscriptionPlan getPlan() { return complimentary ? SubscriptionPlan.PRO : plan; }
     public boolean isComplimentary() { return complimentary; }
     public boolean isSuspended() { return suspended; }
+    public String getSuspensionReason() { return suspensionReason; }
     public SubscriptionPlan getNextPlan() { return nextPlan; }
     public boolean isPaid() { return paid; }
     public Instant getPeriodEnd() { return periodEnd; }

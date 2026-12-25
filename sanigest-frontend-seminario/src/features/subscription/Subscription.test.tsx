@@ -20,7 +20,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 const TRIAL: SubscriptionBody = {
   companyId: 1, plan: 'PRO', nextPlan: 'PRO', status: 'TRIAL', periodEnd: inDays(20), graceUntil: inDays(25),
   autoRenew: false, card: null, paymentsAvailable: true, currency: 'DOP', payments: [],
-  activeUsers: 5, assistantQuestionsUsed: 12, upgradePrice: null, complimentary: false,
+  activeUsers: 5, assistantQuestionsUsed: 12, upgradePrice: null, complimentary: false, suspensionReason: null,
   plans: [
     { code: 'BASIC', price: '1500.00', maxUsers: 3, maxInvoicesPerMonth: 300, assistantQuestionsPerMonth: 30 },
     { code: 'PRO', price: '3500.00', maxUsers: 15, maxInvoicesPerMonth: 2000, assistantQuestionsPerMonth: 500 },
@@ -139,9 +139,9 @@ describe('SubscriptionTab', () => {
 
 it('una empresa suspendida lo explica y no ofrece pagar', async () => {
   mockActorBackend('OWNER', OWNER)
-  mockSubscription({ ...ACTIVE, status: 'SUSPENDED' })
+  mockSubscription({ ...ACTIVE, status: 'SUSPENDED', suspensionReason: 'Uso indebido' })
   renderTab()
-  expect(await screen.findByText(/SaniGest suspendió esta empresa/)).toBeTruthy()
+  expect(await screen.findByText(/^Motivo: Uso indebido\. Puedes consultar/)).toBeTruthy()
   expect(screen.getByText('Suspendida')).toBeTruthy()
   expect(screen.queryByRole('heading', { name: 'Planes' })).toBeNull()
   expect(screen.queryByRole('button')).toBeNull()
@@ -153,9 +153,10 @@ describe('SubscriptionBanner', () => {
   it('suspendida: no dice que venció', async () => {
     server.use(http.get(apiUrl('/companies/1/permissions/me'), () =>
       ok({ companyId: 1, membershipId: 'm', role: 'OWNER', permissions: OWNER, readOnly: true })))
-    mockSubscription({ ...ACTIVE, status: 'SUSPENDED' })
+    mockSubscription({ ...ACTIVE, status: 'SUSPENDED', suspensionReason: 'Uso indebido' })
     renderBanner()
-    expect(await screen.findByText('Empresa suspendida')).toBeTruthy()
+    expect(await screen.findByText('SaniGest suspendió esta empresa')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain('Motivo: Uso indebido.')
     expect(screen.queryByText(/venció/)).toBeNull()
   })
 

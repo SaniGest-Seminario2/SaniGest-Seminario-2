@@ -76,11 +76,12 @@ function Suspension({ company, suspend, onChange }: Props & { suspend: boolean }
         ? 'La deja en solo lectura y detiene sus cobros. No se borra nada.'
         : 'Está suspendida: solo puede consultar y exportar sus datos.'}
       danger={suspend} error={error && getErrorMessage(error)} loading={isLoading} onOpen={reset}
+      reasonLabel={suspend ? 'Motivo (lo verá la empresa)' : undefined}
       placeholder={suspend ? 'Ej.: uso indebido' : 'Ej.: se resolvió el reclamo'}
       onConfirm={async (reason) => (await change({ companyId: company.companyId, suspended: suspend, reason })).data} onChange={onChange}>
       <p>
         {suspend
-          ? `Nadie en ${company.name} podrá registrar nada nuevo ni pagar hasta que la reactives. Verán que SaniGest la suspendió, pero no el motivo.`
+          ? `Nadie en ${company.name} podrá registrar nada nuevo ni pagar hasta que la reactives. Sus propietarios y administradores leerán el motivo que escribas.`
           : `${company.name} vuelve a lo que tenía. Si su prueba o su periodo pagado ya terminó, no se le cobra: tendrá unos días para pagar.`}
       </p>
     </Action>
@@ -92,6 +93,7 @@ type ActionProps = {
   text: string
   confirmLabel: string
   placeholder: string
+  reasonLabel?: string
   loading: boolean
   error?: string
   danger?: boolean
@@ -105,7 +107,7 @@ type ActionProps = {
 }
 
 /** Una acción con su botón y el diálogo que explica qué pasará y pide el motivo. */
-function Action({ title, text, confirmLabel, placeholder, loading, error, danger = false, valid = true, children, onOpen, onConfirm, onChange }: ActionProps) {
+function Action({ title, text, confirmLabel, placeholder, reasonLabel = 'Motivo', loading, error, danger = false, valid = true, children, onOpen, onConfirm, onChange }: ActionProps) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const ready = valid && reason.trim().length >= REASON_MIN
@@ -124,7 +126,7 @@ function Action({ title, text, confirmLabel, placeholder, loading, error, danger
           <form className={styles.dialog} onSubmit={(event) => { event.preventDefault(); void submit() }}>
             {error && <Alert variant="error">{error}</Alert>}
             {children}
-            <TextAreaField label="Motivo" required rows={2} maxLength={REASON_MAX} value={reason} disabled={loading}
+            <TextAreaField label={reasonLabel} required rows={2} maxLength={REASON_MAX} value={reason} disabled={loading}
               placeholder={placeholder} onChange={(event) => setReason(event.target.value)} />
             <Actions>
               <Button variant="secondary" onClick={close} disabled={loading}>Cancelar</Button>

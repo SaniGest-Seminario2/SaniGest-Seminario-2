@@ -17,12 +17,14 @@ public final class SubscriptionBodies {
     /**
      * {@code card} es {@code null} si no hay tarjeta guardada; {@code upgradePrice}, si no se puede pasar ahora a Pro.
      * {@code activeUsers} y {@code assistantQuestionsUsed} (mes en curso) son el consumo del plan.
-     * {@code complimentary}: Pro por cortesía de SaniGest, no vence ni se cobra.
+     * {@code complimentary}: Pro por cortesía de SaniGest, no vence ni se cobra. {@code suspensionReason}:
+     * por qué la suspendió SaniGest, o {@code null}.
      */
     public record Subscription(long companyId, String plan, String nextPlan, String status, String periodEnd,
                                String graceUntil, boolean autoRenew, Card card, boolean paymentsAvailable, String currency,
                                List<Plan> plans, List<Payment> payments, int activeUsers,
-                               int assistantQuestionsUsed, String upgradePrice, boolean complimentary) {}
+                               int assistantQuestionsUsed, String upgradePrice, boolean complimentary,
+                               String suspensionReason) {}
 
     public record Checkout(String checkoutId, String plan, String amount, String currency, String provider,
                            String expiresAt, boolean upgrade) {}

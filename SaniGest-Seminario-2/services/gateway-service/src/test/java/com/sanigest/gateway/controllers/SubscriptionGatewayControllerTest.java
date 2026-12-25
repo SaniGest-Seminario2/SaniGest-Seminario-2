@@ -56,6 +56,7 @@ class SubscriptionGatewayControllerTest {
             .jsonPath("$.data.card").isEmpty()
             .jsonPath("$.data.activeUsers").isEqualTo(2)
             .jsonPath("$.data.upgradePrice").isEqualTo("1000.00")
+            .jsonPath("$.data.suspensionReason").isEmpty()
             .jsonPath("$.data.plans[0].price").isEqualTo("1500.00");
     }
 

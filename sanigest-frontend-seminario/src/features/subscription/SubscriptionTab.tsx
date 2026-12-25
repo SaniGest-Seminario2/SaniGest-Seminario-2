@@ -8,7 +8,7 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, ConfirmDialog, DetailList, Panel, Spinner, type DetailItem } from '@/shared/ui'
 import { useGetSubscriptionQuery, useStartCheckoutMutation, useUpdateRenewalMutation } from './api/subscriptionApi'
-import { PLAN_LABELS, STATUS_LABELS, SUSPENDED_TEXT, type CheckoutBody, type PlanBody, type PlanCode, type SubscriptionBody } from './model/types'
+import { PLAN_LABELS, STATUS_LABELS, suspendedText, type CheckoutBody, type PlanBody, type PlanCode, type SubscriptionBody } from './model/types'
 import { PlanCards } from './PlanCards'
 import { PlanUsage } from './PlanUsage'
 import { SimulatedPaymentDialog } from './SimulatedPaymentDialog'
@@ -17,7 +17,7 @@ import styles from './subscription.module.css'
 const TONES = { TRIAL: 'info', ACTIVE: 'success', PAST_DUE: 'warning', READ_ONLY: 'danger', CANCELED: 'neutral', SUSPENDED: 'danger' } as const
 
 function summary(s: SubscriptionBody): string {
-  if (s.status === 'SUSPENDED') return SUSPENDED_TEXT
+  if (s.status === 'SUSPENDED') return suspendedText(s)
   if (s.complimentary) return `SaniGest te da el plan ${PLAN_LABELS[s.plan]} sin costo. No vence y no se te cobrará.`
   const end = formatDateTime(s.periodEnd)
   switch (s.status) {
