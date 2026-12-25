@@ -1,14 +1,12 @@
 # Clientes: contrato propuesto (listado, resumen, ficha y edición)
 
-> **Estado: parcial.** customer-service implementa el alta (`POST`), el listado (`GET .../customers`) y la ficha
-> (`GET .../customers/{id}`, el mismo cuerpo que el alta: sin `version` ni `outstandingBalance`). Para esos dos
-> endpoints manda `docs/invoice-api.md` del backend; este documento queda como contrato **propuesto** de lo que falta:
-> el resumen (`GET .../customers/summary`), la edición (`PUT`), `version` y `creditTermDays`.
+> **Estado: parcial.** customer-service implementa el alta (`POST`), el listado (`GET .../customers`), la ficha
+> (`GET .../customers/{id}`, sin `outstandingBalance`) y la edición (`PUT`). Para ellos mandan `docs/invoice-api.md` y
+> `docs/customer-api.md` del backend; este documento queda como contrato **propuesto** de lo que falta: el resumen
+> (`GET .../customers/summary`) y `creditTermDays`.
 >
-> Flags: `VITE_FEATURE_CUSTOMERS` (encendido por defecto) muestra el listado y la ficha contra el backend real.
-> `VITE_FEATURE_CUSTOMERS_EDIT` (apagado) muestra "Editar", la ruta de edición y los indicadores; `VITE_MOCK_CUSTOMERS`
-> también los enciende, porque con él todo el módulo es simulado. Sin ninguno de los dos no se mezclan datos reales con
-> datos de prueba. `src/mocks/customers.ts` simula todo en los tests.
+> Flags: `VITE_FEATURE_CUSTOMERS` (encendido por defecto) muestra el listado, la ficha y la edición contra el backend real.
+> `VITE_MOCK_CUSTOMERS` simula todo el módulo y muestra además los indicadores. `src/mocks/customers.ts` simula todo en los tests.
 >
 > **Filtros del listado en la URL**: `q`, `status` (`ACTIVE`, `INACTIVE`) y `page`, los mismos nombres que el API; no
 > se perdió ninguno. `sort` no se expone en la pantalla (el servidor usa `name,asc`). La búsqueda distingue acentos
@@ -28,7 +26,7 @@ company-service por gRPC, documento normalizado (solo dígitos) y correo en min�
 | `PUT` | `/companies/{companyId}/customers/{id}` | `CustomerDetail` actualizado | `CUSTOMERS_UPDATE` |
 
 `CUSTOMERS_READ` y `CUSTOMERS_UPDATE` ya existen en `CompanyPermission` de company-service y están asignados a los
-roles; falta que customer-service los exija. `summary` es un segmento fijo: no debe interpretarse como `{id}`.
+roles. `summary` es un segmento fijo: no debe interpretarse como `{id}`.
 
 ## Tipos
 

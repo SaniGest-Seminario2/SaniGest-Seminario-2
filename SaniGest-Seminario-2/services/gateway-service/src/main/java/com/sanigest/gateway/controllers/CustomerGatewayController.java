@@ -11,6 +11,7 @@ import com.sanigest.contract.customer.v1.FiscalReceiptType;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.PaymentTerm;
+import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CustomerRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -19,6 +20,8 @@ import com.sanigest.http.response.ApiResponse;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,9 +42,8 @@ import reactor.core.publisher.Mono;
 
 /**
  * Clientes de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a Customer Service, que
- * valida el JWT, resuelve al actor y exige {@code CUSTOMERS_CREATE} (alta) o {@code CUSTOMERS_READ} (listado y ficha)
- * en la empresa (Company Service). Aquí solo se
- * valida la forma: tipos, obligatorios, valores de enums y propiedades permitidas. Longitudes, formato de teléfono y
+ * valida el JWT, resuelve al actor y exige {@code CUSTOMERS_CREATE} (alta), {@code CUSTOMERS_UPDATE} (edición) o
+ * {@code CUSTOMERS_READ} (listado y ficha) en la empresa (Company Service). Aquí solo se valida la forma: tipos, obligatorios, valores de enums y propiedades permitidas. Longitudes, formato de teléfono y
  * correo, y el dígito verificador del documento los valida el servicio.
  * <p>
  * No se reintenta: tras un 504 el cliente pudo haberse registrado y un nuevo intento con el mismo documento recibirá
@@ -51,12 +54,15 @@ import reactor.core.publisher.Mono;
 public class CustomerGatewayController {
 
     static final String CREATED_MESSAGE = "Cliente registrado correctamente";
+    static final String UPDATED_MESSAGE = "Cliente actualizado correctamente";
     static final String LISTED_MESSAGE = "Clientes obtenidos";
     static final String READ_MESSAGE = "Cliente obtenido";
     static final int MAX_QUERY_LENGTH = 100;
     static final Set<String> CREATE_PROPERTIES = Set.of("customerType", "fullName", "taxId", "primaryPhone", "email",
         "secondaryPhone", "address", "province", "municipality", "country", "fiscalReceiptType", "paymentTerm",
         "category", "status", "notes");
+    static final Set<String> UPDATE_PROPERTIES = Stream.concat(CREATE_PROPERTIES.stream(), Stream.of("version"))
+        .collect(Collectors.toUnmodifiableSet());
 
     private final CustomerServiceClient client;
 
@@ -77,38 +83,7 @@ public class CustomerGatewayController {
         }
         return RequestShape.withJsonBody(body, json -> {
             var shape = new RequestShape();
-            long id = shape.companyId(companyId);
-            String typeName = shape.requiredText(json, "customerType");
-            CustomerType type = typeName == null ? CustomerType.CUSTOMER_TYPE_UNSPECIFIED
-                : shape.enumParam("customerType", typeName, CustomerRestMapper::parseCustomerType,
-                    CustomerType.CUSTOMER_TYPE_UNSPECIFIED, CustomerRestMapper.CUSTOMER_TYPES);
-            String fullName = shape.requiredText(json, "fullName");
-            var request = CreateCustomerRequest.newBuilder()
-                .setCompanyId(id)
-                .setCustomerType(type)
-                .setFullName(fullName == null ? "" : fullName)
-                .setTaxId(shape.optionalText(json, "taxId"))
-                .setPrimaryPhone(shape.optionalText(json, "primaryPhone"))
-                .setEmail(shape.optionalText(json, "email"))
-                .setSecondaryPhone(shape.optionalText(json, "secondaryPhone"))
-                .setAddress(shape.optionalText(json, "address"))
-                .setProvince(shape.optionalText(json, "province"))
-                .setMunicipality(shape.optionalText(json, "municipality"))
-                .setCountry(shape.optionalText(json, "country"))
-                .setFiscalReceiptType(shape.enumParam("fiscalReceiptType", shape.optionalText(json, "fiscalReceiptType"),
-                    CustomerRestMapper::parseFiscalReceiptType, FiscalReceiptType.FISCAL_RECEIPT_TYPE_UNSPECIFIED,
-                    CustomerRestMapper.FISCAL_RECEIPT_TYPES))
-                .setPaymentTerm(shape.enumParam("paymentTerm", shape.optionalText(json, "paymentTerm"),
-                    CustomerRestMapper::parsePaymentTerm, PaymentTerm.PAYMENT_TERM_UNSPECIFIED,
-                    CustomerRestMapper.PAYMENT_TERMS))
-                .setCategory(shape.enumParam("category", shape.optionalText(json, "category"),
-                    CustomerRestMapper::parseCategory, CustomerCategory.CUSTOMER_CATEGORY_UNSPECIFIED,
-                    CustomerRestMapper.CATEGORIES))
-                .setStatus(shape.enumParam("status", shape.optionalText(json, "status"),
-                    CustomerRestMapper::parseStatus, CustomerStatus.CUSTOMER_STATUS_UNSPECIFIED,
-                    CustomerRestMapper.STATUSES))
-                .setNotes(shape.optionalText(json, "notes"))
-                .build();
+            var request = customerRequest(shape.companyId(companyId), json, shape);
             shape.onlyAllowed(json, CREATE_PROPERTIES);
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
@@ -177,6 +152,70 @@ public class CustomerGatewayController {
         }
         return unary("GetCustomer", observer -> client.getCustomer(request, authorization, observer),
             HttpStatus.OK, READ_MESSAGE, CustomerRestMapper::customer);
+    }
+
+    /**
+     * Cuerpo: el del alta más {@code version} (obligatoria, la de la última ficha leída); exige {@code CUSTOMERS_UPDATE}.
+     * Reemplaza todos los campos editables: un opcional que no se envía queda vacío y un enum, con su valor por defecto.
+     * 409 si la versión no es la vigente o si el documento es de otro cliente de la empresa.
+     */
+    @PutMapping("/{customerId}")
+    public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
+            @PathVariable("customerId") String customerId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            var request = UpdateCustomerRequest.newBuilder()
+                .setCustomerId(customerId)
+                .setCustomer(customerRequest(shape.companyId(companyId), json, shape))
+                .setVersion(shape.requiredLong(json, "version"))
+                .build();
+            shape.onlyAllowed(json, UPDATE_PROPERTIES);
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("UpdateCustomer", observer -> client.updateCustomer(request, authorization, observer),
+                HttpStatus.OK, UPDATED_MESSAGE, CustomerRestMapper::customer);
+        });
+    }
+
+    /** Campos comunes del alta y la edición; los problemas de forma se acumulan en {@code shape}. */
+    private static CreateCustomerRequest customerRequest(long companyId, Map<String, Object> json, RequestShape shape) {
+        String typeName = shape.requiredText(json, "customerType");
+        CustomerType type = typeName == null ? CustomerType.CUSTOMER_TYPE_UNSPECIFIED
+            : shape.enumParam("customerType", typeName, CustomerRestMapper::parseCustomerType,
+                CustomerType.CUSTOMER_TYPE_UNSPECIFIED, CustomerRestMapper.CUSTOMER_TYPES);
+        String fullName = shape.requiredText(json, "fullName");
+        return CreateCustomerRequest.newBuilder()
+            .setCompanyId(companyId)
+            .setCustomerType(type)
+            .setFullName(fullName == null ? "" : fullName)
+            .setTaxId(shape.optionalText(json, "taxId"))
+            .setPrimaryPhone(shape.optionalText(json, "primaryPhone"))
+            .setEmail(shape.optionalText(json, "email"))
+            .setSecondaryPhone(shape.optionalText(json, "secondaryPhone"))
+            .setAddress(shape.optionalText(json, "address"))
+            .setProvince(shape.optionalText(json, "province"))
+            .setMunicipality(shape.optionalText(json, "municipality"))
+            .setCountry(shape.optionalText(json, "country"))
+            .setFiscalReceiptType(shape.enumParam("fiscalReceiptType", shape.optionalText(json, "fiscalReceiptType"),
+                CustomerRestMapper::parseFiscalReceiptType, FiscalReceiptType.FISCAL_RECEIPT_TYPE_UNSPECIFIED,
+                CustomerRestMapper.FISCAL_RECEIPT_TYPES))
+            .setPaymentTerm(shape.enumParam("paymentTerm", shape.optionalText(json, "paymentTerm"),
+                CustomerRestMapper::parsePaymentTerm, PaymentTerm.PAYMENT_TERM_UNSPECIFIED,
+                CustomerRestMapper.PAYMENT_TERMS))
+            .setCategory(shape.enumParam("category", shape.optionalText(json, "category"),
+                CustomerRestMapper::parseCategory, CustomerCategory.CUSTOMER_CATEGORY_UNSPECIFIED,
+                CustomerRestMapper.CATEGORIES))
+            .setStatus(shape.enumParam("status", shape.optionalText(json, "status"),
+                CustomerRestMapper::parseStatus, CustomerStatus.CUSTOMER_STATUS_UNSPECIFIED,
+                CustomerRestMapper.STATUSES))
+            .setNotes(shape.optionalText(json, "notes"))
+            .build();
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)

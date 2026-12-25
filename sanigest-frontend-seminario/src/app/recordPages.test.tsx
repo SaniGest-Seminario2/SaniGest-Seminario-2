@@ -25,8 +25,6 @@ import { makeStore } from './store'
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
-  // La edición de clientes aún no tiene backend: estos casos la prueban contra el mock.
-  vi.stubEnv('VITE_FEATURE_CUSTOMERS_EDIT', 'true')
   vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
 })
 afterEach(() => {
@@ -466,16 +464,14 @@ describe('customers: pestañas de la ficha', () => {
   })
 })
 
-describe('customers: listado y ficha reales, sin edición ni resumen (VITE_FEATURE_CUSTOMERS_EDIT apagado)', () => {
-  beforeEach(() => vi.stubEnv('VITE_FEATURE_CUSTOMERS_EDIT', 'false'))
-
-  it('listado: sin indicadores ni "Editar"', async () => {
+describe('customers: listado', () => {
+  it('sin indicadores, que el backend aún no tiene', async () => {
     let summaryCalls = 0
     setup('/customers')
     server.use(http.get(apiUrl('/companies/1/customers/summary'), () => { summaryCalls++ }))
     const row = (await screen.findByRole('cell', { name: 'Ana Pérez 1' })).closest('tr') as HTMLElement
     expect(within(row).getByRole('link', { name: 'Ver ficha' })).toBeTruthy()
-    expect(within(row).queryByRole('link', { name: 'Editar' })).toBeNull()
+    expect(within(row).getByRole('link', { name: 'Editar' })).toBeTruthy()
     expect(screen.queryByText('Total de clientes')).toBeNull()
     expect(summaryCalls).toBe(0)
     expect(screen.getByPlaceholderText('Busca por nombre, documento o teléfono')).toBeTruthy()
@@ -504,19 +500,10 @@ describe('customers: listado y ficha reales, sin edición ni resumen (VITE_FEATU
     expect(await screen.findByRole('cell', { name: 'Joan Manuel Vásquez' })).toBeTruthy()
   })
 
-  it('ficha sin "Editar"; la ruta de edición responde "Página no encontrada"', async () => {
-    const { router } = setup(`/customers/${CUSTOMER_ID(0)}`)
-    await screen.findByRole('heading', { level: 2, name: 'Sarai Rodríguez' })
-    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
-    await act(() => router.navigate(`/customers/${CUSTOMER_ID(0)}/edit`))
-    expect(await screen.findByText('Página no encontrada')).toBeTruthy()
-  })
-
-  it('con VITE_MOCK_CUSTOMERS (todo simulado) vuelven "Editar" y los indicadores', async () => {
+  it('con VITE_MOCK_CUSTOMERS (todo simulado) aparecen los indicadores', async () => {
     vi.stubEnv('VITE_MOCK_CUSTOMERS', 'true')
     setup('/customers')
     expect(await screen.findByText('Total de clientes')).toBeTruthy()
-    expect((await screen.findAllByRole('link', { name: 'Editar' })).length).toBeGreaterThan(0)
   })
 })
 

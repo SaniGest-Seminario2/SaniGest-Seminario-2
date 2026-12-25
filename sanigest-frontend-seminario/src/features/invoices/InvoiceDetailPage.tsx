@@ -67,7 +67,7 @@ const LINE_COLUMNS: readonly Column<InvoiceLine>[] = [
 export const BACK_TO_SALES = 'Volver a ventas'
 
 function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
-  const { canUpdate, createBlockedReason } = useInvoicesAccess()
+  const { canUpdate, canResend, createBlockedReason } = useInvoicesAccess()
   const from: FromList = { from: listPath }
   const isDraft = i.status === 'DRAFT'
   return (
@@ -80,7 +80,7 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
         <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} />
         {isDraft && <span>{DRAFT_NOTE}</span>}
       </div>
-      {i.electronic && <ElectronicSection invoice={i} electronic={i.electronic} canResend={canUpdate} />}
+      {i.electronic && <ElectronicSection invoice={i} electronic={i.electronic} canResend={canResend} />}
       <Indicators items={[
         { label: 'Total', value: formatMoney(i.totals.total) },
         { label: 'Cobrado', value: formatMoney(isDraft ? '0.00' : subtractMoney(i.totals.total, i.balance)) },

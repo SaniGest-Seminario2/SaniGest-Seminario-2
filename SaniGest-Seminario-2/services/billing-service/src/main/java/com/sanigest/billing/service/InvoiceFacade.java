@@ -219,10 +219,10 @@ public class InvoiceFacade {
 
     /**
      * Reenvía a la DGII una factura electrónica rechazada. Vuelve a leer el cliente: corregir su RNC es la forma habitual
-     * de resolver el rechazo.
+     * de resolver el rechazo. Con permiso propio porque también se puede con la suscripción vencida.
      */
     public Invoice resend(long companyId, UUID invoiceId, String authorization) {
-        permissions.requirePermission(companyId, BillingPermission.INVOICES_CREATE.name(), authorization);
+        permissions.requirePermission(companyId, BillingPermission.INVOICES_RESEND.name(), authorization);
         var invoice = service.get(companyId, invoiceId);
         var customer = customers.find(companyId, invoice.getCustomerId(), authorization)
             .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, "customerId: " + CUSTOMER_NOT_FOUND));

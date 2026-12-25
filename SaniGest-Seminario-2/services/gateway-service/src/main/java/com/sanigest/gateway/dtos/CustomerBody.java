@@ -4,7 +4,7 @@ import java.time.Instant;
 
 /**
  * Cliente en las respuestas REST. Los campos opcionales sin valor se devuelven como {@code null}. {@code createdBy} es
- * el UUID interno del usuario que lo registró.
+ * el UUID interno del usuario que lo registró; {@code version} se envía de vuelta al editar.
  */
 public record CustomerBody(
     String id,
@@ -26,7 +26,8 @@ public record CustomerBody(
     String notes,
     String createdBy,
     Instant createdAt,
-    Instant updatedAt
+    Instant updatedAt,
+    long version
 ) {
     /** Sin datos personales: un log accidental no debe registrar documento, correo, teléfonos ni dirección. */
     @Override

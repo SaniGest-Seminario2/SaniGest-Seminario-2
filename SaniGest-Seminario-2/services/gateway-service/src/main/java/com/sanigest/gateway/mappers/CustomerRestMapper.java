@@ -111,7 +111,8 @@ public final class CustomerRestMapper {
             emptyToNull(r.getNotes()),
             r.getCreatedBy(),
             r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null);
+            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
+            r.getVersion());
     }
 
     private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {

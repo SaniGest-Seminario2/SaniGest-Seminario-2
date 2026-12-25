@@ -15,6 +15,9 @@ service CustomerService {
   rpc GetCustomer(GetCustomerRequest) returns (CustomerResponse);
   // Listado paginado (selector de clientes de facturación y listado de clientes). Exige CUSTOMERS_READ. Solo lectura.
   rpc ListCustomers(ListCustomersRequest) returns (ListCustomersResponse);
+  // Edición. Exige CUSTOMERS_UPDATE. Reemplaza todos los campos editables. ALREADY_EXISTS si version no es la vigente o
+  // si el documento es de otro cliente de la empresa. El cliente no debe reintentarla automáticamente.
+  rpc UpdateCustomer(UpdateCustomerRequest) returns (CustomerResponse);
 }
 
 enum CustomerType {
@@ -96,6 +99,14 @@ message CustomerResponse {
   string created_by = 18;                     // UUID interno del usuario (User Service)
   google.protobuf.Timestamp created_at = 19;
   google.protobuf.Timestamp updated_at = 20;
+  int64 version = 21;                         // Se envía de vuelta en UpdateCustomerRequest.version
+}
+
+// SENSIBLE: datos personales.
+message UpdateCustomerRequest {
+  string customer_id = 1;                     // UUID
+  int64 version = 2;                          // La leída en CustomerResponse.version
+  CreateCustomerRequest customer = 3;         // Mismos campos, valores por defecto y reglas que el alta
 }
 
 message GetCustomerRequest {

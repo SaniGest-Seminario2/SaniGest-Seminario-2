@@ -1,8 +1,9 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { useState } from 'react'
+import { useCustomersAccess } from '@/features/customers/model/customersAccess'
 import { getErrorMessage } from '@/shared/api'
 import { formatDateTime } from '@/shared/lib/formatDate'
-import { Alert, Button, ConfirmDialog } from '@/shared/ui'
+import { Actions, Alert, Button, ConfirmDialog, LinkButton } from '@/shared/ui'
 import { useGetInvoiceQuery, useResendElectronicInvoiceMutation } from './api/invoicesApi'
 import { ElectronicStatusBadge } from './ElectronicStatusBadge'
 import type { ElectronicInvoice, InvoiceDetail } from './model/types'
@@ -20,6 +21,7 @@ export function ElectronicSection({ invoice, electronic, canResend }: {
   // La respuesta llega en segundo plano: se consulta la ficha hasta tenerla.
   useGetInvoiceQuery(key, { pollingInterval: isWaiting(electronic) ? POLL_MS : 0 })
   const [resend, { isLoading, error }] = useResendElectronicInvoiceMutation()
+  const { canUpdate: canUpdateCustomer } = useCustomersAccess()
   const [confirming, setConfirming] = useState(false)
   const rejected = electronic.status === 'REJECTED'
   return (
@@ -34,7 +36,12 @@ export function ElectronicSection({ invoice, electronic, canResend }: {
           </Alert>
         )}
         {error && <Alert variant="error">{getErrorMessage(error)}</Alert>}
-        {rejected && canResend && <Button loading={isLoading} onClick={() => setConfirming(true)}>Reenviar a la DGII</Button>}
+        {rejected && (
+          <Actions>
+            {canUpdateCustomer && <LinkButton to={`/customers/${invoice.customerId}/edit`}>Corregir cliente</LinkButton>}
+            {canResend && <Button loading={isLoading} onClick={() => setConfirming(true)}>Reenviar a la DGII</Button>}
+          </Actions>
+        )}
       </div>
       {electronic.qrUrl && !rejected && (
         <div className={styles.seal}>

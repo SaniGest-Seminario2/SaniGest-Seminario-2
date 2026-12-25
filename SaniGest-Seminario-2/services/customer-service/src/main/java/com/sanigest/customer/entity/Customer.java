@@ -108,23 +108,28 @@ public class Customer {
         var customer = new Customer();
         customer.id = UUID.randomUUID();
         customer.companyId = command.companyId();
-        customer.customerType = Objects.requireNonNull(command.customerType(), "customerType");
-        customer.fullName = command.fullName();
-        customer.taxId = command.taxId();
-        customer.primaryPhone = command.primaryPhone();
-        customer.email = command.email();
-        customer.secondaryPhone = command.secondaryPhone();
-        customer.address = command.address();
-        customer.province = command.province();
-        customer.municipality = command.municipality();
-        customer.country = command.country();
-        customer.fiscalReceiptType = command.fiscalReceiptType();
-        customer.paymentTerm = command.paymentTerm();
-        customer.category = command.category();
-        customer.status = command.status();
-        customer.notes = command.notes();
         customer.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        customer.update(command);
         return customer;
+    }
+
+    /** Reemplaza todos los campos editables con los de un comando ya validado; la empresa y la autoría no cambian. */
+    public void update(CreateCustomerCommand values) {
+        customerType = Objects.requireNonNull(values.customerType(), "customerType");
+        fullName = values.fullName();
+        taxId = values.taxId();
+        primaryPhone = values.primaryPhone();
+        email = values.email();
+        secondaryPhone = values.secondaryPhone();
+        address = values.address();
+        province = values.province();
+        municipality = values.municipality();
+        country = values.country();
+        fiscalReceiptType = values.fiscalReceiptType();
+        paymentTerm = values.paymentTerm();
+        category = values.category();
+        status = values.status();
+        notes = values.notes();
     }
 
     @PrePersist
@@ -159,6 +164,7 @@ public class Customer {
     public UUID getCreatedBy() { return createdBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public long getVersion() { return version; }
 
     /** Sin datos personales: un log accidental no debe registrar documento, correo ni teléfonos. */
     @Override

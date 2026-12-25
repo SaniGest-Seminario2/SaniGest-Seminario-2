@@ -227,7 +227,7 @@ public class InvoiceGatewayController {
     }
 
     /**
-     * Reenvía a la DGII una factura electrónica rechazada, con otro e-NCF; exige {@code INVOICES_CREATE}. 409 si no está
+     * Reenvía a la DGII una factura electrónica rechazada, con otro e-NCF; exige {@code INVOICES_RESEND}. 409 si no está
      * rechazada.
      */
     @PostMapping("/{invoiceId}/electronic/resend")

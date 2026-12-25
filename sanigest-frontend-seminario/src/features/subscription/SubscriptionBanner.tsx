@@ -28,7 +28,8 @@ export function SubscriptionBanner() {
     return (
       <div className={styles.banner}>
         <Alert variant="error" title="Empresa en solo lectura">
-          La suscripción venció: puedes consultar los datos, pero no crear ni modificar nada. {link}
+          La suscripción venció: puedes consultar los datos, pero no registrar nada nuevo. Si la DGII
+          rechazó una factura, aún puedes corregir el cliente y reenviarla. {link}
         </Alert>
       </div>
     )

@@ -47,11 +47,11 @@ export type CustomerBody = {
 }
 
 /**
- * Listado y ficha: contrato oficial en docs/invoice-api.md del backend (sección de clientes). Edición, `version` y
- * resumen siguen siendo el contrato propuesto de docs/api/customers-list.md: solo existen en el mock.
+ * Listado y ficha: contrato oficial en docs/invoice-api.md (sección de clientes) y, la edición, docs/customer-api.md
+ * del backend. El resumen sigue siendo el contrato propuesto de docs/api/customers-list.md: solo existe en el mock.
  */
 
-/** Cuerpo del `PUT` (propuesto): reemplaza todos los campos editables; un opcional que no se envía queda vacío. */
+/** Cuerpo del `PUT`: reemplaza todos los campos editables; un opcional que no se envía queda vacío. */
 export type UpdateCustomerRequest = CreateCustomerRequest & { version: number }
 
 /**
@@ -60,10 +60,7 @@ export type UpdateCustomerRequest = CreateCustomerRequest & { version: number }
  */
 export type CustomerDetail = Omit<CustomerBody, 'country'> & {
   country: string | null
-  /**
-   * Bloqueo optimista del `PUT` propuesto. **El backend real aún no lo devuelve**: solo se lee en la edición, que existe
-   * únicamente con `featureFlags.customersEdit` (mock).
-   */
+  /** Bloqueo optimista del `PUT`. */
   version: number
   /** No se usa: el saldo se pide a `/receivables/customer-balances` (customer-service no conoce las facturas). */
   outstandingBalance?: string | null

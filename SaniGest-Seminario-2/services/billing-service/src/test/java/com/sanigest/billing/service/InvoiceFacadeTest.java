@@ -168,6 +168,15 @@ class InvoiceFacadeTest {
     }
 
     @Test
+    void resendingHasItsOwnPermission() {
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
+            .when(permissions).requirePermission(10, "INVOICES_RESEND", TOKEN);
+
+        assertThrows(ServiceException.class, () -> facade.resend(10, UUID.randomUUID(), TOKEN));
+        verifyNoInteractions(customers, service);
+    }
+
+    @Test
     void creationWithoutPermissionStopsBeforeAnyLookup() {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
             .when(permissions).requirePermissionAndInvoiceLimit(10, "INVOICES_CREATE", TOKEN);

@@ -6,12 +6,9 @@ export type CustomersAccess = {
   canRead: boolean
   /** La membresía tiene `CUSTOMERS_CREATE`. El alta tiene backend desde el principio: no depende de ningún flag. */
   canCreate: boolean
-  /**
-   * `featureFlags.customersEdit` está activo y la membresía tiene `CUSTOMERS_UPDATE`. El `PUT` aún no existe en el
-   * backend: sin el flag (o el mock) no se ofrece "Editar".
-   */
+  /** El flag está activo y la membresía tiene `CUSTOMERS_UPDATE`, que se conserva con la suscripción vencida. */
   canUpdate: boolean
-  /** Indicadores del listado (`GET /customers/summary`): igual que la edición, solo con `featureFlags.customersEdit`. */
+  /** Indicadores del listado (`GET /customers/summary`): el backend aún no los tiene, solo con el mock. */
   showSummary: boolean
   /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
   isLoading: boolean
@@ -31,8 +28,8 @@ export function useCustomersAccess(): CustomersAccess {
   return {
     canRead,
     canCreate,
-    canUpdate: featureFlags.customers && featureFlags.customersEdit && canUpdateCustomers,
-    showSummary: canRead && featureFlags.customersEdit,
+    canUpdate: featureFlags.customers && canUpdateCustomers,
+    showSummary: canRead && featureFlags.mockCustomers,
     isLoading,
   }
 }

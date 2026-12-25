@@ -85,6 +85,7 @@ Generada a partir de `CompanyRolePermissions`.
 | `INVOICES_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
 | `INVOICES_CREATE` | ✔ | ✔ | ✔ |  |  |  |  |
 | `INVOICES_CANCEL` | ✔ | ✔ |  |  |  |  |  |
+| `INVOICES_RESEND` | ✔ | ✔ | ✔ |  |  |  |  |
 | `PAYMENTS_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
 | `PAYMENTS_CREATE` | ✔ | ✔ |  | ✔ |  |  |  |
 | `PAYMENTS_CANCEL` | ✔ | ✔ |  |  |  |  |  |
@@ -146,7 +147,7 @@ Pendiente de decidir por el negocio o al crear cada operación:
 - **Valores por defecto de documentos**: BILLER y PURCHASING_MANAGER no tienen `COMPANY_SETTINGS_READ` (expone saldos), así
   que sus formularios usan 18 % de ITBIS, 30 días de crédito y los decimales por defecto, no los configurados. Hace falta
   una lectura aparte de solo esos valores.
-- **Permisos sin operación**: `COMPANY_UPDATE`, `COMPANY_DELETE`, todos los `*_DELETE` y `*_CANCEL`, `CUSTOMERS_UPDATE`,
+- **Permisos sin operación**: `COMPANY_UPDATE`, `COMPANY_DELETE`, todos los `*_DELETE` y `*_CANCEL`,
   `SALES_CREATE`, `SALES_UPDATE`, `INVENTORY_*` y `RECEIVABLES_MANAGE` están declarados, pero ningún servicio
   los comprueba todavía. `SALES_CREATE` duplica `INVOICES_CREATE`: una venta es una factura emitida.
 - **`FINANCE_READ` y `FINANCE_MANAGE`** los comprueba Billing Service en ingresos y egresos

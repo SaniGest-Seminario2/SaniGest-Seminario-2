@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.sanigest.customer.client.CompanyPermissionClient;
 import com.sanigest.customer.client.CurrentUserResolver;
 import com.sanigest.customer.dtos.CurrentUserIdentity;
+import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -63,6 +64,26 @@ class CustomerFacadeTest {
         verify(permissions).requirePermission(10, "CUSTOMERS_READ", TOKEN);
         verify(service).get(10, id);
         verifyNoInteractions(users);
+    }
+
+    @Test
+    void updatingRequiresCustomersUpdateAndNormalizesTheTaxId() {
+        var id = UUID.randomUUID();
+
+        facade.update(new UpdateCustomerCommand(id, 3, individual(10, "001-1391820-5")), TOKEN);
+
+        verify(permissions).requirePermission(10, "CUSTOMERS_UPDATE", TOKEN);
+        verify(service).update(new UpdateCustomerCommand(id, 3, individual(10, CEDULA)));
+    }
+
+    @Test
+    void deniedUpdateNeverPersists() {
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
+            .when(permissions).requirePermission(10, "CUSTOMERS_UPDATE", TOKEN);
+        var command = new UpdateCustomerCommand(UUID.randomUUID(), 0, individual(10, null));
+
+        assertThrows(ServiceException.class, () -> facade.update(command, TOKEN));
+        verifyNoInteractions(service);
     }
 
     @Test
