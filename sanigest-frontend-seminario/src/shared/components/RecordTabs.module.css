@@ -1,0 +1,31 @@
+/* `.cliente-pestanas` y `#contenido-ficha` de la maqueta (styles/main.css). */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 24px 0;
+}
+.tabs button[aria-pressed='true'],
+.tabs button[aria-pressed='true']:hover {
+  background: var(--color-primary);
+  color: var(--color-white);
+}
+.content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.content small {
+  display: block;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+.content p {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .content {
+    grid-template-columns: 1fr;
+  }
+}

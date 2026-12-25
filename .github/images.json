@@ -1,0 +1,15 @@
+[
+  {"name": "gateway-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/gateway-service/Dockerfile", "deploy": true},
+  {"name": "company-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/company-service/Dockerfile", "deploy": true},
+  {"name": "user-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/user-service/Dockerfile", "deploy": true},
+  {"name": "customer-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/customer-service/Dockerfile", "deploy": true},
+  {"name": "purchasing-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/purchasing-service/Dockerfile", "deploy": true},
+  {"name": "catalog-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/catalog-service/Dockerfile", "deploy": true},
+  {"name": "billing-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/billing-service/Dockerfile", "deploy": true},
+  {"name": "notification-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/notification-service/Dockerfile", "deploy": true},
+  {"name": "config-service", "context": "SaniGest-Seminario-2/services/config-service", "dockerfile": "SaniGest-Seminario-2/services/config-service/Dockerfile", "deploy": true},
+  {"name": "analytics-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/analytics-service/Dockerfile", "deploy": true},
+  {"name": "assistant-service", "context": "SaniGest-Seminario-2", "dockerfile": "SaniGest-Seminario-2/services/assistant-service/Dockerfile", "deploy": true},
+  {"name": "eureka-service", "context": "SaniGest-Seminario-2/services/eureka-service", "dockerfile": "SaniGest-Seminario-2/services/eureka-service/Dockerfile", "deploy": true},
+  {"name": "edge", "context": ".", "dockerfile": "SaniGest-Seminario-2/infrastructure/edge/Dockerfile", "deploy": true}
+]

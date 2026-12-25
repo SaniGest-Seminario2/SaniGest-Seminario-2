@@ -14,6 +14,7 @@ import com.sanigest.purchasing.enums.SupplyType;
 import com.sanigest.purchasing.repository.SupplierRepository;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -79,11 +80,11 @@ class SupplierListIntegrationTest {
 
     @Test
     void paginatesAndSortsByCreationDate() {
-        var first = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 0, 3), Supplier::getName);
+        var first = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 0, 3), Set.of(), (s, owed) -> s.getName());
         assertEquals(4, first.totalElements());
         assertEquals(2, first.totalPages());
         assertEquals(List.of("100% Limpio_SRL", "comercial La Duarte", "Servicios Técnicos del Este"), first.items());
-        var second = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 1, 3), Supplier::getName);
+        var second = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 1, 3), Set.of(), (s, owed) -> s.getName());
         assertEquals(List.of("OfiCentro Dominicana"), second.items());
     }
 
@@ -102,6 +103,6 @@ class SupplierListIntegrationTest {
     }
 
     private List<String> names(SupplierQuery query) {
-        return service.list(query, Supplier::getName).items();
+        return service.list(query, Set.of(), (s, owed) -> s.getName()).items();
     }
 }

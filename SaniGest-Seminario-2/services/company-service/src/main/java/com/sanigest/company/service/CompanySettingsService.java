@@ -2,10 +2,12 @@ package com.sanigest.company.service;
 
 import com.sanigest.company.dtos.CompanySettingsValues;
 import com.sanigest.company.dtos.CompanySettingsView;
+import com.sanigest.company.dtos.InvoiceSenderView;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 import com.sanigest.company.entity.CompanySettings;
 import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.enums.InvoicingMode;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.errors.ErrorCode;
@@ -81,6 +83,27 @@ public class CompanySettingsService {
         settings.flush();
         audited(existing, actorId);
         return view(existing);
+    }
+
+    /**
+     * Remitente de las facturas. Exige {@code COMPANY_READ} (todo miembro ACTIVE) y no {@code COMPANY_SETTINGS_READ}:
+     * expone solo lo que una factura muestra o necesita, nunca saldos ni el resto de la configuración.
+     */
+    @Transactional(readOnly = true)
+    public InvoiceSenderView invoiceSender(Long companyId, UUID actorId) {
+        var access = authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
+        // La opción se conserva al bajar de plan, pero solo tiene efecto si el plan la incluye.
+        boolean emailIncluded = access.plan() == null || access.plan().includesInvoiceEmail();
+        var company = companies.findById(companyId)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
+        var values = settings.findById(companyId).map(CompanySettings::toValues)
+            .orElseGet(() -> CompanySettingsValues.defaults(company.getName()));
+        var documents = values.documents();
+        String displayName = documents.invoiceDisplayName() == null || documents.invoiceDisplayName().isBlank()
+            ? company.getName() : documents.invoiceDisplayName();
+        return new InvoiceSenderView(companyId, displayName, company.getEmail() == null ? "" : company.getEmail(),
+            emailIncluded && documents.emailInvoiceOnIssue(), documents.invoiceFooter(), company.getTaxId(),
+            values.fiscal().invoicingMode() == InvoicingMode.ELECTRONIC);
     }
 
     private CompanySettingsView defaults(Long companyId) {

@@ -5,13 +5,13 @@ export const invitationsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     /**
      * El token va solo en el cuerpo de un POST: nunca en la URL, el query ni headers (quedaría en logs y en el
-     * historial). Idempotente para el mismo usuario.
+     * historial). Sin token ("mis invitaciones") autoriza el correo verificado. Idempotente para el mismo usuario.
      */
-    acceptInvitation: build.mutation<AcceptedInvitationBody, { invitationId: string; token: string }>({
+    acceptInvitation: build.mutation<AcceptedInvitationBody, { invitationId: string; token?: string }>({
       query: ({ invitationId, token }) => ({
         url: `/invitations/${encodeURIComponent(invitationId)}/accept`,
         method: 'POST',
-        body: { token },
+        body: token === undefined ? {} : { token },
       }),
       invalidatesTags: ['MyCompanies', 'MyInvitations'],
     }),

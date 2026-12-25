@@ -1,0 +1,156 @@
+package com.sanigest.billing.mappers;
+
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.canonicalUuid;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.date;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.decimal;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.money;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.orEmpty;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.proto;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.timestamp;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
+import static com.sanigest.billing.utils.Texts.blankToNull;
+
+import com.sanigest.billing.dtos.MovementPage;
+import com.sanigest.billing.dtos.MovementQuery;
+import com.sanigest.billing.dtos.RegisterMovementCommand;
+import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.enums.MovementAccount;
+import com.sanigest.billing.enums.MovementOrigin;
+import com.sanigest.billing.enums.MovementType;
+import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.policy.MovementPolicy;
+import com.sanigest.billing.service.MovementService;
+import com.sanigest.contract.billing.v1.InvoicePageInfo;
+import com.sanigest.contract.billing.v1.ListMovementsRequest;
+import com.sanigest.contract.billing.v1.ListMovementsResponse;
+import com.sanigest.contract.billing.v1.MovementCategoryTotal;
+import com.sanigest.contract.billing.v1.MovementDayFlow;
+import com.sanigest.contract.billing.v1.MovementDetailResponse;
+import com.sanigest.contract.billing.v1.MovementSummary;
+import com.sanigest.contract.billing.v1.RegisterMovementRequest;
+import com.sanigest.errors.CommonErrors;
+import com.sanigest.validation.ValidationErrors;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * Traduce entre el contrato gRPC de ingresos y egresos y el dominio, con las mismas reglas de forma que
+ * {@link InvoiceGrpcMapper} y después {@link MovementPolicy}. Un único INVALID_ARGUMENT con todos los errores.
+ */
+@Component
+public class MovementGrpcMapper {
+
+    private static final String TYPE = "MOVEMENT_TYPE_";
+    private static final String ORIGIN = "MOVEMENT_ORIGIN_";
+    private static final String ACCOUNT = "MOVEMENT_ACCOUNT_";
+    private static final String METHOD = "PAYMENT_METHOD_";
+    static final int DEFAULT_SIZE = 20;
+    static final int MAX_SIZE = 100;
+    static final int MAX_PAGE = 10_000;
+    static final int MAX_QUERY = 100;
+
+    public MovementQuery toQuery(ListMovementsRequest r) {
+        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        if (r.getPage() < 0 || r.getPage() > MAX_PAGE) errors.reject("page", "Debe estar entre 0 y " + MAX_PAGE);
+        int size = r.getSize() == 0 ? DEFAULT_SIZE : r.getSize();
+        if (size < 1 || size > MAX_SIZE) errors.reject("size", "Debe estar entre 1 y " + MAX_SIZE);
+        String text = r.getQuery().strip();
+        if (text.length() > MAX_QUERY) errors.reject("search", "No debe superar " + MAX_QUERY + " caracteres");
+        String category = blankToNull(r.getCategory());
+        if (category != null && category.length() > MovementPolicy.MAX_CATEGORY) {
+            errors.reject("category", "No debe superar " + MovementPolicy.MAX_CATEGORY + " caracteres");
+        }
+        LocalDate from = date(r.getFrom(), "from", errors);
+        LocalDate to = date(r.getTo(), "to", errors);
+        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "Debe ser anterior o igual a to");
+        var query = new MovementQuery(r.getCompanyId(), r.getPage(), size, text, from, to,
+            toDomain(MovementType.class, r.getType(), TYPE, null, "type", errors),
+            toDomain(MovementOrigin.class, r.getOrigin(), ORIGIN, null, "origin", errors),
+            toDomain(PaymentMethod.class, r.getMethod(), METHOD, null, "method", errors), category);
+        throwIfInvalid(errors);
+        return query;
+    }
+
+    public RegisterMovementCommand toCommand(RegisterMovementRequest r) {
+        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        var command = new RegisterMovementCommand(r.getCompanyId(),
+            toDomain(MovementType.class, r.getType(), TYPE, null, "type", errors),
+            date(r.getDate(), "date", errors), blankToNull(r.getCategory()), blankToNull(r.getConcept()),
+            toDomain(PaymentMethod.class, r.getMethod(), METHOD, null, "method", errors),
+            toDomain(MovementAccount.class, r.getAccount(), ACCOUNT, null, "account", errors),
+            toDomain(MovementAccount.class, r.getDestinationAccount(), ACCOUNT, null, "destinationAccount", errors),
+            blankToNull(r.getParty()), blankToNull(r.getReference()), decimal(r.getAmount(), "amount", errors),
+            blankToNull(r.getNotes()), uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
+        MovementPolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    /** Un id que no es un UUID canónico no identifica a ningún movimiento: NOT_FOUND. */
+    public UUID toMovementId(String value) {
+        UUID id = canonicalUuid(value);
+        if (id == null) throw MovementService.notFound();
+        return id;
+    }
+
+    public com.sanigest.contract.billing.v1.Movement toRow(Movement m) {
+        var builder = com.sanigest.contract.billing.v1.Movement.newBuilder()
+            .setId(m.getId().toString())
+            .setNumber(m.getNumber())
+            .setDate(m.getDate().toString())
+            .setConcept(m.getConcept())
+            .setCategory(orEmpty(m.getCategory()))
+            .setType(proto(com.sanigest.contract.billing.v1.MovementType.class, TYPE, m.getType()))
+            .setOrigin(proto(com.sanigest.contract.billing.v1.MovementOrigin.class, ORIGIN, m.getOrigin()))
+            .setAmount(money(m.getAmount()));
+        if (m.getMethod() != null) {
+            builder.setMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, m.getMethod()));
+        }
+        return builder.build();
+    }
+
+    public MovementDetailResponse toDetail(Movement m) {
+        var builder = MovementDetailResponse.newBuilder()
+            .setMovement(toRow(m))
+            .setParty(orEmpty(m.getParty()))
+            .setReference(orEmpty(m.getReference()))
+            .setNotes(orEmpty(m.getNotes()))
+            .setSourceId(m.getSourceId() == null ? "" : m.getSourceId().toString())
+            .setCreatedBy(m.getCreatedByName())
+            .setCreatedAt(timestamp(m.getCreatedAt()));
+        if (m.getAccount() != null) builder.setAccount(account(m.getAccount()));
+        if (m.getDestinationAccount() != null) builder.setDestinationAccount(account(m.getDestinationAccount()));
+        return builder.build();
+    }
+
+    public ListMovementsResponse toListResponse(MovementPage<com.sanigest.contract.billing.v1.Movement> result) {
+        var page = result.page();
+        var totals = result.summary();
+        var summary = MovementSummary.newBuilder()
+            .setIncome(money(totals.income()))
+            .setExpense(money(totals.expense()))
+            .setNet(money(totals.net()))
+            .addAllCategories(totals.categories());
+        totals.byDay().forEach(d -> summary.addByDay(MovementDayFlow.newBuilder().setDay(d.day().toString())
+            .setIncome(money(d.income())).setExpense(money(d.expense()))));
+        totals.expensesByCategory().forEach(c -> summary.addExpensesByCategory(MovementCategoryTotal.newBuilder()
+            .setCategory(c.category()).setTotal(money(c.total()))));
+        return ListMovementsResponse.newBuilder()
+            .addAllMovements(page.items())
+            .setPage(InvoicePageInfo.newBuilder().setPage(page.page()).setSize(page.size())
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .setSummary(summary)
+            .build();
+    }
+
+    private static com.sanigest.contract.billing.v1.MovementAccount account(MovementAccount account) {
+        return proto(com.sanigest.contract.billing.v1.MovementAccount.class, ACCOUNT, account);
+    }
+}

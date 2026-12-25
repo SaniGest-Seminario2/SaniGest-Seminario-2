@@ -26,11 +26,32 @@ RUN mvn -B -ntp -f libraries/customer-contract/pom.xml install -DskipTests
 COPY libraries/purchasing-contract ./libraries/purchasing-contract
 RUN mvn -B -ntp -f libraries/purchasing-contract/pom.xml install -DskipTests
 
+COPY libraries/catalog-contract ./libraries/catalog-contract
+RUN mvn -B -ntp -f libraries/catalog-contract/pom.xml install -DskipTests
+
+COPY libraries/billing-contract ./libraries/billing-contract
+RUN mvn -B -ntp -f libraries/billing-contract/pom.xml install -DskipTests
+COPY libraries/analytics-contract ./libraries/analytics-contract
+RUN mvn -B -ntp -f libraries/analytics-contract/pom.xml install -DskipTests
+COPY libraries/assistant-contract ./libraries/assistant-contract
+RUN mvn -B -ntp -f libraries/assistant-contract/pom.xml install -DskipTests
+
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
 
 COPY libraries/cache ./libraries/cache
 RUN mvn -B -ntp -f libraries/cache/pom.xml install -DskipTests
+
+COPY libraries/kafka-messaging ./libraries/kafka-messaging
+RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests
+
+COPY libraries/inventory-event-contract ./libraries/inventory-event-contract
+RUN mvn -B -ntp -f libraries/inventory-event-contract/pom.xml install -DskipTests
+COPY libraries/purchasing-event-contract ./libraries/purchasing-event-contract
+RUN mvn -B -ntp -f libraries/purchasing-event-contract/pom.xml install -DskipTests
+
+COPY libraries/outbox ./libraries/outbox
+RUN mvn -B -ntp -f libraries/outbox/pom.xml install -DskipTests
 
 WORKDIR /workspace/services/purchasing-service
 

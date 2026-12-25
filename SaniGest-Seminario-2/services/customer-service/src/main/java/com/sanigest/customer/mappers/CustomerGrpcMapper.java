@@ -2,7 +2,18 @@ package com.sanigest.customer.mappers;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.customer.v1.CreateCustomerRequest;
+import com.sanigest.contract.customer.v1.CustomerPageInfo;
 import com.sanigest.contract.customer.v1.CustomerResponse;
+import com.sanigest.contract.customer.v1.CustomerSummary;
+import com.sanigest.contract.customer.v1.ListCustomersRequest;
+import com.sanigest.contract.customer.v1.ListCustomersResponse;
+import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
+import com.sanigest.customer.dtos.CustomerPage;
+import com.sanigest.customer.dtos.CustomerQuery;
+import com.sanigest.customer.dtos.UpdateCustomerCommand;
+import com.sanigest.customer.enums.CustomerSort;
+import com.sanigest.customer.service.CustomerService;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.customer.dtos.CreateCustomerCommand;
 import com.sanigest.customer.entity.Customer;
 import com.sanigest.customer.enums.CustomerCategory;
@@ -18,6 +29,8 @@ import com.sanigest.validation.ValidationErrors;
 import jakarta.validation.Validator;
 
 import java.time.Instant;
+import java.util.Locale;
+import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
@@ -69,6 +82,12 @@ public class CustomerGrpcMapper {
         return command;
     }
 
+    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT como en el alta */
+    public UpdateCustomerCommand toCommand(UpdateCustomerRequest request) {
+        return new UpdateCustomerCommand(toCustomerId(request.getCustomerId()), request.getVersion(),
+            toCommand(request.getCustomer()));
+    }
+
     public CustomerResponse toResponse(Customer customer) {
         var builder = CustomerResponse.newBuilder()
             .setId(customer.getId().toString())
@@ -93,10 +112,71 @@ public class CustomerGrpcMapper {
             .setStatus(com.sanigest.contract.customer.v1.CustomerStatus.valueOf(
                 "CUSTOMER_STATUS_" + customer.getStatus().name()))
             .setNotes(orEmpty(customer.getNotes()))
-            .setCreatedBy(customer.getCreatedBy().toString());
+            .setCreatedBy(customer.getCreatedBy().toString())
+            .setVersion(customer.getVersion());
         if (customer.getCreatedAt() != null) builder.setCreatedAt(timestamp(customer.getCreatedAt()));
         if (customer.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(customer.getUpdatedAt()));
         return builder.build();
+    }
+
+    /**
+     * Un id que no es un UUID canónico no identifica a ningún cliente: NOT_FOUND, como cualquier otro inexistente.
+     */
+    public UUID toCustomerId(String value) {
+        try {
+            UUID id = UUID.fromString(value);
+            if (id.toString().equals(value.toLowerCase(Locale.ROOT))) return id;
+        } catch (IllegalArgumentException | NullPointerException ignored) {
+            // inválido
+        }
+        throw new ServiceException(ErrorCode.NOT_FOUND, CustomerService.NOT_FOUND);
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public CustomerQuery toQuery(ListCustomersRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        if (request.getPage() < 0 || request.getPage() > CustomerQuery.MAX_PAGE) {
+            errors.reject("page", "Debe estar entre 0 y " + CustomerQuery.MAX_PAGE);
+        }
+        int size = request.getSize() == 0 ? CustomerQuery.DEFAULT_SIZE : request.getSize();
+        if (size < 1 || size > CustomerQuery.MAX_SIZE) {
+            errors.reject("size", "Debe estar entre 1 y " + CustomerQuery.MAX_SIZE);
+        }
+        String text = request.getQuery().strip();
+        if (text.length() > CustomerQuery.MAX_TEXT) {
+            errors.reject("query", "Debe tener como máximo " + CustomerQuery.MAX_TEXT + " caracteres");
+        }
+        var query = new CustomerQuery(request.getCompanyId(), request.getPage(), size, text,
+            toDomain(CustomerStatus.class, request.getStatus(), "CUSTOMER_STATUS_", null, "status", errors),
+            toDomain(CustomerSort.class, request.getSort(), "CUSTOMER_SORT_", CustomerSort.NAME_ASC, "sort", errors));
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+        return query;
+    }
+
+    public CustomerSummary toSummary(Customer customer) {
+        return CustomerSummary.newBuilder()
+            .setId(customer.getId().toString())
+            .setCustomerType(com.sanigest.contract.customer.v1.CustomerType.valueOf(
+                "CUSTOMER_TYPE_" + customer.getCustomerType().name()))
+            .setFullName(customer.getFullName())
+            .setTaxId(orEmpty(customer.getTaxId()))
+            .setPrimaryPhone(orEmpty(customer.getPrimaryPhone()))
+            .setPaymentTerm(com.sanigest.contract.customer.v1.PaymentTerm.valueOf(
+                "PAYMENT_TERM_" + customer.getPaymentTerm().name()))
+            .setStatus(com.sanigest.contract.customer.v1.CustomerStatus.valueOf(
+                "CUSTOMER_STATUS_" + customer.getStatus().name()))
+            .build();
+    }
+
+    public ListCustomersResponse toListResponse(CustomerPage<CustomerSummary> page) {
+        return ListCustomersResponse.newBuilder()
+            .addAllCustomers(page.items())
+            .setPage(CustomerPageInfo.newBuilder().setPage(page.page()).setSize(page.size())
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .build();
     }
 
     /** Los enums del contrato llevan prefijo ({@code CUSTOMER_TYPE_INDIVIDUAL}); los del dominio no. */

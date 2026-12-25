@@ -85,7 +85,8 @@ class CompanySettingsGatewayControllerTest {
         body.put("inventory", Map.of("mainWarehouseName", "Almacén general", "valuationMethod", "UNSET",
             "lowStockAlert", true, "blockSalesWithoutStock", false));
         body.put("documents", Map.of("invoiceDisplayName", "", "invoiceFooter", "Gracias por su compra.",
-            "quotePrefix", "COT-", "receiptPrefix", "REC-", "showLogo", true, "showContact", true));
+            "quotePrefix", "COT-", "receiptPrefix", "REC-", "showLogo", true, "showContact", true,
+            "emailInvoiceOnIssue", true));
         return body;
     }
 

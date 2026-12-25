@@ -13,6 +13,13 @@ service SupplierService {
   rpc CreateSupplier(CreateSupplierRequest) returns (SupplierResponse);
   // Listado paginado de los proveedores de la empresa. Exige SUPPLIERS_READ. Solo lectura.
   rpc ListSuppliers(ListSuppliersRequest) returns (ListSuppliersResponse);
+  // Ficha de un proveedor. Exige SUPPLIERS_READ. Solo lectura. NOT_FOUND si no existe en esa empresa o si el id no es un
+  // UUID (mismo mensaje).
+  rpc GetSupplier(GetSupplierRequest) returns (SupplierResponse);
+  // Exige SUPPLIERS_UPDATE. Reemplaza todos los campos editables: uno vacío queda sin valor (o con el valor por defecto
+  // del alta). Concurrencia optimista: si `version` no es la vigente devuelve ALREADY_EXISTS, igual que si el documento
+  // es de otro proveedor de la empresa. Escritura: el cliente no debe reintentarla automáticamente.
+  rpc UpdateSupplier(UpdateSupplierRequest) returns (SupplierResponse);
 }
 
 enum SupplyType {
@@ -71,6 +78,18 @@ message CreateSupplierRequest {
   string notes = 13;
 }
 
+message GetSupplierRequest {
+  int64 company_id = 1;
+  string supplier_id = 2;                     // UUID
+}
+
+// SENSIBLE: datos de contacto.
+message UpdateSupplierRequest {
+  string supplier_id = 1;                     // UUID
+  int64 version = 2;                          // La leída en SupplierResponse.version
+  CreateSupplierRequest supplier = 3;         // Mismos campos, valores por defecto y reglas que el alta
+}
+
 // SENSIBLE: datos de contacto.
 message SupplierResponse {
   string id = 1;                              // UUID
@@ -90,6 +109,8 @@ message SupplierResponse {
   string created_by = 15;                     // UUID interno del usuario (User Service)
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
+  int64 version = 18;                         // Bloqueo optimista; 0 al crearlo
+  string outstanding_balance = 19;            // Lo que se le debe (Cuentas por pagar); vacío sin PAYABLES_READ y en el alta
 }
 
 message ListSuppliersRequest {
@@ -113,6 +134,8 @@ message SupplierSummary {
   SupplierCategory category = 6;              // UNSPECIFIED si no tiene
   SupplierPaymentTerm payment_term = 7;
   SupplierStatus status = 8;
+  // Saldo de sus compras registradas a crédito, de los tipos que el usuario puede leer; vacío sin PAYABLES_READ.
+  string outstanding_balance = 9;
 }
 
 message PageInfo {

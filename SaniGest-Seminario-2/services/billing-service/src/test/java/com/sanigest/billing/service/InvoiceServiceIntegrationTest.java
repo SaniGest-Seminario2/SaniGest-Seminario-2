@@ -1,0 +1,255 @@
+package com.sanigest.billing.service;
+
+import static com.sanigest.billing.support.Invoices.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.billing.config.PostgreSqlTestConfig;
+import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceQuery;
+import com.sanigest.billing.dtos.UpdateInvoiceCommand;
+import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.enums.InvoiceListStatus;
+import com.sanigest.billing.enums.InvoiceReceiptType;
+import com.sanigest.billing.enums.InvoiceSort;
+import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.PaymentStatus;
+import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Persistencia real en PostgreSQL con el esquema de Hibernate más db/invoices.sql. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class InvoiceServiceIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+
+    @Autowired private InvoiceService service;
+    @Autowired private InvoiceRepository repository;
+    @Autowired private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void clean() {
+        // Los cobros referencian facturas (FK): otra clase de prueba puede haberlos dejado.
+        jdbc.update("DELETE FROM invoice_payments");
+        jdbc.update("DELETE FROM payment_sequences");
+        repository.deleteAll();
+        jdbc.update("DELETE FROM invoice_sequences");
+        jdbc.update("DELETE FROM ncf_sequences");
+        jdbc.update("DELETE FROM invoice_usage");
+    }
+
+    @Test
+    void thePlanLimitCountsOnlyIssuedInvoicesAndRejectsTheNextWithoutSpendingAnNcf() {
+        create(cash(11, InvoiceStatus.ISSUED));
+        var draft = create(cash(10, InvoiceStatus.DRAFT));
+        for (int i = 0; i < 2; i++) {
+            service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID(), 2), WITH_TAX_ID, ITEMS, ACTOR);
+        }
+        assertEquals(2, service.issuedThisMonth(10));
+
+        var emit = new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED), 2);
+        var error = assertThrows(ServiceException.class, () -> service.update(emit, WITH_TAX_ID, ITEMS));
+        assertEquals(ErrorCode.RESOURCE_EXHAUSTED, error.getCode());
+        service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID(), 2), WITH_TAX_ID, ITEMS, ACTOR);
+
+        // Al ampliar el plan, el mismo borrador se emite y sigue la numeración.
+        var issued = service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(),
+            cash(10, InvoiceStatus.ISSUED), 3), WITH_TAX_ID, ITEMS);
+        assertEquals("B0200000003", issued.getNcf());
+        assertEquals(3, service.issuedThisMonth(10));
+    }
+
+    @Test
+    void simultaneousIssuesNeverExceedThePlan() throws Exception {
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(6)) {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (int i = 0; i < 6; i++) {
+                results.add(pool.submit(() -> {
+                    try {
+                        service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID(), 4),
+                            WITH_TAX_ID, ITEMS, ACTOR);
+                        return true;
+                    } catch (ServiceException e) {
+                        return false;
+                    }
+                }));
+            }
+            int issued = 0;
+            for (var result : results) if (result.get()) issued++;
+            assertEquals(4, issued);
+        }
+        assertEquals(4, repository.count());
+    }
+
+    private Invoice create(InvoiceCommand values) {
+        return service.create(new CreateInvoiceCommand(values, UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+    }
+
+    private static InvoiceQuery query(InvoiceListStatus status, PaymentCondition condition, String text) {
+        return new InvoiceQuery(10, 0, 20, text, status, condition, null, null, InvoiceSort.ISSUE_DATE_DESC);
+    }
+
+    @Test
+    void calculatesAmountsAndSnapshotsCustomerAndProducts() {
+        var invoice = create(invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CREDIT));
+
+        assertEquals("FAC-000001", invoice.getNumber());
+        assertEquals("B0100000001", invoice.getNcf());
+        assertEquals("Comercial Duarte SRL", invoice.getCustomerName());
+        assertEquals("131000001", invoice.getCustomerTaxId());
+        // 2 × 1000 = 2000, −10 % = 200, ITBIS 18 % de 1800 = 324; servicio exento 500.
+        assertEquals(new BigDecimal("2500.00"), invoice.getSubtotal());
+        assertEquals(new BigDecimal("200.00"), invoice.getDiscount());
+        assertEquals(new BigDecimal("324.00"), invoice.getItbis());
+        assertEquals(new BigDecimal("2624.00"), invoice.getTotal());
+        assertEquals(PaymentStatus.PENDING, invoice.getPaymentStatus());
+        assertEquals(invoice.getTotal(), invoice.getBalance());
+        var service = invoice.getLines().get(1);
+        assertEquals(ProductType.SERVICE, service.getProductType());
+        assertTrue(service.isItbisExempt());
+    }
+
+    @Test
+    void numbersEveryInvoiceButOnlyIssuedOnesConsumeTheirSeriesNcf() {
+        var draft = create(cash(10, InvoiceStatus.DRAFT));
+        var finalConsumer = create(cash(10, InvoiceStatus.ISSUED));
+        var taxCredit = create(invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CASH));
+        var otherCompany = create(cash(11, InvoiceStatus.ISSUED));
+
+        assertEquals("FAC-000001", draft.getNumber());
+        assertNull(draft.getNcf());
+        assertNull(draft.getPaymentStatus());
+        assertEquals(new BigDecimal("0.00"), draft.getBalance());
+        assertEquals("FAC-000002", finalConsumer.getNumber());
+        assertEquals("B0200000001", finalConsumer.getNcf());
+        assertEquals(PaymentStatus.PAID, finalConsumer.getPaymentStatus());
+        assertEquals("B0100000001", taxCredit.getNcf());
+        assertEquals("FAC-000001", otherCompany.getNumber());
+        assertEquals("B0200000001", otherCompany.getNcf());
+    }
+
+    /** Comparten id: ninguna puede sobrescribir a la que ya se guardó ni gastar otro número. */
+    @Test
+    void simultaneousSubmissionsWithTheSameKeyKeepASingleInvoice() throws Exception {
+        var command = new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID());
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<Invoice>>();
+            for (int i = 0; i < 8; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        return service.create(command, WITH_TAX_ID, ITEMS, ACTOR);
+                    } catch (DuplicateIdempotencyKeyException e) {
+                        return service.findByIdempotencyKey(10, command.idempotencyKey()).orElseThrow();
+                    }
+                }));
+            }
+            start.countDown();
+            for (var result : results) {
+                assertEquals(command.invoiceId(), result.get().getId());
+                assertEquals("FAC-000001", result.get().getNumber());
+                assertEquals("B0200000001", result.get().getNcf());
+            }
+        }
+        assertEquals(1, repository.count());
+        assertEquals(0, repository.findById(command.invoiceId()).orElseThrow().getVersion());
+    }
+
+    @Test
+    void issuingADraftAssignsTheNcfAndThenItIsImmutable() {
+        var draft = create(cash(10, InvoiceStatus.DRAFT));
+
+        var issued = service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(),
+            cash(10, InvoiceStatus.ISSUED)), WITH_TAX_ID, ITEMS);
+
+        assertEquals("B0200000001", issued.getNcf());
+        assertEquals("FAC-000001", issued.getNumber());
+        var e = assertThrows(ServiceException.class, () -> service.update(new UpdateInvoiceCommand(draft.getId(),
+            issued.getVersion(), cash(10, InvoiceStatus.ISSUED)), WITH_TAX_ID, ITEMS));
+        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+        assertEquals(InvoiceService.ALREADY_ISSUED, e.getMessage());
+    }
+
+    @Test
+    void aStaleVersionIsAConflict() {
+        var draft = create(cash(10, InvoiceStatus.DRAFT));
+
+        var e = assertThrows(ServiceException.class, () -> service.update(new UpdateInvoiceCommand(draft.getId(),
+            draft.getVersion() + 1, cash(10, InvoiceStatus.DRAFT)), WITH_TAX_ID, ITEMS));
+
+        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+        assertEquals(InvoiceService.VERSION_CONFLICT, e.getMessage());
+    }
+
+    @Test
+    void theSameKeyReturnsTheSameInvoiceWithoutSpendingAnotherNcf() {
+        var key = UUID.randomUUID();
+        var first = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS,
+            ACTOR);
+        var again = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS,
+            ACTOR);
+
+        assertEquals(first.getId(), again.getId());
+        assertEquals("B0200000002", create(cash(10, InvoiceStatus.ISSUED)).getNcf());
+    }
+
+    @Test
+    void anExhaustedSeriesRejectsTheIssueAndConsumesNothing() {
+        jdbc.update("INSERT INTO ncf_sequences (company_id, series, last_value, range_end) VALUES (10, 'B02', 5, 5)");
+
+        var e = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
+
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertTrue(e.getMessage().startsWith("receiptType: "), e.getMessage());
+        assertEquals(5L, jdbc.queryForObject("SELECT last_value FROM ncf_sequences WHERE company_id = 10", Long.class));
+        assertEquals(0, repository.count());
+        assertEquals("FAC-000001", create(cash(10, InvoiceStatus.DRAFT)).getNumber());
+    }
+
+    @Test
+    void listFiltersAndSummarizesOnlyIssuedInvoices() {
+        create(cash(10, InvoiceStatus.DRAFT));
+        create(cash(10, InvoiceStatus.ISSUED));
+        create(invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT));
+        create(cash(11, InvoiceStatus.ISSUED));
+
+        var all = service.list(query(null, null, ""), true, Invoice::getNumber);
+        assertEquals(3, all.page().totalElements());
+        assertEquals(2, all.totals().count());
+        assertEquals(new BigDecimal("5248.00"), all.totals().invoiced());
+        assertEquals(new BigDecimal("2624.00"), all.totals().outstanding());
+        assertEquals(new BigDecimal("2624.00"), all.totals().collected());
+
+        assertEquals(1, service.list(query(InvoiceListStatus.DRAFT, null, ""), true, Invoice::getNumber)
+            .page().totalElements());
+        assertEquals(0, service.list(query(InvoiceListStatus.DRAFT, null, ""), true, Invoice::getNumber).totals().count());
+        assertEquals(1, service.list(query(null, PaymentCondition.CREDIT, ""), true, Invoice::getNumber)
+            .page().totalElements());
+        assertEquals(1, service.list(query(InvoiceListStatus.PENDING, null, ""), true, Invoice::getNumber)
+            .page().totalElements());
+        // Búsqueda sin acentos ni mayúsculas por NCF y por cliente.
+        assertEquals(1, service.list(query(null, null, "b0100000001"), true, Invoice::getNumber).page().totalElements());
+        assertEquals(3, service.list(query(null, null, "DUARTE"), true, Invoice::getNumber).page().totalElements());
+        assertNull(service.list(query(null, null, ""), false, Invoice::getNumber).totals());
+    }
+}

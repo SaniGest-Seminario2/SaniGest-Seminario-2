@@ -1,0 +1,68 @@
+import { trimPercent } from '@/shared/lib/businessDate'
+import { percentText, quantityText } from '@/shared/forms/decimalFields'
+import { typeDefaults, type PurchaseFormOutput, type PurchaseFormValues } from './schemas'
+import type { CreatePurchaseRequest, PurchaseDetail, PurchaseStatus } from './types'
+
+export { toApiPath } from '@/shared/forms/fieldPaths'
+export { addDays, formatBusinessDate, todayIso, trimPercent } from '@/shared/lib/businessDate'
+
+/** Formulario ya validado → cuerpo del `POST`/`PUT`. No se envía lo vacío ni lo que no aplica. */
+export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseStatus): CreatePurchaseRequest {
+  const common = {
+    supplierId: values.supplierId,
+    documentDate: values.documentDate,
+    receiptType: values.receiptType,
+    paymentCondition: values.paymentCondition,
+    status,
+    ...(values.supplierInvoiceNumber ? { supplierInvoiceNumber: values.supplierInvoiceNumber } : {}),
+    ...(values.receiptType !== 'OTRO' && values.ncf ? { ncf: values.ncf } : {}),
+    ...(values.paymentCondition === 'CREDIT' ? { dueDate: values.dueDate } : {}),
+    ...(values.notes ? { notes: values.notes } : {}),
+  }
+  const amounts = (line: { quantity: string; unitCost: string; discountPercent: string; itbisRate: string }) => ({
+    quantity: quantityText(line.quantity), unitCost: line.unitCost,
+    ...(line.discountPercent.trim() ? { discountPercent: percentText(line.discountPercent) } : {}), itbisRate: percentText(line.itbisRate),
+  })
+  switch (values.type) {
+    case 'PURCHASE':
+      return {
+        ...common, type: 'PURCHASE', receptionStatus: values.receptionStatus,
+        lines: values.lines.map((line) => ({ productId: line.productId, ...amounts(line) })),
+        ...(values.warehouse ? { warehouse: values.warehouse } : {}),
+      }
+    case 'ASSET':
+      return {
+        ...common, type: 'ASSET', assetCategory: values.assetCategory,
+        lines: values.lines.map((line) => ({ description: line.description, ...amounts(line) })),
+      }
+    case 'EXPENSE':
+      return { ...common, type: 'EXPENSE', expense: { ...values.expense, itbisRate: percentText(values.expense.itbisRate) } }
+  }
+}
+
+/** Borrador guardado → valores del formulario. Lo que no aplica al tipo queda con sus valores iniciales. */
+export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string): PurchaseFormValues {
+  const defaults = typeDefaults(itbisRate)
+  return {
+    type: detail.type,
+    supplierId: detail.supplierId,
+    documentDate: detail.documentDate,
+    supplierInvoiceNumber: detail.supplierInvoiceNumber ?? '',
+    receiptType: detail.receiptType,
+    ncf: detail.ncf ?? '',
+    paymentCondition: detail.paymentCondition,
+    dueDate: detail.dueDate ?? '',
+    notes: detail.notes ?? '',
+    lines: detail.lines.length === 0 ? defaults.lines : detail.lines.map((line) => ({
+      productId: line.productId ?? '', description: line.description ?? '', quantity: line.quantity, unitCost: line.unitCost,
+      discountPercent: trimPercent(line.discountPercent), itbisRate: line.itbisRate,
+    })),
+    // Un borrador antiguo pudo guardarse como parcial: ahora lo parcial se anota en Recepciones.
+    receptionStatus: detail.receptionStatus === 'COMPLETE' ? 'COMPLETE' : 'PENDING',
+    warehouse: detail.warehouse ?? '',
+    assetCategory: detail.assetCategory ?? defaults.assetCategory,
+    expense: detail.expense
+      ? { category: detail.expense.category, concept: detail.expense.concept, amount: detail.expense.amount, itbisRate: detail.expense.itbisRate }
+      : defaults.expense,
+  }
+}

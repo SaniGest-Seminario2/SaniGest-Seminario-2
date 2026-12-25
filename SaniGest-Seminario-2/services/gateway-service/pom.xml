@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.1.4</version>
         <relativePath />
     </parent>
     <groupId>com.sanigest</groupId>
@@ -60,6 +60,26 @@
         </dependency>
         <dependency>
             <groupId>com.sanigest</groupId>
+            <artifactId>catalog-contract</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>billing-contract</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>analytics-contract</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>assistant-contract</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
             <artifactId>http-response</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
@@ -102,6 +122,11 @@
             <groupId>com.sanigest</groupId>
             <artifactId>security</artifactId>
             <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <!-- Límite de solicitudes por usuario (ratelimit/): contadores en Redis, fail-open. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

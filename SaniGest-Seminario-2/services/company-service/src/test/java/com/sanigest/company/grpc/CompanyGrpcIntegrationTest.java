@@ -45,7 +45,7 @@ class CompanyGrpcIntegrationTest {
         when(company.getId()).thenReturn(1L);
         when(company.getName()).thenReturn("Acme");
         when(company.getLegalName()).thenReturn("Acme SRL");
-        when(company.getTaxId()).thenReturn("123456789");
+        when(company.getTaxId()).thenReturn("401007551");
         when(company.getCompanyType()).thenReturn(CompanyType.PERSONA_JURIDICA);
         when(company.getEconomicActivity()).thenReturn(EconomicActivity.SERVICIOS);
         when(company.getEmail()).thenReturn("test@example.com");
@@ -64,7 +64,7 @@ class CompanyGrpcIntegrationTest {
             try (var client = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create())) {
                 var stub = CompanyServiceGrpc.newBlockingStub(client.channel());
                 var request = CreateCompanyRequest.newBuilder().setName("Acme").setLegalName("Acme SRL")
-                        .setTaxId("123456789")
+                        .setTaxId("401007551")
                         .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("SERVICIOS").setEmail("test@example.com")
                         .setProvince("Santo Domingo").setMunicipality("Santo Domingo").setCurrency("DOP")
                         .setAddress("Street").build();

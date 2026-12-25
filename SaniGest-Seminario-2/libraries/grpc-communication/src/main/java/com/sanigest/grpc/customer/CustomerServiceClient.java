@@ -3,6 +3,10 @@ package com.sanigest.grpc.customer;
 import com.sanigest.contract.customer.v1.CreateCustomerRequest;
 import com.sanigest.contract.customer.v1.CustomerResponse;
 import com.sanigest.contract.customer.v1.CustomerServiceGrpc;
+import com.sanigest.contract.customer.v1.GetCustomerRequest;
+import com.sanigest.contract.customer.v1.ListCustomersRequest;
+import com.sanigest.contract.customer.v1.ListCustomersResponse;
+import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
@@ -41,6 +45,34 @@ public class CustomerServiceClient {
     public void createCustomer(CreateCustomerRequest request, String authorization,
             StreamObserver<CustomerResponse> observer) {
         authenticatedStub(authorization).createCustomer(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. {@code request} es SENSIBLE y no se registra aquí. */
+    public void updateCustomer(UpdateCustomerRequest request, String authorization,
+            StreamObserver<CustomerResponse> observer) {
+        authenticatedStub(authorization).updateCustomer(request, observer);
+    }
+
+    /** Lectura de la ficha. La respuesta es SENSIBLE. */
+    public void getCustomer(GetCustomerRequest request, String authorization,
+            StreamObserver<CustomerResponse> observer) {
+        authenticatedStub(authorization).getCustomer(request, observer);
+    }
+
+    /**
+     * Variante bloqueante de la ficha para servicios con hilos bloqueantes (Spring MVC + JPA), acotada por el mismo
+     * deadline. No usar sobre event loops reactivos.
+     */
+    public CustomerResponse getCustomer(GetCustomerRequest request, String authorization) {
+        return GrpcClient.withTimeout(CustomerServiceGrpc.newBlockingStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
+            .getCustomer(request);
+    }
+
+    /** Lectura. {@code request} puede llevar un documento como texto de búsqueda: no se registra aquí. */
+    public void listCustomers(ListCustomersRequest request, String authorization,
+            StreamObserver<ListCustomersResponse> observer) {
+        authenticatedStub(authorization).listCustomers(request, observer);
     }
 
     private CustomerServiceGrpc.CustomerServiceStub authenticatedStub(String authorization) {

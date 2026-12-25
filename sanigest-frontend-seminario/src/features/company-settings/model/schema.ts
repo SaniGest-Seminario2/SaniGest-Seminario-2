@@ -95,6 +95,7 @@ const documents = z.object({
   receiptPrefix: prefix,
   showLogo: z.boolean(),
   showContact: z.boolean(),
+  emailInvoiceOnIssue: z.boolean(),
 })
 
 /** Cuerpo del PUT (sin `version`), tal como viaja. */
@@ -160,7 +161,7 @@ export const SETTINGS_FIELDS = [
   'finance.openingCardsReceivable', 'finance.defaultCreditTermDays',
   'inventory.mainWarehouseName', 'inventory.valuationMethod', 'inventory.lowStockAlert', 'inventory.blockSalesWithoutStock',
   'documents.invoiceDisplayName', 'documents.invoiceFooter', 'documents.quotePrefix', 'documents.receiptPrefix',
-  'documents.showLogo', 'documents.showContact',
+  'documents.showLogo', 'documents.showContact', 'documents.emailInvoiceOnIssue',
 ] as const satisfies readonly Path<CompanySettingsForm>[]
 
 export type SettingsField = (typeof SETTINGS_FIELDS)[number]

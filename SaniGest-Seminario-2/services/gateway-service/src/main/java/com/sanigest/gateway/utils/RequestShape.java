@@ -27,7 +27,66 @@ public final class RequestShape {
     public static final int MAX_SIZE = 100;
     private static final int MAX_FIELD_NAME = 40;
 
-    private final List<String> problems = new ArrayList<>();
+    private final List<String> problems;
+    /** Ruta del objeto anidado que se valida ({@code lines[0].}); vacía en el cuerpo raíz. */
+    private final String prefix;
+
+    public RequestShape() {
+        this(new ArrayList<>(), "");
+    }
+
+    private RequestShape(List<String> problems, String prefix) {
+        this.problems = problems;
+        this.prefix = prefix;
+    }
+
+    /**
+     * Vista para validar un objeto anidado: sus problemas se acumulan en esta misma instancia con la ruta delante
+     * ({@code lines[0].quantity: Es obligatorio}).
+     */
+    public RequestShape nested(String path) {
+        return new RequestShape(problems, prefix + path + ".");
+    }
+
+    /** Objeto JSON opcional; ausente o {@code null} ⇒ {@code null}. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> optionalObject(Map<String, Object> json, String field) {
+        Object value = json.get(field);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof Map<?, ?> map)) {
+            problems.add(prefix + field + ": Debe ser un objeto");
+            return null;
+        }
+        return (Map<String, Object>) map;
+    }
+
+    /**
+     * Lista opcional de objetos JSON de a lo sumo {@code max} elementos; ausente ⇒ vacía. Un elemento que no es un
+     * objeto se informa con su índice ({@code lines[2]: Debe ser un objeto}) y se omite.
+     */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> objectList(Map<String, Object> json, String field, int max) {
+        Object value = json.get(field);
+        if (value == null) {
+            return List.of();
+        }
+        if (!(value instanceof List<?> list) || list.size() > max) {
+            problems.add(prefix + field + ": Debe ser una lista de como máximo " + max + " elementos");
+            return List.of();
+        }
+        var result = new ArrayList<Map<String, Object>>();
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i) instanceof Map<?, ?> item) {
+                result.add((Map<String, Object>) item);
+            } else {
+                problems.add(prefix + field + "[" + i + "]: Debe ser un objeto");
+                result.add(null);
+            }
+        }
+        return result;
+    }
 
     public long companyId(String value) {
         try {
@@ -53,7 +112,7 @@ public final class RequestShape {
                 // se informa abajo
             }
         }
-        problems.add(field + ": Debe ser un UUID válido");
+        problems.add(prefix + field + ": Debe ser un UUID válido");
         return "";
     }
 
@@ -70,7 +129,7 @@ public final class RequestShape {
         } catch (NumberFormatException ignored) {
             // se informa abajo
         }
-        problems.add(field + ": Debe ser un entero entre " + min + " y " + max);
+        problems.add(prefix + field + ": Debe ser un entero entre " + min + " y " + max);
         return fallback;
     }
 
@@ -81,7 +140,7 @@ public final class RequestShape {
         }
         E parsed = parser.apply(value.strip());
         if (parsed == null) {
-            problems.add(field + ": Valor no permitido. Valores: " + allowed);
+            problems.add(prefix + field + ": Valor no permitido. Valores: " + allowed);
             return fallback;
         }
         return parsed;
@@ -91,18 +150,27 @@ public final class RequestShape {
     public String requiredText(Map<String, Object> json, String field) {
         Object value = json.get(field);
         if (value == null) {
-            problems.add(field + ": Es obligatorio");
+            problems.add(prefix + field + ": Es obligatorio");
             return null;
         }
         if (!(value instanceof String text)) {
-            problems.add(field + ": Debe ser texto");
+            problems.add(prefix + field + ": Debe ser texto");
             return null;
         }
         if (text.isBlank()) {
-            problems.add(field + ": Es obligatorio");
+            problems.add(prefix + field + ": Es obligatorio");
             return null;
         }
         return text.strip();
+    }
+
+    /** Contraseña obligatoria: tal cual se recibió, porque los espacios de los extremos forman parte de ella. */
+    public String requiredPassword(Map<String, Object> json, String field) {
+        if (json.get(field) instanceof String text && !text.isEmpty()) {
+            return text;
+        }
+        problems.add(prefix + field + ": Es obligatorio");
+        return "";
     }
 
     /** Texto opcional de un cuerpo JSON: ausente o {@code null} ⇒ cadena vacía (así lo representa gRPC). */
@@ -112,7 +180,7 @@ public final class RequestShape {
             return "";
         }
         if (!(value instanceof String text)) {
-            problems.add(field + ": Debe ser texto");
+            problems.add(prefix + field + ": Debe ser texto");
             return "";
         }
         return text.strip();
@@ -131,21 +199,54 @@ public final class RequestShape {
                 && ((Number) value).longValue() == ((Number) value).intValue()) {
             return ((Number) value).intValue();
         }
-        problems.add(field + ": Debe ser un número entero");
+        problems.add(prefix + field + ": Debe ser un número entero");
         return 0;
+    }
+
+    /** Entero obligatorio de un cuerpo JSON; el rango lo valida el servicio. */
+    public long requiredLong(Map<String, Object> json, String field) {
+        Object value = json.get(field);
+        if (value instanceof Integer || value instanceof Long) {
+            return ((Number) value).longValue();
+        }
+        problems.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser un número entero"));
+        return 0;
+    }
+
+    /** Booleano obligatorio de un cuerpo JSON: {@code "true"} o {@code 1} no valen. */
+    public boolean requiredBoolean(Map<String, Object> json, String field) {
+        Object value = json.get(field);
+        if (value instanceof Boolean flag) {
+            return flag;
+        }
+        problems.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser verdadero o falso"));
+        return false;
+    }
+
+    /** Booleano opcional de un cuerpo JSON: ausente o {@code null} ⇒ {@code false}; {@code "true"} o {@code 1} no valen. */
+    public boolean optionalBoolean(Map<String, Object> json, String field) {
+        Object value = json.get(field);
+        if (value == null) {
+            return false;
+        }
+        if (value instanceof Boolean flag) {
+            return flag;
+        }
+        problems.add(prefix + field + ": Debe ser verdadero o falso");
+        return false;
     }
 
     /** Lista obligatoria de textos de un cuerpo JSON, con tamaño entre 1 y {@code max}. */
     public List<String> requiredTextList(Map<String, Object> json, String field, int max) {
         Object value = json.get(field);
         if (!(value instanceof List<?> list) || list.isEmpty() || list.size() > max) {
-            problems.add(field + ": Debe ser una lista de entre 1 y " + max + " elementos");
+            problems.add(prefix + field + ": Debe ser una lista de entre 1 y " + max + " elementos");
             return List.of();
         }
         var result = new ArrayList<String>();
         for (Object item : list) {
             if (!(item instanceof String text) || text.isBlank()) {
-                problems.add(field + ": Cada elemento debe ser texto no vacío");
+                problems.add(prefix + field + ": Cada elemento debe ser texto no vacío");
                 return List.of();
             }
             result.add(text.strip());
@@ -158,7 +259,7 @@ public final class RequestShape {
         json.keySet().stream()
             .filter(name -> !allowed.contains(name))
             .sorted()
-            .map(name -> (name.length() <= MAX_FIELD_NAME ? name : name.substring(0, MAX_FIELD_NAME) + "…")
+            .map(name -> prefix + (name.length() <= MAX_FIELD_NAME ? name : name.substring(0, MAX_FIELD_NAME) + "…")
                 + ": campo no permitido")
             .forEach(problems::add);
     }

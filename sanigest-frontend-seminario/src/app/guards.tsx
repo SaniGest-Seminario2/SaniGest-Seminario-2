@@ -4,30 +4,39 @@ import { Navigate, Outlet } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useAnyPermission, usePermission, useActivePermissions } from '@/features/company/usePermission'
-import { useGetMyCompaniesQuery } from '@/features/session/sessionApi'
+import { useCashAccess } from '@/features/cash/model/cashAccess'
+import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
+import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { NoAccessPage } from '@/pages/pages'
 import { Spinner } from '@/shared/ui'
-import { LoadingScreen } from '@/shared/ui/screens'
 
-/** A dónde ir sin empresa activa: sin membresías activas, a la bienvenida; con alguna, a elegir. */
-function useNoCompanyDestination(): string | null {
-  const { data } = useGetMyCompaniesQuery()
-  if (data === undefined) return null
-  return data.some((c) => c.membershipStatus === 'ACTIVE') ? '/select-company' : '/welcome'
-}
+/** Sin empresa activa se va a la bienvenida, que lista las empresas del usuario o le ofrece registrar una. */
+const NO_COMPANY_PATH = '/welcome'
 
 export function RootRedirect() {
   const companyId = useAppSelector(selectActiveCompanyId)
-  const destination = useNoCompanyDestination()
-  if (companyId !== null) return <Navigate to="/team" replace />
-  return destination === null ? <LoadingScreen /> : <Navigate to={destination} replace />
+  return companyId !== null ? <HomeRedirect /> : <Navigate to={NO_COMPANY_PATH} replace />
+}
+
+/**
+ * Inicio según lo que hace cada rol: dashboard (OWNER, ADMIN, ACCOUNTANT, VIEWER), caja (CASHIER), facturación (BILLER)
+ * o compras (PURCHASING_MANAGER). Decide por permisos, no por el nombre del rol. Sin ninguno, "Empresa y equipo".
+ */
+function HomeRedirect() {
+  const { isLoading } = useActivePermissions()
+  const dashboard = useDashboardAccess().canRead
+  const cash = useCashAccess().canOperate
+  const invoices = useInvoicesAccess().canRead
+  const purchases = usePurchasesAccess().canRead
+  if (isLoading) return <Spinner />
+  const home = dashboard ? '/dashboard' : cash ? '/cash' : invoices ? '/invoices' : purchases ? '/purchases' : '/team'
+  return <Navigate to={home} replace />
 }
 
 export function RequireCompany() {
   const companyId = useAppSelector(selectActiveCompanyId)
-  const destination = useNoCompanyDestination()
-  if (companyId !== null) return <Outlet />
-  return destination === null ? <LoadingScreen /> : <Navigate to={destination} replace />
+  return companyId !== null ? <Outlet /> : <Navigate to={NO_COMPANY_PATH} replace />
 }
 
 /** Mientras cargan los permisos no se muestra "Sin acceso": sería un falso negativo momentáneo. */
@@ -35,7 +44,7 @@ export function RequirePermission({ permission, children }: { permission: Permis
   const allowed = usePermission(permission)
   const { isLoading } = useActivePermissions()
   if (allowed) return children
-  // Dentro del AppLayout: un spinner en línea, no la pantalla completa centrada de `LoadingScreen`.
+  // Dentro del AppLayout: un spinner en línea, no una pantalla completa de carga.
   return isLoading ? <Spinner /> : <NoAccessPage />
 }
 

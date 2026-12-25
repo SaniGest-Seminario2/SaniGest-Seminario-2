@@ -1,0 +1,158 @@
+syntax = "proto3";
+package sanigest.purchasing.v1;
+option java_package = "com.sanigest.contract.purchasing.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "supplier.proto";
+import "purchase.proto";
+
+// Cuentas por pagar y pagos a proveedores de una empresa. Una cuenta por pagar es una compra, un gasto o un activo
+// REGISTRADO a CRÉDITO; los pagos bajan su saldo y mueven su estado de pago (PENDING → PARTIAL → PAID) en la misma
+// transacción. Toda operación es delegada: el actor sale del JWT reenviado y la autorización se evalúa en Company
+// Service (CheckPermissions). Lectura: PAYABLES_READ más el permiso de lectura del tipo (PURCHASES_READ para compras y
+// activos, EXPENSES_READ para gastos); registrar un pago: PAYABLES_MANAGE y el de lectura del tipo. Ver
+// docs/payable-api.md.
+//
+// Dinero como cadena decimal con 2 decimales; fechas de negocio AAAA-MM-DD. "Hoy" es la fecha en la zona horaria de la
+// empresa (America/Santo_Domingo). Espejo de receivable.proto (billing-service).
+service PayableService {
+  // Listado paginado con los totales del filtro, limitado a los tipos que el usuario puede leer. Solo lectura.
+  rpc ListPayables(ListPayablesRequest) returns (ListPayablesResponse);
+  // Ficha con el historial de pagos. NOT_FOUND si el registro no existe en la empresa, si es un borrador o si es de
+  // contado.
+  rpc GetPayable(GetPayableRequest) returns (PayableResponse);
+  // Registra un pago. Idempotente por idempotency_key: repetirlo devuelve el pago registrado la primera vez.
+  // ALREADY_EXISTS si el registro ya está pagado o si purchase_version no es la vigente.
+  rpc RegisterSupplierPayment(RegisterSupplierPaymentRequest) returns (RegisterSupplierPaymentResponse);
+}
+
+// Filtro de estado: los tres de pago, u OVERDUE (saldo > 0 y vencimiento anterior a hoy).
+enum PayableStatusFilter {
+  PAYABLE_STATUS_FILTER_UNSPECIFIED = 0;      // Abiertas (saldo > 0), o todas con include_paid
+  PAYABLE_STATUS_FILTER_PENDING = 1;
+  PAYABLE_STATUS_FILTER_PARTIAL = 2;
+  PAYABLE_STATUS_FILTER_PAID = 3;
+  PAYABLE_STATUS_FILTER_OVERDUE = 4;
+}
+
+// Tramo por días de atraso (hoy − vencimiento), solo con saldo > 0.
+enum PayableAging {
+  PAYABLE_AGING_UNSPECIFIED = 0;              // Todos
+  PAYABLE_AGING_CURRENT = 1;                  // Por vencer: vence hoy o después
+  PAYABLE_AGING_D1_30 = 2;
+  PAYABLE_AGING_D31_60 = 3;
+  PAYABLE_AGING_D61_90 = 4;
+  PAYABLE_AGING_D90_PLUS = 5;
+}
+
+enum PayableSort {
+  PAYABLE_SORT_UNSPECIFIED = 0;               // El servicio asume DUE_DATE_ASC
+  PAYABLE_SORT_DUE_DATE_ASC = 1;
+  PAYABLE_SORT_DUE_DATE_DESC = 2;
+  PAYABLE_SORT_BALANCE_DESC = 3;
+}
+
+enum SupplierPaymentMethod {
+  SUPPLIER_PAYMENT_METHOD_UNSPECIFIED = 0;    // Inválido
+  SUPPLIER_PAYMENT_METHOD_CASH = 1;
+  SUPPLIER_PAYMENT_METHOD_TRANSFER = 2;       // Exige referencia
+  SUPPLIER_PAYMENT_METHOD_CARD = 3;
+  SUPPLIER_PAYMENT_METHOD_CHECK = 4;          // Exige referencia
+}
+
+message ListPayablesRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  string query = 4;                           // Opcional (máx. 100): número, factura del proveedor, NCF, proveedor o concepto
+  PayableStatusFilter status = 5;
+  PayableAging aging = 6;
+  PurchaseType type = 7;                      // UNSPECIFIED = todos los tipos que puede leer
+  string supplier_id = 8;                     // UUID; vacío = todos
+  string from = 9;                            // AAAA-MM-DD sobre due_date, inclusive; vacío = sin límite
+  string to = 10;
+  bool include_paid = 11;                     // Solo sin status: incluye las pagadas
+  PayableSort sort = 12;
+}
+
+message GetPayableRequest {
+  int64 company_id = 1;
+  string purchase_id = 2;
+}
+
+message RegisterSupplierPaymentRequest {
+  int64 company_id = 1;
+  string purchase_id = 2;
+  string amount = 3;                          // > 0 y <= saldo, 2 decimales
+  string payment_date = 4;                    // >= document_date y <= hoy
+  SupplierPaymentMethod method = 5;
+  string reference = 6;                       // Obligatoria con TRANSFER y CHECK (máx. 50)
+  string notes = 7;                           // Opcional (máx. 500)
+  int64 purchase_version = 8;                 // La de la última ficha leída
+  string idempotency_key = 9;                 // UUID obligatorio, uno por intento
+}
+
+// SENSIBLE: datos fiscales (NCF, importes).
+message PayableSummary {
+  string purchase_id = 1;
+  string purchase_number = 2;
+  PurchaseType type = 3;
+  string concept = 4;                         // Concepto del gasto o primera línea
+  int32 line_count = 5;                       // 0 en los gastos
+  string supplier_id = 6;
+  string supplier_name = 7;
+  string supplier_invoice_number = 8;         // Vacío si no tiene
+  string ncf = 9;                             // Vacío si no tiene
+  string document_date = 10;
+  string due_date = 11;
+  string total = 12;
+  string paid = 13;                           // total − balance
+  string balance = 14;
+  PurchasePaymentStatus payment_status = 15;
+  int32 days_overdue = 16;                    // 0 si está al día o pagada
+}
+
+// Pagos: inmutables. created_by es el nombre visible del usuario al registrarlo.
+message SupplierPayment {
+  string id = 1;
+  string number = 2;                          // PAG-000001, correlativo por empresa
+  string amount = 3;
+  string payment_date = 4;
+  SupplierPaymentMethod method = 5;
+  string reference = 6;                       // Vacío si no tiene
+  string notes = 7;
+  string created_by = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message PayableResponse {
+  PayableSummary payable = 1;
+  int64 purchase_version = 2;
+  repeated SupplierPayment payments = 3;      // Del más antiguo al más reciente
+}
+
+message RegisterSupplierPaymentResponse {
+  SupplierPayment payment = 1;
+  string balance = 2;
+  PurchasePaymentStatus payment_status = 3;
+  int64 purchase_version = 4;
+}
+
+// Sumas sobre todas las cuentas del filtro (no solo la página).
+message PayableTotals {
+  string outstanding = 1;
+  string overdue = 2;                         // outstanding − current
+  string current = 3;
+  string d1_30 = 4;
+  string d31_60 = 5;
+  string d61_90 = 6;
+  string d90_plus = 7;
+  string paid_in_range = 8;                   // Pagos con payment_date entre from y to (búsqueda, tipo y proveedor)
+}
+
+message ListPayablesResponse {
+  repeated PayableSummary payables = 1;
+  PageInfo page = 2;
+  PayableTotals summary = 3;
+}

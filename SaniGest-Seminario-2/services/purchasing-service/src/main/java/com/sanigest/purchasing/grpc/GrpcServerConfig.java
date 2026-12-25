@@ -49,7 +49,9 @@ public class GrpcServerConfig {
     @Bean(destroyMethod = "close")
     GrpcServer grpcServer(
         @Value("${purchasing.grpc.port:50054}") int port,
-        SupplierGrpcService service,
+        SupplierGrpcService suppliers,
+        PurchaseGrpcService purchases,
+        PayableGrpcService payables,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -61,7 +63,9 @@ public class GrpcServerConfig {
             port,
             GrpcTransportCredentials.server(tls),
             // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
-            ServerInterceptors.intercept(service, auth, serviceAuth, CorrelationId.serverInterceptor())
+            ServerInterceptors.intercept(suppliers, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(purchases, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(payables, auth, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {

@@ -1,0 +1,144 @@
+/** Contrato de catalog-service, en docs/api/products.md: si cambia algo, actualizar ambos en el mismo PR. */
+
+export type ProductType = 'PRODUCT' | 'SERVICE'
+export type StockStatus = 'AVAILABLE' | 'AT_MINIMUM' | 'LOW' | 'OUT_OF_STOCK'
+export type ProductStatus = 'ACTIVE' | 'INACTIVE'
+/** ITBIS en %, como en la configuración. `0.00` = exento. */
+export type TaxRate = '18.00' | '16.00' | '0.00'
+
+/** Lista fija por ahora: la administración de categorías queda para después. `OTHER` vale para ambos tipos. */
+export const CATEGORIES_BY_TYPE = {
+  PRODUCT: ['OFFICE_SUPPLIES', 'TECHNOLOGY', 'MERCHANDISE', 'FOOD_AND_BEVERAGES', 'OTHER'],
+  SERVICE: ['CONSULTING', 'MAINTENANCE', 'PROFESSIONAL_SERVICES', 'OTHER'],
+} as const
+export type ProductCategory = (typeof CATEGORIES_BY_TYPE)[ProductType][number]
+
+export const UNITS_BY_TYPE = {
+  PRODUCT: ['UNIT', 'BOX', 'PACKAGE', 'POUND', 'KILOGRAM', 'LITER', 'METER'],
+  SERVICE: ['SERVICE', 'HOUR', 'DAY', 'MONTH', 'PROJECT'],
+} as const
+export type ProductUnit = (typeof UNITS_BY_TYPE)[ProductType][number]
+
+export type ProductInput = {
+  type: ProductType
+  name: string
+  /** Si falta, lo genera el servidor. */
+  sku?: string
+  category?: ProductCategory
+  /** Solo `PRODUCT`. */
+  barcode?: string
+  unit: ProductUnit
+  description?: string
+  /** Dinero sin ITBIS: string con 2 decimales. */
+  cost: string
+  price: string
+  taxRate: TaxRate
+  /** Siempre `false` en `SERVICE`. */
+  trackInventory: boolean
+  /** Cantidades y ubicación: solo con `trackInventory`. */
+  minStock?: string
+  maxStock?: string
+  location?: string
+  mainSupplierId?: string
+  status: ProductStatus
+  availableForSale: boolean
+  availableForPurchase: boolean
+}
+
+/** La existencia inicial solo existe en el alta; después cambia con movimientos de inventario. */
+export type CreateProductRequest = ProductInput & { initialStock?: string }
+/** Reemplaza todos los campos editables; un opcional que no se envía queda vacío (el SKU se genera de nuevo). */
+export type UpdateProductRequest = ProductInput & { version: number }
+
+/** En las respuestas, los opcionales sin valor son `null`. */
+type Resolved<T> = { [K in keyof T]-?: undefined extends T[K] ? Exclude<T[K], undefined> | null : T[K] }
+
+export type ProductDetail = Omit<Resolved<ProductInput>, 'sku' | 'cost'> & {
+  /** `null` sin `PRODUCTS_COST_READ`, igual que `grossProfit`, `grossMargin` y `stockValue`. */
+  cost: string | null
+  id: string
+  companyId: number
+  sku: string
+  /** Bloqueo optimista: se devuelve tal cual en el `PUT`. */
+  version: number
+  /** Calculados en el servidor. `grossProfit` puede ser negativo; `grossMargin` (en %) es `null` con precio 0. */
+  finalPrice: string
+  grossProfit: string | null
+  grossMargin: string | null
+  /** `null` si no controla existencias. */
+  currentStock: string | null
+  stockStatus: StockStatus | null
+  stockValue: string | null
+  mainSupplierName: string | null
+  createdBy: string
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+/** Fila de `GET /companies/{companyId}/products`. */
+export type ProductListItem = Pick<ProductDetail,
+  'id' | 'sku' | 'name' | 'type' | 'category' | 'cost' | 'price' | 'minStock' | 'currentStock' | 'stockStatus' | 'status'>
+
+/** `OPENING`: existencias que ya tenía el producto cuando se activó el historial. */
+export type StockMovementKind = 'INITIAL' | 'OPENING' | 'PURCHASE' | 'SALES_INVOICE'
+
+/** Fila de `GET /products/{id}/stock-movements`, del más reciente al más antiguo. */
+export type StockMovement = {
+  id: string
+  kind: StockMovementKind
+  /** Con signo: positiva si entra, negativa si sale. */
+  quantity: string
+  stockAfter: string
+  /** Compra o factura que lo originó; `null` en `INITIAL` y `OPENING`. */
+  documentId: string | null
+  documentNumber: string | null
+  occurredAt: string
+}
+
+export const STOCK_MOVEMENT_LABELS: Readonly<Record<StockMovementKind, string>> = {
+  INITIAL: 'Existencia inicial', OPENING: 'Saldo al activar el historial', PURCHASE: 'Compra recibida', SALES_INVOICE: 'Venta facturada',
+}
+
+export type ProductSummary = { total: number; products: number; services: number; lowOrOutOfStock: number }
+
+export type ProductListParams = {
+  companyId: number
+  page?: number
+  size?: number
+  q?: string
+  type?: ProductType
+  stockStatus?: StockStatus
+  status?: ProductStatus
+  sort?: 'name,asc' | 'createdAt,desc'
+}
+
+export const PRODUCT_TYPES = ['PRODUCT', 'SERVICE'] as const satisfies readonly ProductType[]
+export const STOCK_STATUSES = ['AVAILABLE', 'AT_MINIMUM', 'LOW', 'OUT_OF_STOCK'] as const satisfies readonly StockStatus[]
+export const PRODUCT_STATUSES = ['ACTIVE', 'INACTIVE'] as const satisfies readonly ProductStatus[]
+export const TAX_RATES = ['18.00', '16.00', '0.00'] as const satisfies readonly TaxRate[]
+
+export const PRODUCT_TYPE_LABELS: Readonly<Record<ProductType, string>> = { PRODUCT: 'Producto', SERVICE: 'Servicio' }
+export const STOCK_STATUS_LABELS: Readonly<Record<StockStatus, string>> = {
+  AVAILABLE: 'Disponible', AT_MINIMUM: 'En el mínimo', LOW: 'Stock bajo', OUT_OF_STOCK: 'Agotado',
+}
+export const PRODUCT_STATUS_LABELS: Readonly<Record<ProductStatus, string>> = { ACTIVE: 'Activo', INACTIVE: 'Inactivo' }
+export const TAX_RATE_LABELS: Readonly<Record<TaxRate, string>> = {
+  '18.00': 'Gravado — 18%', '16.00': 'Gravado — 16%', '0.00': 'Exento',
+}
+export const PRODUCT_CATEGORY_LABELS: Readonly<Record<ProductCategory, string>> = {
+  OFFICE_SUPPLIES: 'Materiales de oficina',
+  TECHNOLOGY: 'Tecnología',
+  MERCHANDISE: 'Mercancías',
+  FOOD_AND_BEVERAGES: 'Alimentos y bebidas',
+  CONSULTING: 'Consultoría',
+  MAINTENANCE: 'Mantenimiento',
+  PROFESSIONAL_SERVICES: 'Servicios profesionales',
+  OTHER: 'Otros',
+}
+export const PRODUCT_UNIT_LABELS: Readonly<Record<ProductUnit, string>> = {
+  UNIT: 'Unidad', BOX: 'Caja', PACKAGE: 'Paquete', POUND: 'Libra', KILOGRAM: 'Kilogramo', LITER: 'Litro', METER: 'Metro',
+  SERVICE: 'Servicio', HOUR: 'Hora', DAY: 'Día', MONTH: 'Mes', PROJECT: 'Proyecto',
+}
+
+export const categoriesOf = (type: ProductType): readonly ProductCategory[] => CATEGORIES_BY_TYPE[type]
+export const unitsOf = (type: ProductType): readonly ProductUnit[] => UNITS_BY_TYPE[type]

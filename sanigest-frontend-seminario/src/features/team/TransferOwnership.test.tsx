@@ -34,7 +34,7 @@ function setup(transfer: () => Response | Promise<Response>) {
 }
 
 async function openDialog() {
-  await userEvent.selectOptions(await screen.findByLabelText('Nuevo propietario'), ANA)
+  await userEvent.selectOptions(await screen.findByLabelText(/^Nuevo propietario/), ANA)
   await userEvent.click(screen.getByRole('button', { name: 'Transferir propiedad' }))
   return screen.getByRole('dialog', { name: 'Transferir propiedad' })
 }
@@ -42,7 +42,7 @@ async function openDialog() {
 describe('Transferir propiedad', () => {
   it('no ofrece al propio actor como candidato', async () => {
     setup(() => ok({}))
-    const select = await screen.findByLabelText('Nuevo propietario')
+    const select = await screen.findByLabelText(/^Nuevo propietario/)
     expect(within(select).queryByRole('option', { name: 'Tú' })).toBeNull()
   })
 
@@ -52,7 +52,7 @@ describe('Transferir propiedad', () => {
     expect(within(dialog).getByText(/Esta acción no se puede deshacer por tu cuenta\./)).toBeTruthy()
     const confirm = within(dialog).getByRole('button', { name: 'Transferir propiedad' }) as HTMLButtonElement
     expect(confirm.disabled).toBe(true)
-    await userEvent.type(within(dialog).getByLabelText('Escribe «Ferretería Sol» para confirmar'), 'Ferretería Sol')
+    await userEvent.type(within(dialog).getByLabelText(/^Escribe «Ferretería Sol» para confirmar/), 'Ferretería Sol')
     await waitFor(() => expect(calls.permissions).toBeGreaterThan(0))
     const permissionCallsBefore = calls.permissions
     await userEvent.click(confirm)
@@ -64,7 +64,7 @@ describe('Transferir propiedad', () => {
   it('400: muestra el detalle del backend', async () => {
     const { state } = setup(() => fail(400, 'Error de validación', 'newOwnerUserId: debe ser un UUID'))
     const dialog = await openDialog()
-    await userEvent.type(within(dialog).getByLabelText('Escribe «Ferretería Sol» para confirmar'), 'Ferretería Sol')
+    await userEvent.type(within(dialog).getByLabelText(/^Escribe «Ferretería Sol» para confirmar/), 'Ferretería Sol')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Transferir propiedad' }))
     expect(await within(dialog).findByText(/newOwnerUserId: debe ser un UUID/)).toBeTruthy()
     expect(state.transfers).toBe(1)

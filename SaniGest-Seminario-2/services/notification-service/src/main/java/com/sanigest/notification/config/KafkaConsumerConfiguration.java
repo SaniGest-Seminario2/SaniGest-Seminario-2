@@ -2,7 +2,9 @@ package com.sanigest.notification.config;
 
 import com.sanigest.messaging.kafka.KafkaMessagingService;
 import com.sanigest.messaging.kafka.contract.MessagingService;
+import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 import com.sanigest.notification.validation.EventValidator;
+import com.sanigest.notification.validation.InvoiceIssuedEventValidator;
 import com.sanigest.notification.service.InboxEventService;
 import com.sanigest.notification.metrics.InboxMetrics;
 import com.sanigest.notification.messaging.CompanyInvitationKafkaConsumer;
@@ -16,7 +18,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Consumidor Kafka de invitaciones. Con {@code notification.kafka.consumer.enabled=false} no se crea ningún
+ * Consumidores Kafka de invitaciones y de facturas emitidas (mismo grupo, un hilo por topic). Con {@code notification.kafka.consumer.enabled=false} no se crea ningún
  * cliente Kafka ni suscripción (pruebas aisladas). El {@link MessagingService} es solo consumidor (sin
  * productor) y el consumidor se crea en su propio hilo con reintentos: un broker caído no impide arrancar.
  * El consumidor es un {@code SmartLifecycle}: se detiene antes de destruir los beans (DataSource incluido).
@@ -45,6 +47,19 @@ public class KafkaConsumerConfiguration {
                                                                       Clock clock) {
             return new CompanyInvitationKafkaConsumer(messaging, validator, inbox, quarantine, metrics,
                 properties.consumer().invitationTopic(), properties.consumerOptions(), clock);
+        }
+
+        @Bean
+        CompanyInvitationKafkaConsumer invoiceIssuedKafkaConsumer(MessagingService messaging,
+                                                                  InvoiceIssuedEventValidator validator,
+                                                                  InboxEventService inbox,
+                                                                  RejectedMessageService quarantine,
+                                                                  InboxMetrics metrics,
+                                                                  NotificationKafkaProperties properties,
+                                                                  Clock clock) {
+            return new CompanyInvitationKafkaConsumer(CompanyInvitationKafkaConsumer.INVOICE_CONSUMER_NAME,
+                InvoiceIssuedEvent.EVENT_TYPE, InvoiceIssuedEvent.EVENT_VERSION, messaging, validator, inbox,
+                quarantine, metrics, properties.consumer().invoiceTopic(), properties.consumerOptions(), clock);
         }
     }
 }

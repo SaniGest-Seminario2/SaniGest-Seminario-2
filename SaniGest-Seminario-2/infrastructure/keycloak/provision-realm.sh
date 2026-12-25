@@ -6,11 +6,14 @@
 #   - token settings de seguridad (access token 15 min, rotacion de refresh token sin reutilizacion);
 #   - clientes publicos sanigest-local y sanigest-postman: PKCE S256, sin direct grants, mapper de audiencia
 #     sanigest-api (se crean si faltan, con la misma definicion del JSON de importacion);
-#   - client scopes de servicio sanigest.user.delegated, sanigest.company.delegated, sanigest.customer.delegated
-#     y sanigest.purchasing.delegated
+#   - client scopes de servicio sanigest.user.delegated, sanigest.company.delegated, sanigest.customer.delegated,
+#     sanigest.purchasing.delegated, sanigest.catalog.delegated, sanigest.billing.delegated,
+#     sanigest.analytics.delegated y sanigest.assistant.delegated
 #     con su mapper de audiencia;
 #   - clientes confidenciales por servicio (client credentials) sanigest-gateway-service, sanigest-company-service,
-#     sanigest-customer-service y sanigest-purchasing-service,
+#     sanigest-customer-service, sanigest-purchasing-service, sanigest-catalog-service, sanigest-billing-service,
+#     sanigest-analytics-service y sanigest-assistant-service,
+#     sanigest-user-service (este ademas con password grant y manage-users, para el cambio de contrasena),
 #     con secretos tomados SOLO de variables de entorno y sin el rol USER en su service account.
 #
 # Garantias: nunca elimina el realm, usuarios, credenciales ni clientes; no toca usuarios humanos; no imprime
@@ -32,14 +35,27 @@ USER_SERVICE_AUDIENCE=${USER_SERVICE_AUDIENCE:-sanigest-user-service}
 COMPANY_SERVICE_AUDIENCE=${COMPANY_SERVICE_AUDIENCE:-sanigest-company-service}
 CUSTOMER_SERVICE_AUDIENCE=${CUSTOMER_SERVICE_AUDIENCE:-sanigest-customer-service}
 PURCHASING_SERVICE_AUDIENCE=${PURCHASING_SERVICE_AUDIENCE:-sanigest-purchasing-service}
+CATALOG_SERVICE_AUDIENCE=${CATALOG_SERVICE_AUDIENCE:-sanigest-catalog-service}
+BILLING_SERVICE_AUDIENCE=${BILLING_SERVICE_AUDIENCE:-sanigest-billing-service}
+ANALYTICS_SERVICE_AUDIENCE=${ANALYTICS_SERVICE_AUDIENCE:-sanigest-analytics-service}
+ASSISTANT_SERVICE_AUDIENCE=${ASSISTANT_SERVICE_AUDIENCE:-sanigest-assistant-service}
 GATEWAY_CLIENT_ID=${GATEWAY_SERVICE_CLIENT_ID:-sanigest-gateway-service}
 COMPANY_CLIENT_ID=${COMPANY_SERVICE_CLIENT_ID:-sanigest-company-service}
 CUSTOMER_CLIENT_ID=${CUSTOMER_SERVICE_CLIENT_ID:-sanigest-customer-service}
 PURCHASING_CLIENT_ID=${PURCHASING_SERVICE_CLIENT_ID:-sanigest-purchasing-service}
+CATALOG_CLIENT_ID=${CATALOG_SERVICE_CLIENT_ID:-sanigest-catalog-service}
+BILLING_CLIENT_ID=${BILLING_SERVICE_CLIENT_ID:-sanigest-billing-service}
+ANALYTICS_CLIENT_ID=${ANALYTICS_SERVICE_CLIENT_ID:-sanigest-analytics-service}
+ASSISTANT_CLIENT_ID=${ASSISTANT_SERVICE_CLIENT_ID:-sanigest-assistant-service}
+USER_CLIENT_ID=${USER_SERVICE_CLIENT_ID:-sanigest-user-service}
 USER_SCOPE=sanigest.user.delegated
 COMPANY_SCOPE=sanigest.company.delegated
 CUSTOMER_SCOPE=sanigest.customer.delegated
 PURCHASING_SCOPE=sanigest.purchasing.delegated
+CATALOG_SCOPE=sanigest.catalog.delegated
+BILLING_SCOPE=sanigest.billing.delegated
+ANALYTICS_SCOPE=sanigest.analytics.delegated
+ASSISTANT_SCOPE=sanigest.assistant.delegated
 WAIT_SECONDS=${KEYCLOAK_WAIT_SECONDS:-180}
 MIN_SECRET_LENGTH=32
 
@@ -249,8 +265,10 @@ reconcile_scopes() {
   done < <(kc get "clients/$client_uuid/optional-client-scopes" -r "$REALM" --fields id,name --format csv --noquotes)
 }
 
+# DIRECT_GRANTS=true (solo sanigest-user-service) habilita el password grant, con el que comprueba la contrasena actual.
 ensure_service_client() {
   local client_id=$1 secret_var=$2; shift 2
+  local direct_wanted=${DIRECT_GRANTS:-false}
   local secret=${!secret_var} id values public sa standard direct implicit full current
   id=$(find_id clients clientId "$client_id")
   if [ -z "$id" ]; then
@@ -258,7 +276,7 @@ ensure_service_client() {
       kc create clients -r "$REALM" -f - >/dev/null <<JSON
 {"clientId":"$client_id","name":"$client_id (servicio)","enabled":true,"protocol":"openid-connect",
  "publicClient":false,"clientAuthenticatorType":"client-secret","secret":"$secret",
- "serviceAccountsEnabled":true,"standardFlowEnabled":false,"directAccessGrantsEnabled":false,
+ "serviceAccountsEnabled":true,"standardFlowEnabled":false,"directAccessGrantsEnabled":$direct_wanted,
  "implicitFlowEnabled":false,"frontchannelLogout":false,"fullScopeAllowed":false,
  "attributes":{"use.refresh.tokens":"false","client_credentials.use_refresh_token":"false"}}
 JSON
@@ -271,11 +289,11 @@ JSON
     publicClient,serviceAccountsEnabled,standardFlowEnabled,directAccessGrantsEnabled,implicitFlowEnabled,fullScopeAllowed \
     --format csv --noquotes)
   IFS=, read -r public sa standard direct implicit full <<<"$values"
-  if [ "$public" != "false" ] || [ "$sa" != "true" ] || [ "$standard" != "false" ] || [ "$direct" != "false" ] \
+  if [ "$public" != "false" ] || [ "$sa" != "true" ] || [ "$standard" != "false" ] || [ "$direct" != "$direct_wanted" ] \
       || [ "$implicit" != "false" ] || [ "$full" != "false" ]; then
-    if change "cliente $client_id: confidencial, service account, sin flujos de usuario, fullScopeAllowed=false"; then
+    if change "cliente $client_id: confidencial, service account, sin flujos de navegador, directAccessGrants=$direct_wanted, fullScopeAllowed=false"; then
       kc update "clients/$id" -r "$REALM" -s publicClient=false -s serviceAccountsEnabled=true \
-        -s standardFlowEnabled=false -s directAccessGrantsEnabled=false -s implicitFlowEnabled=false \
+        -s standardFlowEnabled=false -s directAccessGrantsEnabled="$direct_wanted" -s implicitFlowEnabled=false \
         -s fullScopeAllowed=false
     fi
   fi
@@ -300,12 +318,46 @@ JSON
   fi
 }
 
+# Rol manage-users de realm-management para la service account y para el scope del cliente (fullScopeAllowed=false). Es
+# el rol mas acotado que permite reset-password; no da acceso a clientes ni a la configuracion del realm.
+ensure_manage_users() {
+  local client_id=$1 sa_user="service-account-$1" id rm_id role_id
+  id=$(find_id clients clientId "$client_id")
+  [ -n "$id" ] || return 0
+  rm_id=$(find_id clients clientId realm-management)
+  if ! kc get-roles -r "$REALM" --uusername "$sa_user" --cclientid realm-management --fields name --format csv \
+      --noquotes | grep -qx manage-users; then
+    if change "service account $sa_user: asignar realm-management/manage-users"; then
+      kc add-roles -r "$REALM" --uusername "$sa_user" --cclientid realm-management --rolename manage-users
+    fi
+  fi
+  if [ -z "$(find_id "clients/$id/scope-mappings/clients/$rm_id" name manage-users)" ]; then
+    if change "cliente $client_id: admitir realm-management/manage-users en su scope"; then
+      role_id=$(field "clients/$rm_id/roles/manage-users" id)
+      printf '[{"id":"%s","name":"manage-users"}]' "$role_id" \
+        | kc create "clients/$id/scope-mappings/clients/$rm_id" -r "$REALM" -f - >/dev/null
+    fi
+  fi
+}
+
+# User Service: cambio de contrasena (docs/user-profile.md). Sin scopes de otros servicios. kc-admin-api es el scope
+# integrado de Keycloak sin el que la API de administracion responde 401.
+ensure_user_service_client() {
+  DIRECT_GRANTS=true ensure_service_client "$USER_CLIENT_ID" USER_SERVICE_CLIENT_SECRET basic kc-admin-api
+  ensure_manage_users "$USER_CLIENT_ID"
+}
+
 main() {
   case "$DRY_RUN" in true|false) ;; *) fail "DRY_RUN debe ser true o false";; esac
   require_secret GATEWAY_SERVICE_CLIENT_SECRET
   require_secret COMPANY_SERVICE_CLIENT_SECRET
   require_secret CUSTOMER_SERVICE_CLIENT_SECRET
   require_secret PURCHASING_SERVICE_CLIENT_SECRET
+  require_secret CATALOG_SERVICE_CLIENT_SECRET
+  require_secret BILLING_SERVICE_CLIENT_SECRET
+  require_secret ANALYTICS_SERVICE_CLIENT_SECRET
+  require_secret ASSISTANT_SERVICE_CLIENT_SECRET
+  require_secret USER_SERVICE_CLIENT_SECRET
   wait_for_keycloak
   kc get "realms/$REALM" --fields realm --format csv --noquotes >/dev/null 2>&1 \
     || fail "el realm $REALM no existe: arranca Keycloak con --import-realm antes de aprovisionar"
@@ -319,11 +371,27 @@ main() {
   ensure_service_scope "$COMPANY_SCOPE" "$COMPANY_SERVICE_AUDIENCE"
   ensure_service_scope "$CUSTOMER_SCOPE" "$CUSTOMER_SERVICE_AUDIENCE"
   ensure_service_scope "$PURCHASING_SCOPE" "$PURCHASING_SERVICE_AUDIENCE"
+  ensure_service_scope "$CATALOG_SCOPE" "$CATALOG_SERVICE_AUDIENCE"
+  ensure_service_scope "$BILLING_SCOPE" "$BILLING_SERVICE_AUDIENCE"
+  ensure_service_scope "$ANALYTICS_SCOPE" "$ANALYTICS_SERVICE_AUDIENCE"
+  ensure_service_scope "$ASSISTANT_SCOPE" "$ASSISTANT_SERVICE_AUDIENCE"
   ensure_service_client "$GATEWAY_CLIENT_ID" GATEWAY_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
-    "$CUSTOMER_SCOPE" "$PURCHASING_SCOPE"
+    "$CUSTOMER_SCOPE" "$PURCHASING_SCOPE" "$CATALOG_SCOPE" "$BILLING_SCOPE" "$ANALYTICS_SCOPE" \
+    "$ASSISTANT_SCOPE"
   ensure_service_client "$COMPANY_CLIENT_ID" COMPANY_SERVICE_CLIENT_SECRET basic "$USER_SCOPE"
   ensure_service_client "$CUSTOMER_CLIENT_ID" CUSTOMER_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE"
-  ensure_service_client "$PURCHASING_CLIENT_ID" PURCHASING_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE"
+  ensure_service_client "$PURCHASING_CLIENT_ID" PURCHASING_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
+    "$CATALOG_SCOPE"
+  ensure_service_client "$CATALOG_CLIENT_ID" CATALOG_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
+    "$PURCHASING_SCOPE"
+  ensure_service_client "$BILLING_CLIENT_ID" BILLING_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
+    "$CUSTOMER_SCOPE" "$CATALOG_SCOPE"
+  # Analytics Service solo consulta permisos en Company Service.
+  ensure_service_client "$ANALYTICS_CLIENT_ID" ANALYTICS_SERVICE_CLIENT_SECRET basic "$COMPANY_SCOPE"
+  # Assistant Service: solo lecturas; los metodos concretos los limita la matriz de cada servicio destino.
+  ensure_service_client "$ASSISTANT_CLIENT_ID" ASSISTANT_SERVICE_CLIENT_SECRET basic "$COMPANY_SCOPE" \
+    "$CUSTOMER_SCOPE" "$CATALOG_SCOPE" "$BILLING_SCOPE" "$ANALYTICS_SCOPE"
+  ensure_user_service_client
 
   if [ "$DRY_RUN" = "true" ]; then
     log "Cambios pendientes: $PENDING (no se aplico ninguno)"

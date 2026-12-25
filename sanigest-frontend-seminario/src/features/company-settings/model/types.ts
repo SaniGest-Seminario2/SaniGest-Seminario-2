@@ -55,6 +55,7 @@ export type DocumentSettings = {
   receiptPrefix: string
   showLogo: boolean
   showContact: boolean
+  emailInvoiceOnIssue: boolean
 }
 
 /** Las 5 secciones: lo que edita el formulario y lo que se envía en el PUT. */

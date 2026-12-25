@@ -1,0 +1,56 @@
+/* Ficha de un registro: `.factura-panel`, `.factura-seccion` y `.form-grid` de la maqueta (styles/main.css). */
+.panel {
+  padding: 28px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 16px;
+}
+.header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.skeleton {
+  display: grid;
+  gap: 20px;
+}
+.skeleton span {
+  display: block;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--color-border-soft);
+}
+.skeleton span:nth-child(odd) {
+  width: 35%;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Contenido a todo el ancho dentro de la rejilla de una pestaña. */
+.wide {
+  display: grid;
+  gap: 16px;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+@media (max-width: 800px) {
+  .panel {
+    padding: 16px;
+  }
+}

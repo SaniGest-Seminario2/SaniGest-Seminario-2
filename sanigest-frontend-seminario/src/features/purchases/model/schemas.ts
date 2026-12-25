@@ -1,0 +1,182 @@
+import type { Path } from 'react-hook-form'
+import { z } from 'zod'
+import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { toCents } from '@/shared/lib/decimal'
+import {
+  AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, moneyField, PERCENT_MESSAGE, percentField, QUANTITY_MESSAGE, quantityField,
+} from '@/shared/forms/decimalFields'
+import {
+  ASSET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_CONDITIONS, RECEIPT_TYPES, REGISTRABLE_RECEPTIONS,
+  type AssetCategory, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type RegistrableReception,
+} from './types'
+
+export const MAX_LINES = 200
+export const INVOICE_MAX = 50
+export const NOTES_MAX = 1000
+export const WAREHOUSE_MAX = 100
+export const DESCRIPTION_MAX = 200
+export const CONCEPT_MAX = 200
+
+export { DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, PERCENT_MESSAGE, QUANTITY_MESSAGE }
+export const DUE_DATE_REQUIRED = 'Es obligatorio con pago a crédito'
+export const DUE_BEFORE_DOCUMENT = 'Debe ser igual o posterior a la fecha del documento'
+export const NCF_MESSAGE = 'Debe ser un NCF (B + 2 dígitos + 8 dígitos) o un e-NCF (E + 2 dígitos + 10 dígitos)'
+export const NCF_REQUIRED = 'Es obligatorio con este tipo de comprobante'
+export const RECEPTION_INVALID = 'Regístrala pendiente y anota lo recibido en Recepciones'
+export const LINES_MIN = 'Agrega al menos un artículo'
+export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
+export const PRODUCT_REQUIRED = 'Selecciona un producto'
+
+/** NCF tradicional (`B01` + 8) o electrónico (`E31` + 10). */
+export const NCF_PATTERN = /^(?:B\d{2}\d{8}|E\d{2}\d{10})$/
+const money = moneyField()
+const percent = percentField()
+const quantity = quantityField
+const lineAmounts = (decimals: number) => ({
+  quantity: quantity(decimals), unitCost: money, discountPercent: percent, itbisRate: percent,
+})
+const lines = <T extends z.ZodType>(line: T) => z.array(line, { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX)
+
+const common = {
+  supplierId: z.string().min(1, REQUIRED),
+  documentDate: z.string().refine(isIsoDate, DATE_MESSAGE),
+  supplierInvoiceNumber: optionalText(INVOICE_MAX),
+  receiptType: z.enum(RECEIPT_TYPES, { error: REQUIRED }),
+  ncf: z.string().trim().toUpperCase(),
+  paymentCondition: z.enum(PAYMENT_CONDITIONS, { error: REQUIRED }),
+  dueDate: z.string().trim(),
+  notes: optionalText(NOTES_MAX),
+}
+
+/**
+ * Reglas del contrato, compartidas por el formulario y el mock. Una variante por tipo (`discriminatedUnion`): el
+ * resultado solo trae los campos del tipo elegido, así lo que se escribió en otro tipo nunca se envía.
+ * `quantityDecimals` viene de la configuración de la empresa. Registrar exige además {@link registrationIssues}.
+ */
+export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion('type', [
+  z.object({
+    ...common,
+    type: z.literal('PURCHASE'),
+    lines: lines(z.object({ productId: z.string().min(1, PRODUCT_REQUIRED), ...lineAmounts(quantityDecimals) })),
+    receptionStatus: z.enum(REGISTRABLE_RECEPTIONS, { error: RECEPTION_INVALID }),
+    warehouse: optionalText(WAREHOUSE_MAX),
+  }),
+  z.object({
+    ...common,
+    type: z.literal('ASSET'),
+    lines: lines(z.object({
+      description: z.string().trim().min(1, REQUIRED).max(DESCRIPTION_MAX, maxLengthMessage(DESCRIPTION_MAX)),
+      ...lineAmounts(quantityDecimals),
+    })),
+    assetCategory: z.enum(ASSET_CATEGORIES, { error: REQUIRED }),
+  }),
+  z.object({
+    ...common,
+    type: z.literal('EXPENSE'),
+    expense: z.object({
+      category: z.enum(EXPENSE_CATEGORIES, { error: REQUIRED }),
+      concept: z.string().trim().min(1, REQUIRED).max(CONCEPT_MAX, maxLengthMessage(CONCEPT_MAX)),
+      amount: money,
+      itbisRate: percent,
+    }),
+  }),
+], { error: 'Tipo de operación no válido' }).superRefine((v, ctx) => {
+  const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
+  if (v.paymentCondition === 'CREDIT') {
+    if (v.dueDate === '') fail('dueDate', DUE_DATE_REQUIRED)
+    else if (!isIsoDate(v.dueDate)) fail('dueDate', DATE_MESSAGE)
+    else if (isIsoDate(v.documentDate) && v.dueDate < v.documentDate) fail('dueDate', DUE_BEFORE_DOCUMENT)
+  }
+  if (v.receiptType !== 'OTRO' && v.ncf !== '' && !NCF_PATTERN.test(v.ncf)) fail('ncf', NCF_MESSAGE)
+})
+
+export type PurchaseFormOutput = z.output<ReturnType<typeof purchaseSchema>>
+
+/**
+ * Lo que un borrador puede dejar pendiente y un registro no (`PurchasePolicy` y `PurchaseFacade`): el NCF, los costos y
+ * una fecha que no sea futura. `today`, en `AAAA-MM-DD`.
+ */
+export function registrationIssues(values: PurchaseFormOutput, today: string): { path: Path<PurchaseFormValues>; message: string }[] {
+  const issues: { path: Path<PurchaseFormValues>; message: string }[] = []
+  if (values.documentDate > today) issues.push({ path: 'documentDate', message: DATE_IN_FUTURE })
+  if (values.receiptType !== 'OTRO' && values.ncf === '') issues.push({ path: 'ncf', message: NCF_REQUIRED })
+  if (values.type === 'EXPENSE') {
+    if (toCents(values.expense.amount) === 0n) issues.push({ path: 'expense.amount', message: AMOUNT_POSITIVE })
+  } else {
+    values.lines.forEach((line, i) => {
+      if (toCents(line.unitCost) === 0n) issues.push({ path: `lines.${i}.unitCost`, message: AMOUNT_POSITIVE })
+    })
+  }
+  return issues
+}
+
+/** Una línea del formulario: tiene los campos de compra y de activo, el esquema se queda con los del tipo. */
+export type LineFormValues = {
+  productId: string
+  description: string
+  quantity: string
+  unitCost: string
+  discountPercent: string
+  itbisRate: string
+}
+
+/**
+ * Valores del formulario: todos los campos de los tres tipos, para que react-hook-form los registre sin cambiar de
+ * forma. Al cambiar de tipo se reinician los del tipo anterior (`typeChanges`).
+ */
+export type PurchaseFormValues = {
+  type: PurchaseType
+  supplierId: string
+  documentDate: string
+  supplierInvoiceNumber: string
+  receiptType: ReceiptType
+  ncf: string
+  paymentCondition: PaymentCondition
+  dueDate: string
+  notes: string
+  lines: LineFormValues[]
+  receptionStatus: RegistrableReception
+  warehouse: string
+  assetCategory: AssetCategory
+  expense: { category: ExpenseCategory; concept: string; amount: string; itbisRate: string }
+}
+
+export const emptyLine = (itbisRate: string): LineFormValues => ({
+  productId: '', description: '', quantity: '1', unitCost: '0.00', discountPercent: '0', itbisRate,
+})
+
+/** Lo propio de cada tipo, vacío: lo que queda al elegir otro tipo. */
+export function typeDefaults(itbisRate: string): Pick<PurchaseFormValues, 'lines' | 'receptionStatus' | 'warehouse' | 'assetCategory' | 'expense'> {
+  return {
+    lines: [emptyLine(itbisRate)],
+    receptionStatus: 'PENDING',
+    warehouse: '',
+    assetCategory: 'IT_EQUIPMENT',
+    expense: { category: 'ELECTRICITY', concept: '', amount: '0.00', itbisRate },
+  }
+}
+
+export function purchaseFormDefaults(
+  { documentDate, itbisRate, type = 'PURCHASE' }: { documentDate: string; itbisRate: string; type?: PurchaseType },
+): PurchaseFormValues {
+  return {
+    type, supplierId: '', documentDate, supplierInvoiceNumber: '', receiptType: 'CREDITO_FISCAL', ncf: '',
+    paymentCondition: 'CASH', dueDate: '', notes: '',
+    ...typeDefaults(itbisRate),
+  }
+}
+
+/** Una línea tiene datos si se eligió o escribió algo más allá de los valores iniciales. */
+export const lineHasData = (line: LineFormValues) =>
+  line.productId !== '' || line.description.trim() !== '' || !/^0*(?:\.0*)?$/.test(line.unitCost.replace(/,/g, ''))
+
+const LINE_KEYS = ['productId', 'description', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'] as const
+
+/** Campos que pueden recibir un error del servidor; el resto va al aviso general. */
+export const PURCHASE_FORM_FIELDS = [
+  'type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition', 'dueDate', 'notes',
+  'lines', 'receptionStatus', 'warehouse', 'assetCategory',
+  'expense.category', 'expense.concept', 'expense.amount', 'expense.itbisRate',
+  ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),
+] as Path<PurchaseFormValues>[]

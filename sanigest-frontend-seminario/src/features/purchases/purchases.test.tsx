@@ -1,0 +1,674 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
+import { Provider } from 'react-redux'
+import { createMemoryRouter, RouterProvider, type InitialEntry } from 'react-router'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '@/app/router'
+import { makeStore } from '@/app/store'
+import { tokenReceived } from '@/features/auth/authSlice'
+import { companySelected } from '@/features/company/activeCompanySlice'
+import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
+import { createPurchasesHandlers, resetPurchasesMock } from '@/mocks/purchases'
+import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
+import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
+import { ALREADY_REGISTERED } from './EditPurchasePage'
+import { UNCERTAIN } from './NewPurchasePage'
+import { CASH_NOTICE, CREDIT_NOTICE } from './PurchaseForm'
+import { RANGE_ERROR } from './PurchasesListPage'
+import { CASH_PAYMENTS, DRAFT_PAYMENTS, NO_PAYABLES_ACCESS } from './PurchaseTabs'
+import { COMPLETE_RECEPTION, DRAFT_RECEPTION, NO_RECEPTIONS } from './PurchaseReceptions'
+import { RECEPTION_CHANGED, RECEPTION_UNCERTAIN } from './ReceptionModal'
+import { NCF_REQUIRED } from './model/schemas'
+import { NOTHING_RECEIVED } from './model/receptionSchema'
+
+/** Pantallas de compras y gastos sobre las rutas reales, con el menú y los mocks de proveedores y productos. */
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => {
+  vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
+  vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
+  vi.stubEnv('VITE_FEATURE_PRODUCTS', 'true')
+})
+afterEach(() => {
+  server.resetHandlers()
+  resetPurchasesMock()
+  resetProductsMock()
+  resetSuppliersMock()
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
+afterAll(() => server.close())
+
+const ALL = ['PURCHASES_READ', 'PURCHASES_CREATE', 'PURCHASES_UPDATE', 'EXPENSES_READ', 'EXPENSES_CREATE', 'EXPENSES_UPDATE',
+  'SUPPLIERS_READ', 'PRODUCTS_READ', 'COMPANY_READ']
+const purchasePath = (index: number) => `/purchases/00000000-0000-4000-b000-0001${String(index).padStart(8, '0')}`
+/** CMP-000001: compra al contado de OfiCentro Dominicana, 10 × Papel bond A4. */
+const FIRST = purchasePath(0)
+/** CMP-000011: borrador de compra (2 × Cartucho de tinta). */
+const DRAFT = purchasePath(10)
+/** CMP-000012: borrador de gasto (publicidad). */
+const EXPENSE_DRAFT = purchasePath(11)
+/** Contador: lee todo y solo crea y edita gastos (EXPENSES_*), como en company-service. */
+const ACCOUNTANT = ['PURCHASES_READ', 'EXPENSES_READ', 'EXPENSES_CREATE', 'EXPENSES_UPDATE', 'SUPPLIERS_READ', 'PRODUCTS_READ']
+const PURCHASES_URL = apiUrl('/companies/1/purchases')
+
+type Json = Record<string, unknown>
+
+function setup(entry: InitialEntry, { permissions = ALL } = {}) {
+  const writes: { method: string; key: string | null; body: Json }[] = []
+  const capture = async ({ request }: { request: Request }) => {
+    writes.push({ method: request.method, key: request.headers.get('Idempotency-Key'), body: await request.clone().json() as Json })
+  }
+  server.use(
+    permissionsHandler({ 1: permissions }),
+    http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
+    http.get(apiUrl('/users/me/companies'), () => ok([
+      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt: null },
+    ])),
+    http.post(PURCHASES_URL, capture),
+    http.put(`${PURCHASES_URL}/:id`, capture),
+    ...createPurchasesHandlers({ latencyMs: 0 }),
+    ...createSuppliersHandlers({ latencyMs: 0 }),
+    ...createProductsHandlers({ latencyMs: 0 }),
+  )
+  const store = makeStore()
+  store.dispatch(tokenReceived('t'))
+  store.dispatch(companySelected(1))
+  const router = createMemoryRouter(routes[0].children ?? [], { initialEntries: [entry] })
+  render(<Provider store={store}><RouterProvider router={router} /></Provider>)
+  return { router, writes }
+}
+
+/** Otra sesión escribe directamente en la API. */
+async function callApi(method: string, path: string, body?: Json): Promise<Json> {
+  const response = await fetch(apiUrl(`/companies/1${path}`), {
+    method, headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
+  })
+  expect(response.ok).toBe(true)
+  return (await response.json() as { data: Json }).data
+}
+/** Lee un registro de los datos simulados antes de montar la pantalla. */
+async function callApiWithHandlers(path: string): Promise<Json> {
+  server.use(...createPurchasesHandlers({ latencyMs: 0 }), ...createSuppliersHandlers({ latencyMs: 0 }), ...createProductsHandlers({ latencyMs: 0 }))
+  return callApi('GET', path)
+}
+/** Reescribe el borrador desde otra sesión, cambiando `changes`. */
+async function editElsewhere(path: string, changes: Json) {
+  const d = await callApi('GET', path)
+  const lines = (d.lines as Json[]).map((l) => ({
+    productId: l.productId, quantity: l.quantity, unitCost: l.unitCost, discountPercent: l.discountPercent, itbisRate: l.itbisRate,
+  }))
+  await callApi('PUT', path, {
+    type: d.type, supplierId: d.supplierId, documentDate: d.documentDate, receiptType: d.receiptType, ncf: d.ncf,
+    supplierInvoiceNumber: d.supplierInvoiceNumber, paymentCondition: d.paymentCondition, status: 'DRAFT',
+    receptionStatus: d.receptionStatus, lines, version: d.version, ...changes,
+  })
+}
+
+const select = (label: RegExp | string) => screen.getByLabelText(label) as HTMLSelectElement
+const field = (label: RegExp | string) => screen.getByLabelText(label) as HTMLInputElement
+const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+const optionsOf = (element: HTMLSelectElement) => [...element.options].map((o) => o.text)
+const valueOf = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+const totalOf = (label: string) => within(screen.getByLabelText('Totales')).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
+const line = (n: number) => screen.getByRole('group', { name: `Artículo ${n}` })
+
+describe('listado', () => {
+  const rowOf = async (text: string) => (await screen.findByRole('cell', { name: text })).closest('tr') as HTMLElement
+  const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(0, 8).map((td) => td.textContent)
+
+  it('encabezado, menú, seis indicadores, filtros y columnas de la maqueta', async () => {
+    setup('/purchases')
+    await screen.findByRole('table')
+    expect(screen.getByRole('heading', { level: 1, name: 'Compras y gastos' })).toBeTruthy()
+    expect(screen.getByText('Control de adquisiciones y obligaciones comerciales.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: '+ Registrar compra o gasto' })).toBeTruthy()
+    expect(screen.getByText('MÓDULO ACTUAL').nextElementSibling?.textContent).toBe('Compras y gastos')
+    await waitFor(() => expect(valueOf('Gastos operativos')).toBe('RD$ 54,116.00'))
+    for (const label of ['Compras', 'Activos', 'Saldo pendiente', 'Importe pagado de estas operaciones', 'Total de operaciones']) {
+      expect(valueOf(label)).toMatch(/^RD\$ [\d,]+\.\d{2}$/)
+    }
+    expect(screen.getByPlaceholderText('Buscar proveedor, documento o concepto')).toBeTruthy()
+    expect(optionsOf(select('Tipo'))).toEqual(['Todas las operaciones', 'Compra', 'Gasto', 'Activo'])
+    expect(optionsOf(select('Estado'))).toEqual(['Todos los estados', 'Pagado', 'Pendiente', 'Parcial', 'Borrador'])
+    expect(field('Desde').type).toBe('date')
+    expect(field('Hasta').type).toBe('date')
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
+      ['Documento', 'Concepto', 'Proveedor', 'Fecha', 'Tipo', 'Total', 'Saldo', 'Estado', 'Acciones'])
+    expect(screen.getByText('Mostrando 12 de 12 registros')).toBeTruthy()
+  })
+
+  it('filas: la primera línea y "+N", saldo y estado; "Ver detalle" lleva a la ficha', async () => {
+    const { router } = setup('/purchases')
+    expect(cells(await rowOf('CMP-000001')))
+      .toEqual(['CMP-000001', 'Papel bond A4', 'OfiCentro Dominicana', '03/11/2026', 'Compra', 'RD$ 2,950.00', 'RD$ 0.00', 'Pagado'])
+    expect(cells(await rowOf('CMP-000002')).slice(1, 2)).toEqual(['Cartucho de tinta +1'])
+    expect(cells(await rowOf('CMP-000011')).at(-1)).toBe('Borrador')
+    await userEvent.click(within(await rowOf('CMP-000001')).getByRole('link', { name: 'Ver detalle' }))
+    await screen.findByRole('heading', { name: 'CMP-000001 · OfiCentro Dominicana' })
+    expect(router.state.location.pathname).toBe(FIRST)
+  })
+
+  it('los filtros van a la URL y recalculan los indicadores; Desde > Hasta no consulta', async () => {
+    const { router } = setup('/purchases')
+    await screen.findByRole('table')
+    await userEvent.selectOptions(select('Tipo'), 'Gasto')
+    await waitFor(() => expect(router.state.location.search).toBe('?type=EXPENSE'))
+    await waitFor(() => expect(valueOf('Compras')).toBe('RD$ 0.00'))
+    expect(valueOf('Total de operaciones')).toBe('RD$ 54,116.00')
+    await userEvent.selectOptions(select('Estado'), 'Borrador')
+    await waitFor(() => expect(screen.getByText('Mostrando 1 de 1 registros')).toBeTruthy())
+    expect(new URLSearchParams(router.state.location.search).get('status')).toBe('DRAFT')
+
+    await userEvent.type(field('Desde'), '2026-12-10')
+    await userEvent.type(field('Hasta'), '2026-12-01')
+    expect(await screen.findByText(RANGE_ERROR)).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(valueOf('Total de operaciones')).toBe('—')
+    expect(new URLSearchParams(router.state.location.search).get('to')).toBe('2026-12-01')
+  })
+
+  it('búsqueda con debounce en ?q= y vacío "No hay operaciones para mostrar"', async () => {
+    const { router } = setup('/purchases?q=electricidad')
+    expect(await screen.findByRole('cell', { name: 'Factura de electricidad de noviembre' })).toBeTruthy()
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('electricidad')
+    await userEvent.clear(screen.getByRole('searchbox'))
+    await userEvent.type(screen.getByRole('searchbox'), 'zzz')
+    expect(await screen.findByText('No hay operaciones para mostrar')).toBeTruthy()
+    expect(router.state.location.search).toBe('?q=zzz')
+    expect(screen.getByText('Mostrando 0 de 0 registros')).toBeTruthy()
+  })
+
+  it('solo con PURCHASES_READ no hay "+ Registrar compra o gasto"', async () => {
+    setup('/purchases', { permissions: ['PURCHASES_READ'] })
+    await screen.findByRole('table')
+    expect(screen.queryByRole('link', { name: '+ Registrar compra o gasto' })).toBeNull()
+  })
+})
+
+describe('acceso', () => {
+  it('sin VITE_FEATURE_PURCHASES las rutas no existen ni está en el menú', async () => {
+    vi.stubEnv('VITE_FEATURE_PURCHASES', 'false')
+    setup('/purchases')
+    expect(await screen.findByText('Página no encontrada')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Compras y gastos' })).toBeNull()
+  })
+
+  it('sin PURCHASES_READ: sin acceso; sin PURCHASES_CREATE no se abre el alta', async () => {
+    setup('/purchases', { permissions: ['COMPANY_READ'] })
+    expect(await screen.findByText(/no tienes acceso|sin acceso/i)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Compras y gastos' })).toBeNull()
+  })
+
+  it('el menú muestra Compras y gastos con PURCHASES_READ', async () => {
+    setup('/purchases', { permissions: ['PURCHASES_READ'] })
+    expect(await screen.findByRole('link', { name: 'Compras y gastos' })).toBeTruthy()
+  })
+
+  it('solo con EXPENSES_READ también hay acceso, y el filtro "Tipo" solo ofrece gastos', async () => {
+    setup('/purchases', { permissions: ['EXPENSES_READ'] })
+    expect(await screen.findByRole('link', { name: 'Compras y gastos' })).toBeTruthy()
+    await screen.findByRole('table')
+    const type = screen.getByRole('combobox', { name: 'Tipo' })
+    const labels = Array.from(type.querySelectorAll('option')).map((o) => o.textContent)
+    expect(labels).toEqual(['Todas las operaciones', 'Gasto'])
+  })
+
+  it('por rol: indicadores de los tipos legibles y un tipo no permitido en la URL se descarta', async () => {
+    const MANAGER = ['PURCHASES_READ', 'PURCHASES_CREATE', 'PURCHASES_UPDATE', 'SUPPLIERS_READ', 'PRODUCTS_READ']
+    const VIEWER = ['PURCHASES_READ', 'EXPENSES_READ', 'SUPPLIERS_READ', 'PRODUCTS_READ']
+    const types: (string | null)[] = []
+    server.use(http.get(PURCHASES_URL, ({ request }) => { types.push(new URL(request.url).searchParams.get('type')) }))
+    setup('/purchases?type=EXPENSE', { permissions: MANAGER })
+    await screen.findByRole('table')
+    expect(screen.queryByText('Gastos operativos')).toBeNull()
+    expect(screen.getByText('Activos')).toBeTruthy()
+    expect(screen.getByRole('link', { name: '+ Registrar compra o gasto' })).toBeTruthy()
+    expect(types.every((t) => t === null)).toBe(true)
+    cleanup()
+    setup('/purchases', { permissions: VIEWER })
+    await screen.findByRole('table')
+    expect(screen.getByText('Gastos operativos')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: '+ Registrar compra o gasto' })).toBeNull()
+  })
+
+  it('sin PRODUCTS_READ no se ofrece "Compra" en el alta', async () => {
+    setup('/purchases/new', { permissions: ALL.filter((p) => p !== 'PRODUCTS_READ') })
+    const type = await screen.findByRole('combobox', { name: 'Tipo de operación' }) as HTMLSelectElement
+    expect(Array.from(type.options).map((o) => o.value)).toEqual(['EXPENSE', 'ASSET'])
+  })
+
+  it('con solo EXPENSES_CREATE el alta abre como gasto y no ofrece compras ni activos', async () => {
+    setup({ pathname: '/purchases/new', state: { from: '/purchases' } }, { permissions: ACCOUNTANT })
+    await screen.findByRole('heading', { name: 'Registrar compra o gasto' })
+    const type = await screen.findByRole('combobox', { name: 'Tipo de operación' }) as HTMLSelectElement
+    expect(type.value).toBe('EXPENSE')
+    expect(Array.from(type.options).map((o) => o.value)).toEqual(['EXPENSE'])
+  })
+
+  it('"Editar" depende del permiso del tipo: un contador edita gastos pero no compras', async () => {
+    setup(EXPENSE_DRAFT, { permissions: ACCOUNTANT })
+    await screen.findByRole('heading', { name: /^CMP-000012/ })
+    expect(screen.getByRole('link', { name: 'Editar' })).toBeTruthy()
+    cleanup()
+    setup(DRAFT, { permissions: ACCOUNTANT })
+    await screen.findByRole('heading', { name: 'CMP-000011 · Comercial La Duarte' })
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+  })
+})
+
+describe('formulario', () => {
+  async function openNew(options?: Parameters<typeof setup>[1]) {
+    const view = setup({ pathname: '/purchases/new', state: { from: '/purchases' } }, options)
+    await screen.findByRole('heading', { name: 'Registrar compra o gasto' })
+    // Proveedores y productos del catálogo cargados.
+    await waitFor(() => expect(optionsOf(select(/^Proveedor/))).toContain('OfiCentro Dominicana'))
+    await waitFor(() => expect(optionsOf(within(line(1)).getByLabelText(/^Producto del catálogo/) as HTMLSelectElement)).toContain('Papel bond A4'))
+    return view
+  }
+  async function fillPurchase() {
+    await userEvent.selectOptions(select(/^Proveedor/), 'OfiCentro Dominicana')
+    await userEvent.selectOptions(within(line(1)).getByLabelText(/^Producto del catálogo/), 'Papel bond A4')
+  }
+
+  it('estructura de la maqueta, hoy por defecto, costo propuesto del catálogo y totales', async () => {
+    await openNew()
+    expect(optionsOf(select(/^Tipo de operación/))).toEqual(['Compra de mercancía o suministros', 'Gasto operativo', 'Adquisición de activos'])
+    expect(field(/^Fecha del documento/).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Crédito fiscal', 'Consumo', 'Compras', 'Gastos menores', 'Otro / No aplica'])
+    expect(screen.queryByLabelText(/^Vencimiento/)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Productos adquiridos' })).toBeTruthy()
+    expect(screen.getByLabelText(/^Recepción/)).toBeTruthy()
+    expect(screen.queryByLabelText(/Documento de soporte/)).toBeNull()
+    expect(screen.getByText(CASH_NOTICE)).toBeTruthy()
+
+    await fillPurchase()
+    expect((within(line(1)).getByLabelText(/^Costo unitario \(RD\$\)/) as HTMLInputElement).value).toBe('250.00')
+    await userEvent.clear(within(line(1)).getByLabelText(/^Cantidad/))
+    await userEvent.type(within(line(1)).getByLabelText(/^Cantidad/), '10')
+    await userEvent.clear(within(line(1)).getByLabelText('Descuento (%)'))
+    await userEvent.type(within(line(1)).getByLabelText('Descuento (%)'), '10')
+    expect(within(line(1)).getByText(/Total del artículo/).textContent).toBe('Total del artículo: RD$ 2,655.00')
+    expect(totalOf('Subtotal')).toBe('RD$ 2,500.00')
+    expect(totalOf('Descuentos')).toBe('RD$ 250.00')
+    expect(totalOf('ITBIS')).toBe('RD$ 405.00')
+    expect(totalOf('Total')).toBe('RD$ 2,655.00')
+  })
+
+  it('agregar y quitar artículos; sin ninguno no se guarda', async () => {
+    const { writes } = await openNew()
+    await fillPurchase()
+    await userEvent.click(button('+ Agregar artículo'))
+    expect(screen.getAllByRole('group', { name: /^Artículo/ })).toHaveLength(2)
+    await userEvent.click(within(line(2)).getByRole('button', { name: 'Eliminar' }))
+    await userEvent.click(within(line(1)).getByRole('button', { name: 'Eliminar' }))
+    expect(screen.queryByRole('group', { name: /^Artículo/ })).toBeNull()
+    expect(totalOf('Total')).toBe('RD$ 0.00')
+    await userEvent.click(button('Guardar borrador'))
+    expect(await screen.findByText('Agrega al menos un artículo')).toBeTruthy()
+    expect(writes).toHaveLength(0)
+  })
+
+  it('cambiar de tipo con artículos pide confirmación y descarta lo anterior', async () => {
+    const { writes } = await openNew()
+    await fillPurchase()
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
+    const dialog = await screen.findByRole('dialog', { name: '¿Cambiar el tipo de operación?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mantener el tipo' }))
+    expect(select(/^Tipo de operación/).value).toBe('PURCHASE')
+    expect(screen.getByRole('group', { name: 'Artículo 1' })).toBeTruthy()
+
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cambiar y descartar' }))
+    expect(screen.getByRole('heading', { name: 'Detalle del gasto' })).toBeTruthy()
+    expect(optionsOf(select(/^Categoría\*?$/))).toEqual(['Electricidad', 'Alquiler', 'Internet y telefonía', 'Transporte', 'Mantenimiento',
+      'Publicidad', 'Servicios profesionales', 'Otros'])
+    expect(optionsOf(select(/^ITBIS\*?$/))).toEqual(['18%', '16%', 'Sin ITBIS'])
+    await userEvent.type(field(/^Concepto/), 'Luz de diciembre')
+    await userEvent.type(field(/^Importe sin ITBIS \(RD\$\)/), '1000')
+    expect(totalOf('Total')).toBe('RD$ 1,180.00')
+
+    // Sin datos no pregunta.
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Adquisición de activos')
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cambiar y descartar' }))
+    expect(screen.getByRole('heading', { name: 'Detalle de activos' })).toBeTruthy()
+    expect(within(line(1)).getByLabelText(/^Descripción del activo/)).toBeTruthy()
+    expect(optionsOf(select(/^Categoría del activo/))).toEqual(['Equipos informáticos', 'Mobiliario', 'Maquinaria', 'Vehículos', 'Otros activos'])
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Compra de mercancía o suministros')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes).toHaveLength(0)
+  })
+
+  it('crédito: vencimiento propuesto con el plazo de la configuración y el aviso de Cuentas por pagar', async () => {
+    await openNew()
+    await userEvent.clear(field(/^Fecha del documento/))
+    await userEvent.type(field(/^Fecha del documento/), '2026-12-15')
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Crédito')
+    expect(field(/^Vencimiento/).value).toBe('2027-01-14')
+    expect(screen.getByText(CREDIT_NOTICE)).toBeTruthy()
+  })
+
+  it('NCF inválido y vencimiento anterior no se envían', async () => {
+    const { writes } = await openNew()
+    await fillPurchase()
+    await userEvent.type(field(/^NCF o e-NCF/), 'B01123')
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Crédito')
+    await userEvent.clear(field(/^Vencimiento/))
+    await userEvent.type(field(/^Vencimiento/), '2000-01-01')
+    await userEvent.click(button('Guardar borrador'))
+    expect(await screen.findByText(/^Debe ser un NCF/)).toBeTruthy()
+    expect(screen.getByText('Debe ser igual o posterior a la fecha del documento')).toBeTruthy()
+    expect(writes).toHaveLength(0)
+  })
+
+  it('"Guardar borrador" guarda sin preguntar; con doble clic, una sola petición', async () => {
+    const { writes, router } = await openNew()
+    await fillPurchase()
+    await userEvent.dblClick(button('Guardar borrador'))
+    await screen.findByText('Operación guardada')
+    expect(writes).toHaveLength(1)
+    expect(writes[0].key).toMatch(/^[0-9a-f-]{36}$/)
+    expect(writes[0].body).toMatchObject({ type: 'PURCHASE', status: 'DRAFT', paymentCondition: 'CASH' })
+    expect(writes[0].body).not.toHaveProperty('expense')
+    expect(router.state.location.pathname).toMatch(/^\/purchases\/[0-9a-f-]{36}$/)
+    expect(await screen.findByRole('heading', { name: /^CMP-000013 · OfiCentro Dominicana$/ })).toBeTruthy()
+    expect(screen.getAllByText('Borrador').length).toBeGreaterThan(0)
+  })
+
+  it('registrar exige NCF y costo mayor que 0; un borrador puede dejarlos pendientes', async () => {
+    const { writes } = await openNew()
+    await fillPurchase()
+    await userEvent.clear(within(line(1)).getByLabelText(/^Costo unitario/))
+    await userEvent.type(within(line(1)).getByLabelText(/^Costo unitario/), '0')
+    await userEvent.click(button('Registrar operación'))
+    expect(await screen.findByText(NCF_REQUIRED)).toBeTruthy()
+    expect(within(line(1)).getByText('Debe ser mayor que 0')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes).toHaveLength(0)
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Operación guardada')
+    expect(writes[0].body.status).toBe('DRAFT')
+  })
+
+  it('"Registrar operación" confirma que no podrá editarse y registra', async () => {
+    const { writes } = await openNew()
+    await fillPurchase()
+    await userEvent.type(field(/^NCF o e-NCF/), 'B0100000001')
+    await userEvent.click(button('Registrar operación'))
+    const dialog = await screen.findByRole('dialog', { name: '¿Registrar la operación?' })
+    expect(within(dialog).getByText('Una vez registrada no podrá editarse.')).toBeTruthy()
+    expect(writes).toHaveLength(0)
+    await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Registrar operación' }))
+    await screen.findByText('Operación guardada')
+    expect(writes).toHaveLength(1)
+    expect(writes[0].body.status).toBe('REGISTERED')
+    expect(await screen.findByText('Pagado', { selector: 'span' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+  })
+
+  it('504: "No sabemos si se guardó", sin reintentar; el reintento manual usa la misma clave', async () => {
+    const keys: (string | null)[] = []
+    const { writes } = await openNew()
+    server.use(http.post(PURCHASES_URL, ({ request }) => {
+      keys.push(request.headers.get('Idempotency-Key'))
+      return keys.length === 1 ? fail(504) : undefined
+    }))
+    await fillPurchase()
+    await userEvent.click(button('Guardar borrador'))
+    expect(await screen.findByText(UNCERTAIN)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Revisar el listado' }).getAttribute('href')).toBe('/purchases')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(keys).toHaveLength(1)
+    await userEvent.click(button('Reintentar'))
+    await screen.findByText('Operación guardada')
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).toBe(keys[0])
+    expect(writes).toHaveLength(1)
+  })
+
+  it('400 del servidor en una línea se muestra en su campo', async () => {
+    await openNew()
+    server.use(http.post(PURCHASES_URL, () => fail(400, 'Error de validación', 'lines[0].quantity: Excede la existencia permitida')))
+    await fillPurchase()
+    await userEvent.click(button('Guardar borrador'))
+    expect(await within(line(1)).findByText('Excede la existencia permitida')).toBeTruthy()
+  })
+
+  it('tras un 400 la clave se renueva solo si cambian los datos', async () => {
+    const keys: (string | null)[] = []
+    await openNew()
+    server.use(http.post(PURCHASES_URL, ({ request }) => {
+      keys.push(request.headers.get('Idempotency-Key'))
+      return keys.length < 3 ? fail(400, 'Error de validación', 'notes: Inválido') : undefined
+    }))
+    await fillPurchase()
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Inválido')
+    await userEvent.click(button('Guardar borrador'))
+    await waitFor(() => expect(keys).toHaveLength(2))
+    expect(keys[1]).toBe(keys[0])
+    await userEvent.type(field('Observaciones'), 'Otra')
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Operación guardada')
+    expect(keys[2]).not.toBe(keys[0])
+  })
+})
+
+describe('edición de borradores', () => {
+  const openEdit = async (path: string) => {
+    const view = setup(`${path}/edit`)
+    await screen.findByRole('heading', { name: /^Editar borrador CMP-/ })
+    return view
+  }
+
+  it('carga el borrador y guarda con su versión', async () => {
+    const { writes } = await openEdit(DRAFT)
+    await waitFor(() => expect(select(/^Proveedor/).value).not.toBe(''))
+    expect((within(line(1)).getByLabelText(/^Producto del catálogo/) as HTMLSelectElement).selectedOptions[0].text).toBe('Cartucho de tinta')
+    await userEvent.clear(within(line(1)).getByLabelText(/^Cantidad/))
+    await userEvent.type(within(line(1)).getByLabelText(/^Cantidad/), '3')
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Operación guardada')
+    expect(writes[0]).toMatchObject({ method: 'PUT', body: { version: 0, status: 'DRAFT' } })
+    expect((writes[0].body.lines as Json[])[0].quantity).toBe('3')
+  })
+
+  it('409 por versión: aviso con "Cargar la versión actual"', async () => {
+    await openEdit(DRAFT)
+    await editElsewhere(DRAFT, { notes: 'De otra sesión' })
+    await userEvent.type(field('Observaciones'), 'Mío')
+    await userEvent.click(button('Guardar borrador'))
+    expect(await screen.findByText('Otro usuario modificó este registro mientras lo editabas.')).toBeTruthy()
+    await userEvent.click(button('Cargar la versión actual'))
+    await waitFor(() => expect(field('Observaciones').value).toBe('De otra sesión'))
+  })
+
+  it('409 porque otra sesión lo registró: ya no se puede editar', async () => {
+    await openEdit(DRAFT)
+    await editElsewhere(DRAFT, { status: 'REGISTERED' })
+    await userEvent.type(field('Observaciones'), 'Mío')
+    await userEvent.click(button('Guardar borrador'))
+    expect(await screen.findByText(ALREADY_REGISTERED)).toBeTruthy()
+  })
+
+  it('un registro no abre el formulario', async () => {
+    setup(`${FIRST}/edit`)
+    expect(await screen.findByText(ALREADY_REGISTERED)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull()
+  })
+})
+
+describe('ficha', () => {
+  it('título, indicadores, detalle con líneas, pestañas y acciones', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    const { router } = setup({ pathname: FIRST, state: { from: '/purchases?type=PURCHASE' } })
+    expect(await screen.findByRole('heading', { name: 'CMP-000001 · OfiCentro Dominicana' })).toBeTruthy()
+    expect(valueOf('Total')).toBe('RD$ 2,950.00')
+    expect(valueOf('Pagado')).toBe('RD$ 2,950.00')
+    expect(valueOf('Pendiente')).toBe('RD$ 0.00')
+    expect(screen.getByRole('link', { name: 'Volver al listado' }).getAttribute('href')).toBe('/purchases?type=PURCHASE')
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Detalle', 'Recepciones', 'Pagos', 'Documentos'])
+    expect(screen.getByRole('tab', { name: 'Detalle' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('Crédito fiscal')).toBeTruthy()
+    expect(screen.getByRole('cell', { name: 'Papel bond A4' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+    expect(screen.queryByText(/Ir a Cuentas por pagar/)).toBeNull()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Pagos' }))
+    expect(await screen.findByText(CASH_PAYMENTS)).toBeTruthy()
+    expect(router.state.location.search).toBe('?tab=payments')
+    // Conserva el listado de origen.
+    expect(screen.getByRole('link', { name: 'Volver al listado' }).getAttribute('href')).toBe('/purchases?type=PURCHASE')
+    await userEvent.click(button('Imprimir'))
+    expect(print).toHaveBeenCalledOnce()
+  })
+
+  it('Recepciones dice si la compra sumó existencias; un gasto no tiene esa pestaña', async () => {
+    const stored = await callApiWithHandlers(FIRST)
+    for (const [changes, text] of [
+      [{}, COMPLETE_RECEPTION], [{ status: 'DRAFT', receptionStatus: 'COMPLETE' }, DRAFT_RECEPTION],
+    ] as const) {
+      setup(`${FIRST}?tab=receptions`)
+      server.use(http.get(apiUrl(`/companies/1${FIRST}`), () => ok({ ...stored, ...changes })))
+      expect(await screen.findByText(text)).toBeTruthy()
+      cleanup()
+    }
+    setup(`${EXPENSE_DRAFT}?tab=receptions`)
+    expect(await screen.findByRole('tab', { name: 'Pagos' })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: 'Recepciones' })).toBeNull()
+    await userEvent.click(screen.getByRole('tab', { name: 'Pagos' }))
+    expect(await screen.findByText(DRAFT_PAYMENTS)).toBeTruthy()
+  })
+
+  it('Pagos de una compra a crédito: los de Cuentas por pagar, solo con PAYABLES_READ', async () => {
+    vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
+    const stored = await callApiWithHandlers(FIRST)
+    const credit = () => server.use(
+      http.get(apiUrl(`/companies/1${FIRST}`), () => ok({ ...stored, paymentCondition: 'CREDIT', dueDate: '2027-01-30', balance: '1950.00', paymentStatus: 'PARTIAL' })),
+      http.get(apiUrl('/companies/1/payables/:id'), () => ok({ payments: [{
+        id: 'pg', number: 'PAG-000001', amount: '1000.00', paymentDate: '2026-12-20', method: 'TRANSFER', reference: 'TR-1', notes: null,
+        createdBy: 'Ana Pérez', createdAt: '2026-12-20T14:00:00Z',
+      }] })),
+    )
+    setup(`${FIRST}?tab=payments`, { permissions: [...ALL, 'PAYABLES_READ'] })
+    credit()
+    expect(await screen.findByRole('cell', { name: 'PAG-000001' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver en Cuentas por pagar' }).getAttribute('href')).toBe(FIRST.replace('purchases', 'payables'))
+    cleanup()
+    setup(`${FIRST}?tab=payments`)
+    credit()
+    expect(await screen.findByText(NO_PAYABLES_ACCESS)).toBeTruthy()
+  })
+
+  it('un borrador lleva su badge y "Editar" solo con PURCHASES_UPDATE', async () => {
+    setup(DRAFT)
+    await screen.findByRole('heading', { name: 'CMP-000011 · Comercial La Duarte' })
+    expect(screen.getAllByText('Borrador').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: 'Editar' }).getAttribute('href')).toBe(`${DRAFT}/edit`)
+  })
+
+  it('sin PURCHASES_UPDATE no hay "Editar" ni en un borrador', async () => {
+    setup(DRAFT, { permissions: ['PURCHASES_READ'] })
+    await screen.findByRole('heading', { name: 'CMP-000011 · Comercial La Duarte' })
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+  })
+})
+
+describe('recepciones', () => {
+  /** CMP-000002: 5 × Cartucho de tinta y 20 × Papel bond A4, pendiente de recibir. */
+  const PENDING = purchasePath(1)
+  const RECEPTIONS_URL = apiUrl(`/companies/1${PENDING}/receptions`)
+  const dialog = () => screen.getByRole('dialog', { name: 'Registrar recepción' })
+  const quantityOf = (product: string) => within(dialog()).getByLabelText(new RegExp(`^Cantidad recibida de ${product}`)) as HTMLInputElement
+  const receive = async (product: string, quantity: string) => {
+    await userEvent.clear(quantityOf(product))
+    await userEvent.type(quantityOf(product), quantity)
+  }
+  const confirm = () => userEvent.click(within(dialog()).getByRole('button', { name: 'Registrar recepción' }))
+  const productRow = (name: string) => within(within(screen.getByRole('table', { name: 'Productos de la compra' })).getByRole('cell', { name }).closest('tr') as HTMLElement)
+    .getAllByRole('cell').slice(1).map((td) => td.textContent)
+  async function open(options?: Parameters<typeof setup>[1]) {
+    const view = setup(`${PENDING}?tab=receptions`, options)
+    await screen.findByRole('table', { name: 'Productos de la compra' })
+    return view
+  }
+
+  it('una entrega parcial y luego el resto completan la compra', async () => {
+    await open()
+    expect(screen.getByText(NO_RECEPTIONS)).toBeTruthy()
+    expect(productRow('Cartucho de tinta')).toEqual(['5', '0', '5'])
+    await userEvent.click(button('Registrar recepción'))
+    // Propone todo lo pendiente.
+    expect([quantityOf('Cartucho de tinta').value, quantityOf('Papel bond A4').value]).toEqual(['5', '20'])
+    await receive('Cartucho de tinta', '2')
+    await receive('Papel bond A4', '0')
+    await confirm()
+    expect(await screen.findByText(/^Recepción RCP-000001 registrada\./)).toBeTruthy()
+    await waitFor(() => expect(productRow('Cartucho de tinta')).toEqual(['5', '2', '3']))
+    expect(screen.getByText('2 × Cartucho de tinta')).toBeTruthy()
+
+    await userEvent.click(button('Registrar recepción'))
+    expect([quantityOf('Cartucho de tinta').value, quantityOf('Papel bond A4').value]).toEqual(['3', '20'])
+    await confirm()
+    expect(await screen.findByText(/^Recepción RCP-000002 registrada\./)).toBeTruthy()
+    await waitFor(() => expect(productRow('Papel bond A4')).toEqual(['20', '20', '0']))
+    expect(screen.queryByRole('button', { name: 'Registrar recepción' })).toBeNull()
+  })
+
+  it('no admite más de lo pendiente ni una recepción vacía', async () => {
+    let calls = 0
+    await open()
+    server.use(http.post(RECEPTIONS_URL, () => { calls++ }))
+    await userEvent.click(button('Registrar recepción'))
+    await receive('Cartucho de tinta', '6')
+    await confirm()
+    expect(await screen.findByText('Supera lo pendiente: 5')).toBeTruthy()
+    await receive('Cartucho de tinta', '0')
+    await receive('Papel bond A4', '0')
+    await confirm()
+    expect(await screen.findByText(NOTHING_RECEIVED)).toBeTruthy()
+    expect(calls).toBe(0)
+  })
+
+  it('sin PURCHASES_UPDATE se consulta, pero no se registra', async () => {
+    await open({ permissions: ALL.filter((p) => p !== 'PURCHASES_UPDATE') })
+    expect(screen.queryByRole('button', { name: 'Registrar recepción' })).toBeNull()
+  })
+
+  it('409: otra persona recibió antes; se avisa y se propone lo que queda', async () => {
+    await open()
+    await userEvent.click(button('Registrar recepción'))
+    const current = await callApi('GET', `${PENDING}/receptions`)
+    const ink = (current.products as Json[]).find((p) => p.productName === 'Cartucho de tinta')
+    const response = await fetch(RECEPTIONS_URL, {
+      method: 'POST', headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({
+        receptionDate: '2026-12-10', notes: null, purchaseVersion: current.purchaseVersion, lines: [{ productId: ink?.productId, quantity: '4' }],
+      }),
+    })
+    expect(response.status).toBe(201)
+    await confirm()
+    expect(await screen.findByText(RECEPTION_CHANGED)).toBeTruthy()
+    await waitFor(() => expect(quantityOf('Cartucho de tinta').value).toBe('1'))
+  })
+
+  it('504: no reintenta sola; el reintento manual usa la misma clave', async () => {
+    const keys: (string | null)[] = []
+    await open()
+    server.use(http.post(RECEPTIONS_URL, ({ request }) => {
+      keys.push(request.headers.get('Idempotency-Key'))
+      return keys.length === 1 ? fail(504) : undefined
+    }))
+    await userEvent.click(button('Registrar recepción'))
+    await confirm()
+    expect(await screen.findByText(RECEPTION_UNCERTAIN)).toBeTruthy()
+    expect(keys).toHaveLength(1)
+    await userEvent.click(button('Reintentar'))
+    expect(await screen.findByText(/^Recepción RCP-000001 registrada\./)).toBeTruthy()
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).toBe(keys[0])
+  })
+})

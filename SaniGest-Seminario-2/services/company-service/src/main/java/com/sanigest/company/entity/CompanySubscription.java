@@ -1,0 +1,146 @@
+package com.sanigest.company.entity;
+
+import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.SubscriptionStatus;
+import com.sanigest.company.payment.PaymentResult.SavedCard;
+
+import jakarta.persistence.*;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/**
+ * Suscripción de una empresa a SaniGest (una fila por empresa). El estado no se guarda: se deriva de las fechas con
+ * {@link #status}, así que vence a su hora aunque ningún proceso se ejecute.
+ */
+@Entity
+@Table(name = "company_subscriptions")
+public class CompanySubscription {
+
+    @Id
+    @Column(name = "company_id")
+    private Long companyId;
+
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private SubscriptionPlan plan;
+    @Enumerated(EnumType.STRING) @Column(name = "next_plan", nullable = false, length = 20) private SubscriptionPlan nextPlan;
+    /** {@code false} mientras dura la prueba (o si nunca pagó). */
+    @Column(nullable = false) private boolean paid;
+    @Column(name = "period_end", nullable = false) private Instant periodEnd;
+    @Column(name = "grace_until", nullable = false) private Instant graceUntil;
+    @Column(name = "auto_renew", nullable = false) private boolean autoRenew;
+    @Column(name = "failed_renewals", nullable = false) private int failedRenewals;
+    /** Cuándo intentar el próximo cobro automático; {@code null} si no hay ninguno previsto. */
+    @Column(name = "next_charge_at") private Instant nextChargeAt;
+
+    @Column(name = "card_token", length = 200) private String cardToken;
+    @Column(name = "card_brand", length = 30) private String cardBrand;
+    @Column(name = "card_last4", length = 4) private String cardLast4;
+
+    @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
+
+    protected CompanySubscription() {}
+
+    /** Prueba del plan Pro. */
+    public static CompanySubscription trial(Long companyId, Instant now, Duration trial, Duration grace) {
+        var s = new CompanySubscription();
+        s.companyId = Objects.requireNonNull(companyId, "companyId");
+        s.plan = SubscriptionPlan.PRO;
+        s.nextPlan = SubscriptionPlan.PRO;
+        s.createdAt = micros(now);
+        s.periodEnd = micros(now.plus(trial));
+        s.graceUntil = s.periodEnd.plus(grace);
+        return s;
+    }
+
+    /** Sin prueba (ese RNC o cédula ya la usó): solo lectura hasta que pague. */
+    public static CompanySubscription withoutTrial(Long companyId, Instant now) {
+        return trial(companyId, now, Duration.ZERO, Duration.ZERO);
+    }
+
+    public SubscriptionStatus status(Instant now) {
+        if (now.isBefore(periodEnd)) {
+            return paid ? SubscriptionStatus.ACTIVE : SubscriptionStatus.TRIAL;
+        }
+        if (paid && !autoRenew) {
+            return SubscriptionStatus.CANCELED;
+        }
+        if (now.isBefore(graceUntil)) {
+            // Recién vencida y aún sin rechazo: la renovación está en camino, no hay nada que avisar.
+            return paid && failedRenewals == 0 ? SubscriptionStatus.ACTIVE : SubscriptionStatus.PAST_DUE;
+        }
+        return SubscriptionStatus.READ_ONLY;
+    }
+
+    /**
+     * Inicio del periodo que se paga ahora. No se pierden los días restantes de la prueba o del periodo vigente; una
+     * renovación atrasada dentro de la gracia conserva su fecha, y después de ella empieza hoy.
+     */
+    public Instant nextPeriodStart(Instant now) {
+        boolean continues = now.isBefore(periodEnd) || (paid && autoRenew && now.isBefore(graceUntil));
+        return continues ? periodEnd : micros(now);
+    }
+
+    /** Aplica un cobro aprobado. */
+    public void activate(SubscriptionPlan paidPlan, Instant newPeriodEnd, Duration grace, SavedCard card) {
+        plan = Objects.requireNonNull(paidPlan, "paidPlan");
+        paid = true;
+        periodEnd = micros(newPeriodEnd);
+        graceUntil = periodEnd.plus(grace);
+        failedRenewals = 0;
+        saveCard(card);
+        nextChargeAt = autoRenew ? periodEnd : null;
+    }
+
+    /** Paso inmediato a un plan superior: mismo periodo y misma fecha de renovación. */
+    public void upgrade(SubscriptionPlan higher, SavedCard card) {
+        plan = Objects.requireNonNull(higher, "higher");
+        nextPlan = higher;
+        saveCard(card);
+    }
+
+    private void saveCard(SavedCard card) {
+        cardToken = card.token();
+        cardBrand = card.brand();
+        cardLast4 = card.last4();
+    }
+
+    /** Un pago hecho por el propietario también reactiva la renovación automática con ese plan. */
+    public void renewWith(SubscriptionPlan next) {
+        nextPlan = Objects.requireNonNull(next, "next");
+        autoRenew = true;
+        nextChargeAt = periodEnd;
+    }
+
+    public void renewalDeclined(Instant now, Duration retryInterval) {
+        failedRenewals++;
+        Instant retry = micros(now.plus(retryInterval));
+        nextChargeAt = retry.isBefore(graceUntil) ? retry : null;
+    }
+
+    public void changeRenewal(boolean renew, SubscriptionPlan next) {
+        nextPlan = Objects.requireNonNull(next, "next");
+        if (autoRenew != renew) {
+            autoRenew = renew;
+            nextChargeAt = renew ? periodEnd : null;
+        }
+    }
+
+    private static Instant micros(Instant value) {
+        return value.truncatedTo(ChronoUnit.MICROS);
+    }
+
+    public Long getCompanyId() { return companyId; }
+    public SubscriptionPlan getPlan() { return plan; }
+    public SubscriptionPlan getNextPlan() { return nextPlan; }
+    public boolean isPaid() { return paid; }
+    public Instant getPeriodEnd() { return periodEnd; }
+    public Instant getGraceUntil() { return graceUntil; }
+    public boolean isAutoRenew() { return autoRenew; }
+    public int getFailedRenewals() { return failedRenewals; }
+    public Instant getNextChargeAt() { return nextChargeAt; }
+    public String getCardToken() { return cardToken; }
+    public String getCardBrand() { return cardBrand; }
+    public String getCardLast4() { return cardLast4; }
+}

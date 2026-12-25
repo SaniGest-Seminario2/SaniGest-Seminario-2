@@ -1,0 +1,163 @@
+/* `#caja` de la maqueta (pages/caja.html y styles/main.css): `#estado-caja`, `.cliente-indicadores` (Indicators),
+   `.factura-panel` (#panel-turno, #editor-cobro, #recibo-caja), `.factura-seccion`, `.factura-articulo.form-grid
+   .factura-general`, `.factura-notas`, `.factura-totales` y `.modal-acciones`. */
+
+/* `#estado-caja`. */
+.status {
+  margin: 0 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* `.factura-panel` + `#editor-cobro, #panel-turno, #recibo-caja { margin: 20px 0 }`. */
+.panel {
+  padding: 28px;
+  margin: 20px 0;
+}
+.panel h2 {
+  margin: 0 0 12px;
+  font-size: 22px;
+}
+.panel h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+/* `.factura-seccion`. */
+.section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+/* `.factura-articulo.form-grid.factura-general`: dos columnas. */
+.tender {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 18px;
+  margin: 14px 0;
+}
+.tender > button {
+  justify-self: start;
+}
+
+/* `.factura-notas`. */
+.notes {
+  margin: 24px 0;
+}
+.notes textarea {
+  resize: vertical;
+}
+
+/* `.factura-totales` y `#totales-cobro > div`. */
+.totals {
+  max-width: 420px;
+  margin: 0 0 0 auto;
+}
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+.totals dt {
+  color: var(--color-text-soft);
+}
+.totals dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.error {
+  margin: 8px 0 0;
+  color: var(--color-error-text);
+  font-size: var(--font-size-sm);
+}
+
+/* Diferencia del arqueo: verde si cuadra, rojo si falta y ámbar si sobra. */
+.even {
+  color: var(--color-success-text, #18734a);
+}
+.short {
+  color: var(--color-error-text);
+}
+.over {
+  color: var(--color-warning-text, #8a5a00);
+}
+.difference {
+  font-weight: 600;
+  margin: 12px 0 0;
+}
+
+/* `.modal-acciones`. */
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 26px;
+  flex-wrap: wrap;
+}
+
+/* Recibo y cierre: lista de pares. */
+.receipt {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0 0 20px;
+}
+.receipt dt {
+  color: var(--color-text-soft);
+}
+.receipt dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* Historial del turno. */
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.history li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border-soft, var(--color-border));
+}
+.history li:first-child {
+  border-top: 0;
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.disabledLink {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .tender {
+    grid-template-columns: 1fr;
+  }
+  .panel {
+    padding: 16px;
+  }
+}
+
+/* Medios del recibo: uno por línea, con su cobro de factura `REC-…` como dato secundario. */
+.tenders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

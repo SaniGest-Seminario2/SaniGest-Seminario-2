@@ -1,0 +1,131 @@
+package com.sanigest.billing.policy;
+
+import com.sanigest.billing.dtos.InvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceLineCommand;
+import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.validation.ValidationErrors;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+
+/**
+ * Reglas de negocio de una factura, iguales para borradores y emitidas. Sin estado ni dependencias: acumula los errores
+ * en {@link ValidationErrors} con rutas como {@code lines[0].quantity}. El mapper gRPC ya registró los valores que no
+ * pudo interpretar (llegan como {@code null}); aquí solo se informa la ausencia de los que no tienen error previo
+ * ({@code reject} no reemplaza uno existente).
+ * <p>
+ * Las reglas que dependen de otros servicios (cliente activo y con documento, productos activos) las comprueba
+ * {@code InvoiceFacade}.
+ */
+public final class InvoicePolicy {
+
+    public static final int MAX_LINES = 200;
+    public static final int MAX_QUANTITY_DECIMALS = 4;
+    public static final int MAX_NOTES = 1000;
+    /** Límite de las columnas {@code numeric(18,2)}: 16 dígitos enteros. */
+    public static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000000000000");
+    static final BigDecimal HUNDRED = new BigDecimal("100");
+
+    static final String REQUIRED = "Es obligatorio";
+    static final String DUE_DATE_CASH = "Solo aplica con pago a crédito";
+    static final String EXEMPT_RATE = "Una línea exenta debe tener tasa 0";
+
+    private InvoicePolicy() {}
+
+    public static void validate(InvoiceCommand c, ValidationErrors errors) {
+        required(c.customerId(), "customerId", errors);
+        required(c.receiptType(), "receiptType", errors);
+        required(c.paymentCondition(), "paymentCondition", errors);
+        required(c.issueDate(), "issueDate", errors);
+        required(c.status(), "status", errors);
+        if (c.notes() != null && c.notes().length() > MAX_NOTES) {
+            errors.reject("notes", "Debe tener como máximo " + MAX_NOTES + " caracteres");
+        }
+
+        if (c.paymentCondition() == PaymentCondition.CREDIT) {
+            required(c.dueDate(), "dueDate", errors);
+            if (c.dueDate() != null && c.issueDate() != null && c.dueDate().isBefore(c.issueDate())) {
+                errors.reject("dueDate", "Debe ser igual o posterior a issueDate");
+            }
+        } else if (c.paymentCondition() == PaymentCondition.CASH && c.dueDate() != null) {
+            errors.reject("dueDate", DUE_DATE_CASH);
+        }
+
+        lines(c, errors);
+    }
+
+    private static void lines(InvoiceCommand c, ValidationErrors errors) {
+        if (c.lines().isEmpty() || c.lines().size() > MAX_LINES) {
+            errors.reject("lines", "Debe tener entre 1 y " + MAX_LINES + " líneas");
+            return;
+        }
+        var amounts = new ArrayList<InvoiceCalculator.Amounts>();
+        for (int i = 0; i < c.lines().size(); i++) {
+            InvoiceLineCommand line = c.lines().get(i);
+            String path = "lines[" + i + "].";
+            required(line.productId(), path + "productId", errors);
+            boolean ok = positive(line.quantity(), path + "quantity", errors)
+                & money(line.unitPrice(), path + "unitPrice", errors)
+                & percent(line.discountPercent(), path + "discountPercent", errors)
+                & percent(line.itbisRate(), path + "itbisRate", errors);
+            if (ok && line.itbisExempt() && line.itbisRate().signum() != 0) {
+                errors.reject(path + "itbisRate", EXEMPT_RATE);
+                ok = false;
+            }
+            if (ok) {
+                var lineAmounts = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(),
+                    line.itbisRate());
+                if (lineAmounts.total().compareTo(MAX_AMOUNT) >= 0
+                        || lineAmounts.subtotal().compareTo(MAX_AMOUNT) >= 0) {
+                    errors.reject(path + "total", "El importe excede el máximo permitido");
+                } else {
+                    amounts.add(lineAmounts);
+                }
+            }
+        }
+        if (amounts.size() == c.lines().size()
+                && InvoiceCalculator.sum(amounts).subtotal().compareTo(MAX_AMOUNT) >= 0) {
+            errors.reject("lines", "El total excede el máximo permitido");
+        }
+    }
+
+    private static boolean positive(BigDecimal value, String field, ValidationErrors errors) {
+        if (value == null) return required(null, field, errors);
+        if (value.signum() <= 0) return reject(field, "Debe ser mayor que 0", errors);
+        if (value.stripTrailingZeros().scale() > MAX_QUANTITY_DECIMALS) {
+            return reject(field, "Debe tener como máximo " + MAX_QUANTITY_DECIMALS + " decimales", errors);
+        }
+        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "Excede el máximo permitido", errors);
+        return true;
+    }
+
+    private static boolean money(BigDecimal value, String field, ValidationErrors errors) {
+        if (value == null) return required(null, field, errors);
+        if (value.signum() < 0) return reject(field, "No puede ser negativo", errors);
+        if (value.stripTrailingZeros().scale() > 2) return reject(field, "Debe tener como máximo 2 decimales", errors);
+        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "Excede el máximo permitido", errors);
+        return true;
+    }
+
+    private static boolean percent(BigDecimal value, String field, ValidationErrors errors) {
+        if (value == null) return required(null, field, errors);
+        if (value.signum() < 0 || value.compareTo(HUNDRED) > 0) {
+            return reject(field, "Debe estar entre 0 y 100", errors);
+        }
+        if (value.stripTrailingZeros().scale() > 2) return reject(field, "Debe tener como máximo 2 decimales", errors);
+        return true;
+    }
+
+    private static boolean required(Object value, String field, ValidationErrors errors) {
+        if (value == null) {
+            errors.reject(field, REQUIRED);
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean reject(String field, String message, ValidationErrors errors) {
+        errors.reject(field, message);
+        return false;
+    }
+}

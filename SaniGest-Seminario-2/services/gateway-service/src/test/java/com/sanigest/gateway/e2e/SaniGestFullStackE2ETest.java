@@ -5,7 +5,6 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.util.Map;
-import java.util.UUID;
 
 import static com.sanigest.gateway.e2e.E2EHttp.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -65,9 +64,12 @@ class SaniGestFullStackE2ETest {
     String kcBase()  { return STACK.keycloakBase(); }
 
     /** Registra un usuario en Keycloak con correo no verificado, espera el correo y lo verifica. */
-    /** RNC ficticio de 9 dígitos, único por ejecución. */
+    /** RNC ficticio de 9 dígitos con dígito verificador válido, único por ejecución. */
     static String taxId() {
-        return String.format("%09d", java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000_000, 1_000_000_000));
+        return java.util.concurrent.ThreadLocalRandom.current().ints(100_000_000, 1_000_000_000)
+            .mapToObj(Integer::toString)
+            .filter(com.sanigest.validation.DominicanTaxId::isValidRnc)
+            .findFirst().orElseThrow();
     }
 
     String registerAndVerify(String email, String password) throws Exception {
@@ -360,7 +362,7 @@ class SaniGestFullStackE2ETest {
         assertEquals("BILLER", mem.path("data").path("role").asText());
 
         // Segunda aceptación (repetición): idempotente, no crea duplicado
-        JsonNode a2 = gatewayPost(gw(), "/invitations/" + invId + "/accept", t6.access(), Map.of("token", tok6));
+        gatewayPost(gw(), "/invitations/" + invId + "/accept", t6.access(), Map.of("token", tok6));
         // Debe ser 200 idempotente o 400/409 — en ningún caso crea segunda membresía
         JsonNode mem2 = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t6.access());
         assertEquals("BILLER", mem2.path("data").path("role").asText(), "membresía no duplicada");
@@ -603,25 +605,25 @@ class SaniGestFullStackE2ETest {
         // existingUser: CASHIER en company1, VIEWER en company2
         JsonNode perms1 = gatewayGet(gw(), "/companies/" + companyId + "/permissions/me", existingTokens.access());
         assertTrue(perms1.path("success").asBoolean());
-        boolean hasSalesCreate = false;
+        boolean hasPaymentsCreate = false;
         for (JsonNode p : perms1.path("data").path("permissions")) {
-            if ("SALES_CREATE".equals(p.asText())) { hasSalesCreate = true; break; }
+            if ("PAYMENTS_CREATE".equals(p.asText())) { hasPaymentsCreate = true; break; }
         }
-        assertTrue(hasSalesCreate, "CASHIER tiene SALES_CREATE en company1");
+        assertTrue(hasPaymentsCreate, "CASHIER tiene PAYMENTS_CREATE en company1");
 
         JsonNode perms2 = gatewayGet(gw(), "/companies/" + company2Id + "/permissions/me", existingTokens.access());
         assertTrue(perms2.path("success").asBoolean());
-        boolean hasSalesCreate2 = false;
+        boolean hasPaymentsCreate2 = false;
         for (JsonNode p : perms2.path("data").path("permissions")) {
-            if ("SALES_CREATE".equals(p.asText())) { hasSalesCreate2 = true; break; }
+            if ("PAYMENTS_CREATE".equals(p.asText())) { hasPaymentsCreate2 = true; break; }
         }
-        assertFalse(hasSalesCreate2, "VIEWER no tiene SALES_CREATE en company2");
+        assertFalse(hasPaymentsCreate2, "VIEWER no tiene PAYMENTS_CREATE en company2");
 
         // Intentar usar permiso de company1 en company2: check debe devolver false
         JsonNode check = gatewayPost(gw(), "/companies/" + company2Id + "/permissions/check",
-            existingTokens.access(), Map.of("permissions", java.util.List.of("SALES_CREATE")));
+            existingTokens.access(), Map.of("permissions", java.util.List.of("PAYMENTS_CREATE")));
         assertTrue(check.path("success").asBoolean());
-        assertFalse(check.path("data").path("allowed").asBoolean(), "SALES_CREATE rechazado en company2");
+        assertFalse(check.path("data").path("allowed").asBoolean(), "PAYMENTS_CREATE rechazado en company2");
     }
 
     // =========================================================================================

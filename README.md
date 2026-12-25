@@ -8,7 +8,7 @@ ERP y sistema administrativo para pymes dominicanas: facturación con NCF, caja,
 |---|---|
 | [SaniGest-Seminario-2/](SaniGest-Seminario-2/) | Backend: microservicios Java 21 / Spring Boot ([README](SaniGest-Seminario-2/README.md)) |
 | [sanigest-frontend-seminario/](sanigest-frontend-seminario/) | Frontend: React + TypeScript + Vite ([README](sanigest-frontend-seminario/README.md)) |
-| [.github/](.github/) | CI con GitHub Actions |
+| [.github/](.github/) | CI con GitHub Actions ([qué hace cada workflow](SaniGest-Seminario-2/docs/ci.md)) |
 
 ## Arquitectura
 

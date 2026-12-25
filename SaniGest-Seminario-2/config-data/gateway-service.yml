@@ -37,6 +37,22 @@ gateway:
   cors:
     allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
+  # Limite de solicitudes por usuario autenticado (ratelimit/RateLimitWebFilter). Fail-open: si Redis cae o tarda mas
+  # que el timeout, la solicitud sigue; por eso Redis no forma parte de readiness. 429 con Retry-After al superarlo.
+  rate-limit:
+    enabled: ${GATEWAY_RATE_LIMIT_ENABLED:false}
+    requests: ${GATEWAY_RATE_LIMIT_REQUESTS:300}
+    writes: ${GATEWAY_RATE_LIMIT_WRITES:60}
+    window: ${GATEWAY_RATE_LIMIT_WINDOW:1m}
+    timeout: ${GATEWAY_RATE_LIMIT_TIMEOUT:200ms}
+
+spring.data.redis:
+  url: ${REDIS_URL:redis://localhost:6379}
+  timeout: ${REDIS_TIMEOUT:200ms}
+  connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
+
+management.health.redis.enabled: false
+
 eureka:
   client:
     service-url:
@@ -79,3 +95,24 @@ purchasing:
   grpc:
     target: ${PURCHASING_GRPC_TARGET:localhost:50054}
     timeout: ${PURCHASING_GRPC_TIMEOUT:10s}
+
+catalog:
+  grpc:
+    target: ${CATALOG_GRPC_TARGET:localhost:50055}
+    timeout: ${CATALOG_GRPC_TIMEOUT:10s}
+
+billing:
+  grpc:
+    target: ${BILLING_GRPC_TARGET:localhost:50056}
+    timeout: ${BILLING_GRPC_TIMEOUT:10s}
+
+analytics:
+  grpc:
+    target: ${ANALYTICS_GRPC_TARGET:localhost:50057}
+    timeout: ${ANALYTICS_GRPC_TIMEOUT:10s}
+
+# El asistente consulta varios servicios y a la IA antes de responder: necesita más tiempo que el resto.
+assistant:
+  grpc:
+    target: ${ASSISTANT_GRPC_TARGET:localhost:50058}
+    timeout: ${ASSISTANT_GRPC_TIMEOUT:65s}

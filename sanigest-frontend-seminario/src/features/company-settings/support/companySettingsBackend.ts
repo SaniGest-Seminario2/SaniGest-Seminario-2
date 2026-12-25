@@ -56,6 +56,7 @@ export function initialCompanySettings(companyId: number, companyName = ''): Com
       receiptPrefix: 'REC-',
       showLogo: true,
       showContact: true,
+      emailInvoiceOnIssue: false,
     },
     updatedAt: null,
     updatedBy: null,

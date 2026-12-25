@@ -1,6 +1,6 @@
 # API de clientes (Customer Service)
 
-Alta de clientes de una empresa: formulario **Clientes → Nuevo cliente** del frontend.
+Alta y edición de clientes de una empresa: formularios **Clientes → Nuevo cliente** y **Editar** del frontend.
 
 ## Arquitectura
 
@@ -26,8 +26,8 @@ Permiso: `CUSTOMERS_CREATE` (OWNER, ADMIN, BILLER; ver [company-rbac.md](company
 | `customerType` | Tipo de cliente | Sí | `INDIVIDUAL` (persona física), `LEGAL_ENTITY` (persona jurídica) |
 | `fullName` | Nombre completo | Sí | ≤ 200 |
 | `taxId` | Cédula o RNC | Según comprobante | Con o sin guiones. Física: cédula (11) o RNC (9); jurídica: RNC (9). Se valida el dígito verificador y se guarda solo con dígitos. Único por empresa |
-| `primaryPhone` | Teléfono principal | No | 7–20: dígitos, `+`, espacios, guiones, paréntesis |
-| `email` | Correo electrónico | No | Se guarda en minúsculas |
+| `primaryPhone` | Teléfono principal | Con `CREDIT`/`BOTH`, si falta `email` | 10 dígitos con área 809, 829 u 849; extranjero con `+` y código de país (máx. 20 caracteres) |
+| `email` | Correo electrónico | Con `CREDIT`/`BOTH`, si falta `primaryPhone` | Se guarda en minúsculas |
 | `secondaryPhone` | Teléfono alternativo | No | Como `primaryPhone` |
 | `address` | Dirección | No | ≤ 300 |
 | `province` / `municipality` | Provincia / Municipio | No | ≤ 100 |
@@ -37,6 +37,9 @@ Permiso: `CUSTOMERS_CREATE` (OWNER, ADMIN, BILLER; ver [company-rbac.md](company
 | `category` | Categoría | No | `REGULAR` (defecto), `FREQUENT`, `WHOLESALE`, `CORPORATE` |
 | `status` | Estado | No | `ACTIVE` (defecto), `INACTIVE` |
 | `notes` | Observaciones | No | ≤ 1000 |
+
+A crédito hace falta un teléfono principal o un correo para poder cobrar. Si faltan los dos, el error llega en
+`primaryPhone`: `Con crédito, indica un teléfono o un correo`.
 
 Cualquier otra propiedad es 400 (`campo: campo no permitido`). El actor (`createdBy`) sale del JWT.
 
@@ -54,7 +57,7 @@ Cualquier otra propiedad es 400 (`campo: campo no permitido`). El actor (`create
 ```
 
 201 → `ApiResponse.success("Cliente registrado correctamente", cliente)`, con `id` (UUID), los campos normalizados,
-`createdBy`, `createdAt` y `updatedAt` (ISO-8601 UTC). Los opcionales sin valor son `null`.
+`createdBy`, `createdAt`, `updatedAt` (ISO-8601 UTC) y `version`. Los opcionales sin valor son `null`.
 
 | Situación | HTTP |
 |---|---|
@@ -63,6 +66,17 @@ Cualquier otra propiedad es 400 (`campo: campo no permitido`). El actor (`create
 | Sin membresía activa o sin `CUSTOMERS_CREATE` | 403 (mensaje único, no revela si la empresa existe) |
 | Documento ya registrado en la empresa | 409 |
 | Company/User Service caídos o lentos | 503 / 504 (no se reintenta: tras un 504 el alta pudo confirmarse; repetirla da 409) |
+
+## `PUT /companies/{companyId}/customers/{customerId}`
+
+Permiso: `CUSTOMERS_UPDATE` (OWNER, ADMIN, BILLER). Se conserva con la suscripción vencida, para poder corregir el cliente
+de una factura que la DGII rechazó ([electronic-invoicing.md](electronic-invoicing.md)).
+
+- Cuerpo: el del alta más `version` (obligatoria, la de la última ficha leída). Reemplaza todos los campos editables: un
+  opcional que no se envía queda vacío o con su valor por defecto. Mismas reglas que el alta.
+- 200 → `"Cliente actualizado correctamente"` y la ficha con la `version` nueva.
+- 404 si no existe en la empresa. 409 si otra persona lo modificó antes o si el documento es de otro cliente.
+- Las facturas ya emitidas conservan los datos con los que se emitieron.
 
 ## Datos y seguridad
 

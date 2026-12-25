@@ -14,11 +14,11 @@ spring:
     hibernate:
       ddl-auto: ${PURCHASING_DDL_AUTO:update}
 
-  # Indice unico parcial (company_id, tax_id) y CHECK que Hibernate no expresa. Scripts idempotentes.
+  # Indices unicos parciales, CHECK y el correlativo por empresa que Hibernate no expresa. Scripts idempotentes.
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/suppliers.sql
+      schema-locations: classpath:db/suppliers.sql,classpath:db/purchases.sql,classpath:db/payables.sql,classpath:db/sanigest-outbox.sql
 
   security:
     oauth2:
@@ -67,6 +67,12 @@ company:
     target: ${COMPANY_GRPC_TARGET:localhost:50051}
     timeout: ${COMPANY_GRPC_TIMEOUT:10s}
 
+# Productos de las lineas de compra (GetProduct, delegado con el JWT del usuario: exige su PRODUCTS_READ).
+catalog:
+  grpc:
+    target: ${CATALOG_GRPC_TARGET:localhost:50055}
+    timeout: ${CATALOG_GRPC_TIMEOUT:3s}
+
 # Audiencia obligatoria (claim aud) de los access tokens de usuario, en HTTP y en gRPC (libraries/security).
 sanigest:
   security:
@@ -81,6 +87,12 @@ sanigest:
         - client-id: sanigest-gateway-service
           methods:
             - sanigest.purchasing.v1.SupplierService/*
+            - sanigest.purchasing.v1.PurchaseService/*
+            - sanigest.purchasing.v1.PayableService/*
+        # Proveedor principal de un articulo: solo la ficha, con el permiso SUPPLIERS_READ del usuario delegado.
+        - client-id: sanigest-catalog-service
+          methods:
+            - sanigest.purchasing.v1.SupplierService/GetSupplier
     # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
     # El secreto no tiene valor por defecto: sin PURCHASING_SERVICE_CLIENT_SECRET el servicio no arranca.
     service-client:
@@ -113,3 +125,25 @@ management.health.redis.enabled: false
 # Identidad del actor (issuer, sub) -> UUID interno. El TTL es lo que tarda una suspension en surtir efecto aqui.
 purchasing.current-user-cache:
   ttl: ${PURCHASING_CURRENT_USER_CACHE_TTL:60s}
+
+# Transactional Outbox (libraries/outbox): movimientos de stock hacia Catalog Service. Kafka no forma parte de
+# readiness: sin broker los eventos esperan en outbox_events y se publican despues (at-least-once).
+# publish-timeout > kafka.max-block + kafka.delivery-timeout y lease-duration >= 2 x publish-timeout (se valida al arrancar).
+sanigest.outbox:
+  enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
+  batch-size: ${OUTBOX_BATCH_SIZE:50}
+  lease-duration: ${OUTBOX_LEASE_DURATION:2m}
+  publish-timeout: ${OUTBOX_PUBLISH_TIMEOUT:15s}
+  max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+  initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
+  max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+purchasing.events:
+  stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
+  # Documentos registrados (compras, gastos, activos) para analitica. Clave = companyId.
+  purchases-topic: ${PURCHASING_PURCHASES_TOPIC:purchasing.purchases.v1}
+  # Pagos a proveedores para "Ingresos y egresos" (Billing Service). Clave = companyId.
+  supplier-payments-topic: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:purchasing.supplier-payments.v1}

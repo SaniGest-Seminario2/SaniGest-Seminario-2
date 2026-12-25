@@ -1,0 +1,198 @@
+import { useState } from 'react'
+import { useAppSelector } from '@/app/hooks'
+import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { getErrorMessage, isApiError, isUncertainWrite, parseFieldErrors } from '@/shared/api'
+import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
+import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { formatMoney } from '@/shared/lib/money'
+import { Alert, Button, Modal, MoneyInput, TextAreaField } from '@/shared/ui'
+import { useCloseSessionMutation, useGetCurrentSessionQuery, useOpenSessionMutation } from './api/cashApi'
+import {
+  cashDifference, closingNotesRequired, COUNTED_REQUIRED, differenceTone, FLOAT_REQUIRED, NOTES_MAX, NOTES_REQUIRED,
+} from './model/cashMath'
+import { ALREADY_OPEN, closingPrompt, OPENING_PROMPT, SESSION_CHANGED, UNCERTAIN } from './model/texts'
+import type { CashSession, CloseSessionRequest } from './model/types'
+import styles from './Cash.module.css'
+
+export const OPEN_TITLE = 'Apertura de caja'
+export const CLOSE_TITLE = 'Arqueo y cierre de caja'
+export const CONFIRM_CLOSE = 'Confirmar cierre'
+
+type Props = {
+  /** `null` = cerrado; `'open'` abre la caja; un turno, su arqueo. */
+  mode: 'open' | CashSession | null
+  onClose: () => void
+  onOpened: () => void
+  /** Al abrir, el 409 era un turno ya abierto (otra pestaña, por ejemplo): se muestra ese turno. */
+  onAlreadyOpen: () => void
+  onClosed: (session: CashSession) => void
+}
+
+/** `#panel-turno` de la maqueta dentro del modal accesible: apertura con fondo inicial, o arqueo con confirmación. */
+export function SessionDialog({ mode, onClose, onOpened, onAlreadyOpen, onClosed }: Props) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Modal open={mode !== null} title={mode === 'open' ? OPEN_TITLE : CLOSE_TITLE} onClose={onClose} busy={busy}>
+      {mode === 'open' && <OpenForm onClose={onClose} onOpened={onOpened} onAlreadyOpen={onAlreadyOpen} onBusy={setBusy} />}
+      {mode !== null && mode !== 'open' && <CloseForm session={mode} onClose={onClose} onClosed={onClosed} onBusy={setBusy} />}
+    </Modal>
+  )
+}
+
+function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onClose' | 'onOpened' | 'onAlreadyOpen'> & { onBusy: (b: boolean) => void }) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const [openSession] = useOpenSessionMutation()
+  const { refetch } = useGetCurrentSessionQuery({ companyId })
+  const idempotency = useIdempotencyKey()
+  const [amount, setAmount] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ text: string; retry?: string } | null>(null)
+
+  async function send(openingFloat: string) {
+    onBusy(true)
+    try {
+      const body = { openingFloat }
+      const result = await openSession({ companyId, body, idempotencyKey: idempotency.keyFor(body) })
+      if (result.data) {
+        onOpened()
+        return
+      }
+      const failure = result.error
+      if (isUncertainWrite(failure)) setNotice({ text: UNCERTAIN, retry: openingFloat })
+      else if (isApiError(failure) && failure.status === 409) {
+        idempotency.renew()
+        const { data: current } = await refetch()
+        if (current && current.status === 'OPEN') onAlreadyOpen()
+        else setNotice({ text: getErrorMessage(failure) })
+      } else {
+        if (isApiError(failure) && failure.status === 400) idempotency.rejected()
+        const fields = isApiError(failure) ? parseFieldErrors(failure.detail) : {}
+        if (fields.openingFloat) setError(fields.openingFloat)
+        else setNotice({ text: getErrorMessage(failure) })
+      }
+    } finally {
+      onBusy(false)
+    }
+  }
+  const [submit, saving] = useSingleSubmit(send)
+
+  return (
+    <form noValidate onSubmit={(event) => {
+      event.preventDefault()
+      if (amount === '') setError(FLOAT_REQUIRED)
+      else void submit(amount)
+    }}>
+      <p>{OPENING_PROMPT}</p>
+      {notice && <Notice text={notice.text} onRetry={notice.retry !== undefined ? () => void submit(notice.retry as string) : undefined} saving={saving} />}
+      <MoneyInput label="Efectivo (RD$)" showPrefix={false} required allowEmpty value={amount} error={error ?? undefined}
+        onChange={(value) => { setAmount(value); setError(null) }} />
+      <div className={styles.actions}>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
+        <Button type="submit" loading={saving} loadingText="Abriendo…">Confirmar</Button>
+      </div>
+    </form>
+  )
+}
+
+function Notice({ text, onRetry, saving }: { text: string; onRetry?: () => void; saving: boolean }) {
+  return (
+    <Alert variant={onRetry || text === SESSION_CHANGED || text === ALREADY_OPEN ? 'info' : 'error'}>
+      <p>{text}</p>
+      {onRetry && <Button variant="link" onClick={onRetry} disabled={saving}>Reintentar</Button>}
+    </Alert>
+  )
+}
+
+type CloseProps = { session: CashSession; onClose: () => void; onClosed: (s: CashSession) => void; onBusy: (b: boolean) => void }
+
+function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const [closeSession] = useCloseSessionMutation()
+  const { data: fresh, refetch } = useGetCurrentSessionQuery({ companyId })
+  // Tras un 409 se usa el turno releído: su esperado y su versión.
+  const current = fresh && fresh.id === session.id ? fresh : session
+  const idempotency = useIdempotencyKey()
+  const [counted, setCounted] = useState('')
+  const [notes, setNotes] = useState('')
+  const [step, setStep] = useState<'form' | 'confirm'>('form')
+  const [errors, setErrors] = useState<{ countedCash?: string; notes?: string }>({})
+  const [notice, setNotice] = useState<{ text: string; retry?: CloseSessionRequest } | null>(null)
+  const expected = current.totals.expectedCash
+  const difference = cashDifference(counted, expected)
+  const tone = difference === null ? null : differenceTone(difference)
+  const needsNotes = closingNotesRequired(difference)
+
+  async function send(body: CloseSessionRequest) {
+    onBusy(true)
+    try {
+      const result = await closeSession({ companyId, sessionId: current.id, body, idempotencyKey: idempotency.keyFor(body) })
+      if (result.data) {
+        onClosed(result.data)
+        return
+      }
+      const failure = result.error
+      if (isUncertainWrite(failure)) setNotice({ text: UNCERTAIN, retry: body })
+      else if (isApiError(failure) && failure.status === 409) {
+        idempotency.renew()
+        setNotice({ text: SESSION_CHANGED })
+        setStep('form')
+        void refetch()
+      } else {
+        if (isApiError(failure) && failure.status === 400) idempotency.rejected()
+        const fields = isApiError(failure) ? parseFieldErrors(failure.detail) : {}
+        setStep('form')
+        if (fields.countedCash || fields.notes) setErrors({ countedCash: fields.countedCash, notes: fields.notes })
+        else setNotice({ text: getErrorMessage(failure) })
+      }
+    } finally {
+      onBusy(false)
+    }
+  }
+  const [submit, saving] = useSingleSubmit(send)
+
+  function review() {
+    const next: typeof errors = {}
+    if (counted === '') next.countedCash = COUNTED_REQUIRED
+    if (needsNotes && notes.trim() === '') next.notes = NOTES_REQUIRED
+    setErrors(next)
+    if (!next.countedCash && !next.notes) setStep('confirm')
+  }
+
+  const body: CloseSessionRequest = { countedCash: counted, notes: notes.trim() || null, version: current.version }
+  return (
+    <form noValidate onSubmit={(event) => {
+      event.preventDefault()
+      if (step === 'form') review()
+      else void submit(body)
+    }}>
+      <p>{closingPrompt(expected)}</p>
+      {notice && <Notice text={notice.text} onRetry={notice.retry ? () => void submit(notice.retry as CloseSessionRequest) : undefined} saving={saving} />}
+      {step === 'form' ? (
+        <>
+          <MoneyInput label="Efectivo (RD$)" showPrefix={false} required allowEmpty value={counted} error={errors.countedCash}
+            onChange={(value) => { setCounted(value); setErrors((e) => ({ ...e, countedCash: undefined })) }} />
+          <p className={`${styles.difference} ${tone ? styles[tone] : ''}`} aria-live="polite">
+            Diferencia: {difference === null ? '—' : formatMoney(difference)}
+          </p>
+          <div className={styles.notes}>
+            <TextAreaField label="Notas del arqueo" placeholder="Ej.: Faltan RD$ 50.00 por un cambio mal entregado" required={needsNotes} maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
+              hint={needsNotes ? 'Obligatorias si el contado no cuadra con el esperado.' : undefined}
+              onChange={(event) => { setNotes(event.target.value); setErrors((e) => ({ ...e, notes: undefined })) }} />
+          </div>
+        </>
+      ) : (
+        <dl className={styles.receipt}>
+          <dt>Esperado</dt><dd>{formatMoney(expected)}</dd>
+          <dt>Contado</dt><dd>{formatMoney(counted)}</dd>
+          <dt>Diferencia</dt><dd className={tone ? styles[tone] : undefined}>{formatMoney(difference ?? '0.00')}</dd>
+        </dl>
+      )}
+      <div className={styles.actions}>
+        <Button variant="secondary" disabled={saving} onClick={step === 'confirm' ? () => setStep('form') : onClose}>
+          {step === 'confirm' ? 'Volver' : 'Cancelar'}
+        </Button>
+        <Button type="submit" loading={saving} loadingText="Cerrando…">{step === 'confirm' ? CONFIRM_CLOSE : 'Confirmar'}</Button>
+      </div>
+    </form>
+  )
+}

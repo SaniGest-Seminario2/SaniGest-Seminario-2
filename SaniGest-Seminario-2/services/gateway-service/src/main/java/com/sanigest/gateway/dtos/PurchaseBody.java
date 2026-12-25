@@ -1,0 +1,47 @@
+package com.sanigest.gateway.dtos;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Ficha de una compra, gasto o activo. Dinero, cantidades y tasas son cadenas decimales; los opcionales sin valor son
+ * {@code null}. {@code paymentStatus} es {@code null} en los borradores.
+ */
+public record PurchaseBody(
+    String id,
+    long companyId,
+    String number,
+    String type,
+    String status,
+    String supplierId,
+    String supplierName,
+    String documentDate,
+    String supplierInvoiceNumber,
+    String receiptType,
+    String ncf,
+    String paymentCondition,
+    String dueDate,
+    String notes,
+    List<PurchaseLineBody> lines,
+    String receptionStatus,
+    String warehouse,
+    String assetCategory,
+    PurchaseExpenseBody expense,
+    String subtotal,
+    String discount,
+    String itbis,
+    String total,
+    String balance,
+    String paymentStatus,
+    long version,
+    String createdBy,
+    Instant createdAt,
+    Instant updatedAt
+) {
+
+    /** Sin NCF, notas ni importes: un log accidental no debe registrar datos fiscales. */
+    @Override
+    public String toString() {
+        return "PurchaseBody[id=" + id + ", type=" + type + ", status=" + status + "]";
+    }
+}

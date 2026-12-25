@@ -1,0 +1,388 @@
+package com.sanigest.gateway.controllers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.purchasing.v1.*;
+import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.purchasing.PurchaseServiceClient;
+
+import io.grpc.*;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+/**
+ * {@code /companies/{companyId}/purchases} contra un Purchasing Service gRPC simulado: forma de la solicitud por tipo,
+ * cabecera Idempotency-Key, reenvío del header Authorization y mapeo de la respuesta y de los errores.
+ */
+class PurchaseGatewayControllerTest {
+
+    private static final String TOKEN = "Bearer test-token";
+    private static final Metadata.Key<String> AUTHORIZATION =
+        Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+    private static final String ID = "00000000-0000-4000-b000-000100000011";
+    private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
+    private static final String SUPPLIER = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+    private static final String PRODUCT = "7b0e5c47-2f43-4f0a-9d5e-0c6f2a1b3c4d";
+
+    private final List<CreatePurchaseRequest> created = Collections.synchronizedList(new ArrayList<>());
+    private final List<UpdatePurchaseRequest> updated = Collections.synchronizedList(new ArrayList<>());
+    private final List<RegisterReceptionRequest> received = Collections.synchronizedList(new ArrayList<>());
+    private final List<ListPurchasesRequest> listed = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<Status> failWith = new AtomicReference<>();
+
+    private GrpcServer server;
+    private GrpcClient channel;
+    private WebTestClient web;
+
+    @BeforeEach
+    void start() throws Exception {
+        ServerInterceptor capture = new ServerInterceptor() {
+            @Override
+            public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers,
+                    ServerCallHandler<Q, R> next) {
+                receivedAuthorization.add(headers.get(AUTHORIZATION));
+                return next.startCall(call, headers);
+            }
+        };
+        server = new GrpcServer(0, InsecureServerCredentials.create(),
+            ServerInterceptors.intercept(new Backend(), capture)).start();
+        channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
+        web = WebTestClient.bindToController(
+                new PurchaseGatewayController(new PurchaseServiceClient(channel, Duration.ofSeconds(5))))
+            .webFilter(new CorrelationIdWebFilter())
+            .build();
+    }
+
+    @AfterEach
+    void stop() {
+        channel.close();
+        server.close();
+    }
+
+    private static Map<String, Object> purchaseBody() {
+        var line = new HashMap<String, Object>();
+        line.put("productId", PRODUCT);
+        line.put("quantity", "2");
+        line.put("unitCost", "100.00");
+        line.put("discountPercent", "10");
+        line.put("itbisRate", "18");
+        var body = new HashMap<String, Object>();
+        body.put("type", "PURCHASE");
+        body.put("supplierId", SUPPLIER);
+        body.put("documentDate", "2026-03-10");
+        body.put("receiptType", "CREDITO_FISCAL");
+        body.put("ncf", "B0100000001");
+        body.put("paymentCondition", "CREDIT");
+        body.put("dueDate", "2026-04-09");
+        body.put("status", "REGISTERED");
+        body.put("receptionStatus", "PENDING");
+        body.put("lines", List.of(line));
+        return body;
+    }
+
+    private WebTestClient.ResponseSpec post(Map<String, Object> body, String key) {
+        var spec = web.post().uri("/companies/10/purchases").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON);
+        if (key != null) spec = spec.header("Idempotency-Key", key);
+        return spec.bodyValue(body).exchange();
+    }
+
+    @Test
+    void requiresAuthorization() {
+        web.get().uri("/companies/10/purchases").exchange().expectStatus().isUnauthorized();
+        assertTrue(listed.isEmpty());
+    }
+
+    @Test
+    void createsForwardingTheBodyTheKeyAndTheAuthorization() {
+        post(purchaseBody(), KEY)
+            .expectStatus().isCreated()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Operación guardada correctamente")
+            .jsonPath("$.data.number").isEqualTo("CMP-000001")
+            .jsonPath("$.data.type").isEqualTo("PURCHASE")
+            .jsonPath("$.data.paymentStatus").isEqualTo("PENDING")
+            .jsonPath("$.data.receptionStatus").isEqualTo("PENDING")
+            .jsonPath("$.data.assetCategory").doesNotExist()
+            .jsonPath("$.data.expense").doesNotExist()
+            .jsonPath("$.data.lines[0].productName").isEqualTo("Papel bond")
+            .jsonPath("$.data.lines[0].description").doesNotExist()
+            .jsonPath("$.data.total").isEqualTo("212.40");
+
+        assertEquals(List.of(TOKEN), receivedAuthorization);
+        var request = created.getFirst();
+        assertEquals(KEY, request.getIdempotencyKey());
+        assertEquals(10, request.getPurchase().getCompanyId());
+        assertEquals(PurchaseType.PURCHASE_TYPE_PURCHASE, request.getPurchase().getType());
+        assertEquals(PaymentCondition.PAYMENT_CONDITION_CREDIT, request.getPurchase().getPaymentCondition());
+        assertEquals("100.00", request.getPurchase().getLines(0).getUnitCost());
+        assertFalse(request.getPurchase().hasExpense());
+    }
+
+    @Test
+    void listsTheReceptionsOfAPurchase() {
+        web.get().uri("/companies/10/purchases/" + ID + "/receptions").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.receptionStatus").isEqualTo("PARTIAL")
+            .jsonPath("$.data.purchaseVersion").isEqualTo(3)
+            .jsonPath("$.data.products[0].pending").isEqualTo("1.5")
+            .jsonPath("$.data.receptions[0].number").isEqualTo("RCP-000001")
+            .jsonPath("$.data.receptions[0].notes").doesNotExist();
+        web.get().uri("/companies/10/purchases/" + ID + "/receptions").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void registersAReceptionForwardingQuantitiesVersionAndKey() {
+        var body = new HashMap<String, Object>(Map.of("receptionDate", "2026-03-12", "purchaseVersion", 2,
+            "lines", List.of(Map.of("productId", PRODUCT, "quantity", "0.5"))));
+        reception(body, KEY).expectStatus().isCreated()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Recepción registrada correctamente")
+            .jsonPath("$.data.reception.lines[0].quantity").isEqualTo("0.5")
+            .jsonPath("$.data.purchase.receptionStatus").isEqualTo("PARTIAL");
+        var request = received.getFirst();
+        assertEquals(KEY, request.getIdempotencyKey());
+        assertEquals(2, request.getPurchaseVersion());
+        assertEquals(PRODUCT, request.getLines(0).getProductId());
+
+        reception(body, null).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
+        body.put("lines", List.of(Map.of("productId", PRODUCT, "quantity", 1, "unitCost", "5.00")));
+        reception(body, KEY).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("lines[0].unitCost: campo no permitido; "
+                + "lines[0].quantity: Debe ser texto");
+        assertEquals(1, received.size());
+    }
+
+    private WebTestClient.ResponseSpec reception(Map<String, Object> body, String key) {
+        var spec = web.post().uri("/companies/10/purchases/" + ID + "/receptions").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON);
+        if (key != null) spec = spec.header("Idempotency-Key", key);
+        return spec.bodyValue(body).exchange();
+    }
+
+    @Test
+    void idempotencyKeyIsRequiredAndMustBeAUuid() {
+        post(purchaseBody(), null).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
+        post(purchaseBody(), "abc").expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Debe ser un UUID válido");
+        assertTrue(created.isEmpty());
+    }
+
+    @Test
+    void rejectsPropertiesOfAnotherTypeAndReportsLinePaths() {
+        var body = purchaseBody();
+        body.put("assetCategory", "FURNITURE");
+        body.put("expense", Map.of("concept", "x"));
+        body.put("lines", List.of(Map.of("description", "Escritorio", "quantity", 2), "no-es-objeto"));
+        post(body, KEY).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("assetCategory: campo no permitido; "
+                + "expense: campo no permitido; lines[1]: Debe ser un objeto; "
+                + "lines[0].description: campo no permitido; lines[0].quantity: Debe ser texto");
+        assertTrue(created.isEmpty());
+    }
+
+    @Test
+    void expenseBlockIsForwarded() {
+        var body = new HashMap<String, Object>();
+        body.put("type", "EXPENSE");
+        body.put("supplierId", SUPPLIER);
+        body.put("documentDate", "2026-03-10");
+        body.put("receiptType", "CONSUMO");
+        body.put("paymentCondition", "CASH");
+        body.put("status", "DRAFT");
+        body.put("expense", Map.of("category", "RENT", "concept", "Alquiler", "amount", "25000.00",
+            "itbisRate", "18"));
+        post(body, KEY).expectStatus().isCreated();
+        var expense = created.getFirst().getPurchase().getExpense();
+        assertEquals(ExpenseCategory.EXPENSE_CATEGORY_RENT, expense.getCategory());
+        assertEquals("25000.00", expense.getAmount());
+
+        body.put("expense", Map.of("category", "LUZ"));
+        post(body, KEY).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").value(details ->
+                assertTrue(details.toString().startsWith("expense.category: Valor no permitido")));
+    }
+
+    @Test
+    void listForwardsFiltersAndReturnsTheSummary() {
+        web.get().uri("/companies/10/purchases?search=luz&type=EXPENSE&status=DRAFT&from=2026-01-01&to=2026-03-31"
+                + "&sort=documentDate&page=1&size=5")
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.items[0].number").isEqualTo("CMP-000002")
+            .jsonPath("$.data.items[0].paymentStatus").doesNotExist()
+            .jsonPath("$.data.items[0].status").isEqualTo("DRAFT")
+            .jsonPath("$.data.summary.expenses").isEqualTo("1180.00")
+            .jsonPath("$.data.totalElements").isEqualTo(1);
+        var request = listed.getFirst();
+        assertEquals("luz", request.getQuery());
+        assertEquals(PurchaseType.PURCHASE_TYPE_EXPENSE, request.getType());
+        assertEquals(PurchaseListStatus.PURCHASE_LIST_STATUS_DRAFT, request.getStatus());
+        assertEquals("2026-01-01", request.getFrom());
+        assertEquals(PurchaseSort.PURCHASE_SORT_DOCUMENT_DATE_ASC, request.getSort());
+        assertEquals(5, request.getSize());
+    }
+
+    @Test
+    void invalidListFiltersAreRejected() {
+        web.get().uri("/companies/10/purchases?type=OTRO&sort=-number").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("type: Valor no permitido. Valores: PURCHASE, EXPENSE, ASSET; "
+                + "sort: Valor no permitido. Valores: -documentDate, documentDate");
+        assertTrue(listed.isEmpty());
+    }
+
+    @Test
+    void updateRequiresTheVersionAndMapsConflicts() {
+        var body = purchaseBody();
+        web.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
+            .expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("version: Es obligatorio");
+
+        body.put("version", 3);
+        web.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
+            .expectStatus().isOk();
+        assertEquals(3, updated.getFirst().getVersion());
+        assertEquals(ID, updated.getFirst().getPurchaseId());
+
+        failWith.set(Status.ALREADY_EXISTS.withDescription("El registro ya fue registrado y no se puede editar"));
+        web.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
+            .expectStatus().isEqualTo(409);
+    }
+
+    @Test
+    void serviceValidationErrorsAreA400WithDetails() {
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("lines[0].productId: El producto no existe en la empresa"));
+        post(purchaseBody(), KEY).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("lines[0].productId: El producto no existe en la empresa");
+    }
+
+    private final class Backend extends PurchaseServiceGrpc.PurchaseServiceImplBase {
+
+        private boolean failed(StreamObserver<?> observer) {
+            Status failure = failWith.get();
+            if (failure != null) {
+                observer.onError(failure.asRuntimeException());
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public void createPurchase(CreatePurchaseRequest request, StreamObserver<PurchaseResponse> observer) {
+            created.add(request);
+            if (failed(observer)) return;
+            observer.onNext(response(request.getPurchase(), 0));
+            observer.onCompleted();
+        }
+
+        @Override
+        public void updatePurchase(UpdatePurchaseRequest request, StreamObserver<PurchaseResponse> observer) {
+            updated.add(request);
+            if (failed(observer)) return;
+            observer.onNext(response(request.getPurchase(), request.getVersion() + 1));
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getPurchase(GetPurchaseRequest request, StreamObserver<PurchaseResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(response(PurchaseInput.newBuilder().setType(PurchaseType.PURCHASE_TYPE_PURCHASE)
+                .setStatus(PurchaseStatus.PURCHASE_STATUS_DRAFT).build(), 1));
+            observer.onCompleted();
+        }
+
+        @Override
+        public void listPurchases(ListPurchasesRequest request, StreamObserver<ListPurchasesResponse> observer) {
+            listed.add(request);
+            if (failed(observer)) return;
+            observer.onNext(ListPurchasesResponse.newBuilder()
+                .addPurchases(PurchaseSummary.newBuilder().setId(ID).setNumber("CMP-000002").setConcept("Luz")
+                    .setSupplierId(SUPPLIER).setSupplierName("Edesur").setDocumentDate("2026-03-10")
+                    .setType(PurchaseType.PURCHASE_TYPE_EXPENSE).setTotal("1180.00").setBalance("0.00")
+                    .setStatus(PurchaseStatus.PURCHASE_STATUS_DRAFT))
+                .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize())
+                    .setTotalElements(1).setTotalPages(1))
+                .setSummary(PurchaseTotals.newBuilder().setPurchases("0.00").setExpenses("1180.00")
+                    .setAssets("0.00").setOutstanding("0.00").setPaid("1180.00").setTotal("1180.00"))
+                .build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void listReceptions(ListReceptionsRequest request, StreamObserver<PurchaseReceptions> observer) {
+            if (failed(observer)) return;
+            observer.onNext(receptions());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void registerReception(RegisterReceptionRequest request,
+                StreamObserver<RegisterReceptionResponse> observer) {
+            received.add(request);
+            if (failed(observer)) return;
+            observer.onNext(RegisterReceptionResponse.newBuilder().setReception(receptions().getReceptions(0))
+                .setDetail(receptions()).build());
+            observer.onCompleted();
+        }
+
+        private PurchaseReceptions receptions() {
+            return PurchaseReceptions.newBuilder().setPurchaseId(ID).setPurchaseVersion(3)
+                .setReceptionStatus(ReceptionStatus.RECEPTION_STATUS_PARTIAL)
+                .addProducts(ReceptionProduct.newBuilder().setProductId(PRODUCT).setProductName("Papel bond")
+                    .setOrdered("2").setReceived("0.5").setPending("1.5"))
+                .addReceptions(Reception.newBuilder().setId(KEY).setNumber("RCP-000001").setReceptionDate("2026-03-12")
+                    .setCreatedBy("Luis Gómez").addLines(ReceptionLine.newBuilder().setProductId(PRODUCT)
+                        .setProductName("Papel bond").setQuantity("0.5")))
+                .build();
+        }
+
+        private PurchaseResponse response(PurchaseInput input, long version) {
+            var registered = input.getStatus() == PurchaseStatus.PURCHASE_STATUS_REGISTERED;
+            var builder = PurchaseResponse.newBuilder()
+                .setId(ID).setCompanyId(10).setNumber("CMP-000001").setType(input.getType())
+                .setStatus(input.getStatus()).setSupplierId(SUPPLIER).setSupplierName("Distribuidora Sol")
+                .setDocumentDate("2026-03-10").setReceiptType(ReceiptType.RECEIPT_TYPE_CREDITO_FISCAL)
+                .setPaymentCondition(PaymentCondition.PAYMENT_CONDITION_CREDIT).setDueDate("2026-04-09")
+                .setReceptionStatus(input.getReceptionStatus())
+                .setSubtotal("200.00").setDiscount("20.00").setItbis("32.40").setTotal("212.40")
+                .setBalance(registered ? "212.40" : "0.00")
+                .setPaymentStatus(registered ? PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_PENDING
+                    : PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_UNSPECIFIED)
+                .setCreatedBy("16e6b328-d953-4ebc-a277-c301a0ac182d").setVersion(version);
+            if (input.getType() == PurchaseType.PURCHASE_TYPE_EXPENSE) {
+                builder.setExpense(Expense.newBuilder().setCategory(input.getExpense().getCategory())
+                    .setConcept(input.getExpense().getConcept()).setAmount("25000.00").setItbisRate("18.00")
+                    .setItbis("4500.00").setTotal("29500.00"));
+            } else {
+                builder.addLines(PurchaseLine.newBuilder().setProductId(PRODUCT).setProductName("Papel bond")
+                    .setQuantity("2").setUnitCost("100.00").setDiscountPercent("10.00").setItbisRate("18.00")
+                    .setSubtotal("200.00").setDiscount("20.00").setItbis("32.40").setTotal("212.40"));
+            }
+            return builder.build();
+        }
+    }
+}

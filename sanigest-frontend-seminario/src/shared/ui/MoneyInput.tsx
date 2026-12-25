@@ -19,6 +19,8 @@ type MoneyInputProps = {
    * monto en cero se muestra como "0", como en la maqueta.
    */
   showPrefix?: boolean
+  /** Distingue "sin escribir" (`''`) de cero, para que un monto obligatorio pueda validarse. */
+  allowEmpty?: boolean
   ref?: Ref<HTMLInputElement>
 }
 
@@ -28,22 +30,22 @@ type MoneyInputProps = {
  * solo presentación. Pensado para `Controller` de react-hook-form.
  */
 export function MoneyInput({ label, value, onChange, onBlur, name, error, hint, required, disabled, showPrefix = true,
-  ref }: MoneyInputProps) {
+  allowEmpty = false, ref }: MoneyInputProps) {
   const [draft, setDraft] = useState<string | null>(null)
-  const display = draft ?? (!showPrefix && value === '0.00' ? '0' : formatMoneyAmount(value))
+  const display = draft ?? (allowEmpty && value === '' ? '' : !showPrefix && value === '0.00' ? '0' : formatMoneyAmount(value))
   return (
     <FormField label={label} error={error} hint={hint} required={required}>
       {(control) => (
         <div className={showPrefix ? styles.money : undefined}>
           {showPrefix && <span className={styles.moneyPrefix} aria-hidden="true">RD$</span>}
-          <input {...control} ref={ref} name={name} type="text" inputMode="decimal" autoComplete="off"
+          <input {...control} ref={ref} name={name} type="text" placeholder="0.00" inputMode="decimal" autoComplete="off"
             className={showPrefix ? `${styles.control} ${styles.moneyControl}` : styles.control} disabled={disabled} value={display}
             // Con 0.00 se empieza vacío: así lo escrito no queda detrás de los ceros.
             onFocus={() => setDraft(value === '0.00' ? '' : value)}
             onChange={(event) => {
               const next = sanitizeMoneyDraft(event.target.value)
               setDraft(next)
-              onChange(normalizeMoney(next) ?? '0.00')
+              onChange(allowEmpty && next === '' ? '' : normalizeMoney(next) ?? '0.00')
             }}
             onBlur={() => {
               setDraft(null)

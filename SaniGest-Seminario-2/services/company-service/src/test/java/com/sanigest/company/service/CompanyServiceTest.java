@@ -27,7 +27,7 @@ class CompanyServiceTest {
     private final CompanyRepository companies = mock(CompanyRepository.class);
     private final CompanyMembershipRepository memberships = mock(CompanyMembershipRepository.class);
     private final AuditTrail audit = mock(AuditTrail.class);
-    private final CompanyService service = new CompanyService(companies, memberships, audit);
+    private final CompanyService service = new CompanyService(companies, memberships, audit, mock(SubscriptionService.class));
 
     @org.junit.jupiter.api.BeforeEach
     void membershipSaveReturnsTheEntity() {

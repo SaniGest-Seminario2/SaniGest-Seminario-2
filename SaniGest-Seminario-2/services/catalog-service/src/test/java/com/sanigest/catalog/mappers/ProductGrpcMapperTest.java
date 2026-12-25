@@ -1,0 +1,163 @@
+package com.sanigest.catalog.mappers;
+
+import static com.sanigest.catalog.support.ProductCommands.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.catalog.dtos.ProductDetail;
+import com.sanigest.catalog.entity.Product;
+import com.sanigest.contract.catalog.v1.CreateProductRequest;
+import com.sanigest.contract.catalog.v1.ListProductsRequest;
+import com.sanigest.contract.catalog.v1.ProductCategory;
+import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ProductType;
+import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.StockStatus;
+import com.sanigest.contract.catalog.v1.UpdateProductRequest;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import jakarta.validation.Validation;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+class ProductGrpcMapperTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final UUID SUPPLIER = UUID.fromString("2c1f9a3e-5b7d-4e8f-9a0b-1c2d3e4f5a6b");
+
+    private final ProductGrpcMapper mapper =
+        new ProductGrpcMapper(Validation.buildDefaultValidatorFactory().getValidator());
+
+    @Test
+    void normalizesTextsAndDecimals() {
+        var command = mapper.toCommand(valid().setName("  Tinta ").setSku(" ").setCost("850").setPrice("1250.5")
+            .setTrackInventory(true).setInitialStock("2.50000").setMinStock("5.0")
+            .setMainSupplierId(SUPPLIER.toString()).build());
+        assertEquals("Tinta", command.name());
+        assertNull(command.sku());
+        assertNull(command.category());
+        assertEquals(dec("850.00"), command.cost());
+        assertEquals(dec("1250.50"), command.price());
+        assertEquals(0, command.initialStock().compareTo(dec("2.5")));
+        assertEquals(SUPPLIER, command.mainSupplierId());
+    }
+
+    @Test
+    void reportsEveryMissingField() {
+        assertInvalid("companyId: Debe ser un identificador positivo; cost: Es obligatorio; name: Es obligatorio; "
+            + "price: Es obligatorio; status: Es obligatorio; taxRate: Es obligatorio; type: Es obligatorio; "
+            + "unit: Es obligatorio", () -> mapper.toCommand(CreateProductRequest.getDefaultInstance()));
+    }
+
+    @Test
+    void rejectsInvalidAmountsQuantitiesAndLengths() {
+        for (String amount : new String[] {"-1", "1.005", "1e5", "abc", "12345678901234", "1,000.00"}) {
+            assertInvalid("cost: Debe ser un monto válido, mayor o igual que 0, con 2 decimales",
+                () -> mapper.toCommand(valid().setCost(amount).build()));
+        }
+        assertInvalid("initialStock: Debe ser una cantidad válida, mayor o igual que 0; maxStock: Debe ser una cantidad "
+            + "válida, mayor o igual que 0; minStock: Debe tener como máximo 4 decimales",
+            () -> mapper.toCommand(valid().setTrackInventory(true).setInitialStock("-1").setMinStock("1.00001")
+                .setMaxStock("1234567890123").build()));
+        assertInvalid("taxRate: Valor no permitido. Valores: 18.00, 16.00, 0.00",
+            () -> mapper.toCommand(valid().setTaxRate("17.00").build()));
+        assertInvalid("mainSupplierId: El proveedor no existe en la empresa; name: Debe tener como máximo 200 "
+            + "caracteres; sku: Debe tener como máximo 50 caracteres",
+            () -> mapper.toCommand(valid().setName("a".repeat(201)).setSku("a".repeat(51)).setMainSupplierId("1-1-1-1-1")
+                .build()));
+    }
+
+    @Test
+    void updateRejectsInitialStockAndAnInvalidIdIsNotFound() {
+        var request = UpdateProductRequest.newBuilder().setProductId(SUPPLIER.toString()).setVersion(3)
+            .setProduct(valid()).build();
+        assertEquals(3, mapper.toCommand(request).expectedVersion());
+        assertInvalid("initialStock: campo no permitido", () -> mapper.toCommand(request.toBuilder()
+            .setProduct(valid().setTrackInventory(true).setInitialStock("5")).build()));
+        for (String id : new String[] {"", "abc", "1-1-1-1-1"}) {
+            assertEquals(ErrorCode.NOT_FOUND,
+                assertThrows(ServiceException.class, () -> mapper.toProductId(id)).getCode());
+        }
+    }
+
+    @Test
+    void responseCarriesCalculatedValuesWithoutTrailingZeros() {
+        var product = Product.create(withSupplier(tracked(10, "Tinta", "PRO-005", "3.0000", "5.5000"), SUPPLIER),
+            "PRO-005", ACTOR);
+        var response = mapper.toResponse(new ProductDetail(product, "Sol", true));
+        assertEquals("1475.00", response.getFinalPrice());
+        assertEquals("400.00", response.getGrossProfit());
+        assertEquals("32.00", response.getGrossMargin());
+        assertEquals("3", response.getCurrentStock());
+        assertEquals("5.5", response.getMinStock());
+        assertEquals("", response.getMaxStock());
+        assertEquals("2550.00", response.getStockValue());
+        assertEquals(StockStatus.STOCK_STATUS_LOW, response.getStockStatus());
+        assertEquals(ProductCategory.PRODUCT_CATEGORY_TECHNOLOGY, response.getCategory());
+        assertEquals("Sol", response.getMainSupplierName());
+        assertEquals("5.5", mapper.toListItem(product, true).getMinStock());
+        assertEquals("850.00", mapper.toListItem(product, true).getCost());
+    }
+
+    @Test
+    void withoutCostPermissionNothingRevealsTheCost() {
+        var product = Product.create(tracked(10, "Tinta", "PRO-005", "3.0000", "5.5000"), "PRO-005", ACTOR);
+        var response = mapper.toResponse(new ProductDetail(product, null, false));
+        assertEquals("", response.getCost());
+        assertEquals("", response.getGrossProfit());
+        assertEquals("", response.getGrossMargin());
+        assertEquals("", response.getStockValue());
+        assertEquals("", mapper.toListItem(product, false).getCost());
+        // Lo que necesita para vender sigue llegando.
+        assertEquals("1250.00", response.getPrice());
+        assertEquals("1475.00", response.getFinalPrice());
+        assertEquals("3", response.getCurrentStock());
+    }
+
+    @Test
+    void untrackedArticleHasNoStockData() {
+        var product = Product.create(service(10, "Consultoría", "SER-001"), "SER-001", ACTOR);
+        var response = mapper.toResponse(new ProductDetail(product, null, true));
+        assertEquals("", response.getCurrentStock());
+        assertEquals("", response.getStockValue());
+        assertEquals(StockStatus.STOCK_STATUS_UNSPECIFIED, response.getStockStatus());
+        assertEquals("", response.getMainSupplierName());
+    }
+
+    @Test
+    void queryAppliesDefaultsAndLimits() {
+        var query = mapper.toQuery(ListProductsRequest.newBuilder().setCompanyId(10).build());
+        assertEquals(20, query.size());
+        assertNull(query.type());
+        assertNull(query.stockStatus());
+        assertThrows(ServiceException.class,
+            () -> mapper.toQuery(ListProductsRequest.newBuilder().setCompanyId(10).setSize(101).build()));
+    }
+
+    /** {@code UNSPECIFIED} y {@code UNRECOGNIZED} no existen en el dominio. */
+    @Test
+    void everyContractEnumHasItsDomainValue() {
+        assertEquals(ProductType.values().length - 2, com.sanigest.catalog.enums.ProductType.values().length);
+        assertEquals(ProductCategory.values().length - 2, com.sanigest.catalog.enums.ProductCategory.values().length);
+        assertEquals(ProductUnit.values().length - 2, com.sanigest.catalog.enums.ProductUnit.values().length);
+        assertEquals(StockStatus.values().length - 2, com.sanigest.catalog.enums.StockStatus.values().length);
+        for (var unit : com.sanigest.catalog.enums.ProductUnit.values()) ProductUnit.valueOf("PRODUCT_UNIT_" + unit);
+        for (var c : com.sanigest.catalog.enums.ProductCategory.values()) ProductCategory.valueOf("PRODUCT_CATEGORY_" + c);
+        for (var s : com.sanigest.catalog.enums.StockStatus.values()) StockStatus.valueOf("STOCK_STATUS_" + s);
+    }
+
+    private static CreateProductRequest.Builder valid() {
+        return CreateProductRequest.newBuilder().setCompanyId(10).setType(ProductType.PRODUCT_TYPE_PRODUCT)
+            .setName("Tinta").setUnit(ProductUnit.PRODUCT_UNIT_UNIT).setCost("850.00").setPrice("1250.00")
+            .setTaxRate("18.00").setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE);
+    }
+
+    private static void assertInvalid(String message, Executable action) {
+        var e = assertThrows(ServiceException.class, action);
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertEquals(message, e.getMessage());
+    }
+}

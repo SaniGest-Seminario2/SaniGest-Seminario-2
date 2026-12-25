@@ -1,0 +1,74 @@
+package com.sanigest.billing.service;
+
+import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.MovementPage;
+import com.sanigest.billing.dtos.MovementQuery;
+import com.sanigest.billing.dtos.RegisterMovementCommand;
+import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.util.UUID;
+import java.util.function.Function;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * Orquesta ingresos y egresos: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la
+ * transacción; después delega en {@link MovementService}.
+ * <p>
+ * <b>Permisos</b>: listado y detalle {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT y VIEWER); registrar
+ * {@code FINANCE_MANAGE} (OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que
+ * en facturas y cobros).
+ */
+@Component
+public class MovementFacade {
+
+    static final String DUPLICATE_SUBMISSION = "El movimiento ya se está registrando; recargue el listado";
+    private static final String READ = BillingPermission.FINANCE_READ.name();
+    private static final String MANAGE = BillingPermission.FINANCE_MANAGE.name();
+
+    private final CurrentUserResolver currentUser;
+    private final CompanyPermissionClient permissions;
+    private final MovementService service;
+    private final BusinessCalendar calendar;
+
+    public MovementFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
+            MovementService service, BusinessCalendar calendar) {
+        this.currentUser = currentUser;
+        this.permissions = permissions;
+        this.service = service;
+        this.calendar = calendar;
+    }
+
+    public <T> MovementPage<T> list(MovementQuery query, String authorization, Function<Movement, T> mapper) {
+        permissions.requirePermission(query.companyId(), READ, authorization);
+        return service.list(query, mapper);
+    }
+
+    public Movement get(long companyId, UUID movementId, String authorization) {
+        permissions.requirePermission(companyId, READ, authorization);
+        return service.get(companyId, movementId);
+    }
+
+    /**
+     * Registra un movimiento manual. Una clave ya usada devuelve el movimiento existente. Si dos envíos con la misma
+     * clave compiten, el segundo devuelve el del primero.
+     */
+    public Movement register(RegisterMovementCommand command, String authorization) {
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
+        if (existing.isPresent()) return existing.get();
+        String author = actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName();
+        try {
+            return service.register(command, actor.userId(), author, calendar.today());
+        } catch (DuplicateIdempotencyKeyException e) {
+            return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+        }
+    }
+}

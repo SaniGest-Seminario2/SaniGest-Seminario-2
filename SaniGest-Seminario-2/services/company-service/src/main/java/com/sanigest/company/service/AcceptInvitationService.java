@@ -36,10 +36,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>
  * Orden:
  * <ol>
- *   <li>Actor presente y con correo verificado; token con el formato generado.</li>
+ *   <li>Actor presente y con correo verificado; token, si viene, con el formato generado.</li>
  *   <li>Invitación leída con {@code SELECT ... FOR UPDATE}: serializa las aceptaciones concurrentes.</li>
- *   <li>Token correcto (tiempo constante) <b>y</b> correo verificado del actor igual al de la invitación. Si
- *       la invitación no existe, el token no coincide o el destinatario es otro, el error es el mismo
+ *   <li>Correo verificado del actor igual al de la invitación <b>y</b>, si se presentó, token correcto (tiempo
+ *       constante). Si la invitación no existe, el token no coincide o el destinatario es otro, el error es el mismo
  *       ({@link #INVALID_INVITATION}): no se revela nada de la invitación antes de esta prueba.</li>
  *   <li>Estado: ACCEPTED por este mismo usuario ⇒ repetición idempotente (sin escrituras). Revocada o
  *       vencida ⇒ {@link InvitationStateException}.</li>
@@ -49,8 +49,11 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>{@code markAccepted} + INSERT de la membresía ACTIVE con el rol <b>de la invitación</b>, ambos en esta
  *       transacción. {@code uk_company_memberships_company_user} es la garantía final contra duplicados.</li>
  * </ol>
- * No exige membresía previa ni permisos empresariales: la autorización es la posesión del token más la identidad
- * verificada del destinatario. No publica eventos, no envía correos y no toca Keycloak.
+ * No exige membresía previa ni permisos empresariales: la autorización es la identidad verificada del destinatario,
+ * igual que al rechazar ({@link InvitationManagementService#decline}). El token es opcional porque quien se registra tras
+ * abrir el enlace puede perderlo al verificar su correo en otra pestaña; su correo verificado ya prueba que controla el
+ * buzón al que se envió. Si se presenta, se exige que sea el vigente. No publica a Kafka directamente (el cierre va por
+ * outbox), no envía correos y no toca Keycloak.
  */
 @Service
 public class AcceptInvitationService {
@@ -66,6 +69,7 @@ public class AcceptInvitationService {
 
     private final CompanyInvitationRepository invitations;
     private final CompanyMembershipRepository memberships;
+    private final SubscriptionAccess subscriptions;
     private final InvitationTokenGenerator tokenGenerator;
     private final AuditTrail audit;
     private final InvitationDeliveryOutbox deliveryOutbox;
@@ -74,6 +78,7 @@ public class AcceptInvitationService {
     public AcceptInvitationService(
         CompanyInvitationRepository invitations,
         CompanyMembershipRepository memberships,
+        SubscriptionAccess subscriptions,
         InvitationTokenGenerator tokenGenerator,
         AuditTrail audit,
         InvitationDeliveryOutbox deliveryOutbox,
@@ -81,6 +86,7 @@ public class AcceptInvitationService {
     ) {
         this.invitations = invitations;
         this.memberships = memberships;
+        this.subscriptions = subscriptions;
         this.tokenGenerator = tokenGenerator;
         this.audit = audit;
         this.deliveryOutbox = deliveryOutbox;
@@ -98,7 +104,7 @@ public class AcceptInvitationService {
             throw invalid("La solicitud de aceptación es obligatoria");
         }
         // Formato antes de tocar la base de datos. Nunca se transforma el token recibido.
-        if (!InvitationTokenGenerator.isWellFormedToken(command.token())) {
+        if (command.token() != null && !InvitationTokenGenerator.isWellFormedToken(command.token())) {
             throw invalid("El token de invitación es inválido");
         }
         UUID userId = currentUser.userId();
@@ -107,7 +113,8 @@ public class AcceptInvitationService {
         CompanyInvitation invitation = invitations.findByIdForUpdate(command.invitationId())
             .orElseThrow(AcceptInvitationService::invalidInvitation);
         // Ambas comprobaciones antes de mirar el estado; mismo error para no revelar cuál falló.
-        boolean tokenMatches = tokenGenerator.matches(command.token(), invitation.getTokenHash());
+        boolean tokenMatches = command.token() == null
+            || tokenGenerator.matches(command.token(), invitation.getTokenHash());
         if (!tokenMatches || !invitation.getEmail().equals(recipient)) {
             throw invalidInvitation();
         }
@@ -127,6 +134,7 @@ public class AcceptInvitationService {
                 : new ServiceException(ErrorCode.PERMISSION_DENIED, MEMBERSHIP_NOT_ACTIVE);
         }
 
+        subscriptions.requireSeatToActivate(companyId);
         invitation.markAccepted(userId, now);
         CompanyMembership membership;
         boolean rejoined = existing.isPresent();

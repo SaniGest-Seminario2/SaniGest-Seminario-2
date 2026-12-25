@@ -4,10 +4,15 @@ import com.sanigest.errors.CommonErrors;
 import com.google.protobuf.Timestamp;
 
 import com.sanigest.contract.user.v1.BootstrapUserRequest;
+import com.sanigest.contract.user.v1.ChangePasswordRequest;
+import com.sanigest.contract.user.v1.ChangePasswordResponse;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
+import com.sanigest.contract.user.v1.UpdateCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
 
 import com.sanigest.errors.ErrorMapper;
+import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.user.UserServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -19,10 +24,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 @RestController
@@ -90,6 +98,65 @@ public class UserGatewayController {
             ),
             "Perfil de usuario obtenido correctamente"
         );
+    }
+
+    /**
+     * Datos de contacto del propio usuario (docs/user-profile.md). Cuerpo: {@code {phone}}; {@code null} o vacío quita
+     * el teléfono, pero el campo debe venir. Nombre y correo son de Keycloak: aquí son 400.
+     */
+    @PatchMapping
+    public Mono<ResponseEntity<ApiResponse<?>>> updateCurrentUser(
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+        @RequestBody Mono<Map<String, Object>> body
+    ) {
+        if (isMissingAuthorization(authorization)) {
+            return unauthorized();
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, Set.of("phone"));
+            if (!json.containsKey("phone")) {
+                shape.add("phone: Es obligatorio");
+            }
+            var request = UpdateCurrentUserRequest.newBuilder().setPhone(shape.optionalText(json, "phone")).build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return GatewayGrpcCalls.unary("UpdateCurrentUser",
+                observer -> client.updateCurrentUser(request, authorization, observer),
+                HttpStatus.OK, "Perfil actualizado", UserGatewayController::toBody);
+        });
+    }
+
+    /** Cuerpo: {@code {currentPassword, newPassword}}. Una contraseña actual incorrecta es 400 en ese campo, no 401. */
+    @PostMapping("/password")
+    public Mono<ResponseEntity<ApiResponse<?>>> changePassword(
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+        @RequestBody Mono<Map<String, Object>> body
+    ) {
+        if (isMissingAuthorization(authorization)) {
+            return unauthorized();
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, Set.of("currentPassword", "newPassword"));
+            var request = ChangePasswordRequest.newBuilder()
+                .setCurrentPassword(shape.requiredPassword(json, "currentPassword"))
+                .setNewPassword(shape.requiredPassword(json, "newPassword"))
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return GatewayGrpcCalls.unary("ChangePassword",
+                observer -> client.changePassword(request, authorization, observer),
+                HttpStatus.OK, "Contraseña actualizada", (ChangePasswordResponse response) -> null);
+        });
+    }
+
+    @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
+    ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
+            "Content-Type: Debe ser application/json");
     }
 
     private Mono<ResponseEntity<ApiResponse<?>>> execute(

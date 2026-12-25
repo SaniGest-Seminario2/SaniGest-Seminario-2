@@ -3,6 +3,7 @@ package com.sanigest.purchasing.mappers;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.entity.Supplier;
@@ -87,7 +88,9 @@ class SupplierGrpcMapperTest {
     void summaryHasNoContactDetailsBeyondTheListColumns() {
         var supplier = Supplier.create(SupplierCommands.command(10, "401007551", SupplierPaymentTerm.BOTH, 30),
             UUID.randomUUID());
-        var summary = mapper.toSummary(supplier);
+        var summary = mapper.toSummary(supplier, new java.math.BigDecimal("112.40"));
+        assertEquals("112.40", summary.getOutstandingBalance());
+        assertEquals("", mapper.toSummary(supplier, null).getOutstandingBalance());
         assertEquals("Distribuidora Sol SRL", summary.getName());
         assertEquals("401007551", summary.getTaxId());
         assertEquals("SUPPLIER_CATEGORY_MAINTENANCE", summary.getCategory().name());
@@ -119,5 +122,29 @@ class SupplierGrpcMapperTest {
             SupplierCommands.command(10, null, SupplierPaymentTerm.CREDIT, 30), actor));
         assertEquals("SUPPLIER_CATEGORY_MAINTENANCE", credit.getCategory().name());
         assertEquals(30, credit.getCreditTermDays());
+    }
+
+    @Test
+    void updateUsesTheCreateDefaultsAndValidations() {
+        UUID id = UUID.randomUUID();
+        var command = mapper.toCommand(UpdateSupplierRequest.newBuilder().setSupplierId(id.toString()).setVersion(4)
+            .setSupplier(CreateSupplierRequest.newBuilder().setCompanyId(10).setName(" Sol ")).build());
+        assertEquals(id, command.supplierId());
+        assertEquals(4, command.expectedVersion());
+        assertEquals(10, command.companyId());
+        assertEquals("Sol", command.values().name());
+        assertEquals(SupplierPaymentTerm.CASH, command.values().paymentTerm());
+
+        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(UpdateSupplierRequest.newBuilder()
+            .setSupplierId(id.toString()).setSupplier(CreateSupplierRequest.newBuilder().setCompanyId(10)).build()));
+        assertEquals("name: Es obligatorio", e.getMessage());
+    }
+
+    @Test
+    void malformedSupplierIdIsNotFound() {
+        for (String value : new String[] {"", "abc", "1-1-1-1-1", "../10"}) {
+            var e = assertThrows(ServiceException.class, () -> mapper.toSupplierId(value));
+            assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+        }
     }
 }

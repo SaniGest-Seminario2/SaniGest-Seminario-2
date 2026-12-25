@@ -209,11 +209,13 @@ public class CompanyManagementGrpcMapper {
     public EffectivePermissionsResponse toResponse(EffectivePermissions p) {
         return EffectivePermissionsResponse.newBuilder().setCompanyId(p.companyId())
             .setMembershipId(p.membershipId().toString()).setRole(toProto(p.role()))
-            .addAllPermissions(p.permissions().stream().map(Enum::name).toList()).build();
+            .addAllPermissions(p.permissions().stream().map(Enum::name).toList())
+            .setReadOnly(p.readOnly()).build();
     }
 
     public CheckPermissionsResponse toResponse(PermissionCheck check) {
-        var builder = CheckPermissionsResponse.newBuilder().setAllowed(check.allowed());
+        var builder = CheckPermissionsResponse.newBuilder().setAllowed(check.allowed())
+            .setMaxInvoicesPerMonth(check.invoicesPerMonth());
         if (check.role() != null) {
             builder.setRole(toProto(check.role()));
         }

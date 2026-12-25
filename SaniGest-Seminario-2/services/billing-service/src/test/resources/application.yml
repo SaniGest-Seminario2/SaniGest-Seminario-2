@@ -1,0 +1,50 @@
+# Configuración de pruebas: reemplaza src/main/resources/application.yml para no depender de Config Server.
+spring:
+  application:
+    name: billing-service
+  cloud:
+    config:
+      enabled: false
+  # Igual que config-data/billing-service.yml: restricciones SQL tras la DDL de Hibernate.
+  jpa:
+    open-in-view: false
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: create-drop
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/movements.sql,classpath:db/sanigest-outbox.sql
+eureka:
+  client:
+    enabled: false
+
+billing:
+  grpc:
+    port: 0
+  # Sin broker: los registros se entregan directamente a SupplierPaymentConsumer.
+  kafka:
+    enabled: false
+  # Las pruebas llaman a ElectronicInvoiceSender directamente.
+  electronic:
+    provider: simulated
+    sender-enabled: false
+
+# Matriz de servicios y credencial saliente de prueba (valor ficticio: el endpoint de tokens no existe en las pruebas,
+# y los canales solo piden token al hacer una llamada).
+sanigest:
+  security:
+    service-auth:
+      audience: sanigest-billing-service
+      required-scope: sanigest.billing.delegated
+      callers:
+        - client-id: sanigest-gateway-service
+          methods: [sanigest.billing.v1.InvoiceService/*, sanigest.billing.v1.ReceivableService/*, sanigest.billing.v1.SaleService/*, sanigest.billing.v1.CashSessionService/*, sanigest.billing.v1.MovementService/*]
+    service-client:
+      client-id: sanigest-billing-service
+      client-secret: test-only-not-a-secret
+      token-uri: http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/token
+
+# Las pruebas no publican: los eventos quedan en outbox_events para comprobarlos.
+sanigest.outbox:
+  enabled: false

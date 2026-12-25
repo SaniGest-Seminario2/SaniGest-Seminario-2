@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { maxLengthMessage as max, optionalEmail, optionalPhone, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { CREDIT_CONTACT_REQUIRED, maxLengthMessage as max, optionalEmail, optionalPhone, optionalText, REQUIRED, RNC_MESSAGE, TAX_ID_MESSAGE } from '@/shared/forms/fieldSchemas'
 import { isValidRnc, isValidTaxId, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
 import {
   FISCAL_RECEIPT_SERIES, TAX_ID_REQUIRED, type CustomerCategory, type CustomerStatus, type CustomerType,
@@ -31,6 +31,9 @@ export const customerSchema = z.object({
   status: z.enum(STATUSES, { error: REQUIRED }),
   notes: optionalText(1000),
 }).superRefine((values, ctx) => {
+  if (values.paymentTerm !== 'CASH' && values.primaryPhone === '' && values.email === '') {
+    ctx.addIssue({ code: 'custom', path: ['primaryPhone'], message: CREDIT_CONTACT_REQUIRED })
+  }
   // Reglas cruzadas de `CustomerPolicy`: el comprobante decide si el documento es obligatorio y el tipo, cuál vale.
   const taxId = normalizeTaxId(values.taxId)
   if (taxId === null) {
@@ -41,9 +44,9 @@ export const customerSchema = z.object({
   }
   if (values.taxId.length > 20) return
   if (values.customerType === 'LEGAL_ENTITY' && !isValidRnc(taxId)) {
-    ctx.addIssue({ code: 'custom', path: ['taxId'], message: 'Debe ser un RNC válido (9 dígitos)' })
+    ctx.addIssue({ code: 'custom', path: ['taxId'], message: RNC_MESSAGE })
   } else if (values.customerType === 'INDIVIDUAL' && !isValidTaxId(taxId)) {
-    ctx.addIssue({ code: 'custom', path: ['taxId'], message: 'Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido' })
+    ctx.addIssue({ code: 'custom', path: ['taxId'], message: TAX_ID_MESSAGE })
   }
 })
 

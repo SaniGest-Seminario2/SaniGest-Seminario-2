@@ -1,0 +1,190 @@
+package com.sanigest.gateway.mappers;
+
+import com.google.protobuf.Timestamp;
+import com.sanigest.contract.catalog.v1.ListProductsResponse;
+import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
+import com.sanigest.contract.catalog.v1.ProductCategory;
+import com.sanigest.contract.catalog.v1.ProductListItem;
+import com.sanigest.contract.catalog.v1.ProductResponse;
+import com.sanigest.contract.catalog.v1.ProductSort;
+import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.ProductType;
+import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.StockMovement;
+import com.sanigest.contract.catalog.v1.StockStatus;
+import com.sanigest.gateway.dtos.PageBody;
+import com.sanigest.gateway.dtos.ProductDetailBody;
+import com.sanigest.gateway.dtos.ProductListItemBody;
+import com.sanigest.gateway.dtos.ProductSummaryBody;
+import com.sanigest.gateway.dtos.StockMovementBody;
+
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+
+import java.time.Instant;
+import java.util.Locale;
+
+/**
+ * Traducción REST ↔ gRPC de productos y servicios. En REST los enums van sin prefijo ({@code SERVICE}); en el contrato,
+ * con él ({@code PRODUCT_TYPE_SERVICE}). Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ */
+public final class ProductRestMapper {
+
+    public static final String TYPES = "PRODUCT, SERVICE";
+    public static final String CATEGORIES = "OFFICE_SUPPLIES, TECHNOLOGY, MERCHANDISE, FOOD_AND_BEVERAGES, CONSULTING, "
+        + "MAINTENANCE, PROFESSIONAL_SERVICES, OTHER";
+    public static final String UNITS = "UNIT, BOX, PACKAGE, POUND, KILOGRAM, LITER, METER, SERVICE, HOUR, DAY, MONTH, "
+        + "PROJECT";
+    public static final String STATUSES = "ACTIVE, INACTIVE";
+    public static final String STOCK_STATUSES = "AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK";
+    public static final String SORTS = "name,asc, createdAt,desc";
+
+    private static final String TYPE = "PRODUCT_TYPE_";
+    private static final String CATEGORY = "PRODUCT_CATEGORY_";
+    private static final String UNIT = "PRODUCT_UNIT_";
+    private static final String STATUS = "PRODUCT_STATUS_";
+    private static final String STOCK_STATUS = "STOCK_STATUS_";
+    private static final String MOVEMENT_KIND = "STOCK_MOVEMENT_KIND_";
+    private static final String UNSPECIFIED = "UNSPECIFIED";
+
+    private ProductRestMapper() {}
+
+    public static ProductType parseType(String value) {
+        return parse(value, TYPE, ProductType.class);
+    }
+
+    public static ProductCategory parseCategory(String value) {
+        return parse(value, CATEGORY, ProductCategory.class);
+    }
+
+    public static ProductUnit parseUnit(String value) {
+        return parse(value, UNIT, ProductUnit.class);
+    }
+
+    public static ProductStatus parseStatus(String value) {
+        return parse(value, STATUS, ProductStatus.class);
+    }
+
+    public static StockStatus parseStockStatus(String value) {
+        return parse(value, STOCK_STATUS, StockStatus.class);
+    }
+
+    /** Orden REST ({@code campo,dirección}) → contrato. */
+    public static ProductSort parseSort(String value) {
+        return switch (value) {
+            case "name,asc" -> ProductSort.PRODUCT_SORT_NAME_ASC;
+            case "createdAt,desc" -> ProductSort.PRODUCT_SORT_CREATED_AT_DESC;
+            default -> null;
+        };
+    }
+
+    public static PageBody<ProductListItemBody> products(ListProductsResponse r) {
+        var page = r.getPage();
+        return new PageBody<>(r.getProductsList().stream().map(ProductRestMapper::listItem).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    private static ProductListItemBody listItem(ProductListItem p) {
+        return new ProductListItemBody(
+            p.getId(),
+            p.getSku(),
+            p.getName(),
+            domainName(p.getType(), TYPE),
+            optionalName(p.getCategory(), CATEGORY),
+            emptyToNull(p.getCost()),
+            p.getPrice(),
+            emptyToNull(p.getMinStock()),
+            emptyToNull(p.getCurrentStock()),
+            optionalName(p.getStockStatus(), STOCK_STATUS),
+            domainName(p.getStatus(), STATUS));
+    }
+
+    public static PageBody<StockMovementBody> movements(ListStockMovementsResponse r) {
+        var page = r.getPage();
+        return new PageBody<>(r.getMovementsList().stream().map(ProductRestMapper::movement).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    private static StockMovementBody movement(StockMovement m) {
+        return new StockMovementBody(m.getId(), domainName(m.getKind(), MOVEMENT_KIND), m.getQuantity(),
+            m.getStockAfter(), emptyToNull(m.getDocumentId()), emptyToNull(m.getDocumentNumber()),
+            instant(m.getOccurredAt()));
+    }
+
+    public static ProductSummaryBody summary(ProductSummaryResponse r) {
+        return new ProductSummaryBody(r.getTotal(), r.getProducts(), r.getServices(), r.getLowOrOutOfStock());
+    }
+
+    public static ProductDetailBody detail(ProductResponse r) {
+        return new ProductDetailBody(
+            r.getId(),
+            r.getCompanyId(),
+            domainName(r.getType(), TYPE),
+            r.getName(),
+            r.getSku(),
+            optionalName(r.getCategory(), CATEGORY),
+            emptyToNull(r.getBarcode()),
+            domainName(r.getUnit(), UNIT),
+            emptyToNull(r.getDescription()),
+            emptyToNull(r.getCost()),
+            r.getPrice(),
+            r.getTaxRate(),
+            r.getTrackInventory(),
+            emptyToNull(r.getMinStock()),
+            emptyToNull(r.getMaxStock()),
+            emptyToNull(r.getLocation()),
+            emptyToNull(r.getMainSupplierId()),
+            emptyToNull(r.getMainSupplierName()),
+            domainName(r.getStatus(), STATUS),
+            r.getAvailableForSale(),
+            r.getAvailableForPurchase(),
+            r.getFinalPrice(),
+            emptyToNull(r.getGrossProfit()),
+            emptyToNull(r.getGrossMargin()),
+            emptyToNull(r.getCurrentStock()),
+            optionalName(r.getStockStatus(), STOCK_STATUS),
+            emptyToNull(r.getStockValue()),
+            r.getCreatedBy(),
+            r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
+            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
+            r.getVersion());
+    }
+
+    private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type) {
+        if (value == null || value.isBlank() || value.equals(UNSPECIFIED)
+                || !value.equals(value.toUpperCase(Locale.ROOT))) {
+            return null;
+        }
+        try {
+            return Enum.valueOf(type, prefix + value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** En un campo opcional, UNSPECIFIED significa "sin valor", no un contrato desalineado. */
+    private static String optionalName(Enum<?> value, String prefix) {
+        return value.name().equals(prefix + UNSPECIFIED) ? null : domainName(value, prefix);
+    }
+
+    private static String domainName(Enum<?> value, String prefix) {
+        String name = value.name();
+        if (!name.startsWith(prefix) || name.equals(prefix + UNSPECIFIED)) {
+            throw unexpected();
+        }
+        return name.substring(prefix.length());
+    }
+
+    private static String emptyToNull(String value) {
+        return value == null || value.isEmpty() ? null : value;
+    }
+
+    private static Instant instant(Timestamp t) {
+        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    }
+
+    private static StatusRuntimeException unexpected() {
+        return Status.INTERNAL.withDescription("Respuesta de Catalog Service no reconocida").asRuntimeException();
+    }
+}

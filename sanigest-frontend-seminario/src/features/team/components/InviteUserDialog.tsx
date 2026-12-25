@@ -72,7 +72,7 @@ export function InviteUserDialog({ companyId, actorRole, defaultValues, onClose,
     <Modal open title="Invitar usuario" onClose={onClose} busy={isLoading}>
       <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate style={{ display: 'grid', gap: 16 }}>
         {formError && <Alert variant="error">{formError}</Alert>}
-        <TextField label="Correo electrónico" type="email" required autoComplete="off" {...register('email')}
+        <TextField label="Correo electrónico" placeholder="persona@ejemplo.com" type="email" required autoComplete="off" {...register('email')}
           error={errors.email?.message} />
         <SelectField label="Rol asignado" required options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
           {...register('role')} error={errors.role?.message} />

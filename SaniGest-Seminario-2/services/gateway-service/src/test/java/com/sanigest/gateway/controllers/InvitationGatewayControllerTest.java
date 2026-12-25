@@ -215,8 +215,15 @@ class InvitationGatewayControllerTest {
     }
 
     @Test
-    void missingOrEmptyTokenIs400() {
-        expectValidationError(URI, Map.of(), "token: Es obligatorio");
+    void withoutTokenTheRequestIsForwardedWithTheTokenAbsent() {
+        web.post().uri(URI).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of())
+            .exchange().expectStatus().isOk().expectHeader().valueEquals("Cache-Control", "no-store");
+        assertEquals(1, received.size());
+        assertFalse(received.get(0).hasToken(), "Ausente, no vacío");
+    }
+
+    @Test
+    void emptyTokenIs400() {
         expectValidationError(URI, Map.of("token", ""), "token: Es obligatorio");
     }
 
@@ -270,7 +277,9 @@ class InvitationGatewayControllerTest {
 
     @Test
     void tokenInQueryStringIsIgnoredAndNeverForwarded() {
-        expectValidationError(URI + "?token=" + TOKEN, Map.of(), "token: Es obligatorio");
+        web.post().uri(URI + "?token=" + TOKEN).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(Map.of()).exchange().expectStatus().isOk();
+        assertFalse(received.get(0).hasToken());
     }
 
     @Test

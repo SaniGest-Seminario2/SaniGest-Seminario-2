@@ -53,7 +53,7 @@ import com.sanigest.notification.security.EventFingerprint;
  * autenticidad, que dependerá del tag AES-GCM al descifrar.
  */
 @Component
-public class EventValidator {
+public class EventValidator implements IncomingEventValidator {
 
     /** Servicio de origen del contrato (no se toma del mensaje). */
     public static final String SOURCE_SERVICE = "company-service";
@@ -112,6 +112,7 @@ public class EventValidator {
      * @param eventIdHeader cabecera {@code event-id}, si existe; debe coincidir con {@code eventId}
      * @throws InvalidEventException si el mensaje no cumple el contrato (error permanente)
      */
+    @Override
     public ValidatedEvent validate(String value, String eventIdHeader) {
         JsonNode root = parse(value);
 
@@ -245,7 +246,7 @@ public class EventValidator {
             aggregateId, fingerprint, event);
     }
 
-    private JsonNode parse(String value) {
+    JsonNode parse(String value) {
         if (value == null || value.isEmpty()) {
             throw new InvalidEventException("MESSAGE_EMPTY", (UUID) null);
         }
@@ -268,7 +269,7 @@ public class EventValidator {
         return root;
     }
 
-    private static UUID eventId(JsonNode root) {
+    static UUID eventId(JsonNode root) {
         JsonNode node = root.get("eventId");
         if (node == null || node.isNull()) {
             throw new InvalidEventException("MISSING_FIELD:eventId", (UUID) null);
@@ -279,7 +280,7 @@ public class EventValidator {
         return UUID.fromString(node.stringValue());
     }
 
-    private static JsonNode field(JsonNode parent, String name, String path, UUID eventId) {
+    static JsonNode field(JsonNode parent, String name, String path, UUID eventId) {
         JsonNode node = parent.get(name);
         if (node == null || node.isNull()) {
             throw new InvalidEventException("MISSING_FIELD:" + path, eventId);
@@ -287,11 +288,11 @@ public class EventValidator {
         return node;
     }
 
-    private static String string(JsonNode parent, String name, int max, UUID eventId) {
+    static String string(JsonNode parent, String name, int max, UUID eventId) {
         return string(parent, name, name, max, eventId);
     }
 
-    private static String string(JsonNode parent, String name, String path, int max, UUID eventId) {
+    static String string(JsonNode parent, String name, String path, int max, UUID eventId) {
         JsonNode node = field(parent, name, path, eventId);
         if (!node.isString() || node.stringValue().length() > max) {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
@@ -299,7 +300,7 @@ public class EventValidator {
         return node.stringValue();
     }
 
-    private static JsonNode object(JsonNode parent, String name, String path, UUID eventId) {
+    static JsonNode object(JsonNode parent, String name, String path, UUID eventId) {
         JsonNode node = field(parent, name, path, eventId);
         if (!node.isObject()) {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
@@ -307,7 +308,7 @@ public class EventValidator {
         return node;
     }
 
-    private static UUID uuid(JsonNode parent, String name, String path, UUID eventId) {
+    static UUID uuid(JsonNode parent, String name, String path, UUID eventId) {
         String text = string(parent, name, path, 36, eventId);
         if (!UUID_TEXT.matcher(text).matches()) {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
@@ -315,7 +316,7 @@ public class EventValidator {
         return UUID.fromString(text);
     }
 
-    private static int integer(JsonNode parent, String name, UUID eventId) {
+    static int integer(JsonNode parent, String name, UUID eventId) {
         JsonNode node = field(parent, name, name, eventId);
         if (!node.isIntegralNumber() || !node.canConvertToInt()) {
             throw new InvalidEventException("INVALID_FIELD:" + name, eventId);
@@ -323,7 +324,7 @@ public class EventValidator {
         return node.intValue();
     }
 
-    private static long longValue(JsonNode parent, String name, String path, UUID eventId) {
+    static long longValue(JsonNode parent, String name, String path, UUID eventId) {
         JsonNode node = field(parent, name, path, eventId);
         if (!node.isIntegralNumber() || !node.canConvertToLong()) {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
@@ -331,7 +332,7 @@ public class EventValidator {
         return node.longValue();
     }
 
-    private static Instant instant(JsonNode parent, String name, String path, UUID eventId) {
+    static Instant instant(JsonNode parent, String name, String path, UUID eventId) {
         String text = string(parent, name, path, 40, eventId);
         try {
             return Instant.parse(text);
@@ -351,7 +352,7 @@ public class EventValidator {
         }
     }
 
-    private static String iso(Instant instant) {
+    static String iso(Instant instant) {
         return DateTimeFormatter.ISO_INSTANT.format(instant);
     }
 }

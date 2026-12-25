@@ -51,9 +51,31 @@ services:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-purchasing-service:${IMAGE_TAG}
 
+  catalog-service:
+    <<: *java-service
+    image: ${IMAGE_REGISTRY}/sanigest-catalog-service:${IMAGE_TAG}
+
+  billing-service:
+    <<: *java-service
+    image: ${IMAGE_REGISTRY}/sanigest-billing-service:${IMAGE_TAG}
+
   notification-service:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-notification-service:${IMAGE_TAG}
+
+  # Python: sin JVM, cabe en mucho menos memoria.
+  analytics-service:
+    pull_policy: always
+    image: ${IMAGE_REGISTRY}/sanigest-analytics-service:${IMAGE_TAG}
+    mem_limit: 256m
+
+  assistant-service:
+    pull_policy: always
+    image: ${IMAGE_REGISTRY}/sanigest-assistant-service:${IMAGE_TAG}
+    mem_limit: 256m
+
+  analytics-db:
+    mem_limit: 256m
 
   kafka:
     mem_limit: 768m

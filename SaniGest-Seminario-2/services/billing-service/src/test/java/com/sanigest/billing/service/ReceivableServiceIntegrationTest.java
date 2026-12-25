@@ -1,0 +1,190 @@
+package com.sanigest.billing.service;
+
+import static com.sanigest.billing.support.Invoices.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.billing.config.PostgreSqlTestConfig;
+import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.CustomerBalance;
+import com.sanigest.billing.dtos.InvoiceCommand;
+import com.sanigest.billing.dtos.ReceivableQuery;
+import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.enums.InvoiceReceiptType;
+import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.enums.PaymentStatus;
+import com.sanigest.billing.enums.ReceivableAging;
+import com.sanigest.billing.enums.ReceivableStatusFilter;
+import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.billing.repository.PaymentRepository;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Cobros y cuentas por cobrar en PostgreSQL real, con db/invoices.sql y db/receivables.sql. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class ReceivableServiceIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    /** Vence el 2027-01-19 (emisión + 30): el 2027-01-25 lleva 6 días vencida. */
+    private static final LocalDate TODAY = LocalDate.parse("2027-01-25");
+    private static final BigDecimal TOTAL = new BigDecimal("2624.00");
+
+    @Autowired private InvoiceService invoices;
+    @Autowired private ReceivableService service;
+    @Autowired private InvoiceRepository invoiceRepository;
+    @Autowired private PaymentRepository paymentRepository;
+    @Autowired private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void clean() {
+        paymentRepository.deleteAll();
+        invoiceRepository.deleteAll();
+        jdbc.update("DELETE FROM invoice_sequences");
+        jdbc.update("DELETE FROM ncf_sequences");
+        jdbc.update("DELETE FROM payment_sequences");
+    }
+
+    private Invoice create(InvoiceCommand values) {
+        return invoices.create(new CreateInvoiceCommand(values, UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+    }
+
+    private Invoice credit(long companyId) {
+        return create(invoice(companyId, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CREDIT));
+    }
+
+    private static RegisterPaymentCommand pay(Invoice invoice, long version, String amount, UUID key) {
+        return new RegisterPaymentCommand(invoice.getCompanyId(), invoice.getId(), new BigDecimal(amount),
+            LocalDate.parse("2027-01-10"), PaymentMethod.TRANSFER, "TRX-1", null, version, key);
+    }
+
+    private static ReceivableQuery query(ReceivableStatusFilter status, ReceivableAging aging, boolean includePaid) {
+        return new ReceivableQuery(10, 0, 20, null, status, aging, null, null, null, includePaid, null, TODAY);
+    }
+
+    @Test
+    void partialThenFullPaymentUpdatesBalanceStatusAndVersion() {
+        var invoice = credit(10);
+
+        var first = service.register(pay(invoice, invoice.getVersion(), "1000.00", UUID.randomUUID()), ACTOR,
+            "Ana Cajera", TODAY);
+        assertEquals("REC-000001", first.payment().getNumber());
+        assertEquals("Ana Cajera", first.payment().getCreatedByName());
+        assertEquals(PaymentStatus.PARTIAL, first.invoice().getPaymentStatus());
+        assertEquals(new BigDecimal("1624.00"), first.invoice().getBalance());
+
+        var second = service.register(pay(invoice, first.invoice().getVersion(), "1624.00", UUID.randomUUID()),
+            ACTOR, "Ana Cajera", TODAY);
+        assertEquals("REC-000002", second.payment().getNumber());
+        assertEquals(PaymentStatus.PAID, second.invoice().getPaymentStatus());
+        assertEquals(0, second.invoice().getBalance().signum());
+
+        var detail = service.get(10, invoice.getId(), true, TODAY);
+        assertEquals(2, detail.payments().size());
+        assertTrue(service.get(10, invoice.getId(), false, TODAY).payments().isEmpty());
+    }
+
+    /** "Balance pendiente" del cliente: solo facturas emitidas a crédito, menos sus cobros. */
+    @Test
+    void customerBalancesFollowCreditInvoicesAndPayments() {
+        var invoice = credit(10);
+        create(cash(10, InvoiceStatus.ISSUED));
+        create(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT));
+        UUID debtor = invoice.getCustomerId();
+        UUID other = UUID.randomUUID();
+        service.register(pay(invoice, invoice.getVersion(), "1000.00", UUID.randomUUID()), ACTOR, "Ana", TODAY);
+
+        assertEquals(java.util.List.of(new CustomerBalance(other, new BigDecimal("0.00")),
+                new CustomerBalance(debtor, new BigDecimal("1624.00"))),
+            service.balances(10, java.util.List.of(other, debtor, debtor)));
+        assertEquals(0, service.balances(11, java.util.List.of(debtor)).getFirst().outstanding().signum());
+    }
+
+    @Test
+    void conflictsAndValidations() {
+        var invoice = credit(10);
+
+        var stale = assertThrows(ServiceException.class, () -> service.register(
+            pay(invoice, invoice.getVersion() + 1, "10.00", UUID.randomUUID()), ACTOR, "Ana", TODAY));
+        assertEquals(ErrorCode.ALREADY_EXISTS, stale.getCode());
+        assertEquals(ReceivableService.VERSION_CONFLICT, stale.getMessage());
+
+        var tooMuch = assertThrows(ServiceException.class, () -> service.register(
+            pay(invoice, invoice.getVersion(), "2624.01", UUID.randomUUID()), ACTOR, "Ana", TODAY));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, tooMuch.getCode());
+        assertTrue(tooMuch.getMessage().contains("Supera el saldo pendiente"));
+
+        var paid = service.register(pay(invoice, invoice.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana",
+            TODAY);
+        var again = assertThrows(ServiceException.class, () -> service.register(
+            pay(invoice, paid.invoice().getVersion(), "1.00", UUID.randomUUID()), ACTOR, "Ana", TODAY));
+        assertEquals(ReceivableService.ALREADY_PAID, again.getMessage());
+    }
+
+    @Test
+    void cashDraftsAndOtherCompaniesAreNotReceivables() {
+        var cash = create(cash(10, InvoiceStatus.ISSUED));
+        var draft = create(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CREDIT));
+        var foreign = credit(11);
+
+        for (var invoice : new Invoice[] {cash, draft}) {
+            var e = assertThrows(ServiceException.class, () -> service.get(10, invoice.getId(), true, TODAY));
+            assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+        }
+        assertThrows(ServiceException.class, () -> service.get(10, foreign.getId(), true, TODAY));
+        assertEquals(0, service.list(query(null, null, true), i -> i).page().totalElements());
+    }
+
+    @Test
+    void theSameKeyReturnsTheSamePayment() {
+        var invoice = credit(10);
+        var key = UUID.randomUUID();
+        var first = service.register(pay(invoice, invoice.getVersion(), "100.00", key), ACTOR, "Ana", TODAY);
+
+        var found = service.findByIdempotencyKey(10, key).orElseThrow();
+
+        assertEquals(first.payment().getId(), found.payment().getId());
+        assertTrue(service.findByIdempotencyKey(11, key).isEmpty());
+    }
+
+    @Test
+    void listsFiltersByStatusAndAgingAndSumsTotals() {
+        var overdue = credit(10);
+        var paid = credit(10);
+        service.register(pay(paid, paid.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana", TODAY);
+
+        var open = service.list(query(null, null, false), i -> i);
+        assertEquals(1, open.page().totalElements());
+        assertEquals(overdue.getId(), open.page().items().get(0).getId());
+        assertEquals(TOTAL, open.totals().outstanding());
+        assertEquals(TOTAL, open.totals().overdue());
+        assertEquals(TOTAL, open.totals().d1To30());
+        assertEquals(0, open.totals().current().signum());
+
+        assertEquals(2, service.list(query(null, null, true), i -> i).page().totalElements());
+        assertEquals(1, service.list(query(ReceivableStatusFilter.PAID, null, false), i -> i)
+            .page().totalElements());
+        assertEquals(1, service.list(query(ReceivableStatusFilter.OVERDUE, null, false), i -> i)
+            .page().totalElements());
+        assertEquals(1, service.list(query(null, ReceivableAging.D1_30, false), i -> i).page().totalElements());
+        assertEquals(0, service.list(query(null, ReceivableAging.CURRENT, false), i -> i).page().totalElements());
+    }
+}

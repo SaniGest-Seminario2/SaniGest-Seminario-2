@@ -4,10 +4,12 @@ Leer el documento del área antes de modificarla.
 
 ## Entorno local
 - [docker.md](docker.md) — Docker Compose: variables, contenedores, comandos y problemas frecuentes.
+- [ci.md](ci.md) — GitHub Actions: qué ejecuta cada workflow y cómo ampliarlos.
 
 ## Arquitectura y seguridad
 - [auth-architecture.md](auth-architecture.md) — Keycloak, JWT e identidad interna.
 - [auth-workflows-status.md](auth-workflows-status.md) — Estado de los flujos de autenticación.
+- [user-profile.md](user-profile.md) — Perfil del usuario: qué se edita en SaniGest y qué en Keycloak.
 - [service-to-service-auth.md](service-to-service-auth.md) — Autenticación entre servicios.
 - [grpc-tls.md](grpc-tls.md) — TLS en los canales gRPC.
 - [company-rbac.md](company-rbac.md) — Roles y permisos por empresa.
@@ -19,9 +21,13 @@ Leer el documento del área antes de modificarla.
 - [company-invitation-accept-api.md](company-invitation-accept-api.md) — API para aceptarlas.
 - [company-membership-management.md](company-membership-management.md) — Gestión de membresías.
 
+- [subscriptions.md](subscriptions.md) — Suscripción de cada empresa: prueba, pagos, renovación y solo lectura.
+
 ## Eventos (Kafka)
 - [company-outbox.md](company-outbox.md) — Outbox transaccional.
 - [company-outbox-publisher.md](company-outbox-publisher.md) — Publicador del outbox.
+- [stock-movements.md](stock-movements.md) — Movimientos de stock por Kafka (Billing/Purchasing → Catalog) y `libraries/outbox`.
+- [invoice-email.md](invoice-email.md) — Correo de factura emitida al cliente (opción por empresa, Billing → Notification por Kafka).
 - [notification-inbox.md](notification-inbox.md) — Inbox idempotente.
 
 ## Notificaciones
@@ -36,6 +42,18 @@ Leer el documento del área antes de modificarla.
 
 ## Compras
 - [supplier-api.md](supplier-api.md) — API de proveedores (purchasing-service).
+- [purchase-api.md](purchase-api.md) — API de compras, gastos y activos (purchasing-service).
+- [invoice-api.md](invoice-api.md) — API de facturas (billing-service) y listado/ficha de clientes.
+- [electronic-invoicing.md](electronic-invoicing.md) — Facturación electrónica: e-NCF, rangos, envío a la DGII y simulador.
+- [receivable-api.md](receivable-api.md) — Cuentas por cobrar y cobros (billing-service).
+- [sale-api.md](sale-api.md) — Ventas: consulta de facturas emitidas (billing-service).
+- [cash-api.md](cash-api.md) — Caja: turnos, cobros en caja, arqueo y cierre (billing-service).
+- [movement-api.md](movement-api.md) — Ingresos y egresos: cobros, pagos y movimientos manuales (billing-service).
+- [assistant-api.md](assistant-api.md) — Asistente: preguntas sobre los datos de la empresa según el rol (assistant-service).
+- [payable-api.md](payable-api.md) — Cuentas por pagar y pagos a proveedores (purchasing-service).
+
+## Catálogo
+- [product-api.md](product-api.md) — API de productos y servicios (catalog-service).
 
 ## Pruebas manuales
 - [postman.md](postman.md) y [SaniGest.postman_collection.json](SaniGest.postman_collection.json).

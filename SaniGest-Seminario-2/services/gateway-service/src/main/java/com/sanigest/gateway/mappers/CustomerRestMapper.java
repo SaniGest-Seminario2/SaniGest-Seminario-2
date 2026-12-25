@@ -3,11 +3,16 @@ package com.sanigest.gateway.mappers;
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.customer.v1.CustomerCategory;
 import com.sanigest.contract.customer.v1.CustomerResponse;
+import com.sanigest.contract.customer.v1.CustomerSort;
+import com.sanigest.contract.customer.v1.CustomerSummary;
+import com.sanigest.contract.customer.v1.ListCustomersResponse;
 import com.sanigest.contract.customer.v1.CustomerStatus;
 import com.sanigest.contract.customer.v1.CustomerType;
 import com.sanigest.contract.customer.v1.FiscalReceiptType;
 import com.sanigest.contract.customer.v1.PaymentTerm;
 import com.sanigest.gateway.dtos.CustomerBody;
+import com.sanigest.gateway.dtos.CustomerListItemBody;
+import com.sanigest.gateway.dtos.PageBody;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -26,6 +31,7 @@ public final class CustomerRestMapper {
     public static final String PAYMENT_TERMS = "CASH, CREDIT, BOTH";
     public static final String CATEGORIES = "REGULAR, FREQUENT, WHOLESALE, CORPORATE";
     public static final String STATUSES = "ACTIVE, INACTIVE";
+    public static final String SORTS = "name,asc, createdAt,desc";
 
     private static final String CUSTOMER_TYPE = "CUSTOMER_TYPE_";
     private static final String FISCAL_RECEIPT_TYPE = "FISCAL_RECEIPT_TYPE_";
@@ -56,6 +62,34 @@ public final class CustomerRestMapper {
         return parse(value, STATUS, CustomerStatus.class, CustomerStatus.CUSTOMER_STATUS_UNSPECIFIED);
     }
 
+    /** {@code name,asc} (por defecto) o {@code createdAt,desc}. */
+    public static CustomerSort parseSort(String value) {
+        return switch (value) {
+            case "name,asc" -> CustomerSort.CUSTOMER_SORT_NAME_ASC;
+            case "createdAt,desc" -> CustomerSort.CUSTOMER_SORT_CREATED_AT_DESC;
+            default -> null;
+        };
+    }
+
+    /** {@code outstandingBalance} siempre {@code null}: ver {@code CustomerListItemBody}. */
+    public static PageBody<CustomerListItemBody> customers(ListCustomersResponse r) {
+        var page = r.getPage();
+        return new PageBody<>(r.getCustomersList().stream().map(CustomerRestMapper::listItem).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    private static CustomerListItemBody listItem(CustomerSummary s) {
+        return new CustomerListItemBody(
+            s.getId(),
+            domainName(s.getCustomerType(), CUSTOMER_TYPE),
+            s.getFullName(),
+            emptyToNull(s.getTaxId()),
+            emptyToNull(s.getPrimaryPhone()),
+            domainName(s.getPaymentTerm(), PAYMENT_TERM),
+            domainName(s.getStatus(), STATUS),
+            null);
+    }
+
     public static CustomerBody customer(CustomerResponse r) {
         return new CustomerBody(
             r.getId(),
@@ -77,7 +111,8 @@ public final class CustomerRestMapper {
             emptyToNull(r.getNotes()),
             r.getCreatedBy(),
             r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null);
+            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
+            r.getVersion());
     }
 
     private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {

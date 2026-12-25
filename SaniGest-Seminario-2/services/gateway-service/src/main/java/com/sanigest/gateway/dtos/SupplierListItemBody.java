@@ -1,8 +1,8 @@
 package com.sanigest.gateway.dtos;
 
 /**
- * Fila del listado de proveedores. {@code outstandingBalance} (cadena con 2 decimales) vendrá de Cuentas por pagar
- * (finance-service); mientras ese servicio no exista es siempre {@code null}.
+ * Fila del listado de proveedores. {@code outstandingBalance} (cadena con 2 decimales) es lo que se le debe en Cuentas
+ * por pagar; {@code null} si el usuario no puede verlas.
  */
 public record SupplierListItemBody(
     String id,

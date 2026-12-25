@@ -20,3 +20,18 @@ const VALUATION_LABELS: Record<(typeof VALUATION_METHODS)[number], string> = {
   UNSET: 'Por configurar', WEIGHTED_AVERAGE: 'Promedio ponderado', FIFO: 'PEPS',
 }
 export const VALUATION_OPTIONS: SelectOption[] = Object.entries(VALUATION_LABELS).map(([value, label]) => ({ value, label }))
+
+/** Decimales de las cantidades: los que admite el contrato (0–4). */
+export const QUANTITY_DECIMALS_OPTIONS: SelectOption[] = [0, 1, 2, 3, 4].map((n) => ({
+  value: String(n), label: n === 0 ? 'Sin decimales' : `${n} ${n === 1 ? 'decimal' : 'decimales'}`,
+}))
+
+/** Plazos de crédito habituales, los mismos de los proveedores. */
+export const CREDIT_TERM_PRESETS = [15, 30, 45, 60, 90] as const
+
+/** Plazos habituales y, si la empresa guardó otro (el contrato admite 1–365), también ese, para no perderlo. */
+export function creditTermOptions(current: number | null | undefined): SelectOption[] {
+  const days: number[] = [...CREDIT_TERM_PRESETS]
+  if (typeof current === 'number' && Number.isInteger(current) && !days.includes(current)) days.push(current)
+  return days.sort((a, b) => a - b).map((d) => ({ value: String(d), label: `${d} días` }))
+}

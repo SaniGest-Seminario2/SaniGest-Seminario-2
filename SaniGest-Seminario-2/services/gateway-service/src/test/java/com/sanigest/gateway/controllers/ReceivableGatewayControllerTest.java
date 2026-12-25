@@ -1,0 +1,238 @@
+package com.sanigest.gateway.controllers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.billing.v1.*;
+import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.billing.ReceivableServiceClient;
+
+import io.grpc.*;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+/** Cuentas por cobrar y cobros contra un Billing Service gRPC simulado: filtros, forma del cobro y errores. */
+class ReceivableGatewayControllerTest {
+
+    private static final String TOKEN = "Bearer test-token";
+    private static final String INVOICE = "00000000-0000-4000-c000-000100000011";
+    private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
+
+    private final List<ListReceivablesRequest> listed = Collections.synchronizedList(new ArrayList<>());
+    private final List<RegisterPaymentRequest> registered = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<Status> failWith = new AtomicReference<>();
+
+    private GrpcServer server;
+    private GrpcClient channel;
+    private WebTestClient web;
+
+    @BeforeEach
+    void start() throws Exception {
+        server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
+        channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
+        web = WebTestClient.bindToController(
+                new ReceivableGatewayController(new ReceivableServiceClient(channel, Duration.ofSeconds(5))))
+            .webFilter(new CorrelationIdWebFilter())
+            .build();
+    }
+
+    @AfterEach
+    void stop() {
+        channel.close();
+        server.close();
+    }
+
+    private static Map<String, Object> paymentBody() {
+        var body = new HashMap<String, Object>();
+        body.put("amount", "500.00");
+        body.put("paymentDate", "2027-01-10");
+        body.put("method", "TRANSFER");
+        body.put("reference", "TRX-1");
+        body.put("invoiceVersion", 3);
+        return body;
+    }
+
+    private WebTestClient.ResponseSpec pay(Map<String, Object> body, String key) {
+        var spec = web.post().uri("/companies/10/invoices/" + INVOICE + "/payments").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON);
+        if (key != null) spec = spec.header("Idempotency-Key", key);
+        return spec.bodyValue(body).exchange();
+    }
+
+    @Test
+    void requiresAuthorization() {
+        web.get().uri("/companies/10/receivables").exchange().expectStatus().isUnauthorized();
+        assertTrue(listed.isEmpty());
+    }
+
+    @Test
+    void listsTranslatingFiltersAndSummary() {
+        web.get().uri("/companies/10/receivables?status=OVERDUE&aging=D1_30&includePaid=true&sort=-balance&page=1"
+                + "&size=5&search=duarte&from=2027-01-01&to=2027-01-31")
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.items[0].paymentStatus").isEqualTo("PARTIAL")
+            .jsonPath("$.data.items[0].daysOverdue").isEqualTo(6)
+            .jsonPath("$.data.summary.d1_30").isEqualTo("1624.00")
+            .jsonPath("$.data.summary.d90Plus").isEqualTo("0.00")
+            .jsonPath("$.data.totalElements").isEqualTo(1);
+
+        var request = listed.getFirst();
+        assertEquals(ReceivableStatusFilter.RECEIVABLE_STATUS_FILTER_OVERDUE, request.getStatus());
+        assertEquals(ReceivableAging.RECEIVABLE_AGING_D1_30, request.getAging());
+        assertEquals(ReceivableSort.RECEIVABLE_SORT_BALANCE_DESC, request.getSort());
+        assertTrue(request.getIncludePaid());
+        assertEquals("duarte", request.getQuery());
+        assertEquals(1, request.getPage());
+    }
+
+    @Test
+    void customerBalancesTakeAListOfIdsAndDoNotCollideWithTheDetail() {
+        web.get().uri("/companies/10/receivables/customer-balances?customerIds=" + INVOICE + "," + KEY)
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.length()").isEqualTo(2)
+            .jsonPath("$.data[1].customerId").isEqualTo(KEY)
+            .jsonPath("$.data[1].outstandingBalance").isEqualTo("5.00");
+
+        for (String query : List.of("", "?customerIds=", "?customerIds=no-uuid")) {
+            web.get().uri("/companies/10/receivables/customer-balances" + query)
+                .header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
+        }
+        web.get().uri("/companies/10/receivables/customer-balances?customerIds=" + KEY).exchange()
+            .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void rejectsUnknownFilterValues() {
+        web.get().uri("/companies/10/receivables?status=overdue&sort=balance&includePaid=si")
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        assertTrue(listed.isEmpty());
+    }
+
+    @Test
+    void registersAPaymentForwardingKeyAndVersion() {
+        pay(paymentBody(), KEY)
+            .expectStatus().isCreated()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Cobro registrado correctamente")
+            .jsonPath("$.data.payment.number").isEqualTo("REC-000001")
+            .jsonPath("$.data.payment.method").isEqualTo("TRANSFER")
+            .jsonPath("$.data.payment.notes").doesNotExist()
+            .jsonPath("$.data.paymentStatus").isEqualTo("PARTIAL")
+            .jsonPath("$.data.invoiceVersion").isEqualTo(4);
+
+        var request = registered.getFirst();
+        assertEquals(KEY, request.getIdempotencyKey());
+        assertEquals(3, request.getInvoiceVersion());
+        assertEquals(PaymentMethod.PAYMENT_METHOD_TRANSFER, request.getMethod());
+    }
+
+    @Test
+    void thePaymentNeedsAKeyKnownFieldsAndAVersion() {
+        pay(paymentBody(), null).expectStatus().isBadRequest();
+        var extra = paymentBody();
+        extra.put("createdBy", "x");
+        pay(extra, KEY).expectStatus().isBadRequest();
+        var noVersion = paymentBody();
+        noVersion.remove("invoiceVersion");
+        pay(noVersion, KEY).expectStatus().isBadRequest();
+        var badMethod = paymentBody();
+        badMethod.put("method", "BITCOIN");
+        pay(badMethod, KEY).expectStatus().isBadRequest();
+        assertTrue(registered.isEmpty());
+    }
+
+    @Test
+    void mapsServiceErrors() {
+        failWith.set(Status.ALREADY_EXISTS.withDescription("La factura ya está pagada"));
+        pay(paymentBody(), KEY).expectStatus().isEqualTo(409);
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("amount: Supera el saldo pendiente"));
+        pay(paymentBody(), KEY).expectStatus().isBadRequest();
+        failWith.set(Status.NOT_FOUND.withDescription("La cuenta por cobrar no existe en la empresa"));
+        web.get().uri("/companies/10/receivables/" + INVOICE).header("Authorization", TOKEN).exchange()
+            .expectStatus().isNotFound();
+    }
+
+    private static ReceivableSummary summary() {
+        return ReceivableSummary.newBuilder().setInvoiceId(INVOICE).setInvoiceNumber("FAC-000001")
+            .setNcf("B0100000001").setCustomerName("Comercial Duarte SRL").setIssueDate("2026-12-20")
+            .setDueDate("2027-01-19").setTotal("2624.00").setCollected("1000.00").setBalance("1624.00")
+            .setPaymentStatus(InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_PARTIAL).setDaysOverdue(6).build();
+    }
+
+    private final class Backend extends ReceivableServiceGrpc.ReceivableServiceImplBase {
+
+        private boolean failed(StreamObserver<?> observer) {
+            Status failure = failWith.get();
+            if (failure != null) {
+                observer.onError(failure.asRuntimeException());
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public void getCustomerBalances(GetCustomerBalancesRequest request,
+                StreamObserver<CustomerBalancesResponse> observer) {
+            var response = CustomerBalancesResponse.newBuilder();
+            request.getCustomerIdsList().forEach(id -> response.addBalances(
+                CustomerBalance.newBuilder().setCustomerId(id).setOutstanding("5.00")));
+            observer.onNext(response.build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void listReceivables(ListReceivablesRequest request,
+                StreamObserver<ListReceivablesResponse> observer) {
+            listed.add(request);
+            if (failed(observer)) return;
+            observer.onNext(ListReceivablesResponse.newBuilder().addReceivables(summary())
+                .setPage(InvoicePageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize())
+                    .setTotalElements(1).setTotalPages(1))
+                .setSummary(ReceivableTotals.newBuilder().setOutstanding("1624.00").setOverdue("1624.00")
+                    .setCurrent("0.00").setD130("1624.00").setD3160("0.00").setD6190("0.00").setD90Plus("0.00")
+                    .setCollectedInRange("1000.00"))
+                .build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getReceivable(GetReceivableRequest request, StreamObserver<ReceivableResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(ReceivableResponse.newBuilder().setReceivable(summary()).setInvoiceVersion(4).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void registerPayment(RegisterPaymentRequest request,
+                StreamObserver<RegisterPaymentResponse> observer) {
+            registered.add(request);
+            if (failed(observer)) return;
+            observer.onNext(RegisterPaymentResponse.newBuilder()
+                .setPayment(Payment.newBuilder().setId(KEY).setNumber("REC-000001").setAmount(request.getAmount())
+                    .setPaymentDate(request.getPaymentDate()).setMethod(request.getMethod())
+                    .setReference(request.getReference()).setCreatedBy("Ana Cajera"))
+                .setBalance("2124.00").setPaymentStatus(InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_PARTIAL)
+                .setInvoiceVersion(request.getInvoiceVersion() + 1).build());
+            observer.onCompleted();
+        }
+    }
+}

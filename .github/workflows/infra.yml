@@ -1,0 +1,112 @@
+name: Infra checks
+
+# Revisa lo que CI no compila: los propios workflows, scripts de shell, Docker Compose, Caddy y Terraform. No accede a
+# AWS ni usa credenciales.
+on:
+  pull_request:
+    branches: [main, release-dev]
+    paths: &paths
+      - .github/**
+      - "**/*.sh"
+      - SaniGest-Seminario-2/compose*.yml
+      - SaniGest-Seminario-2/.env.example
+      - SaniGest-Seminario-2/infrastructure/**
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        run: |
+          source .github/scripts/log.sh
+          bash .github/scripts/pull-images.sh rhysd/actionlint:1.7.12
+          docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color
+          log_ok "Workflows correctos"
+
+  scripts:
+    name: Shell scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # SC2337 (grep -q con pipefail): las salidas de kcadm que se filtran son de una línea; no hay carrera real.
+      - name: ShellCheck
+        run: |
+          source .github/scripts/log.sh
+          bash .github/scripts/pull-images.sh koalaman/shellcheck:v0.12.0
+          git ls-files -z '*.sh' | xargs -0 docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.12.0 \
+            --color=always --severity=warning --exclude=SC2337
+          log_ok "Scripts correctos"
+
+  compose:
+    name: Compose and Caddy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validar Docker Compose
+        run: bash .github/scripts/check-compose.sh
+
+      - name: Validar el Caddyfile
+        run: |
+          source .github/scripts/log.sh
+          bash .github/scripts/pull-images.sh caddy:2-alpine
+          docker run --rm -e SANIGEST_DOMAIN=example.test \
+            -v "$PWD/SaniGest-Seminario-2/infrastructure/edge/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          log_ok "Caddyfile correcto"
+
+  terraform:
+    name: Terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: SaniGest-Seminario-2/infrastructure/terraform
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.10"
+          terraform_wrapper: false
+
+      - name: Formato
+        run: terraform fmt -check -diff -recursive
+
+      # -backend=false: no lee el estado remoto, así que no necesita credenciales.
+      - name: Validar
+        run: |
+          for dir in . bootstrap; do
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+          done

@@ -1,0 +1,222 @@
+package com.sanigest.gateway.controllers;
+
+import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
+
+import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
+import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesRequest;
+import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.contract.billing.v1.ReceivableAging;
+import com.sanigest.contract.billing.v1.ReceivableSort;
+import com.sanigest.contract.billing.v1.ReceivableStatusFilter;
+import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
+import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.mappers.ReceivableRestMapper;
+import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.grpc.billing.ReceivableServiceClient;
+import com.sanigest.http.response.ApiResponse;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.UnsupportedMediaTypeStatusException;
+
+import reactor.core.publisher.Mono;
+
+/**
+ * Cuentas por cobrar y cobros de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a
+ * Billing Service, que valida el JWT y exige {@code RECEIVABLES_READ} (listado y ficha; el historial de cobros, además
+ * {@code PAYMENTS_READ}) o {@code PAYMENTS_CREATE} (registrar un cobro). Aquí solo se valida la forma: tipos JSON,
+ * obligatorios, valores de enums y propiedades permitidas. Importes, fechas, saldo y versión los valida el servicio.
+ * Ver docs/receivable-api.md.
+ * <p>
+ * El cobro exige {@code Idempotency-Key} (UUID): tras un 504 el cliente puede repetirlo con la misma clave y recibe el
+ * cobro ya registrado, sin duplicarlo.
+ */
+@RestController
+@RequestMapping("/companies/{companyId}")
+public class ReceivableGatewayController {
+
+    static final String LISTED_MESSAGE = "Cuentas por cobrar obtenidas";
+    static final String READ_MESSAGE = "Cuenta por cobrar obtenida";
+    static final String BALANCES_MESSAGE = "Saldos obtenidos";
+    static final String REGISTERED_MESSAGE = "Cobro registrado correctamente";
+    static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+    static final int MAX_QUERY_LENGTH = 100;
+    static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "reference", "notes",
+        "invoiceVersion");
+
+    private final ReceivableServiceClient client;
+
+    public ReceivableGatewayController(ReceivableServiceClient client) {
+        this.client = client;
+    }
+
+    /**
+     * Listado paginado con {@code summary}; exige {@code RECEIVABLES_READ}. Filtros: {@code search}, {@code status}
+     * (PENDING, PARTIAL, PAID, OVERDUE), {@code aging} (CURRENT, D1_30, D31_60, D61_90, D90_PLUS), {@code customerId},
+     * {@code from}/{@code to} (AAAA-MM-DD sobre el vencimiento), {@code includePaid} y {@code sort} ({@code dueDate} por
+     * defecto, {@code -dueDate} o {@code -balance}). Sin {@code status}, las pagadas se excluyen salvo con
+     * {@code includePaid=true}. Lectura sin efectos: segura de reintentar.
+     */
+    @GetMapping("/receivables")
+    public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "page", required = false) String page,
+            @RequestParam(value = "size", required = false) String size,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "aging", required = false) String aging,
+            @RequestParam(value = "customerId", required = false) String customerId,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "includePaid", required = false) String includePaid,
+            @RequestParam(value = "sort", required = false) String sort) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        String text = search == null ? "" : search.strip();
+        if (text.length() > MAX_QUERY_LENGTH) {
+            shape.add("search: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+        }
+        var request = ListReceivablesRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
+            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setQuery(text)
+            .setStatus(shape.enumParam("status", status, ReceivableRestMapper::parseStatus,
+                ReceivableStatusFilter.RECEIVABLE_STATUS_FILTER_UNSPECIFIED, ReceivableRestMapper.STATUSES))
+            .setAging(shape.enumParam("aging", aging, ReceivableRestMapper::parseAging,
+                ReceivableAging.RECEIVABLE_AGING_UNSPECIFIED, ReceivableRestMapper.AGINGS))
+            .setCustomerId(customerId == null || customerId.isBlank() ? "" : shape.uuid("customerId", customerId.strip()))
+            .setFrom(from == null ? "" : from.strip())
+            .setTo(to == null ? "" : to.strip())
+            .setIncludePaid(shape.enumParam("includePaid", includePaid, ReceivableRestMapper::parseBoolean,
+                Boolean.FALSE, ReceivableRestMapper.BOOLEANS))
+            .setSort(shape.enumParam("sort", sort, ReceivableRestMapper::parseSort,
+                ReceivableSort.RECEIVABLE_SORT_UNSPECIFIED, ReceivableRestMapper.SORTS))
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListReceivables", observer -> client.listReceivables(request, authorization, observer),
+            HttpStatus.OK, LISTED_MESSAGE, ReceivableRestMapper::receivables);
+    }
+
+    /**
+     * Saldo pendiente de los clientes de {@code customerIds} (UUID separados por comas, entre 1 y 100); exige
+     * {@code RECEIVABLES_READ}. Es la columna "Balance pendiente" del listado de clientes: Customer Service no conoce las
+     * facturas. Un cliente sin deuda, o que no existe en la empresa, llega con {@code "0.00"}. Segura de reintentar.
+     */
+    @GetMapping("/receivables/customer-balances")
+    public Mono<ResponseEntity<ApiResponse<?>>> customerBalances(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "customerIds", required = false) List<String> customerIds) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = GetCustomerBalancesRequest.newBuilder().setCompanyId(shape.companyId(companyId));
+        if (customerIds == null || customerIds.isEmpty() || customerIds.size() > RequestShape.MAX_SIZE) {
+            shape.add("customerIds: Debe tener entre 1 y " + RequestShape.MAX_SIZE + " elementos");
+        } else {
+            customerIds.forEach(id -> request.addCustomerIds(shape.uuid("customerIds", id.strip())));
+        }
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("GetCustomerBalances",
+            observer -> client.getCustomerBalances(request.build(), authorization, observer),
+            HttpStatus.OK, BALANCES_MESSAGE, ReceivableRestMapper::balances);
+    }
+
+    /**
+     * Ficha con {@code invoiceVersion} y el historial de cobros; exige {@code RECEIVABLES_READ}. 404 si la factura no
+     * existe, es un borrador, es de contado o el id no es un UUID. Segura de reintentar.
+     */
+    @GetMapping("/receivables/{invoiceId}")
+    public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
+            @PathVariable("invoiceId") String invoiceId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = GetReceivableRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setInvoiceId(invoiceId)
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("GetReceivable", observer -> client.getReceivable(request, authorization, observer),
+            HttpStatus.OK, READ_MESSAGE, ReceivableRestMapper::detail);
+    }
+
+    /**
+     * Registra un cobro de la factura; exige {@code PAYMENTS_CREATE}. Responde 201 con el recibo y el nuevo saldo,
+     * también cuando la clave ya se había usado (es el mismo cobro). 409 si la factura ya está pagada o si
+     * {@code invoiceVersion} no es la vigente.
+     */
+    @PostMapping("/invoices/{invoiceId}/payments")
+    public Mono<ResponseEntity<ApiResponse<?>>> registerPayment(@PathVariable("companyId") String companyId,
+            @PathVariable("invoiceId") String invoiceId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            String key = "";
+            if (idempotencyKey == null || idempotencyKey.isBlank()) {
+                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+            } else {
+                key = shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
+            }
+            shape.onlyAllowed(json, PAYMENT_PROPERTIES);
+            String amount = shape.requiredText(json, "amount");
+            String paymentDate = shape.requiredText(json, "paymentDate");
+            String method = shape.requiredText(json, "method");
+            var request = RegisterPaymentRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setInvoiceId(invoiceId)
+                .setAmount(amount == null ? "" : amount)
+                .setPaymentDate(paymentDate == null ? "" : paymentDate)
+                .setMethod(method == null ? PaymentMethod.PAYMENT_METHOD_UNSPECIFIED
+                    : shape.enumParam("method", method, ReceivableRestMapper::parseMethod,
+                        PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, ReceivableRestMapper.METHODS))
+                .setReference(shape.optionalText(json, "reference"))
+                .setNotes(shape.optionalText(json, "notes"))
+                .setInvoiceVersion(shape.requiredLong(json, "invoiceVersion"))
+                .setIdempotencyKey(key)
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("RegisterPayment", observer -> client.registerPayment(request, authorization, observer),
+                HttpStatus.CREATED, REGISTERED_MESSAGE, ReceivableRestMapper::registered);
+        });
+    }
+
+    @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
+    ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
+            "Content-Type: Debe ser application/json");
+    }
+}

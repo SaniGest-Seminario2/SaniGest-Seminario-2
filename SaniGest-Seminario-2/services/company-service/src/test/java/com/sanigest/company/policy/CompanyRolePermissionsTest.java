@@ -47,15 +47,15 @@ class CompanyRolePermissionsTest {
 
     @Test
     void adminHasEverythingExceptOwnerExclusivePermissions() {
-        var expected = EnumSet.complementOf(EnumSet.of(COMPANY_DELETE, COMPANY_OWNERSHIP_TRANSFER));
+        var expected = EnumSet.complementOf(EnumSet.of(COMPANY_DELETE, COMPANY_OWNERSHIP_TRANSFER, SUBSCRIPTION_MANAGE));
         assertEquals(expected, CompanyRolePermissions.getPermissions(CompanyRole.ADMIN));
     }
 
     @Test
     void viewerHasExactlyTheAuthorizedReadPermissions() {
-        assertEquals(Set.of(COMPANY_READ, CUSTOMERS_READ, PRODUCTS_READ, SUPPLIERS_READ, SALES_READ, INVOICES_READ,
-                PAYMENTS_READ, PURCHASES_READ, EXPENSES_READ, INVENTORY_READ, FINANCE_READ, RECEIVABLES_READ,
-                PAYABLES_READ, REPORTS_READ),
+        assertEquals(Set.of(COMPANY_READ, CUSTOMERS_READ, PRODUCTS_READ, PRODUCTS_COST_READ, SUPPLIERS_READ, SALES_READ,
+                INVOICES_READ, PAYMENTS_READ, PURCHASES_READ, EXPENSES_READ, INVENTORY_READ, FINANCE_READ, RECEIVABLES_READ,
+                PAYABLES_READ, REPORTS_READ, INSIGHTS_READ),
             CompanyRolePermissions.getPermissions(CompanyRole.VIEWER));
     }
 
@@ -76,13 +76,18 @@ class CompanyRolePermissionsTest {
         "ADMIN, MEMBERS_UPDATE_ROLE",
         "BILLER, INVOICES_CREATE",
         "BILLER, CUSTOMERS_CREATE",
+        "BILLER, INVOICES_RESEND",
         "CASHIER, PAYMENTS_CREATE",
-        "CASHIER, SALES_CREATE",
+        "CASHIER, INVOICES_READ",
+        "CASHIER, RECEIVABLES_READ",
         "PURCHASING_MANAGER, PURCHASES_CREATE",
         "PURCHASING_MANAGER, PURCHASES_CANCEL",
         "PURCHASING_MANAGER, INVENTORY_MANAGE",
         "ACCOUNTANT, FINANCE_MANAGE",
         "ACCOUNTANT, PAYABLES_MANAGE",
+        // Caja: ver los turnos de todos.
+        "ACCOUNTANT, CASH_SESSIONS_READ",
+        "ADMIN, CASH_SESSIONS_READ",
         "ACCOUNTANT, REPORTS_EXPORT",
         // Permisos compartidos: no hace falta acumular roles para leer.
         "CASHIER, PRODUCTS_READ",
@@ -101,9 +106,22 @@ class CompanyRolePermissionsTest {
         "BILLER, MEMBERS_INVITE",
         "BILLER, INVOICES_CANCEL",
         "BILLER, FINANCE_READ",
+        // Caja: el cajero solo ve sus turnos (PAYMENTS_CREATE); VIEWER no ve la caja.
+        "CASHIER, CASH_SESSIONS_READ",
+        "VIEWER, CASH_SESSIONS_READ",
+        "BILLER, CASH_SESSIONS_READ",
         "CASHIER, MEMBERS_INVITE",
         "CASHIER, PAYMENTS_CANCEL",
         "CASHIER, SALES_CANCEL",
+        // Segregación de funciones: quien cobra no factura, y no ve las ventas de toda la empresa.
+        "CASHIER, SALES_READ",
+        "CASHIER, SALES_CREATE",
+        "CASHIER, INVOICES_CREATE",
+        "CASHIER, INVOICES_RESEND",
+        "ACCOUNTANT, INVOICES_RESEND",
+        "BILLER, PAYMENTS_CREATE",
+        "PURCHASING_MANAGER, PAYABLES_MANAGE",
+        "ACCOUNTANT, SUPPLIERS_CREATE",
         "CASHIER, COMPANY_UPDATE",
         "PURCHASING_MANAGER, MEMBERS_READ",
         "PURCHASING_MANAGER, FINANCE_MANAGE",
@@ -128,6 +146,39 @@ class CompanyRolePermissionsTest {
             for (var permission : memberAdministration) {
                 assertEquals(expected, CompanyRolePermissions.hasPermission(role, permission), role + " " + permission);
             }
+        }
+    }
+
+    /** El costo y el margen son información comercial sensible: no los ven quienes atienden al público. */
+    @Test
+    void costIsHiddenFromBillerAndCashier() {
+        for (var role : CompanyRole.values()) {
+            boolean frontDesk = role == CompanyRole.BILLER || role == CompanyRole.CASHIER;
+            assertEquals(!frontDesk, CompanyRolePermissions.hasPermission(role, PRODUCTS_COST_READ), role.name());
+        }
+    }
+
+    /** El formulario de artículos y el de compras incluyen el costo: quien los usa debe poder verlo. */
+    @ParameterizedTest
+    @EnumSource(CompanyRole.class)
+    void whoeverWritesOrReadsCostsElsewhereCanReadThem(CompanyRole role) {
+        for (var permission : EnumSet.of(PRODUCTS_CREATE, PRODUCTS_UPDATE, PURCHASES_READ, PURCHASES_CREATE)) {
+            if (CompanyRolePermissions.hasPermission(role, permission)) {
+                assertTrue(CompanyRolePermissions.hasPermission(role, PRODUCTS_COST_READ), role + " " + permission);
+            }
+        }
+    }
+
+    /** Escribir en un módulo sin poder leerlo dejaría la pantalla sin listado ni ficha. */
+    @ParameterizedTest
+    @EnumSource(CompanyRole.class)
+    void everyWritePermissionComesWithItsRead(CompanyRole role) {
+        var granted = CompanyRolePermissions.getPermissions(role);
+        for (var permission : granted) {
+            var name = permission.name();
+            var module = name.substring(0, name.indexOf('_'));
+            if (Arrays.stream(CompanyPermission.values()).noneMatch(p -> p.name().equals(module + "_READ"))) continue;
+            assertTrue(granted.contains(CompanyPermission.valueOf(module + "_READ")), role + " " + name);
         }
     }
 

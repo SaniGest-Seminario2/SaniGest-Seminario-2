@@ -11,6 +11,7 @@ import com.sanigest.contract.purchasing.v1.SupplierSummary;
 import com.sanigest.contract.purchasing.v1.SupplyType;
 import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.SupplierBody;
+import com.sanigest.gateway.dtos.SupplierDetailBody;
 import com.sanigest.gateway.dtos.SupplierListItemBody;
 
 import io.grpc.Status;
@@ -81,8 +82,12 @@ public final class SupplierRestMapper {
             s.getCategory() == SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED ? null : domainName(s.getCategory(), CATEGORY),
             domainName(s.getPaymentTerm(), PAYMENT_TERM),
             domainName(s.getStatus(), STATUS),
-            // El saldo pendiente pertenece a Cuentas por pagar (finance-service), que aún no existe.
-            null);
+            // Vacío ⇒ el usuario no puede ver cuentas por pagar.
+            emptyToNull(s.getOutstandingBalance()));
+    }
+
+    public static SupplierDetailBody detail(SupplierResponse r) {
+        return new SupplierDetailBody(supplier(r), r.getVersion(), emptyToNull(r.getOutstandingBalance()));
     }
 
     public static SupplierBody supplier(SupplierResponse r) {

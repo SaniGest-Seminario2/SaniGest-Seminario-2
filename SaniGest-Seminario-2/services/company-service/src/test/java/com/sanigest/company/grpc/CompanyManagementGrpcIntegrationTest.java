@@ -105,8 +105,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
-    CompanyInvitationService.class, CompanyService.class, AuditTrail.class, InvitationDeliveryOutbox.class,
-    CompanyAuthorizationService.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
+    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
+    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
     CompanySettingsService.class
@@ -152,7 +152,8 @@ class CompanyManagementGrpcIntegrationTest {
         validation = Validation.buildDefaultValidatorFactory();
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
-            new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService);
+            new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
+            mock(com.sanigest.company.service.SubscriptionBilling.class));
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
@@ -535,6 +536,38 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(Status.Code.PERMISSION_DENIED, foreign.getCode());
         assertEquals(foreign.getDescription(), missing.getDescription());
         assertEquals(Status.Code.UNAUTHENTICATED, failure("", client::getCompanySettings, get).getCode());
+    }
+
+    @Test
+    void invoiceSenderIsReadableByAnyMemberAndExposesOnlyWhatAnInvoiceNeeds() throws Exception {
+        var owner = user("owner");
+        var company = companyOwnedBy(owner);
+        var cashier = user("cashier");
+        var stranger = user("stranger");
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+        var get = GetInvoiceSenderRequest.newBuilder().setCompanyId(company.getId()).build();
+        Rpc<GetInvoiceSenderRequest, InvoiceSenderResponse> sender = client::getInvoiceSender;
+
+        // Sin configuración guardada: nombre comercial y envío desactivado.
+        var defaults = call(cashier, sender, get);
+        assertEquals("Comercial del Caribe", defaults.getDisplayName());
+        assertEquals("contacto@example.com", defaults.getEmail());
+        assertFalse(defaults.getEmailInvoiceOnIssue());
+
+        call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
+            .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol").setInvoiceFooter("Gracias")
+                .setQuotePrefix("COT-").setReceiptPrefix("REC-").setEmailInvoiceOnIssue(true)).build());
+        // El cajero no lee la configuración, pero sí el remitente de sus facturas.
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(cashier, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build()).getCode());
+        var saved = call(cashier, sender, get);
+        assertEquals("Ferretería Sol", saved.getDisplayName());
+        assertTrue(saved.getEmailInvoiceOnIssue());
+        assertEquals("Gracias", saved.getInvoiceFooter());
+        assertTrue(call(owner, client::getCompanySettings, GetCompanySettingsRequest.newBuilder()
+            .setCompanyId(company.getId()).build()).getDocuments().getEmailInvoiceOnIssue());
+
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(stranger, sender, get).getCode());
     }
 
     private Rpc<CheckPermissionsRequest, CheckPermissionsResponse> checkPermissions() {

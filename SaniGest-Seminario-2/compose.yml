@@ -48,6 +48,27 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        # Movimientos de stock (Billing/Purchasing -> Catalog). Clave = companyId; 7 dias de retencion.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        # Facturas emitidas que se envian por correo (Billing -> Notification). Clave = invoiceId.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        # Ventas y compras registradas para analitica (Billing/Purchasing -> Analytics). Clave = companyId.
+        # Sin datos personales: 30 dias de retencion para poder reconstruir proyecciones.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${BILLING_SALES_TOPIC:-billing.sales.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=2592000000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=2592000000
+        # Pagos a proveedores para ingresos y egresos (Purchasing -> Billing). Clave = companyId; 7 dias de retencion
+        # porque llevan nombres, referencias bancarias y notas.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
     restart: "no"
 
   gateway-service:
@@ -71,6 +92,14 @@ services:
       CUSTOMER_GRPC_TIMEOUT: ${CUSTOMER_GRPC_TIMEOUT:-10s}
       PURCHASING_GRPC_TARGET: purchasing-service:50054
       PURCHASING_GRPC_TIMEOUT: ${PURCHASING_GRPC_TIMEOUT:-10s}
+      CATALOG_GRPC_TARGET: catalog-service:50055
+      CATALOG_GRPC_TIMEOUT: ${CATALOG_GRPC_TIMEOUT:-10s}
+      BILLING_GRPC_TARGET: billing-service:50056
+      BILLING_GRPC_TIMEOUT: ${BILLING_GRPC_TIMEOUT:-10s}
+      ANALYTICS_GRPC_TARGET: analytics-service:50057
+      ANALYTICS_GRPC_TIMEOUT: ${ANALYTICS_GRPC_TIMEOUT:-10s}
+      ASSISTANT_GRPC_TARGET: assistant-service:50058
+      ASSISTANT_GRPC_TIMEOUT: ${ASSISTANT_GRPC_TIMEOUT:-65s}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
       # keycloak-provisioner lo registra en Keycloak con el mismo valor.
       GATEWAY_SERVICE_CLIENT_ID: sanigest-gateway-service
@@ -87,6 +116,9 @@ services:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
       GATEWAY_CORS_ALLOWED_ORIGINS: ${GATEWAY_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      # Limite de solicitudes por usuario en Redis: fail-open, no bloquea el arranque ni readiness.
+      GATEWAY_RATE_LIMIT_ENABLED: ${GATEWAY_RATE_LIMIT_ENABLED:-true}
+      REDIS_URL: redis://redis:6379
 
     # Config Server es obligatorio para arrancar (spring.config.import sin optional: => fallo inmediato y reinicio).
     # User/Company Service solo se ordenan (service_started): los canales gRPC conectan bajo demanda y su caida no
@@ -96,6 +128,8 @@ services:
         condition: service_healthy
       eureka-service:
         condition: service_healthy
+      redis:
+        condition: service_started
       company-service:
         condition: service_started
       user-service:
@@ -103,6 +137,14 @@ services:
       customer-service:
         condition: service_started
       purchasing-service:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+      billing-service:
+        condition: service_started
+      analytics-service:
+        condition: service_started
+      assistant-service:
         condition: service_started
       keycloak:
         condition: service_started
@@ -185,6 +227,14 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
       OUTBOX_PUBLISHER_ENABLED: ${OUTBOX_PUBLISHER_ENABLED:-true}
+      # Suscripciones (docs/subscriptions.md). La pasarela simulada solo la activan compose.override.yml (local) y compose.dev.yml (dev).
+      SUBSCRIPTION_TRIAL_DURATION: ${SUBSCRIPTION_TRIAL_DURATION:-30d}
+      SUBSCRIPTION_GRACE_DURATION: ${SUBSCRIPTION_GRACE_DURATION:-5d}
+      SUBSCRIPTION_PERIOD: ${SUBSCRIPTION_PERIOD:-P1M}
+      SUBSCRIPTION_RETRY_INTERVAL: ${SUBSCRIPTION_RETRY_INTERVAL:-1d}
+      SUBSCRIPTION_CHECK_INTERVAL: ${SUBSCRIPTION_CHECK_INTERVAL:-1m}
+      SUBSCRIPTION_BASIC_PRICE: ${SUBSCRIPTION_BASIC_PRICE:-1500.00}
+      SUBSCRIPTION_PRO_PRICE: ${SUBSCRIPTION_PRO_PRICE:-3500.00}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
       # keycloak-provisioner lo registra en Keycloak con el mismo valor.
       COMPANY_SERVICE_CLIENT_ID: sanigest-company-service
@@ -251,6 +301,10 @@ services:
       USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD en .env}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      # Cambio de contraseña (docs/user-profile.md).
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      USER_SERVICE_CLIENT_ID: sanigest-user-service
+      USER_SERVICE_CLIENT_SECRET: ${USER_SERVICE_CLIENT_SECRET:?Define USER_SERVICE_CLIENT_SECRET en .env}
       # Transporte gRPC (OBS-SEC-001, docs/grpc-tls.md). PLAINTEXT solo en esta red local; TLS/MUTUAL_TLS montando
       # los PEM como secretos de solo lectura. Con el perfil prod el servicio rechaza PLAINTEXT al arrancar.
       GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
@@ -381,6 +435,12 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       PURCHASING_DB_URL: jdbc:postgresql://purchasing-db:5432/sanigest_purchasing
       PURCHASING_DB_USERNAME: purchasing
+      # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
+      PURCHASING_PURCHASES_TOPIC: ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1}
+      # Pagos a proveedores hacia Billing (docs/movement-api.md).
+      PURCHASING_SUPPLIER_PAYMENTS_TOPIC: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1}
       # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
@@ -391,6 +451,10 @@ services:
       USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
       COMPANY_GRPC_TARGET: company-service:50051
       COMPANY_GRPC_TIMEOUT: ${COMPANY_GRPC_TIMEOUT:-10s}
+      # Productos de las lineas de compra (GetProduct delegado). Sin depends_on: catalog-service ya depende de este
+      # servicio y el canal conecta bajo demanda (su caida solo impide guardar compras con productos).
+      CATALOG_GRPC_TARGET: catalog-service:50055
+      CATALOG_GRPC_TIMEOUT: ${PURCHASING_CATALOG_GRPC_TIMEOUT:-3s}
       # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
       # keycloak-provisioner lo registra en Keycloak con el mismo valor.
       PURCHASING_SERVICE_CLIENT_ID: sanigest-purchasing-service
@@ -446,6 +510,185 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Billing Service: facturas de venta por empresa (borrador/emision, NCF B01/B02). Interno (sin puertos hacia el
+  # host): se usa a traves del gateway. Autoriza cada operacion con Company Service (CheckPermissions), resuelve al
+  # actor con User Service y valida el cliente (Customer Service) y los productos (Catalog Service) con el JWT del
+  # usuario.
+  billing-service:
+    build:
+      context: .
+      dockerfile: services/billing-service/Dockerfile
+    environment:
+      CONFIG_SERVER_URL: http://config-service:8081
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      BILLING_DB_URL: jdbc:postgresql://billing-db:5432/sanigest_billing
+      BILLING_DB_USERNAME: billing
+      # Facturacion electronica (docs/electronic-invoicing.md).
+      ECF_PROVIDER: ${ECF_PROVIDER:-none}
+      # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
+      BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
+      BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
+      # Pagos a proveedores que recibe de Purchasing (docs/movement-api.md).
+      PURCHASING_SUPPLIER_PAYMENTS_TOPIC: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD en .env}
+      # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+      REDIS_URL: redis://redis:6379
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      USER_GRPC_TARGET: user-service:50052
+      USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
+      COMPANY_GRPC_TARGET: company-service:50051
+      COMPANY_GRPC_TIMEOUT: ${COMPANY_GRPC_TIMEOUT:-10s}
+      CUSTOMER_GRPC_TARGET: customer-service:50053
+      CUSTOMER_GRPC_TIMEOUT: ${BILLING_CUSTOMER_GRPC_TIMEOUT:-3s}
+      CATALOG_GRPC_TARGET: catalog-service:50055
+      CATALOG_GRPC_TIMEOUT: ${BILLING_CATALOG_GRPC_TIMEOUT:-3s}
+      # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
+      # keycloak-provisioner lo registra en Keycloak con el mismo valor.
+      BILLING_SERVICE_CLIENT_ID: sanigest-billing-service
+      BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET en .env}
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
+      GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
+      GRPC_TLS_PRIVATE_KEY: ${GRPC_TLS_PRIVATE_KEY:-}
+      GRPC_TLS_TRUST_CERTIFICATES: ${GRPC_TLS_TRUST_CERTIFICATES:-}
+    # Las dependencias gRPC solo se ordenan: sus canales conectan bajo demanda y su caida deniega (fail-closed).
+    depends_on:
+      billing-db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      config-service:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      company-service:
+        condition: service_started
+      customer-service:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
+    # Readiness = PostgreSQL.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8089/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
+
+  billing-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_billing
+      POSTGRES_USER: billing
+      POSTGRES_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD en .env}
+    volumes:
+      - billing-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U billing -d sanigest_billing"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Catalog Service: productos y servicios por empresa. Interno (sin puertos hacia el host): se usa a traves del gateway.
+  # Autoriza cada operacion con Company Service (CheckPermissions) y resuelve al actor con User Service. El
+  # proveedor principal de un articulo se consulta en Purchasing Service.
+  catalog-service:
+    build:
+      context: .
+      dockerfile: services/catalog-service/Dockerfile
+    environment:
+      CONFIG_SERVER_URL: http://config-service:8081
+      EUREKA_URL: http://eureka-service:8761/eureka/
+      CATALOG_DB_URL: jdbc:postgresql://catalog-db:5432/sanigest_catalog
+      CATALOG_DB_USERNAME: catalog
+      # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
+      # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+      REDIS_URL: redis://redis:6379
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Define CATALOG_DB_PASSWORD en .env}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      USER_GRPC_TARGET: user-service:50052
+      USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
+      COMPANY_GRPC_TARGET: company-service:50051
+      COMPANY_GRPC_TIMEOUT: ${COMPANY_GRPC_TIMEOUT:-10s}
+      PURCHASING_GRPC_TARGET: purchasing-service:50054
+      # Client credentials propias (OBS-SEC-009, docs/service-to-service-auth.md). El secreto no tiene default y
+      # keycloak-provisioner lo registra en Keycloak con el mismo valor.
+      CATALOG_SERVICE_CLIENT_ID: sanigest-catalog-service
+      CATALOG_SERVICE_CLIENT_SECRET: ${CATALOG_SERVICE_CLIENT_SECRET:?Define CATALOG_SERVICE_CLIENT_SECRET en .env}
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
+      GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
+      GRPC_TLS_PRIVATE_KEY: ${GRPC_TLS_PRIVATE_KEY:-}
+      GRPC_TLS_TRUST_CERTIFICATES: ${GRPC_TLS_TRUST_CERTIFICATES:-}
+    # User/Company/Purchasing Service solo se ordenan: sus canales conectan bajo demanda y su caida deniega (fail-closed);
+    # sin Purchasing Service la ficha se muestra sin el nombre del proveedor.
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      config-service:
+        condition: service_healthy
+      eureka-service:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      company-service:
+        condition: service_started
+      purchasing-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
+    # Readiness = PostgreSQL.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 4 -O - http://127.0.0.1:8088/actuator/health/readiness
+          | grep -q '"status":"UP"'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
+
+  catalog-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_catalog
+      POSTGRES_USER: catalog
+      POSTGRES_PASSWORD: ${CATALOG_DB_PASSWORD:?Define CATALOG_DB_PASSWORD en .env}
+    volumes:
+      - catalog-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalog -d sanigest_catalog"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   # Notification Service: interno, sin puertos publicados hacia el host. SMTP de desarrollo = Mailpit
   # (mailpit:1025, sin autenticacion ni TLS, modo CAPTURE): ningun correo sale a Internet.
   notification-service:
@@ -477,6 +720,7 @@ services:
       # el consumidor reintenta la conexion en su propio hilo y la liveness no depende del broker.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
+      BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
       NOTIFICATION_KAFKA_ENABLED: ${NOTIFICATION_KAFKA_ENABLED:-true}
       NOTIFICATION_KAFKA_GROUP_ID: ${NOTIFICATION_KAFKA_GROUP_ID:-sanigest-notification-service-v1}
       # Descifrado de tokens de invitacion (uso interno, sin endpoints). Solo company-service (cifra) y este servicio
@@ -591,6 +835,11 @@ services:
       COMPANY_SERVICE_CLIENT_SECRET: ${COMPANY_SERVICE_CLIENT_SECRET:?Define COMPANY_SERVICE_CLIENT_SECRET en .env}
       CUSTOMER_SERVICE_CLIENT_SECRET: ${CUSTOMER_SERVICE_CLIENT_SECRET:?Define CUSTOMER_SERVICE_CLIENT_SECRET en .env}
       PURCHASING_SERVICE_CLIENT_SECRET: ${PURCHASING_SERVICE_CLIENT_SECRET:?Define PURCHASING_SERVICE_CLIENT_SECRET en .env}
+      CATALOG_SERVICE_CLIENT_SECRET: ${CATALOG_SERVICE_CLIENT_SECRET:?Define CATALOG_SERVICE_CLIENT_SECRET en .env}
+      BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET en .env}
+      ANALYTICS_SERVICE_CLIENT_SECRET: ${ANALYTICS_SERVICE_CLIENT_SECRET:?Define ANALYTICS_SERVICE_CLIENT_SECRET en .env}
+      ASSISTANT_SERVICE_CLIENT_SECRET: ${ASSISTANT_SERVICE_CLIENT_SECRET:?Define ASSISTANT_SERVICE_CLIENT_SECRET en .env}
+      USER_SERVICE_CLIENT_SECRET: ${USER_SERVICE_CLIENT_SECRET:?Define USER_SERVICE_CLIENT_SECRET en .env}
       DRY_RUN: ${KEYCLOAK_PROVISION_DRY_RUN:-false}
     volumes:
       - ./infrastructure/keycloak/provision-realm.sh:/opt/sanigest/provision-realm.sh:ro
@@ -630,6 +879,88 @@ services:
       - mailpit-data:/data
     restart: unless-stopped
 
+  # Analytics Service (Python/FastAPI): proyecta ventas y compras desde Kafka en su propia base (docs/analytics-events.md).
+  # Interno (sin puertos hacia el host). Readiness = PostgreSQL; el broker no es necesario para arrancar.
+  analytics-service:
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    environment:
+      ANALYTICS_DB_URL: postgresql://analytics@analytics-db:5432/sanigest_analytics
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Define ANALYTICS_DB_PASSWORD en .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
+      PURCHASING_PURCHASES_TOPIC: ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1}
+      # gRPC (gateway -> analytics). Validacion de los dos JWT como los servicios Java (docs/service-to-service-auth.md).
+      ANALYTICS_GRPC_PORT: 50057
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      ANALYTICS_SERVICE_CLIENT_ID: sanigest-analytics-service
+      ANALYTICS_SERVICE_CLIENT_SECRET: ${ANALYTICS_SERVICE_CLIENT_SECRET:?Define ANALYTICS_SERVICE_CLIENT_SECRET en .env}
+      # Autorizacion distribuida: REPORTS_READ con CheckPermissions de Company Service (fail-closed).
+      COMPANY_GRPC_TARGET: company-service:50051
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+      company-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Assistant Service (Python): responde preguntas sobre el negocio con Claude (docs/assistant-api.md). Sin base ni
+  # puertos hacia el host. Sin ANTHROPIC_API_KEY arranca igual: el chat se muestra como no disponible.
+  assistant-service:
+    build:
+      context: .
+      dockerfile: services/assistant-service/Dockerfile
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Solo desarrollo: modelo local gratuito con Ollama (http://host.docker.internal:11434).
+      ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-claude-opus-5-6}
+      ASSISTANT_EFFORT: ${ASSISTANT_EFFORT:-low}
+      ASSISTANT_QUESTIONS_PER_MINUTE: ${ASSISTANT_QUESTIONS_PER_MINUTE:-10}
+      ASSISTANT_QUESTIONS_PER_DAY: ${ASSISTANT_QUESTIONS_PER_DAY:-200}
+      ASSISTANT_GRPC_PORT: 50058
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
+      ASSISTANT_SERVICE_CLIENT_ID: sanigest-assistant-service
+      ASSISTANT_SERVICE_CLIENT_SECRET: ${ASSISTANT_SERVICE_CLIENT_SECRET:?Define ASSISTANT_SERVICE_CLIENT_SECRET en .env}
+      # Solo lecturas y siempre con el JWT de quien pregunta: cada servicio vuelve a comprobar su permiso.
+      COMPANY_GRPC_TARGET: company-service:50051
+      CUSTOMER_GRPC_TARGET: customer-service:50053
+      CATALOG_GRPC_TARGET: catalog-service:50055
+      BILLING_GRPC_TARGET: billing-service:50056
+      ANALYTICS_GRPC_TARGET: analytics-service:50057
+    depends_on:
+      company-service:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      keycloak-provisioner:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  analytics-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanigest_analytics
+      POSTGRES_USER: analytics
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Define ANALYTICS_DB_PASSWORD en .env}
+    volumes:
+      - analytics-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analytics -d sanigest_analytics"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
 volumes:
   kafka-data:
   keycloak-db-data:
@@ -639,3 +970,6 @@ volumes:
   notification-db-data:
   customer-db-data:
   purchasing-db-data:
+  catalog-db-data:
+  billing-db-data:
+  analytics-db-data:

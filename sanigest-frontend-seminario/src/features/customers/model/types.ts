@@ -46,6 +46,55 @@ export type CustomerBody = {
   updatedAt: string | null
 }
 
+/**
+ * Listado y ficha: contrato oficial en docs/invoice-api.md (sección de clientes) y, la edición, docs/customer-api.md
+ * del backend. El resumen sigue siendo el contrato propuesto de docs/api/customers-list.md: solo existe en el mock.
+ */
+
+/** Cuerpo del `PUT`: reemplaza todos los campos editables; un opcional que no se envía queda vacío. */
+export type UpdateCustomerRequest = CreateCustomerRequest & { version: number }
+
+/**
+ * Ficha (`GET` por id): el mismo cuerpo que el alta. El servidor puede omitir los campos vacíos en lugar de enviarlos
+ * como `null`; también por eso los textos opcionales pueden faltar.
+ */
+export type CustomerDetail = Omit<CustomerBody, 'country'> & {
+  country: string | null
+  /** Bloqueo optimista del `PUT`. */
+  version: number
+  /** No se usa: el saldo se pide a `/receivables/customer-balances` (customer-service no conoce las facturas). */
+  outstandingBalance?: string | null
+}
+
+/** Fila de `GET /companies/{companyId}/customers`. `outstandingBalance` es siempre `null`: ver `getCustomerBalances`. */
+export type CustomerListItem = Pick<CustomerBody,
+  'id' | 'customerType' | 'fullName' | 'taxId' | 'primaryPhone' | 'paymentTerm' | 'status'> & {
+  outstandingBalance: string | null
+}
+
+/** Indicadores del listado (propuesto, solo en el mock). Los de saldo son `null` hasta que exista Cuentas por cobrar. */
+export type CustomersSummary = {
+  totalCustomers: number
+  activeCustomers: number
+  customersWithBalance: number | null
+  outstandingBalance: string | null
+}
+
+export type CustomerListParams = {
+  companyId: number
+  page?: number
+  size?: number
+  q?: string
+  status?: CustomerStatus
+  sort?: 'name,asc' | 'createdAt,desc'
+}
+
+/**
+ * `q` busca en nombre, correo y teléfono y, si son solo dígitos, en el documento. Distingue acentos ("Angel" no
+ * encuentra "Ángel"): limitación de customer-service (no hay columna normalizada). TODO(backend): búsqueda sin acentos.
+ */
+export const CUSTOMER_SEARCH_PLACEHOLDER = 'Busca por nombre, documento o teléfono'
+
 export const CUSTOMER_TYPE_LABELS: Readonly<Record<CustomerType, string>> = {
   INDIVIDUAL: 'Persona física',
   LEGAL_ENTITY: 'Persona jurídica',

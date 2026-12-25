@@ -25,6 +25,16 @@ RUN mvn -B -ntp -f libraries/customer-contract/pom.xml install -DskipTests
 COPY libraries/purchasing-contract ./libraries/purchasing-contract
 RUN mvn -B -ntp -f libraries/purchasing-contract/pom.xml install -DskipTests
 
+COPY libraries/catalog-contract ./libraries/catalog-contract
+RUN mvn -B -ntp -f libraries/catalog-contract/pom.xml install -DskipTests
+
+COPY libraries/billing-contract ./libraries/billing-contract
+RUN mvn -B -ntp -f libraries/billing-contract/pom.xml install -DskipTests
+COPY libraries/analytics-contract ./libraries/analytics-contract
+RUN mvn -B -ntp -f libraries/analytics-contract/pom.xml install -DskipTests
+COPY libraries/assistant-contract ./libraries/assistant-contract
+RUN mvn -B -ntp -f libraries/assistant-contract/pom.xml install -DskipTests
+
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
 

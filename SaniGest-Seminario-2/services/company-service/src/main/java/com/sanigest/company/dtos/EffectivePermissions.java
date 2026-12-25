@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /** Permisos efectivos de una membresía ACTIVE, ordenados por nombre. Informativos: el backend vuelve a autorizar. */
 public record EffectivePermissions(Long companyId, UUID membershipId, CompanyRole role,
-                                   List<CompanyPermission> permissions) {
+                                   List<CompanyPermission> permissions, boolean readOnly) {
     public EffectivePermissions {
         permissions = List.copyOf(permissions);
     }

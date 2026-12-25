@@ -1,0 +1,106 @@
+-- Facturas: restricciones que Hibernate no expresa. Idempotente (se ejecuta en cada arranque, despues de la DDL de
+-- Hibernate). Spring ejecuta el script separado por ';' (sin bloques DO): DROP + ADD mantiene la idempotencia.
+
+-- Correlativo interno por empresa (InvoiceNumberSequence).
+CREATE TABLE IF NOT EXISTS invoice_sequences (
+    company_id BIGINT PRIMARY KEY,
+    last_value BIGINT NOT NULL CHECK (last_value > 0)
+);
+
+-- Secuencia de NCF por empresa y serie (NcfSequence). range_end y expires_on son el rango autorizado por la DGII y su
+-- vencimiento; NULL = sin limite cargado (solo los 8 digitos del formato).
+CREATE TABLE IF NOT EXISTS ncf_sequences (
+    company_id BIGINT NOT NULL CHECK (company_id > 0),
+    series VARCHAR(3) NOT NULL CHECK (series IN ('B01', 'B02', 'E31', 'E32')),
+    last_value BIGINT NOT NULL CHECK (last_value >= 0),
+    range_end BIGINT CHECK (range_end IS NULL OR range_end BETWEEN 1 AND 9999999999),
+    expires_on DATE,
+    PRIMARY KEY (company_id, series)
+);
+
+-- Tablas creadas antes de las series electronicas y de la carga de rangos (last_value = 0: nada emitido aun).
+ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_series_check;
+ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_series_check CHECK (series IN ('B01', 'B02', 'E31', 'E32'));
+ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_last_value_check;
+ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_last_value_check CHECK (last_value >= 0);
+ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_range_end_check;
+ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_range_end_check
+    CHECK (range_end IS NULL OR range_end BETWEEN 1 AND 9999999999);
+
+-- Respuesta de la DGII simulada por empresa (ElectronicSimulation). Solo desarrollo.
+CREATE TABLE IF NOT EXISTS electronic_simulations (
+    company_id BIGINT PRIMARY KEY CHECK (company_id > 0),
+    result VARCHAR(30) NOT NULL
+);
+
+-- Envios a la DGII: comparten el id de la factura.
+ALTER TABLE electronic_invoices DROP CONSTRAINT IF EXISTS fk_electronic_invoices_invoice;
+ALTER TABLE electronic_invoices ADD CONSTRAINT fk_electronic_invoices_invoice
+    FOREIGN KEY (invoice_id) REFERENCES invoices (id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS ix_electronic_invoices_due
+    ON electronic_invoices (next_attempt_at) WHERE next_attempt_at IS NOT NULL;
+
+-- Facturas emitidas por mes calendario, para el limite del plan (InvoiceQuota).
+CREATE TABLE IF NOT EXISTS invoice_usage (
+    company_id BIGINT NOT NULL CHECK (company_id > 0),
+    month DATE NOT NULL,
+    issued INTEGER NOT NULL CHECK (issued > 0),
+    PRIMARY KEY (company_id, month)
+);
+
+-- El numero interno es unico dentro de cada empresa: garantia final del correlativo.
+CREATE UNIQUE INDEX IF NOT EXISTS uk_invoices_company_number ON invoices (company_id, number);
+
+-- Un NCF no se repite en la empresa (los borradores no tienen).
+CREATE UNIQUE INDEX IF NOT EXISTS uk_invoices_company_ncf ON invoices (company_id, ncf) WHERE ncf IS NOT NULL;
+
+-- Alta idempotente: la misma clave en la empresa es la misma factura (tambien ante dos envios simultaneos).
+CREATE UNIQUE INDEX IF NOT EXISTS uk_invoices_company_idempotency_key
+    ON invoices (company_id, idempotency_key)
+    WHERE idempotency_key IS NOT NULL;
+
+-- Listado por empresa ordenado por fecha de emision y numero.
+CREATE INDEX IF NOT EXISTS ix_invoices_company_issue_date
+    ON invoices (company_id, issue_date DESC, number DESC);
+
+-- Ventas (docs/sale-api.md): solo emitidas, por fecha de emision.
+CREATE INDEX IF NOT EXISTS ix_invoices_company_sales
+    ON invoices (company_id, issue_date DESC, number DESC)
+    WHERE status = 'ISSUED';
+
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_company_id_positive;
+ALTER TABLE invoices ADD CONSTRAINT ck_invoices_company_id_positive CHECK (company_id > 0);
+
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_amounts;
+ALTER TABLE invoices ADD CONSTRAINT ck_invoices_amounts
+    CHECK (subtotal >= 0 AND discount >= 0 AND itbis >= 0 AND total >= 0 AND balance >= 0 AND balance <= total);
+
+-- Vencimiento: obligatorio con CREDIT (no anterior a la emision); sin vencimiento con CASH (misma regla que
+-- InvoicePolicy).
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_due_date;
+ALTER TABLE invoices ADD CONSTRAINT ck_invoices_due_date
+    CHECK ((payment_condition = 'CREDIT' AND due_date IS NOT NULL AND due_date >= issue_date)
+        OR (payment_condition = 'CASH' AND due_date IS NULL));
+
+-- Un borrador no tiene NCF ni estado de cobro; una emitida siempre.
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_issued_fields;
+ALTER TABLE invoices ADD CONSTRAINT ck_invoices_issued_fields
+    CHECK ((status = 'DRAFT' AND ncf IS NULL AND payment_status IS NULL)
+        OR (status = 'ISSUED' AND ncf IS NOT NULL AND payment_status IS NOT NULL));
+
+-- NCF: serie segun el comprobante + 8 digitos; e-NCF: + 10 digitos.
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_ncf_series;
+ALTER TABLE invoices ADD CONSTRAINT ck_invoices_ncf_series
+    CHECK (ncf IS NULL
+        OR (receipt_type = 'CREDITO_FISCAL' AND ncf ~ '^(B01[0-9]{8}|E31[0-9]{10})$')
+        OR (receipt_type = 'CONSUMIDOR_FINAL' AND ncf ~ '^(B02[0-9]{8}|E32[0-9]{10})$'));
+
+-- Credito fiscal exige el documento del cliente.
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_tax_credit_customer;
+ALTER TABLE invoices ADD CONSTRAINT ck_invoices_tax_credit_customer
+    CHECK (receipt_type <> 'CREDITO_FISCAL' OR customer_tax_id IS NOT NULL);
+
+ALTER TABLE invoice_lines DROP CONSTRAINT IF EXISTS ck_invoice_lines_values;
+ALTER TABLE invoice_lines ADD CONSTRAINT ck_invoice_lines_values
+    CHECK (quantity > 0 AND unit_price >= 0 AND discount_percent BETWEEN 0 AND 100 AND itbis_rate BETWEEN 0 AND 100
+        AND (NOT itbis_exempt OR itbis_rate = 0));

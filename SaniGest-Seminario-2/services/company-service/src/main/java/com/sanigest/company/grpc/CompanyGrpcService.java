@@ -4,12 +4,14 @@ import com.sanigest.company.dtos.CompanyRequest;
 import com.sanigest.company.enums.CompanyType;
 import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.service.CompanyInvitationFacade;
+import com.sanigest.company.policy.CompanyTaxIdPolicy;
 import com.sanigest.company.service.CompanyService;
 import com.sanigest.company.client.CurrentUserResolver;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.DominicanTaxId;
 import com.sanigest.validation.ValidationErrors;
 import io.grpc.stub.StreamObserver;
 import java.time.Duration;
@@ -21,6 +23,7 @@ import org.springframework.stereotype.Component;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
 import com.sanigest.company.mappers.CompanySettingsGrpcMapper;
+import com.sanigest.company.mappers.SubscriptionGrpcMapper;
 import com.sanigest.company.service.CompanyManagementFacade;
 
 @Component
@@ -54,7 +57,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             var economicActivity = errors.parseEnum(EconomicActivity.class, request.getEconomicActivity(),
                     "economicActivity");
             var legalName = request.getLegalName().isBlank() ? request.getName() : request.getLegalName();
-            var dto = new CompanyRequest(request.getName(), legalName, request.getTaxId(),
+            var dto = new CompanyRequest(request.getName(), legalName, DominicanTaxId.normalize(request.getTaxId()),
                     companyType, economicActivity,
                     request.getEmail(), request.getProvince(), request.getMunicipality(), request.getCurrency(),
                     request.getAddress());
@@ -63,6 +66,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             } else {
                 errors.validate(validator, dto);
             }
+            CompanyTaxIdPolicy.violation(companyType, dto.taxId()).ifPresent(m -> errors.reject("taxId", m));
             if (errors.hasErrors()) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
             }
@@ -277,6 +281,18 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             management.getSettings(managementMapper.companyId(request.getCompanyId()))));
     }
 
+    @Override
+    public void getInvoiceSender(GetInvoiceSenderRequest request, StreamObserver<InvoiceSenderResponse> observer) {
+        unary("GetInvoiceSender", observer, () -> {
+            var sender = management.getInvoiceSender(managementMapper.companyId(request.getCompanyId()));
+            return InvoiceSenderResponse.newBuilder().setCompanyId(sender.companyId())
+                .setDisplayName(sender.displayName()).setEmail(sender.email())
+                .setEmailInvoiceOnIssue(sender.emailInvoiceOnIssue())
+                .setInvoiceFooter(sender.invoiceFooter() == null ? "" : sender.invoiceFooter())
+                .setTaxId(sender.taxId()).setElectronicInvoicing(sender.electronicInvoicing()).build();
+        });
+    }
+
     /** No registra el mensaje: trae saldos de apertura y datos de la empresa. Solo la versión resultante. */
     @Override
     public void updateCompanySettings(UpdateCompanySettingsRequest request,
@@ -289,6 +305,57 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             public void succeeded(CompanySettingsResponse response, Duration elapsed) {
                 log.info("UpdateCompanySettings: companyId={}, version={}", response.getCompanyId(), response.getVersion());
             }
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Suscripción
+    // ------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void getSubscription(GetSubscriptionRequest request, StreamObserver<SubscriptionResponse> observer) {
+        unary("GetSubscription", observer, () -> SubscriptionGrpcMapper.toResponse(
+            management.getSubscription(managementMapper.companyId(request.getCompanyId()))));
+    }
+
+    @Override
+    public void startSubscriptionCheckout(StartSubscriptionCheckoutRequest request,
+            StreamObserver<SubscriptionCheckoutResponse> observer) {
+        unary("StartSubscriptionCheckout", observer, () -> SubscriptionGrpcMapper.toResponse(
+            management.startSubscriptionCheckout(managementMapper.companyId(request.getCompanyId()),
+                SubscriptionGrpcMapper.plan(request.getPlan()))));
+    }
+
+    @Override
+    public void confirmSubscriptionCheckout(ConfirmSubscriptionCheckoutRequest request,
+            StreamObserver<ConfirmSubscriptionCheckoutResponse> observer) {
+        unary("ConfirmSubscriptionCheckout", observer, () -> SubscriptionGrpcMapper.toResponse(
+            management.confirmSubscriptionCheckout(managementMapper.companyId(request.getCompanyId()),
+                SubscriptionGrpcMapper.checkoutId(request.getCheckoutId()), request.getPaymentResult())));
+    }
+
+    @Override
+    public void updateSubscriptionRenewal(UpdateSubscriptionRenewalRequest request,
+            StreamObserver<SubscriptionResponse> observer) {
+        unary("UpdateSubscriptionRenewal", observer, () -> SubscriptionGrpcMapper.toResponse(
+            management.updateSubscriptionRenewal(managementMapper.companyId(request.getCompanyId()),
+                request.getAutoRenew(), SubscriptionGrpcMapper.plan(request.getPlan()))));
+    }
+
+    @Override
+    public void useAssistantQuestion(UseAssistantQuestionRequest request, StreamObserver<AssistantUsageResponse> observer) {
+        unary("UseAssistantQuestion", observer, () -> {
+            management.useAssistantQuestion(managementMapper.companyId(request.getCompanyId()));
+            return AssistantUsageResponse.getDefaultInstance();
+        });
+    }
+
+    @Override
+    public void returnAssistantQuestion(ReturnAssistantQuestionRequest request,
+            StreamObserver<AssistantUsageResponse> observer) {
+        unary("ReturnAssistantQuestion", observer, () -> {
+            management.returnAssistantQuestion(managementMapper.companyId(request.getCompanyId()));
+            return AssistantUsageResponse.getDefaultInstance();
         });
     }
 

@@ -5,6 +5,7 @@ import com.sanigest.customer.enums.CustomerStatus;
 import com.sanigest.customer.enums.CustomerType;
 import com.sanigest.customer.enums.FiscalReceiptType;
 import com.sanigest.customer.enums.PaymentTerm;
+import com.sanigest.validation.DominicanPhone;
 import com.sanigest.validation.ValidEmail;
 
 import jakarta.validation.constraints.NotBlank;
@@ -34,14 +35,14 @@ public record CreateCustomerCommand(
     @Size(max = 20, message = "Debe tener como máximo 20 caracteres")
     String taxId,
 
-    @Pattern(regexp = PHONE_PATTERN, message = PHONE_MESSAGE)
+    @Pattern(regexp = DominicanPhone.PATTERN, message = DominicanPhone.MESSAGE)
     String primaryPhone,
 
     @Size(max = 254, message = "Debe tener como máximo 254 caracteres")
     @ValidEmail
     String email,
 
-    @Pattern(regexp = PHONE_PATTERN, message = PHONE_MESSAGE)
+    @Pattern(regexp = DominicanPhone.PATTERN, message = DominicanPhone.MESSAGE)
     String secondaryPhone,
 
     @Size(max = 300, message = "Debe tener como máximo 300 caracteres")
@@ -72,9 +73,6 @@ public record CreateCustomerCommand(
     @Size(max = 1000, message = "Debe tener como máximo 1000 caracteres")
     String notes
 ) {
-    /** {@code +} opcional, área opcional entre paréntesis ({@code (829) 555-9876}) y separadores comunes; 7 a 20 caracteres. */
-    public static final String PHONE_PATTERN = "\\+?\\(?[0-9][0-9 ()\\-]{6,18}";
-    public static final String PHONE_MESSAGE = "Debe ser un teléfono válido (7 a 20 dígitos, +, espacios, guiones o paréntesis)";
     public static final String DEFAULT_COUNTRY = "República Dominicana";
 
     /** Copia con el documento ya normalizado por la política. */

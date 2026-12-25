@@ -2,16 +2,17 @@
  * Invitación que sobrevive al login.
  *
  * El realm solo acepta `http://localhost:3000/` como redirect, así que al volver de Keycloak se pierde
- * `/invitations/accept?invitationId=…&token=…`. Antes de iniciar Keycloak se guarda la invitación en sessionStorage
- * y se borra el query de la URL (así el token tampoco viaja a Keycloak dentro del redirect_uri ni queda en el
- * historial).
+ * `/invitations/accept#invitationId=…&token=…`. Antes de iniciar Keycloak se guarda la invitación en sessionStorage
+ * y se borran el fragmento y el query de la URL (así el token tampoco viaja a Keycloak dentro del redirect_uri ni
+ * queda en el historial).
  *
  * Es la única excepción a "nada en storage": el token de invitación es de un solo uso, se guarda por pestaña
  * (sessionStorage), vence a los 10 minutos y se borra al leerlo. Los tokens de Keycloak siguen solo en memoria.
  * Nunca registrar el token en logs.
  */
 
-export type PendingInvitation = { invitationId: string; token: string }
+/** Sin `token` cuando se acepta desde "mis invitaciones": autoriza el correo verificado. Con enlace siempre lo lleva. */
+export type PendingInvitation = { invitationId: string; token?: string }
 
 const KEY = 'sanigest.pendingInvitation'
 export const ACCEPT_PATH = '/invitations/accept'
@@ -20,7 +21,7 @@ export const PENDING_INVITATION_TTL_MS = 10 * 60 * 1000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
 
-type Stored = PendingInvitation & { savedAt: number }
+type Stored = Required<PendingInvitation> & { savedAt: number }
 
 function storage(): Storage | null {
   try {
@@ -35,7 +36,17 @@ function isValid(invitationId: unknown, token: unknown): boolean {
 }
 
 /**
- * Enlace del correo pegado por el usuario (`…/invitations/accept?invitationId=…&token=…`), con las mismas reglas de
+ * Los datos del enlace van en el fragmento (`#invitationId=…&token=…`, formato de `InvitationLinkBuilder` en
+ * notification-service): el navegador no lo envía al servidor y el token no queda en sus logs. También se acepta el
+ * query, por si el enlace viene en ese formato.
+ */
+function linkParams({ hash, search }: { hash: string; search: string }): URLSearchParams {
+  const fragment = new URLSearchParams(hash.replace(/^#/, ''))
+  return fragment.has('invitationId') || fragment.has('token') ? fragment : new URLSearchParams(search)
+}
+
+/**
+ * Enlace del correo pegado por el usuario (`…/invitations/accept#invitationId=…&token=…`), con las mismas reglas de
  * forma que la captura. Se acepta cualquier origen: el enlace puede venir de otro entorno (local, producción).
  */
 export function parseInvitationLink(text: string): PendingInvitation | null {
@@ -46,15 +57,20 @@ export function parseInvitationLink(text: string): PendingInvitation | null {
     return null
   }
   if (url.pathname.replace(/\/+$/, '') !== ACCEPT_PATH) return null
-  const invitationId = url.searchParams.get('invitationId')
-  const token = url.searchParams.get('token')
+  const params = linkParams(url)
+  const invitationId = params.get('invitationId')
+  const token = params.get('token')
   return isValid(invitationId, token) ? { invitationId: invitationId as string, token: token as string } : null
 }
 
-/** Para leer la invitación del state de navegación, que el historial del navegador puede devolver con cualquier forma. */
+/**
+ * Para leer la invitación del state de navegación, que el historial del navegador puede devolver con cualquier forma. El
+ * token puede faltar, pero si está debe ser válido.
+ */
 export function asPendingInvitation(value: unknown): PendingInvitation | null {
   if (typeof value !== 'object' || value === null) return null
   const { invitationId, token } = value as Record<string, unknown>
+  if (token === undefined && typeof invitationId === 'string' && UUID.test(invitationId)) return { invitationId }
   return isValid(invitationId, token) ? { invitationId: invitationId as string, token: token as string } : null
 }
 
@@ -64,10 +80,10 @@ export function asPendingInvitation(value: unknown): PendingInvitation | null {
  */
 export function capturePendingInvitation(now: number = Date.now()): void {
   const { pathname, search, hash } = window.location
-  if (pathname !== ACCEPT_PATH || search === '') {
+  if (pathname !== ACCEPT_PATH || (search === '' && hash === '')) {
     return
   }
-  const params = new URLSearchParams(search)
+  const params = linkParams({ hash, search })
   const invitationId = params.get('invitationId')
   const token = params.get('token')
   if (isValid(invitationId, token)) {
@@ -78,7 +94,7 @@ export function capturePendingInvitation(now: number = Date.now()): void {
       // Sin storage la invitación no sobrevive al login; la página mostrará el enlace como no válido.
     }
   }
-  window.history.replaceState(window.history.state, '', pathname + hash)
+  window.history.replaceState(window.history.state, '', pathname)
 }
 
 function read(now: number): PendingInvitation | null {

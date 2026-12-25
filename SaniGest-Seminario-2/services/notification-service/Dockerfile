@@ -7,6 +7,8 @@ COPY libraries/kafka-messaging ./libraries/kafka-messaging
 RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests
 COPY libraries/company-event-contract ./libraries/company-event-contract
 RUN mvn -B -ntp -f libraries/company-event-contract/pom.xml install -DskipTests
+COPY libraries/billing-event-contract ./libraries/billing-event-contract
+RUN mvn -B -ntp -f libraries/billing-event-contract/pom.xml install -DskipTests
 WORKDIR /workspace/services/notification-service
 COPY services/notification-service/pom.xml ./
 RUN mvn -B -ntp dependency:go-offline

@@ -1,0 +1,15 @@
+# Ambiente DEV en AWS (docs/deploy-aws.md). Se suma a compose.yml y compose.prod.yml, y solo ahí: remote-deploy.sh lo
+# incluye cuando el ambiente es "dev". UAT y producción no deben cargarlo nunca.
+#
+# Nada de lo que ocurre en dev es real: los correos ya los captura Mailpit (compose.yml) y el asistente queda apagado
+# porque remote-deploy.sh no define ANTHROPIC_API_KEY.
+services:
+  # Pagos de suscripción simulados: ninguna tarjeta real (docs/subscriptions.md).
+  company-service:
+    environment:
+      COMPANY_PAYMENT_GATEWAY: simulated
+
+  # DGII simulada: no se envía nada y las facturas no tienen validez fiscal (docs/electronic-invoicing.md).
+  billing-service:
+    environment:
+      ECF_PROVIDER: simulated

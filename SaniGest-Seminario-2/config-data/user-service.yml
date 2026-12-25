@@ -71,6 +71,8 @@ sanigest:
           methods:
             - sanigest.user.v1.UserService/BootstrapUser
             - sanigest.user.v1.UserService/GetCurrentUser
+            - sanigest.user.v1.UserService/UpdateCurrentUser
+            - sanigest.user.v1.UserService/ChangePassword
         - client-id: sanigest-company-service
           methods:
             - sanigest.user.v1.UserService/GetCurrentUser
@@ -82,6 +84,20 @@ sanigest:
         - client-id: sanigest-purchasing-service
           methods:
             - sanigest.user.v1.UserService/GetCurrentUser
+        - client-id: sanigest-catalog-service
+          methods:
+            - sanigest.user.v1.UserService/GetCurrentUser
+        - client-id: sanigest-billing-service
+          methods:
+            - sanigest.user.v1.UserService/GetCurrentUser
+
+  # Cambio de contraseña (docs/user-profile.md): cliente propio con manage-users. Sin USER_SERVICE_CLIENT_SECRET el
+  # servicio no arranca.
+  keycloak:
+    server-url: ${KEYCLOAK_INTERNAL_URL:http://localhost:8080}
+    realm: sanigest
+    client-id: ${USER_SERVICE_CLIENT_ID:sanigest-user-service}
+    client-secret: ${USER_SERVICE_CLIENT_SECRET}
 
 # Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
 # sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.

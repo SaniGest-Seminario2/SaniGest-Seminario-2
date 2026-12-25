@@ -7,11 +7,11 @@ Este documento describe la aceptación de una invitación empresarial por su des
 
 La creación de invitaciones está en [company-invitation-api.md](company-invitation-api.md) y el modelo en [company-invitations.md](company-invitations.md).
 
-> **El token de invitación no sustituye la autenticación.** El destinatario debe iniciar sesión con **su propia cuenta**, con el **correo verificado** igual al de la invitación, y presentar el token. Abrir el enlace del correo no acepta nada: la aceptación es siempre un `POST` explícito.
+> **El token de invitación no sustituye la autenticación.** El destinatario debe iniciar sesión con **su propia cuenta**, con el **correo verificado** igual al de la invitación. El token es opcional (ver [Aceptar sin token](#aceptar-sin-token)); si se envía, debe ser el vigente. Abrir el enlace del correo no acepta nada: la aceptación es siempre un `POST` explícito.
 
 ## Resumen de reglas
 
-- El rol y la empresa salen de la **invitación almacenada**; el usuario, del **JWT validado**. El cliente solo envía `invitationId` (ruta) y `token` (cuerpo).
+- El rol y la empresa salen de la **invitación almacenada**; el usuario, del **JWT validado**. El cliente solo envía `invitationId` (ruta) y, si viene del enlace, `token` (cuerpo).
 - No se exige membresía previa ni permisos empresariales: el destinatario normalmente todavía no pertenece a la empresa.
 - La membresía se crea `ACTIVE` en la **misma transacción** que la transición `PENDING → ACCEPTED`.
 - Una identidad puede pertenecer a varias empresas con roles distintos; los permisos no cruzan empresas.
@@ -33,9 +33,9 @@ Content-Type: application/json
 | Elemento | Regla |
 |---|---|
 | `invitationId` (ruta) | UUID canónico de 36 caracteres. Es la única fuente del identificador. |
-| `token` (cuerpo) | Obligatorio, de tipo texto, exactamente el formato de `InvitationTokenGenerator`: 43 caracteres `[A-Za-z0-9_-]` (32 bytes en Base64 URL-safe sin relleno). **No se recorta ni se cambian mayúsculas.** |
+| `token` (cuerpo) | Opcional: con `{}` autoriza el correo verificado. Si se envía, de tipo texto, no vacío y exactamente el formato de `InvitationTokenGenerator`: 43 caracteres `[A-Za-z0-9_-]` (32 bytes en Base64 URL-safe sin relleno). **No se recorta ni se cambian mayúsculas.** |
 | Cualquier otra propiedad | 400 (`<campo>: campo no permitido`). Incluye `companyId`, `userId`, `email`, `role`, `membershipStatus`, `invitationStatus`, `acceptedBy`, `acceptedAt`, `tokenHash`, `ownerId`. |
-| Token en query, ruta o headers | No se lee de ahí. `?token=` se ignora (el cuerpo sin `token` da 400). |
+| Token en query, ruta o headers | No se lee de ahí. `?token=` se ignora (equivale a no enviar token). |
 | `GET` | No existe (405). |
 
 **Política de propiedades desconocidas:** rechazo estricto, igual que `POST /companies/{companyId}/invitations`. El cuerpo se decodifica como objeto JSON y `AcceptInvitationBody` se construye solo con `token`; no hay asignación masiva.
@@ -76,13 +76,13 @@ Se usa 200 (no 201): es una acción sobre una invitación existente y es idempot
 | Repetición por el mismo destinatario | `OK` | 200 | Mismo resultado, sin efectos nuevos |
 | `Authorization` ausente o vacío | — (no se llama a Company Service) | 401 | `Se requiere autenticación` |
 | JWT inválido o expirado | `UNAUTHENTICATED` | 401 | `Se requiere autenticación` |
-| `invitationId` no es UUID; token ausente, vacío, largo o con formato inválido; campos no permitidos | — (Gateway) o `INVALID_ARGUMENT` | 400 | `Error de validación` / `campo: mensaje` (sin el valor recibido) |
+| `invitationId` no es UUID; token vacío, largo o con formato inválido; campos no permitidos | — (Gateway) o `INVALID_ARGUMENT` | 400 | `Error de validación` / `campo: mensaje` (sin el valor recibido) |
 | Cuerpo ausente o no es un objeto JSON | — | 400 | `body: ...` |
 | `Content-Type` distinto de JSON | — | 415 | `Tipo de contenido no soportado` |
 | Perfil interno inexistente (no se ejecutó `BootstrapUser`) | `NOT_FOUND` | 404 | `No se pudo procesar la solicitud` |
 | Usuario inactivo o correo no verificado | `PERMISSION_DENIED` | 403 | ídem |
 | Correo del JWT distinto del perfil de User Service | `PERMISSION_DENIED` | 403 | ídem |
-| **Invitación inexistente, token incorrecto o destinatario distinto** | `PERMISSION_DENIED` (mensaje único) | 403 | ídem — no se distinguen |
+| **Invitación inexistente, token incorrecto (si se envió) o destinatario distinto** | `PERMISSION_DENIED` (mensaje único) | 403 | ídem — no se distinguen |
 | Invitación expirada | `INVALID_ARGUMENT` | 400 | `La invitación expiró` |
 | Invitación revocada | `INVALID_ARGUMENT` | 400 | `La invitación fue revocada` |
 | Invitación ya aceptada por otra cuenta | `ALREADY_EXISTS` | 409 | `No se pudo procesar la solicitud` |
@@ -95,6 +95,15 @@ Se usa 200 (no 201): es una acción sobre una invitación existente y es idempot
 
 - No se añadió ningún `ErrorCode`. El catálogo compartido no tiene `FAILED_PRECONDITION`, y `InvitationStateException` ya clasifica las transiciones inválidas como `INVALID_ARGUMENT` (ver [company-invitations.md](company-invitations.md#ciclo-de-vida)). Por eso expirada y revocada responden **400**, no 409. Si se incorpora `FAILED_PRECONDITION`, conviene reclasificarlas.
 - Los estados (expirada, revocada, ya aceptada, ya miembro) **solo** se revelan después de comprobar el token y la identidad. Antes, cualquier fallo es el mismo 403.
+
+### Aceptar sin token
+
+`POST /invitations/{invitationId}/accept` con cuerpo `{}`. Lo usa "Mis invitaciones" del frontend: quien se registra después de abrir el enlace suele verificar su correo en otra pestaña y pierde el token.
+
+- Autoriza la **identidad verificada** del destinatario, con la misma regla que `POST /invitations/{id}/decline`: correo verificado del JWT, igual al del perfil y al de la invitación.
+- Se aplican las mismas reglas de estado, membresía, idempotencia y auditoría. Otro destinatario o una invitación inexistente dan el mismo 403.
+- **Compromiso asumido:** el enlace deja de ser un segundo factor. Quien controle una cuenta con ese correo verificado puede aceptar; ya podía leer el enlace en ese buzón.
+- Un token presente pero vacío o mal formado es 400, y uno incorrecto o de un envío anterior es 403: nunca se ignoran.
 
 ## Contrato gRPC (`company.proto`)
 
@@ -117,7 +126,7 @@ enum MembershipStatus {
 // SENSIBLE: no registrar este mensaje ni su toString().
 message AcceptInvitationRequest {
   string invitation_id = 1;
-  string token = 2;
+  optional string token = 2;  // ausente: autoriza la identidad verificada
 }
 
 message AcceptInvitationResponse {
@@ -159,7 +168,7 @@ AcceptInvitationService.acceptInvitation            @Transactional — sin llama
    BEGIN
     1. Actor verificado · token con formato válido
     2. SELECT ... FROM company_invitations WHERE id = ? FOR UPDATE
-    3. token == hash (tiempo constante) ∧ correo verificado == correo de la invitación   → si no: 403 único
+    3. (sin token ∨ token == hash, tiempo constante) ∧ correo verificado == correo de la invitación   → si no: 403 único
     4. ACCEPTED por este usuario → repetición idempotente (sin escrituras)
        ACCEPTED por otro → 409 · REVOKED / vencida → 400
     5. Membresía previa en la empresa: ACTIVE → 409 · SUSPENDED/INACTIVE → 403 (sin cambios)
@@ -208,7 +217,7 @@ La autorización depende del correo, así que la aceptación usa `CurrentUserRes
 
 ## Autorización
 
-- Se fundamenta en: JWT válido, usuario ACTIVE, correo verificado, token correcto, correo del destinatario e invitación vigente.
+- Se fundamenta en: JWT válido, usuario ACTIVE, correo verificado igual al del destinatario, token correcto si se envía e invitación vigente.
 - **No** se usa `requireActiveMembership`, `MEMBERS_INVITE` ni `COMPANY_READ` como precondición.
 - Después del commit, `CompanyAuthorizationService` ve la nueva membresía y aplica los permisos del rol real (por ejemplo, ACCOUNTANT obtiene `COMPANY_READ` y `FINANCE_MANAGE`, pero no `MEMBERS_INVITE`). El RBAC empresarial sigue dependiendo solo de Company DB: no se añaden roles al access token ni se emite un JWT nuevo.
 - Una invitación no puede cambiar el rol de una membresía existente ni reactivar una membresía suspendida o inactiva.
@@ -252,19 +261,17 @@ Política: **repetir la aceptación con el mismo destinatario y el mismo token d
 | `sanigest.company.invitation.accept.conflict` | — |
 | `sanigest.company.invitation.accept.duration` | `outcome` (`success`/`failure`) |
 
-## Enlace de invitación y futuro frontend
+## Enlace de invitación y frontend
 
-El correo contiene `http://localhost:3000/invitations/accept#invitationId=<UUID>&token=<TOKEN>` (formato de `InvitationLinkBuilder`, sin cambios). Los valores van en el **fragmento**, que el navegador no envía al servidor. No existe todavía el frontend ni ninguna página temporal.
+El correo contiene `http://localhost:3000/invitations/accept#invitationId=<UUID>&token=<TOKEN>` (formato de `InvitationLinkBuilder`, sin cambios). Los valores van en el **fragmento**, que el navegador no envía al servidor. El frontend (`features/invitations`):
 
-El futuro frontend deberá:
-
-1. Leer `invitationId` y `token` del fragmento.
-2. Eliminar el fragmento de la barra de direcciones (`history.replaceState`).
-3. Gestionar el inicio de sesión o registro (Keycloak, Authorization Code + PKCE).
-4. Ejecutar `POST /users/me/bootstrap` cuando corresponda.
-5. Mostrar una acción explícita "Aceptar invitación".
-6. Enviar el token solo en el cuerpo del `POST`.
-7. Mantener el token solo en memoria (o `sessionStorage` acotado a la pestaña durante el login), nunca en almacenamiento persistente, en el parámetro OAuth `state` ni en URLs de redirección de Keycloak.
+1. Lee `invitationId` y `token` del fragmento y lo elimina de la barra de direcciones (`history.replaceState`).
+2. Antes de ir a Keycloak muestra "Te invitaron a una empresa", con *Crear cuenta* e *Iniciar sesión*. No consulta si el correo ya tiene cuenta: lo revelaría.
+3. Ejecuta `POST /users/me/bootstrap` tras el login.
+4. En la misma pestaña, va a la página de aceptación con el token. En otra (p. ej. la del correo de verificación), la bienvenida lista las invitaciones pendientes y se aceptan sin token.
+5. Aceptar siempre es una acción explícita, con casilla de consentimiento.
+6. Envía el token solo en el cuerpo del `POST`.
+7. Mantiene el token solo en memoria (o `sessionStorage` acotado a la pestaña durante el login), nunca en almacenamiento persistente, en el parámetro OAuth `state` ni en URLs de redirección de Keycloak.
 
 ## Prueba completa con Postman, Keycloak y Mailpit
 
@@ -333,4 +340,3 @@ Para probar manualmente con contenedores: `docker compose stop kafka notificatio
 - Límites de frecuencia en `POST /invitations/{id}/accept` contra intentos de adivinar tokens (aunque 256 bits de entropía lo hacen inviable, limita el abuso).
 - Política de sincronización del correo entre Keycloak y User Service.
 - Código `FAILED_PRECONDITION` en el catálogo compartido para reclasificar expirada/revocada como 409.
-- Frontend de aceptación con los requisitos descritos arriba.

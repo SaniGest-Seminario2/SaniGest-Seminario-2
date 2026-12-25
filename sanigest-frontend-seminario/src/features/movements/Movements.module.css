@@ -1,0 +1,126 @@
+/* Ingresos y egresos: `.modal-movimiento`, `.mov-*` y `#datos-movimiento` de la maqueta (styles/main.css). */
+
+.notice {
+  margin-top: 12px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+
+/* === Botón que alterna listado y flujo: tono azul suave, para no competir con "Nuevo movimiento" === */
+button.viewToggle {
+  padding: 11px 16px;
+  border-color: var(--color-focus);
+  border-radius: var(--radius-sm);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+button.viewToggle:hover:not(:disabled) {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+  color: var(--color-white);
+}
+
+/* === Gráficos (`.factura-panel`, `.mov-barra`) === */
+.charts {
+  padding: 28px;
+}
+.bar {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.track {
+  height: 12px;
+  background: var(--color-bg);
+  border-radius: 5px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.income,
+.expense {
+  height: 100%;
+  background: #27845e;
+}
+.expense {
+  background: #b54c4c;
+}
+
+/* === Nuevo movimiento === */
+dialog.formModal {
+  width: min(760px, 94vw);
+}
+.note {
+  margin: 0 0 16px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  /* Reinicio del <fieldset>. */
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.summary {
+  margin: 16px 0;
+}
+
+/* === Detalle: etiqueta y valor en dos columnas, sin las tarjetas de `DetailList` === */
+dialog.detailModal {
+  width: min(540px, 94vw);
+}
+.details dl {
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.details dl > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.details dl dt {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+}
+.details dl dd {
+  font-weight: 400;
+}
+
+@media (max-width: 600px) {
+  .charts {
+    padding: 16px;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Imprimir: la ficha ocupa la página; el listado que queda detrás no debe dejar páginas en blanco. */
+@media print {
+  dialog.detailModal[data-printing] {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+  }
+  dialog.detailModal[data-printing]::backdrop {
+    display: none;
+  }
+  .printHidden {
+    display: none;
+  }
+  main:has(> dialog.detailModal[data-printing]) > :not(dialog) {
+    display: none;
+  }
+}

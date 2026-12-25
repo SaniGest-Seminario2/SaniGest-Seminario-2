@@ -25,6 +25,8 @@ public interface CompanyMembershipRepository extends JpaRepository<CompanyMember
 
     boolean existsByCompanyIdAndUserId(Long companyId, UUID userId);
 
+    long countByCompanyIdAndStatus(Long companyId, MembershipStatus status);
+
     List<CompanyMembership> findByUserIdAndStatus(UUID userId, MembershipStatus status);
 
     Page<CompanyMembership> findByCompanyId(Long companyId, Pageable pageable);

@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -97,32 +98,52 @@ public class Supplier {
         var supplier = new Supplier();
         supplier.id = UUID.randomUUID();
         supplier.companyId = command.companyId();
-        supplier.name = command.name();
-        supplier.taxId = command.taxId();
-        supplier.contactName = command.contactName();
-        supplier.phone = command.phone();
-        supplier.email = command.email();
-        supplier.address = command.address();
-        supplier.supplyType = Objects.requireNonNull(command.supplyType(), "supplyType");
-        supplier.category = command.category();
-        supplier.paymentTerm = Objects.requireNonNull(command.paymentTerm(), "paymentTerm");
-        supplier.creditTermDays = command.creditTermDays();
-        supplier.status = Objects.requireNonNull(command.status(), "status");
-        supplier.notes = command.notes();
         supplier.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        supplier.assign(command);
         return supplier;
+    }
+
+    /**
+     * Reemplaza todos los campos editables con valores ya validados y normalizados por {@code SupplierPolicy}. La
+     * empresa, el autor y la fecha de alta no cambian. Hibernate sube la versión solo si algún valor es distinto.
+     */
+    public void update(CreateSupplierCommand values) {
+        if (values.companyId() != companyId) {
+            throw new IllegalArgumentException("Un proveedor no puede cambiar de empresa");
+        }
+        assign(values);
+    }
+
+    private void assign(CreateSupplierCommand values) {
+        name = values.name();
+        taxId = values.taxId();
+        contactName = values.contactName();
+        phone = values.phone();
+        email = values.email();
+        address = values.address();
+        supplyType = Objects.requireNonNull(values.supplyType(), "supplyType");
+        category = values.category();
+        paymentTerm = Objects.requireNonNull(values.paymentTerm(), "paymentTerm");
+        creditTermDays = values.creditTermDays();
+        status = Objects.requireNonNull(values.status(), "status");
+        notes = values.notes();
+    }
+
+    /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
+    private static Instant now() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     @PrePersist
     void onCreate() {
-        Instant now = Instant.now();
+        Instant now = now();
         createdAt = now;
         updatedAt = now;
     }
 
     @PreUpdate
     void onUpdate() {
-        updatedAt = Instant.now();
+        updatedAt = now();
     }
 
     public UUID getId() { return id; }
@@ -142,6 +163,7 @@ public class Supplier {
     public UUID getCreatedBy() { return createdBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public long getVersion() { return version; }
 
     /** Sin datos de contacto: un log accidental no debe registrar documento, correo ni teléfono. */
     @Override

@@ -1,11 +1,11 @@
 name: Deploy
 
-# Despliega en la EC2 de AWS cada push a la rama release (normalmente, al fusionar un PR main → release).
+# Despliega en la EC2 de AWS cada push a la rama release-dev (normalmente, al fusionar un PR main → release-dev).
 # Requisitos (docs/deploy-aws.md): terraform apply hecho y variables del repositorio AWS_REGION,
 # AWS_DEPLOY_ROLE_ARN, EC2_INSTANCE_ID y SANIGEST_DOMAIN definidas (salida github_variables de Terraform).
 on:
   push:
-    branches: [release]
+    branches: [release-dev]
   workflow_dispatch:
 
 permissions:
@@ -18,80 +18,37 @@ concurrency:
 
 jobs:
   images:
-    name: Image ${{ matrix.name }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Images
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - { name: gateway-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/gateway-service/Dockerfile }
-          - { name: company-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/company-service/Dockerfile }
-          - { name: user-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/user-service/Dockerfile }
-          - { name: customer-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/customer-service/Dockerfile }
-          - { name: purchasing-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/purchasing-service/Dockerfile }
-          - { name: notification-service, context: SaniGest-Seminario-2, dockerfile: SaniGest-Seminario-2/services/notification-service/Dockerfile }
-          - { name: config-service, context: SaniGest-Seminario-2/services/config-service, dockerfile: SaniGest-Seminario-2/services/config-service/Dockerfile }
-          - { name: eureka-service, context: SaniGest-Seminario-2/services/eureka-service, dockerfile: SaniGest-Seminario-2/services/eureka-service/Dockerfile }
-          - { name: edge, context: ., dockerfile: SaniGest-Seminario-2/infrastructure/edge/Dockerfile }
-    steps:
-      - name: Comprobar la configuración
-        env:
-          DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
-        run: |
-          if [ -z "$DOMAIN" ]; then
-            echo "::error::Falta la variable del repositorio SANIGEST_DOMAIN (ver docs/deploy-aws.md)"
-            exit 1
-          fi
-
-      - name: Obtener el repositorio
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Nombre del registro
-        id: registry
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Construir y publicar
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
-          push: true
-          platforms: linux/amd64
-          tags: |
-            ${{ steps.registry.outputs.name }}/sanigest-${{ matrix.name }}:${{ github.sha }}
-            ${{ steps.registry.outputs.name }}/sanigest-${{ matrix.name }}:release
-          build-args: |
-            VITE_API_URL=https://api.${{ vars.SANIGEST_DOMAIN }}
-            VITE_KEYCLOAK_URL=https://auth.${{ vars.SANIGEST_DOMAIN }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+    uses: ./.github/workflows/build-images.yml
+    with:
+      push: true
 
   deploy:
     name: Deploy to EC2
     needs: images
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    # Sin "environment:": cambiaría el sub del token OIDC (environment:production en lugar de ref:refs/heads/release)
+    timeout-minutes: 60
+    # Sin "environment:": cambiaría el sub del token OIDC (environment:production en lugar de ref:refs/heads/release-dev)
     # y la política de confianza del rol (infrastructure/terraform/iam.tf) lo rechazaría.
     permissions:
       contents: read
       packages: read
       id-token: write
+    env:
+      INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      REGION: ${{ vars.AWS_REGION }}
+      DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
+      # release-dev → dev: remote-deploy.sh suma compose.dev.yml (pagos y DGII simulados).
+      ENVIRONMENT: dev
     steps:
+      - name: Obtener los scripts
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
@@ -99,84 +56,21 @@ jobs:
 
       # Si la instancia está apagada para ahorrar, se enciende: desplegar implica querer verla funcionando.
       - name: Encender la instancia si está apagada
-        env:
-          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
-        run: |
-          state=$(aws ec2 describe-instances --instance-ids "$INSTANCE_ID" \
-            --query 'Reservations[0].Instances[0].State.Name' --output text)
-          echo "Estado: $state"
-          if [ "$state" = "stopping" ]; then
-            aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID"
-            state=stopped
-          fi
-          if [ "$state" = "stopped" ]; then
-            aws ec2 start-instances --instance-ids "$INSTANCE_ID" >/dev/null
-            aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
-          fi
-          # El agente de SSM tarda en registrarse tras el arranque (y en el primer arranque, user_data instala Docker).
-          for _ in $(seq 1 60); do
-            ping=$(aws ssm describe-instance-information \
-              --filters "Key=InstanceIds,Values=$INSTANCE_ID" \
-              --query 'InstanceInformationList[0].PingStatus' --output text)
-            [ "$ping" = "Online" ] && exit 0
-            sleep 10
-          done
-          echo "::error::La instancia no aparece en SSM"
-          exit 1
+        run: bash SaniGest-Seminario-2/infrastructure/aws/instance-power.sh ready
 
       # El token de GitHub caduca al terminar este job: la instancia lo usa solo para descargar el commit y las
       # imágenes, y cierra la sesión de GHCR al acabar.
       - name: Desplegar por SSM
         env:
-          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
-          REGION: ${{ vars.AWS_REGION }}
-          DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
-          script=$(cat <<EOF
-          set -euo pipefail
-          export HOME=/root
-          for _ in \$(seq 1 60); do docker compose version >/dev/null 2>&1 && break; sleep 10; done
-          mkdir -p /opt/sanigest/repo && cd /opt/sanigest/repo
-          [ -d .git ] || git init -q
-          git fetch -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
-          git checkout -q --force FETCH_HEAD
-          echo "${GH_TOKEN}" | docker login ghcr.io -u x-access-token --password-stdin >/dev/null
-          trap 'docker logout ghcr.io >/dev/null' EXIT
-          bash SaniGest-Seminario-2/infrastructure/aws/remote-deploy.sh "${registry}" "${GITHUB_SHA}" "${DOMAIN}" "${REGION}"
-          EOF
-          )
-          params=$(jq -n --arg s "$script" '{commands: [$s], executionTimeout: ["2400"]}')
-          command_id=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
-            --comment "SaniGest deploy ${GITHUB_SHA::7}" --parameters "$params" \
-            --query 'Command.CommandId' --output text)
-          echo "Comando SSM: $command_id"
-
-          status=Pending
-          for _ in $(seq 1 240); do
-            sleep 10
-            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
-              --query Status --output text 2>/dev/null || echo Pending)
-            case "$status" in Pending|InProgress|Delayed) continue ;; *) break ;; esac
-          done
-
-          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
-            --query StandardOutputContent --output text
-          echo "----- stderr -----"
-          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
-            --query StandardErrorContent --output text
-          echo "Estado final: $status"
-          [ "$status" = "Success" ]
+        run: bash SaniGest-Seminario-2/infrastructure/aws/ssm-deploy.sh
 
       - name: Resumen
-        env:
-          DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
         run: |
-          {
-            echo "### SaniGest desplegado (${GITHUB_SHA::7})"
-            echo "- App: https://${DOMAIN}"
-            echo "- API: https://api.${DOMAIN}"
-            echo "- Keycloak: https://auth.${DOMAIN}"
-            echo "- Mailpit: https://mail.${DOMAIN}"
-          } >> "$GITHUB_STEP_SUMMARY"
+          source .github/scripts/log.sh
+          log_ok "SaniGest desplegado (${GITHUB_SHA::7}): https://${DOMAIN}"
+          summary "### 🚀 SaniGest desplegado (${GITHUB_SHA::7})"
+          summary "- App: https://${DOMAIN}"
+          summary "- API: https://api.${DOMAIN}"
+          summary "- Keycloak: https://auth.${DOMAIN}"
+          summary "- Mailpit: https://mail.${DOMAIN}"

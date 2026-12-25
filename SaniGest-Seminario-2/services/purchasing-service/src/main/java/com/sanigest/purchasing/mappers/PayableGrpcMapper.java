@@ -1,0 +1,202 @@
+package com.sanigest.purchasing.mappers;
+
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.date;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.decimal;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.money;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.orEmpty;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.paymentStatus;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.proto;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.throwIfInvalid;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.timestamp;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.toDomain;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.uuid;
+import static com.sanigest.purchasing.utils.Texts.blankToNull;
+
+import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
+import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
+import com.sanigest.contract.purchasing.v1.PageInfo;
+import com.sanigest.contract.purchasing.v1.PayableResponse;
+import com.sanigest.contract.purchasing.v1.PayableSummary;
+import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentRequest;
+import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentResponse;
+import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.config.BusinessCalendar;
+import com.sanigest.purchasing.dtos.PayableDetail;
+import com.sanigest.purchasing.dtos.PayablePage;
+import com.sanigest.purchasing.dtos.PayableQuery;
+import com.sanigest.purchasing.dtos.PayableTotals;
+import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.SupplierPaymentResult;
+import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.entity.SupplierPayment;
+import com.sanigest.purchasing.enums.PayableAging;
+import com.sanigest.purchasing.enums.PayableSort;
+import com.sanigest.purchasing.enums.PayableStatusFilter;
+import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
+import com.sanigest.purchasing.service.PayableService;
+import com.sanigest.validation.ValidationErrors;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * Traduce entre el contrato gRPC de cuentas por pagar y el dominio, con las mismas reglas de forma que
+ * {@link PurchaseGrpcMapper} (UUID canónico, fechas AAAA-MM-DD, decimales sin signo ni exponente, enums con prefijo) y
+ * después {@link SupplierPaymentPolicy}. Un único INVALID_ARGUMENT con todos los errores ({@code campo: mensaje; ...}).
+ */
+@Component
+public class PayableGrpcMapper {
+
+    static final int DEFAULT_SIZE = 20;
+    static final int MAX_SIZE = 100;
+    static final int MAX_PAGE = 10_000;
+    static final int MAX_TEXT = 100;
+
+    private static final String STATUS_FILTER = "PAYABLE_STATUS_FILTER_";
+    private static final String AGING = "PAYABLE_AGING_";
+    private static final String SORT = "PAYABLE_SORT_";
+    private static final String METHOD = "SUPPLIER_PAYMENT_METHOD_";
+    private static final String TYPE = "PURCHASE_TYPE_";
+
+    private final BusinessCalendar calendar;
+
+    public PayableGrpcMapper(BusinessCalendar calendar) {
+        this.calendar = calendar;
+    }
+
+    /** "Hoy" se fija aquí, una vez por solicitud: el mismo para filtrar, sumar y calcular {@code days_overdue}. */
+    public PayableQuery toQuery(ListPayablesRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        if (request.getPage() < 0 || request.getPage() > MAX_PAGE) {
+            errors.reject("page", "Debe estar entre 0 y " + MAX_PAGE);
+        }
+        int size = request.getSize() == 0 ? DEFAULT_SIZE : request.getSize();
+        if (size < 1 || size > MAX_SIZE) errors.reject("size", "Debe estar entre 1 y " + MAX_SIZE);
+        String text = request.getQuery().strip();
+        if (text.length() > MAX_TEXT) errors.reject("query", "Debe tener como máximo " + MAX_TEXT + " caracteres");
+        LocalDate from = date(request.getFrom(), "from", errors);
+        LocalDate to = date(request.getTo(), "to", errors);
+        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "Debe ser anterior o igual a to");
+        UUID supplierId = uuid(request.getSupplierId(), "supplierId", errors);
+        var query = new PayableQuery(request.getCompanyId(), request.getPage(), size, text,
+            toDomain(PayableStatusFilter.class, request.getStatus(), STATUS_FILTER, null, "status", errors),
+            toDomain(PayableAging.class, request.getAging(), AGING, null, "aging", errors),
+            toDomain(PurchaseType.class, request.getType(), TYPE, null, "type", errors),
+            supplierId, from, to, request.getIncludePaid(),
+            toDomain(PayableSort.class, request.getSort(), SORT, PayableSort.DUE_DATE_ASC, "sort", errors),
+            calendar.today(), null);
+        throwIfInvalid(errors);
+        return query;
+    }
+
+    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public RegisterSupplierPaymentCommand toCommand(RegisterSupplierPaymentRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        UUID purchaseId = toPurchaseId(request.getPurchaseId());
+        var errors = new ValidationErrors();
+        var command = new RegisterSupplierPaymentCommand(request.getCompanyId(), purchaseId,
+            decimal(request.getAmount(), "amount", errors),
+            date(request.getPaymentDate(), "paymentDate", errors),
+            toDomain(SupplierPaymentMethod.class, request.getMethod(), METHOD, null, "method", errors),
+            blankToNull(request.getReference()),
+            blankToNull(request.getNotes()),
+            request.getPurchaseVersion(),
+            uuid(request.getIdempotencyKey(), "idempotencyKey", errors));
+        SupplierPaymentPolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    public UUID toPurchaseId(GetPayableRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return toPurchaseId(request.getPurchaseId());
+    }
+
+    /** Un id que no es un UUID canónico no identifica a ninguna cuenta: NOT_FOUND. */
+    UUID toPurchaseId(String value) {
+        var errors = new ValidationErrors();
+        UUID id = value == null || value.isBlank() ? null : uuid(value, "purchaseId", errors);
+        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, PayableService.NOT_FOUND);
+        return id;
+    }
+
+    public PayableSummary toSummary(Purchase p, LocalDate today) {
+        return PayableSummary.newBuilder()
+            .setPurchaseId(p.getId().toString())
+            .setPurchaseNumber(p.getNumber())
+            .setType(proto(com.sanigest.contract.purchasing.v1.PurchaseType.class, TYPE, p.getType()))
+            .setConcept(p.getConcept())
+            .setLineCount(p.getLineCount())
+            .setSupplierId(p.getSupplierId().toString())
+            .setSupplierName(p.getSupplierName())
+            .setSupplierInvoiceNumber(orEmpty(p.getSupplierInvoiceNumber()))
+            .setNcf(orEmpty(p.getNcf()))
+            .setDocumentDate(p.getDocumentDate().toString())
+            .setDueDate(p.getDueDate().toString())
+            .setTotal(money(p.getTotal()))
+            .setPaid(money(p.getTotal().subtract(p.getBalance())))
+            .setBalance(money(p.getBalance()))
+            .setPaymentStatus(paymentStatus(p))
+            .setDaysOverdue(p.getBalance().signum() > 0 ? BusinessCalendar.daysOverdue(p.getDueDate(), today) : 0)
+            .build();
+    }
+
+    public ListPayablesResponse toListResponse(PayablePage<PayableSummary> result) {
+        var page = result.page();
+        PayableTotals t = result.totals();
+        return ListPayablesResponse.newBuilder()
+            .addAllPayables(page.items())
+            .setPage(PageInfo.newBuilder().setPage(page.page()).setSize(page.size())
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .setSummary(com.sanigest.contract.purchasing.v1.PayableTotals.newBuilder()
+                .setOutstanding(money(t.outstanding()))
+                .setOverdue(money(t.overdue()))
+                .setCurrent(money(t.current()))
+                .setD130(money(t.d1To30()))
+                .setD3160(money(t.d31To60()))
+                .setD6190(money(t.d61To90()))
+                .setD90Plus(money(t.d90Plus()))
+                .setPaidInRange(money(t.paidInRange())))
+            .build();
+    }
+
+    public PayableResponse toResponse(PayableDetail detail) {
+        var builder = PayableResponse.newBuilder()
+            .setPayable(toSummary(detail.purchase(), detail.today()))
+            .setPurchaseVersion(detail.purchase().getVersion());
+        detail.payments().forEach(p -> builder.addPayments(payment(p)));
+        return builder.build();
+    }
+
+    public RegisterSupplierPaymentResponse toResponse(SupplierPaymentResult result) {
+        var purchase = result.purchase();
+        return RegisterSupplierPaymentResponse.newBuilder()
+            .setPayment(payment(result.payment()))
+            .setBalance(money(purchase.getBalance()))
+            .setPaymentStatus(paymentStatus(purchase))
+            .setPurchaseVersion(purchase.getVersion())
+            .build();
+    }
+
+    private static com.sanigest.contract.purchasing.v1.SupplierPayment payment(SupplierPayment p) {
+        var builder = com.sanigest.contract.purchasing.v1.SupplierPayment.newBuilder()
+            .setId(p.getId().toString())
+            .setNumber(p.getNumber())
+            .setAmount(money(p.getAmount()))
+            .setPaymentDate(p.getPaymentDate().toString())
+            .setMethod(proto(com.sanigest.contract.purchasing.v1.SupplierPaymentMethod.class, METHOD, p.getMethod()))
+            .setReference(orEmpty(p.getReference()))
+            .setNotes(orEmpty(p.getNotes()))
+            .setCreatedBy(p.getCreatedByName());
+        if (p.getCreatedAt() != null) builder.setCreatedAt(timestamp(p.getCreatedAt()));
+        return builder.build();
+    }
+}

@@ -1,0 +1,233 @@
+package com.sanigest.gateway.controllers;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.billing.v1.*;
+import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.billing.MovementServiceClient;
+
+import io.grpc.*;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+/** Ingresos y egresos contra un Billing Service gRPC simulado: forma de las peticiones, respuestas y errores. */
+class MovementGatewayControllerTest {
+
+    private static final String TOKEN = "Bearer test-token";
+    private static final String MOVEMENT = "00000000-0000-4000-a000-000000000001";
+    private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
+
+    private final List<ListMovementsRequest> listed = Collections.synchronizedList(new ArrayList<>());
+    private final List<RegisterMovementRequest> registered = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<Status> failWith = new AtomicReference<>();
+
+    private GrpcServer server;
+    private GrpcClient channel;
+    private WebTestClient web;
+
+    @BeforeEach
+    void start() throws Exception {
+        server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
+        channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
+        web = WebTestClient.bindToController(
+                new MovementGatewayController(new MovementServiceClient(channel, Duration.ofSeconds(5))))
+            .webFilter(new CorrelationIdWebFilter())
+            .build();
+    }
+
+    @AfterEach
+    void stop() {
+        channel.close();
+        server.close();
+    }
+
+    private WebTestClient.ResponseSpec get(String path) {
+        return web.get().uri("/companies/10/movements" + path).header("Authorization", TOKEN).exchange();
+    }
+
+    private WebTestClient.ResponseSpec post(Map<String, Object> body, String key) {
+        var spec = web.post().uri("/companies/10/movements").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON);
+        if (key != null) spec = spec.header("Idempotency-Key", key);
+        return spec.bodyValue(body).exchange();
+    }
+
+    private static Map<String, Object> transfer() {
+        var body = new HashMap<String, Object>();
+        body.put("type", "INTERNAL_TRANSFER");
+        body.put("date", "2026-12-23");
+        body.put("concept", " Reposición de caja chica ");
+        body.put("account", "GENERAL_CASH");
+        body.put("destinationAccount", "PETTY_CASH");
+        body.put("reference", null);
+        body.put("amount", "5000.00");
+        body.put("notes", null);
+        return body;
+    }
+
+    @Test
+    void requiresAuthorization() {
+        web.get().uri("/companies/10/movements").exchange().expectStatus().isUnauthorized();
+        web.get().uri("/companies/10/movements/" + MOVEMENT).exchange().expectStatus().isUnauthorized();
+        web.post().uri("/companies/10/movements").contentType(MediaType.APPLICATION_JSON).bodyValue(transfer())
+            .exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void listsTranslatingFiltersAndSummary() {
+        get("?search=TRX&from=2026-12-01&to=2026-12-31&type=EXPENSE&origin=SUPPLIER_PAYMENT&method=CARD"
+                + "&category=Alquiler&page=1&size=5")
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Movimientos obtenidos")
+            .jsonPath("$.data.totalElements").isEqualTo(1)
+            .jsonPath("$.data.items[0].type").isEqualTo("INTERNAL_TRANSFER")
+            .jsonPath("$.data.items[0].method").isEmpty()
+            .jsonPath("$.data.items[0].category").isEmpty()
+            .jsonPath("$.data.summary.net").isEqualTo("-25.00")
+            .jsonPath("$.data.summary.openingBalance").isEmpty()
+            .jsonPath("$.data.summary.byDay[0].day").isEqualTo("2026-12-23")
+            .jsonPath("$.data.summary.expensesByCategory[0].category").isEqualTo("Alquiler")
+            .jsonPath("$.data.summary.categories[0]").isEqualTo("Alquiler");
+
+        var request = listed.getFirst();
+        assertEquals("TRX", request.getQuery());
+        assertEquals("2026-12-01", request.getFrom());
+        assertEquals(MovementType.MOVEMENT_TYPE_EXPENSE, request.getType());
+        assertEquals(MovementOrigin.MOVEMENT_ORIGIN_SUPPLIER_PAYMENT, request.getOrigin());
+        assertEquals(PaymentMethod.PAYMENT_METHOD_CARD, request.getMethod());
+        assertEquals("Alquiler", request.getCategory());
+        assertEquals(1, request.getPage());
+        assertEquals(5, request.getSize());
+    }
+
+    @Test
+    void rejectsMalformedFilters() {
+        get("?type=income").expectStatus().isBadRequest();
+        get("?origin=OTHER").expectStatus().isBadRequest();
+        get("?size=101").expectStatus().isBadRequest();
+        get("?search=" + "a".repeat(101)).expectStatus().isBadRequest();
+        assertTrue(listed.isEmpty());
+    }
+
+    @Test
+    void readsTheDetail() {
+        get("/" + MOVEMENT).expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.number").isEqualTo("MOV-000001")
+            .jsonPath("$.data.account").isEqualTo("GENERAL_CASH")
+            .jsonPath("$.data.destinationAccount").isEqualTo("PETTY_CASH")
+            .jsonPath("$.data.party").isEmpty()
+            .jsonPath("$.data.sourceId").isEmpty()
+            .jsonPath("$.data.createdBy").isEqualTo("Carla Contable")
+            .jsonPath("$.data.createdAt").isNotEmpty();
+    }
+
+    @Test
+    void registersForwardingBodyAndKey() {
+        post(transfer(), null).expectStatus().isBadRequest();
+        post(transfer(), "no-uuid").expectStatus().isBadRequest();
+        assertTrue(registered.isEmpty());
+
+        post(transfer(), KEY).expectStatus().isCreated()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Movimiento registrado correctamente")
+            .jsonPath("$.data.id").isEqualTo(MOVEMENT);
+        var request = registered.getFirst();
+        assertEquals("Reposición de caja chica", request.getConcept());
+        assertEquals(MovementAccount.MOVEMENT_ACCOUNT_PETTY_CASH, request.getDestinationAccount());
+        assertEquals(PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, request.getMethod());
+        assertEquals("", request.getReference());
+        assertEquals(KEY, request.getIdempotencyKey());
+    }
+
+    @Test
+    void rejectsMalformedBodies() {
+        var unknown = transfer();
+        unknown.put("number", "MOV-1");
+        post(unknown, KEY).expectStatus().isBadRequest();
+        var account = transfer();
+        account.put("account", "OTRO_BANCO");
+        post(account, KEY).expectStatus().isBadRequest();
+        var amount = transfer();
+        amount.put("amount", 5000);
+        post(amount, KEY).expectStatus().isBadRequest();
+        assertTrue(registered.isEmpty());
+    }
+
+    @Test
+    void mapsServiceErrors() {
+        failWith.set(Status.NOT_FOUND.withDescription("El movimiento no existe en la empresa"));
+        get("/" + MOVEMENT).expectStatus().isNotFound();
+        failWith.set(Status.PERMISSION_DENIED.withDescription("denied"));
+        get("").expectStatus().isForbidden();
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("date: No puede ser posterior a hoy"));
+        post(transfer(), KEY).expectStatus().isBadRequest();
+        failWith.set(Status.DEADLINE_EXCEEDED);
+        post(transfer(), KEY).expectStatus().isEqualTo(504);
+    }
+
+    private static Movement row() {
+        return Movement.newBuilder().setId(MOVEMENT).setNumber("MOV-000001").setDate("2026-12-23")
+            .setConcept("Reposición de caja chica").setType(MovementType.MOVEMENT_TYPE_INTERNAL_TRANSFER)
+            .setOrigin(MovementOrigin.MOVEMENT_ORIGIN_MANUAL).setAmount("5000.00").build();
+    }
+
+    private static MovementDetailResponse detail() {
+        return MovementDetailResponse.newBuilder().setMovement(row())
+            .setAccount(MovementAccount.MOVEMENT_ACCOUNT_GENERAL_CASH)
+            .setDestinationAccount(MovementAccount.MOVEMENT_ACCOUNT_PETTY_CASH).setCreatedBy("Carla Contable")
+            .setCreatedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000)).build();
+    }
+
+    private final class Backend extends MovementServiceGrpc.MovementServiceImplBase {
+
+        private <T> void reply(StreamObserver<T> observer, T response) {
+            Status failure = failWith.get();
+            if (failure != null) {
+                observer.onError(failure.asRuntimeException());
+                return;
+            }
+            observer.onNext(response);
+            observer.onCompleted();
+        }
+
+        @Override
+        public void listMovements(ListMovementsRequest request, StreamObserver<ListMovementsResponse> observer) {
+            listed.add(request);
+            reply(observer, ListMovementsResponse.newBuilder().addMovements(row())
+                .setPage(InvoicePageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(1).setTotalPages(1))
+                .setSummary(MovementSummary.newBuilder().setIncome("0.00").setExpense("25.00").setNet("-25.00")
+                    .addByDay(MovementDayFlow.newBuilder().setDay("2026-12-23").setIncome("0.00").setExpense("25.00"))
+                    .addExpensesByCategory(MovementCategoryTotal.newBuilder().setCategory("Alquiler").setTotal("25.00"))
+                    .addCategories("Alquiler"))
+                .build());
+        }
+
+        @Override
+        public void getMovement(GetMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
+            reply(observer, detail());
+        }
+
+        @Override
+        public void registerMovement(RegisterMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
+            registered.add(request);
+            reply(observer, detail());
+        }
+    }
+}

@@ -51,3 +51,25 @@ a {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Impresión de una sola sección (shared/lib/printSection.ts): un recibo, un cierre o la ficha de un movimiento. El menú
+   y la barra los oculta AppLayout. Con `body` delante gana a los estilos del propio panel. */
+@media print {
+  body:has([data-printing]) * {
+    visibility: hidden;
+  }
+  body:has([data-printing]) [data-printing],
+  body:has([data-printing]) [data-printing] * {
+    visibility: visible;
+  }
+  body [data-printing] {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  body [data-printing] button {
+    display: none;
+  }
+}

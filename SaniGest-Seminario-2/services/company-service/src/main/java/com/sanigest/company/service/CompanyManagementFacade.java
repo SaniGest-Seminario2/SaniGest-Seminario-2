@@ -1,6 +1,7 @@
 package com.sanigest.company.service;
 
 import com.sanigest.company.dtos.CompanySettingsView;
+import com.sanigest.company.dtos.InvoiceSenderView;
 import com.sanigest.company.dtos.DeclinedInvitation;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 
@@ -21,7 +22,11 @@ import com.sanigest.company.dtos.PageResult;
 import com.sanigest.company.dtos.PermissionCheck;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.dtos.CheckoutResult;
+import com.sanigest.company.dtos.SubscriptionView;
+import com.sanigest.company.entity.SubscriptionCheckout;
 import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.metrics.CompanyOperationMetrics;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -63,10 +68,13 @@ public class CompanyManagementFacade {
     private final CompanyOperationMetrics metrics;
     private final MemberProfileClient profiles;
     private final CompanySettingsService settings;
+    private final SubscriptionBilling subscriptions;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
-            CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings) {
+            CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings,
+            SubscriptionBilling subscriptions) {
+        this.subscriptions = subscriptions;
         this.profiles = profiles;
         this.settings = settings;
         this.currentUser = currentUser;
@@ -192,8 +200,44 @@ public class CompanyManagementFacade {
         return run("get_company_settings", actor -> settings.get(companyId, actor.userId()));
     }
 
+    public InvoiceSenderView getInvoiceSender(Long companyId) {
+        return run("get_invoice_sender", actor -> settings.invoiceSender(companyId, actor.userId()));
+    }
+
     public CompanySettingsView updateSettings(Long companyId, UpdateCompanySettingsCommand command) {
         return run("update_company_settings", actor -> settings.update(companyId, actor.userId(), command));
+    }
+
+    public SubscriptionView getSubscription(Long companyId) {
+        return run("get_subscription", actor -> subscriptions.get(companyId, actor.userId()));
+    }
+
+    public SubscriptionCheckout startSubscriptionCheckout(Long companyId, SubscriptionPlan plan) {
+        return run("start_subscription_checkout", actor -> subscriptions.startCheckout(companyId, actor.userId(), plan));
+    }
+
+    public CheckoutResult confirmSubscriptionCheckout(Long companyId, UUID checkoutId, String paymentResult) {
+        return run("confirm_subscription_checkout",
+            actor -> subscriptions.confirmCheckout(companyId, actor.userId(), checkoutId, paymentResult));
+    }
+
+    public SubscriptionView updateSubscriptionRenewal(Long companyId, boolean autoRenew, SubscriptionPlan plan) {
+        return run("update_subscription_renewal",
+            actor -> subscriptions.updateRenewal(companyId, actor.userId(), autoRenew, plan));
+    }
+
+    public void useAssistantQuestion(Long companyId) {
+        run("use_assistant_question", actor -> {
+            subscriptions.useAssistantQuestion(companyId, actor.userId());
+            return null;
+        });
+    }
+
+    public void returnAssistantQuestion(Long companyId) {
+        run("return_assistant_question", actor -> {
+            subscriptions.returnAssistantQuestion(companyId, actor.userId());
+            return null;
+        });
     }
 
     private <T> T run(String operation, Function<CurrentUserIdentity, T> action) {

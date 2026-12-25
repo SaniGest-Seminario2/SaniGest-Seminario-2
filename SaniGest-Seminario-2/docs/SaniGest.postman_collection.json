@@ -253,6 +253,66 @@
           ]
         },
         {
+          "name": "Actualizar teléfono → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phone\": \"809-555-0100\"}"
+            },
+            "url": "{{base_url}}/users/me",
+            "description": "Datos de contacto del propio usuario. phone null o vacío lo quita."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Teléfono guardado', () => pm.expect(pm.response.json().data.phone).to.eql('809-555-0100'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Contraseña actual incorrecta → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"incorrecta\", \"newPassword\": \"una-clave-nueva-123\"}"
+            },
+            "url": "{{base_url}}/users/me/password",
+            "description": "Cambio de contraseña (docs/user-profile.md). Con la actual correcta responde 200; cinco fallos seguidos bloquean la cuenta un minuto (429)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Señala el campo', () => pm.expect(pm.response.json().data).to.include('currentPassword'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Sin token → 401",
           "request": {
             "method": "GET",
@@ -349,7 +409,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.variables.set('tax_id', String(Math.floor(1e8 + Math.random() * 9e8)));"
+                  "// RNC ficticio con dígito verificador válido (DGII, módulo 11).",
+                  "const base = String(Math.floor(Math.random() * 1e8)).padStart(8, '0');",
+                  "const r = [7, 9, 8, 6, 5, 4, 3, 2].reduce((acc, w, i) => acc + w * Number(base[i]), 0) % 11;",
+                  "pm.variables.set('tax_id', base + (r === 0 ? 2 : r === 1 ? 1 : 11 - r));"
                 ]
               }
             },

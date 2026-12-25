@@ -10,8 +10,10 @@ Keycloak gestiona la identidad de SaniGest. Docker Compose inicia Keycloak y una
 | `sanigest-company-service` | Confidencial, solo client credentials | Llamadas gRPC de company-service a user-service |
 | `sanigest-customer-service` | Confidencial, solo client credentials | Llamadas gRPC de customer-service a user-service y company-service (`CheckPermissions`) |
 | `sanigest-purchasing-service` | Confidencial, solo client credentials | Llamadas gRPC de purchasing-service a user-service y company-service (`CheckPermissions`) |
+| `sanigest-catalog-service` | Confidencial, solo client credentials | Llamadas gRPC de catalog-service a user-service, company-service (`CheckPermissions`) y purchasing-service (`GetSupplier`) |
+| `sanigest-user-service` | Confidencial, client credentials y password grant | Cambio de contraseña desde "Mi perfil": comprueba la actual y guarda la nueva (`realm-management/manage-users`, [user-profile.md](../../docs/user-profile.md)) |
 
-Ningún cliente tiene Direct Access Grants habilitado.
+Ningún otro cliente tiene Direct Access Grants habilitado, y ningún otro puede administrar usuarios.
 
 Desde la raíz del proyecto, copia `.env.example` a `.env` y sustituye las contraseñas por valores propios. En PowerShell:
 
@@ -32,7 +34,7 @@ Para detener los contenedores sin borrar datos, ejecuta `docker compose down`. E
 
 - Asegura los ajustes de tokens: access token de 15 min y rotación de refresh token sin reutilización.
 - Asegura PKCE S256, la ausencia de direct grants y el mapper de audiencia `sanigest-api` en los clientes públicos; si faltan, los crea con la definición del JSON.
-- Asegura los client scopes `sanigest.user.delegated`, `sanigest.company.delegated`, `sanigest.customer.delegated` y `sanigest.purchasing.delegated` con sus mappers de audiencia.
+- Asegura los client scopes `sanigest.user.delegated`, `sanigest.company.delegated`, `sanigest.customer.delegated`, `sanigest.purchasing.delegated` y `sanigest.catalog.delegated` con sus mappers de audiencia.
 - Asegura los clientes confidenciales de servicio: los secretos salen de `.env` y se quita `default-roles-sanigest` de su service account.
 
 Garantías:

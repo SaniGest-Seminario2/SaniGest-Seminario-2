@@ -1,0 +1,116 @@
+import { useLocation, useParams } from 'react-router'
+import { useAppSelector } from '@/app/hooks'
+import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { Indicators } from '@/shared/components/Indicators'
+import { RecordStatus } from '@/shared/components/RecordStatus'
+import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
+import { formatBusinessDate, trimPercent } from '@/shared/lib/businessDate'
+import { subtractMoney } from '@/shared/lib/decimal'
+import { formatTaxId } from '@/shared/lib/dominicanTaxId'
+import { formatMoney } from '@/shared/lib/money'
+import { formatQuantity } from '@/shared/lib/quantity'
+import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
+import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
+import { useGetInvoiceQuery } from './api/invoicesApi'
+import { ElectronicSection } from './ElectronicSection'
+import { InvoicesGuard } from './InvoicesGuard'
+import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
+import { InvoiceStatusBadge } from './InvoiceStatusBadge'
+import { useInvoicesAccess } from './model/invoicesAccess'
+import { PAYMENT_CONDITION_LABELS, RECEIPT_TYPE_LABELS, type InvoiceDetail, type InvoiceLine } from './model/types'
+import styles from './InvoiceDetailPage.module.css'
+
+export const NCF_PENDING = 'Se asigna al emitir'
+export const DRAFT_NOTE = 'Este borrador aún no tiene NCF ni genera cuentas por cobrar.'
+
+export function InvoiceDetailRoute() {
+  const { invoiceId = '' } = useParams()
+  return <InvoicesGuard need="read"><InvoiceDetailPage key={invoiceId} id={invoiceId} /></InvoicesGuard>
+}
+
+/** Ficha de una factura. Los importes son los que devuelve el servidor. */
+function InvoiceDetailPage({ id }: { id: string }) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { state } = useLocation()
+  // Desde Ventas se vuelve a ese listado, con sus filtros.
+  const salesPath = listPathFrom(state, '/sales')
+  const fromSales = salesPath !== '/sales' || (state as Partial<FromList> | null)?.from === '/sales'
+  const listPath = fromSales ? salesPath : listPathFrom(state, '/invoices')
+  const saved = useSavedNotice()
+  const { data, error, isFetching, refetch } = useGetInvoiceQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
+  return (
+    <>
+      <div className={styles.screenOnly}>
+        <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION} />
+      </div>
+      {saved && <Alert variant="success">Factura guardada</Alert>}
+      {data && !error
+        ? <InvoiceCard invoice={data} listPath={listPath} backLabel={fromSales ? BACK_TO_SALES : undefined} />
+        : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
+            notFoundText="Esta factura no existe o ya no está disponible." />}
+    </>
+  )
+}
+
+const itbisLabel = (l: InvoiceLine) => (l.itbisExempt ? 'Exento' : `${trimPercent(l.itbisRate)}%`)
+
+const LINE_COLUMNS: readonly Column<InvoiceLine>[] = [
+  { key: 'item', header: 'Producto o servicio', render: (l) => l.productName },
+  { key: 'quantity', header: 'Cantidad', render: (l) => formatQuantity(l.quantity) },
+  { key: 'unitPrice', header: 'Precio unitario', render: (l) => formatMoney(l.unitPrice) },
+  { key: 'discount', header: 'Descuento', render: (l) => `${trimPercent(l.discountPercent)}%` },
+  { key: 'rate', header: 'ITBIS', render: (l) => `${itbisLabel(l)} · ${formatMoney(l.itbis)}` },
+  { key: 'total', header: 'Total', render: (l) => formatMoney(l.total) },
+]
+
+/** Mismo texto que la ficha de una venta (`features/sales/SaleDetailPage.tsx`). */
+export const BACK_TO_SALES = 'Volver a ventas'
+
+function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
+  const { canUpdate, canResend, createBlockedReason } = useInvoicesAccess()
+  const from: FromList = { from: listPath }
+  const isDraft = i.status === 'DRAFT'
+  return (
+    <Panel as="article" className={styles.panel}>
+      <div className={styles.header}>
+        <h2>{i.number} · {i.customerName}</h2>
+        <LinkButton to={listPath} className={styles.screenOnly}>{backLabel}</LinkButton>
+      </div>
+      <div className={styles.status}>
+        <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} />
+        {isDraft && <span>{DRAFT_NOTE}</span>}
+      </div>
+      {i.electronic && <ElectronicSection invoice={i} electronic={i.electronic} canResend={canResend} />}
+      <Indicators items={[
+        { label: 'Total', value: formatMoney(i.totals.total) },
+        { label: 'Cobrado', value: formatMoney(isDraft ? '0.00' : subtractMoney(i.totals.total, i.balance)) },
+        { label: 'Pendiente', value: formatMoney(i.balance) },
+      ]} />
+      <div className={styles.content}>
+        <DetailList items={[
+          { label: 'Tipo de comprobante', value: RECEIPT_TYPE_LABELS[i.receiptType] },
+          { label: i.electronic ? 'e-NCF' : 'NCF', value: i.ncf ?? NCF_PENDING },
+          { label: 'Cliente', value: i.customerTaxId ? `${i.customerName} · RNC/Cédula ${formatTaxId(i.customerTaxId)}` : i.customerName },
+          { label: 'Condición de pago', value: PAYMENT_CONDITION_LABELS[i.paymentCondition] },
+          { label: 'Fecha de emisión', value: formatBusinessDate(i.issueDate) },
+          { label: 'Fecha de vencimiento', value: i.dueDate && formatBusinessDate(i.dueDate) },
+          { label: 'Observaciones', value: i.notes },
+        ]} />
+        <div className={styles.lines}>
+          <DataTable caption="Productos y servicios" columns={LINE_COLUMNS} rows={i.lines} rowKey={(l) => String(i.lines.indexOf(l))} />
+        </div>
+        <dl className={styles.totals} aria-label="Totales">
+          <div><dt>Subtotal bruto</dt><dd>{formatMoney(i.totals.subtotal)}</dd></div>
+          <div><dt>Descuento</dt><dd>{formatMoney(i.totals.discount)}</dd></div>
+          <div><dt>ITBIS</dt><dd>{formatMoney(i.totals.itbis)}</dd></div>
+          <div className={styles.total}><dt>Total de la factura</dt><dd>{formatMoney(i.totals.total)}</dd></div>
+        </dl>
+      </div>
+      <div className={`${styles.actions} ${styles.screenOnly}`}>
+        <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
+        {isDraft && canUpdate && <LinkButton variant="primary" to={`/invoices/${i.id}/edit`} state={from}>Editar</LinkButton>}
+        {isDraft && createBlockedReason && <p role="note">{createBlockedReason}</p>}
+      </div>
+    </Panel>
+  )
+}

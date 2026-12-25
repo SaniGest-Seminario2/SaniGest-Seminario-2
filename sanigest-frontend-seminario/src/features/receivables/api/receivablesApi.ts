@@ -1,0 +1,67 @@
+import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
+import { fromCents, toCents } from '@/shared/lib/decimal'
+import type {
+  CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, ReceivableDetail, ReceivableListParams, ReceivablesPage,
+} from '../model/types'
+
+/** La cuenta tras el cobro: saldo, estado y versión del servidor; el cobro se suma al historial si se muestra. */
+export function applyPayment(draft: ReceivableDetail, { payment, balance, paymentStatus, invoiceVersion }: CreatePaymentResponse): void {
+  draft.collected = fromCents(toCents(draft.total) - toCents(balance))
+  draft.balance = balance
+  draft.paymentStatus = paymentStatus
+  draft.invoiceVersion = invoiceVersion
+  if (toCents(balance) === 0n) draft.daysOverdue = 0
+  if (!draft.payments.some((p) => p.id === payment.id)) draft.payments.push(payment)
+}
+
+type ReceivableKey = { companyId: number; invoiceId: string }
+
+/**
+ * Cuentas por cobrar y cobros de billing-service (docs/receivable-api.md del backend; notas en ./contract.md). El cobro lleva
+ * `Idempotency-Key`: repetirlo tras un 504 no lo duplica. No se reintenta solo.
+ */
+export const receivablesApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    /** Solo se envían los parámetros con valor: los valores por defecto los decide el servidor. */
+    getReceivables: build.query<ReceivablesPage, ReceivableListParams>({
+      query: ({ companyId, ...params }) => ({
+        url: companyPath(companyId, '/receivables'),
+        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0 && v !== false)),
+      }),
+      providesTags: ['Receivable'],
+    }),
+    getReceivable: build.query<ReceivableDetail, ReceivableKey>({
+      query: ({ companyId, invoiceId }) => companyPath(companyId, `/receivables/${encodeURIComponent(invoiceId)}`),
+      providesTags: ['Receivable'],
+    }),
+    /** Saldo de hasta 100 clientes: customer-service no conoce las facturas, así que se pide aparte. */
+    getCustomerBalances: build.query<CustomerBalance[], { companyId: number; customerIds: readonly string[] }>({
+      query: ({ companyId, customerIds }) => ({
+        url: companyPath(companyId, '/receivables/customer-balances'), params: { customerIds: customerIds.join(',') },
+      }),
+      providesTags: ['Receivable'],
+    }),
+    /**
+     * Tras el cobro cambian la cuenta, la ficha de la factura (`balance`, `paymentStatus`) y el saldo del cliente. Un
+     * rechazo no cambió nada; tras un 504 pudo registrarse.
+     */
+    createPayment: build.mutation<CreatePaymentResponse, ReceivableKey & { body: CreatePaymentRequest; idempotencyKey: string }>({
+      query: ({ companyId, invoiceId, body, idempotencyKey }) => ({
+        url: companyPath(companyId, `/invoices/${encodeURIComponent(invoiceId)}/payments`),
+        method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
+      }),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Receivable', 'Invoice', 'Customer', 'Movement']),
+      // El detalle refleja el cobro con la respuesta, antes de que lleguen las relecturas de lo invalidado.
+      async onQueryStarted({ companyId, invoiceId }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          dispatch(receivablesApi.util.updateQueryData('getReceivable', { companyId, invoiceId }, (draft) => applyPayment(draft, data)))
+        } catch {
+          // El error lo muestra el modal.
+        }
+      },
+    }),
+  }),
+})
+
+export const { useCreatePaymentMutation, useGetCustomerBalancesQuery, useGetReceivableQuery, useGetReceivablesQuery } = receivablesApi

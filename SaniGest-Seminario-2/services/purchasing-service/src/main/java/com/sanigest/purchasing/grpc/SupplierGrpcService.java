@@ -1,10 +1,13 @@
 package com.sanigest.purchasing.grpc;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
 import com.sanigest.contract.purchasing.v1.SupplierServiceGrpc;
+import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.purchasing.mappers.SupplierGrpcMapper;
@@ -32,6 +35,8 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
     private static final Logger log = LoggerFactory.getLogger(SupplierGrpcService.class);
     private static final String CREATE = "CreateSupplier";
     private static final String LIST = "ListSuppliers";
+    private static final String GET = "GetSupplier";
+    private static final String UPDATE = "UpdateSupplier";
 
     private final SupplierGrpcMapper mapper;
     private final SupplierFacade suppliers;
@@ -81,6 +86,50 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
             @Override
             public void failed(ErrorCode code, Duration elapsed) {
                 metrics.failed(LIST, code, elapsed);
+            }
+        });
+    }
+
+    /** Ficha completa, con la versión que exige la edición. */
+    @Override
+    public void getSupplier(GetSupplierRequest request, StreamObserver<SupplierResponse> observer) {
+        GrpcUnaryHandler.unary(log, GET, observer, () -> {
+            if (request.getCompanyId() <= 0) {
+                throw CommonErrors.invalidCompanyId();
+            }
+            var supplier = suppliers.get(request.getCompanyId(), mapper.toSupplierId(request.getSupplierId()),
+                "Bearer " + GrpcSecurityContext.getJwt().getTokenValue());
+            return mapper.toResponse(supplier);
+        }, new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(SupplierResponse response, Duration elapsed) {
+                metrics.succeeded(GET, elapsed);
+            }
+
+            @Override
+            public void failed(ErrorCode code, Duration elapsed) {
+                metrics.failed(GET, code, elapsed);
+            }
+        });
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void updateSupplier(UpdateSupplierRequest request, StreamObserver<SupplierResponse> observer) {
+        GrpcUnaryHandler.unary(log, UPDATE, observer, () -> {
+            var command = mapper.toCommand(request);
+            var supplier = suppliers.update(command, "Bearer " + GrpcSecurityContext.getJwt().getTokenValue());
+            return mapper.toResponse(supplier);
+        }, new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(SupplierResponse response, Duration elapsed) {
+                metrics.succeeded(UPDATE, elapsed);
+                log.info("UpdateSupplier: companyId={}, supplierId={}", response.getCompanyId(), response.getId());
+            }
+
+            @Override
+            public void failed(ErrorCode code, Duration elapsed) {
+                metrics.failed(UPDATE, code, elapsed);
             }
         });
     }

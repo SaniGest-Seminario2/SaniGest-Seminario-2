@@ -11,17 +11,19 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { apiUrl, fail, ok, server } from '@/test/server'
 import { SuppliersRoute } from './NewSupplierPage'
-import { SupplierComingSoonRoute, SuppliersListRoute } from './SuppliersListPage'
+import { EditSupplierRoute } from './EditSupplierPage'
+import { SupplierDetailRoute } from './SupplierDetailPage'
+import { SuppliersListRoute } from './SuppliersListPage'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true'))
 afterEach(() => { server.resetHandlers(); resetSuppliersMock(); vi.unstubAllEnvs() })
 afterAll(() => server.close())
 
-const READ_AND_CREATE = ['SUPPLIERS_READ', 'SUPPLIERS_CREATE']
+const FULL_ACCESS = ['SUPPLIERS_READ', 'SUPPLIERS_CREATE', 'SUPPLIERS_UPDATE']
 
 /** Mock sin latencia; guarda los parámetros de cada GET para comprobar qué se pidió al servidor. */
-function useMock(permissions: string[] = READ_AND_CREATE) {
+function useMock(permissions: string[] = FULL_ACCESS) {
   const requests: URLSearchParams[] = []
   server.use(
     http.get(apiUrl('/companies/:id/permissions/me'), () => ok({ companyId: 1, membershipId: 'm-1', role: 'ADMIN', permissions })),
@@ -39,8 +41,8 @@ function renderAt(url = '/suppliers') {
     { path: '/', element: <p>Inicio</p> },
     { path: '/suppliers', element: <SuppliersListRoute /> },
     { path: '/suppliers/new', element: <SuppliersRoute /> },
-    { path: '/suppliers/:supplierId', element: <SupplierComingSoonRoute /> },
-    { path: '/suppliers/:supplierId/edit', element: <SupplierComingSoonRoute edit /> },
+    { path: '/suppliers/:supplierId', element: <SupplierDetailRoute /> },
+    { path: '/suppliers/:supplierId/edit', element: <EditSupplierRoute /> },
   ], { initialEntries: [url] })
   render(<Provider store={store}><RouterProvider router={router} /></Provider>)
   return router
@@ -119,7 +121,7 @@ describe('SuppliersListPage', () => {
     expect((search() as HTMLInputElement).value).toBe('zzzz')
   })
 
-  it('sin SUPPLIERS_CREATE no hay "+ Nuevo proveedor" ni "Editar"; "Ver ficha" sí', async () => {
+  it('solo con SUPPLIERS_READ no hay "+ Nuevo proveedor" ni "Editar"; "Ver ficha" sí', async () => {
     useMock(['SUPPLIERS_READ'])
     renderAt()
     const row = await rowOf('Comercial La Duarte')
@@ -128,7 +130,7 @@ describe('SuppliersListPage', () => {
     expect(screen.queryByRole('link', { name: '+ Nuevo proveedor' })).toBeNull()
   })
 
-  it('con SUPPLIERS_CREATE: "+ Nuevo proveedor" y las acciones llevan a "Próximamente"', async () => {
+  it('con todos los permisos: "+ Nuevo proveedor", "Editar" y "Ver ficha", que abre la ficha', async () => {
     useMock()
     const router = renderAt()
     expect((await screen.findByRole('link', { name: '+ Nuevo proveedor' })).getAttribute('href')).toBe('/suppliers/new')
@@ -136,9 +138,9 @@ describe('SuppliersListPage', () => {
     const edit = within(row).getByRole('link', { name: 'Editar' })
     expect(edit.getAttribute('href')).toMatch(/^\/suppliers\/[^/]+\/edit$/)
     await userEvent.click(within(row).getByRole('link', { name: 'Ver ficha' }))
-    expect(await screen.findByRole('heading', { name: 'Próximamente' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Comercial La Duarte' })).toBeTruthy()
     expect(router.state.location.pathname).toMatch(/^\/suppliers\/[^/]+$/)
-    await userEvent.click(screen.getByRole('link', { name: 'Ver proveedores' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))
     expect(await table()).toBeTruthy()
   })
 
@@ -166,6 +168,8 @@ describe('flujo alta → listado', () => {
     const router = renderAt()
     await userEvent.click(await screen.findByRole('link', { name: '+ Nuevo proveedor' }))
     await userEvent.type(await screen.findByLabelText(/^Nombre comercial o razón social/), 'Zeta Proveedora')
+    await userEvent.type(screen.getByLabelText(/^RNC o cédula/), '401007551')
+    await userEvent.selectOptions(screen.getByLabelText(/^Categoría principal/), 'MAINTENANCE')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar proveedor' }))
     expect(await screen.findByText('Proveedor registrado correctamente')).toBeTruthy()
     await userEvent.click(screen.getByRole('link', { name: 'Ver proveedores' }))

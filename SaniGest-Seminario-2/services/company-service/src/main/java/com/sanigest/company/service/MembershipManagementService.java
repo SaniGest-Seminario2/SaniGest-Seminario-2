@@ -60,14 +60,17 @@ public class MembershipManagementService {
     private final CompanyRepository companies;
     private final CompanyMembershipRepository memberships;
     private final CompanyAuthorizationService authorization;
+    private final SubscriptionAccess subscriptions;
     private final MembershipManagementPolicy policy;
     private final AuditTrail audit;
 
     public MembershipManagementService(CompanyRepository companies, CompanyMembershipRepository memberships,
-            CompanyAuthorizationService authorization, MembershipManagementPolicy policy, AuditTrail audit) {
+            CompanyAuthorizationService authorization, SubscriptionAccess subscriptions,
+            MembershipManagementPolicy policy, AuditTrail audit) {
         this.companies = companies;
         this.memberships = memberships;
         this.authorization = authorization;
+        this.subscriptions = subscriptions;
         this.policy = policy;
         this.audit = audit;
     }
@@ -173,6 +176,7 @@ public class MembershipManagementService {
         if (target.getStatus() == MembershipStatus.ACTIVE) {
             return MembershipView.of(target, companyId);
         }
+        subscriptions.requireSeatToActivate(companyId);
         target.reactivate();
         return saveAndAudit(target, companyId, actorId, AuditAction.MEMBER_REACTIVATED);
     }
@@ -259,10 +263,7 @@ public class MembershipManagementService {
         CompanyMembership actorRow = rows.stream().filter(m -> m.getUserId().equals(actorId)).findFirst()
             .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
             .orElseThrow(CompanyAuthorizationService::denied);
-        var access = new CompanyAccess(actorRow.getId(), companyId, actorId, actorRow.getRole());
-        if (!access.can(permission)) {
-            throw CompanyAuthorizationService.denied();
-        }
+        CompanyAccess access = authorization.requirePermission(actorRow, companyId, actorId, permission);
         CompanyMembership targetRow = rows.stream().filter(m -> m.getUserId().equals(targetUserId)).findFirst()
             .orElse(null);
         return new Locked(access, actorRow, targetRow);

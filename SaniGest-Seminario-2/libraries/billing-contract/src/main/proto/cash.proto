@@ -1,0 +1,159 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "invoice.proto";
+import "receivable.proto";
+
+// Caja: turnos y cobros en caja de una empresa. Un usuario abre SU turno con un fondo inicial (uno abierto por usuario
+// y empresa) y lo cierra con un arqueo (efectivo contado frente a esperado). Un cobro en caja se aplica a una cuenta por
+// cobrar con uno a cinco medios: crea, en la misma transacción, un cobro de factura (invoice_payments) por medio con su
+// importe aplicado (el cambio se descuenta del efectivo), baja el saldo de la factura y suma al turno. Toda operación es
+// delegada: el actor sale del JWT reenviado y la autorización se evalúa en Company Service (CheckPermissions).
+// Operar la caja (turno actual, abrir, cerrar y cobrar): PAYMENTS_CREATE. Historial y ficha de turnos: PAYMENTS_CREATE
+// (solo los propios) o CASH_SESSIONS_READ (los de todos). Ver docs/cash-api.md.
+//
+// Dinero como cadena decimal con 2 decimales; fechas de negocio AAAA-MM-DD en America/Santo_Domingo.
+service CashSessionService {
+  // El turno abierto del usuario. NOT_FOUND si no tiene. Exige PAYMENTS_CREATE.
+  rpc GetCurrentSession(GetCurrentSessionRequest) returns (CashSessionResponse);
+  // Abre un turno. Idempotente por idempotency_key. ALREADY_EXISTS si el usuario ya tiene uno abierto.
+  rpc OpenSession(OpenSessionRequest) returns (CashSessionResponse);
+  // Cierra el turno propio con el arqueo. Idempotente por idempotency_key. ALREADY_EXISTS si ya está cerrado o si
+  // version no es la vigente; INVALID_ARGUMENT si la diferencia no es cero y faltan las notas.
+  rpc CloseSession(CloseSessionRequest) returns (CashSessionResponse);
+  // Ficha con los cobros (del más reciente al más antiguo). NOT_FOUND si no existe o, sin CASH_SESSIONS_READ, si es de
+  // otro cajero.
+  rpc GetSession(GetSessionRequest) returns (CashSessionDetailResponse);
+  // Historial paginado, por apertura descendente. Sin CASH_SESSIONS_READ solo devuelve los turnos propios.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // Cobro en caja en el turno abierto propio. Idempotente por idempotency_key. ALREADY_EXISTS si la factura ya está
+  // pagada, si invoice_version o session_version no son las vigentes o si el turno está cerrado.
+  rpc RegisterCollection(RegisterCollectionRequest) returns (RegisterCollectionResponse);
+}
+
+enum CashSessionStatus {
+  CASH_SESSION_STATUS_UNSPECIFIED = 0;        // En los filtros: todos
+  CASH_SESSION_STATUS_OPEN = 1;
+  CASH_SESSION_STATUS_CLOSED = 2;
+}
+
+message GetCurrentSessionRequest {
+  int64 company_id = 1;
+}
+
+message OpenSessionRequest {
+  int64 company_id = 1;
+  string opening_float = 2;                   // >= 0, 2 decimales
+  string idempotency_key = 3;                 // UUID obligatorio
+}
+
+message CloseSessionRequest {
+  int64 company_id = 1;
+  string session_id = 2;
+  string counted_cash = 3;                    // >= 0, 2 decimales
+  string notes = 4;                           // Obligatorias si la diferencia no es cero (máx. 500)
+  int64 version = 5;                          // La del último turno leído
+  string idempotency_key = 6;
+}
+
+message GetSessionRequest {
+  int64 company_id = 1;
+  string session_id = 2;
+}
+
+message ListSessionsRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
+  CashSessionStatus status = 4;
+  string from = 5;                            // AAAA-MM-DD sobre la fecha de apertura, inclusive
+  string to = 6;
+  string cashier_id = 7;                      // UUID; solo con CASH_SESSIONS_READ (sin él se ignora)
+}
+
+// Un medio de pago del cobro.
+message CashTender {
+  PaymentMethod method = 1;
+  string amount = 2;                          // Recibido por este medio (> 0)
+  string reference = 3;                       // Obligatoria con TRANSFER y CHECK (máx. 50)
+  string payment_id = 4;                      // Solo en respuestas: el cobro de factura creado (vacío si no aplicó)
+}
+
+message RegisterCollectionRequest {
+  int64 company_id = 1;
+  string session_id = 2;
+  string invoice_id = 3;
+  int64 invoice_version = 4;
+  repeated CashTender tenders = 5;            // Entre 1 y 5
+  string notes = 6;                           // Opcional (máx. 500)
+  int64 session_version = 7;
+  string idempotency_key = 8;
+}
+
+message CashSessionTotals {
+  string collected = 1;                       // Suma de lo aplicado
+  string cash = 2;                            // Efectivo recibido
+  string cash_change = 3;                     // Cambio entregado
+  string net_cash = 4;                        // cash − cash_change
+  string other_methods = 5;
+  string expected_cash = 6;                   // opening_float + net_cash
+  int32 count = 7;
+}
+
+message CashSession {
+  string id = 1;
+  string number = 2;                          // CAJ-000001, correlativo por empresa
+  string cashier_id = 3;
+  string opened_by = 4;                       // Nombre visible del cajero
+  google.protobuf.Timestamp opened_at = 5;
+  string opening_float = 6;
+  CashSessionStatus status = 7;
+  int64 version = 8;
+  CashSessionTotals totals = 9;
+  string counted_cash = 10;                   // Vacíos mientras está abierto
+  string difference = 11;                     // counted_cash − expected_cash; negativa si falta efectivo
+  google.protobuf.Timestamp closed_at = 12;
+  string closed_by = 13;
+  string notes = 14;
+}
+
+// SENSIBLE: importes y datos del cliente.
+message CashCollection {
+  string id = 1;
+  string number = 2;                          // RCJ-000001, correlativo por empresa
+  string invoice_id = 3;
+  string invoice_number = 4;
+  string customer_name = 5;
+  string received = 6;
+  string applied = 7;                         // min(received, saldo)
+  string change = 8;
+  repeated CashTender tenders = 9;
+  string notes = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+message CashSessionResponse {
+  CashSession session = 1;
+}
+
+message CashSessionDetailResponse {
+  CashSession session = 1;
+  repeated CashCollection collections = 2;    // Del más reciente al más antiguo
+}
+
+message ListSessionsResponse {
+  repeated CashSession sessions = 1;
+  InvoicePageInfo page = 2;
+}
+
+message RegisterCollectionResponse {
+  CashCollection collection = 1;
+  string balance = 2;                         // Saldo de la factura después del cobro
+  InvoicePaymentStatus payment_status = 3;
+  int64 invoice_version = 4;
+  CashSessionTotals totals = 5;
+  int64 session_version = 6;
+}

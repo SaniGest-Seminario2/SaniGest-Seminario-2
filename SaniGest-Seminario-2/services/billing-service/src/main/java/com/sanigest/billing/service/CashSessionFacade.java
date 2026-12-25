@@ -1,0 +1,125 @@
+package com.sanigest.billing.service;
+
+import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.CashSessionDetail;
+import com.sanigest.billing.dtos.CashSessionQuery;
+import com.sanigest.billing.dtos.CloseSessionCommand;
+import com.sanigest.billing.dtos.CollectionResult;
+import com.sanigest.billing.dtos.CurrentUserIdentity;
+import com.sanigest.billing.dtos.OpenSessionCommand;
+import com.sanigest.billing.dtos.PageResult;
+import com.sanigest.billing.dtos.RegisterCollectionCommand;
+import com.sanigest.billing.entity.CashSession;
+import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * Orquesta caja: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la transacción;
+ * después delega en {@link CashSessionService}.
+ * <p>
+ * <b>Permisos</b>: turno actual, abrir, cerrar y cobrar exigen {@code PAYMENTS_CREATE} (OWNER, ADMIN y CASHIER), y solo
+ * sobre el turno propio. Historial y ficha: {@code PAYMENTS_CREATE} (solo los propios) o {@code CASH_SESSIONS_READ}
+ * (los de todos: OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que en
+ * facturas y cobros).
+ */
+@Component
+public class CashSessionFacade {
+
+    static final String DUPLICATE_SUBMISSION = "La operación ya se está registrando; recargue la caja";
+    private static final String OPERATE = BillingPermission.PAYMENTS_CREATE.name();
+    private static final String READ_ALL = BillingPermission.CASH_SESSIONS_READ.name();
+
+    private final CurrentUserResolver currentUser;
+    private final CompanyPermissionClient permissions;
+    private final CashSessionService service;
+    private final BusinessCalendar calendar;
+
+    public CashSessionFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
+            CashSessionService service, BusinessCalendar calendar) {
+        this.currentUser = currentUser;
+        this.permissions = permissions;
+        this.service = service;
+        this.calendar = calendar;
+    }
+
+    public CashSession current(long companyId, String authorization) {
+        var actor = operator(companyId, authorization);
+        return service.current(companyId, actor.userId());
+    }
+
+    public CashSessionDetail get(long companyId, UUID sessionId, String authorization) {
+        var actor = currentUser.resolve(authorization);
+        return service.get(companyId, sessionId, scope(companyId, actor, authorization));
+    }
+
+    public <T> PageResult<T> list(CashSessionQuery query, String authorization, Function<CashSession, T> mapper) {
+        var actor = currentUser.resolve(authorization);
+        UUID onlyCashier = scope(query.companyId(), actor, authorization);
+        return service.list(onlyCashier == null ? query : query.onlyCashier(onlyCashier), mapper);
+    }
+
+    /** Una clave ya usada devuelve el turno abierto con ella; si dos aperturas compiten, la segunda recibe el de la primera. */
+    public CashSession open(OpenSessionCommand command, String authorization) {
+        var actor = operator(command.companyId(), authorization);
+        var existing = service.findOpenedWith(command.companyId(), command.idempotencyKey());
+        if (existing.isPresent()) return existing.get();
+        try {
+            return service.open(command, actor.userId(), name(actor));
+        } catch (DuplicateIdempotencyKeyException e) {
+            return service.findOpenedWith(command.companyId(), command.idempotencyKey())
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionService.ALREADY_OPEN));
+        }
+    }
+
+    public CashSession close(CloseSessionCommand command, String authorization) {
+        var actor = operator(command.companyId(), authorization);
+        var existing = service.findClosedWith(command.companyId(), command.idempotencyKey());
+        if (existing.isPresent()) return existing.get();
+        try {
+            return service.close(command, actor.userId(), name(actor));
+        } catch (DuplicateIdempotencyKeyException e) {
+            return service.findClosedWith(command.companyId(), command.idempotencyKey())
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+        }
+    }
+
+    /** Una clave ya usada devuelve el cobro registrado con ella, sin volver a validar. */
+    public CollectionResult collect(RegisterCollectionCommand command, String authorization) {
+        var actor = operator(command.companyId(), authorization);
+        var existing = service.findCollectionWith(command.companyId(), command.idempotencyKey());
+        if (existing.isPresent()) return existing.get();
+        try {
+            return service.collect(command, actor.userId(), name(actor), calendar.today());
+        } catch (DuplicateIdempotencyKeyException e) {
+            return service.findCollectionWith(command.companyId(), command.idempotencyKey())
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+        }
+    }
+
+    private CurrentUserIdentity operator(long companyId, String authorization) {
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(companyId, OPERATE, authorization);
+        return actor;
+    }
+
+    /** {@code null} si ve los turnos de todos; el propio id si solo ve los suyos. Sin ninguno de los dos, 403. */
+    private UUID scope(long companyId, CurrentUserIdentity actor, String authorization) {
+        var granted = permissions.grantedPermissions(companyId, Set.of(OPERATE, READ_ALL), authorization);
+        if (granted.contains(READ_ALL)) return null;
+        CompanyPermissionClient.require(granted, OPERATE);
+        return actor.userId();
+    }
+
+    private static String name(CurrentUserIdentity actor) {
+        return actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName();
+    }
+}

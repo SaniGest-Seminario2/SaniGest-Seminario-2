@@ -10,8 +10,10 @@ service CompanyService {
   // Registra una invitación PENDING y su evento de outbox. No envía el correo: la entrega es asíncrona.
   // Operación de escritura: el cliente no debe reintentarla automáticamente.
   rpc CreateInvitation(CreateInvitationRequest) returns (CompanyInvitationResponse);
-  // El destinatario autenticado acepta una invitación PENDING presentando su token. Crea la membresía en la
-  // misma transacción que la transición a ACCEPTED. No requiere membresía previa en la empresa.
+  // El destinatario autenticado (correo verificado vigente igual al de la invitación) acepta una invitación PENDING.
+  // El token del enlace es opcional: si viene, debe coincidir; si no, autoriza la identidad verificada, como en
+  // DeclineInvitation. Crea la membresía en la misma transacción que la transición a ACCEPTED. No requiere membresía
+  // previa en la empresa.
   // Idempotente para el mismo destinatario: repetirla tras un éxito devuelve el estado actual sin nuevos efectos.
   // Operación de escritura: el cliente no debe reintentarla automáticamente.
   rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse);
@@ -69,6 +71,26 @@ service CompanyService {
   // Exige COMPANY_SETTINGS_UPDATE. Reemplaza las 5 secciones. Concurrencia optimista: si `version` no es la vigente
   // responde ALREADY_EXISTS (409) sin aplicar nada. Operación de escritura: no se reintenta automáticamente.
   rpc UpdateCompanySettings(UpdateCompanySettingsRequest) returns (CompanySettingsResponse);
+  // Remitente de los documentos de venta (Billing Service, delegado). Exige COMPANY_READ, que tiene todo miembro
+  // ACTIVE: un facturador o cajero no puede leer la configuración completa, pero sí lo que necesita su factura.
+  rpc GetInvoiceSender(GetInvoiceSenderRequest) returns (InvoiceSenderResponse);
+
+  // ---- Suscripción de la empresa a SaniGest (docs/subscriptions.md). ----
+
+  // Exige SUBSCRIPTION_READ (OWNER, ADMIN). Incluye los planes disponibles y los últimos cobros.
+  rpc GetSubscription(GetSubscriptionRequest) returns (SubscriptionResponse);
+  // Exige SUBSCRIPTION_MANAGE (OWNER). Abre un pago con el precio vigente del plan; no cobra.
+  rpc StartSubscriptionCheckout(StartSubscriptionCheckoutRequest) returns (SubscriptionCheckoutResponse);
+  // Exige SUBSCRIPTION_MANAGE. Confirma el pago con la pasarela y activa el plan. Idempotente: repetir un pago ya
+  // aprobado devuelve el estado actual sin cobrar otra vez. Un rechazo no es un error: approved = false.
+  rpc ConfirmSubscriptionCheckout(ConfirmSubscriptionCheckoutRequest) returns (ConfirmSubscriptionCheckoutResponse);
+  // Exige SUBSCRIPTION_MANAGE. Activa o cancela la renovación y elige el plan de la próxima. No cobra.
+  rpc UpdateSubscriptionRenewal(UpdateSubscriptionRenewalRequest) returns (SubscriptionResponse);
+  // Cuenta una pregunta al asistente contra el plan. Exige COMPANY_READ. RESOURCE_EXHAUSTED si el plan no incluye más
+  // este mes o si la suscripción venció. Solo la llama assistant-service, antes de consultar al modelo.
+  rpc UseAssistantQuestion(UseAssistantQuestionRequest) returns (AssistantUsageResponse);
+  // Devuelve la pregunta contada si el asistente no pudo responderla.
+  rpc ReturnAssistantQuestion(ReturnAssistantQuestionRequest) returns (AssistantUsageResponse);
 }
 message CreateCompanyRequest {
   string name = 1; string legal_name = 2; string tax_id = 3; string company_type = 4;
@@ -147,7 +169,9 @@ enum MembershipStatus {
 // El destinatario se obtiene del JWT validado; la empresa y el rol, de la invitación almacenada.
 message AcceptInvitationRequest {
   string invitation_id = 1;                   // UUID de la invitación
-  string token = 2;                           // token original, sin transformar
+  // Token original, sin transformar. Ausente: se acepta desde "mis invitaciones" (solo identidad verificada).
+  // Presente pero vacío o mal formado: INVALID_ARGUMENT, para que un enlace dañado no pase por uno sin token.
+  optional string token = 2;
 }
 
 // Solo metadatos: nunca contiene el token, su hash, material cifrado ni el enlace.
@@ -213,6 +237,7 @@ message EffectivePermissionsResponse {
   string membership_id = 2;
   CompanyRole role = 3;
   repeated string permissions = 4;            // nombres de CompanyPermission, ordenados
+  bool read_only = 5;                         // suscripción vencida: `permissions` ya excluye las escrituras
 }
 
 // Máximo 50 permisos por consulta. Un nombre desconocido es INVALID_ARGUMENT (error de programación del llamador).
@@ -230,6 +255,7 @@ message CheckPermissionsResponse {
   bool allowed = 1;                           // true solo si TODOS los permisos están concedidos
   repeated PermissionDecision decisions = 2;
   CompanyRole role = 3;                       // UNSPECIFIED si no hay membresía ACTIVE
+  int32 max_invoices_per_month = 4;           // facturas que incluye el plan; 0 = sin límite
 }
 
 message PageInfo {
@@ -365,6 +391,7 @@ message DocumentSettings {
   string receipt_prefix = 4;                  // 1..10, [A-Z0-9-]
   bool show_logo = 5;
   bool show_contact = 6;
+  bool email_invoice_on_issue = 7;            // enviar la factura por correo al cliente al emitirla (por defecto false)
 }
 
 message GetCompanySettingsRequest { int64 company_id = 1; }
@@ -380,6 +407,18 @@ message UpdateCompanySettingsRequest {
   DocumentSettings documents = 7;
 }
 
+message GetInvoiceSenderRequest { int64 company_id = 1; }
+
+message InvoiceSenderResponse {
+  int64 company_id = 1;
+  string display_name = 2;                    // documents.invoice_display_name o, si está vacío, el nombre comercial
+  string email = 3;                           // correo de la empresa; vacío si no tiene
+  bool email_invoice_on_issue = 4;            // documents.email_invoice_on_issue
+  string invoice_footer = 5;                  // documents.invoice_footer
+  string tax_id = 6;                          // RNC o cédula de la empresa
+  bool electronic_invoicing = 7;              // fiscal.invoicing_mode = ELECTRONIC
+}
+
 message CompanySettingsResponse {
   int64 company_id = 1;
   int64 version = 2;                          // 0 = valores por defecto, aún no guardados
@@ -390,4 +429,82 @@ message CompanySettingsResponse {
   DocumentSettings documents = 7;
   google.protobuf.Timestamp updated_at = 8;   // ausente si nunca se guardó
   string updated_by = 9;                      // UUID interno; vacío si nunca se guardó
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Suscripción
+// ---------------------------------------------------------------------------------------------------------------
+// Planes (BASIC, PRO) y estados viajan como texto; el dinero, como string decimal.
+
+message GetSubscriptionRequest { int64 company_id = 1; }
+message StartSubscriptionCheckoutRequest { int64 company_id = 1; string plan = 2; }
+
+message ConfirmSubscriptionCheckoutRequest {
+  int64 company_id = 1;
+  string checkout_id = 2;                     // UUID
+  // Lo que devolvió la página de la pasarela; nunca datos de la tarjeta.
+  string payment_result = 3;
+}
+
+message UpdateSubscriptionRenewalRequest {
+  int64 company_id = 1;
+  bool auto_renew = 2;
+  string plan = 3;                            // plan a partir de la próxima renovación
+}
+
+message SubscriptionPlanInfo {
+  string code = 1;
+  string price = 2;
+  int32 max_users = 3;
+  int32 max_invoices_per_month = 4;
+  int32 assistant_questions_per_month = 5;
+}
+
+message SubscriptionPayment {
+  string id = 1;
+  string plan = 2;
+  string amount = 3;
+  string currency = 4;
+  bool approved = 5;
+  string decline_reason = 6;                  // vacío si se aprobó
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message SubscriptionResponse {
+  int64 company_id = 1;
+  string plan = 2;
+  string next_plan = 3;                       // plan de la próxima renovación
+  string status = 4;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED
+  google.protobuf.Timestamp period_end = 5;
+  google.protobuf.Timestamp grace_until = 6;
+  bool auto_renew = 7;
+  string card_brand = 8;                      // vacío si no hay tarjeta guardada
+  string card_last4 = 9;
+  bool payments_available = 10;               // false sin pasarela: entonces tampoco se bloquea a nadie
+  string currency = 11;
+  repeated SubscriptionPlanInfo plans = 12;
+  repeated SubscriptionPayment payments = 13;
+  int32 active_users = 14;
+  int32 assistant_questions_used = 15;        // en el mes calendario en curso
+  string upgrade_price = 16;                  // pasar ahora de BASIC a PRO; vacío si no aplica
+}
+
+message SubscriptionCheckoutResponse {
+  string checkout_id = 1;
+  string plan = 2;
+  string amount = 3;
+  string currency = 4;
+  string provider = 5;                        // SIMULATED
+  google.protobuf.Timestamp expires_at = 6;
+  bool upgrade = 7;                           // cobra solo la diferencia por lo que queda del periodo
+}
+
+message UseAssistantQuestionRequest { int64 company_id = 1; }
+message ReturnAssistantQuestionRequest { int64 company_id = 1; }
+message AssistantUsageResponse {}
+
+message ConfirmSubscriptionCheckoutResponse {
+  bool approved = 1;
+  string decline_reason = 2;
+  SubscriptionResponse subscription = 3;
 }

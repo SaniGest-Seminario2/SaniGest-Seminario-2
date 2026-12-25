@@ -1,0 +1,149 @@
+package com.sanigest.gateway.mappers;
+
+import com.google.protobuf.Timestamp;
+import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
+import com.sanigest.contract.purchasing.v1.PayableAging;
+import com.sanigest.contract.purchasing.v1.PayableResponse;
+import com.sanigest.contract.purchasing.v1.PayableSort;
+import com.sanigest.contract.purchasing.v1.PayableStatusFilter;
+import com.sanigest.contract.purchasing.v1.PayableSummary;
+import com.sanigest.contract.purchasing.v1.PurchasePaymentStatus;
+import com.sanigest.contract.purchasing.v1.PurchaseType;
+import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentResponse;
+import com.sanigest.contract.purchasing.v1.SupplierPayment;
+import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
+import com.sanigest.gateway.dtos.PayableBody;
+import com.sanigest.gateway.dtos.PayableListItemBody;
+import com.sanigest.gateway.dtos.PayablePageBody;
+import com.sanigest.gateway.dtos.PayableTotalsBody;
+import com.sanigest.gateway.dtos.PaymentBody;
+import com.sanigest.gateway.dtos.RegisteredSupplierPaymentBody;
+
+import io.grpc.Status;
+
+import java.time.Instant;
+import java.util.Locale;
+
+/**
+ * Traducción REST ↔ gRPC de cuentas por pagar y pagos a proveedores. En REST los enums van sin prefijo
+ * ({@code OVERDUE}); en el contrato, con él. Un valor desconocido en la respuesta indica contratos desalineados
+ * (INTERNAL). Los valores REST son los de cuentas por cobrar ({@link ReceivableRestMapper}).
+ */
+public final class PayableRestMapper {
+
+    public static final String STATUSES = ReceivableRestMapper.STATUSES;
+    public static final String AGINGS = ReceivableRestMapper.AGINGS;
+    public static final String METHODS = ReceivableRestMapper.METHODS;
+    public static final String SORTS = ReceivableRestMapper.SORTS;
+    public static final String TYPES = PurchaseRestMapper.TYPES;
+    public static final String BOOLEANS = ReceivableRestMapper.BOOLEANS;
+
+    private static final String STATUS_FILTER = "PAYABLE_STATUS_FILTER_";
+    private static final String AGING = "PAYABLE_AGING_";
+    private static final String METHOD = "SUPPLIER_PAYMENT_METHOD_";
+    private static final String PAYMENT_STATUS = "PURCHASE_PAYMENT_STATUS_";
+    private static final String TYPE = "PURCHASE_TYPE_";
+
+    private PayableRestMapper() {}
+
+    public static PayableStatusFilter parseStatus(String value) {
+        return parse(value, STATUS_FILTER, PayableStatusFilter.class,
+            PayableStatusFilter.PAYABLE_STATUS_FILTER_UNSPECIFIED);
+    }
+
+    public static PayableAging parseAging(String value) {
+        return parse(value, AGING, PayableAging.class, PayableAging.PAYABLE_AGING_UNSPECIFIED);
+    }
+
+    public static SupplierPaymentMethod parseMethod(String value) {
+        return parse(value, METHOD, SupplierPaymentMethod.class,
+            SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED);
+    }
+
+    public static PurchaseType parseType(String value) {
+        return PurchaseRestMapper.parseType(value);
+    }
+
+    /** {@code dueDate} (por defecto), {@code -dueDate} o {@code -balance}. */
+    public static PayableSort parseSort(String value) {
+        return switch (value) {
+            case "dueDate" -> PayableSort.PAYABLE_SORT_DUE_DATE_ASC;
+            case "-dueDate" -> PayableSort.PAYABLE_SORT_DUE_DATE_DESC;
+            case "-balance" -> PayableSort.PAYABLE_SORT_BALANCE_DESC;
+            default -> null;
+        };
+    }
+
+    public static Boolean parseBoolean(String value) {
+        return ReceivableRestMapper.parseBoolean(value);
+    }
+
+    public static PayablePageBody payables(ListPayablesResponse r) {
+        var page = r.getPage();
+        var s = r.getSummary();
+        return new PayablePageBody(r.getPayablesList().stream().map(PayableRestMapper::listItem).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
+            new PayableTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
+                s.getD6190(), s.getD90Plus(), s.getPaidInRange()));
+    }
+
+    public static PayableBody detail(PayableResponse r) {
+        var s = r.getPayable();
+        return new PayableBody(s.getPurchaseId(), s.getPurchaseNumber(), domainName(s.getType(), TYPE),
+            s.getConcept(), s.getLineCount(), s.getSupplierId(), s.getSupplierName(),
+            emptyToNull(s.getSupplierInvoiceNumber()), emptyToNull(s.getNcf()), s.getDocumentDate(), s.getDueDate(),
+            s.getTotal(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(),
+            r.getPurchaseVersion(), r.getPaymentsList().stream().map(PayableRestMapper::payment).toList());
+    }
+
+    public static RegisteredSupplierPaymentBody registered(RegisterSupplierPaymentResponse r) {
+        return new RegisteredSupplierPaymentBody(payment(r.getPayment()), r.getBalance(),
+            paymentStatus(r.getPaymentStatus()), r.getPurchaseVersion());
+    }
+
+    private static PayableListItemBody listItem(PayableSummary s) {
+        return new PayableListItemBody(s.getPurchaseId(), s.getPurchaseNumber(), domainName(s.getType(), TYPE),
+            s.getConcept(), s.getLineCount(), s.getSupplierId(), s.getSupplierName(),
+            emptyToNull(s.getSupplierInvoiceNumber()), emptyToNull(s.getNcf()), s.getDocumentDate(), s.getDueDate(),
+            s.getTotal(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue());
+    }
+
+    private static PaymentBody payment(SupplierPayment p) {
+        return new PaymentBody(p.getId(), p.getNumber(), p.getAmount(), p.getPaymentDate(),
+            domainName(p.getMethod(), METHOD), emptyToNull(p.getReference()), emptyToNull(p.getNotes()),
+            p.getCreatedBy(), p.hasCreatedAt() ? instant(p.getCreatedAt()) : null);
+    }
+
+    /** Una cuenta por pagar siempre está registrada: tiene estado de pago. */
+    private static String paymentStatus(PurchasePaymentStatus value) {
+        return domainName(value, PAYMENT_STATUS);
+    }
+
+    private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {
+        if (value == null || value.isBlank() || !value.equals(value.toUpperCase(Locale.ROOT))) {
+            return null;
+        }
+        try {
+            E parsed = Enum.valueOf(type, prefix + value);
+            return parsed == unspecified ? null : parsed;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static String domainName(Enum<?> value, String prefix) {
+        String name = value.name();
+        if (!name.startsWith(prefix) || name.equals(prefix + "UNSPECIFIED")) {
+            throw Status.INTERNAL.withDescription("Respuesta de Purchasing Service no reconocida").asRuntimeException();
+        }
+        return name.substring(prefix.length());
+    }
+
+    private static String emptyToNull(String value) {
+        return value == null || value.isEmpty() ? null : value;
+    }
+
+    private static Instant instant(Timestamp t) {
+        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    }
+}

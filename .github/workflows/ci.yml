@@ -1,8 +1,9 @@
 name: CI
 
+# Compila y prueba lo que cambia. Los demás workflows están descritos en SaniGest-Seminario-2/docs/ci.md.
 on:
   pull_request:
-    branches: [main, release]
+    branches: [main, release-dev]
   push:
     branches: [main]
   workflow_dispatch:
@@ -14,15 +15,41 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Monorepo: el backend vive en SaniGest-Seminario-2/ y el frontend en sanigest-frontend-seminario/.
-defaults:
-  run:
-    working-directory: SaniGest-Seminario-2
+env:
+  FORCE_COLOR: "1"
+  PY_COLORS: "1"
+  MAVEN_ARGS: -B -ntp -Dstyle.color=always
 
+# La protección de la rama main exige nombres exactos de job ("Syntax and compilation", "Unit tests"...): no
+# renombrarlos ni moverlos a un workflow reutilizable (GitHub les antepondría el nombre del job que lo llama).
+#
+# Un job omitido cuenta como superado para la protección de rama. Por eso las condiciones son "!= 'false'": si
+# "Changes" falla, su salida está vacía y se ejecuta todo.
 jobs:
-  # La protección de la rama main exige estos nombres exactos de job: no renombrarlos.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      java: ${{ steps.areas.outputs.java }}
+      analytics: ${{ steps.areas.outputs.analytics }}
+      assistant: ${{ steps.areas.outputs.assistant }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Detectar las áreas con cambios
+        id: areas
+        run: bash .github/scripts/changed-areas.sh
+
   syntax:
     name: Syntax and compilation
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.java != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,13 +62,41 @@ jobs:
         uses: ./.github/actions/setup-maven
 
       - name: Compilar el código de producción y de pruebas
-        run: mvn -B -ntp -U test-compile
+        working-directory: SaniGest-Seminario-2
+        run: mvn -U test-compile
 
-  unit-tests:
-    name: Unit tests
-    needs: syntax
+  # Las pruebas de Java se reparten en grupos paralelos: los tres servicios más lentos y todo lo demás. El último grupo
+  # se define por exclusión, así que un módulo nuevo del pom.xml queda incluido sin tocar este archivo.
+  test-group:
+    name: Tests (${{ matrix.name }})
+    needs: [changes, syntax]
+    if: ${{ !cancelled() && needs.syntax.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # images: las que usan las pruebas de cada grupo, con la versión fijada en ellas. Si falta alguna,
+        # Testcontainers la descarga por su cuenta (sin reintentos).
+        include:
+          - name: company
+            modules: services/company-service
+            images: postgres:17 apache/kafka:4.1.1
+          - name: user
+            modules: services/user-service
+            images: postgres:17-alpine axllent/mailpit:v1.35.1 quay.io/keycloak/keycloak:26.8.2
+          - name: notification
+            modules: services/notification-service
+            images: postgres:17 apache/kafka:4.1.1 axllent/mailpit:v1.35.1
+          - name: rest
+            modules: "!services/company-service,!services/user-service,!services/notification-service"
+            images: postgres:17-alpine redis:8-alpine
+    defaults:
+      run:
+        working-directory: SaniGest-Seminario-2
+    env:
+      MODULES: ${{ matrix.modules }}
+      IMAGES: ${{ matrix.images }}
     steps:
       - name: Obtener el repositorio
         uses: actions/checkout@v7
@@ -51,53 +106,105 @@ jobs:
       - name: Configurar Java 21 y la caché de Maven
         uses: ./.github/actions/setup-maven
         with:
-          cache-scope: reactor-test
+          cache-scope: test-${{ matrix.name }}
 
-      # Docker Hub rechaza a menudo las descargas anónimas de los runners compartidos (401 "incorrect username or
-      # password" y 429 en auth.docker.io), y Testcontainers no reintenta: falla todo el reactor. Se descargan antes
-      # desde mirror.gcr.io (espejo público de Docker Hub, sin límite ni credenciales) y se etiquetan con el nombre
-      # original: con la imagen ya en el runner, Testcontainers no la descarga. Docker Hub queda como respaldo.
-      # Mantener la lista igual a las versiones fijadas en los tests.
       - name: Descargar las imágenes de Testcontainers
         run: |
-          pull() {
-            local image="$1" ref="$1"
-            [[ "$image" == */* ]] || ref="library/$image"
-            for attempt in 1 2 3; do
-              if docker pull -q "mirror.gcr.io/$ref"; then
-                docker tag "mirror.gcr.io/$ref" "$image"
-                return 0
-              fi
-              docker pull -q "$image" && return 0
-              sleep $((attempt * 15))
-            done
-            echo "::error::No se pudo descargar $image"
-            return 1
-          }
-          for image in \
-            testcontainers/ryuk:0.14.0 \
-            postgres:17 \
-            postgres:17-alpine \
-            apache/kafka:4.1.1 \
-            redis:8-alpine \
-            axllent/mailpit:v1.35.1; do
-            pull "$image"
-          done
+          read -ra images <<< "$IMAGES"
+          bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 "${images[@]}"
 
-      # Incluye las pruebas con Testcontainers: el runner de GitHub ya trae Docker.
+      # Las librerías del repositorio se instalan sin repetir sus pruebas: las ejecuta el grupo "rest".
+      - name: Preparar las librerías internas
+        if: ${{ !startsWith(matrix.modules, '!') }}
+        run: mvn -U -T1C install -DskipTests -pl "$MODULES" -am
+
       - name: Ejecutar las pruebas
-        run: mvn -B -ntp -U --fail-at-end verify
+        run: mvn -U --fail-at-end verify -pl "$MODULES"
+
+      - name: Resumen de las pruebas
+        if: ${{ !cancelled() }}
+        env:
+          NAME: ${{ matrix.name }}
+        run: python3 ../.github/scripts/test_report.py "Pruebas Java · $NAME" "**/target/surefire-reports/TEST-*.xml"
 
       - name: Publicar los reportes de pruebas
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: test-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          name: test-reports-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: "**/target/surefire-reports/"
           if-no-files-found: ignore
+          retention-days: 14
+
+  # Resultado único de los grupos anteriores, con el nombre que exige la protección de rama.
+  unit-tests:
+    name: Unit tests
+    needs: [changes, syntax, test-group]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Comprobar el resultado de los grupos
+        env:
+          JAVA: ${{ needs.changes.outputs.java }}
+          RESULT: ${{ needs.test-group.result }}
+        run: |
+          source .github/scripts/log.sh
+          if [ "$RESULT" = success ]; then
+            log_ok "Todos los grupos de pruebas pasan"
+          elif [ "$RESULT" = skipped ] && [ "$JAVA" = false ]; then
+            log_skip "Sin cambios en el backend Java"
+          else
+            log_error "Las pruebas de Java no han pasado (resultado: $RESULT)"
+            exit 1
+          fi
+
+  analytics:
+    name: Analytics service
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.analytics != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Revisar y probar
+        uses: ./.github/actions/python-service
+        with:
+          service: analytics-service
+          images: testcontainers/ryuk:0.14.0 postgres:17
+
+  assistant:
+    name: Assistant service
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.assistant != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Sin clave de la API de IA: el modelo se simula.
+      - name: Revisar y probar
+        uses: ./.github/actions/python-service
+        with:
+          service: assistant-service
 
   frontend:
     name: Frontend
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.frontend != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -122,8 +229,20 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # --pretty: tsc no usa color por su cuenta fuera de una terminal.
+      - name: Comprobar los tipos
+        run: npm run typecheck -- --pretty
+
       - name: Compilar
         run: npm run build
 
       - name: Pruebas
-        run: npx vitest run --passWithNoTests
+        env:
+          REPORT: ${{ runner.temp }}/frontend.xml
+        run: npx vitest run --passWithNoTests --reporter=default --reporter=junit --outputFile.junit="$REPORT"
+
+      - name: Resumen de las pruebas
+        if: ${{ !cancelled() }}
+        env:
+          REPORT: ${{ runner.temp }}/frontend.xml
+        run: python3 ../.github/scripts/test_report.py "Frontend" "$REPORT"

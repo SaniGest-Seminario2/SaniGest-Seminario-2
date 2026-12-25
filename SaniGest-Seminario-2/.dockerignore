@@ -5,3 +5,11 @@
 .maven-cache
 .mvn-cache
 **/target
+
+# Python (analytics-service, assistant-service): el código gRPC se genera dentro de la imagen
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+services/analytics-service/app/grpc/generated
+services/assistant-service/app/grpc/generated

@@ -1,0 +1,95 @@
+name: Build images
+
+# Reutilizable: construye las imágenes de .github/images.json. Lo llaman deploy.yml (construye y publica en GHCR) e
+# images.yml (solo comprueba que construyen). Los permisos los fija quien lo llama; para publicar: packages: write.
+on:
+  workflow_call:
+    inputs:
+      push:
+        description: Publicar en GHCR
+        type: boolean
+        default: false
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Comprobar la configuración
+        if: ${{ inputs.push }}
+        env:
+          DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
+        run: |
+          source .github/scripts/log.sh
+          if [ -z "$DOMAIN" ]; then
+            log_error "Falta la variable del repositorio SANIGEST_DOMAIN (ver docs/deploy-aws.md)"
+            exit 1
+          fi
+          log_ok "Dominio: $DOMAIN"
+
+      - name: Elegir las imágenes
+        id: plan
+        env:
+          PUSH: ${{ inputs.push }}
+        run: bash .github/scripts/plan-images.sh
+
+  image:
+    name: Image ${{ matrix.image.name }}
+    needs: plan
+    if: ${{ needs.plan.outputs.matrix != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Al publicar, un fallo cancela el resto; al comprobar interesa ver todos los fallos.
+      fail-fast: ${{ inputs.push }}
+      matrix:
+        image: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Nombre de la imagen
+        id: image
+        env:
+          NAME: ${{ matrix.image.name }}
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/sanigest-$NAME" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: ${{ inputs.push }}
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Solo el despliegue escribe en la caché: cabe en el límite de GitHub y las comprobaciones la reutilizan.
+      - name: Construir
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.image.context }}
+          file: ${{ matrix.image.dockerfile }}
+          push: ${{ inputs.push }}
+          platforms: linux/amd64
+          tags: |
+            ${{ steps.image.outputs.ref }}:${{ github.sha }}
+            ${{ steps.image.outputs.ref }}:release-dev
+          build-args: |
+            VITE_API_URL=https://api.${{ vars.SANIGEST_DOMAIN || 'example.test' }}
+            VITE_KEYCLOAK_URL=https://auth.${{ vars.SANIGEST_DOMAIN || 'example.test' }}
+          cache-from: type=gha,scope=${{ matrix.image.name }}
+          cache-to: ${{ inputs.push && format('type=gha,mode=max,scope={0}', matrix.image.name) || '' }}

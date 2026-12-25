@@ -21,6 +21,11 @@ public enum CompanyPermission {
     /** Cambiar la configuración. */
     COMPANY_SETTINGS_UPDATE,
 
+    // Suscripción a SaniGest
+    SUBSCRIPTION_READ,
+    /** Pagar, cancelar o cambiar el plan. Exclusivo del OWNER. */
+    SUBSCRIPTION_MANAGE,
+
     // Miembros
     MEMBERS_READ,
     MEMBERS_INVITE,
@@ -43,6 +48,8 @@ public enum CompanyPermission {
 
     // Productos
     PRODUCTS_READ,
+    /** Ver costo, beneficio, margen y valor de las existencias. Sin él, la ficha llega sin esos importes. */
+    PRODUCTS_COST_READ,
     PRODUCTS_CREATE,
     PRODUCTS_UPDATE,
     PRODUCTS_DELETE,
@@ -63,6 +70,8 @@ public enum CompanyPermission {
     INVOICES_READ,
     INVOICES_CREATE,
     INVOICES_CANCEL,
+    /** Reenviar a la DGII una factura electrónica rechazada. Aparte de INVOICES_CREATE: se conserva en solo lectura. */
+    INVOICES_RESEND,
 
     // Pagos
     PAYMENTS_READ,
@@ -97,7 +106,13 @@ public enum CompanyPermission {
     PAYABLES_READ,
     PAYABLES_MANAGE,
 
+    // Caja
+    /** Ver los turnos de caja de todos los cajeros. Operar el turno propio exige PAYMENTS_CREATE. */
+    CASH_SESSIONS_READ,
+
     // Reportes
     REPORTS_READ,
+    /** Proyección de ventas y alertas. Además del rol, exige el plan Pro ({@code SubscriptionPlan.includes}). */
+    INSIGHTS_READ,
     REPORTS_EXPORT
 }

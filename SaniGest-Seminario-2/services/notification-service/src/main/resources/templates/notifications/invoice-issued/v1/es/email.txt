@@ -1,0 +1,24 @@
+/*[- invoice-issued v1 (es), version de texto plano. Modo TEXT: sin escapado HTML (no es HTML).
+      Variables: applicationName, companyName, customerName, invoiceNumber, fiscalReceipt, issueDate, paymentTerms,
+      subtotal, discount, itbis, total, contact, footer. -]*/Factura [(${invoiceNumber})] de [(${companyName})]
+
+Hola, [(${customerName})]:
+
+[(${companyName})] emitió a su nombre la factura [(${invoiceNumber})].
+
+Comprobante: [(${fiscalReceipt})]
+Fecha de emisión: [(${issueDate})]
+Condición de pago: [(${paymentTerms})]
+
+Subtotal:  [(${subtotal})]
+Descuento: [(${discount})]
+ITBIS:     [(${itbis})]
+Total:     [(${total})]
+
+[(${contact})]
+
+[(${footer})]
+
+--
+Enviado por [(${applicationName})] en nombre de [(${companyName})].
+Este es un mensaje automático; no respondas a este correo.

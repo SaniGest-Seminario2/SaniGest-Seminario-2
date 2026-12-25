@@ -2,18 +2,20 @@ import { skipToken } from '@reduxjs/toolkit/query'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { useAppDispatch, useAppSelector, useAppStore } from '@/app/hooks'
+import { peekAccountAction } from '@/features/auth/accountAction'
 import { selectAuthStatus } from '@/features/auth/authSlice'
 import { initAuth, login, logout } from '@/features/auth/keycloak'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { readLastCompanyId, selectCompany } from '@/features/company/lastCompany'
 import { useGetMyPermissionsQuery } from '@/features/company/permissionsApi'
+import { InvitationLanding } from '@/features/invitations/InvitationLanding'
 import { ACCEPT_PATH, hasPendingInvitation } from '@/features/invitations/pendingInvitation'
 import { getErrorMessage } from '@/shared/api'
 import { AuthLayout, Button, LoadingScreen } from '@/shared/ui'
 import { useBootstrapMeMutation, useGetMyCompaniesQuery } from './sessionApi'
 
 /** Rutas usables con sesión pero sin empresa activa: el arranque no redirige desde ellas. */
-const COMPANY_FREE_PATHS = new Set(['/welcome', '/select-company', '/companies/new', '/invitations', '/invitations/accept', '/profile'])
+const COMPANY_FREE_PATHS = new Set(['/welcome', '/companies/new', '/invitations', '/invitations/accept', '/profile'])
 
 const BOOTSTRAP_CONFLICT = 'Tu correo ya está asociado a otra cuenta. Contacta al administrador.'
 
@@ -30,16 +32,21 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const authStatus = useAppSelector(selectAuthStatus)
   const companyId = useAppSelector(selectActiveCompanyId)
 
+  // 0. Recién abierto el enlace de una invitación: primero elige entre crear cuenta e iniciar sesión. Keycloak vuelve
+  // siempre a `/`, así que tras el login no se repite.
+  const [landing] = useState(() => location.pathname === ACCEPT_PATH && hasPendingInvitation())
+
   // 1. Keycloak (initAuth está memorizado: el doble montaje de StrictMode no inicializa dos veces).
   const [auth, setAuth] = useState<'pending' | 'done' | 'failed'>('pending')
   useEffect(() => {
+    if (landing) return
     let active = true
     initAuth(store).then(
       (ok) => active && setAuth(ok ? 'done' : 'failed'),
       () => active && setAuth('failed'),
     )
     return () => { active = false }
-  }, [store])
+  }, [store, landing])
 
   // 2. Bootstrap. Su estado es local: resetApiState (al elegir empresa) borra los resultados de mutaciones.
   const [bootstrapMe] = useBootstrapMeMutation()
@@ -65,7 +72,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const [redirectTo, setRedirectTo] = useState<string | null>(null)
   // Al llegar al destino se olvida (ajuste durante el render, sin efecto).
   if (redirectTo !== null && location.pathname === redirectTo) setRedirectTo(null)
-  // Efecto legítimo: la decisión lee almacenamiento externo (última empresa, invitación pendiente) y despacha a Redux,
+  // Efecto legítimo: la decisión lee almacenamiento externo (empresa de la pestaña, invitación pendiente) y despacha a Redux,
   // así que no puede calcularse durante el render. Se ejecuta una sola vez por arranque (`decided`).
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
@@ -76,16 +83,18 @@ export function SessionGate({ children }: { children: ReactNode }) {
     const pendingInvitation = hasPendingInvitation()
     if (!isActive(companyId)) {
       const remembered = readLastCompanyId()
-      if (active.length === 1) {
-        selectCompany(dispatch, active[0].companyId)
-      } else if (isActive(remembered)) {
+      // Ni siquiera con una sola empresa se entra directo: tras iniciar sesión se elige en la bienvenida.
+      if (isActive(remembered)) {
         selectCompany(dispatch, remembered as number)
       } else if (!pendingInvitation && !COMPANY_FREE_PATHS.has(location.pathname)) {
-        setRedirectTo(active.length === 0 ? '/welcome' : '/select-company')
+        setRedirectTo('/welcome')
       }
     }
     if (pendingInvitation && location.pathname !== ACCEPT_PATH) {
       setRedirectTo(ACCEPT_PATH)
+    } else if (peekAccountAction() !== null) {
+      // Vuelve de cambiar el nombre o la contraseña en Keycloak. Sin empresa activa, el perfil lleva a la bienvenida.
+      setRedirectTo('/profile')
     }
     setDecided(true)
   }, [decided, companies.data, companyId, dispatch, location.pathname])
@@ -97,6 +106,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   // Sesión expirada y errores del arranque: pantalla dividida de login.html (AuthLayout), no la de onboarding.
   const logoutButton = <Button variant="secondary" onClick={() => void logout()}>Cerrar sesión</Button>
 
+  if (landing) return <InvitationLanding />
   if (authStatus === 'expired') {
     return <AuthLayout title="Tu sesión expiró" subtitle="Inicia sesión nuevamente para continuar."
       actions={<Button onClick={() => void login()}>Iniciar sesión</Button>} />

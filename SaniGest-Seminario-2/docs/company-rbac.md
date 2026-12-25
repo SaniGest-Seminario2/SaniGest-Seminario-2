@@ -55,6 +55,8 @@ Generada a partir de `CompanyRolePermissions`.
 | `COMPANY_OWNERSHIP_TRANSFER` | ✔ |  |  |  |  |  |  |
 | `COMPANY_SETTINGS_READ` | ✔ | ✔ |  |  |  | ✔ |  |
 | `COMPANY_SETTINGS_UPDATE` | ✔ | ✔ |  |  |  |  |  |
+| `SUBSCRIPTION_READ` | ✔ | ✔ |  |  |  |  |  |
+| `SUBSCRIPTION_MANAGE` | ✔ |  |  |  |  |  |  |
 | `MEMBERS_READ` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_INVITE` | ✔ | ✔ |  |  |  |  |  |
 | `MEMBERS_UPDATE_ROLE` | ✔ | ✔ |  |  |  |  |  |
@@ -68,6 +70,7 @@ Generada a partir de `CompanyRolePermissions`.
 | `CUSTOMERS_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |
 | `CUSTOMERS_DELETE` | ✔ | ✔ |  |  |  |  |  |
 | `PRODUCTS_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `PRODUCTS_COST_READ` | ✔ | ✔ |  |  | ✔ | ✔ | ✔ |
 | `PRODUCTS_CREATE` | ✔ | ✔ |  |  | ✔ |  |  |
 | `PRODUCTS_UPDATE` | ✔ | ✔ |  |  | ✔ |  |  |
 | `PRODUCTS_DELETE` | ✔ | ✔ |  |  |  |  |  |
@@ -75,13 +78,14 @@ Generada a partir de `CompanyRolePermissions`.
 | `SUPPLIERS_CREATE` | ✔ | ✔ |  |  | ✔ |  |  |
 | `SUPPLIERS_UPDATE` | ✔ | ✔ |  |  | ✔ |  |  |
 | `SUPPLIERS_DELETE` | ✔ | ✔ |  |  |  |  |  |
-| `SALES_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
-| `SALES_CREATE` | ✔ | ✔ | ✔ | ✔ |  |  |  |
+| `SALES_READ` | ✔ | ✔ | ✔ |  |  | ✔ | ✔ |
+| `SALES_CREATE` | ✔ | ✔ | ✔ |  |  |  |  |
 | `SALES_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |
 | `SALES_CANCEL` | ✔ | ✔ |  |  |  |  |  |
 | `INVOICES_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
 | `INVOICES_CREATE` | ✔ | ✔ | ✔ |  |  |  |  |
 | `INVOICES_CANCEL` | ✔ | ✔ |  |  |  |  |  |
+| `INVOICES_RESEND` | ✔ | ✔ | ✔ |  |  |  |  |
 | `PAYMENTS_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
 | `PAYMENTS_CREATE` | ✔ | ✔ |  | ✔ |  |  |  |
 | `PAYMENTS_CANCEL` | ✔ | ✔ |  |  |  |  |  |
@@ -101,17 +105,54 @@ Generada a partir de `CompanyRolePermissions`.
 | `RECEIVABLES_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
 | `PAYABLES_READ` | ✔ | ✔ |  |  | ✔ | ✔ | ✔ |
 | `PAYABLES_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
+| `CASH_SESSIONS_READ` | ✔ | ✔ |  |  |  | ✔ |  |
 | `REPORTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
+| `INSIGHTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
 | `REPORTS_EXPORT` | ✔ | ✔ |  |  |  | ✔ |  |
 
-Totales: OWNER 52, ADMIN 50, BILLER 13, CASHIER 10, PURCHASING_MANAGER 14, ACCOUNTANT 20, VIEWER 14.
+Totales: OWNER 59, ADMIN 56, BILLER 13, CASHIER 8, PURCHASING_MANAGER 15, ACCOUNTANT 24, VIEWER 16.
+
+`INSIGHTS_READ` (proyección y alertas) exige además el plan Pro ([subscriptions.md](subscriptions.md)).
 
 Notas sobre la política:
 
-- **OWNER** = ADMIN + `COMPANY_DELETE` + `COMPANY_OWNERSHIP_TRANSFER`, asignados explícitamente. Ambos son exclusivos de OWNER (una prueba lo exige).
+- **OWNER** = ADMIN + `COMPANY_DELETE` + `COMPANY_OWNERSHIP_TRANSFER` + `SUBSCRIPTION_MANAGE`, asignados explícitamente. Son exclusivos de OWNER (una prueba lo exige).
 - **ADMIN** incluye borrar y cancelar en los dominios operativos ("gestión" completa de clientes, productos, proveedores, ventas, facturas, pagos, compras y gastos). Si se prefiere reservar `*_DELETE` o `*_CANCEL` a OWNER, se ajusta en un único lugar.
 - **VIEWER** no ve la información de otros miembros (`MEMBERS_READ`) ni exporta reportes.
 - Solo OWNER y ADMIN administran miembros e invitaciones.
+- **`PRODUCTS_COST_READ`**: BILLER y CASHIER consultan el catálogo (precio, existencias), pero Catalog Service les omite
+  costo, beneficio, margen y valor de las existencias.
+- **CASHIER** cobra, no factura, y no ve las ventas de la empresa: sin `SALES_READ` no hay módulo de ventas y el listado
+  de facturas llega sin totales. Sí ve cada factura y las cuentas por cobrar, que necesita para cobrar.
+
+## Segregación de funciones
+
+En una pyme pocas personas cubren muchas tareas; la matriz separa los pares de mayor riesgo:
+
+| Riesgo | Quién hace una parte | Quién hace la otra |
+|---|---|---|
+| Facturar y quedarse con el cobro | BILLER factura (`INVOICES_CREATE`) | CASHIER cobra (`PAYMENTS_CREATE`) |
+| Comprar y pagarse | PURCHASING_MANAGER registra compras y proveedores | ACCOUNTANT paga (`PAYABLES_MANAGE`) |
+| Crear un proveedor ficticio y pagarle | PURCHASING_MANAGER crea proveedores | ACCOUNTANT paga, no crea proveedores |
+
+OWNER y ADMIN acumulan ambas partes. ACCOUNTANT registra gastos y también los paga: es habitual en una pyme, y el control
+que lo compensa es que OWNER o ADMIN revisen los gastos.
+
+Pendiente de decidir por el negocio o al crear cada operación:
+
+- **Descuentos**: BILLER puede aplicar hasta 100 % por línea. Falta un tope por rol o una aprobación.
+- **Arqueo**: el cajero ve el efectivo esperado antes de contar. Un cierre ciego se lo mostraría después.
+- **Precio de venta**: `PRODUCTS_UPDATE` permite a PURCHASING_MANAGER cambiarlo, no solo el costo.
+- **`PURCHASES_CANCEL`** en PURCHASING_MANAGER: al existir la anulación, no debería anular sus propias compras registradas.
+- **Valores por defecto de documentos**: BILLER y PURCHASING_MANAGER no tienen `COMPANY_SETTINGS_READ` (expone saldos), así
+  que sus formularios usan 18 % de ITBIS, 30 días de crédito y los decimales por defecto, no los configurados. Hace falta
+  una lectura aparte de solo esos valores.
+- **Permisos sin operación**: `COMPANY_UPDATE`, `COMPANY_DELETE`, todos los `*_DELETE` y `*_CANCEL`,
+  `SALES_CREATE`, `SALES_UPDATE`, `INVENTORY_*` y `RECEIVABLES_MANAGE` están declarados, pero ningún servicio
+  los comprueba todavía. `SALES_CREATE` duplica `INVOICES_CREATE`: una venta es una factura emitida.
+- **`FINANCE_READ` y `FINANCE_MANAGE`** los comprueba Billing Service en ingresos y egresos
+  ([movement-api.md](movement-api.md)).
+- **`REPORTS_EXPORT`** solo lo aplica el frontend (el CSV se arma en el navegador con datos que el rol ya puede leer).
 
 ## Protección del propietario (invariantes de dominio)
 
@@ -184,7 +225,7 @@ Errores:
 
 ## Autorización entre microservicios
 
-Company Service es la autoridad de membresías y ya expone la operación que usarán Sales, Catalog, Finance, etc.:
+Company Service es la autoridad de membresías y ya expone la operación que usan Customer, Purchasing y Catalog, y usarán Sales, Finance, etc.:
 
 ```protobuf
 rpc CheckPermissions(CheckPermissionsRequest) returns (CheckPermissionsResponse);

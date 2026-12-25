@@ -1,7 +1,9 @@
 package com.sanigest.company.service;
 
+import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
@@ -34,10 +36,15 @@ public class CompanyAuthorizationService {
     /** Mensaje único para cualquier denegación: no revela si la empresa o la membresía existen. */
     static final String ACCESS_DENIED = "No tiene permisos para realizar esta operación en la empresa";
 
-    private final CompanyMembershipRepository memberships;
+    /** Se muestra solo a un miembro cuyo rol sí tiene el permiso: no revela nada a terceros. */
+    static final String READ_ONLY = "La suscripción de la empresa venció: solo puede consultar sus datos";
 
-    public CompanyAuthorizationService(CompanyMembershipRepository memberships) {
+    private final CompanyMembershipRepository memberships;
+    private final SubscriptionAccess subscriptions;
+
+    public CompanyAuthorizationService(CompanyMembershipRepository memberships, SubscriptionAccess subscriptions) {
         this.memberships = memberships;
+        this.subscriptions = subscriptions;
     }
 
     @Transactional(readOnly = true)
@@ -51,9 +58,7 @@ public class CompanyAuthorizationService {
     public CompanyAccess requirePermission(Long companyId, UUID userId, CompanyPermission permission) {
         validate(companyId, userId);
         requireDefined(permission);
-        return findActiveAccess(companyId, userId)
-            .filter(access -> access.can(permission))
-            .orElseThrow(CompanyAuthorizationService::denied);
+        return require(findActiveAccess(companyId, userId), permission);
     }
 
     /**
@@ -65,11 +70,30 @@ public class CompanyAuthorizationService {
     public CompanyAccess requirePermissionLocked(Long companyId, UUID userId, CompanyPermission permission) {
         validate(companyId, userId);
         requireDefined(permission);
-        return memberships.findByCompanyIdAndUserIdForShare(companyId, userId)
+        return require(memberships.findByCompanyIdAndUserIdForShare(companyId, userId)
             .filter(m -> m.getStatus() == MembershipStatus.ACTIVE && m.getRole() != null && m.getId() != null)
-            .map(m -> new CompanyAccess(m.getId(), companyId, userId, m.getRole()))
-            .filter(access -> access.can(permission))
-            .orElseThrow(CompanyAuthorizationService::denied);
+            .map(m -> access(m, companyId, userId)), permission);
+    }
+
+    /** Autoriza una membresía ACTIVE que el caso de uso ya bloqueó en su transacción. */
+    CompanyAccess requirePermission(CompanyMembership locked, Long companyId, UUID userId, CompanyPermission permission) {
+        return require(Optional.of(access(locked, companyId, userId)), permission);
+    }
+
+    private static CompanyAccess require(Optional<CompanyAccess> found, CompanyPermission permission) {
+        CompanyAccess access = found.orElseThrow(CompanyAuthorizationService::denied);
+        if (access.can(permission)) {
+            return access;
+        }
+        if (access.readOnly() && CompanyRolePermissions.hasPermission(access.role(), permission)) {
+            throw new ServiceException(ErrorCode.PERMISSION_DENIED, READ_ONLY);
+        }
+        throw denied();
+    }
+
+    private CompanyAccess access(CompanyMembership m, Long companyId, UUID userId) {
+        return new CompanyAccess(m.getId(), companyId, userId, m.getRole(), subscriptions.isReadOnly(companyId),
+            subscriptions.planOf(companyId));
     }
 
     /** Acceso ACTIVE, si existe, sin lanzar: para decisiones informativas (CheckPermissions). */
@@ -89,7 +113,7 @@ public class CompanyAuthorizationService {
         return memberships.findActiveByCompanyIdAndUserId(companyId, userId)
             // Defensa en profundidad: se vuelve a comprobar lo que la consulta ya filtra.
             .filter(m -> m.getStatus() == MembershipStatus.ACTIVE && m.getRole() != null && m.getId() != null)
-            .map(m -> new CompanyAccess(m.getId(), companyId, userId, m.getRole()));
+            .map(m -> access(m, companyId, userId));
     }
 
     private static void validate(Long companyId, UUID userId) {

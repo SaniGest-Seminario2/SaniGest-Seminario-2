@@ -43,7 +43,7 @@ function ConfirmBody({ description, confirmLabel, cancelLabel = 'Cancelar', dang
       <div>{description}</div>
       {confirmText !== undefined && (
         <div style={{ margin: '16px 0' }}>
-          <TextField label={`Escribe «${confirmText}» para confirmar`} value={typed} autoComplete="off"
+          <TextField label={`Escribe «${confirmText}» para confirmar`} required placeholder="Escribe el texto indicado" value={typed} autoComplete="off"
             spellCheck={false} onChange={(event) => setTyped(event.target.value)} disabled={loading} />
         </div>
       )}

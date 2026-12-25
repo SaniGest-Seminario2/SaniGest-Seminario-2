@@ -263,7 +263,7 @@ En la aceptación (`AcceptInvitationService`), el destinatario debe:
 
 - Estar autenticado.
 - Tener un **correo verificado** que coincida, ya normalizado, con el de la invitación.
-- Presentar un token que coincida mediante `matches()`.
+- Si presenta un token (enlace del correo), que coincida mediante `matches()`. Sin token basta el correo verificado ([detalle](company-invitation-accept-api.md#aceptar-sin-token)).
 
 La membresía se crea en la misma transacción que la transición a ACCEPTED. Revocar exigirá `INVITATIONS_REVOKE` y listar exigirá `INVITATIONS_READ`. Los métodos del repositorio no autorizan nada.
 

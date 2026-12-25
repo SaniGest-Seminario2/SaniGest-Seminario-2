@@ -1,0 +1,52 @@
+# SOLO DESARROLLO LOCAL. `docker compose up` carga este archivo automáticamente junto a compose.yml; producción no,
+# porque usa `-f compose.yml -f compose.prod.yml` (infrastructure/aws/remote-deploy.sh).
+#
+# dev-seed: crea el usuario demo y su empresa con datos de prueba coherentes en todos los servicios (por la API del
+# gateway; detalles en infrastructure/dev-seed/seed.py). Corre una vez por arranque y termina; los siguientes
+# arranques solo completan los días que falten. Para no ejecutarlo: DEV_SEED_ENABLED=false en .env.
+services:
+  # Pagos de suscripción simulados: ninguna tarjeta real. Producción no carga este archivo.
+  company-service:
+    environment:
+      COMPANY_PAYMENT_GATEWAY: ${COMPANY_PAYMENT_GATEWAY:-simulated}
+
+  # DGII simulada: no se envía nada y las facturas electrónicas no tienen validez fiscal.
+  billing-service:
+    environment:
+      ECF_PROVIDER: ${ECF_PROVIDER:-simulated}
+
+  dev-seed:
+    image: python:3.12-slim
+    command: ["python", "-u", "/seed/seed.py"]
+    environment:
+      DEV_SEED_ENABLED: ${DEV_SEED_ENABLED:-true}
+      DEV_SEED_EMAIL: ${DEV_SEED_EMAIL:-demo@sanigest.local}
+      DEV_SEED_PASSWORD: ${DEV_SEED_PASSWORD:-SaniGestDemo2026}
+      DEV_SEED_DAYS: ${DEV_SEED_DAYS:-90}
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Define KEYCLOAK_ADMIN_USERNAME en .env}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD en .env}
+      GATEWAY_URL: http://gateway-service:8082
+      TZ: America/Santo_Domingo
+    volumes:
+      - ./infrastructure/dev-seed:/seed:ro
+    depends_on:
+      keycloak-provisioner:
+        condition: service_completed_successfully
+      gateway-service:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      company-service:
+        condition: service_healthy
+      customer-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+      purchasing-service:
+        condition: service_healthy
+      billing-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+    restart: "no"

@@ -1,6 +1,7 @@
 # API de proveedores (Purchasing Service)
 
-Alta de proveedores de una empresa: formulario **Proveedores → Nuevo proveedor** del frontend (`/suppliers/new`).
+Alta, listado, ficha y edición de los proveedores de una empresa. Pantallas del frontend: `/suppliers`,
+`/suppliers/new`, `/suppliers/{id}` y `/suppliers/{id}/edit`.
 
 ## Arquitectura
 
@@ -25,17 +26,23 @@ Permiso: `SUPPLIERS_CREATE` (OWNER, ADMIN, PURCHASING_MANAGER; ver [company-rbac
 | Campo (JSON) | Formulario | Obligatorio | Valores / reglas |
 |---|---|---|---|
 | `name` | Nombre comercial o razón social | Sí | ≤ 200 |
-| `taxId` | RNC o cédula | No | Con o sin guiones. RNC (9) o cédula (11) con dígito verificador; se guarda solo con dígitos. Único por empresa |
+| `taxId` | RNC o cédula | Sí | Con o sin guiones. RNC (9) o cédula (11) con dígito verificador; se guarda solo con dígitos. Único por empresa |
 | `contactName` | Persona de contacto | No | ≤ 150 |
-| `phone` | Teléfono | No | 7–20: dígitos, `+`, espacios, guiones, paréntesis (igual que clientes) |
+| `phone` | Teléfono | Con `CREDIT`/`BOTH`, si falta `email` | 10 dígitos con área 809, 829 u 849; extranjero con `+` y código de país (máx. 20 caracteres) (igual que clientes) |
 | `email` | Correo electrónico | No | ≤ 254; se guarda en minúsculas |
 | `address` | Dirección | No | ≤ 300 |
 | `supplyType` | Tipo de suministro | No | `BOTH` (productos y servicios, defecto), `PRODUCTS`, `SERVICES` |
-| `category` | Categoría principal | No | `MATERIALS_AND_SUPPLIES`, `TECHNOLOGY_EQUIPMENT`, `MERCHANDISE`, `FOOD_AND_BEVERAGES`, `MAINTENANCE`, `PROFESSIONAL_SERVICES`, `OTHER`. Sin valor = sin categoría |
+| `category` | Categoría principal | Sí | `MATERIALS_AND_SUPPLIES`, `TECHNOLOGY_EQUIPMENT`, `MERCHANDISE`, `FOOD_AND_BEVERAGES`, `MAINTENANCE`, `PROFESSIONAL_SERVICES`, `OTHER` |
 | `paymentTerm` | Condición de pago | No | `CASH` (contado, defecto), `CREDIT`, `BOTH` |
 | `creditTermDays` | Plazo de crédito | Con `CREDIT`/`BOTH` | Entero `15`, `30`, `60` o `90`. Prohibido con `CASH` ("No aplica") |
 | `status` | Estado del proveedor | No | `ACTIVE` (defecto), `INACTIVE` |
 | `notes` | Observaciones | No | ≤ 1000 |
+
+A crédito hace falta un teléfono o un correo. Si faltan los dos, el error llega en `phone`: `Con crédito, indica un
+teléfono o un correo`. También se aplica al editar.
+
+Los proveedores guardados antes de exigir documento y categoría siguen visibles y utilizables; al editarlos hay que
+completarlos.
 
 Cualquier otra propiedad es 400 (`campo: campo no permitido`). El actor (`createdBy`) sale del JWT.
 
@@ -58,7 +65,7 @@ suministrados (secciones de la maqueta) quedan fuera de este endpoint.
 
 201 → `ApiResponse.success("Proveedor registrado correctamente", proveedor)`, con `id` (UUID), los campos
 normalizados, `createdBy`, `createdAt` y `updatedAt` (ISO-8601 UTC). Los opcionales sin valor son `null` (también
-`category` sin categoría y `creditTermDays` con contado).
+`creditTermDays` con contado).
 
 | Situación | HTTP |
 |---|---|
@@ -86,9 +93,46 @@ Listado paginado. Exige `SUPPLIERS_READ` (OWNER, ADMIN, PURCHASING_MANAGER, ACCO
 
 `data` = `{items, page, size, totalElements, totalPages}`. Cada item: `id`, `name`, `taxId`, `contactName`, `phone`, `category`, `paymentTerm`, `status`, `outstandingBalance`. Los opcionales vacíos son `null`.
 
-`outstandingBalance` (cadena con 2 decimales) corresponde a Cuentas por pagar (finance-service, planificado), no a Purchasing; hoy es siempre `null`.
+`outstandingBalance` (cadena con 2 decimales) es la suma de los saldos de sus registros a crédito en
+[Cuentas por pagar](payable-api.md): sube al registrar una operación a crédito y baja con cada pago. Los borradores y las
+operaciones de contado no cuentan. Es `"0.00"` si no se le debe nada, y `null` si el usuario no tiene `PAYABLES_READ` o no
+puede leer ningún tipo de registro. Solo suma los tipos que puede leer (`PURCHASES_READ`, `EXPENSES_READ`).
 
 Errores: `400` parámetros inválidos, `401`, `403` sin permiso (mensaje único), `503`/`504`. Es una lectura: se puede reintentar.
+
+## `GET /companies/{companyId}/suppliers/{supplierId}`
+
+Ficha. Exige `SUPPLIERS_READ`. Respuesta `200`, mensaje "Proveedor obtenido". `data` = los campos de la respuesta del alta
+más:
+
+| Campo | Significado |
+|---|---|
+| `version` | Versión para el bloqueo optimista (0 al crearlo). Se devuelve tal cual en el `PUT` |
+| `outstandingBalance` | Igual que en el listado |
+
+`404` si el proveedor no existe en esa empresa, si es de otra o si el id no es un UUID (no se distinguen). Resto de
+errores: `401`, `403`, `503`/`504`. Es una lectura: se puede reintentar.
+
+## `PUT /companies/{companyId}/suppliers/{supplierId}`
+
+Exige `SUPPLIERS_UPDATE` (OWNER, ADMIN, PURCHASING_MANAGER). Cuerpo: el del alta, con las mismas reglas, más `version`
+(entero obligatorio). Respuesta `200`, mensaje "Proveedor actualizado correctamente", con la ficha ya actualizada.
+
+- **Reemplaza** todos los campos editables: un opcional que no se envía queda vacío; `supplyType`, `paymentTerm` y
+  `status` toman su valor por defecto. `id`, `companyId`, `createdBy` y `createdAt` no cambian (enviarlos es 400).
+- Cada cambio incrementa `version`. Guardar sin cambios responde `200` con la misma versión y no escribe.
+- La fila se bloquea (`FOR UPDATE`) durante la edición: de dos simultáneas con la misma versión solo se guarda una.
+- No se resuelve el actor en User Service: todavía no se guarda quién editó.
+
+| Situación | HTTP |
+|---|---|
+| Forma o reglas incumplidas (`version: Es obligatorio`, `version: Debe ser un número entero`, y las del alta) | 400 |
+| Sin membresía activa o sin `SUPPLIERS_UPDATE` | 403 |
+| No existe en la empresa o id mal formado | 404 |
+| `version` desactualizada, o documento de **otro** proveedor de la empresa (conservar el propio es válido) | 409 |
+| Dependencias caídas o lentas | 503 / 504 (no se reintenta: pudo guardarse, y repetirla da 409) |
+
+El gateway no revela el motivo del 409: el cliente vuelve a pedir la ficha y compara `version`.
 
 ## Datos y seguridad
 

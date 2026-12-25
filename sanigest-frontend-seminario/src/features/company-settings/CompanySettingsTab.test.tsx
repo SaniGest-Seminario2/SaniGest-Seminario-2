@@ -58,7 +58,7 @@ function renderSettings(path = '/team/settings') {
 }
 
 const subtab = (name: RegExp) => screen.getByRole('tab', { name })
-const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement
+const field = (label: RegExp | string) => screen.getByLabelText(label) as HTMLInputElement
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
 
 /** Espera la carga y entra en modo edición (los campos empiezan deshabilitados). */
@@ -72,22 +72,22 @@ describe('CompanySettingsTab', () => {
     renderSettings()
     await loaded()
     const teamTabs = within(screen.getByRole('tablist', { name: 'Empresa y equipo' })).getAllByRole('tab')
-    expect(teamTabs.map((t) => t.textContent)).toEqual(['Mi empresa', 'Configuración', 'Usuarios', 'Invitaciones'])
+    expect(teamTabs.map((t) => t.textContent)).toEqual(['Mi empresa', 'Configuración', 'Comprobantes', 'Usuarios', 'Invitaciones'])
     expect(screen.getByRole('heading', { name: 'Configuración de empresa' })).toBeTruthy()
     const subtabs = within(screen.getByRole('tablist', { name: 'Configuración' })).getAllByRole('tab')
     expect(subtabs.map((t) => t.textContent)).toEqual(['General', 'Fiscal', 'Finanzas', 'Inventario', 'Documentos'])
     expect(subtab(/^General/).getAttribute('aria-selected')).toBe('true')
-    expect((screen.getByLabelText('Idioma') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Español')
+    expect((screen.getByLabelText(/^Idioma/) as HTMLSelectElement).selectedOptions[0].textContent).toBe('Español')
     expect(field('Zona horaria').value).toBe('America/Santo_Domingo')
     expect(field('Zona horaria').readOnly).toBe(true)
-    expect(field('Decimales').value).toBe('2')
-    expect(field('Tasa general ITBIS (%)').value).toBe('18')
+    expect(field(/^Decimales/).value).toBe('2')
+    expect(field(/^Tasa general ITBIS \(%\)/).value).toBe('18')
     expect(field('Comprobantes autorizados').value).toBe('')
     expect(field('Caja general (RD$)').value).toBe('0')
-    expect(field('Plazo habitual de crédito (días)').value).toBe('30')
+    expect(field(/^Plazo habitual de crédito/).value).toBe('30')
     expect(field('Almacén principal').value).toBe('Almacén general')
     expect(field('Nombre en facturas').value).toBe('Ferretería Sol')
-    expect(field('Prefijo cotizaciones').value).toBe('COT-')
+    expect(field(/^Prefijo cotizaciones/).value).toBe('COT-')
     expect(field('Mostrar logo').checked).toBe(true)
     expect(screen.getByText('Datos de apertura y preferencias.')).toBeTruthy()
     expect(screen.queryByText(/Cambios temporales de demostración/)).toBeNull()
@@ -119,9 +119,9 @@ describe('CompanySettingsTab', () => {
     renderSettings('/team/settings?section=documents')
     await loaded()
     expect(subtab(/^Documentos/).getAttribute('aria-selected')).toBe('true')
-    await userEvent.clear(field('Prefijo recibos'))
-    await userEvent.type(field('Prefijo recibos'), 'rc-1')
-    expect(field('Prefijo recibos').value).toBe('RC-1')
+    await userEvent.clear(field(/^Prefijo recibos/))
+    await userEvent.type(field(/^Prefijo recibos/), 'rc-1')
+    expect(field(/^Prefijo recibos/).value).toBe('RC-1')
   })
 
   it('con errores marca la subpestaña, la abre y enfoca el campo', async () => {
@@ -237,11 +237,11 @@ describe('CompanySettingsTab', () => {
     setup()
     renderSettings()
     await screen.findByRole('button', { name: 'Editar' })
-    expect(field('Idioma').matches(':disabled')).toBe(true)
+    expect(field(/^Idioma/).matches(':disabled')).toBe(true)
     expect(screen.queryByRole('button', { name: 'Guardar configuración' })).toBeNull()
 
     await loaded()
-    expect(field('Idioma').matches(':disabled')).toBe(false)
+    expect(field(/^Idioma/).matches(':disabled')).toBe(false)
 
     await userEvent.click(subtab(/Inventario/))
     await userEvent.clear(field('Almacén principal'))
@@ -331,8 +331,8 @@ describe('CompanySettingsTab', () => {
 
     await userEvent.clear(field('Comprobantes autorizados'))
     await userEvent.type(field('Comprobantes autorizados'), 'b01 b02,B01')
-    await userEvent.clear(field('Tasa general ITBIS (%)'))
-    await userEvent.type(field('Tasa general ITBIS (%)'), '16')
+    await userEvent.clear(field(/^Tasa general ITBIS \(%\)/))
+    await userEvent.type(field(/^Tasa general ITBIS \(%\)/), '16')
     await save()
     expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
     server.events.removeAllListeners()
@@ -341,14 +341,23 @@ describe('CompanySettingsTab', () => {
     expect(field('Comprobantes autorizados').value).toBe('B01, B02')
   })
 
-  it('valida decimales, ITBIS y plazo en el cliente', async () => {
+  it('decimales y plazo se eligen de una lista y se envían como números', async () => {
     setup()
+    const puts: { general: { quantityDecimals: number }; finance: { defaultCreditTermDays: number } }[] = []
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'PUT') void request.clone().json().then((b) => puts.push(b))
+    })
     renderSettings('/team/settings?section=finance')
     await loaded()
-    await userEvent.clear(field('Plazo habitual de crédito (días)'))
-    await userEvent.type(field('Plazo habitual de crédito (días)'), '400')
+    const plazo = screen.getByLabelText(/^Plazo habitual de crédito/) as HTMLSelectElement
+    expect([...plazo.options].map((o) => o.value)).toEqual(['15', '30', '45', '60', '90'])
+    await userEvent.selectOptions(plazo, '45')
+    await userEvent.selectOptions(screen.getByLabelText(/^Decimales/), '4')
     await save()
-    expect(await screen.findByText('Debe ser un número entero entre 1 y 365')).toBeTruthy()
+    expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
+    server.events.removeAllListeners()
+    expect(puts[0].finance.defaultCreditTermDays).toBe(45)
+    expect(puts[0].general.quantityDecimals).toBe(4)
   })
 })
 

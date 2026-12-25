@@ -40,7 +40,7 @@ La respuesta añade `companyId`, `updatedAt` (ISO-8601 UTC o `null`) y `updatedB
 | `dateFormat` | `DD/MM/YYYY` (defecto) o `YYYY-MM-DD` |
 | `quantityDecimals` | 0–4 (defecto 2) |
 | `itbisRate` | Texto decimal 0–100, hasta 2 decimales |
-| `invoicingMode` | `UNSET` (por configurar), `ELECTRONIC`, `TRADITIONAL` |
+| `invoicingMode` | `UNSET` (por configurar), `ELECTRONIC` (e-NCF, ver [electronic-invoicing.md](electronic-invoicing.md)), `TRADITIONAL` |
 | `enabledReceiptTypes` | `B01`, `B02`, `B04`, `B14`, `B15`, sin repetir (se guardan ordenados) |
 | Montos de `finance` | Texto decimal ≥ 0, hasta 2 decimales (`BigDecimal` escala 2) |
 | `openingDate` | `AAAA-MM-DD` o `null` |
