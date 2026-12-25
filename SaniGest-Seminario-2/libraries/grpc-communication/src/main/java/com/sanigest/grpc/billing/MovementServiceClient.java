@@ -2,6 +2,8 @@ package com.sanigest.grpc.billing;
 
 import com.sanigest.contract.billing.v1.AccountBalance;
 import com.sanigest.contract.billing.v1.AttachSupportRequest;
+import com.sanigest.contract.billing.v1.CashFlowRequest;
+import com.sanigest.contract.billing.v1.CashFlowResponse;
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.GetMovementRequest;
 import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
@@ -111,6 +113,10 @@ public class MovementServiceClient {
     public void listAccountBalances(ListAccountBalancesRequest request, String authorization,
             StreamObserver<ListAccountBalancesResponse> observer) {
         stub(authorization).listAccountBalances(request, observer);
+    }
+
+    public void getCashFlow(CashFlowRequest request, String authorization, StreamObserver<CashFlowResponse> observer) {
+        stub(authorization).getCashFlow(request, observer);
     }
 
     public void setStartingBalance(SetStartingBalanceRequest request, String authorization,

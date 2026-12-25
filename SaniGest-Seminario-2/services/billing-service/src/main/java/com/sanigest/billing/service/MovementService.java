@@ -1,6 +1,7 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.dtos.AttachSupportCommand;
+import com.sanigest.billing.dtos.CashFlow;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.PageResult;
@@ -80,6 +81,11 @@ public class MovementService {
             PageRequest.of(query.page(), query.size(), NEWEST_FIRST));
         return new MovementPage<>(PageResult.of(page, mapper), summaries.summary(query),
             accounts.balancesForTotals(query.companyId(), query.from(), query.to()));
+    }
+
+    @Transactional(readOnly = true)
+    public CashFlow cashFlow(long companyId, LocalDate from, LocalDate to) {
+        return new CashFlow(summaries.cashFlow(companyId, from, to), accounts.balancesForTotals(companyId, from, to));
     }
 
     @Transactional(readOnly = true)

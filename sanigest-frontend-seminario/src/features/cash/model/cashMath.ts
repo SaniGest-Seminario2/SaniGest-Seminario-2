@@ -1,4 +1,4 @@
-import { fromCents, toCents } from '@/shared/lib/decimal'
+import { fromCents, signedCents, toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { TENDERS_WITH_REFERENCE, type TenderInput, type TenderMethod } from './types'
@@ -111,7 +111,7 @@ export function cashDifference(countedCash: string, expectedCash: string): strin
 
 export type DifferenceTone = 'even' | 'short' | 'over'
 export function differenceTone(difference: string): DifferenceTone {
-  const cents = toCents(difference.replace(/^-/, '')) * (difference.startsWith('-') ? -1n : 1n)
+  const cents = signedCents(difference)
   return cents === 0n ? 'even' : cents < 0n ? 'short' : 'over'
 }
 

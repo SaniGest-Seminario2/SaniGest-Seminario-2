@@ -1,0 +1,14 @@
+.page { display: grid; gap: var(--space-5); }
+.report { padding: 20px 22px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.head h2 { margin: 0; margin-right: auto; font-size: var(--font-size-subtitle); color: var(--color-text); }
+.scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); color: var(--color-text); }
+.table th, .table td { padding: 9px 12px; border-bottom: 1px solid var(--color-border-soft); text-align: left; font-weight: 400; }
+.table th:last-child:not([colspan]), .table td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table thead th { background: var(--color-bg-subtle); color: var(--color-text-muted); font-weight: 600; }
+.line th { padding-left: 28px; }
+.heading th { padding-top: 18px; color: var(--color-text-muted); font-weight: 600; }
+.subtotal th, .subtotal td { font-weight: 600; }
+.total th, .total td { font-weight: 700; background: var(--color-bg-subtle); border-top: 2px solid var(--color-border); }
+.note { color: var(--color-text-muted); font-size: var(--font-size-xs); margin: 0; }

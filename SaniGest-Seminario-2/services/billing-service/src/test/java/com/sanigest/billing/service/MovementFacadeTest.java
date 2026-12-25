@@ -56,6 +56,8 @@ class MovementFacadeTest {
         assertEquals(ErrorCode.PERMISSION_DENIED,
             assertThrows(ServiceException.class, () -> facade.balances(10, null, null, "Bearer t")).getCode());
         assertEquals(ErrorCode.PERMISSION_DENIED,
+            assertThrows(ServiceException.class, () -> facade.cashFlow(10, null, null, "Bearer t")).getCode());
+        assertEquals(ErrorCode.PERMISSION_DENIED,
             assertThrows(ServiceException.class, () -> facade.list(new com.sanigest.billing.dtos.MovementQuery(10, 0,
                 20, "", null, null, null, null, null, null), "Bearer t", m -> m)).getCode());
     }

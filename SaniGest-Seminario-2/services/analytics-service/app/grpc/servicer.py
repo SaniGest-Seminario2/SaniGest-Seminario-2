@@ -21,7 +21,7 @@ from app.clients.company_permissions import (
 from app.config.settings import Settings
 from app.grpc.generated import analytics_pb2 as pb
 from app.grpc.generated import analytics_pb2_grpc
-from app.queries import alerts, dashboard, projection
+from app.queries import alerts, dashboard, income, projection
 from app.queries.ranges import DateRange, InvalidRange, business_today, resolve
 
 log = logging.getLogger(__name__)
@@ -121,6 +121,18 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
                               total=money(d.total))
             for d in days
         ])
+
+    async def GetIncomeStatement(self, request, context):
+        r = await self._authorize(request.company_id, getattr(request, "from"), request.to, context)
+        async with self._pool.connection() as conn:
+            s = await income.income_statement(conn, request.company_id, r)
+        return pb.IncomeStatementResponse(
+            range=self._range(r), sales=money(s.sales), discounts=money(s.discounts), net_sales=money(s.net_sales),
+            cost_of_sales=money(s.cost), gross_profit=money(s.gross_profit),
+            expenses=[pb.ExpenseTotal(category=category, total=money(total)) for category, total in s.expenses],
+            total_expenses=money(s.total_expenses), operating_profit=money(s.operating_profit),
+            uncosted_sales=money(s.uncosted_sales), uncosted_products=s.uncosted_products,
+        )
 
     async def GetSalesProjection(self, request, context):
         await self._require_company(request.company_id, context)

@@ -23,6 +23,9 @@ service AnalyticsService {
   rpc GetDailyPurchases(AnalyticsRangeRequest) returns (DailyPurchasesResponse);
   // Productos y servicios más vendidos del rango, por importe.
   rpc GetTopProducts(TopProductsRequest) returns (TopProductsResponse);
+  // Estado de resultados del rango, sin ITBIS y sin los otros ingresos y egresos, que son de Billing Service. Reglas en
+  // docs/report-api.md.
+  rpc GetIncomeStatement(AnalyticsRangeRequest) returns (IncomeStatementResponse);
   // Proyección de ventas al cierre del mes en curso (hoy en America/Santo_Domingo). No usa rango.
   rpc GetSalesProjection(SalesProjectionRequest) returns (SalesProjectionResponse);
   // Caída de ventas y clientes que dejaron de comprar, a la fecha de hoy. No usa rango. Reglas en docs/analytics-api.md.
@@ -124,6 +127,25 @@ message TopProduct {
 message TopProductsResponse {
   DateRange range = 1;
   repeated TopProduct products = 2;           // Orden descendente por total
+}
+
+message ExpenseTotal {
+  string category = 1;                        // ExpenseCategory de Purchasing Service: ELECTRICITY, RENT…
+  string total = 2;
+}
+
+message IncomeStatementResponse {
+  DateRange range = 1;
+  string sales = 2;                           // Antes de descuentos; netas de notas de crédito
+  string discounts = 3;
+  string net_sales = 4;                       // sales − discounts
+  string cost_of_sales = 5;                   // Costo promedio de compra de lo vendido
+  string gross_profit = 6;                    // net_sales − cost_of_sales; puede ser negativa, como operating_profit
+  repeated ExpenseTotal expenses = 7;         // De mayor a menor
+  string total_expenses = 8;
+  string operating_profit = 9;                // gross_profit − total_expenses
+  string uncosted_sales = 10;                 // Ventas netas de productos nunca comprados: no restan costo
+  int32 uncosted_products = 11;
 }
 
 message SalesProjectionRequest {

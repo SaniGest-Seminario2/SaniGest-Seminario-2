@@ -108,6 +108,8 @@ Parámetros extra: `limit` 1–50 (10 por defecto) e `itemType` `PRODUCT` o `SER
 `products[]`: `{ productId, productName, itemType, quantity, total }`, descendente por `total`. `productName` es el de la
 venta más reciente del rango.
 
+El RPC `GetIncomeStatement` no tiene ruta aquí: lo usa el estado de resultados ([report-api.md](report-api.md)).
+
 ## Errores
 
 | HTTP | Cuándo |

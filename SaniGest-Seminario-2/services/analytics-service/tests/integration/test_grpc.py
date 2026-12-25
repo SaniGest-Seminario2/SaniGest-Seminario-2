@@ -14,7 +14,7 @@ from app.grpc.servicer import AnalyticsServicer
 from app.messaging.consumer import handlers, process
 from app.security.interceptor import AuthenticationInterceptor
 from app.security.tokens import TokenValidator
-from tests.fixtures import PRODUCT, SERVICE, encode, purchase, sale
+from tests.fixtures import PRODUCT, SERVICE, credit, encode, purchase, sale
 from tests.tokens import SETTINGS, FakeJwks, service_token, user_token
 
 
@@ -222,3 +222,41 @@ async def test_top_products(rpc):
     with pytest.raises(grpc.aio.AioRpcError) as e:
         await stub.GetTopProducts(pb.TopProductsRequest(company_id=10, limit=51), metadata=auth())
     assert e.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+
+
+async def test_income_statement(rpc):
+    stub, permissions, db = rpc
+    h = handlers(SETTINGS)
+    r = await stub.GetIncomeStatement(req(), metadata=auth())
+    assert (r.net_sales, r.cost_of_sales, r.operating_profit, list(r.expenses)) == ("0.00", "0.00", "0.00", [])
+
+    returned, never_bought = sale(issue_date="2026-12-20"), sale(issue_date="2026-12-21")
+    never_bought["data"]["lines"][0]["productId"] = str(uuid.UUID(int=7))
+    for event in (sale(issue_date="2026-12-10"), sale(issue_date="2026-12-20"), returned, never_bought,
+                  sale(issue_date="2026-11-30"), sale(issue_date="2026-12-20", company=99)):
+        await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(event))
+    note = credit(returned["data"]["saleId"], "all")
+    await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(note))
+    # 2 unidades a 90 el 15/12 y 2 a 180 el 18/12: 135 de promedio desde el 18/12. La del 25/12 no cuenta aún.
+    second, later = purchase(document_date="2026-12-18"), purchase(document_date="2026-12-25")
+    for event in (second, later):
+        event["data"]["lines"][0].update(subtotal="380.00")
+    rent = purchase("EXPENSE", document_date="2026-12-31")
+    rent["data"].update(expenseCategory="RENT", subtotal="1500.00", discount="100.00")
+    for event in (purchase(document_date="2026-12-15"), second, later, purchase("EXPENSE"), rent, purchase("ASSET"),
+                  purchase("EXPENSE", document_date="2027-01-01")):
+        await process(db, h[SETTINGS.purchases_topic], SETTINGS.purchases_topic, encode(event))
+
+    r = await stub.GetIncomeStatement(req(), metadata=auth())
+    assert (r.sales, r.discounts, r.net_sales) == ("7500.00", "600.00", "6900.00")
+    # La del 10/12 es anterior a toda compra: usa la primera (90). La del 20/12, el promedio (135).
+    assert (r.cost_of_sales, r.gross_profit) == ("450.00", "6450.00")
+    assert [(e.category, e.total) for e in r.expenses] == [("RENT", "1400.00"), ("ELECTRICITY", "1000.00")]
+    assert (r.total_expenses, r.operating_profit) == ("2400.00", "4050.00")
+    assert (r.uncosted_sales, r.uncosted_products) == ("1800.00", 1)
+
+    permissions.outcome = PermissionDenied()
+    with pytest.raises(grpc.aio.AioRpcError) as e:
+        await stub.GetIncomeStatement(req(), metadata=auth())
+    assert e.value.code() == grpc.StatusCode.PERMISSION_DENIED
+    assert permissions.calls[-1][1] == "REPORTS_READ"

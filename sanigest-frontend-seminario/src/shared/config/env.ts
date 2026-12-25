@@ -94,6 +94,14 @@ export const featureFlags = {
   get mockDashboard(): boolean {
     return flag(import.meta.env.VITE_MOCK_DASHBOARD)
   },
+  /** Reportes financieros (rutas `/reports/...` y menú): analytics-service y billing-service (docs/report-api.md del backend). */
+  get reports(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_REPORTS, true)
+  },
+  /** Handlers de MSW de los reportes financieros en el navegador; apagados por defecto, el mock queda para los tests. */
+  get mockReports(): boolean {
+    return flag(import.meta.env.VITE_MOCK_REPORTS)
+  },
   /**
    * Cuentas por cobrar (rutas `/receivables/...` y menú), servidas por billing-service; contrato en
    * src/features/receivables/api/contract.md.

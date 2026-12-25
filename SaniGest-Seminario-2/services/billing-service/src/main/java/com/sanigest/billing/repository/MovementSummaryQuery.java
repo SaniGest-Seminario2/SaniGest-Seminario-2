@@ -1,11 +1,14 @@
 package com.sanigest.billing.repository;
 
+import com.sanigest.billing.dtos.CashFlow;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.MovementSummary;
 import com.sanigest.billing.dtos.MovementSummary.CategoryTotal;
 import com.sanigest.billing.dtos.MovementSummary.DayFlow;
 import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.enums.MovementOrigin;
 import com.sanigest.billing.enums.MovementType;
+import com.sanigest.billing.policy.CashFlowPolicy;
 import com.sanigest.billing.policy.InvoiceCalculator;
 
 import jakarta.persistence.EntityManager;
@@ -16,6 +19,7 @@ import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.text.Collator;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -41,6 +45,30 @@ public class MovementSummaryQuery {
             byDay.stream().map(DayFlow::income).reduce(money(null), BigDecimal::add),
             byDay.stream().map(DayFlow::expense).reduce(money(null), BigDecimal::add),
             byDay, expensesByCategory(query), categories(query.withoutCategory()));
+    }
+
+    /** Las mismas entradas y salidas que {@link #summary}, por categoría y sección, en el orden en que se presentan. */
+    public List<CashFlow.Line> cashFlow(long companyId, LocalDate from, LocalDate to) {
+        var query = new MovementQuery(companyId, 0, 1, "", from, to, null, null, null, null);
+        var cb = entityManager.getCriteriaBuilder();
+        var criteria = cb.createTupleQuery();
+        var root = criteria.from(Movement.class);
+        Expression<MovementType> type = root.get("type");
+        Expression<String> category = root.get("category");
+        Expression<Boolean> manual = cb.<Boolean>selectCase()
+            .when(cb.equal(root.get("origin"), MovementOrigin.MANUAL), true).otherwise(false);
+        criteria.multiselect(type, category, manual, cb.sum(root.<BigDecimal>get("amount")))
+            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
+                cb.notEqual(type, MovementType.INTERNAL_TRANSFER), cb.isNull(root.get("voidedAt")))
+            .groupBy(type, category, manual);
+        return entityManager.createQuery(criteria).getResultList().stream()
+            .map(row -> new CashFlow.Line(CashFlowPolicy.activity(row.get(1, String.class)),
+                row.get(0, MovementType.class), row.get(1, String.class), money(row.get(3, BigDecimal.class)),
+                row.get(2, Boolean.class)))
+            .sorted(Comparator.comparing(CashFlow.Line::activity).thenComparing(CashFlow.Line::type)
+                .thenComparing(CashFlow.Line::total, Comparator.reverseOrder())
+                .thenComparing(CashFlow.Line::category))
+            .toList();
     }
 
     private List<DayFlow> byDay(MovementQuery query) {

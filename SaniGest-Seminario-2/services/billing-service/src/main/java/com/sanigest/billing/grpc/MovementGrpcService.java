@@ -5,6 +5,8 @@ import com.sanigest.billing.metrics.BillingOperationMetrics;
 import com.sanigest.billing.service.MovementFacade;
 import com.sanigest.contract.billing.v1.AccountBalance;
 import com.sanigest.contract.billing.v1.AttachSupportRequest;
+import com.sanigest.contract.billing.v1.CashFlowRequest;
+import com.sanigest.contract.billing.v1.CashFlowResponse;
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.GetMovementRequest;
 import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
@@ -54,6 +56,7 @@ public class MovementGrpcService extends MovementServiceGrpc.MovementServiceImpl
     private static final String CREATE_ACCOUNT = "CreateMoneyAccount";
     private static final String UPDATE_ACCOUNT = "UpdateMoneyAccount";
     private static final String LIST_BALANCES = "ListAccountBalances";
+    private static final String CASH_FLOW = "GetCashFlow";
     private static final String SET_STARTING_BALANCE = "SetStartingBalance";
 
     private final MovementGrpcMapper mapper;
@@ -158,6 +161,14 @@ public class MovementGrpcService extends MovementServiceGrpc.MovementServiceImpl
             var range = mapper.toRange(request);
             return mapper.toBalances(movements.balances(range.companyId(), range.from(), range.to(), bearer()));
         }, listener(LIST_BALANCES));
+    }
+
+    @Override
+    public void getCashFlow(CashFlowRequest request, StreamObserver<CashFlowResponse> observer) {
+        GrpcUnaryHandler.unary(log, CASH_FLOW, observer, () -> {
+            var range = mapper.toRange(request);
+            return mapper.toCashFlow(movements.cashFlow(range.companyId(), range.from(), range.to(), bearer()));
+        }, listener(CASH_FLOW));
     }
 
     @Override

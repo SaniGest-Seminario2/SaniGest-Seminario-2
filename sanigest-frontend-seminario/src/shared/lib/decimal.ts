@@ -42,6 +42,9 @@ export function toCents(amount: string): bigint {
   return scale <= 2 ? units * pow10(2 - scale) : divideHalfUp(units, pow10(scale - 2))
 }
 
+/** Como {@link toCents}, para importes que pueden ser negativos (un saldo, una pérdida). Inverso de {@link fromCents}. */
+export const signedCents = (amount: string): bigint => (amount.startsWith('-') ? -toCents(amount.slice(1)) : toCents(amount))
+
 /** Centavos → `"-1234.50"`. */
 export function fromCents(cents: bigint): string {
   const digits = (cents < 0n ? -cents : cents).toString().padStart(3, '0')

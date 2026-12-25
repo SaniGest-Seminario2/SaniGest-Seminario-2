@@ -12,6 +12,8 @@ import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 
 import java.nio.charset.StandardCharsets;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -58,6 +60,17 @@ public final class GatewayGrpcCalls {
     }
 
     /**
+     * Como {@link #unary}, con dos lecturas: la segunda usa la respuesta de la primera y el cuerpo reúne las dos. Si
+     * cualquiera falla, la respuesta es su error: nunca un cuerpo a medias.
+     */
+    public static <A, B> Mono<ResponseEntity<ApiResponse<?>>> unary(String operation, Consumer<StreamObserver<A>> first,
+            BiConsumer<A, StreamObserver<B>> second, String message, BiFunction<A, B, ?> mapper) {
+        Mono<Object> body = fetch(first).flatMap(a -> GatewayGrpcCalls.<B>fetch(observer -> second.accept(a, observer))
+            .map(b -> mapper.apply(a, b)));
+        return respond(operation, body, value -> ResponseEntity.ok(ApiResponse.success(message, value)));
+    }
+
+    /**
      * Como {@link #unary}, cuando el éxito es un archivo y no un {@link ApiResponse}; los errores sí lo son. Siempre se
      * descarga: el navegador no lo interpreta como página ni lo guarda en caché.
      */
@@ -74,10 +87,12 @@ public final class GatewayGrpcCalls {
 
     public record FileBody(String name, String contentType, byte[] content) {}
 
-    @SuppressWarnings("unchecked") // R es ResponseEntity<ApiResponse<?>> o ResponseEntity<?>: ambos admiten un error.
     private static <T, R extends ResponseEntity<?>> Mono<R> call(String operation, Consumer<StreamObserver<T>> call,
             Function<T, R> mapper) {
-        long started = System.nanoTime();
+        return respond(operation, fetch(call), mapper);
+    }
+
+    private static <T> Mono<T> fetch(Consumer<StreamObserver<T>> call) {
         return Mono.deferContextual(view -> {
                 String correlation = view.getOrDefault(CorrelationIdWebFilter.CONTEXT_KEY, null);
                 return Mono.<T>create(sink -> {
@@ -105,8 +120,14 @@ public final class GatewayGrpcCalls {
                         }
                     }));
                 });
-            })
-            .map(mapper)
+            });
+    }
+
+    @SuppressWarnings("unchecked") // R es ResponseEntity<ApiResponse<?>> o ResponseEntity<?>: ambos admiten un error.
+    private static <T, R extends ResponseEntity<?>> Mono<R> respond(String operation, Mono<T> source,
+            Function<T, R> mapper) {
+        long started = System.nanoTime();
+        return source.map(mapper)
             .doOnNext(r -> log.info("{}: status={}, durationMs={}", operation, r.getStatusCode().value(),
                 elapsedMillis(started)))
             .onErrorResume(error -> {

@@ -15,6 +15,7 @@ import static com.sanigest.billing.utils.Texts.blankToNull;
 import com.google.protobuf.ByteString;
 import com.sanigest.billing.dtos.AccountBalance;
 import com.sanigest.billing.dtos.AttachSupportCommand;
+import com.sanigest.billing.dtos.CashFlow;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
@@ -33,6 +34,10 @@ import com.sanigest.billing.policy.SupportPolicy;
 import com.sanigest.billing.service.MoneyAccountService;
 import com.sanigest.billing.service.MovementService;
 import com.sanigest.contract.billing.v1.AttachSupportRequest;
+import com.sanigest.contract.billing.v1.CashFlowActivity;
+import com.sanigest.contract.billing.v1.CashFlowLine;
+import com.sanigest.contract.billing.v1.CashFlowRequest;
+import com.sanigest.contract.billing.v1.CashFlowResponse;
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
@@ -71,6 +76,7 @@ public class MovementGrpcMapper {
     private static final String TYPE = "MOVEMENT_TYPE_";
     private static final String ORIGIN = "MOVEMENT_ORIGIN_";
     private static final String ACCOUNT = "MONEY_ACCOUNT_TYPE_";
+    private static final String ACTIVITY = "CASH_FLOW_ACTIVITY_";
     private static final String METHOD = "PAYMENT_METHOD_";
     static final int DEFAULT_SIZE = 20;
     static final int MAX_SIZE = 100;
@@ -250,9 +256,20 @@ public class MovementGrpcMapper {
 
     /** Período de los saldos, ya validado. */
     public BalanceRange toRange(ListAccountBalancesRequest r) {
-        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return range(r.getCompanyId(), r.getFrom(), r.getTo(), new ValidationErrors());
+    }
+
+    /** Un flujo de efectivo es de un período: aquí las dos fechas son obligatorias. */
+    public BalanceRange toRange(CashFlowRequest r) {
         var errors = new ValidationErrors();
-        var range = new BalanceRange(r.getCompanyId(), date(r.getFrom(), "from", errors), date(r.getTo(), "to", errors));
+        if (r.getFrom().isBlank()) errors.reject("from", "Es obligatorio");
+        if (r.getTo().isBlank()) errors.reject("to", "Es obligatorio");
+        return range(r.getCompanyId(), r.getFrom(), r.getTo(), errors);
+    }
+
+    private static BalanceRange range(long companyId, String from, String to, ValidationErrors errors) {
+        if (companyId <= 0) throw CommonErrors.invalidCompanyId();
+        var range = new BalanceRange(companyId, date(from, "from", errors), date(to, "to", errors));
         if (range.from() != null && range.to() != null && range.from().isAfter(range.to())) {
             errors.reject("from", "Debe ser anterior o igual a to");
         }
@@ -261,6 +278,17 @@ public class MovementGrpcMapper {
     }
 
     public record BalanceRange(long companyId, LocalDate from, LocalDate to) {}
+
+    public CashFlowResponse toCashFlow(CashFlow flow) {
+        return CashFlowResponse.newBuilder()
+            .addAllLines(flow.lines().stream().map(line -> CashFlowLine.newBuilder()
+                .setActivity(proto(CashFlowActivity.class, ACTIVITY, line.activity()))
+                .setType(proto(com.sanigest.contract.billing.v1.MovementType.class, TYPE, line.type()))
+                .setCategory(line.category()).setTotal(money(line.total())).setManual(line.manual()).build()).toList())
+            .setOpeningBalance(optionalMoney(AccountBalance.total(flow.balances(), AccountBalance::opening)))
+            .setClosingBalance(optionalMoney(AccountBalance.total(flow.balances(), AccountBalance::closing)))
+            .build();
+    }
 
     public StartingBalanceCommand toCommand(SetStartingBalanceRequest r) {
         if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
