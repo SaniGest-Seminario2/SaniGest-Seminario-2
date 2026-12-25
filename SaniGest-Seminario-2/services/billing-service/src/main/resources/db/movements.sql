@@ -2,6 +2,41 @@
 -- despues de la DDL de Hibernate y de db/receivables.sql). Spring separa por ';' (sin bloques DO): DROP + ADD.
 -- Los cobros no se copian: se leen de invoice_payments (entidad Movement).
 
+-- Cuentas de dinero por empresa. El codigo solo lo llevan las iniciales (MoneyAccountRepository.insertDefaults).
+CREATE UNIQUE INDEX IF NOT EXISTS uk_money_accounts_company_name ON money_accounts (company_id, lower(name));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_money_accounts_company_code ON money_accounts (company_id, code);
+
+-- Migracion de la lista fija: hasta aqui las cuentas eran un texto en manual_movements.account. to_jsonb permite leer
+-- esas columnas sin fallar cuando ya no existen. Solo afecta a empresas con movimientos sin migrar.
+INSERT INTO money_accounts (id, company_id, code, name, type, active, created_at)
+SELECT gen_random_uuid(), c.company_id, d.code, d.name, d.type, TRUE, now()
+FROM (SELECT DISTINCT company_id FROM manual_movements WHERE account_id IS NULL) c
+CROSS JOIN (VALUES ('GENERAL_CASH', 'Caja general', 'CASH'), ('PETTY_CASH', 'Caja chica', 'CASH'),
+                   ('BANCO_POPULAR', 'Banco Popular', 'BANK'), ('BANRESERVAS', 'Banreservas', 'BANK'),
+                   ('CARDS_RECEIVABLE', 'Tarjetas por liquidar', 'CARD')) AS d (code, name, type)
+ON CONFLICT DO NOTHING;
+
+ALTER TABLE manual_movements DROP CONSTRAINT IF EXISTS ck_manual_movements_type;
+
+UPDATE manual_movements m SET destination_account_id = a.id FROM money_accounts a
+WHERE m.account_id IS NULL AND a.company_id = m.company_id AND a.code = to_jsonb(m) ->> 'destination_account';
+
+UPDATE manual_movements m SET account_id = a.id FROM money_accounts a
+WHERE m.account_id IS NULL AND a.company_id = m.company_id AND a.code = to_jsonb(m) ->> 'account';
+
+-- Si quedara una fila sin migrar, esto falla y el servicio no arranca: las columnas antiguas no se pierden.
+ALTER TABLE manual_movements ALTER COLUMN account_id SET NOT NULL;
+ALTER TABLE manual_movements DROP COLUMN IF EXISTS account;
+ALTER TABLE manual_movements DROP COLUMN IF EXISTS destination_account;
+
+ALTER TABLE manual_movements DROP CONSTRAINT IF EXISTS fk_manual_movements_account;
+ALTER TABLE manual_movements ADD CONSTRAINT fk_manual_movements_account
+    FOREIGN KEY (account_id) REFERENCES money_accounts (id);
+ALTER TABLE manual_movements DROP CONSTRAINT IF EXISTS fk_manual_movements_destination_account;
+ALTER TABLE manual_movements ADD CONSTRAINT fk_manual_movements_destination_account
+    FOREIGN KEY (destination_account_id) REFERENCES money_accounts (id);
+
 -- Correlativo de movimientos manuales por empresa (MovementNumberSequence).
 CREATE TABLE IF NOT EXISTS movement_sequences (
     company_id BIGINT PRIMARY KEY,
@@ -22,11 +57,10 @@ ALTER TABLE manual_movements ADD CONSTRAINT ck_manual_movements_values
         AND (method IS NULL OR method NOT IN ('TRANSFER', 'CHECK') OR reference IS NOT NULL));
 
 -- Una transferencia interna lleva dos cuentas distintas y ni categoria ni medio; un ingreso o egreso, al reves.
-ALTER TABLE manual_movements DROP CONSTRAINT IF EXISTS ck_manual_movements_type;
 ALTER TABLE manual_movements ADD CONSTRAINT ck_manual_movements_type
-    CHECK ((type = 'INTERNAL_TRANSFER' AND destination_account IS NOT NULL AND destination_account <> account
+    CHECK ((type = 'INTERNAL_TRANSFER' AND destination_account_id IS NOT NULL AND destination_account_id <> account_id
             AND category IS NULL AND method IS NULL AND party IS NULL)
-        OR (type IN ('INCOME', 'EXPENSE') AND destination_account IS NULL
+        OR (type IN ('INCOME', 'EXPENSE') AND destination_account_id IS NULL
             AND category IS NOT NULL AND method IS NOT NULL));
 
 -- Pagos a proveedores recibidos de Purchasing Service por Kafka (purchasing.supplier-payments.v1). La clave primaria

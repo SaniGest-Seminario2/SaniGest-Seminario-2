@@ -7,7 +7,7 @@ import type { MovementOrigin } from './types'
 export type MovementsAccess = {
   /** El flag está activo y la membresía tiene `FINANCE_READ`: pantalla, detalle y menú. */
   canRead: boolean
-  /** "+ Nuevo movimiento": `FINANCE_MANAGE`. */
+  /** "+ Nuevo movimiento" y "Cuentas": `FINANCE_MANAGE`. */
   canCreate: boolean
   /** "Exportar CSV": `REPORTS_EXPORT`. */
   canExport: boolean

@@ -45,13 +45,15 @@ public class MovementService {
     private final ManualMovementRepository manual;
     private final MovementNumberSequence numbers;
     private final MovementSummaryQuery summaries;
+    private final MoneyAccountService accounts;
 
     public MovementService(MovementRepository movements, ManualMovementRepository manual,
-            MovementNumberSequence numbers, MovementSummaryQuery summaries) {
+            MovementNumberSequence numbers, MovementSummaryQuery summaries, MoneyAccountService accounts) {
         this.movements = movements;
         this.manual = manual;
         this.numbers = numbers;
         this.summaries = summaries;
+        this.accounts = accounts;
     }
 
     /** Página ya convertida dentro de la transacción, más el resumen del filtro completo. */
@@ -73,13 +75,17 @@ public class MovementService {
             .map(m -> get(companyId, m.getId()));
     }
 
-    /** Registra un movimiento manual ya validado por {@code MovementPolicy}; aquí solo falta que no sea futuro. */
+    /** Registra un movimiento manual ya validado por {@code MovementPolicy}; aquí falta la fecha y que las cuentas valgan. */
     @Transactional
     public Movement register(RegisterMovementCommand command, UUID actorId, String actorName, LocalDate today) {
         var existing = findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         if (command.date().isAfter(today)) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "date: " + PaymentPolicy.DATE_IN_FUTURE);
+        }
+        accounts.requireActive(command.companyId(), command.accountId(), "account");
+        if (command.destinationAccountId() != null) {
+            accounts.requireActive(command.companyId(), command.destinationAccountId(), "destinationAccount");
         }
         var movement = ManualMovement.create(command, numbers.next(command.companyId()), actorId, actorName);
         try {

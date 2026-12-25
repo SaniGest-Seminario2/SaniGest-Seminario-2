@@ -11,11 +11,13 @@ import com.sanigest.billing.dtos.MovementSummary.CategoryTotal;
 import com.sanigest.billing.dtos.MovementSummary.DayFlow;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.MovementAccount;
+import com.sanigest.billing.enums.MoneyAccountType;
 import com.sanigest.billing.enums.MovementOrigin;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentCondition;
@@ -38,6 +40,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,7 +49,9 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -68,7 +74,9 @@ class MovementServiceIntegrationTest {
     @Autowired private SupplierPaymentMovementService supplierPayments;
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private PaymentRepository paymentRepository;
+    @Autowired private MoneyAccountService accounts;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
 
     private SupplierPaymentConsumer consumer;
 
@@ -77,7 +85,7 @@ class MovementServiceIntegrationTest {
     void clean() {
         paymentRepository.deleteAll();
         invoiceRepository.deleteAll();
-        for (String table : List.of("manual_movements", "supplier_payment_movements", "rejected_movement_messages",
+        for (String table : List.of("manual_movements", "money_accounts", "supplier_payment_movements", "rejected_movement_messages",
                 "movement_sequences", "invoice_sequences", "ncf_sequences", "payment_sequences")) {
             jdbc.update("DELETE FROM " + table);
         }
@@ -98,12 +106,16 @@ class MovementServiceIntegrationTest {
         return service.list(query, Movement::getNumber);
     }
 
-    private static RegisterMovementCommand manual(MovementType type, String category, String concept, String amount,
+    private UUID accountId(String name) {
+        return accounts.list(10).stream().filter(a -> a.getName().equals(name)).findFirst().orElseThrow().getId();
+    }
+
+    private RegisterMovementCommand manual(MovementType type, String category, String concept, String amount,
             String date, UUID key) {
         boolean transfer = type == MovementType.INTERNAL_TRANSFER;
         return new RegisterMovementCommand(10, type, LocalDate.parse(date), category, concept,
-            transfer ? null : PaymentMethod.CASH, MovementAccount.GENERAL_CASH,
-            transfer ? MovementAccount.PETTY_CASH : null, null, null, new BigDecimal(amount), null, key);
+            transfer ? null : PaymentMethod.CASH, accountId("Caja general"),
+            transfer ? accountId("Caja chica") : null, null, null, new BigDecimal(amount), null, key);
     }
 
     private Movement register(MovementType type, String category, String concept, String amount, String date) {
@@ -162,7 +174,7 @@ class MovementServiceIntegrationTest {
             .getFirst();
         assertEquals(invoice.getId(), collection.getSourceId());
         assertEquals("Cobro de " + invoice.getNumber(), collection.getConcept());
-        assertNull(collection.getAccount());
+        assertNull(collection.getAccountId());
         assertEquals("Ana", collection.getCreatedByName());
         assertEquals(collection.getId(), service.get(10, collection.getId()).getId());
     }
@@ -201,7 +213,7 @@ class MovementServiceIntegrationTest {
         var command = manual(MovementType.INCOME, "Otros ingresos", "Reembolso", "10.00", "2027-01-25", key);
         var first = service.register(command, ACTOR, "Carla", TODAY);
         assertEquals(first.getId(), service.register(command, ACTOR, "Carla", TODAY).getId());
-        assertEquals(MovementAccount.GENERAL_CASH, first.getAccount());
+        assertEquals("Caja general", first.getAccountName());
         assertEquals("Carla", first.getCreatedByName());
         assertNotNull(first.getCreatedAt());
 
@@ -209,6 +221,61 @@ class MovementServiceIntegrationTest {
             () -> register(MovementType.INCOME, "Otros ingresos", "Mañana", "10.00", "2027-01-26"));
         assertEquals(ErrorCode.INVALID_ARGUMENT, future.getCode());
         assertEquals(1, list(all()).page().totalElements());
+    }
+
+    private static void assertFails(ErrorCode code, Runnable action) {
+        assertEquals(code, assertThrows(ServiceException.class, action::run).getCode());
+    }
+
+    @Test
+    void accountsBelongToTheCompanyAndStartWithDefaults() {
+        assertEquals(List.of("Caja chica", "Caja general", "Tarjetas por liquidar"),
+            accounts.list(10).stream().map(MoneyAccount::getName).toList());
+        var bank = accounts.create(new SaveMoneyAccountCommand(10, null, "Banco BHD", MoneyAccountType.BANK, true));
+        assertEquals(4, accounts.list(10).size());
+        assertEquals(3, accounts.list(11).size());
+        assertFails(ErrorCode.ALREADY_EXISTS, () -> accounts.create(
+            new SaveMoneyAccountCommand(10, null, "banco bhd", MoneyAccountType.BANK, true)));
+        assertFails(ErrorCode.NOT_FOUND, () -> accounts.update(
+            new SaveMoneyAccountCommand(11, bank.getId(), "Ajena", MoneyAccountType.BANK, true)));
+
+        // Desactivada: no admite movimientos nuevos; tampoco una de otra empresa.
+        accounts.update(new SaveMoneyAccountCommand(10, bank.getId(), "BHD", MoneyAccountType.BANK, false));
+        assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(10, bank.getId(), "account"));
+        assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(11, accountId("Caja chica"), "account"));
+    }
+
+    @Test
+    void renamingAnAccountShowsInItsMovements() {
+        var movement = register(MovementType.INCOME, "Otros ingresos", "Venta", "10.00", "2027-01-20");
+        accounts.update(new SaveMoneyAccountCommand(10, movement.getAccountId(), "Caja principal",
+            MoneyAccountType.CASH, true));
+        assertEquals("Caja principal", service.get(10, movement.getId()).getAccountName());
+    }
+
+    /** Como arranca un ambiente que ya tenía movimientos con las cuentas de la lista fija. */
+    @Test
+    void migratesTheFixedListOfAccounts() {
+        var transfer = register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "50.00", "2027-01-20");
+        var income = register(MovementType.INCOME, "Otros ingresos", "Intereses", "5.00", "2027-01-20");
+        for (String sql : List.of("ALTER TABLE manual_movements DROP CONSTRAINT ck_manual_movements_type",
+                "ALTER TABLE manual_movements ALTER COLUMN account_id DROP NOT NULL",
+                "ALTER TABLE manual_movements ADD COLUMN account VARCHAR(30)",
+                "ALTER TABLE manual_movements ADD COLUMN destination_account VARCHAR(30)",
+                "UPDATE manual_movements SET account_id = NULL, destination_account_id = NULL, account = 'BANRESERVAS'",
+                "UPDATE manual_movements SET account = 'GENERAL_CASH', destination_account = 'PETTY_CASH' "
+                    + "WHERE type = 'INTERNAL_TRANSFER'",
+                "DELETE FROM money_accounts")) {
+            jdbc.execute(sql);
+        }
+        var script = new ResourceDatabasePopulator(new ClassPathResource("db/movements.sql"));
+        script.execute(dataSource);
+        script.execute(dataSource);
+
+        assertEquals("Banreservas", service.get(10, income.getId()).getAccountName());
+        assertEquals("Caja general", service.get(10, transfer.getId()).getAccountName());
+        assertEquals("Caja chica", service.get(10, transfer.getId()).getDestinationAccountName());
+        assertEquals(5, accounts.list(10).size());
     }
 
     @Test

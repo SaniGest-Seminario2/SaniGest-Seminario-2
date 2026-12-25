@@ -10,12 +10,13 @@ import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
-import { createMovementsHandlers, movementIdOf, MOVEMENTS_SEED, resetMovementsMock, sourceIdOf } from '@/mocks/movements'
+import { accountIdOf, createMovementsHandlers, movementIdOf, MOVEMENTS_SEED, resetMovementsMock, sourceIdOf } from '@/mocks/movements'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { MOCK_ORIGIN_HINT, NO_ACCOUNT, OPEN_ORIGIN } from './MovementDetailModal'
 import { EXPENSES_TITLE, FILTERED_NOTE, FLOW_TITLE, NO_CHART_DATA } from './MovementsCharts'
-import { EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL } from './MovementsPage'
+import { ACCOUNTS_TITLE, ADD_ACCOUNT, DUPLICATE_ACCOUNT } from './AccountsModal'
+import { ACCOUNTS_LABEL, EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL } from './MovementsPage'
 import { CSV_FILE, tooManyRows } from './model/csv'
 import { SAME_ACCOUNT } from './model/schemas'
 import { MANUAL_CATEGORIES, type MovementDetail, type MovementsPageData } from './model/types'
@@ -269,6 +270,7 @@ describe('nuevo movimiento', () => {
     const view = setup(entry)
     await ready()
     await view.user.click(screen.getByRole('button', { name: NEW_LABEL }))
+    await within(dialog()).findByRole('option', { name: 'Caja general' })
     return view
   }
   /** Registra clave y cuerpo de cada POST; `reply` puede responder en lugar del mock. */
@@ -338,7 +340,7 @@ describe('nuevo movimiento', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(posts.map((p) => p.body)).toEqual([{
       type: 'INCOME', date: '2026-12-23', category: 'Otros ingresos', concept: 'Venta de chatarra', method: 'TRANSFER',
-      account: 'BANRESERVAS', party: null, reference: 'TRX-1', amount: '1500.50', notes: null,
+      account: accountIdOf(1, 'BANRESERVAS'), party: null, reference: 'TRX-1', amount: '1500.50', notes: null,
     }])
     await waitFor(() => expect(card('Entradas')).toBe('RD$ 1,500.50'))
     expect(within(rows()[0]).getByText('Venta de chatarra')).toBeTruthy()
@@ -356,7 +358,8 @@ describe('nuevo movimiento', () => {
     await user.click(submit())
     await screen.findByText(/^Movimiento MOV-/)
     expect(posts[0].body).toEqual({
-      type: 'INTERNAL_TRANSFER', date: '2026-12-23', concept: 'Fondo', account: 'GENERAL_CASH', destinationAccount: 'PETTY_CASH',
+      type: 'INTERNAL_TRANSFER', date: '2026-12-23', concept: 'Fondo', account: accountIdOf(1, 'GENERAL_CASH'),
+      destinationAccount: accountIdOf(1, 'PETTY_CASH'),
       reference: null, amount: '100.00', notes: null,
     })
   })
@@ -413,6 +416,40 @@ describe('nuevo movimiento', () => {
     await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }))
     await user.click(within(await screen.findByRole('dialog', { name: '¿Descartar los cambios?' })).getByRole('button', { name: 'Descartar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+
+describe('cuentas de dinero', () => {
+  async function open() {
+    const view = setup()
+    await ready()
+    await view.user.click(screen.getByRole('button', { name: ACCOUNTS_LABEL }))
+    await within(screen.getByRole('dialog', { name: ACCOUNTS_TITLE })).findByText('Banco Popular')
+    return view
+  }
+
+  it('crea una cuenta y rechaza un nombre repetido', async () => {
+    const { user } = await open()
+    await user.click(within(dialog()).getByRole('button', { name: ADD_ACCOUNT }))
+    await user.type(field('Nombre*'), 'banreservas')
+    await user.click(within(dialog()).getByRole('button', { name: 'Guardar cuenta' }))
+    expect(await within(dialog()).findByText(DUPLICATE_ACCOUNT)).toBeTruthy()
+    await user.clear(field('Nombre*'))
+    await user.type(field('Nombre*'), 'Banco BHD')
+    await user.click(within(dialog()).getByRole('button', { name: 'Guardar cuenta' }))
+    expect(await within(dialog()).findByText('Banco BHD')).toBeTruthy()
+  })
+
+  it('una cuenta desactivada deja de ofrecerse en los movimientos nuevos', async () => {
+    const { user } = await open()
+    await user.click(within(dialog()).getByRole('button', { name: 'Editar Banco Popular' }))
+    await user.click(field('Activa'))
+    await user.click(within(dialog()).getByRole('button', { name: 'Guardar cuenta' }))
+    expect(await within(dialog()).findByText(/Inactiva/)).toBeTruthy()
+    await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }))
+    await user.click(screen.getByRole('button', { name: NEW_LABEL }))
+    await within(dialog()).findByRole('option', { name: 'Banreservas' })
+    expect(within(dialog()).queryByRole('option', { name: 'Banco Popular' })).toBeNull()
   })
 })
 
@@ -544,6 +581,7 @@ describe('acceso', () => {
     await ready()
     expect(screen.getAllByRole('button', { name: 'Ver detalle' }).length).toBe(20)
     expect(screen.queryByRole('button', { name: NEW_LABEL })).toBeNull()
+    expect(screen.queryByRole('button', { name: ACCOUNTS_LABEL })).toBeNull()
     expect(screen.queryByRole('button', { name: EXPORT_LABEL })).toBeNull()
   })
 
@@ -568,7 +606,7 @@ describe('mock', () => {
   const total = async (companyId: number) =>
     ((await (await fetch(apiUrl(`/companies/${companyId}/movements`), { headers })).json()) as { data: MovementsPageData }).data.totalElements
   const BODY = {
-    type: 'EXPENSE', date: '2026-12-20', category: 'Otros egresos', concept: 'Multa', method: 'CASH', account: 'PETTY_CASH',
+    type: 'EXPENSE', date: '2026-12-20', category: 'Otros egresos', concept: 'Multa', method: 'CASH', account: accountIdOf(1, 'PETTY_CASH'),
     party: null, reference: null, amount: '10.00', notes: null,
   }
 
@@ -586,8 +624,8 @@ describe('mock', () => {
   it('rechaza campos que el tipo no lleva y propiedades desconocidas', async () => {
     server.use(...createMovementsHandlers({ latencyMs: 0 }))
     const detail = async (body: unknown) => ((await (await post(1, body)).json()) as { data: string }).data
-    expect(await detail({ ...BODY, destinationAccount: 'GENERAL_CASH' })).toContain('destinationAccount:')
-    expect(await detail({ ...BODY, type: 'INTERNAL_TRANSFER', destinationAccount: 'GENERAL_CASH' })).toContain('category:')
+    expect(await detail({ ...BODY, destinationAccount: accountIdOf(1, 'GENERAL_CASH') })).toContain('destinationAccount:')
+    expect(await detail({ ...BODY, type: 'INTERNAL_TRANSFER', destinationAccount: accountIdOf(1, 'GENERAL_CASH') })).toContain('category:')
     expect(await detail({ ...BODY, status: 'X' })).toContain('status: campo no permitido')
   })
 })

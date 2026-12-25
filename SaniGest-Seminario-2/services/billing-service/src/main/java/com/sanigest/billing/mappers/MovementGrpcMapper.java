@@ -15,25 +15,33 @@ import static com.sanigest.billing.utils.Texts.blankToNull;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
+import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
+import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
-import com.sanigest.billing.enums.MovementAccount;
+import com.sanigest.billing.enums.MoneyAccountType;
 import com.sanigest.billing.enums.MovementOrigin;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.policy.MovementPolicy;
+import com.sanigest.billing.service.MoneyAccountService;
 import com.sanigest.billing.service.MovementService;
+import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
+import com.sanigest.contract.billing.v1.ListMoneyAccountsResponse;
 import com.sanigest.contract.billing.v1.ListMovementsRequest;
 import com.sanigest.contract.billing.v1.ListMovementsResponse;
+import com.sanigest.contract.billing.v1.MoneyAccountRef;
 import com.sanigest.contract.billing.v1.MovementCategoryTotal;
 import com.sanigest.contract.billing.v1.MovementDayFlow;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
 import com.sanigest.contract.billing.v1.MovementSummary;
 import com.sanigest.contract.billing.v1.RegisterMovementRequest;
+import com.sanigest.contract.billing.v1.UpdateMoneyAccountRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -47,7 +55,7 @@ public class MovementGrpcMapper {
 
     private static final String TYPE = "MOVEMENT_TYPE_";
     private static final String ORIGIN = "MOVEMENT_ORIGIN_";
-    private static final String ACCOUNT = "MOVEMENT_ACCOUNT_";
+    private static final String ACCOUNT = "MONEY_ACCOUNT_TYPE_";
     private static final String METHOD = "PAYMENT_METHOD_";
     static final int DEFAULT_SIZE = 20;
     static final int MAX_SIZE = 100;
@@ -84,8 +92,8 @@ public class MovementGrpcMapper {
             toDomain(MovementType.class, r.getType(), TYPE, null, "type", errors),
             date(r.getDate(), "date", errors), blankToNull(r.getCategory()), blankToNull(r.getConcept()),
             toDomain(PaymentMethod.class, r.getMethod(), METHOD, null, "method", errors),
-            toDomain(MovementAccount.class, r.getAccount(), ACCOUNT, null, "account", errors),
-            toDomain(MovementAccount.class, r.getDestinationAccount(), ACCOUNT, null, "destinationAccount", errors),
+            uuid(r.getAccountId(), "account", errors),
+            uuid(r.getDestinationAccountId(), "destinationAccount", errors),
             blankToNull(r.getParty()), blankToNull(r.getReference()), decimal(r.getAmount(), "amount", errors),
             blankToNull(r.getNotes()), uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
         MovementPolicy.validate(command, errors);
@@ -125,8 +133,10 @@ public class MovementGrpcMapper {
             .setSourceId(m.getSourceId() == null ? "" : m.getSourceId().toString())
             .setCreatedBy(m.getCreatedByName())
             .setCreatedAt(timestamp(m.getCreatedAt()));
-        if (m.getAccount() != null) builder.setAccount(account(m.getAccount()));
-        if (m.getDestinationAccount() != null) builder.setDestinationAccount(account(m.getDestinationAccount()));
+        if (m.getAccountId() != null) builder.setAccount(ref(m.getAccountId(), m.getAccountName()));
+        if (m.getDestinationAccountId() != null) {
+            builder.setDestinationAccount(ref(m.getDestinationAccountId(), m.getDestinationAccountName()));
+        }
         return builder.build();
     }
 
@@ -150,7 +160,40 @@ public class MovementGrpcMapper {
             .build();
     }
 
-    private static com.sanigest.contract.billing.v1.MovementAccount account(MovementAccount account) {
-        return proto(com.sanigest.contract.billing.v1.MovementAccount.class, ACCOUNT, account);
+    public SaveMoneyAccountCommand toCommand(CreateMoneyAccountRequest r) {
+        return account(r.getCompanyId(), null, r.getName(), r.getType(), true);
+    }
+
+    public SaveMoneyAccountCommand toCommand(UpdateMoneyAccountRequest r) {
+        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        UUID id = canonicalUuid(r.getAccountId());
+        if (id == null) throw MoneyAccountService.notFound();
+        return account(r.getCompanyId(), id, r.getName(), r.getType(), r.getActive());
+    }
+
+    private static SaveMoneyAccountCommand account(long companyId, UUID id, String name,
+            com.sanigest.contract.billing.v1.MoneyAccountType type, boolean active) {
+        if (companyId <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        var command = new SaveMoneyAccountCommand(companyId, id, blankToNull(name),
+            toDomain(MoneyAccountType.class, type, ACCOUNT, null, "type", errors), active);
+        MovementPolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    public com.sanigest.contract.billing.v1.MoneyAccount toAccount(MoneyAccount a) {
+        return com.sanigest.contract.billing.v1.MoneyAccount.newBuilder().setId(a.getId().toString())
+            .setName(a.getName()).setActive(a.isActive())
+            .setType(proto(com.sanigest.contract.billing.v1.MoneyAccountType.class, ACCOUNT, a.getType())).build();
+    }
+
+    public ListMoneyAccountsResponse toAccounts(List<MoneyAccount> accounts) {
+        return ListMoneyAccountsResponse.newBuilder()
+            .addAllAccounts(accounts.stream().map(this::toAccount).toList()).build();
+    }
+
+    private static MoneyAccountRef ref(UUID id, String name) {
+        return MoneyAccountRef.newBuilder().setId(id.toString()).setName(name).build();
     }
 }

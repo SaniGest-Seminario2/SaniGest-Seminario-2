@@ -6,11 +6,14 @@ import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
+import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
+import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -20,8 +23,8 @@ import org.springframework.stereotype.Component;
  * Orquesta ingresos y egresos: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la
  * transacción; después delega en {@link MovementService}.
  * <p>
- * <b>Permisos</b>: listado y detalle {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT y VIEWER); registrar
- * {@code FINANCE_MANAGE} (OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que
+ * <b>Permisos</b>: listado, detalle y cuentas {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT y VIEWER); registrar
+ * y gestionar cuentas {@code FINANCE_MANAGE} (OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que
  * en facturas y cobros).
  */
 @Component
@@ -35,13 +38,26 @@ public class MovementFacade {
     private final CompanyPermissionClient permissions;
     private final MovementService service;
     private final BusinessCalendar calendar;
+    private final MoneyAccountService accounts;
 
     public MovementFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
-            MovementService service, BusinessCalendar calendar) {
+            MovementService service, BusinessCalendar calendar, MoneyAccountService accounts) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.service = service;
         this.calendar = calendar;
+        this.accounts = accounts;
+    }
+
+    public List<MoneyAccount> accounts(long companyId, String authorization) {
+        permissions.requirePermission(companyId, READ, authorization);
+        return accounts.list(companyId);
+    }
+
+    /** Alta sin {@code accountId}; edición con él. */
+    public MoneyAccount saveAccount(SaveMoneyAccountCommand command, String authorization) {
+        permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        return command.accountId() == null ? accounts.create(command) : accounts.update(command);
     }
 
     public <T> MovementPage<T> list(MovementQuery query, String authorization, Function<Movement, T> mapper) {

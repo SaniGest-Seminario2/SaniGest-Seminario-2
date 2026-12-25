@@ -20,12 +20,23 @@ Un **movimiento** es una entrada o salida efectiva de dinero. Es inmutable: no s
 - Categoría de un cobro: "Cobros de clientes". La de un pago sale de la compra: "Compras de mercancía", o la categoría
   del gasto o del activo ("Alquiler", "Mobiliario"…).
 
+### Cuentas de dinero
+
+Cada empresa tiene su catálogo (`money_accounts`): cajas (`CASH`), bancos (`BANK`) y tarjetas por liquidar (`CARD`).
+
+- La primera consulta crea "Caja general", "Caja chica" y "Tarjetas por liquidar". Los bancos los añade cada empresa.
+- El nombre es único en la empresa, sin distinguir mayúsculas. Al cambiarlo, sus movimientos muestran el nuevo.
+- No se borran: una inactiva conserva sus movimientos y no admite nuevos.
+- Los movimientos anteriores al catálogo usaban una lista fija. `db/movements.sql` los migra al arrancar y elimina las
+  columnas antiguas: **volver a una versión anterior de billing-service exige restaurar la base**.
+
 ## Arquitectura
 
 ```
 Frontend ──REST──▶ gateway-service ──gRPC MovementService──▶ billing-service ──▶ PostgreSQL (invoice_payments, invoices,
                    (forma)                                    │      ▲            supplier_payment_movements,
-                                                              │      │            manual_movements, movement_sequences)
+                                                              │      │            manual_movements, movement_sequences,
+                                                              │      │            money_accounts)
                                                               │      └── Kafka purchasing.supplier-payments.v1 ◀── outbox
                                                               ├─ user-service     GetCurrentUser        de purchasing-service
                                                               └─ company-service  CheckPermissions
@@ -59,8 +70,8 @@ Frontend ──REST──▶ gateway-service ──gRPC MovementService──▶
 
 | Acción | Permiso | Roles |
 |---|---|---|
-| Listado y detalle | `FINANCE_READ` | OWNER, ADMIN, ACCOUNTANT, VIEWER |
-| Registrar | `FINANCE_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
+| Listado, detalle y cuentas | `FINANCE_READ` | OWNER, ADMIN, ACCOUNTANT, VIEWER |
+| Registrar; crear y editar cuentas | `FINANCE_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
 
 El CSV se arma en el navegador y lo limita `REPORTS_EXPORT`, solo en el frontend.
 
@@ -74,6 +85,9 @@ siempre positivo salvo `net`; fechas `AAAA-MM-DD` en `America/Santo_Domingo`.
 | `GET /companies/{companyId}/movements` | 200 con la página y `summary` |
 | `GET /companies/{companyId}/movements/{id}` | 200 con el detalle |
 | `POST /companies/{companyId}/movements` | 201 con el detalle |
+| `GET /companies/{companyId}/money-accounts` | 200 con todas las cuentas, por nombre |
+| `POST /companies/{companyId}/money-accounts` | 201 con la cuenta, activa |
+| `PUT /companies/{companyId}/money-accounts/{id}` | 200 con la cuenta |
 
 ### Listado
 
@@ -114,7 +128,7 @@ Del más reciente al más antiguo; no hay parámetro de orden. Parámetros, todo
 ### Detalle
 
 La fila más `account`, `destinationAccount`, `party`, `reference`, `notes`, `sourceId`, `createdBy` (nombre) y
-`createdAt`.
+`createdAt`. Las cuentas van como `{ "id": "…", "name": "Caja general" }`.
 
 ### Registrar un movimiento manual
 
@@ -123,11 +137,11 @@ desconocidas (400).
 
 ```jsonc
 { "type": "INCOME", "date": "2026-12-23", "category": "Aportación de socios", "concept": "Aporte de capital",
-  "method": "TRANSFER", "account": "BANCO_POPULAR", "party": "Luisa Gómez", "reference": "TRX-1",
+  "method": "TRANSFER", "account": "<id de la cuenta>", "party": "Luisa Gómez", "reference": "TRX-1",
   "amount": "500.00", "notes": null }
 
 { "type": "INTERNAL_TRANSFER", "date": "2026-12-23", "concept": "Reposición de caja chica",
-  "account": "GENERAL_CASH", "destinationAccount": "PETTY_CASH", "reference": null, "amount": "5000.00", "notes": null }
+  "account": "<id>", "destinationAccount": "<otro id>", "reference": null, "amount": "5000.00", "notes": null }
 ```
 
 | Campo | Regla |
@@ -135,7 +149,7 @@ desconocidas (400).
 | `date` | No posterior a hoy |
 | `concept` | Obligatorio, ≤ 200 |
 | `amount` | > 0, 2 decimales |
-| `account` | Obligatoria: recibe en un ingreso, paga en un egreso, origen en una transferencia. `GENERAL_CASH`, `PETTY_CASH`, `BANCO_POPULAR`, `BANRESERVAS`, `CARDS_RECEIVABLE` |
+| `account` | Obligatoria: recibe en un ingreso, paga en un egreso, origen en una transferencia. Id de una cuenta activa de la empresa |
 | `destinationAccount` | Solo en una transferencia, donde es obligatoria y distinta de `account` |
 | `category` | Obligatoria salvo en una transferencia, donde no se admite |
 | `method` | Igual que `category` |
@@ -148,6 +162,16 @@ Categorías:
 - `INCOME`: Aportación de socios, Préstamo recibido, Intereses bancarios, Otros ingresos.
 - `EXPENSE`: Retiro de socios, Amortización de préstamo, Comisiones bancarias, Otros egresos.
 
+### Cuentas
+
+```jsonc
+// GET: lista de cuentas
+{ "id": "…", "name": "Banco Popular", "type": "BANK", "active": true }
+// POST: { "name", "type" }      PUT: { "name", "type", "active" }, reemplaza los tres
+```
+
+`name`: obligatorio, ≤ 60. El `PUT` no lleva versión: gana el último.
+
 ## Errores
 
 | Código | Caso |
@@ -156,6 +180,7 @@ Categorías:
 | 401 | Sin token o inválido |
 | 403 | Sin el permiso necesario |
 | 404 | El movimiento no existe, es de otra empresa o el id no es un UUID |
+| 409 | Ya existe una cuenta con ese nombre |
 | 503, 504 | Servicio no disponible o sin respuesta a tiempo. Un alta se puede repetir con la misma clave |
 
 ## Pendiente
@@ -163,5 +188,4 @@ Categorías:
 - **Ventas y compras de contado**: nacen pagadas y no generan `REC-` ni `PAG-`, así que no aparecen aquí y el flujo de
   efectivo queda incompleto. Tampoco guardan el medio de pago.
 - **Saldos inicial y final**: hace falta lo anterior y que cobros y pagos indiquen la cuenta.
-- **Cuentas**: son una lista fija; falta decidir si pasan a ser un catálogo por empresa.
 - Anular un movimiento manual, adjuntar el documento de soporte y exportar en el servidor.

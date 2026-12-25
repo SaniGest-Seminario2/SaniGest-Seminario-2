@@ -15,6 +15,7 @@ import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { collectPages, CSV_PAGE_SIZE, downloadCsv } from '@/shared/lib/csv'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, PageHeader, type Column } from '@/shared/ui'
+import { AccountsModal } from './AccountsModal'
 import { movementsApi, useGetMovementsQuery } from './api/movementsApi'
 import { MovementDetailModal } from './MovementDetailModal'
 import { FLOW_TITLE, MovementsCharts } from './MovementsCharts'
@@ -32,6 +33,7 @@ import styles from './Movements.module.css'
 export const MOVEMENTS_TITLE = 'Ingresos y egresos'
 export const MOVEMENTS_DESCRIPTION = 'Consulta las entradas y salidas efectivas de dinero.'
 export const NEW_LABEL = '+ Nuevo movimiento'
+export const ACCOUNTS_LABEL = 'Cuentas'
 export const SEARCH_PLACEHOLDER = 'Buscar concepto o referencia'
 export const EMPTY = 'No hay movimientos para mostrar.'
 export const NO_BALANCE = 'Sin datos'
@@ -100,6 +102,7 @@ function MovementsPage() {
   const [category, setCategory] = useCategoryParam()
   const [showFlow, toggleFlow] = useFlowView()
   const [creating, setCreating] = useState(false)
+  const [managingAccounts, setManagingAccounts] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -143,6 +146,7 @@ function MovementsPage() {
               <FontAwesomeIcon icon={showFlow ? faRightLeft : faChartColumn} aria-hidden="true" />
               {showFlow ? MOVEMENTS_TITLE : FLOW_TITLE}
             </Button>
+            {canCreate && <Button variant="secondary" onClick={() => setManagingAccounts(true)}>{ACCOUNTS_LABEL}</Button>}
             {canCreate && <Button onClick={() => setCreating(true)}>{NEW_LABEL}</Button>}
           </>
         )} />
@@ -219,6 +223,7 @@ function MovementsPage() {
       )}
       {showFlow && summary && <MovementsCharts summary={summary} filtered={filtered} />}
       <NewMovementModal open={creating} onClose={() => setCreating(false)} onRegistered={(number) => showToast(registeredToast(number))} />
+      <AccountsModal open={managingAccounts} onClose={() => setManagingAccounts(false)} />
       <MovementDetailModal id={detailId} onClose={() => setDetailId(null)} />
       {toast}
     </>

@@ -8,14 +8,15 @@ import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
-  MANUAL_CATEGORIES, MOVEMENT_ACCOUNTS, MOVEMENT_TYPES, PAYMENT_METHODS,
-  type CreateMovementRequest, type MovementAccount, type MovementType, type PaymentMethod,
+  MANUAL_CATEGORIES, MONEY_ACCOUNT_TYPES, MOVEMENT_TYPES, PAYMENT_METHODS,
+  type CreateMovementRequest, type MovementType, type PaymentMethod,
 } from './types'
 
 export { NOTES_MAX, REFERENCE_MAX }
 /** Límites de `MovementPolicy` en billing-service. */
 export const CONCEPT_MAX = 200
 export const PARTY_MAX = 200
+export const ACCOUNT_NAME_MAX = 60
 export const SAME_ACCOUNT = 'Selecciona una cuenta diferente.'
 
 export type MovementFormValues = {
@@ -24,7 +25,7 @@ export type MovementFormValues = {
   category: string
   concept: string
   method: PaymentMethod
-  /** `MovementAccount`, o vacía hasta elegirla. */
+  /** Id de la cuenta, o vacía hasta elegirla. Que exista y esté activa lo comprueba el servidor. */
   account: string
   destinationAccount: string
   party: string
@@ -34,7 +35,12 @@ export type MovementFormValues = {
   notes: string
 }
 
-const isAccount = (value: string) => (MOVEMENT_ACCOUNTS as readonly string[]).includes(value)
+export const accountSchema = z.object({
+  name: z.string().trim().min(1, REQUIRED).max(ACCOUNT_NAME_MAX, maxLengthMessage(ACCOUNT_NAME_MAX)),
+  type: z.enum(MONEY_ACCOUNT_TYPES, { error: REQUIRED }),
+  active: z.boolean(),
+})
+export type AccountFormValues = z.infer<typeof accountSchema>
 
 /** Reglas del contrato, compartidas por el formulario y el mock. Lo que el tipo oculta no se valida. */
 export const movementSchema = ({ today }: { today: string }) => z.object({
@@ -56,9 +62,9 @@ export const movementSchema = ({ today }: { today: string }) => z.object({
   if (!isIsoDate(v.date)) fail('date', DATE_MESSAGE)
   else if (v.date > today) fail('date', DATE_IN_FUTURE)
 
-  if (!isAccount(v.account)) fail('account', REQUIRED)
+  if (v.account === '') fail('account', REQUIRED)
   if (transfer) {
-    if (!isAccount(v.destinationAccount)) fail('destinationAccount', REQUIRED)
+    if (v.destinationAccount === '') fail('destinationAccount', REQUIRED)
     else if (v.destinationAccount === v.account) fail('destinationAccount', SAME_ACCOUNT)
   } else {
     if (!MANUAL_CATEGORIES[v.type].includes(v.category)) fail('category', REQUIRED)
@@ -80,11 +86,11 @@ export const movementFormDefaults = (today: string): MovementFormValues => ({
 /** Formulario validado → cuerpo del `POST`: sin los campos que el tipo oculta y con `null` en lo opcional vacío. */
 export function toMovementRequest(v: MovementFormOutput): CreateMovementRequest {
   const common = {
-    date: v.date, concept: v.concept, account: v.account as MovementAccount, reference: v.reference || null,
+    date: v.date, concept: v.concept, account: v.account, reference: v.reference || null,
     amount: v.amount, notes: v.notes || null,
   }
   return v.type === 'INTERNAL_TRANSFER'
-    ? { ...common, type: v.type, destinationAccount: v.destinationAccount as MovementAccount }
+    ? { ...common, type: v.type, destinationAccount: v.destinationAccount }
     : { ...common, type: v.type, category: v.category, method: v.method, party: v.party || null }
 }
 

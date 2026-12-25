@@ -1,6 +1,7 @@
 package com.sanigest.billing.policy;
 
 import com.sanigest.billing.dtos.RegisterMovementCommand;
+import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.validation.ValidationErrors;
 
@@ -17,6 +18,7 @@ public final class MovementPolicy {
     public static final int MAX_CONCEPT = 200;
     public static final int MAX_PARTY = 200;
     public static final int MAX_CATEGORY = 100;
+    public static final int MAX_ACCOUNT_NAME = 60;
 
     /** Categorías de un movimiento manual por tipo. Una transferencia interna no lleva. */
     public static final Map<MovementType, List<String>> CATEGORIES = Map.of(
@@ -37,7 +39,7 @@ public final class MovementPolicy {
         if (c.date() == null) errors.reject("date", REQUIRED);
         if (c.concept() == null) errors.reject("concept", REQUIRED);
         maxLength("concept", c.concept(), MAX_CONCEPT, errors);
-        if (c.account() == null) errors.reject("account", REQUIRED);
+        if (c.accountId() == null) errors.reject("account", REQUIRED);
         if (c.type() == MovementType.INTERNAL_TRANSFER) transfer(c, errors);
         else if (c.type() != null) incomeOrExpense(c, errors);
 
@@ -52,16 +54,22 @@ public final class MovementPolicy {
         if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }
 
+    public static void validate(SaveMoneyAccountCommand c, ValidationErrors errors) {
+        if (c.name() == null) errors.reject("name", REQUIRED);
+        maxLength("name", c.name(), MAX_ACCOUNT_NAME, errors);
+        if (c.type() == null) errors.reject("type", REQUIRED);
+    }
+
     private static void transfer(RegisterMovementCommand c, ValidationErrors errors) {
         if (c.category() != null) errors.reject("category", NOT_APPLICABLE);
         if (c.method() != null) errors.reject("method", NOT_APPLICABLE);
         if (c.party() != null) errors.reject("party", NOT_APPLICABLE);
-        if (c.destinationAccount() == null) errors.reject("destinationAccount", REQUIRED);
-        else if (c.destinationAccount() == c.account()) errors.reject("destinationAccount", SAME_ACCOUNT);
+        if (c.destinationAccountId() == null) errors.reject("destinationAccount", REQUIRED);
+        else if (c.destinationAccountId().equals(c.accountId())) errors.reject("destinationAccount", SAME_ACCOUNT);
     }
 
     private static void incomeOrExpense(RegisterMovementCommand c, ValidationErrors errors) {
-        if (c.destinationAccount() != null) errors.reject("destinationAccount", NOT_APPLICABLE);
+        if (c.destinationAccountId() != null) errors.reject("destinationAccount", NOT_APPLICABLE);
         if (c.category() == null) errors.reject("category", REQUIRED);
         else if (!CATEGORIES.get(c.type()).contains(c.category())) {
             errors.reject("category", "Valor no permitido. Valores: " + String.join(", ", CATEGORIES.get(c.type())));

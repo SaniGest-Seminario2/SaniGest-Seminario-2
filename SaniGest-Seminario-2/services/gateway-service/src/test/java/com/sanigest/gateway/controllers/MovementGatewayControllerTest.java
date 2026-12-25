@@ -32,6 +32,9 @@ class MovementGatewayControllerTest {
     private static final String MOVEMENT = "00000000-0000-4000-a000-000000000001";
     private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
 
+    private static final String CASH = "00000000-0000-4000-b000-000000000001";
+    private static final String PETTY = "00000000-0000-4000-b000-000000000002";
+
     private final List<ListMovementsRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterMovementRequest> registered = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<Status> failWith = new AtomicReference<>();
@@ -44,8 +47,9 @@ class MovementGatewayControllerTest {
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
-                new MovementGatewayController(new MovementServiceClient(channel, Duration.ofSeconds(5))))
+        var client = new MovementServiceClient(channel, Duration.ofSeconds(5));
+        web = WebTestClient.bindToController(new MovementGatewayController(client),
+                new MoneyAccountGatewayController(client))
             .webFilter(new CorrelationIdWebFilter())
             .build();
     }
@@ -72,8 +76,8 @@ class MovementGatewayControllerTest {
         body.put("type", "INTERNAL_TRANSFER");
         body.put("date", "2026-12-23");
         body.put("concept", " Reposición de caja chica ");
-        body.put("account", "GENERAL_CASH");
-        body.put("destinationAccount", "PETTY_CASH");
+        body.put("account", CASH);
+        body.put("destinationAccount", PETTY);
         body.put("reference", null);
         body.put("amount", "5000.00");
         body.put("notes", null);
@@ -130,8 +134,8 @@ class MovementGatewayControllerTest {
         get("/" + MOVEMENT).expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.number").isEqualTo("MOV-000001")
-            .jsonPath("$.data.account").isEqualTo("GENERAL_CASH")
-            .jsonPath("$.data.destinationAccount").isEqualTo("PETTY_CASH")
+            .jsonPath("$.data.account.name").isEqualTo("Caja general")
+            .jsonPath("$.data.destinationAccount.id").isEqualTo(PETTY)
             .jsonPath("$.data.party").isEmpty()
             .jsonPath("$.data.sourceId").isEmpty()
             .jsonPath("$.data.createdBy").isEqualTo("Carla Contable")
@@ -150,7 +154,8 @@ class MovementGatewayControllerTest {
             .jsonPath("$.data.id").isEqualTo(MOVEMENT);
         var request = registered.getFirst();
         assertEquals("Reposición de caja chica", request.getConcept());
-        assertEquals(MovementAccount.MOVEMENT_ACCOUNT_PETTY_CASH, request.getDestinationAccount());
+        assertEquals(CASH, request.getAccountId());
+        assertEquals(PETTY, request.getDestinationAccountId());
         assertEquals(PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, request.getMethod());
         assertEquals("", request.getReference());
         assertEquals(KEY, request.getIdempotencyKey());
@@ -182,6 +187,33 @@ class MovementGatewayControllerTest {
         post(transfer(), KEY).expectStatus().isEqualTo(504);
     }
 
+    @Test
+    void managesAccounts() {
+        web.get().uri("/companies/10/money-accounts").exchange().expectStatus().isUnauthorized();
+        web.get().uri("/companies/10/money-accounts").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].id").isEqualTo(CASH)
+            .jsonPath("$.data[0].type").isEqualTo("CASH")
+            .jsonPath("$.data[0].active").isEqualTo(true);
+
+        account("", Map.of("name", "Banco BHD", "type", "BANK")).expectStatus().isCreated()
+            .expectBody().jsonPath("$.data.name").isEqualTo("Banco BHD");
+        account("/" + CASH, Map.of("name", "Caja", "type", "CASH", "active", false)).expectStatus().isOk()
+            .expectBody().jsonPath("$.data.active").isEqualTo(false);
+
+        account("", Map.of("name", "X", "type", "OTRO")).expectStatus().isBadRequest();
+        account("", Map.of("name", "X", "type", "BANK", "active", true)).expectStatus().isBadRequest();
+        account("/" + CASH, Map.of("name", "X", "type", "BANK")).expectStatus().isBadRequest();
+        failWith.set(Status.ALREADY_EXISTS.withDescription("Ya existe una cuenta con ese nombre"));
+        account("", Map.of("name", "Banco BHD", "type", "BANK")).expectStatus().isEqualTo(409);
+    }
+
+    /** POST sin ruta; PUT con ella. */
+    private WebTestClient.ResponseSpec account(String path, Map<String, Object> body) {
+        return (path.isEmpty() ? web.post() : web.put()).uri("/companies/10/money-accounts" + path)
+            .header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
     private static Movement row() {
         return Movement.newBuilder().setId(MOVEMENT).setNumber("MOV-000001").setDate("2026-12-23")
             .setConcept("Reposición de caja chica").setType(MovementType.MOVEMENT_TYPE_INTERNAL_TRANSFER)
@@ -190,8 +222,8 @@ class MovementGatewayControllerTest {
 
     private static MovementDetailResponse detail() {
         return MovementDetailResponse.newBuilder().setMovement(row())
-            .setAccount(MovementAccount.MOVEMENT_ACCOUNT_GENERAL_CASH)
-            .setDestinationAccount(MovementAccount.MOVEMENT_ACCOUNT_PETTY_CASH).setCreatedBy("Carla Contable")
+            .setAccount(MoneyAccountRef.newBuilder().setId(CASH).setName("Caja general"))
+            .setDestinationAccount(MoneyAccountRef.newBuilder().setId(PETTY).setName("Caja chica")).setCreatedBy("Carla Contable")
             .setCreatedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000)).build();
     }
 
@@ -228,6 +260,25 @@ class MovementGatewayControllerTest {
         public void registerMovement(RegisterMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
             registered.add(request);
             reply(observer, detail());
+        }
+
+        @Override
+        public void listMoneyAccounts(ListMoneyAccountsRequest request,
+                StreamObserver<ListMoneyAccountsResponse> observer) {
+            reply(observer, ListMoneyAccountsResponse.newBuilder().addAccounts(MoneyAccount.newBuilder().setId(CASH)
+                .setName("Caja general").setType(MoneyAccountType.MONEY_ACCOUNT_TYPE_CASH).setActive(true)).build());
+        }
+
+        @Override
+        public void createMoneyAccount(CreateMoneyAccountRequest request, StreamObserver<MoneyAccount> observer) {
+            reply(observer, MoneyAccount.newBuilder().setId(PETTY).setName(request.getName())
+                .setType(request.getType()).setActive(true).build());
+        }
+
+        @Override
+        public void updateMoneyAccount(UpdateMoneyAccountRequest request, StreamObserver<MoneyAccount> observer) {
+            reply(observer, MoneyAccount.newBuilder().setId(request.getAccountId()).setName(request.getName())
+                .setType(request.getType()).setActive(request.getActive()).build());
         }
     }
 }

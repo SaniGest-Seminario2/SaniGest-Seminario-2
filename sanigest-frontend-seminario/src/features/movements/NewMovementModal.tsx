@@ -4,7 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { METHODS_WITH_REFERENCE } from '@/features/shared-ledger/model/types'
-import { isApiError, isUncertainWrite } from '@/shared/api'
+import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
@@ -14,13 +14,13 @@ import { todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
 import { Actions, Alert, Button, Modal, MoneyInput, SelectField, TextAreaField, TextField } from '@/shared/ui'
-import { useCreateMovementMutation } from './api/movementsApi'
+import { useCreateMovementMutation, useGetMoneyAccountsQuery } from './api/movementsApi'
 import {
   CONCEPT_MAX, movementFormDefaults, movementSchema, NOTES_MAX, PARTY_MAX, REFERENCE_MAX, toMovementRequest, visibleFields,
   type MovementFormOutput, type MovementFormValues,
 } from './model/schemas'
 import {
-  ACCOUNT_LABELS, MANUAL_CATEGORIES, METHOD_LABELS, MOVEMENT_ACCOUNTS, MOVEMENT_TYPES, PAYMENT_METHODS, TYPE_LABELS,
+  MANUAL_CATEGORIES, METHOD_LABELS, MOVEMENT_TYPES, PAYMENT_METHODS, TYPE_LABELS,
   type CreateMovementRequest, type MovementType,
 } from './model/types'
 import styles from './Movements.module.css'
@@ -32,9 +32,6 @@ export const UNCERTAIN = 'No sabemos si el movimiento se registró: el servidor 
 
 const TYPE_OPTIONS = MOVEMENT_TYPES.map((value) => ({ value, label: TYPE_LABELS[value] }))
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))
-const ACCOUNT_OPTIONS = [
-  { value: '', label: 'Seleccionar cuenta' }, ...MOVEMENT_ACCOUNTS.map((value) => ({ value, label: ACCOUNT_LABELS[value] })),
-]
 
 type Props = {
   open: boolean
@@ -81,6 +78,11 @@ function MovementForm({ onCancel, onSaved, onBusy, onDirty }: FormProps) {
   const needsReference = !transfer && METHODS_WITH_REFERENCE.includes(method)
   const idempotency = useIdempotencyKey()
   const [create] = useCreateMovementMutation()
+  const accounts = useGetMoneyAccountsQuery({ companyId })
+  const accountOptions = [
+    { value: '', label: accounts.isLoading ? 'Cargando cuentas…' : 'Seleccionar cuenta' },
+    ...(accounts.data ?? []).filter((a) => a.active).map((a) => ({ value: a.id, label: a.name })),
+  ]
   /** Con `retry` no se sabe si se registró: solo cabe repetir ese mismo cuerpo. */
   const [notice, setNotice] = useState<{ text: string; retry?: CreateMovementRequest } | null>(null)
   const uncertain = notice?.retry !== undefined
@@ -133,6 +135,12 @@ function MovementForm({ onCancel, onSaved, onBusy, onDirty }: FormProps) {
             )}
           </Alert>
         )}
+        {accounts.error && !accounts.data && (
+          <Alert variant="error">
+            <p>No se pudieron cargar las cuentas. {getErrorMessage(accounts.error)}</p>
+            <Button variant="link" onClick={() => void accounts.refetch()} disabled={accounts.isFetching}>Reintentar</Button>
+          </Alert>
+        )}
       </FormNotice>
       <fieldset className={styles.grid} disabled={uncertain} aria-label={NEW_TITLE}>
         <Controller control={control} name="type" render={({ field }) => (
@@ -149,12 +157,12 @@ function MovementForm({ onCancel, onSaved, onBusy, onDirty }: FormProps) {
           <SelectField label="Medio de pago" options={METHOD_OPTIONS} error={errors.method?.message}
             {...register('method', { onChange: () => clearErrors('reference') })} />
         )}
-        <SelectField label={type === 'INCOME' ? 'Cuenta de destino' : 'Cuenta de origen'} required options={ACCOUNT_OPTIONS}
+        <SelectField label={type === 'INCOME' ? 'Cuenta de destino' : 'Cuenta de origen'} required options={accountOptions}
           error={errors.account?.message}
           // Cambiar el origen puede resolver el "Selecciona una cuenta diferente." del destino.
           {...register('account', { onChange: () => clearErrors('destinationAccount') })} />
         {transfer && (
-          <SelectField label="Cuenta de destino" required options={ACCOUNT_OPTIONS} error={errors.destinationAccount?.message}
+          <SelectField label="Cuenta de destino" required options={accountOptions} error={errors.destinationAccount?.message}
             {...register('destinationAccount')} />
         )}
         {!transfer && (

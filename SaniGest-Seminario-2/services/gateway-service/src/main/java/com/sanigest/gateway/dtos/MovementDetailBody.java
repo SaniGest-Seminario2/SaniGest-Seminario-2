@@ -7,5 +7,5 @@ import java.time.Instant;
  * {@code sourceId} es la factura o la compra ({@code null} si es manual); {@code createdBy}, un nombre.
  */
 public record MovementDetailBody(String id, String number, String date, String concept, String category, String type,
-        String origin, String method, String amount, String account, String destinationAccount, String party,
-        String reference, String notes, String sourceId, String createdBy, Instant createdAt) {}
+        String origin, String method, String amount, MoneyAccountBody.Ref account,
+        MoneyAccountBody.Ref destinationAccount, String party, String reference, String notes, String sourceId, String createdBy, Instant createdAt) {}
