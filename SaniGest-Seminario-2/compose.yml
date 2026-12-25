@@ -227,7 +227,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
       OUTBOX_PUBLISHER_ENABLED: ${OUTBOX_PUBLISHER_ENABLED:-true}
-      # Suscripciones (docs/subscriptions.md). La pasarela simulada solo la activa compose.override.yml.
+      # Suscripciones (docs/subscriptions.md). La pasarela simulada solo la activan compose.override.yml (local) y compose.dev.yml (dev).
       SUBSCRIPTION_TRIAL_DURATION: ${SUBSCRIPTION_TRIAL_DURATION:-30d}
       SUBSCRIPTION_GRACE_DURATION: ${SUBSCRIPTION_GRACE_DURATION:-5d}
       SUBSCRIPTION_PERIOD: ${SUBSCRIPTION_PERIOD:-P1M}

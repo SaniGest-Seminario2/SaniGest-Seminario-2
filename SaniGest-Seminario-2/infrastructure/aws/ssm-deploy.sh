@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Lanza remote-deploy.sh en la EC2 por SSM Run Command y espera el resultado. Lo ejecuta .github/workflows/deploy.yml.
-# Entorno: INSTANCE_ID, REGION, DOMAIN, GH_TOKEN y las variables GITHUB_* de Actions.
+# Entorno: INSTANCE_ID, REGION, DOMAIN, ENVIRONMENT (dev | prod), GH_TOKEN y las variables GITHUB_* de Actions.
 set -euo pipefail
 # shellcheck source=.github/scripts/log.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../../.github/scripts/log.sh"
 
-: "${INSTANCE_ID:?INSTANCE_ID}" "${REGION:?REGION}" "${DOMAIN:?DOMAIN}" "${GH_TOKEN:?GH_TOKEN}"
+: "${INSTANCE_ID:?INSTANCE_ID}" "${REGION:?REGION}" "${DOMAIN:?DOMAIN}" "${ENVIRONMENT:?ENVIRONMENT}" "${GH_TOKEN:?GH_TOKEN}"
 
 registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
 # Lo escapado (\$) se evalúa en la instancia; el resto, aquí.
@@ -19,7 +19,7 @@ git fetch -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_R
 git checkout -q --force FETCH_HEAD
 echo "${GH_TOKEN}" | docker login ghcr.io -u x-access-token --password-stdin >/dev/null
 trap 'docker logout ghcr.io >/dev/null' EXIT
-bash SaniGest-Seminario-2/infrastructure/aws/remote-deploy.sh "${registry}" "${GITHUB_SHA}" "${DOMAIN}" "${REGION}"
+bash SaniGest-Seminario-2/infrastructure/aws/remote-deploy.sh "${registry}" "${GITHUB_SHA}" "${DOMAIN}" "${REGION}" "${ENVIRONMENT}"
 REMOTE
 )
 

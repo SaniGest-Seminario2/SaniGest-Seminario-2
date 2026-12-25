@@ -3,7 +3,7 @@ name: CI
 # Compila y prueba lo que cambia. Los demás workflows están descritos en SaniGest-Seminario-2/docs/ci.md.
 on:
   pull_request:
-    branches: [main, release]
+    branches: [main, release-dev]
   push:
     branches: [main]
   workflow_dispatch:

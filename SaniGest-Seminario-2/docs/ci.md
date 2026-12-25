@@ -8,7 +8,7 @@
 | [Security](../../.github/workflows/security.yml) | PR, push a `main` y lunes | Secretos en el historial (Gitleaks) y análisis del código (CodeQL) |
 | [Dependencies](../../.github/workflows/dependencies.yml) | PR que cambia dependencias y lunes | Vulnerabilidades conocidas en Java, npm y Python |
 | [E2E](../../.github/workflows/e2e.yml) | Noches de lunes a viernes, y PR que cambia esas pruebas o Keycloak | Flujos completos con las imágenes Docker reales |
-| [Deploy](../../.github/workflows/deploy.yml) | Push a `release` | Publica las imágenes y despliega ([deploy-aws.md](deploy-aws.md)) |
+| [Deploy](../../.github/workflows/deploy.yml) | Push a `release-dev` | Publica las imágenes y despliega ([deploy-aws.md](deploy-aws.md)) |
 | [Power](../../.github/workflows/power.yml) | A mano | Enciende o apaga la EC2 |
 
 [Build images](../../.github/workflows/build-images.yml) no se ejecuta solo: lo llaman Images y Deploy. Salvo ese,

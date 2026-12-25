@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Comprueba que Docker Compose se interpreta sin errores (desarrollo y producción) y que cada servicio que se construye
+# Comprueba que Docker Compose se interpreta sin errores (local, dev y producción) y que cada servicio que se construye
 # está en .github/images.json. Usa los valores de .env.example, así que también detecta variables sin documentar.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -23,9 +23,23 @@ compose() { docker compose --project-directory "$backend" --env-file "$env_file"
 
 log_title "Docker Compose"
 compose -f "$backend/compose.yml" -f "$backend/compose.override.yml" config --quiet
-log_ok "Desarrollo (compose.yml + compose.override.yml)"
+log_ok "Local (compose.yml + compose.override.yml)"
 compose -f "$backend/compose.yml" -f "$backend/compose.prod.yml" config --quiet
 log_ok "Producción (compose.yml + compose.prod.yml)"
+compose -f "$backend/compose.yml" -f "$backend/compose.prod.yml" -f "$backend/compose.dev.yml" config --quiet
+log_ok "Dev (compose.yml + compose.prod.yml + compose.dev.yml)"
+
+# Las variables obligatorias (${X:?...}) sin las que "compose up" fallaría en AWS: remote-deploy.sh debe escribirlas todas.
+log_title "Variables del despliegue"
+required=$(grep -hoE '[$][{][A-Z0-9_]+:[?]' "$backend"/compose.yml "$backend"/compose.prod.yml "$backend"/compose.dev.yml \
+  | tr -d '${:?' | sort -u)
+provided=$(sed -nE 's/^(ensure_secret )?([A-Z0-9_]+)[= ].*/\2/p' "$backend/infrastructure/aws/remote-deploy.sh" | sort -u)
+absent=$(comm -23 <(echo "$required") <(echo "$provided"))
+if [ -n "$absent" ]; then
+  log_error "remote-deploy.sh no define: ${absent//$'\n'/, }"
+  exit 1
+fi
+log_ok "remote-deploy.sh define todas las obligatorias"
 
 log_title "Imágenes"
 services=$(compose -f "$backend/compose.yml" config --format json \

@@ -14,7 +14,7 @@ Hacen falta las dos cosas; si falta alguna, se emite con B01/B02 como siempre:
 | `ECF_PROVIDER` | |
 |---|---|
 | `none` | Defecto de `compose.yml`: sin facturación electrónica |
-| `simulated` | Defecto en local (`compose.override.yml`) |
+| `simulated` | Local (`compose.override.yml`) y dev (`compose.dev.yml`) |
 | otro | El servicio no arranca |
 
 | Comprobante | Tradicional | Electrónico |

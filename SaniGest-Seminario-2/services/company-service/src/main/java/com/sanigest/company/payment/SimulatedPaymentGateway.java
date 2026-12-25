@@ -14,7 +14,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * SOLO DESARROLLO: no cobra nada. El "resultado" es la tarjeta ficticia elegida en la página simulada. No existe con el
- * perfil {@code prod}, y solo {@code compose.override.yml} la activa.
+ * perfil {@code prod}, y solo la activan {@code compose.override.yml} (local) y
+ * {@code compose.dev.yml} (dev).
  */
 @Component
 @Profile("!prod")

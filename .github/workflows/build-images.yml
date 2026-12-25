@@ -87,7 +87,7 @@ jobs:
           platforms: linux/amd64
           tags: |
             ${{ steps.image.outputs.ref }}:${{ github.sha }}
-            ${{ steps.image.outputs.ref }}:release
+            ${{ steps.image.outputs.ref }}:release-dev
           build-args: |
             VITE_API_URL=https://api.${{ vars.SANIGEST_DOMAIN || 'example.test' }}
             VITE_KEYCLOAK_URL=https://auth.${{ vars.SANIGEST_DOMAIN || 'example.test' }}

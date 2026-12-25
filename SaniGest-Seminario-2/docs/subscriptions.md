@@ -110,7 +110,8 @@ con un RNC que no hayas usado.
 ## Pasarela
 
 `PaymentGateway` tiene dos operaciones: confirmar el primer pago y cobrar una renovación. Siempre se llama sin transacción
-abierta y con una clave de idempotencia. Hoy solo existe `SimulatedPaymentGateway`, que no se crea con el perfil `prod`.
+abierta y con una clave de idempotencia. Hoy solo existe `SimulatedPaymentGateway`, que no se crea con el perfil `prod`
+y solo se activa en local y en dev (`compose.dev.yml`).
 
 Con `COMPANY_PAYMENT_GATEWAY=none` (el valor por defecto, y el de producción) no se puede pagar y **no se bloquea a nadie**.
 Antes de activar una pasarela real hay que decidir qué pasa con las empresas cuya prueba ya venció: quedarían en solo

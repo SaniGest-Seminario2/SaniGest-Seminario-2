@@ -3,7 +3,7 @@ name: Security
 # Secretos subidos por error y análisis estático del código. Las dependencias se revisan en dependencies.yml.
 on:
   pull_request:
-    branches: [main, release]
+    branches: [main, release-dev]
   push:
     branches: [main]
   schedule:

@@ -75,7 +75,10 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = [for b in var.github_branches : "repo:${var.github_repository}:ref:refs/heads/${b}"]
+      values = flatten([for b in var.github_branches : [
+        "repo:${var.github_repository}:ref:refs/heads/${b}",
+        "repo:${var.github_repository_immutable}:ref:refs/heads/${b}",
+      ]])
     }
   }
 }
