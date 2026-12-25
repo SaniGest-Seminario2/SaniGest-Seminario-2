@@ -11,6 +11,7 @@ import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
+import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
 import { todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
@@ -32,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers()
   resetReceivablesMock()
+  resetMovementsMock()
   resetCustomersMock()
   vi.unstubAllEnvs()
 })
@@ -57,6 +59,7 @@ function setup(entry: string, { permissions = CASHIER } = {}) {
     ])),
     ...createReceivablesHandlers({ latencyMs: 0 }),
     ...createCustomersHandlers({ latencyMs: 0 }),
+    ...createMovementsHandlers({ latencyMs: 0 }),
   )
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
@@ -72,7 +75,7 @@ async function payElsewhere(invoiceId: string, amount: string) {
   const d = await (await fetch(apiUrl(`/companies/1/receivables/${invoiceId}`), { headers })).json() as { data: { invoiceVersion: number } }
   const response = await fetch(apiUrl(`/companies/1/invoices/${invoiceId}/payments`), {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
-    body: JSON.stringify({ amount, paymentDate: todayIso(), method: 'CASH', invoiceVersion: d.data.invoiceVersion }),
+    body: JSON.stringify({ amount, paymentDate: todayIso(), method: 'CASH', account: ACCOUNT, invoiceVersion: d.data.invoiceVersion }),
   })
   expect(response.status).toBe(201)
 }
@@ -82,6 +85,13 @@ const optionsOf = (element: HTMLSelectElement) => [...element.options].map((o) =
 const indicator = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
 const search = (router: ReturnType<typeof setup>['router']) => new URLSearchParams(router.state.location.search)
 const dialog = () => screen.getByRole('dialog', { name: 'Registrar cobro' })
+const ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
+/** Espera el formulario y elige la cuenta: con dos cajas, no se propone ninguna. */
+async function formReady(user: ReturnType<typeof userEvent.setup>) {
+  await within(dialog()).findByRole('option', { name: 'Caja general' })
+  await user.selectOptions(within(dialog()).getByLabelText(/^Cuenta/), ACCOUNT)
+  await user.click(within(dialog()).getByLabelText(/^Monto/))
+}
 
 describe('listado', () => {
   it('encabezado, menú, indicadores, filtros y columnas de la maqueta, sin "Sin conexión al backend"', async () => {
@@ -202,7 +212,7 @@ describe('registrar cobro', () => {
     await screen.findByRole('heading', { name: 'FAC-900001 · Sarai Rodríguez' })
     const opener = screen.getByRole('button', { name: 'Registrar cobro' })
     await user.click(opener)
-    await within(dialog()).findByLabelText(/^Monto/)
+    await formReady(user)
     return opener
   }
   const amount = () => within(dialog()).getByLabelText(/^Monto/) as HTMLInputElement
@@ -230,6 +240,35 @@ describe('registrar cobro', () => {
     await user.click(within(dialog()).getByRole('button', { name: 'Saldo completo' }))
     expect(amount().value).toBe('18,500.00')
     expect(submit().disabled).toBe(false)
+  })
+
+  it('la cuenta es obligatoria; se propone solo si es la única del tipo del método', async () => {
+    const { user } = setup(`/receivables/${FIRST}`)
+    await openFromDetail(user)
+    const account = () => within(dialog()).getByLabelText(/^Cuenta/) as HTMLSelectElement
+    await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Tarjeta')
+    await waitFor(() => expect(account().value).toBe(accountIdOf(1, 'CARDS_RECEIVABLE')))
+    await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Cheque')
+    await waitFor(() => expect(account().value).toBe(''))
+    await user.type(within(dialog()).getByLabelText(/^Referencia/), 'CHK-1')
+    await user.click(submit())
+    expect(await within(dialog()).findByText('Es obligatorio')).toBeTruthy()
+    // Al pasar de cheque a transferencia, el banco elegido se conserva.
+    await user.selectOptions(account(), 'Banreservas')
+    await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Transferencia')
+    expect(account().value).toBe(accountIdOf(1, 'BANRESERVAS'))
+  })
+
+  it('si las cuentas no cargan, avisa y permite reintentar', async () => {
+    let failing = true
+    const { user } = setup(`/receivables/${FIRST}`)
+    server.use(http.get(apiUrl('/companies/1/money-accounts'), () => (failing ? fail(503) : undefined)))
+    await screen.findByRole('heading', { name: 'FAC-900001 · Sarai Rodríguez' })
+    await user.click(screen.getByRole('button', { name: 'Registrar cobro' }))
+    expect(await within(dialog()).findByText(/^No se pudieron cargar las cuentas/)).toBeTruthy()
+    failing = false
+    await user.click(within(dialog()).getByRole('button', { name: 'Reintentar' }))
+    expect(await within(dialog()).findByRole('option', { name: 'Caja general' })).toBeTruthy()
   })
 
   it('la referencia es obligatoria con transferencia', async () => {
@@ -305,7 +344,7 @@ describe('registrar cobro', () => {
     await user.type(amount(), '500')
     await user.click(submit())
     await screen.findByText('Cobro REC-000007 registrado')
-    expect(bodies).toEqual([{ amount: '500.00', paymentDate: todayIso(), method: 'CASH', reference: null, notes: null, invoiceVersion: expect.any(Number) as number }])
+    expect(bodies).toEqual([{ amount: '500.00', paymentDate: todayIso(), method: 'CASH', account: ACCOUNT, reference: null, notes: null, invoiceVersion: expect.any(Number) as number }])
   })
 
   it('la respuesta del POST actualiza el detalle en caché sin esperar la relectura, e invalida la factura', async () => {
@@ -356,7 +395,7 @@ describe('registrar cobro', () => {
     await user.click(submit())
     await screen.findByText('Cobro REC-000007 registrado')
     await user.click(await screen.findByRole('button', { name: 'Registrar cobro' }))
-    await within(dialog()).findByLabelText(/^Monto/)
+    await formReady(user)
     await user.clear(amount())
     await user.type(amount(), '10')
     await user.click(submit())
@@ -366,7 +405,10 @@ describe('registrar cobro', () => {
 
   it('foco: entra en el monto, Escape cierra y vuelve al botón que lo abrió', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
-    const opener = await openFromDetail(user)
+    await screen.findByRole('heading', { name: 'FAC-900001 · Sarai Rodríguez' })
+    const opener = screen.getByRole('button', { name: 'Registrar cobro' })
+    await user.click(opener)
+    await within(dialog()).findByLabelText(/^Monto/)
     expect(document.activeElement).toBe(amount())
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -380,7 +422,7 @@ describe('registrar cobro', () => {
     expect(within(paidRow).queryByRole('button', { name: 'Registrar cobro' })).toBeNull()
     const row = screen.getByText('FAC-900001').closest('tr') as HTMLElement
     await user.click(within(row).getByRole('button', { name: 'Registrar cobro' }))
-    await within(dialog()).findByLabelText(/^Monto/)
+    await formReady(user)
     await user.click(submit())
     expect(await screen.findByText('Cobro REC-000007 registrado')).toBeTruthy()
     await waitFor(() => expect(within(screen.getByText('FAC-900001').closest('tr') as HTMLElement).getByText('Pagada')).toBeTruthy())

@@ -13,7 +13,7 @@ import java.util.UUID;
 public record RegisterCollectionCommand(long companyId, UUID sessionId, UUID invoiceId, long invoiceVersion,
         List<Tender> tenders, String notes, long sessionVersion, UUID idempotencyKey) {
 
-    public record Tender(PaymentMethod method, BigDecimal amount, String reference) {}
+    public record Tender(PaymentMethod method, UUID accountId, BigDecimal amount, String reference) {}
 
     /** Sin importes, referencias ni notas. */
     @Override

@@ -3,6 +3,7 @@ package com.sanigest.billing.mappers;
 import static com.sanigest.billing.utils.Texts.blankToNull;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.billing.dtos.CashPayment;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.FiscalSequences;
 import com.sanigest.billing.dtos.InvoiceCommand;
@@ -18,6 +19,7 @@ import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.billing.service.InvoiceService;
@@ -71,6 +73,7 @@ public class InvoiceGrpcMapper {
     private static final String STATUS = "INVOICE_STATUS_";
     private static final String RECEIPT_TYPE = "INVOICE_RECEIPT_TYPE_";
     private static final String PAYMENT_CONDITION = "INVOICE_PAYMENT_CONDITION_";
+    private static final String METHOD = "PAYMENT_METHOD_";
     static final String PAYMENT_STATUS = "INVOICE_PAYMENT_STATUS_";
     private static final String PRODUCT_TYPE = "INVOICE_PRODUCT_TYPE_";
 
@@ -155,7 +158,11 @@ public class InvoiceGrpcMapper {
             date(input.getDueDate(), "dueDate", errors),
             blankToNull(input.getNotes()),
             toDomain(InvoiceStatus.class, input.getStatus(), STATUS, null, "status", errors),
-            lines);
+            lines,
+            new CashPayment(
+                toDomain(PaymentMethod.class, input.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
+                uuid(input.getPaymentAccountId(), "paymentAccount", errors),
+                blankToNull(input.getPaymentReference())));
         InvoicePolicy.validate(values, errors);
         return values;
     }
@@ -249,6 +256,8 @@ public class InvoiceGrpcMapper {
             .setIssueDate(i.getIssueDate().toString())
             .setDueDate(i.getDueDate() == null ? "" : i.getDueDate().toString())
             .setNotes(orEmpty(i.getNotes()))
+            .setPaymentAccountId(i.getPaymentAccountId() == null ? "" : i.getPaymentAccountId().toString())
+            .setPaymentReference(orEmpty(i.getPaymentReference()))
             .setSubtotal(money(i.getSubtotal()))
             .setDiscount(money(i.getDiscount()))
             .setItbis(money(i.getItbis()))
@@ -257,6 +266,10 @@ public class InvoiceGrpcMapper {
             .setPaymentStatus(paymentStatus(i))
             .setCreatedBy(i.getCreatedBy().toString())
             .setVersion(i.getVersion());
+        if (i.getPaymentMethod() != null) {
+            builder.setPaymentMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD,
+                i.getPaymentMethod()));
+        }
         for (InvoiceLine line : i.getLines()) {
             builder.addLines(com.sanigest.contract.billing.v1.InvoiceLine.newBuilder()
                 .setProductId(line.getProductId().toString())

@@ -21,7 +21,7 @@ import { MovementDetailModal } from './MovementDetailModal'
 import { FLOW_TITLE, MovementsCharts } from './MovementsCharts'
 import { MovementsGuard } from './MovementsGuard'
 import { CSV_FILE, movementsCsv, tooManyRows } from './model/csv'
-import { registeredToast, signedAmount } from './model/format'
+import { methodLabel, registeredToast, signedAmount } from './model/format'
 import { useMovementsAccess } from './model/movementsAccess'
 import {
   METHOD_LABELS, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, TYPE_LABELS,
@@ -57,7 +57,7 @@ const COLUMNS: readonly Column<MovementRow>[] = [
   { key: 'concept', header: 'Concepto', render: (m) => m.concept },
   { key: 'category', header: 'Categoría', render: (m) => m.category ?? '—' },
   { key: 'origin', header: 'Origen', render: (m) => ORIGIN_LABELS[m.origin] },
-  { key: 'method', header: 'Medio', render: (m) => (m.method ? METHOD_LABELS[m.method] : '—') },
+  { key: 'method', header: 'Medio', render: (m) => methodLabel(m) ?? '—' },
   { key: 'amount', header: 'Importe', render: (m) => <span className={styles.nowrap}>{signedAmount(m)}</span> },
 ]
 

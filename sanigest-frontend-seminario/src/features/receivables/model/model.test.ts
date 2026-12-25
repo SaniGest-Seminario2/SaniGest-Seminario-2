@@ -9,7 +9,7 @@ const TODAY = '2026-12-23'
 describe('esquema del cobro', () => {
   const context = { balance: '1500.50', issueDate: '2026-12-01', today: TODAY }
   const valid = (changes: Partial<PaymentFormValues> = {}): PaymentFormValues => ({
-    amount: '1500.50', paymentDate: TODAY, method: 'CASH', reference: '', notes: '', ...changes,
+    amount: '1500.50', paymentDate: TODAY, method: 'CASH', account: 'c1', reference: '', notes: '', ...changes,
   })
   const issues = (values: PaymentFormValues) =>
     (paymentSchema(context).safeParse(values).error?.issues ?? []).map((i) => ({ path: i.path.join('.'), message: i.message }))
@@ -41,14 +41,18 @@ describe('esquema del cobro', () => {
     expect(issues(valid({ paymentDate: '2026-02-30' }))[0].path).toBe('paymentDate')
   })
 
+  it('la cuenta es obligatoria', () => {
+    expect(issues(valid({ account: '' }))).toEqual([{ path: 'account', message: 'Es obligatorio' }])
+  })
+
   it('payload: solo las propiedades del contrato; referencia y notas vacías van null', () => {
     const parsed = paymentSchema(context).parse(valid({ notes: '  ' }))
     expect(toPaymentRequest(parsed, 3)).toEqual({
-      amount: '1500.50', paymentDate: TODAY, method: 'CASH', reference: null, notes: null, invoiceVersion: 3,
+      amount: '1500.50', paymentDate: TODAY, method: 'CASH', account: 'c1', reference: null, notes: null, invoiceVersion: 3,
     })
     const withReference = paymentSchema(context).parse(valid({ method: 'TRANSFER', reference: ' TRX-1 ', notes: 'ok' }))
     expect(toPaymentRequest(withReference, 4)).toEqual({
-      amount: '1500.50', paymentDate: TODAY, method: 'TRANSFER', reference: 'TRX-1', notes: 'ok', invoiceVersion: 4,
+      amount: '1500.50', paymentDate: TODAY, method: 'TRANSFER', account: 'c1', reference: 'TRX-1', notes: 'ok', invoiceVersion: 4,
     })
   })
 })

@@ -4,7 +4,11 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
+import com.sanigest.billing.dtos.CashPayment;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceCommand;
+import com.sanigest.billing.mappers.MovementGrpcMapper;
+import com.sanigest.billing.support.Invoices;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.MovementSummary.CategoryTotal;
@@ -85,7 +89,7 @@ class MovementServiceIntegrationTest {
     void clean() {
         paymentRepository.deleteAll();
         invoiceRepository.deleteAll();
-        for (String table : List.of("manual_movements", "money_accounts", "supplier_payment_movements", "rejected_movement_messages",
+        for (String table : List.of("manual_movements", "supplier_payment_movements", "money_accounts", "rejected_movement_messages",
                 "movement_sequences", "invoice_sequences", "ncf_sequences", "payment_sequences")) {
             jdbc.update("DELETE FROM " + table);
         }
@@ -126,7 +130,7 @@ class MovementServiceIntegrationTest {
         var invoice = invoices.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.ISSUED,
             InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
         receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal(amount),
-            LocalDate.parse(date), PaymentMethod.TRANSFER, reference, null, invoice.getVersion(), UUID.randomUUID()),
+            LocalDate.parse(date), PaymentMethod.TRANSFER, accountId("Caja general"), reference, null, invoice.getVersion(), UUID.randomUUID()),
             ACTOR, "Ana", TODAY);
         return invoice;
     }
@@ -136,7 +140,7 @@ class MovementServiceIntegrationTest {
         return SupplierPaymentRegisteredEvent.of(CREATED_AT, new SupplierPaymentRegisteredEvent.Data(paymentId, 10,
             number, UUID.randomUUID(), "COM-000001", type, "Alquiler del local", expenseCategory, null, "Inmobiliaria Sur",
             date, SupplierPaymentRegisteredEvent.Method.CARD, amount, null, null, "Carla Contable",
-            CREATED_AT));
+            CREATED_AT, null));
     }
 
     private void receive(String payload, String eventId, long offset) {
@@ -174,9 +178,77 @@ class MovementServiceIntegrationTest {
             .getFirst();
         assertEquals(invoice.getId(), collection.getSourceId());
         assertEquals("Cobro de " + invoice.getNumber(), collection.getConcept());
-        assertNull(collection.getAccountId());
+        assertEquals("Caja general", collection.getAccountName());
         assertEquals("Ana", collection.getCreatedByName());
         assertEquals(collection.getId(), service.get(10, collection.getId()).getId());
+    }
+
+    private Invoice cashSale(CashPayment payment) {
+        var values = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CASH);
+        return invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, values.customerId(), values.receiptType(),
+            values.paymentCondition(), values.issueDate(), null, null, values.status(), values.lines(), payment),
+            UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+    }
+
+    private Movement byOrigin(MovementOrigin origin) {
+        var page = service.list(query("", null, null, origin, null), m -> m).page();
+        assertEquals(1, page.totalElements());
+        return page.items().getFirst();
+    }
+
+    @Test
+    void cashSalesAreIncomeOnTheirIssueDate() {
+        collect("300.00", "2027-01-20", "TRX-77");
+        var invoice = cashSale(new CashPayment(PaymentMethod.CARD, accountId("Tarjetas por liquidar"), "V-1"));
+        invoices.create(new CreateInvoiceCommand(Invoices.invoice(10, InvoiceStatus.DRAFT,
+            InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+
+        // El borrador no cuenta, y la de crédito solo por su cobro.
+        assertEquals(List.of("REC-000001", "FAC-000002"), list(all()).page().items());
+        assertEquals(new BigDecimal("300.00").add(invoice.getTotal()), list(all()).summary().income());
+        var sale = byOrigin(MovementOrigin.CASH_SALE);
+        assertEquals(invoice.getIssueDate(), sale.getDate());
+        assertEquals(MovementType.INCOME, sale.getType());
+        assertEquals("Ventas de contado", sale.getCategory());
+        assertEquals(PaymentMethod.CARD, sale.getMethod());
+        assertEquals("Tarjetas por liquidar", sale.getAccountName());
+        assertEquals(invoice.getId(), sale.getSourceId());
+        assertNull(sale.getCreatedByName());
+    }
+
+    @Test
+    void oldCashSalesAppearWithoutMethodNorAccount() {
+        cashSale(new CashPayment(PaymentMethod.CASH, accountId("Caja general"), null));
+        jdbc.update("UPDATE invoices SET payment_method = NULL, payment_account_id = NULL");
+        var sale = byOrigin(MovementOrigin.CASH_SALE);
+        assertNull(sale.getMethod());
+        assertNull(sale.getAccountId());
+        assertEquals("", new MovementGrpcMapper().toDetail(sale).getCreatedBy());
+    }
+
+    private SupplierPaymentRegisteredEvent cashPurchase(SupplierPaymentRegisteredEvent.Method method, UUID account) {
+        var id = UUID.randomUUID();
+        return SupplierPaymentRegisteredEvent.of(CREATED_AT, new SupplierPaymentRegisteredEvent.Data(id, 10,
+            "CMP-000001", id, "CMP-000001", PurchaseRecordedEvent.Type.PURCHASE, "Papel", null, null, "Papelera",
+            "2027-01-21", method, "80.00", null, null, null, CREATED_AT, account));
+    }
+
+    @Test
+    void cashPurchasesAreExpensesAndAnUnknownAccountStaysUnspecified() {
+        receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accountId("Caja chica")), 1);
+        var purchase = byOrigin(MovementOrigin.CASH_PURCHASE);
+        assertEquals("CMP-000001", purchase.getNumber());
+        assertEquals(MovementType.EXPENSE, purchase.getType());
+        assertEquals("Compras de mercancía", purchase.getCategory());
+        assertEquals("Caja chica", purchase.getAccountName());
+
+        // De otra empresa, y una antigua sin medio ni cuenta: ninguna va a cuarentena.
+        receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accounts.list(11).getFirst().getId()), 2);
+        receive(cashPurchase(null, null), 3);
+        var rows = service.list(query("", null, null, MovementOrigin.CASH_PURCHASE, null), m -> m).page().items();
+        assertEquals(3, rows.size());
+        assertEquals(1, rows.stream().filter(m -> m.getAccountId() != null).count());
+        assertEquals(1, rows.stream().filter(m -> m.getMethod() == null).count());
     }
 
     @Test

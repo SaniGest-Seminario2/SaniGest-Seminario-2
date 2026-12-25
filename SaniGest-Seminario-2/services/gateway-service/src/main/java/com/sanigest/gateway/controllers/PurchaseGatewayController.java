@@ -20,8 +20,10 @@ import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.ReceptionLineInput;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
+import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.mappers.PayableRestMapper;
 import com.sanigest.gateway.mappers.PurchaseRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.purchasing.PurchaseServiceClient;
@@ -74,7 +76,8 @@ public class PurchaseGatewayController {
     static final int MAX_LINES = 201;
 
     static final Set<String> COMMON_PROPERTIES = Set.of("type", "supplierId", "documentDate", "supplierInvoiceNumber",
-        "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "status");
+        "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "status", "paymentMethod", "paymentAccount",
+        "paymentReference");
     static final Map<PurchaseType, Set<String>> TYPE_PROPERTIES = Map.of(
         PurchaseType.PURCHASE_TYPE_PURCHASE, Set.of("lines", "receptionStatus", "warehouse"),
         PurchaseType.PURCHASE_TYPE_ASSET, Set.of("lines", "assetCategory"),
@@ -325,6 +328,11 @@ public class PurchaseGatewayController {
                 PurchaseRestMapper.PAYMENT_CONDITIONS))
             .setDueDate(shape.optionalText(json, "dueDate"))
             .setNotes(shape.optionalText(json, "notes"))
+            .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
+                PayableRestMapper::parseMethod, SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED,
+                PayableRestMapper.METHODS))
+            .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
+            .setPaymentReference(shape.optionalText(json, "paymentReference"))
             .setStatus(requiredEnum(shape, json, "status", PurchaseRestMapper::parseStatus,
                 PurchaseStatus.PURCHASE_STATUS_UNSPECIFIED, PurchaseRestMapper.STATUSES))
             .setReceptionStatus(shape.enumParam("receptionStatus", shape.optionalText(json, "receptionStatus"),

@@ -56,7 +56,7 @@ public class ReceivableGatewayController {
     static final String REGISTERED_MESSAGE = "Cobro registrado correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
-    static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "reference", "notes",
+    static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "account", "reference", "notes",
         "invoiceVersion");
 
     private final ReceivableServiceClient client;
@@ -201,6 +201,7 @@ public class ReceivableGatewayController {
                 .setMethod(method == null ? PaymentMethod.PAYMENT_METHOD_UNSPECIFIED
                     : shape.enumParam("method", method, ReceivableRestMapper::parseMethod,
                         PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, ReceivableRestMapper.METHODS))
+                .setAccountId(shape.requiredUuid(json, "account"))
                 .setReference(shape.optionalText(json, "reference"))
                 .setNotes(shape.optionalText(json, "notes"))
                 .setInvoiceVersion(shape.requiredLong(json, "invoiceVersion"))

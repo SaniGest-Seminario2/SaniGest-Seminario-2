@@ -92,7 +92,7 @@ class PayableServiceIntegrationTest {
 
     private static RegisterSupplierPaymentCommand pay(Purchase p, long version, String amount, UUID key) {
         return new RegisterSupplierPaymentCommand(p.getCompanyId(), p.getId(), new BigDecimal(amount),
-            LocalDate.parse("2026-03-20"), SupplierPaymentMethod.TRANSFER, "TRX-1", null, version, key);
+            LocalDate.parse("2026-03-20"), SupplierPaymentMethod.TRANSFER, ACCOUNT, "TRX-1", null, version, key);
     }
 
     private static PayableQuery query(PayableStatusFilter status, PayableAging aging, boolean includePaid) {
@@ -159,12 +159,12 @@ class PayableServiceIntegrationTest {
         assertTrue(tooMuch.getMessage().contains("Supera el saldo pendiente"));
 
         var early = new RegisterSupplierPaymentCommand(10, purchase.getId(), BigDecimal.TEN, DATE.minusDays(1),
-            SupplierPaymentMethod.CASH, null, null, purchase.getVersion(), UUID.randomUUID());
+            SupplierPaymentMethod.CASH, ACCOUNT, null, null, purchase.getVersion(), UUID.randomUUID());
         var before = assertThrows(ServiceException.class, () -> service.register(early, ALL, ACTOR, "Ana", TODAY));
         assertTrue(before.getMessage().contains("No puede ser anterior a la fecha del documento"));
 
         var future = new RegisterSupplierPaymentCommand(10, purchase.getId(), BigDecimal.TEN, TODAY.plusDays(1),
-            SupplierPaymentMethod.CASH, null, null, purchase.getVersion(), UUID.randomUUID());
+            SupplierPaymentMethod.CASH, ACCOUNT, null, null, purchase.getVersion(), UUID.randomUUID());
         var after = assertThrows(ServiceException.class, () -> service.register(future, ALL, ACTOR, "Ana", TODAY));
         assertTrue(after.getMessage().contains("No puede ser posterior a hoy"));
 

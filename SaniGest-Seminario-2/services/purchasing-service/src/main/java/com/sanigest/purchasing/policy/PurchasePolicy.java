@@ -34,6 +34,7 @@ public final class PurchasePolicy {
     static final String POSITIVE = "Debe ser mayor que 0";
     static final String NCF_REQUIRED = "Es obligatorio con este tipo de comprobante";
     static final String PARTIAL_RECEPTION = "Regístrala pendiente y anota lo recibido en Recepciones";
+    static final String ONLY_CASH = "Solo se admite con pago de contado";
     static final String NOT_ALLOWED = "campo no permitido";
 
     private PurchasePolicy() {}
@@ -66,6 +67,7 @@ public final class PurchasePolicy {
         } else if (c.paymentCondition() == PaymentCondition.CASH && c.dueDate() != null) {
             errors.reject("dueDate", "No se admite con pago de contado");
         }
+        cashPayment(c, errors);
 
         if (c.type() == null) return;
         switch (c.type()) {
@@ -92,6 +94,25 @@ public final class PurchasePolicy {
                 notAllowed(c.assetCategory(), "assetCategory", errors);
                 if (!c.lines().isEmpty()) errors.reject("lines", NOT_ALLOWED);
                 expense(c, errors);
+            }
+        }
+    }
+
+    /** Un registro de contado dice cómo y de dónde se pagó; un borrador puede dejarlo para después. */
+    private static void cashPayment(PurchaseCommand c, ValidationErrors errors) {
+        var payment = c.cashPayment();
+        if (c.paymentCondition() == PaymentCondition.CREDIT) {
+            if (payment.method() != null) errors.reject("paymentMethod", ONLY_CASH);
+            if (payment.accountId() != null) errors.reject("paymentAccount", ONLY_CASH);
+            if (payment.reference() != null) errors.reject("paymentReference", ONLY_CASH);
+            return;
+        }
+        maxLength(payment.reference(), SupplierPaymentPolicy.MAX_REFERENCE, "paymentReference", errors);
+        if (c.paymentCondition() == PaymentCondition.CASH && registered(c)) {
+            required(payment.method(), "paymentMethod", errors);
+            required(payment.accountId(), "paymentAccount", errors);
+            if (payment.method() != null && payment.method().requiresReference() && payment.reference() == null) {
+                errors.reject("paymentReference", SupplierPaymentPolicy.REFERENCE_REQUIRED);
             }
         }
     }

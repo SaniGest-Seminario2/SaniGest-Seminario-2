@@ -5,9 +5,13 @@ import {
   NCF_SERIES, PAYMENT_CONDITIONS, STATUS_FILTERS, type CreateInvoiceRequest, type InvoiceDetail, type InvoiceLine,
   type InvoiceStatus, type InvoiceSummary, type InvoicesTotals, type PaymentStatus, type ReceiptType,
 } from '@/features/invoices/model/types'
+import {
+  CASH_PAYMENT_FIELDS, cashPaymentIssues, ONLY_CASH, type CashPaymentValues,
+} from '@/features/shared-ledger/model/cashPayment'
 import type { ProductType } from '@/features/products/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
+import { REQUIRED } from '@/shared/forms/fieldSchemas'
 import { todayIso } from '@/shared/lib/businessDate'
 import { toApiPath } from '@/shared/forms/fieldPaths'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
@@ -38,7 +42,7 @@ export const EXEMPT_RATE = 'Una línea exenta debe tener tasa 0'
 export const NCF_EXHAUSTED = 'La secuencia de NCF autorizada para este comprobante está agotada'
 const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', 'notes', 'status', 'lines']
+const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines']
 const TEXT_FIELDS = FIELDS.filter((f) => f !== 'lines')
 const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbisRate', 'itbisExempt']
 
@@ -204,6 +208,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     id: s.id, companyId, number: s.number, status: r.status, receiptType: r.receiptType, ncf: s.ncf,
     customerId: r.customerId, customerName: s.customerName, customerTaxId: s.customerTaxId,
     paymentCondition: r.paymentCondition, issueDate: r.issueDate, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
+    paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
     electronic: null,
   }
@@ -242,6 +247,8 @@ export function validateInvoice(companyId: number, raw: unknown):
   for (const key of TEXT_FIELDS) if (body[key] !== undefined && typeof body[key] !== 'string') add(key, 'Debe ser texto')
   if (body.status !== 'DRAFT' && body.status !== 'ISSUED') add('status', 'Valor no permitido. Valores: DRAFT, ISSUED')
   if (body.paymentCondition === 'CASH' && body.dueDate !== undefined) add('dueDate', 'Solo aplica con pago a crédito')
+  if (body.paymentCondition === 'CREDIT') for (const key of CASH_PAYMENT_FIELDS) if (body[key] !== undefined) add(key, ONLY_CASH)
+  if (body.paymentAccount !== undefined && !UUID.test(text(body.paymentAccount))) add('paymentAccount', 'Debe ser un UUID')
 
   if (body.lines !== undefined && !Array.isArray(body.lines)) add('lines', 'Debe ser una lista')
   const rawLines = (Array.isArray(body.lines) ? body.lines : []).map((line, i) => {
@@ -268,6 +275,9 @@ export function validateInvoice(companyId: number, raw: unknown):
     receiptType: text(body.receiptType) as InvoiceFormValues['receiptType'],
     paymentCondition: text(body.paymentCondition) as InvoiceFormValues['paymentCondition'],
     issueDate: text(body.issueDate), dueDate: text(body.dueDate), notes: text(body.notes),
+    // Un borrador puede no traer el medio: el esquema del formulario siempre tiene uno.
+    paymentMethod: (body.paymentMethod === undefined ? 'CASH' : text(body.paymentMethod)) as CashPaymentValues['paymentMethod'],
+    paymentAccount: text(body.paymentAccount), paymentReference: text(body.paymentReference),
     lines: rawLines.map((l) => ({
       productId: text(l.productId), quantity: text(l.quantity), unitPrice: text(l.unitPrice),
       discountPercent: l.discountPercent === undefined ? '0' : text(l.discountPercent),
@@ -285,6 +295,8 @@ export function validateInvoice(companyId: number, raw: unknown):
   // Como Billing Service: emitir exige existencias para la suma de las líneas de cada producto.
   if (parsed.success && body.status === 'ISSUED') {
     if (input.issueDate > todayIso()) add('issueDate', DATE_IN_FUTURE)
+    if (body.paymentCondition === 'CASH' && body.paymentMethod === undefined) add('paymentMethod', REQUIRED)
+    for (const { path, message } of cashPaymentIssues(parsed.data)) add(path, message)
     const stocks = Object.fromEntries(input.lines.map((l) => {
       const product = findMockProduct(companyId, l.productId)
       return [l.productId, product?.type === 'PRODUCT' ? product.currentStock ?? null : null]
@@ -294,6 +306,7 @@ export function validateInvoice(companyId: number, raw: unknown):
   if (errors.size > 0 || !parsed.success || !customer) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
   // Como Billing Service: el precio unitario es el del catálogo, no el que envía el formulario.
   const request = toInvoiceRequest(parsed.data, body.status as InvoiceStatus)
+  if (body.paymentMethod === undefined) delete request.paymentMethod
   const priced = {
     ...request,
     lines: request.lines.map((l) => ({ ...l, unitPrice: findMockProduct(companyId, l.productId)?.price ?? l.unitPrice })),

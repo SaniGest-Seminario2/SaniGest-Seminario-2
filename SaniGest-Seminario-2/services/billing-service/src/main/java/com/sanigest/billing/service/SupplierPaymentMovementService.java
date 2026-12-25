@@ -15,8 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Copia local de los pagos a proveedores ({@code supplier_payment_movements}), que son de Purchasing Service y llegan
- * por Kafka. Un pago es inmutable: la clave primaria {@code payment_id} descarta las reentregas.
+ * Copia local de los pagos a proveedores y las compras de contado ({@code supplier_payment_movements}), que son de
+ * Purchasing Service y llegan por Kafka. Purchasing no comprueba la cuenta: una que no es de la empresa se guarda como
+ * {@code null} (sin especificar). Un pago es inmutable: la clave primaria {@code payment_id} descarta las reentregas.
  */
 @Service
 public class SupplierPaymentMovementService {
@@ -48,9 +49,10 @@ public class SupplierPaymentMovementService {
             ? "Pago de " + data.purchaseNumber() : data.concept();
         return jdbc.sql("""
                 INSERT INTO supplier_payment_movements (payment_id, company_id, number, payment_date, concept, category,
-                    method, amount, supplier_name, reference, notes, purchase_id, created_by_name, created_at, received_at)
-                VALUES (:id, :companyId, :number, :date, :concept, :category, :method, :amount, :supplier, :reference,
-                    :notes, :purchaseId, :createdBy, :createdAt, :now)
+                    method, account_id, amount, supplier_name, reference, notes, purchase_id, created_by_name, created_at, received_at)
+                VALUES (:id, :companyId, :number, :date, :concept, :category, :method,
+                    (SELECT a.id FROM money_accounts a WHERE a.id = :accountId AND a.company_id = :companyId), :amount,
+                    :supplier, :reference, :notes, :purchaseId, :createdBy, :createdAt, :now)
                 ON CONFLICT (payment_id) DO NOTHING
                 """)
             .param("id", data.paymentId())
@@ -59,7 +61,8 @@ public class SupplierPaymentMovementService {
             .param("date", LocalDate.parse(data.paymentDate()))
             .param("concept", concept)
             .param("category", category(data))
-            .param("method", data.method().name())
+            .param("method", data.method() == null ? null : data.method().name())
+            .param("accountId", data.accountId())
             .param("amount", new BigDecimal(data.amount()))
             .param("supplier", data.supplierName())
             .param("reference", data.reference())

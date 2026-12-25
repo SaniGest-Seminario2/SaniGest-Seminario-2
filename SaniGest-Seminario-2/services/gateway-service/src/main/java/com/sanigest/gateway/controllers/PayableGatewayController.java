@@ -55,7 +55,7 @@ public class PayableGatewayController {
     static final String REGISTERED_MESSAGE = "Pago registrado correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
-    static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "reference", "notes",
+    static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "account", "reference", "notes",
         "purchaseVersion");
 
     private final PayableServiceClient client;
@@ -177,6 +177,7 @@ public class PayableGatewayController {
                 .setMethod(method == null ? SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED
                     : shape.enumParam("method", method, PayableRestMapper::parseMethod,
                         SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED, PayableRestMapper.METHODS))
+                .setAccountId(shape.requiredUuid(json, "account"))
                 .setReference(shape.optionalText(json, "reference"))
                 .setNotes(shape.optionalText(json, "notes"))
                 .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))

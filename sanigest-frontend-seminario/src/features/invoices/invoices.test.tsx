@@ -11,7 +11,9 @@ import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, EXEMPT_RATE, exhaustNcfSequence, NCF_EXHAUSTED, resetInvoicesMock } from '@/mocks/invoices'
+import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
+import { ONLY_CASH } from '@/features/shared-ledger/model/cashPayment'
 import { OUT_OF_STOCK_SUFFIX } from '@/features/products/ProductPicker'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { ALREADY_ISSUED } from './EditInvoicePage'
@@ -35,6 +37,7 @@ afterEach(() => {
   resetInvoicesMock()
   resetCustomersMock()
   resetProductsMock()
+  resetMovementsMock()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
@@ -53,6 +56,8 @@ const DRAFT = invoicePath(10)
 const INVOICES_URL = apiUrl('/companies/1/invoices')
 const ANGEL = customerId(2)
 const JOAN = customerId(1)
+const CASH_ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
+const PAID = { paymentMethod: 'CASH', paymentAccount: CASH_ACCOUNT }
 
 type Json = Record<string, unknown>
 
@@ -72,6 +77,7 @@ function setup(entry: InitialEntry, { permissions = BILLER } = {}) {
     ...createInvoicesHandlers({ latencyMs: 0 }),
     ...createCustomersHandlers({ latencyMs: 0 }),
     ...createProductsHandlers({ latencyMs: 0 }),
+    ...createMovementsHandlers({ latencyMs: 0 }),
   )
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
@@ -279,6 +285,11 @@ describe('formulario', () => {
   async function fillMinimal() {
     await chooseCustomer(ANGEL)
     await chooseProduct(1, 'Cartucho de tinta')
+    await chooseAccount('Caja general')
+  }
+  async function chooseAccount(name: string) {
+    await waitFor(() => expect(optionsOf(select(/^Cuenta\*?$/))).toContain(name))
+    await userEvent.selectOptions(select(/^Cuenta\*?$/), name)
   }
 
   it('estructura de la maqueta: encabezado con chip, campos, hoy por defecto, vencimiento deshabilitado', async () => {
@@ -382,12 +393,48 @@ describe('formulario', () => {
     await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Emitir factura' }))
     await screen.findByText('Factura guardada')
     expect(writes).toHaveLength(1)
-    expect(writes[0].body.status).toBe('ISSUED')
+    expect(writes[0].body).toMatchObject({ status: 'ISSUED', ...PAID })
+    expect(writes[0].body).not.toHaveProperty('paymentReference')
     await screen.findByRole('heading', { name: 'FAC-000013 · Ángel Manuel Francis Santana' })
     // Consumidor final: serie B02, siguiente a las 4 de ejemplo emitidas.
     expect(detail('NCF')).toBe('B0200000005')
+    expect(detail('Medio de pago')).toBe('Efectivo')
+    await waitFor(() => expect(detail('Cuenta')).toBe('Caja general'))
     expect(screen.getByText('Pagada', { selector: 'span' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+  })
+
+  it('contado: pide medio y cuenta para emitir, y la referencia con transferencia; un borrador puede dejarlos', async () => {
+    const { writes } = await openNew()
+    await chooseCustomer(ANGEL)
+    await chooseProduct(1, 'Cartucho de tinta')
+    await waitFor(() => expect(optionsOf(select(/^Cuenta\*?$/))).toContain('Caja general'))
+    // Hay dos cajas y dos bancos: no se elige por el usuario. La de tarjetas es única.
+    expect(select(/^Cuenta\*?$/).value).toBe('')
+    await userEvent.selectOptions(select(/^Medio de pago/), 'Tarjeta')
+    await waitFor(() => expect(select(/^Cuenta\*?$/).value).toBe(accountIdOf(1, 'CARDS_RECEIVABLE')))
+    await userEvent.selectOptions(select(/^Medio de pago/), 'Transferencia')
+    await waitFor(() => expect(select(/^Cuenta\*?$/).value).toBe(''))
+    await userEvent.click(button('Emitir factura'))
+    await waitFor(() => expect(select(/^Cuenta\*?$/).getAttribute('aria-invalid')).toBe('true'))
+    expect(field(/^Referencia del pago/).getAttribute('aria-invalid')).toBe('true')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes).toHaveLength(0)
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Factura guardada')
+    expect(writes[0].body).toMatchObject({ status: 'DRAFT', paymentMethod: 'TRANSFER' })
+    expect(writes[0].body).not.toHaveProperty('paymentAccount')
+  })
+
+  it('crédito: no muestra ni envía el medio de pago', async () => {
+    const { writes } = await openNew()
+    await fillMinimal()
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Crédito')
+    expect(screen.queryByLabelText(/^Medio de pago/)).toBeNull()
+    expect(screen.queryByLabelText(/^Cuenta\*?$/)).toBeNull()
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Factura guardada')
+    for (const key of ['paymentMethod', 'paymentAccount', 'paymentReference']) expect(writes[0].body).not.toHaveProperty(key)
   })
 
   it('no emite con fecha futura; un borrador sí la admite', async () => {
@@ -595,6 +642,8 @@ describe('ficha', () => {
     setup(FIRST)
     await screen.findByRole('heading', { name: 'FAC-000001 · Sarai Rodríguez' })
     expect(detail('NCF')).toBe('B0100000001')
+    // Emitida antes de pedir el medio de pago.
+    expect(detail('Medio de pago')).toBe('No especificado')
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
   })
 })
@@ -603,7 +652,7 @@ describe('API simulada', () => {
   const body = (changes: Json = {}): Json => ({
     customerId: JOAN, receiptType: 'CREDITO_FISCAL', paymentCondition: 'CASH', issueDate: '2026-12-20', status: 'ISSUED',
     lines: [{ productId: '00000000-0000-4000-a000-000100000000', quantity: '1', unitPrice: '100.00', itbisRate: '18.00' }],
-    ...changes,
+    ...(changes.paymentCondition === 'CREDIT' ? {} : PAID), ...changes,
   })
   const post = (data: Json, key: string = crypto.randomUUID()) => callApi('POST', '/invoices', data, { 'Idempotency-Key': key })
   beforeEach(() => server.use(...createInvoicesHandlers({ latencyMs: 0 }), ...createCustomersHandlers({ latencyMs: 0 }),
@@ -643,6 +692,14 @@ describe('API simulada', () => {
     expect(await post(body())).toMatchObject({ status: 400, json: { data: `receiptType: ${NCF_EXHAUSTED}` } })
     // Los borradores no consumen NCF: se siguen guardando.
     expect((await post(body({ status: 'DRAFT' }))).status).toBe(201)
+  })
+
+  it('contado sin medio o cuenta es 400 al emitir; con crédito no se admiten', async () => {
+    const missing = await post(body({ paymentMethod: undefined, paymentAccount: undefined }))
+    expect(missing).toMatchObject({ status: 400, json: { data: expect.stringContaining('paymentMethod: Es obligatorio') } })
+    expect(missing.json.data).toContain('paymentAccount: Es obligatorio')
+    expect(await post(body({ paymentCondition: 'CREDIT', dueDate: '2027-01-19', paymentMethod: 'CASH' })))
+      .toMatchObject({ status: 400, json: { data: `paymentMethod: ${ONLY_CASH}` } })
   })
 
   it('409 enmascarado: versión vieja y factura ya emitida', async () => {

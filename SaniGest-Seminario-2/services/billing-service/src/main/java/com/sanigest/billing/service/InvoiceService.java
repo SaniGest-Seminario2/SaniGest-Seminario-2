@@ -72,10 +72,12 @@ public class InvoiceService {
     private final ElectronicInvoiceService electronicInvoices;
     private final ElectronicInvoiceRepository electronicRepository;
     private final Clock clock;
+    private final MoneyAccountService accounts;
 
     public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs,
             InvoiceQuota quota, InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox, SaleRecordedOutbox saleOutbox,
-            ElectronicInvoiceService electronicInvoices, ElectronicInvoiceRepository electronicRepository, Clock clock) {
+            ElectronicInvoiceService electronicInvoices, ElectronicInvoiceRepository electronicRepository, Clock clock,
+            MoneyAccountService accounts) {
         this.repository = repository;
         this.numbers = numbers;
         this.ncfs = ncfs;
@@ -86,6 +88,7 @@ public class InvoiceService {
         this.electronicInvoices = electronicInvoices;
         this.electronicRepository = electronicRepository;
         this.clock = clock;
+        this.accounts = accounts;
     }
 
     /** Sin correo al cliente. Transaccional también: la llamada interna no pasa por el proxy. */
@@ -114,6 +117,7 @@ public class InvoiceService {
             return loaded(existing.get());
         }
         var values = command.values();
+        requireActiveAccount(values);
         useQuotaIfIssued(values, command.invoicesPerMonth());
         var invoice = Invoice.create(command.invoiceId(), values, numbers.next(values.companyId()),
             ncfIfIssued(values, command.electronicIssuer()), customer, products, command.idempotencyKey(), actorId);
@@ -159,6 +163,7 @@ public class InvoiceService {
             throw alreadyIssued();
         }
         var values = command.values();
+        requireActiveAccount(values);
         useQuotaIfIssued(values, command.invoicesPerMonth());
         invoice.update(values, ncfIfIssued(values, command.electronicIssuer()), customer, products);
         requireBuyerIfLarge(invoice, command.electronicIssuer());
@@ -214,6 +219,12 @@ public class InvoiceService {
 
     static ServiceException alreadyIssued() {
         return new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ISSUED);
+    }
+
+    /** También en un borrador: la cuenta elegida debe existir en la empresa. */
+    private void requireActiveAccount(InvoiceCommand values) {
+        var accountId = values.cashPayment().accountId();
+        if (accountId != null) accounts.requireActive(values.companyId(), accountId, "paymentAccount");
     }
 
     private void useQuotaIfIssued(InvoiceCommand values, int invoicesPerMonth) {

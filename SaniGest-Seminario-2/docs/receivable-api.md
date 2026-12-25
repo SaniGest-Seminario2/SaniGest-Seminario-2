@@ -79,11 +79,13 @@ createdBy` (nombre), `createdAt`), en orden de fecha. 404 si no existe, es borra
 Header `Idempotency-Key: <UUID>` obligatorio. Body (solo estas propiedades):
 
 ```json
-{ "amount": "500.00", "paymentDate": "2027-01-10", "method": "TRANSFER", "reference": "TRX-1",
-  "notes": null, "invoiceVersion": 3 }
+{ "amount": "500.00", "paymentDate": "2027-01-10", "method": "TRANSFER",
+  "account": "<id de la cuenta>", "reference": "TRX-1", "notes": null, "invoiceVersion": 3 }
 ```
 
 `method`: `CASH`, `TRANSFER`, `CARD`, `CHECK` (`reference` obligatoria con `TRANSFER` y `CHECK`, ≤ 50; `notes` ≤ 500).
+`account`: la [cuenta de dinero](movement-api.md#cuentas-de-dinero), obligatoria. Billing comprueba que esté activa y sea de la
+empresa (400 en `account`).
 201 con `{payment, balance, paymentStatus, invoiceVersion}`. Repetir con la misma clave (p. ej. tras un 504) devuelve
 el mismo cobro sin duplicarlo.
 

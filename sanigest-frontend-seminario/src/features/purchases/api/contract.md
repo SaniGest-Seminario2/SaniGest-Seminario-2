@@ -10,7 +10,7 @@ Este archivo solo recoge las notas propias del frontend.
 - **Payload por tipo**: `model/mappers.ts#toPurchaseRequest` envía solo las propiedades del tipo. No envía `dueDate` con
   `CASH`, `ncf` con `OTRO` ni un `discountPercent` vacío.
 - **Borrador o registro**: `model/schemas.ts#registrationIssues` añade, solo al registrar, el NCF, los costos mayores
-  que 0 y la fecha no futura. El mock usa la misma función.
+  que 0, la fecha no futura y, de contado, el medio de pago y la cuenta (`shared-ledger/model/cashPayment.ts`). El mock usa la misma función.
 - **Recepciones** (`PurchaseReceptions.tsx`, `ReceptionModal.tsx`): se propone todo lo pendiente y se envían solo los
   productos con cantidad. Tras un 409 se relee la compra y el formulario se rehace con lo que queda; tras un 504,
   "Reintentar" usa la misma `Idempotency-Key`.

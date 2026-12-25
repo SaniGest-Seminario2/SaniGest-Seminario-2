@@ -95,6 +95,7 @@ public class CashGrpcMapper {
             String field = "tenders[" + i + "].";
             tenders.add(new RegisterCollectionCommand.Tender(
                 toDomain(PaymentMethod.class, t.getMethod(), METHOD, null, field + "method", errors),
+                uuid(t.getAccountId(), field + "account", errors),
                 decimal(t.getAmount(), field + "amount", errors), blankToNull(t.getReference())));
         }
         var command = new RegisterCollectionCommand(r.getCompanyId(), sessionId, invoiceId, r.getInvoiceVersion(),

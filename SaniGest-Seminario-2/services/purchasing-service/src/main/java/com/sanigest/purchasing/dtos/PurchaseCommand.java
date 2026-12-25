@@ -31,11 +31,13 @@ public record PurchaseCommand(
     ReceptionStatus receptionStatus,
     String warehouse,
     AssetCategory assetCategory,
-    ExpenseCommand expense
+    ExpenseCommand expense,
+    CashPayment cashPayment
 ) {
 
     public PurchaseCommand {
         lines = lines == null ? List.of() : List.copyOf(lines);
+        cashPayment = cashPayment == null ? CashPayment.NONE : cashPayment;
     }
 
     /** Sin notas ni NCF: un log accidental no debe registrar datos fiscales. */

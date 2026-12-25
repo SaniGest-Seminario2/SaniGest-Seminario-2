@@ -13,10 +13,12 @@ import com.sanigest.contract.billing.v1.InvoiceReceiptType;
 import com.sanigest.contract.billing.v1.InvoiceSort;
 import com.sanigest.contract.billing.v1.InvoiceStatus;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
+import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
+import com.sanigest.gateway.mappers.ReceivableRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -68,7 +70,7 @@ public class InvoiceGatewayController {
     static final int MAX_LINES = 201;
 
     static final Set<String> PROPERTIES = Set.of("customerId", "receiptType", "paymentCondition", "issueDate",
-        "dueDate", "notes", "status", "lines");
+        "dueDate", "notes", "status", "lines", "paymentMethod", "paymentAccount", "paymentReference");
     static final Set<String> LINE_PROPERTIES = Set.of("productId", "quantity", "unitPrice", "discountPercent",
         "itbisRate", "itbisExempt");
 
@@ -268,6 +270,11 @@ public class InvoiceGatewayController {
             .setIssueDate(issueDate == null ? "" : issueDate)
             .setDueDate(shape.optionalText(json, "dueDate"))
             .setNotes(shape.optionalText(json, "notes"))
+            .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
+                ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,
+                ReceivableRestMapper.METHODS))
+            .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
+            .setPaymentReference(shape.optionalText(json, "paymentReference"))
             .setStatus(requiredEnum(shape, json, "status", InvoiceRestMapper::parseStatus,
                 InvoiceStatus.INVOICE_STATUS_UNSPECIFIED, InvoiceRestMapper.STATUSES));
 

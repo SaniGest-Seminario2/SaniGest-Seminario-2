@@ -34,6 +34,11 @@ describe('CSV', () => {
     expect(transfer).toBe('"REC-000001";"2026-12-01";"Cobro";"";"Transferencia interna";"Manual";"";"1500.50"')
   })
 
+  it('una operación de contado antigua no tiene medio: "No especificado"', () => {
+    const [, sale] = movementsCsv([row({ origin: 'CASH_SALE', method: null })]).split('\r\n')
+    expect(sale).toContain('"Ventas de contado";"No especificado"')
+  })
+
   it('neutraliza las fórmulas del texto libre', () => {
     const csv = movementsCsv([row({ concept: '=HYPERLINK("x")', category: '@SUM(A1)' })])
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`)

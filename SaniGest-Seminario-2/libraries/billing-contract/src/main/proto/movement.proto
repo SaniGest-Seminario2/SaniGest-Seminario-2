@@ -7,9 +7,9 @@ import "google/protobuf/timestamp.proto";
 import "invoice.proto";
 import "receivable.proto";
 
-// Ingresos y egresos: entradas y salidas efectivas de dinero de una empresa. Reúne los cobros de facturas (REC-), los
-// pagos a proveedores (PAG-, que llegan de Purchasing Service por Kafka) y los movimientos manuales (MOV-), los únicos
-// que se registran aquí. Un movimiento es inmutable. Toda operación es delegada: el actor sale del JWT reenviado y la
+// Ingresos y egresos: entradas y salidas efectivas de dinero de una empresa. Reúne los cobros de facturas (REC-), las
+// ventas de contado (FAC-), los pagos a proveedores (PAG-) y las compras de contado (CMP-), que llegan de Purchasing
+// Service por Kafka, y los movimientos manuales (MOV-), los únicos que se registran aquí. Un movimiento es inmutable. Toda operación es delegada: el actor sale del JWT reenviado y la
 // autorización se evalúa en Company Service (CheckPermissions). Consultar: FINANCE_READ. Registrar: FINANCE_MANAGE.
 // Ver docs/movement-api.md.
 //
@@ -21,7 +21,8 @@ service MovementService {
   rpc GetMovement(GetMovementRequest) returns (MovementDetailResponse);
   // Registra un movimiento manual. Idempotente por idempotency_key.
   rpc RegisterMovement(RegisterMovementRequest) returns (MovementDetailResponse);
-  // Cuentas de dinero de la empresa, activas e inactivas, por nombre. La primera consulta crea las iniciales.
+  // Cuentas de dinero de la empresa, activas e inactivas, por nombre. La primera consulta crea las iniciales. También
+  // la admite quien factura, cobra, compra o paga: tiene que elegir la cuenta.
   rpc ListMoneyAccounts(ListMoneyAccountsRequest) returns (ListMoneyAccountsResponse);
   // ALREADY_EXISTS si otra cuenta de la empresa tiene ese nombre.
   rpc CreateMoneyAccount(CreateMoneyAccountRequest) returns (MoneyAccount);
@@ -41,6 +42,8 @@ enum MovementOrigin {
   MOVEMENT_ORIGIN_COLLECTION = 1;             // Cobro de factura
   MOVEMENT_ORIGIN_SUPPLIER_PAYMENT = 2;
   MOVEMENT_ORIGIN_MANUAL = 3;
+  MOVEMENT_ORIGIN_CASH_SALE = 4;              // Factura emitida de contado
+  MOVEMENT_ORIGIN_CASH_PURCHASE = 5;          // Compra, gasto o activo registrado de contado
 }
 
 enum MoneyAccountType {
@@ -121,13 +124,13 @@ message RegisterMovementRequest {
 
 message Movement {
   string id = 1;
-  string number = 2;                          // REC-, PAG- o MOV-, según el origen
+  string number = 2;                          // REC-, FAC-, PAG-, CMP- o MOV-, según el origen
   string date = 3;
   string concept = 4;
   string category = 5;                        // Vacía en una transferencia interna
   MovementType type = 6;
   MovementOrigin origin = 7;
-  PaymentMethod method = 8;                   // Sin valor en una transferencia interna
+  PaymentMethod method = 8;                   // Sin valor en una transferencia y en ventas o compras que no lo registraron
   string amount = 9;
 }
 
@@ -138,10 +141,10 @@ message MovementDetailResponse {
   string party = 4;
   string reference = 5;
   string notes = 6;
-  string source_id = 7;                       // Factura del cobro o compra del pago; vacío si es manual
-  string created_by = 8;                      // Nombre visible del autor
+  string source_id = 7;                       // Factura o compra de origen; vacío si es manual
+  string created_by = 8;                      // Nombre visible del autor; vacío en ventas y compras de contado
   google.protobuf.Timestamp created_at = 9;
-  MoneyAccountRef account = 10;               // Ausente en cobros y pagos: aún no la guardan
+  MoneyAccountRef account = 10;               // Ausente en los registrados antes de pedir la cuenta
   MoneyAccountRef destination_account = 11;
 }
 

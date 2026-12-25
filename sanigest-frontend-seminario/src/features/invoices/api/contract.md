@@ -29,6 +29,8 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
   vacías, ni un `discountPercent` vacío.
 - **Borradores con datos inactivos**: si el cliente o un producto guardados ya no están activos (o ya no existen), el
   formulario muestra el nombre guardado y avisa de que hay que cambiarlo antes de emitir.
+- **Contado** (`features/shared-ledger/model/cashPayment.ts`, común con compras): emitir exige medio de pago y cuenta, y
+  referencia con transferencia o cheque. Un borrador puede dejarlos. Con crédito no se muestran ni se envían.
 - **Emitir**: la fecha de emisión no puede ser futura; un borrador sí la admite.
 - **Errores 400**: `shared/forms/fieldPaths.ts#toFormFieldErrors` traduce `lines[0].quantity` a `lines.0.quantity`;
   `lines.N.itbis` del formulario corresponde a `itbisRate`/`itbisExempt`. La secuencia de NCF agotada o vencida

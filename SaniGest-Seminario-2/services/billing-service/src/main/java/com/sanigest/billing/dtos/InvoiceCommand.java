@@ -21,11 +21,13 @@ public record InvoiceCommand(
     LocalDate dueDate,
     String notes,
     InvoiceStatus status,
-    List<InvoiceLineCommand> lines
+    List<InvoiceLineCommand> lines,
+    CashPayment cashPayment
 ) {
 
     public InvoiceCommand {
         lines = lines == null ? List.of() : List.copyOf(lines);
+        cashPayment = cashPayment == null ? CashPayment.NONE : cashPayment;
     }
 
     /**
@@ -40,7 +42,7 @@ public record InvoiceCommand(
                 : l)
             .toList();
         return new InvoiceCommand(companyId, customerId, receiptType, paymentCondition, issueDate, dueDate, notes,
-            status, priced);
+            status, priced, cashPayment);
     }
 
     /** Sin notas: un log accidental no debe registrar datos fiscales. */

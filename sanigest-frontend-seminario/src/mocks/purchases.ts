@@ -10,7 +10,11 @@ import {
   type PurchaseReceptions, type Reception, type ReceptionStatus,
   type CreateReceptionRequest, type PurchaseStatus, type PurchaseSummary, type PurchasesTotals,
 } from '@/features/purchases/model/types'
+import {
+  CASH_PAYMENT_FIELDS, ONLY_CASH, type CashPaymentValues,
+} from '@/features/shared-ledger/model/cashPayment'
 import { apiBaseUrl } from '@/shared/config/env'
+import { REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { todayIso } from '@/shared/lib/businessDate'
 import { addQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
@@ -36,7 +40,7 @@ const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const COMMON_FIELDS = ['type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition',
-  'dueDate', 'notes', 'status']
+  'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status']
 const FIELDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   PURCHASE: ['lines', 'receptionStatus', 'warehouse'],
   ASSET: ['lines', 'assetCategory'],
@@ -170,6 +174,7 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
     id: s.id, companyId, number: s.number, type: r.type, status: r.status, supplierId: r.supplierId, supplierName: s.supplierName,
     documentDate: r.documentDate, supplierInvoiceNumber: r.supplierInvoiceNumber ?? null, receiptType: r.receiptType,
     ncf: r.ncf ?? null, paymentCondition: r.paymentCondition, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
+    paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines,
     receptionStatus: r.type === 'PURCHASE' ? s.receptionStatus ?? r.receptionStatus : null,
     warehouse: r.type === 'PURCHASE' ? r.warehouse ?? null : null,
@@ -266,6 +271,8 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
   }
   if (body.status !== 'DRAFT' && body.status !== 'REGISTERED') add('status', 'Valor no permitido. Valores: DRAFT, REGISTERED')
   if (body.paymentCondition === 'CASH' && body.dueDate !== undefined) add('dueDate', 'Solo aplica con pago a crédito')
+  if (body.paymentCondition === 'CREDIT') for (const key of CASH_PAYMENT_FIELDS) if (body[key] !== undefined) add(key, ONLY_CASH)
+  if (body.paymentAccount !== undefined && !UUID.test(text(body.paymentAccount))) add('paymentAccount', 'Debe ser un UUID')
   if (body.receiptType === 'OTRO' && body.ncf !== undefined) add('ncf', 'No aplica con este tipo de comprobante')
 
   const rawLines = Array.isArray(body.lines) ? body.lines : []
@@ -281,6 +288,9 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
     type, supplierId: text(body.supplierId), documentDate: text(body.documentDate),
     supplierInvoiceNumber: text(body.supplierInvoiceNumber), receiptType: text(body.receiptType), ncf: text(body.ncf),
     paymentCondition: text(body.paymentCondition), dueDate: text(body.dueDate), notes: text(body.notes),
+    // Un borrador puede no traer el medio: el esquema del formulario siempre tiene uno.
+    paymentMethod: (body.paymentMethod === undefined ? 'CASH' : text(body.paymentMethod)) as CashPaymentValues['paymentMethod'],
+    paymentAccount: text(body.paymentAccount), paymentReference: text(body.paymentReference),
     lines: rawLines.map((line) => {
       const l = (line ?? {}) as Record<string, unknown>
       return {
@@ -295,6 +305,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
   for (const issue of parsed.error?.issues ?? []) add(toApiPath(issue.path) || 'body', issue.message)
 
   if (parsed.success && body.status === 'REGISTERED') {
+    if (body.paymentCondition === 'CASH' && body.paymentMethod === undefined) add('paymentMethod', REQUIRED)
     for (const { path, message } of registrationIssues(parsed.data, todayIso())) add(path.replace(/\.(\d+)/g, '[$1]'), message)
   }
 
@@ -309,7 +320,9 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
     })
   }
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
-  return { request: toPurchaseRequest(parsed.data, body.status as PurchaseStatus) }
+  const request = toPurchaseRequest(parsed.data, body.status as PurchaseStatus)
+  if (body.paymentMethod === undefined) delete request.paymentMethod
+  return { request }
 }
 
 const isReceivable = (s: Stored) => s.request.status === 'REGISTERED' && s.request.type === 'PURCHASE'

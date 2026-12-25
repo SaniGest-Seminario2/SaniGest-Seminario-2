@@ -44,6 +44,8 @@ export type LedgerPaymentFields = {
   amount: string
   paymentDate: string
   method: PaymentMethod
+  /** Id de la cuenta donde entra o de la que sale el dinero. */
+  account: string
   /** `null` si está vacía. */
   reference: string | null
   notes: string | null

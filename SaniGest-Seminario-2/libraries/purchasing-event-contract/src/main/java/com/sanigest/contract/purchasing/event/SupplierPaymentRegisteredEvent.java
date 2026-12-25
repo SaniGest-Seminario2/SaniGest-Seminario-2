@@ -11,6 +11,9 @@ import java.util.UUID;
  * Pago a proveedor registrado ({@code PAG-000001}). Purchasing Service lo publica para que Billing Service lo muestre
  * como egreso en "Ingresos y egresos" (docs/movement-api.md). Un pago es inmutable, así que produce un único evento.
  *
+ * <p>Una compra registrada de contado ({@code CMP-000001}) también se publica aquí: es un egreso sin pago aparte. En ese
+ * caso {@code paymentId} es el id de la compra ({@link Data#ofCashPurchase()}).
+ *
  * <p>Se publica en {@value #DEFAULT_TOPIC} con la empresa como clave de partición. El {@code eventId} se deriva del
  * pago ({@link #eventIdFor}) y el consumidor deduplica por {@code paymentId}.
  *
@@ -31,6 +34,7 @@ public record SupplierPaymentRegisteredEvent(
     public static final int EVENT_VERSION = 1;
     public static final String LOGICAL_NAME = EVENT_TYPE + ".v" + EVENT_VERSION;
     public static final String AGGREGATE_TYPE = "SUPPLIER_PAYMENT";
+    public static final String CASH_PURCHASE_AGGREGATE_TYPE = "CASH_PURCHASE";
     public static final String DEFAULT_TOPIC = "purchasing.supplier-payments.v1";
 
     public enum Method { CASH, TRANSFER, CARD, CHECK }
@@ -41,7 +45,10 @@ public record SupplierPaymentRegisteredEvent(
      * @param expenseCategory nombre de la categoría del gasto; {@code null} fuera de {@code EXPENSE}
      * @param assetCategory   nombre de la categoría del activo; {@code null} fuera de {@code ASSET}
      * @param reference       obligatoria con {@code TRANSFER} y {@code CHECK}
-     * @param createdByName   nombre visible del autor al registrar
+     * @param createdByName   nombre visible del autor al registrar; {@code null} en una compra de contado
+     * @param method          {@code null} solo en una compra de contado que no lo registró
+     * @param accountId       cuenta de dinero de Billing Service de la que salió, sin comprobar; {@code null} si no se
+     *                        registró
      * @param createdAt       instante del registro (no el de publicación)
      */
     public record Data(
@@ -61,7 +68,8 @@ public record SupplierPaymentRegisteredEvent(
         String reference,
         String notes,
         String createdByName,
-        Instant createdAt
+        Instant createdAt,
+        UUID accountId
     ) {
         public Data {
             Objects.requireNonNull(paymentId, "paymentId");
@@ -71,13 +79,20 @@ public record SupplierPaymentRegisteredEvent(
             Objects.requireNonNull(purchaseType, "purchaseType");
             Objects.requireNonNull(supplierName, "supplierName");
             Objects.requireNonNull(paymentDate, "paymentDate");
-            Objects.requireNonNull(method, "method");
             Objects.requireNonNull(amount, "amount");
-            Objects.requireNonNull(createdByName, "createdByName");
             Objects.requireNonNull(createdAt, "createdAt");
             if (companyId <= 0) {
                 throw new IllegalArgumentException("companyId debe ser positivo");
             }
+            if (!paymentId.equals(purchaseId)) {
+                Objects.requireNonNull(method, "method");
+                Objects.requireNonNull(createdByName, "createdByName");
+            }
+        }
+
+        /** Compra registrada de contado, no un pago a crédito. */
+        public boolean ofCashPurchase() {
+            return paymentId.equals(purchaseId);
         }
 
         @Override
@@ -97,7 +112,7 @@ public record SupplierPaymentRegisteredEvent(
 
     public static SupplierPaymentRegisteredEvent of(Instant occurredAt, Data data) {
         return new SupplierPaymentRegisteredEvent(eventIdFor(data.paymentId()), EVENT_TYPE, EVENT_VERSION, occurredAt,
-            AGGREGATE_TYPE, data.paymentId().toString(), data);
+            data.ofCashPurchase() ? CASH_PURCHASE_AGGREGATE_TYPE : AGGREGATE_TYPE, data.paymentId().toString(), data);
     }
 
     /** Identificador estable: el mismo pago siempre produce el mismo id. */

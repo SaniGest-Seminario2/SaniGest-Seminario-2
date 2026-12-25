@@ -150,6 +150,14 @@ message InvoiceLineInput {
   bool itbis_exempt = 6;                      // Solo con itbis_rate 0
 }
 
+enum PaymentMethod {
+  PAYMENT_METHOD_UNSPECIFIED = 0;             // Inválido
+  PAYMENT_METHOD_CASH = 1;
+  PAYMENT_METHOD_TRANSFER = 2;                // Exige referencia
+  PAYMENT_METHOD_CARD = 3;
+  PAYMENT_METHOD_CHECK = 4;                   // Exige referencia
+}
+
 // Campos editables, comunes al alta y la edición. El actor y el NCF nunca viajan en el mensaje.
 message InvoiceInput {
   int64 company_id = 1;
@@ -161,6 +169,11 @@ message InvoiceInput {
   string notes = 7;                           // Opcional (máx. 1000)
   InvoiceStatus status = 8;                   // DRAFT o ISSUED
   repeated InvoiceLineInput lines = 9;        // 1..200
+  // Cómo se cobró de contado: medio y cuenta obligatorios al emitir con CASH, opcionales en borrador; no se admiten
+  // con CREDIT.
+  PaymentMethod payment_method = 10;
+  string payment_account_id = 11;             // UUID de una cuenta de dinero activa
+  string payment_reference = 12;              // Obligatoria al emitir con TRANSFER y CHECK (máx. 50)
 }
 
 message CreateInvoiceRequest {
@@ -240,6 +253,9 @@ message InvoiceResponse {
   google.protobuf.Timestamp updated_at = 23;
   int64 version = 24;
   ElectronicInvoice electronic = 25;          // Ausente si no es electrónica
+  PaymentMethod payment_method = 26;          // UNSPECIFIED a crédito y en las de contado que no lo registraron
+  string payment_account_id = 27;             // Igual que payment_method
+  string payment_reference = 28;
 }
 
 message InvoiceSummary {

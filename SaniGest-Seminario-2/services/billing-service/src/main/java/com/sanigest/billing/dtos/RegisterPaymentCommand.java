@@ -13,6 +13,7 @@ public record RegisterPaymentCommand(
     BigDecimal amount,
     LocalDate paymentDate,
     PaymentMethod method,
+    UUID accountId,
     String reference,
     String notes,
     long invoiceVersion,

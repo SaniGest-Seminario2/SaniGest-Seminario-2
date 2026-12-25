@@ -31,7 +31,7 @@ import java.util.Locale;
 public final class MovementRestMapper {
 
     public static final String TYPES = "INCOME, EXPENSE, INTERNAL_TRANSFER";
-    public static final String ORIGINS = "COLLECTION, SUPPLIER_PAYMENT, MANUAL";
+    public static final String ORIGINS = "COLLECTION, SUPPLIER_PAYMENT, MANUAL, CASH_SALE, CASH_PURCHASE";
     public static final String ACCOUNT_TYPES = "CASH, BANK, CARD";
 
     private static final String TYPE = "MOVEMENT_TYPE_";
@@ -73,7 +73,7 @@ public final class MovementRestMapper {
             m.method(), m.amount(), r.hasAccount() ? ref(r.getAccount()) : null,
             r.hasDestinationAccount() ? ref(r.getDestinationAccount()) : null,
             emptyToNull(r.getParty()), emptyToNull(r.getReference()), emptyToNull(r.getNotes()),
-            emptyToNull(r.getSourceId()), r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
+            emptyToNull(r.getSourceId()), emptyToNull(r.getCreatedBy()), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
     }
 
     private static MovementBody row(Movement m) {

@@ -80,6 +80,7 @@ message CashTender {
   string amount = 2;                          // Recibido por este medio (> 0)
   string reference = 3;                       // Obligatoria con TRANSFER y CHECK (máx. 50)
   string payment_id = 4;                      // Solo en respuestas: el cobro de factura creado (vacío si no aplicó)
+  string account_id = 5;                      // Solo en solicitudes, obligatoria: cuenta de dinero activa que lo recibe
 }
 
 message RegisterCollectionRequest {

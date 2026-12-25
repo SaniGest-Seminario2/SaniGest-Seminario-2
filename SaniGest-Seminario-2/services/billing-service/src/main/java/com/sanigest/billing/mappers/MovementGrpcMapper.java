@@ -131,7 +131,7 @@ public class MovementGrpcMapper {
             .setReference(orEmpty(m.getReference()))
             .setNotes(orEmpty(m.getNotes()))
             .setSourceId(m.getSourceId() == null ? "" : m.getSourceId().toString())
-            .setCreatedBy(m.getCreatedByName())
+            .setCreatedBy(orEmpty(m.getCreatedByName()))
             .setCreatedAt(timestamp(m.getCreatedAt()));
         if (m.getAccountId() != null) builder.setAccount(ref(m.getAccountId(), m.getAccountName()));
         if (m.getDestinationAccountId() != null) {

@@ -71,8 +71,13 @@ documentDate, type, total, balance, paymentStatus, status`.
 Comunes: `type`, `supplierId` (proveedor **ACTIVE** de la empresa; su nombre se guarda), `documentDate`,
 `supplierInvoiceNumber?` (≤ 50), `receiptType` (`CREDITO_FISCAL`, `CONSUMO`, `COMPRAS`, `GASTOS_MENORES`, `OTRO`),
 `ncf?` (`B`+10 dígitos o `E`+12; no se admite con `OTRO`), `paymentCondition` (`CASH`, `CREDIT`), `dueDate`
-(obligatoria con `CREDIT` y ≥ `documentDate`; no se admite con `CASH`), `notes?` (≤ 1000), `status` (`DRAFT` o
+(obligatoria con `CREDIT` y ≥ `documentDate`; no se admite con `CASH`), `paymentMethod`, `paymentAccount` y `paymentReference?` (ver abajo), `notes?` (≤ 1000), `status` (`DRAFT` o
 `REGISTERED`).
+
+De contado, registrar exige `paymentMethod` (`CASH`, `TRANSFER`, `CARD`, `CHECK`) y `paymentAccount` (id de una
+[cuenta de dinero](movement-api.md#cuentas-de-dinero)); con `TRANSFER` o `CHECK`, también `paymentReference` (≤ 50). En
+un borrador son opcionales; con `CREDIT` no se admiten. Aquí solo se comprueba la forma de la cuenta: el catálogo es de
+Billing Service. La ficha los devuelve, y son `null` en lo registrado antes de pedirlos.
 
 Por tipo (las propiedades de otro tipo son `campo no permitido`):
 

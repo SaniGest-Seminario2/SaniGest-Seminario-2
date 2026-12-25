@@ -106,6 +106,7 @@ public class PayableGrpcMapper {
             decimal(request.getAmount(), "amount", errors),
             date(request.getPaymentDate(), "paymentDate", errors),
             toDomain(SupplierPaymentMethod.class, request.getMethod(), METHOD, null, "method", errors),
+            uuid(request.getAccountId(), "account", errors),
             blankToNull(request.getReference()),
             blankToNull(request.getNotes()),
             request.getPurchaseVersion(),

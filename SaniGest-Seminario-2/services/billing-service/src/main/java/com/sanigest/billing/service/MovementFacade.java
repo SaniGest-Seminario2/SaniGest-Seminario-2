@@ -14,6 +14,7 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -23,7 +24,8 @@ import org.springframework.stereotype.Component;
  * Orquesta ingresos y egresos: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la
  * transacción; después delega en {@link MovementService}.
  * <p>
- * <b>Permisos</b>: listado, detalle y cuentas {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT y VIEWER); registrar
+ * <b>Permisos</b>: listado y detalle {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT y VIEWER); la lista de cuentas,
+ * además quien factura, cobra, compra o paga, porque tiene que elegir una ({@link #ACCOUNT_READERS}); registrar
  * y gestionar cuentas {@code FINANCE_MANAGE} (OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que
  * en facturas y cobros).
  */
@@ -33,6 +35,10 @@ public class MovementFacade {
     static final String DUPLICATE_SUBMISSION = "El movimiento ya se está registrando; recargue el listado";
     private static final String READ = BillingPermission.FINANCE_READ.name();
     private static final String MANAGE = BillingPermission.FINANCE_MANAGE.name();
+    /** Basta uno. */
+    static final Set<String> ACCOUNT_READERS = Set.of(READ, BillingPermission.INVOICES_CREATE.name(),
+        BillingPermission.PAYMENTS_CREATE.name(), BillingPermission.PURCHASES_CREATE.name(),
+        BillingPermission.EXPENSES_CREATE.name(), BillingPermission.PAYABLES_MANAGE.name());
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -50,7 +56,7 @@ public class MovementFacade {
     }
 
     public List<MoneyAccount> accounts(long companyId, String authorization) {
-        permissions.requirePermission(companyId, READ, authorization);
+        permissions.requireAnyPermission(companyId, ACCOUNT_READERS, authorization);
         return accounts.list(companyId);
     }
 

@@ -9,15 +9,21 @@ Un **movimiento** es una entrada o salida efectiva de dinero. Es inmutable: no s
 | `origin` | Tipo | `number` | `sourceId` | De dónde sale |
 |---|---|---|---|---|
 | `COLLECTION` | `INCOME` | `REC-…` | factura | `invoice_payments` ([receivable-api.md](receivable-api.md)) |
+| `CASH_SALE` | `INCOME` | `FAC-…` | factura | `invoices` emitidas de contado ([invoice-api.md](invoice-api.md)) |
 | `SUPPLIER_PAYMENT` | `EXPENSE` | `PAG-…` | compra | Purchasing Service, por Kafka ([payable-api.md](payable-api.md)) |
+| `CASH_PURCHASE` | `EXPENSE` | `CMP-…` | compra | Purchasing Service, por el mismo topic ([purchase-api.md](purchase-api.md)) |
 | `MANUAL` | cualquiera | `MOV-…`, correlativo por empresa | `null` | `manual_movements`, registrado por esta API |
 
 - Un cobro en caja (`RCJ-…`, [cash-api.md](cash-api.md)) ya crea sus `REC-…`: solo se listan estos, o se contaría dos
   veces.
 - Una transferencia interna mueve dinero entre cuentas propias: se lista, pero no suma en ningún total. Su `category`,
   su `method` y su `party` son `null`.
-- Los cobros y pagos no guardan la cuenta: su `account` es `null`.
-- Categoría de un cobro: "Cobros de clientes". La de un pago sale de la compra: "Compras de mercancía", o la categoría
+- La fecha de una venta de contado es la de emisión; la de una compra de contado, la del documento. Las de importe 0 no
+  se listan. Su `createdBy` es `null`: la factura y la compra no guardan quién las registró.
+- Lo registrado antes de pedir la cuenta tiene `account: null`, y las operaciones de contado también `method: null`. No se
+  les asigna una por defecto. El filtro `method` no las devuelve.
+- Categoría de un cobro: "Cobros de clientes"; de una venta de contado: "Ventas de contado". La de un pago o una compra
+  de contado sale de la compra: "Compras de mercancía", o la categoría
   del gasto o del activo ("Alquiler", "Mobiliario"…).
 
 ### Cuentas de dinero
@@ -43,18 +49,23 @@ Frontend ──REST──▶ gateway-service ──gRPC MovementService──▶
 ```
 
 - **Dueño: billing-service.** Ya tiene los cobros, así que no se duplican. La entidad de solo lectura `Movement`
-  (`@Subselect`) une las tres fuentes; filtros, paginación y resumen se calculan sobre ella en la base.
+  (`@Subselect`) une las cuatro tablas; filtros, paginación y resumen se calculan sobre ella en la base.
 - `MovementFacade` autoriza fuera de la transacción; `MovementService @Transactional` lee y registra.
 - Contrato: `libraries/billing-contract/src/main/proto/movement.proto`. Cliente:
   `libraries/grpc-communication/.../billing/MovementServiceClient`.
 - Matriz service-auth: gateway → `sanigest.billing.v1.MovementService/*` en `config-data/billing-service.yml`.
 - Esquema: `db/movements.sql`.
 
-### Pagos a proveedores (`purchasing.supplier-payments.v1`)
+### Pagos a proveedores y compras de contado (`purchasing.supplier-payments.v1`)
 
 - Evento `SupplierPaymentRegisteredEvent` (`libraries/purchasing-event-contract`). Purchasing lo guarda en su outbox en la
   misma transacción que el pago. Clave = `companyId`.
-- Los pagos anteriores a este evento se registran al arrancar purchasing-service (`SupplierPaymentBackfill`).
+- Una compra de contado se publica al registrarla, con `paymentId` igual a `purchaseId`: así la distingue Billing.
+- El evento lleva la cuenta elegida. Purchasing no comprueba que exista (el catálogo es de Billing): si no es de la
+  empresa, Billing guarda el movimiento sin cuenta.
+- **Orden de despliegue: billing-service antes que purchasing-service.** Una versión anterior de Billing rechazaría las
+  compras de contado antiguas, que llegan sin medio de pago.
+- Los pagos y las compras de contado anteriores a este evento se registran al arrancar purchasing-service (`SupplierPaymentBackfill`).
 - Billing los copia en `supplier_payment_movements`. La clave primaria `payment_id` descarta las reentregas. Un mensaje
   inválido va a `rejected_movement_messages` (solo coordenadas y motivo) y no detiene el topic.
 - Consistencia eventual: un pago aparece aquí poco después de registrarse. Con Kafka caído, aparece al recuperarse.
@@ -70,7 +81,8 @@ Frontend ──REST──▶ gateway-service ──gRPC MovementService──▶
 
 | Acción | Permiso | Roles |
 |---|---|---|
-| Listado, detalle y cuentas | `FINANCE_READ` | OWNER, ADMIN, ACCOUNTANT, VIEWER |
+| Listado y detalle | `FINANCE_READ` | OWNER, ADMIN, ACCOUNTANT, VIEWER |
+| Leer las cuentas | `FINANCE_READ` o uno de los que registran dinero: `INVOICES_CREATE`, `PAYMENTS_CREATE`, `PURCHASES_CREATE`, `EXPENSES_CREATE`, `PAYABLES_MANAGE` | Los de cada permiso |
 | Registrar; crear y editar cuentas | `FINANCE_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
 
 El CSV se arma en el navegador y lo limita `REPORTS_EXPORT`, solo en el frontend.
@@ -98,7 +110,7 @@ Del más reciente al más antiguo; no hay parámetro de orden. Parámetros, todo
 | `search` | número, concepto o referencia (≤ 100), sin distinguir mayúsculas ni acentos |
 | `from`, `to` | `AAAA-MM-DD`, sobre `date`, ambos incluidos |
 | `type` | `INCOME`, `EXPENSE`, `INTERNAL_TRANSFER` |
-| `origin` | `COLLECTION`, `SUPPLIER_PAYMENT`, `MANUAL` |
+| `origin` | `COLLECTION`, `CASH_SALE`, `SUPPLIER_PAYMENT`, `CASH_PURCHASE`, `MANUAL` |
 | `method` | `CASH`, `TRANSFER`, `CARD`, `CHECK` |
 | `category` | texto exacto (≤ 100), de `summary.categories` |
 | `page`, `size` | base 0; 1–100 (20 por defecto) |
@@ -185,7 +197,5 @@ Categorías:
 
 ## Pendiente
 
-- **Ventas y compras de contado**: nacen pagadas y no generan `REC-` ni `PAG-`, así que no aparecen aquí y el flujo de
-  efectivo queda incompleto. Tampoco guardan el medio de pago.
-- **Saldos inicial y final**: hace falta lo anterior y que cobros y pagos indiquen la cuenta.
+- **Saldos inicial y final**: hace falta que la empresa indique el saldo de partida de cada cuenta.
 - Anular un movimiento manual, adjuntar el documento de soporte y exportar en el servidor.

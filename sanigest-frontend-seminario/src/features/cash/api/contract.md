@@ -27,6 +27,7 @@ el mismo PR.
 - **Listado**: del más reciente al más antiguo; no hay parámetro de orden. `size` ≤ 100.
 - **Cuerpos exactos** (el backend rechaza propiedades desconocidas): `notes: null` si está vacía; `reference` solo si
   tiene valor y nunca en efectivo.
+- **Cuenta**: cada medio lleva `account`, el id de la cuenta de dinero donde entra. Las respuestas no la devuelven.
 - **Cambio** (`model/cashMath.ts`): mismas reglas que `CashPolicy.split`. `appliedByTender` descuenta el cambio del
   **último** medio en efectivo. Tras cobrar, el recibo muestra los importes del servidor.
 - **Recibo**: el número es `RCJ-…`. Cada medio con `paymentId` muestra su cobro de factura `REC-…`, leído del

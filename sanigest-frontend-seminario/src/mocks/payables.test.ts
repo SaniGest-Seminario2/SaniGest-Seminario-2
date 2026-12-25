@@ -31,7 +31,7 @@ async function call(method: string, path: string, { body, key }: { body?: unknow
 const list = async (query = '') => (await call('GET', `/payables${query}`)).data as { items: Row[]; totalElements: number; summary: Record<string, string> }
 const detail = async (i: number) => (await call('GET', `/payables/${idOf(i)}`)).data as Row & { purchaseVersion: number; documentDate: string; payments: Json[] }
 const pay = (i: number, body: Json, key?: string) => call('POST', `/purchases/${idOf(i)}/payments`, { body, key })
-const valid = (purchaseVersion: number, changes: Json = {}) => ({ amount: '100.00', paymentDate: TODAY, method: 'CASH', purchaseVersion, ...changes })
+const valid = (purchaseVersion: number, changes: Json = {}) => ({ amount: '100.00', paymentDate: TODAY, method: 'CASH', account: '00000000-0000-4000-ac00-000100000000', purchaseVersion, ...changes })
 
 describe('mock de cuentas por pagar', () => {
   it('15 cuentas de los tres tipos: por vencer, en cada tramo, 3 parciales y 2 pagadas; proveedores repetidos', async () => {

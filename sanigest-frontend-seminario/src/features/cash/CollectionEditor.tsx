@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useGetReceivableQuery } from '@/features/receivables/api/receivablesApi'
+import { AccountField } from '@/features/shared-ledger/AccountField'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
@@ -23,6 +24,7 @@ export const ADD_TENDER = '+ Agregar medio'
 const METHOD_OPTIONS = TENDER_METHODS.map((value) => ({ value, label: TENDER_METHOD_LABELS[value] }))
 
 type Line = TenderDraft & { key: number }
+const emptyLine = (key: number): Line => ({ key, method: 'CASH', account: '', amount: '', reference: '' })
 
 type Props = {
   invoiceId: string
@@ -59,7 +61,7 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
   const { refetch: refetchSession } = useGetCurrentSessionQuery({ companyId })
   const [createCollection] = useCreateCollectionMutation()
   const nextKey = useRef(1)
-  const [lines, setLines] = useState<Line[]>([{ key: 0, method: 'CASH', amount: '', reference: '' }])
+  const [lines, setLines] = useState<Line[]>([emptyLine(0)])
   const [notes, setNotes] = useState('')
   const [touched, setTouched] = useState(false)
   const [notice, setNotice] = useState<{ text: string; retry?: CreateCollectionRequest } | null>(null)
@@ -115,7 +117,7 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
       <div className={styles.section}>
         <h3>Medios de pago</h3>
         <Button variant="secondary" disabled={lines.length >= MAX_TENDERS}
-          onClick={() => setLines((all) => [...all, { key: nextKey.current++, method: 'CASH', amount: '', reference: '' }])}>
+          onClick={() => setLines((all) => [...all, emptyLine(nextKey.current++)])}>
           {ADD_TENDER}
         </Button>
       </div>
@@ -126,6 +128,8 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
           <fieldset key={line.key} className={styles.tender} aria-label={`Medio de pago ${i + 1}`} style={{ minInlineSize: 0 }}>
             <SelectField label="Método" required options={METHOD_OPTIONS} value={line.method}
               onChange={(event) => update(line.key, { method: event.target.value as TenderMethod })} />
+            <AccountField method={line.method} value={line.account} error={touched || line.amount !== '' ? e.account : undefined}
+              onChange={(account) => update(line.key, { account })} onSuggest={(account) => update(line.key, { account })} />
             <MoneyInput label="Monto recibido (RD$)" showPrefix={false} required allowEmpty value={line.amount}
               error={touched || line.amount !== '' ? e.amount : undefined} onChange={(amount) => update(line.key, { amount })} />
             {line.method !== 'CASH' && (

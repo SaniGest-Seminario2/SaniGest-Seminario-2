@@ -65,7 +65,7 @@ class PayableFacadeTest {
 
     private static RegisterSupplierPaymentCommand pay() {
         return new RegisterSupplierPaymentCommand(10, ID, new BigDecimal("10.00"), TODAY, SupplierPaymentMethod.CASH,
-            null, null, 1, KEY);
+            com.sanigest.purchasing.support.PurchaseCommands.ACCOUNT, null, null, 1, KEY);
     }
 
     private static Purchase stored(PurchaseType type) {

@@ -8,6 +8,7 @@ import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Actions, Alert, Button, Modal, MoneyInput, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
+import { AccountField } from './AccountField'
 import {
   AMOUNT_OVER_BALANCE, balanceAfter, ledgerPaymentSchema, NOTES_MAX, PAYMENT_FORM_FIELDS, paymentFormDefaults, REFERENCE_MAX,
   toLedgerPaymentFields, type LedgerPaymentMessages, type PaymentFormOutput, type PaymentFormValues,
@@ -203,6 +204,10 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
       <TextField label="Fecha" type="date" required min={a.minDate} max={today} disabled={paid}
         hint={texts.dateHint(formatBusinessDate(a.minDate))} error={errors.paymentDate?.message} {...register('paymentDate')} />
       <SelectField label="Método" required options={METHOD_OPTIONS} disabled={paid} error={errors.method?.message} {...register('method')} />
+      <Controller control={control} name="account" render={({ field, fieldState }) => (
+        <AccountField method={method} {...field} disabled={paid} error={fieldState.error?.message}
+          onSuggest={(id) => setValue('account', id, { shouldValidate: id !== '' })} />
+      )} />
       <TextField label="Referencia" placeholder="Ej.: 000123456" required={needsReference} maxLength={REFERENCE_MAX} disabled={paid} autoComplete="off"
         hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.reference?.message} {...register('reference')} />
       <TextAreaField label="Notas" placeholder="Información adicional..." maxLength={NOTES_MAX} rows={3} disabled={paid} error={errors.notes?.message} {...register('notes')} />

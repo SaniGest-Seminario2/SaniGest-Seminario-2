@@ -9,6 +9,7 @@ import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
+import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createPurchasesHandlers, resetPurchasesMock } from '@/mocks/purchases'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
@@ -35,6 +36,7 @@ afterEach(() => {
   server.resetHandlers()
   resetPurchasesMock()
   resetProductsMock()
+  resetMovementsMock()
   resetSuppliersMock()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
@@ -72,6 +74,7 @@ function setup(entry: InitialEntry, { permissions = ALL } = {}) {
     ...createPurchasesHandlers({ latencyMs: 0 }),
     ...createSuppliersHandlers({ latencyMs: 0 }),
     ...createProductsHandlers({ latencyMs: 0 }),
+    ...createMovementsHandlers({ latencyMs: 0 }),
   )
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
@@ -271,6 +274,8 @@ describe('formulario', () => {
   async function fillPurchase() {
     await userEvent.selectOptions(select(/^Proveedor/), 'OfiCentro Dominicana')
     await userEvent.selectOptions(within(line(1)).getByLabelText(/^Producto del catálogo/), 'Papel bond A4')
+    await waitFor(() => expect(optionsOf(select(/^Cuenta\*?$/))).toContain('Caja chica'))
+    await userEvent.selectOptions(select(/^Cuenta\*?$/), 'Caja chica')
   }
 
   it('estructura de la maqueta, hoy por defecto, costo propuesto del catálogo y totales', async () => {
@@ -393,6 +398,24 @@ describe('formulario', () => {
     expect(writes[0].body.status).toBe('DRAFT')
   })
 
+  it('contado: registrar exige la cuenta y, con cheque, la referencia; con crédito no se piden', async () => {
+    const { writes } = await openNew()
+    await fillPurchase()
+    await userEvent.type(field(/^NCF o e-NCF/), 'B0100000001')
+    await userEvent.selectOptions(select(/^Medio de pago/), 'Cheque')
+    // La caja elegida no corresponde a un cheque, y hay dos bancos: se vuelve a preguntar.
+    await waitFor(() => expect(select(/^Cuenta\*?$/).value).toBe(''))
+    await userEvent.click(button('Registrar operación'))
+    await waitFor(() => expect(select(/^Cuenta\*?$/).getAttribute('aria-invalid')).toBe('true'))
+    expect(field(/^Referencia del pago/).getAttribute('aria-invalid')).toBe('true')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Crédito')
+    expect(screen.queryByLabelText(/^Cuenta\*?$/)).toBeNull()
+    await userEvent.click(button('Registrar operación'))
+    expect(await screen.findByRole('dialog', { name: '¿Registrar la operación?' })).toBeTruthy()
+    expect(writes).toHaveLength(0)
+  })
+
   it('"Registrar operación" confirma que no podrá editarse y registra', async () => {
     const { writes } = await openNew()
     await fillPurchase()
@@ -404,7 +427,9 @@ describe('formulario', () => {
     await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Registrar operación' }))
     await screen.findByText('Operación guardada')
     expect(writes).toHaveLength(1)
-    expect(writes[0].body.status).toBe('REGISTERED')
+    expect(writes[0].body).toMatchObject({ status: 'REGISTERED', paymentMethod: 'CASH', paymentAccount: accountIdOf(1, 'PETTY_CASH') })
+    expect(await screen.findByText('Caja chica', { selector: 'dd' })).toBeTruthy()
+    expect(screen.getByText('Efectivo', { selector: 'dd' })).toBeTruthy()
     expect(await screen.findByText('Pagado', { selector: 'span' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
   })
@@ -488,7 +513,7 @@ describe('edición de borradores', () => {
 
   it('409 porque otra sesión lo registró: ya no se puede editar', async () => {
     await openEdit(DRAFT)
-    await editElsewhere(DRAFT, { status: 'REGISTERED' })
+    await editElsewhere(DRAFT, { status: 'REGISTERED', paymentMethod: 'CASH', paymentAccount: accountIdOf(1, 'GENERAL_CASH') })
     await userEvent.type(field('Observaciones'), 'Mío')
     await userEvent.click(button('Guardar borrador'))
     expect(await screen.findByText(ALREADY_REGISTERED)).toBeTruthy()

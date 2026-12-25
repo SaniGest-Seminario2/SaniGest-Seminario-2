@@ -49,6 +49,10 @@ public class SupplierPayment {
     @Column(nullable = false, updatable = false, length = 20)
     private SupplierPaymentMethod method;
 
+    /** Cuenta de dinero (Billing Service) de la que salió; {@code null} en los registrados antes de pedirla. */
+    @Column(name = "account_id", updatable = false)
+    private UUID accountId;
+
     @Column(updatable = false, length = 50)
     private String reference;
 
@@ -72,8 +76,8 @@ public class SupplierPayment {
     protected SupplierPayment() {}
 
     public static SupplierPayment create(Purchase purchase, String number, BigDecimal amount, LocalDate paymentDate,
-            SupplierPaymentMethod method, String reference, String notes, UUID idempotencyKey, UUID createdBy,
-            String createdByName) {
+            SupplierPaymentMethod method, UUID accountId, String reference, String notes, UUID idempotencyKey,
+            UUID createdBy, String createdByName) {
         var payment = new SupplierPayment();
         payment.id = UUID.randomUUID();
         payment.companyId = purchase.getCompanyId();
@@ -82,6 +86,7 @@ public class SupplierPayment {
         payment.amount = Objects.requireNonNull(amount, "amount");
         payment.paymentDate = Objects.requireNonNull(paymentDate, "paymentDate");
         payment.method = Objects.requireNonNull(method, "method");
+        payment.accountId = Objects.requireNonNull(accountId, "accountId");
         payment.reference = reference;
         payment.notes = notes;
         payment.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
@@ -103,6 +108,7 @@ public class SupplierPayment {
     public BigDecimal getAmount() { return amount; }
     public LocalDate getPaymentDate() { return paymentDate; }
     public SupplierPaymentMethod getMethod() { return method; }
+    public UUID getAccountId() { return accountId; }
     public String getReference() { return reference; }
     public String getNotes() { return notes; }
     public UUID getIdempotencyKey() { return idempotencyKey; }

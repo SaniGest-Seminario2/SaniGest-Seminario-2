@@ -490,6 +490,34 @@ describe('detalle', () => {
     expect(originLink()?.getAttribute('href')).toBe(`/payables/${sourceIdOf(1, PAYMENT)}`)
   })
 
+  it.each([
+    ['CASH_SALE', 'INCOME', 'Ventas de contado', '/invoices', 'INVOICES_READ'],
+    ['CASH_PURCHASE', 'EXPENSE', 'Compras de contado', '/purchases', 'PURCHASES_READ'],
+  ] as const)('%s antigua: sin medio, cuenta ni autor, con enlace a su documento', async (origin, type, label, path, permission) => {
+    vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
+    vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
+    const sourceId = sourceIdOf(1, 0)
+    const page = pageData()
+    const item = { ...page.items[0], origin, type, method: null }
+    const { user } = setup('/movements', { permissions: [...ACCOUNTANT, permission] })
+    server.use(
+      http.get(LIST_URL, () => ok({ ...page, items: [item] })),
+      http.get(`${LIST_URL}/:id`, () => ok({
+        ...item, account: null, destinationAccount: null, party: null, reference: null, notes: null, sourceId, createdBy: null,
+        createdAt: '2026-12-23T15:00:00.000Z',
+      })),
+    )
+    await screen.findByText('REC-900024')
+    expect(within(rows()[0]).getByText('No especificado')).toBeTruthy()
+    await user.click(within(rows()[0]).getByRole('button', { name: 'Ver detalle' }))
+    await within(dialog()).findByText('Registrado por')
+    expect(dd('Origen')).toBe(label)
+    expect(dd('Medio')).toBe('No especificado')
+    expect(dd('Cuenta')).toBe(NO_ACCOUNT)
+    expect(dd('Registrado por')).not.toContain('null')
+    expect(originLink()?.getAttribute('href')).toBe(`${path}/${sourceId}`)
+  })
+
   it('oculto en Manual y sin acceso al módulo de origen', async () => {
     await open(MANUAL)
     expect(dd('Cuenta')).toBe('Banco Popular')

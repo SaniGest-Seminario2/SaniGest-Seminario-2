@@ -20,6 +20,7 @@ import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.support.Invoices;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -52,6 +53,7 @@ class SaleServiceIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         paymentRepository.deleteAll();
         invoiceRepository.deleteAll();
         jdbc.update("DELETE FROM invoice_sequences");
@@ -70,7 +72,8 @@ class SaleServiceIntegrationTest {
 
     private void pay(Invoice invoice, String amount) {
         receivables.register(new RegisterPaymentCommand(invoice.getCompanyId(), invoice.getId(),
-            new BigDecimal(amount), LocalDate.parse("2027-01-10"), PaymentMethod.CASH, null, null,
+            new BigDecimal(amount), LocalDate.parse("2027-01-10"), PaymentMethod.CASH,
+            Invoices.account(invoice.getCompanyId()), null, null,
             invoice.getVersion(), UUID.randomUUID()), ACTOR, "Ana", TODAY);
     }
 

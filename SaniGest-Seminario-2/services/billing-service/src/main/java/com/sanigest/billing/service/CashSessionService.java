@@ -63,16 +63,18 @@ public class CashSessionService {
     private final InvoiceRepository invoices;
     private final PaymentRepository payments;
     private final PaymentNumberSequence paymentNumbers;
+    private final MoneyAccountService accounts;
 
     public CashSessionService(CashSessionRepository sessions, CashCollectionRepository collections,
             CashNumberSequence numbers, InvoiceRepository invoices, PaymentRepository payments,
-            PaymentNumberSequence paymentNumbers) {
+            PaymentNumberSequence paymentNumbers, MoneyAccountService accounts) {
         this.sessions = sessions;
         this.collections = collections;
         this.numbers = numbers;
         this.invoices = invoices;
         this.payments = payments;
         this.paymentNumbers = paymentNumbers;
+        this.accounts = accounts;
     }
 
     @Transactional(readOnly = true)
@@ -204,11 +206,12 @@ public class CashSessionService {
         for (int i = 0; i < command.tenders().size(); i++) {
             var t = command.tenders().get(i);
             var applied = split.appliedByTender().get(i);
+            accounts.requireActive(command.companyId(), t.accountId(), "tenders[" + i + "].account");
             UUID paymentId = null;
             if (applied.signum() > 0) {
                 var payment = Payment.create(invoice, paymentNumbers.next(command.companyId()), applied, today,
-                    t.method(), t.reference(), command.notes(), paymentKey(command.idempotencyKey(), i), actorId,
-                    actorName);
+                    t.method(), t.accountId(), t.reference(), command.notes(),
+                    paymentKey(command.idempotencyKey(), i), actorId, actorName);
                 invoice.applyPayment(applied);
                 payments.save(payment);
                 paymentId = payment.getId();

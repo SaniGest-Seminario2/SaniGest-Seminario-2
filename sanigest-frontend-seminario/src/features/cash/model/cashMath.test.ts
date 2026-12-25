@@ -4,7 +4,7 @@ import {
   toTenders, validateCollection, type TenderDraft,
 } from './cashMath'
 
-const t = (method: TenderDraft['method'], amount: string, reference = ''): TenderDraft => ({ method, amount, reference })
+const t = (method: TenderDraft['method'], amount: string, reference = ''): TenderDraft => ({ method, account: 'c1', amount, reference })
 
 describe('cobro en caja: recibido, aplicado, cambio y nuevo saldo', () => {
   it('decimales exactos (0.10 + 0.20 = 0.30, sin errores de coma flotante)', () => {
@@ -49,14 +49,22 @@ describe('cobro en caja: recibido, aplicado, cambio y nuevo saldo', () => {
     expect(validateCollection('100.00', Array.from({ length: 6 }, () => t('CASH', '1.00')), '').errors.tenders).toBe(TENDERS_RANGE)
   })
 
+  it('cada medio necesita su cuenta', () => {
+    const r = validateCollection('100.00', [t('CASH', '10.00'), { ...t('CARD', '10.00'), account: '' }], '')
+    expect(r.errors.lines.map((l) => l.account)).toEqual([undefined, 'Es obligatorio'])
+    expect(r.valid).toBe(false)
+  })
+
   it('al cuerpo: referencia recortada, y solo si tiene valor (nunca en efectivo)', () => {
     const body = toTenders([t('CASH', '1.00', 'x'), t('TRANSFER', '2.00', ' T-1 '), t('CARD', '3.00', '  ')])
     expect(body).toEqual([
-      { method: 'CASH', amount: '1.00' },
-      { method: 'TRANSFER', amount: '2.00', reference: 'T-1' },
-      { method: 'CARD', amount: '3.00' },
+      { method: 'CASH', account: 'c1', amount: '1.00' },
+      { method: 'TRANSFER', account: 'c1', amount: '2.00', reference: 'T-1' },
+      { method: 'CARD', account: 'c1', amount: '3.00' },
     ])
-    expect(body.map((b) => Object.keys(b))).toEqual([['method', 'amount'], ['method', 'amount', 'reference'], ['method', 'amount']])
+    expect(body.map((b) => Object.keys(b))).toEqual([
+      ['method', 'account', 'amount'], ['method', 'account', 'amount', 'reference'], ['method', 'account', 'amount'],
+    ])
   })
 })
 

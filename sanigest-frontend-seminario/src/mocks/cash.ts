@@ -291,10 +291,10 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const rawTenders = Array.isArray(body.tenders) ? body.tenders.map(asObject) : null
       if (!rawTenders || rawTenders.some((t) => !t)) errors.push('tenders: Debe ser una lista de medios de pago')
       const tenders = (rawTenders ?? []).filter((t) => t !== null).map((t) => ({
-        method: t.method as TenderMethod, amount: typeof t.amount === 'string' ? t.amount : '',
+        method: t.method as TenderMethod, account: typeof t.account === 'string' ? t.account : '', amount: typeof t.amount === 'string' ? t.amount : '',
         reference: typeof t.reference === 'string' ? t.reference : '',
       }))
-      for (const [i, t] of (rawTenders ?? []).entries()) if (t) errors.push(...unknownFields(t, ['method', 'amount', 'reference']).map((e) => `tenders[${i}].${e}`))
+      for (const [i, t] of (rawTenders ?? []).entries()) if (t) errors.push(...unknownFields(t, ['method', 'account', 'amount', 'reference']).map((e) => `tenders[${i}].${e}`))
       tenders.forEach((t, i) => { if (!TENDER_METHODS.includes(t.method)) errors.push(`tenders[${i}].method: Valor no permitido. Valores: ${TENDER_METHODS.join(', ')}`) })
       const notes = typeof body.notes === 'string' ? body.notes : ''
       if (errors.length > 0) return invalid(errors)
@@ -327,7 +327,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
         const paid = await fetch(`${apiBaseUrl}/companies/${ctx.companyId}/invoices/${invoiceId}/payments`, {
           method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
           body: JSON.stringify({
-            amount: fromCents(p.applied), paymentDate: todayIso(now()), method: p.method, reference: p.reference,
+            amount: fromCents(p.applied), paymentDate: todayIso(now()), method: p.method, account: p.account, reference: p.reference,
             notes: notes.trim() || null, invoiceVersion: version,
           }),
         })
@@ -341,7 +341,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const collection: Collection = {
         id: crypto.randomUUID(), number: `RCJ-${pad(ctx.current.nextCollection++, 6)}`, invoiceId,
         invoiceNumber: invoice.invoiceNumber, customerName: invoice.customerName, received: totals.received, applied: totals.applied,
-        change: totals.change, tenders: sent.map((t, i) => ({ ...t, paymentId: paymentIds[i] })), notes: notes.trim() || null,
+        change: totals.change, tenders: sent.map(({ method, amount, reference }, i) => ({ method, amount, reference, paymentId: paymentIds[i] })), notes: notes.trim() || null,
         createdAt: now().toISOString(),
       }
       session.collections.push(collection)

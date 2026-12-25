@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  Controller, useFieldArray, useForm, useWatch, type Resolver, type UseFormSetError,
+  Controller, useFieldArray, useForm, useWatch, type Control, type Resolver, type UseFormSetError, type UseFormSetValue,
 } from 'react-hook-form'
 import { Link } from 'react-router'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
@@ -12,6 +12,8 @@ import { CustomerPicker } from '@/features/customers/CustomerPicker'
 import { useGetProductQuery, useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductPicker } from '@/features/products/ProductPicker'
+import { CashPaymentFields } from '@/features/shared-ledger/CashPaymentFields'
+import { cashPaymentIssues, type CashPaymentValues } from '@/features/shared-ledger/model/cashPayment'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
@@ -142,6 +144,12 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
     if (future) setError('issueDate', { message: DATE_IN_FUTURE }, { shouldFocus: true })
     return future
   }
+  /** El medio de pago y la cuenta solo pueden faltar en un borrador. */
+  function rejectMissingPayment(values: InvoiceFormOutput) {
+    const issues = cashPaymentIssues(values)
+    issues.forEach(({ path, message }, i) => setError(path, { message }, { shouldFocus: i === 0 }))
+    return issues.length > 0
+  }
   const isCredit = paymentCondition === 'CREDIT'
   const noTaxId = customerId !== '' && customerTaxId.trim() === ''
 
@@ -209,8 +217,8 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
       <FormNotice>{notice}</FormNotice>
       {/* Enter o "Emitir factura" piden confirmación; "Guardar borrador" guarda directamente. */}
       <form onSubmit={(event) => void handleSubmit((values) => {
-        // Se evalúan ambas para mostrar todos los errores a la vez.
-        const rejected = [rejectFutureDate(values), rejectOverStock(values)].includes(true)
+        // Se evalúan todas para mostrar todos los errores a la vez.
+        const rejected = [rejectFutureDate(values), rejectMissingPayment(values), rejectOverStock(values)].includes(true)
         if (!rejected) setToIssue(values)
       })(event)} noValidate>
         <div className={styles.heading}>
@@ -244,6 +252,10 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
           <TextField label="Fecha de emisión" type="date" required {...register('issueDate')} error={errors.issueDate?.message} />
           <TextField label="Fecha de vencimiento" type="date" required={isCredit} disabled={!isCredit} min={isCredit ? issueDate : undefined}
             {...register('dueDate')} error={isCredit ? errors.dueDate?.message : undefined} />
+          {!isCredit && (
+            <CashPaymentFields control={control as unknown as Control<CashPaymentValues>}
+              setValue={setValue as unknown as UseFormSetValue<CashPaymentValues>} />
+          )}
         </div>
 
         <div className={styles.section}>

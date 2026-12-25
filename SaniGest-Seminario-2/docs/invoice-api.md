@@ -82,12 +82,15 @@ Base: `/companies/{companyId}/invoices`. Respuestas con el envoltorio `{ success
 ### Ficha
 
 `id, companyId, number, status (DRAFT | ISSUED), receiptType, ncf, customerId, customerName, customerTaxId,
-paymentCondition, issueDate, dueDate, notes, lines[], totals { subtotal, discount, itbis, total }, balance,
+paymentCondition, issueDate, dueDate, notes, paymentMethod, paymentAccount, paymentReference, lines[], totals { subtotal, discount, itbis, total }, balance,
 paymentStatus, version, createdAt, updatedAt`.
 
 Cada línea: `productId, productName, productType (PRODUCT | SERVICE), quantity, unitPrice, discountPercent, itbisRate,
 itbisExempt, subtotal, discount, itbis, total`. Nombre y tipo del producto, y nombre y documento del cliente, son los
 del momento de guardar.
+
+`paymentMethod`, `paymentAccount` y `paymentReference` son `null` a crédito y en las facturas de contado anteriores a que
+se pidieran.
 
 ### Cuerpo de escritura
 
@@ -98,6 +101,8 @@ del momento de guardar.
 | `paymentCondition` | `CASH` o `CREDIT` |
 | `issueDate` | `AAAA-MM-DD`. Al emitir, no posterior a hoy (400 en `issueDate`) |
 | `dueDate` | Obligatoria con `CREDIT` y ≥ `issueDate`; con `CASH`, 400 `dueDate: Solo aplica con pago a crédito` |
+| `paymentMethod`, `paymentAccount` | Medio (`CASH`, `TRANSFER`, `CARD`, `CHECK`) e id de una [cuenta](movement-api.md#cuentas-de-dinero) activa. Obligatorios al emitir de contado, opcionales en un borrador; con `CREDIT`, 400 |
+| `paymentReference?` | ≤ 50. Obligatoria al emitir de contado con `TRANSFER` o `CHECK`; con `CREDIT`, 400 |
 | `notes?` | ≤ 1000 |
 | `status` | `DRAFT` o `ISSUED` |
 | `lines` | 1–200 de `{ productId, quantity, unitPrice, discountPercent?, itbisRate, itbisExempt? }` |

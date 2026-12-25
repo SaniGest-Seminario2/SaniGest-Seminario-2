@@ -31,6 +31,7 @@ class CashSessionGatewayControllerTest {
     private static final String TOKEN = "Bearer test-token";
     private static final String SESSION = "00000000-0000-4000-a000-000000000001";
     private static final String INVOICE = "00000000-0000-4000-c000-000100000011";
+    private static final String ACCOUNT = "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b";
     private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
 
     private final List<ListSessionsRequest> listed = Collections.synchronizedList(new ArrayList<>());
@@ -70,8 +71,8 @@ class CashSessionGatewayControllerTest {
         body.put("invoiceId", INVOICE);
         body.put("invoiceVersion", 3);
         body.put("sessionVersion", 2);
-        body.put("tenders", List.of(Map.of("method", "CASH", "amount", "3000.00"),
-            Map.of("method", "TRANSFER", "amount", "100.00", "reference", "TRX-1")));
+        body.put("tenders", List.of(Map.of("method", "CASH", "account", ACCOUNT, "amount", "3000.00"),
+            Map.of("method", "TRANSFER", "account", ACCOUNT, "amount", "100.00", "reference", "TRX-1")));
         return body;
     }
 
@@ -142,6 +143,7 @@ class CashSessionGatewayControllerTest {
         var request = collected.getFirst();
         assertEquals(2, request.getTendersCount());
         assertEquals(PaymentMethod.PAYMENT_METHOD_CASH, request.getTenders(0).getMethod());
+        assertEquals(ACCOUNT, request.getTenders(1).getAccountId());
         assertEquals(2, request.getSessionVersion());
     }
 

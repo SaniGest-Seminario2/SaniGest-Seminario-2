@@ -16,6 +16,7 @@ import com.sanigest.contract.purchasing.v1.PurchaseStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
+import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -31,6 +32,7 @@ class PurchaseGrpcMapperTest {
 
     private static final String SUPPLIER = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
     private static final String PRODUCT = "7b0e5c47-2f43-4f0a-9d5e-0c6f2a1b3c4d";
+    private static final String ACCOUNT = "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b";
     private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
 
     private final PurchaseGrpcMapper mapper = new PurchaseGrpcMapper();
@@ -45,6 +47,7 @@ class PurchaseGrpcMapperTest {
             .setSupplierId(SUPPLIER).setDocumentDate("2026-03-10")
             .setReceiptType(ReceiptType.RECEIPT_TYPE_CREDITO_FISCAL).setNcf(" b0100000001 ")
             .setPaymentCondition(PaymentCondition.PAYMENT_CONDITION_CASH)
+            .setPaymentMethod(SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_CASH).setPaymentAccountId(ACCOUNT)
             .setStatus(PurchaseStatus.PURCHASE_STATUS_REGISTERED)
             .setReceptionStatus(ReceptionStatus.RECEPTION_STATUS_PENDING)
             .addLines(productLine());
@@ -108,6 +111,22 @@ class PurchaseGrpcMapperTest {
             .contains("dueDate: Debe ser igual o posterior a documentDate"));
         assertTrue(invalid(purchase().setDueDate("2026-04-09")).getMessage()
             .contains("dueDate: No se admite con pago de contado"));
+    }
+
+    @Test
+    void aCashRecordSaysHowAndFromWhereItWasPaid() {
+        var missing = purchase().clearPaymentMethod().clearPaymentAccountId();
+        String details = invalid(missing).getMessage();
+        assertTrue(details.contains("paymentMethod: Es obligatorio"), details);
+        assertTrue(details.contains("paymentAccount: Es obligatorio"), details);
+        assertTrue(invalid(purchase().setPaymentMethod(SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_CHECK))
+            .getMessage().contains("paymentReference: Es obligatoria con transferencia o cheque"));
+        mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
+            .setPurchase(missing.setStatus(PurchaseStatus.PURCHASE_STATUS_DRAFT)).build());
+
+        String credit = invalid(purchase().setPaymentCondition(PaymentCondition.PAYMENT_CONDITION_CREDIT)
+            .setDueDate("2026-04-09")).getMessage();
+        assertTrue(credit.contains("paymentAccount: Solo se admite con pago de contado"), credit);
     }
 
     @Test

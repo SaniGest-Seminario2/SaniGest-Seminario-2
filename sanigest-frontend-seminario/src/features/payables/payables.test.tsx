@@ -12,6 +12,7 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { purchasesApi } from '@/features/purchases/api/purchasesApi'
 import { suppliersApi } from '@/features/suppliers/api/suppliersApi'
 import { AMOUNT_OVER_BALANCE } from '@/features/shared-ledger/model/schemas'
+import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createPayablesHandlers, payableIdOf, resetPayablesMock } from '@/mocks/payables'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { todayIso } from '@/shared/lib/businessDate'
@@ -36,6 +37,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers()
   resetPayablesMock()
+  resetMovementsMock()
   resetSuppliersMock()
   vi.unstubAllEnvs()
 })
@@ -62,6 +64,7 @@ function setup(entry: string, { permissions = ACCOUNTANT } = {}) {
     ])),
     ...createPayablesHandlers({ latencyMs: 0 }),
     ...createSuppliersHandlers({ latencyMs: 0 }),
+    ...createMovementsHandlers({ latencyMs: 0 }),
   )
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
@@ -77,7 +80,7 @@ async function payElsewhere(purchaseId: string, amount: string) {
   const d = await (await fetch(apiUrl(`/companies/1/payables/${purchaseId}`), { headers })).json() as { data: { purchaseVersion: number } }
   const response = await fetch(apiUrl(`/companies/1/purchases/${purchaseId}/payments`), {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
-    body: JSON.stringify({ amount, paymentDate: todayIso(), method: 'CASH', purchaseVersion: d.data.purchaseVersion }),
+    body: JSON.stringify({ amount, paymentDate: todayIso(), method: 'CASH', account: ACCOUNT, purchaseVersion: d.data.purchaseVersion }),
   })
   expect(response.status).toBe(201)
 }
@@ -87,6 +90,13 @@ const optionsOf = (element: HTMLSelectElement) => [...element.options].map((o) =
 const indicator = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
 const search = (router: ReturnType<typeof setup>['router']) => new URLSearchParams(router.state.location.search)
 const dialog = () => screen.getByRole('dialog', { name: 'Registrar pago' })
+const ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
+/** Espera el formulario y elige la cuenta: con dos cajas, no se propone ninguna. */
+async function formReady(user: ReturnType<typeof userEvent.setup>) {
+  await within(dialog()).findByRole('option', { name: 'Caja general' })
+  await user.selectOptions(within(dialog()).getByLabelText(/^Cuenta/), ACCOUNT)
+  await user.click(within(dialog()).getByLabelText(/^Monto/))
+}
 
 describe('listado', () => {
   it('encabezado, menú, indicadores, filtros y columnas de la maqueta, sin "Sin conexión al backend"', async () => {
@@ -275,7 +285,7 @@ describe('registrar pago', () => {
     await screen.findByRole('heading', { name: 'CMP-900001 · OfiCentro Dominicana' })
     const opener = screen.getByRole('button', { name: 'Registrar pago' })
     await user.click(opener)
-    await within(dialog()).findByLabelText(/^Monto/)
+    await formReady(user)
     return opener
   }
   const amount = () => within(dialog()).getByLabelText(/^Monto/) as HTMLInputElement
@@ -304,7 +314,7 @@ describe('registrar pago', () => {
     await user.type(amount(), '500')
     await user.dblClick(submit())
     expect(await screen.findByText('Pago PAG-000007 registrado')).toBeTruthy()
-    expect(bodies).toEqual([{ amount: '500.00', paymentDate: todayIso(), method: 'CASH', reference: null, notes: null, purchaseVersion: 1 }])
+    expect(bodies).toEqual([{ amount: '500.00', paymentDate: todayIso(), method: 'CASH', account: ACCOUNT, reference: null, notes: null, purchaseVersion: 1 }])
     await waitFor(() => expect(indicator('Saldo')).toBe('RD$ 20,950.00'))
     expect(screen.getByText('PAG-000007')).toBeTruthy()
   })
@@ -387,7 +397,7 @@ describe('registrar pago', () => {
     expect(within(paidRow).queryByRole('button', { name: 'Registrar pago' })).toBeNull()
     const row = screen.getByText('CMP-900001').closest('tr') as HTMLElement
     await user.click(within(row).getByRole('button', { name: 'Registrar pago' }))
-    await within(dialog()).findByLabelText(/^Monto/)
+    await formReady(user)
     await user.click(submit())
     expect(await screen.findByText('Pago PAG-000007 registrado')).toBeTruthy()
   })

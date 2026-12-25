@@ -12,6 +12,7 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { invoicesApi } from '@/features/invoices/api/invoicesApi'
 import { createCashHandlers, OTHER_CASHIER, resetCashMock } from '@/mocks/cash'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
+import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { CLOSING_TITLE, RECEIPT_TITLE } from './CashPage'
@@ -42,6 +43,7 @@ afterEach(() => {
   expect(window.confirm).not.toHaveBeenCalled()
   server.resetHandlers()
   resetCashMock()
+  resetMovementsMock()
   resetReceivablesMock()
   resetCustomersMock()
   vi.unstubAllEnvs()
@@ -65,6 +67,7 @@ function setup(entry = '/cash', permissions = CASHIER, overrides: Parameters<typ
     ...createCashHandlers({ latencyMs: 0, now: () => NOW, readAll: permissions.includes('CASH_SESSIONS_READ') }),
     ...createReceivablesHandlers({ latencyMs: 0, now: () => NOW }),
     ...createCustomersHandlers({ latencyMs: 0 }),
+    ...createMovementsHandlers({ latencyMs: 0 }),
   )
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
@@ -105,9 +108,14 @@ async function openCash(user: ReturnType<typeof userEvent.setup>, amount = '2000
 async function startCollection(user: ReturnType<typeof userEvent.setup>, invoice = 'FAC-900012') {
   await user.click(within(await row(invoice)).getByRole('button', { name: 'Cobrar' }))
   const editor = await screen.findByRole('article', { name: 'Registrar cobro' })
-  await within(editor).findByLabelText(/^Monto recibido/)
+  await within(editor).findByRole('option', { name: 'Caja general' })
+  await chooseCash(user, editor, 0)
   return editor
 }
+const ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
+/** Con dos cajas no se propone ninguna: se elige la del medio `index`. */
+const chooseCash = (user: ReturnType<typeof userEvent.setup>, editor: HTMLElement, index: number) =>
+  user.selectOptions(within(editor).getAllByLabelText(/^Cuenta/)[index], ACCOUNT)
 
 describe('pantalla de caja', () => {
   it('encabezado, estado, indicadores, tabla de la maqueta y "Cobrar" deshabilitado con la caja cerrada', async () => {
@@ -152,7 +160,9 @@ describe('pantalla de caja', () => {
     expect((confirm() as HTMLButtonElement).disabled).toBe(true)
     // Excedente sin efectivo: error en vivo y botón deshabilitado.
     await user.selectOptions(within(editor).getByLabelText(/^Método\*?$/), 'CARD')
-    expect(within(editor).getAllByRole('option').map((o) => o.textContent)).toEqual(['Efectivo', 'Tarjeta', 'Transferencia', 'Cheque'])
+    expect(within(within(editor).getByLabelText(/^Método\*?$/)).getAllByRole('option').map((o) => o.textContent)).toEqual(['Efectivo', 'Tarjeta', 'Transferencia', 'Cheque'])
+    // La única cuenta de tarjetas se propone sola.
+    await waitFor(() => expect((within(editor).getByLabelText(/^Cuenta/) as HTMLSelectElement).value).toBe(accountIdOf(1, 'CARDS_RECEIVABLE')))
     await user.type(within(editor).getByLabelText(/^Monto recibido/), '3000')
     expect(within(editor).getByText(`${EXCESS_OVER_CASH}.`)).toBeTruthy()
     expect((confirm() as HTMLButtonElement).disabled).toBe(true)
@@ -161,6 +171,10 @@ describe('pantalla de caja', () => {
     await user.type(within(editor).getByLabelText(/^Monto recibido/), '2000')
     await user.click(within(editor).getByRole('button', { name: '+ Agregar medio' }))
     await user.type(within(editor).getAllByLabelText(/^Monto recibido/)[1], '1000.00')
+    // Falta la cuenta del segundo medio.
+    expect((confirm() as HTMLButtonElement).disabled).toBe(true)
+    expect(within(editor).getByText('Es obligatorio')).toBeTruthy()
+    await chooseCash(user, editor, 1)
     expect([total('Recibido'), total('Aplicado'), total('Cambio'), total('Nuevo saldo')])
       .toEqual(['RD$ 3,000.00', 'RD$ 2,950.00', 'RD$ 50.00', 'RD$ 0.00'])
     expect(within(editor).queryByText(`${EXCESS_OVER_CASH}.`)).toBeNull()
@@ -406,7 +420,9 @@ describe('contrato con el backend', () => {
     expect(new Set(seen.map((s) => s.key)).size).toBe(3)
     expect(seen[0].body).toStrictEqual({ openingFloat: '500.00' })
     expect(seen[1].body).toStrictEqual({
-      invoiceId: FAC_900012, invoiceVersion: expect.any(Number), tenders: [{ method: 'CASH', amount: '1000.00' }, { method: 'CARD', amount: '500.00' }],
+      invoiceId: FAC_900012, invoiceVersion: expect.any(Number), tenders: [
+        { method: 'CASH', account: ACCOUNT, amount: '1000.00' }, { method: 'CARD', account: accountIdOf(1, 'CARDS_RECEIVABLE'), amount: '500.00' },
+      ],
       notes: null, sessionVersion: 0,
     })
     expect(seen[2].body).toStrictEqual({ countedCash: '1500.00', notes: null, version: 1 })
@@ -467,7 +483,7 @@ describe('contrato con el backend', () => {
     const editor = await startCollection(user)
     const receivable = await direct('GET', `/receivables/${FAC_900012}`) as { invoiceVersion: number }
     await direct('POST', `/invoices/${FAC_900012}/payments`, {
-      amount: '2950.00', paymentDate: '2026-12-23', method: 'CASH', reference: null, notes: null, invoiceVersion: receivable.invoiceVersion,
+      amount: '2950.00', paymentDate: '2026-12-23', method: 'CASH', account: ACCOUNT, reference: null, notes: null, invoiceVersion: receivable.invoiceVersion,
     })
     await user.type(within(editor).getByLabelText(/^Monto recibido/), '100')
     await user.click(confirm())
@@ -489,7 +505,7 @@ describe('contrato con el backend', () => {
     const editor = await startCollection(user)
     const receivable = await direct('GET', `/receivables/${FAC_900012}`) as { invoiceVersion: number }
     await direct('POST', `/invoices/${FAC_900012}/payments`, {
-      amount: '950.00', paymentDate: '2026-12-23', method: 'CASH', reference: null, notes: null, invoiceVersion: receivable.invoiceVersion,
+      amount: '950.00', paymentDate: '2026-12-23', method: 'CASH', account: ACCOUNT, reference: null, notes: null, invoiceVersion: receivable.invoiceVersion,
     })
     await user.type(within(editor).getByLabelText(/^Monto recibido/), '100')
     await user.click(confirm())

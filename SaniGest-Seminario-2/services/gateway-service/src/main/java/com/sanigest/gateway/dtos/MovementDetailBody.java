@@ -3,8 +3,9 @@ package com.sanigest.gateway.dtos;
 import java.time.Instant;
 
 /**
- * Detalle de un movimiento: su fila más cuenta, tercero y auditoría. {@code account} es {@code null} en cobros y pagos;
- * {@code sourceId} es la factura o la compra ({@code null} si es manual); {@code createdBy}, un nombre.
+ * Detalle de un movimiento: su fila más cuenta, tercero y auditoría. {@code account} es {@code null} en lo registrado
+ * antes de pedir la cuenta; {@code sourceId} es la factura o la compra ({@code null} si es manual); {@code createdBy}, un
+ * nombre ({@code null} en ventas y compras de contado).
  */
 public record MovementDetailBody(String id, String number, String date, String concept, String category, String type,
         String origin, String method, String amount, MoneyAccountBody.Ref account,

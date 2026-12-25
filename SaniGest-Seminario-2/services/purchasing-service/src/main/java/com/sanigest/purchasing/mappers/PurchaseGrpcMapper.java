@@ -16,6 +16,7 @@ import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.dtos.CashPayment;
 import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.ExpenseCommand;
 import com.sanigest.contract.purchasing.v1.Reception;
@@ -47,6 +48,7 @@ import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceiptType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.purchasing.policy.PurchasePolicy;
 import com.sanigest.purchasing.service.PurchaseService;
 import com.sanigest.validation.ValidationErrors;
@@ -73,6 +75,7 @@ import static com.sanigest.purchasing.utils.Texts.blankToNull;
 @Component
 public class PurchaseGrpcMapper {
 
+    static final String METHOD = "SUPPLIER_PAYMENT_METHOD_";
     /** Sin signo ni exponente; el número de decimales y los rangos los valida {@link PurchasePolicy}. */
     private static final Pattern DECIMAL = Pattern.compile("^\\d{1,18}(\\.\\d{1,10})?$");
     static final String INVALID_UUID = "Debe ser un UUID válido";
@@ -169,7 +172,11 @@ public class PurchaseGrpcMapper {
                 errors),
             blankToNull(p.getWarehouse()),
             toDomain(AssetCategory.class, p.getAssetCategory(), "ASSET_CATEGORY_", null, "assetCategory", errors),
-            p.hasExpense() ? expense(p.getExpense(), errors) : null);
+            p.hasExpense() ? expense(p.getExpense(), errors) : null,
+            new CashPayment(
+                toDomain(SupplierPaymentMethod.class, p.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
+                uuid(p.getPaymentAccountId(), "paymentAccount", errors),
+                blankToNull(p.getPaymentReference())));
         PurchasePolicy.validate(values, errors);
         return values;
     }
@@ -214,6 +221,8 @@ public class PurchaseGrpcMapper {
                 "PAYMENT_CONDITION_", p.getPaymentCondition()))
             .setDueDate(p.getDueDate() == null ? "" : p.getDueDate().toString())
             .setNotes(orEmpty(p.getNotes()))
+            .setPaymentAccountId(p.getPaymentAccountId() == null ? "" : p.getPaymentAccountId().toString())
+            .setPaymentReference(orEmpty(p.getPaymentReference()))
             .setWarehouse(orEmpty(p.getWarehouse()))
             .setSubtotal(money(p.getSubtotal()))
             .setDiscount(money(p.getDiscount()))
@@ -223,6 +232,10 @@ public class PurchaseGrpcMapper {
             .setPaymentStatus(paymentStatus(p))
             .setCreatedBy(p.getCreatedBy().toString())
             .setVersion(p.getVersion());
+        if (p.getPaymentMethod() != null) {
+            builder.setPaymentMethod(proto(com.sanigest.contract.purchasing.v1.SupplierPaymentMethod.class, METHOD,
+                p.getPaymentMethod()));
+        }
         if (p.getReceptionStatus() != null) {
             builder.setReceptionStatus(proto(com.sanigest.contract.purchasing.v1.ReceptionStatus.class,
                 "RECEPTION_STATUS_", p.getReceptionStatus()));

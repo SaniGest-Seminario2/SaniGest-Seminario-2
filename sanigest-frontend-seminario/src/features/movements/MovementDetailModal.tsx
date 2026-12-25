@@ -10,7 +10,8 @@ import { printSection } from '@/shared/lib/printSection'
 import { Actions, Alert, Button, DetailList, LinkButton, Modal, Spinner } from '@/shared/ui'
 import { useGetMovementQuery } from './api/movementsApi'
 import { useMovementsAccess } from './model/movementsAccess'
-import { METHOD_LABELS, ORIGIN_LABELS, TYPE_LABELS, type MovementDetail } from './model/types'
+import { methodLabel } from './model/format'
+import { ORIGIN_LABELS, TYPE_LABELS, type MovementDetail, type MovementOrigin } from './model/types'
 import styles from './Movements.module.css'
 
 export const DETAIL_TITLE = 'Detalle del movimiento'
@@ -64,23 +65,27 @@ function detailItems(m: MovementDetail) {
     { label: 'Tipo', value: TYPE_LABELS[m.type] },
     { label: 'Categoría', value: m.category },
     { label: 'Origen', value: ORIGIN_LABELS[m.origin] },
-    { label: 'Medio', value: m.method && METHOD_LABELS[m.method] },
-    // Los cobros y pagos aún no guardan la cuenta (docs/movement-api.md del backend).
+    { label: 'Medio', value: methodLabel(m) },
+    // Lo registrado antes de pedir la cuenta no la tiene (docs/movement-api.md del backend).
     { label: 'Cuenta', value: m.account?.name ?? NO_ACCOUNT },
     { label: 'Destino', value: m.destinationAccount?.name ?? null },
     { label: 'Importe', value: formatMoney(m.amount) },
     { label: 'Entidad', value: m.party },
     { label: 'Comprobante', value: m.reference },
     { label: 'Observaciones', value: m.notes },
-    { label: 'Registrado por', value: `${m.createdBy} · ${formatDateTime(m.createdAt)}` },
+    { label: 'Registrado por', value: [m.createdBy, formatDateTime(m.createdAt)].filter(Boolean).join(' · ') },
   ].map(({ label, value }) => ({ label, value: value || '—' }))
 }
 
-/** La cuenta por cobrar o por pagar del movimiento. Oculto en los manuales y sin acceso a ese módulo. */
+const ORIGIN_PATHS: Readonly<Record<Exclude<MovementOrigin, 'MANUAL'>, string>> = {
+  COLLECTION: '/receivables', CASH_SALE: '/invoices', SUPPLIER_PAYMENT: '/payables', CASH_PURCHASE: '/purchases',
+}
+
+/** La cuenta por cobrar o por pagar del movimiento, o su factura o compra de contado. Oculto en los manuales y sin acceso a ese módulo. */
 function OriginLink({ movement: { origin, sourceId } }: { movement: MovementDetail }) {
   const { canOpenOrigin } = useMovementsAccess()
-  if (sourceId === null || !canOpenOrigin(origin)) return null
+  if (sourceId === null || origin === 'MANUAL' || !canOpenOrigin(origin)) return null
   // Los cobros y pagos del mock no existen en sus módulos: el enlace llevaría a un 404.
   if (featureFlags.mockMovements) return <Button variant="secondary" disabled title={MOCK_ORIGIN_HINT}>{OPEN_ORIGIN}</Button>
-  return <LinkButton to={`${origin === 'COLLECTION' ? '/receivables' : '/payables'}/${sourceId}`}>{OPEN_ORIGIN}</LinkButton>
+  return <LinkButton to={`${ORIGIN_PATHS[origin]}/${sourceId}`}>{OPEN_ORIGIN}</LinkButton>
 }

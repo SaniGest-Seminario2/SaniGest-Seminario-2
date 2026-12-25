@@ -11,6 +11,7 @@ import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PurchaseSort;
 import com.sanigest.purchasing.messaging.PurchaseRecordedOutbox;
 import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
+import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.SupplierStatus;
 import com.sanigest.purchasing.repository.PurchaseNumberSequence;
@@ -37,7 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Las entidades devueltas llevan las líneas ya cargadas: se convierten fuera de la transacción.
  * <p>
  * Registrar una compra con la mercancía recibida registra en el outbox, en la misma transacción, la entrada de
- * existencias de sus productos ({@link PurchaseStockOutbox}).
+ * existencias de sus productos ({@link PurchaseStockOutbox}). Registrar de contado, además, el egreso para "Ingresos y
+ * egresos" ({@link SupplierPaymentOutbox}).
  */
 @Service
 public class PurchaseService {
@@ -54,15 +56,17 @@ public class PurchaseService {
     private final PurchaseNumberSequence numbers;
     private final PurchaseStockOutbox stockOutbox;
     private final PurchaseRecordedOutbox recordedOutbox;
+    private final SupplierPaymentOutbox paymentOutbox;
 
     public PurchaseService(PurchaseRepository repository, SupplierRepository suppliers,
             PurchaseNumberSequence numbers, PurchaseStockOutbox stockOutbox,
-            PurchaseRecordedOutbox recordedOutbox) {
+            PurchaseRecordedOutbox recordedOutbox, SupplierPaymentOutbox paymentOutbox) {
         this.repository = repository;
         this.suppliers = suppliers;
         this.numbers = numbers;
         this.stockOutbox = stockOutbox;
         this.recordedOutbox = recordedOutbox;
+        this.paymentOutbox = paymentOutbox;
     }
 
     /**
@@ -87,10 +91,7 @@ public class PurchaseService {
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
         }
-        if (saved.getStatus() == PurchaseStatus.REGISTERED) {
-            stockOutbox.registered(saved);
-            recordedOutbox.registered(saved);
-        }
+        registered(saved);
         return loaded(saved);
     }
 
@@ -121,10 +122,7 @@ public class PurchaseService {
         var values = command.values();
         purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), productNames);
         var saved = repository.saveAndFlush(purchase);
-        if (saved.getStatus() == PurchaseStatus.REGISTERED) {
-            stockOutbox.registered(saved);
-            recordedOutbox.registered(saved);
-        }
+        registered(saved);
         return loaded(saved);
     }
 
@@ -140,6 +138,13 @@ public class PurchaseService {
         var page = repository.findAll(PurchaseSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
         return new PurchasePage<>(PageResult.of(page, mapper), repository.totals(query));
+    }
+
+    private void registered(Purchase saved) {
+        if (saved.getStatus() != PurchaseStatus.REGISTERED) return;
+        stockOutbox.registered(saved);
+        recordedOutbox.registered(saved);
+        if (saved.isPaidInCash()) paymentOutbox.paidInCash(saved);
     }
 
     static ServiceException alreadyRegistered() {

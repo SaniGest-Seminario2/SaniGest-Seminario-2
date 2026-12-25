@@ -120,8 +120,8 @@ _PAYMENT = {invoice_pb2.INVOICE_PAYMENT_STATUS_PAID: "pagada", invoice_pb2.INVOI
             invoice_pb2.INVOICE_PAYMENT_STATUS_PARTIAL: "pago parcial"}
 _STOCK = {product_pb2.STOCK_STATUS_AVAILABLE: "disponible", product_pb2.STOCK_STATUS_AT_MINIMUM: "en el mínimo",
           product_pb2.STOCK_STATUS_LOW: "bajo", product_pb2.STOCK_STATUS_OUT_OF_STOCK: "agotado"}
-_METHOD = {receivable_pb2.PAYMENT_METHOD_CASH: "efectivo", receivable_pb2.PAYMENT_METHOD_TRANSFER: "transferencia",
-           receivable_pb2.PAYMENT_METHOD_CARD: "tarjeta", receivable_pb2.PAYMENT_METHOD_CHECK: "cheque"}
+_METHOD = {invoice_pb2.PAYMENT_METHOD_CASH: "efectivo", invoice_pb2.PAYMENT_METHOD_TRANSFER: "transferencia",
+           invoice_pb2.PAYMENT_METHOD_CARD: "tarjeta", invoice_pb2.PAYMENT_METHOD_CHECK: "cheque"}
 _MOVEMENT = {movement_pb2.MOVEMENT_TYPE_INCOME: "ingreso", movement_pb2.MOVEMENT_TYPE_EXPENSE: "egreso",
              movement_pb2.MOVEMENT_TYPE_INTERNAL_TRANSFER: "transferencia interna"}
 

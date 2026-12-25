@@ -134,9 +134,8 @@ public class MovementGatewayController {
                 .setMethod(shape.enumParam("method", shape.optionalText(json, "method"),
                     ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,
                     ReceivableRestMapper.METHODS))
-                .setAccountId(uuid(shape, "account", required(shape, json, "account")))
-                .setDestinationAccountId(uuid(shape, "destinationAccount",
-                    shape.optionalText(json, "destinationAccount")))
+                .setAccountId(shape.requiredUuid(json, "account"))
+                .setDestinationAccountId(shape.optionalUuid(json, "destinationAccount"))
                 .setParty(shape.optionalText(json, "party"))
                 .setReference(shape.optionalText(json, "reference"))
                 .setAmount(required(shape, json, "amount"))
@@ -152,10 +151,6 @@ public class MovementGatewayController {
     private static String required(RequestShape shape, Map<String, Object> json, String field) {
         String value = shape.requiredText(json, field);
         return value == null ? "" : value;
-    }
-
-    private static String uuid(RequestShape shape, String field, String value) {
-        return value.isEmpty() ? "" : shape.uuid(field, value);
     }
 
     private static String text(RequestShape shape, String field, String value) {

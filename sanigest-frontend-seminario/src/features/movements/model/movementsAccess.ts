@@ -1,5 +1,7 @@
 import { useActivePermissions, usePermission } from '@/features/company/usePermission'
+import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
+import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
 import { featureFlags } from '@/shared/config/env'
 import type { MovementOrigin } from './types'
@@ -28,11 +30,16 @@ export function useMovementsAccess(): MovementsAccess {
   const exportReports = usePermission('REPORTS_EXPORT')
   const { canRead: receivables } = useReceivablesAccess()
   const { canRead: payables } = usePayablesAccess()
+  const { canRead: invoices } = useInvoicesAccess()
+  const { canRead: purchases } = usePurchasesAccess()
   const { isLoading } = useActivePermissions()
+  const readable: Readonly<Record<MovementOrigin, boolean>> = {
+    COLLECTION: receivables, CASH_SALE: invoices, SUPPLIER_PAYMENT: payables, CASH_PURCHASE: purchases, MANUAL: false,
+  }
   const canRead = featureFlags.movements && read
   return {
     canRead, canCreate: canRead && manage, canExport: canRead && exportReports,
-    canOpenOrigin: (origin) => (origin === 'COLLECTION' ? receivables : origin === 'SUPPLIER_PAYMENT' && payables),
+    canOpenOrigin: (origin) => readable[origin],
     isLoading,
   }
 }

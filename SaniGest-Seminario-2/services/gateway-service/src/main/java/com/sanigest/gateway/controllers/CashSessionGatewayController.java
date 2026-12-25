@@ -63,7 +63,7 @@ public class CashSessionGatewayController {
     static final Set<String> CLOSE_PROPERTIES = Set.of("countedCash", "notes", "version");
     static final Set<String> COLLECTION_PROPERTIES = Set.of("invoiceId", "invoiceVersion", "tenders", "notes",
         "sessionVersion");
-    static final Set<String> TENDER_PROPERTIES = Set.of("method", "amount", "reference");
+    static final Set<String> TENDER_PROPERTIES = Set.of("method", "account", "amount", "reference");
 
     private final CashSessionServiceClient client;
 
@@ -218,6 +218,7 @@ public class CashSessionGatewayController {
                         : nested.enumParam("method", method, ReceivableRestMapper::parseMethod,
                             PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, ReceivableRestMapper.METHODS))
                     .setAmount(amount == null ? "" : amount)
+                    .setAccountId(nested.requiredUuid(tender, "account"))
                     .setReference(nested.optionalText(tender, "reference")));
             }
             if (shape.hasProblems()) return Mono.just(shape.badRequest());

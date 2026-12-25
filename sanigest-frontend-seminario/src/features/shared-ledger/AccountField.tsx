@@ -1,0 +1,70 @@
+import { useEffect, useEffectEvent, useRef, type Ref } from 'react'
+import { useAppSelector } from '@/app/hooks'
+import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useGetMoneyAccountsQuery } from '@/features/movements/api/movementsApi'
+import type { MoneyAccountType } from '@/features/movements/model/types'
+import { getErrorMessage } from '@/shared/api'
+import { Alert, Button, SelectField } from '@/shared/ui'
+import type { PaymentMethod } from './model/types'
+
+export const ACCOUNT_LABEL = 'Cuenta'
+export const SELECT_ACCOUNT = 'Seleccionar cuenta'
+export const NO_ACCOUNTS = 'No hay cuentas activas. Se crean en Ingresos y egresos.'
+
+/** El tipo de cuenta donde suele entrar o salir el dinero de cada medio. */
+const TYPE_BY_METHOD: Readonly<Record<PaymentMethod, MoneyAccountType>> = { CASH: 'CASH', CARD: 'CARD', TRANSFER: 'BANK', CHECK: 'BANK' }
+
+type Props = {
+  method: PaymentMethod
+  /** Id de la cuenta, o vacío. */
+  value: string
+  onChange: (accountId: string) => void
+  /** La cuenta propuesta según el medio: no la eligió el usuario. */
+  onSuggest: (accountId: string) => void
+  onBlur?: () => void
+  name?: string
+  ref?: Ref<HTMLSelectElement>
+  error?: string
+  disabled?: boolean
+}
+
+/**
+ * La cuenta de dinero de un cobro, un pago o una operación de contado. Solo la propone si es la única activa del tipo que
+ * corresponde al medio: con varias (dos bancos, dos cajas) elige el usuario. Se puede elegir una de otro tipo.
+ */
+export function AccountField({ method, value, onChange, onSuggest, ref, error, ...rest }: Props) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { data, error: loadError, isLoading, isFetching, refetch } = useGetMoneyAccountsQuery({ companyId })
+  const lastMethod = useRef(method)
+  const suggest = useEffectEvent((methodChanged: boolean) => {
+    const wanted = TYPE_BY_METHOD[method]
+    if (value !== '' && (!methodChanged || data?.find((a) => a.id === value)?.type === wanted)) return
+    const candidates = (data ?? []).filter((a) => a.active && a.type === wanted)
+    const next = candidates.length === 1 ? candidates[0].id : ''
+    if (next !== value) onSuggest(next)
+  })
+  useEffect(() => {
+    if (!data) return
+    const methodChanged = lastMethod.current !== method
+    lastMethod.current = method
+    suggest(methodChanged)
+  }, [data, method])
+
+  if (loadError && !data) {
+    return (
+      <Alert variant="error">
+        <p>No se pudieron cargar las cuentas. {getErrorMessage(loadError)}</p>
+        <Button variant="link" onClick={() => void refetch()} disabled={isFetching}>Reintentar</Button>
+      </Alert>
+    )
+  }
+  // Una cuenta guardada en un borrador pudo desactivarse después: se muestra para que se cambie.
+  const options = (data ?? []).filter((a) => a.active || a.id === value)
+    .map((a) => ({ value: a.id, label: a.active ? a.name : `${a.name} (inactiva)` }))
+  return (
+    <SelectField {...rest} ref={ref} label={ACCOUNT_LABEL} required value={value} error={error}
+      hint={data && options.length === 0 ? NO_ACCOUNTS : undefined}
+      options={[{ value: '', label: isLoading ? 'Cargando cuentas…' : SELECT_ACCOUNT }, ...options]}
+      onChange={(event) => onChange(event.target.value)} />
+  )
+}

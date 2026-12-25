@@ -1,3 +1,4 @@
+import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import type { Amounts } from '@/shared/lib/decimal'
 
 /**
@@ -32,7 +33,7 @@ export type PurchaseLineInput = {
 export type AssetLineInput = Omit<PurchaseLineInput, 'productId'> & { description: string }
 export type ExpenseInput = { category: ExpenseCategory; concept: string; amount: string; itbisRate: string }
 
-type CommonInput = {
+type CommonInput = CashPaymentInput & {
   supplierId: string
   /** Fecha de negocio `AAAA-MM-DD`. */
   documentDate: string
@@ -70,7 +71,7 @@ export type PurchaseLine = Amounts & {
   itbisRate: string
 }
 
-export type PurchaseDetail = Amounts & {
+export type PurchaseDetail = Amounts & CashPaymentDetail & {
   id: string
   companyId: number
   /** `CMP-000123`. */

@@ -104,11 +104,13 @@ Cuerpos:
 {
   "invoiceId": "…", "invoiceVersion": 3, "sessionVersion": 4, "notes": null,
   "tenders": [
-    { "method": "CASH", "amount": "2000.00" },
-    { "method": "CARD", "amount": "1000.00", "reference": "4412" }
+    { "method": "CASH", "account": "<id>", "amount": "2000.00" },
+    { "method": "CARD", "account": "<id>", "amount": "1000.00", "reference": "4412" }
   ]
 }
 ```
+
+`tenders[].account`: la [cuenta de dinero](movement-api.md#cuentas-de-dinero) activa donde entra ese medio, obligatoria.
 
 Respuesta del cobro:
 

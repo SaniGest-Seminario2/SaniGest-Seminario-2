@@ -14,6 +14,7 @@ import com.sanigest.contract.billing.v1.InvoiceSort;
 import com.sanigest.contract.billing.v1.InvoiceStatus;
 import com.sanigest.contract.billing.v1.InvoiceSummary;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
+import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.gateway.dtos.ElectronicInvoiceBody;
 import com.sanigest.gateway.dtos.FiscalSequencesBody;
 import com.sanigest.gateway.dtos.InvoiceAmountsBody;
@@ -120,6 +121,10 @@ public final class InvoiceRestMapper {
             r.getIssueDate(),
             emptyToNull(r.getDueDate()),
             emptyToNull(r.getNotes()),
+            r.getPaymentMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
+                : domainName(r.getPaymentMethod(), "PAYMENT_METHOD_"),
+            emptyToNull(r.getPaymentAccountId()),
+            emptyToNull(r.getPaymentReference()),
             r.getLinesList().stream().map(InvoiceRestMapper::line).toList(),
             new InvoiceAmountsBody(r.getSubtotal(), r.getDiscount(), r.getItbis(), r.getTotal()),
             r.getBalance(),

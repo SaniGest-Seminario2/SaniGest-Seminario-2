@@ -1,6 +1,6 @@
 -- Ingresos y egresos: movimientos manuales y copia de los pagos a proveedores. Idempotente (se ejecuta en cada arranque,
 -- despues de la DDL de Hibernate y de db/receivables.sql). Spring separa por ';' (sin bloques DO): DROP + ADD.
--- Los cobros no se copian: se leen de invoice_payments (entidad Movement).
+-- Los cobros y las ventas de contado no se copian: se leen de invoice_payments e invoices (entidad Movement).
 
 -- Cuentas de dinero por empresa. El codigo solo lo llevan las iniciales (MoneyAccountRepository.insertDefaults).
 CREATE UNIQUE INDEX IF NOT EXISTS uk_money_accounts_company_name ON money_accounts (company_id, lower(name));
@@ -37,6 +37,22 @@ ALTER TABLE manual_movements DROP CONSTRAINT IF EXISTS fk_manual_movements_desti
 ALTER TABLE manual_movements ADD CONSTRAINT fk_manual_movements_destination_account
     FOREIGN KEY (destination_account_id) REFERENCES money_accounts (id);
 
+-- Cuenta de los cobros y de las ventas de contado. Es NULL en lo registrado antes de pedirla: no se inventa.
+ALTER TABLE invoice_payments DROP CONSTRAINT IF EXISTS fk_invoice_payments_account;
+ALTER TABLE invoice_payments ADD CONSTRAINT fk_invoice_payments_account
+    FOREIGN KEY (account_id) REFERENCES money_accounts (id);
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS fk_invoices_payment_account;
+ALTER TABLE invoices ADD CONSTRAINT fk_invoices_payment_account
+    FOREIGN KEY (payment_account_id) REFERENCES money_accounts (id);
+
+-- Medio y cuenta solo en las de contado; en una emitida, ambos o ninguno (las anteriores).
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_cash_payment;
+ALTER TABLE invoices ADD CONSTRAINT ck_invoices_cash_payment
+    CHECK ((payment_method IS NULL OR payment_method IN ('CASH', 'TRANSFER', 'CARD', 'CHECK'))
+        AND (payment_condition = 'CASH'
+            OR (payment_method IS NULL AND payment_account_id IS NULL AND payment_reference IS NULL))
+        AND (status = 'DRAFT' OR (payment_method IS NULL) = (payment_account_id IS NULL)));
+
 -- Correlativo de movimientos manuales por empresa (MovementNumberSequence).
 CREATE TABLE IF NOT EXISTS movement_sequences (
     company_id BIGINT PRIMARY KEY,
@@ -63,8 +79,8 @@ ALTER TABLE manual_movements ADD CONSTRAINT ck_manual_movements_type
         OR (type IN ('INCOME', 'EXPENSE') AND destination_account_id IS NULL
             AND category IS NOT NULL AND method IS NOT NULL));
 
--- Pagos a proveedores recibidos de Purchasing Service por Kafka (purchasing.supplier-payments.v1). La clave primaria
--- deduplica reentregas: un pago es inmutable.
+-- Pagos a proveedores y compras de contado recibidos de Purchasing Service por Kafka (purchasing.supplier-payments.v1).
+-- La clave primaria deduplica reentregas: son inmutables. En una compra de contado payment_id = purchase_id.
 CREATE TABLE IF NOT EXISTS supplier_payment_movements (
     payment_id      UUID PRIMARY KEY,
     company_id      BIGINT NOT NULL CHECK (company_id > 0),
@@ -82,6 +98,11 @@ CREATE TABLE IF NOT EXISTS supplier_payment_movements (
     created_at      TIMESTAMPTZ NOT NULL,
     received_at     TIMESTAMPTZ NOT NULL
 );
+
+-- La cuenta falta en los pagos anteriores; el medio y el autor, en las compras de contado que no los guardaron.
+ALTER TABLE supplier_payment_movements ADD COLUMN IF NOT EXISTS account_id UUID REFERENCES money_accounts (id);
+ALTER TABLE supplier_payment_movements ALTER COLUMN method DROP NOT NULL;
+ALTER TABLE supplier_payment_movements ALTER COLUMN created_by_name DROP NOT NULL;
 
 CREATE INDEX IF NOT EXISTS ix_supplier_payment_movements_date ON supplier_payment_movements (company_id, payment_date);
 

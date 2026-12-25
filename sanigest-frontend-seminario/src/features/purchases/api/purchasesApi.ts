@@ -9,7 +9,7 @@ type PurchaseKey = { companyId: number; id: string }
 const purchasePath = ({ companyId, id }: PurchaseKey) => companyPath(companyId, `/purchases/${encodeURIComponent(id)}`)
 
 /** Al registrarse a crédito crea la deuda con el proveedor; con recepción completa, suma existencias. */
-const CHANGED_BY_PURCHASE = ['Purchase', 'Payable', 'Supplier', 'Product'] as const
+const CHANGED_BY_PURCHASE = ['Purchase', 'Payable', 'Supplier', 'Product', 'Movement'] as const
 
 /**
  * Contrato propuesto: ./contract.md. Cuando exista el backend solo debería cambiar esta carpeta. Las escrituras no se

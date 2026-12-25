@@ -3,6 +3,7 @@ package com.sanigest.contract.purchasing.event;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -15,7 +16,8 @@ class SupplierPaymentRegisteredEventTest {
         return SupplierPaymentRegisteredEvent.of(Instant.parse(occurredAt), new SupplierPaymentRegisteredEvent.Data(
             payment, 7, "PAG-000001", UUID.randomUUID(), "CMP-000001", PurchaseRecordedEvent.Type.EXPENSE, "Luz",
             "ELECTRICITY", null, "Edesur", "2026-12-23", SupplierPaymentRegisteredEvent.Method.TRANSFER, "1180.00",
-            "TRX-SECRETA", null, "Ana Pérez", Instant.parse("2026-12-23T10:00:00Z")));
+            "TRX-SECRETA", null, "Ana Pérez", Instant.parse("2026-12-23T10:00:00Z"),
+            UUID.randomUUID()));
     }
 
     @Test
@@ -34,5 +36,19 @@ class SupplierPaymentRegisteredEventTest {
         for (String text : new String[] {event.toString(), event.data().toString()}) {
             assertFalse(text.contains("TRX-SECRETA") || text.contains("Edesur") || text.contains("Ana"));
         }
+    }
+
+    private static SupplierPaymentRegisteredEvent.Data withoutMethod(UUID payment, UUID purchase) {
+        return new SupplierPaymentRegisteredEvent.Data(payment, 7, "CMP-000001", purchase, "CMP-000001",
+            PurchaseRecordedEvent.Type.EXPENSE, "Luz", "ELECTRICITY", null, "Edesur", "2026-12-23", null, "1180.00",
+            null, null, null, Instant.parse("2026-12-23T10:00:00Z"), null);
+    }
+
+    @Test
+    void onlyACashPurchaseMayLackMethodAndAuthor() {
+        UUID id = UUID.randomUUID();
+        var cash = SupplierPaymentRegisteredEvent.of(Instant.parse("2026-12-23T10:00:00Z"), withoutMethod(id, id));
+        assertEquals(SupplierPaymentRegisteredEvent.CASH_PURCHASE_AGGREGATE_TYPE, cash.aggregateType());
+        assertThrows(NullPointerException.class, () -> withoutMethod(id, UUID.randomUUID()));
     }
 }

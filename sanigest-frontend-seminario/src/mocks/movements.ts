@@ -63,7 +63,7 @@ const SEED: readonly SeedRow[] = [
 const CYCLES = 3
 export const MOVEMENTS_SEED = SEED.length * CYCLES
 
-const PREFIX = { COLLECTION: 'REC-9', SUPPLIER_PAYMENT: 'PAG-9' } as const
+const PREFIX = { COLLECTION: 'REC-9', CASH_SALE: 'FAC-9', SUPPLIER_PAYMENT: 'PAG-9', CASH_PURCHASE: 'CMP-9' } as const
 const pad = (n: number, width: number) => String(n).padStart(width, '0')
 /** Id del movimiento `index` del mock (0 = el más reciente) y del documento de origen (para los tests). */
 export const movementIdOf = (companyId: number, index: number) => `00000000-0000-4000-d000-${pad(companyId, 4)}${pad(index, 8)}`

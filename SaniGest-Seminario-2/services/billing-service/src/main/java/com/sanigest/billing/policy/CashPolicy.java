@@ -46,6 +46,7 @@ public final class CashPolicy {
             var t = c.tenders().get(i);
             String field = "tenders[" + i + "].";
             if (t.method() == null) errors.reject(field + "method", REQUIRED);
+            if (t.accountId() == null) errors.reject(field + "account", REQUIRED);
             var amount = t.amount();
             if (amount == null) {
                 errors.reject(field + "amount", REQUIRED);

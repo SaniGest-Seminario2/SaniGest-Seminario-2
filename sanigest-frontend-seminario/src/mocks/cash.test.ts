@@ -19,6 +19,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 type Json = Record<string, unknown>
+const ACCOUNT = '00000000-0000-4000-ac00-000100000000'
 /** Facturas del mock de cuentas por cobrar: 1 = FAC-900002 (RD$ 4,130.00) y 11 = FAC-900012 (RD$ 2,950.00). */
 const invoiceId = (i: number) => `00000000-0000-4000-d000-0001${String(i).padStart(8, '0')}`
 
@@ -33,10 +34,11 @@ const open = (openingFloat = '2000.00', opts = {}) => call('POST', '/cash-sessio
 const invoice = async (i: number) => (await call('GET', `/receivables/${invoiceId(i)}`)).data as Json & { balance: string; invoiceVersion: number }
 
 async function collect(sessionId: string, i: number, tenders: Json[], extra: Json = {}, key?: string) {
+  const withAccount = tenders.map((t) => ({ account: ACCOUNT, ...t }))
   const inv = await invoice(i)
   const current = (await call("GET", `/cash-sessions/${sessionId}`)).data as { version: number }
   return call('POST', `/cash-sessions/${sessionId}/collections`, {
-    body: { invoiceId: invoiceId(i), invoiceVersion: inv.invoiceVersion, tenders, sessionVersion: current.version, ...extra }, key,
+    body: { invoiceId: invoiceId(i), invoiceVersion: inv.invoiceVersion, tenders: withAccount, sessionVersion: current.version, ...extra }, key,
   })
 }
 
@@ -136,6 +138,7 @@ describe('mock de caja', () => {
     expect(JSON.stringify(excess)).toContain(`tenders: ${EXCESS_OVER_CASH}`)
     const ref = await collect(id, 11, [{ method: 'TRANSFER', amount: '10.00' }])
     expect(JSON.stringify(ref)).toContain('tenders[0].reference')
+    expect(JSON.stringify(await collect(id, 11, [{ method: 'CASH', amount: '1.00', account: undefined }]))).toContain('tenders[0].account')
     expect((await collect(id, 11, [])).status).toBe(400)
     expect((await collect(id, 11, Array.from({ length: 6 }, () => ({ method: 'CASH', amount: '1.00' })))).status).toBe(400)
   })

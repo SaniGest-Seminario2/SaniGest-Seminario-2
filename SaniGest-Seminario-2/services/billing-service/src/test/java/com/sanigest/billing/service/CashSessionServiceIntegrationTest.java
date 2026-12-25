@@ -22,6 +22,7 @@ import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.support.Invoices;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -60,6 +61,7 @@ class CashSessionServiceIntegrationTest {
     @BeforeEach
     @AfterEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         collectionRepository.deleteAll();
         sessionRepository.deleteAll();
         paymentRepository.deleteAll();
@@ -88,7 +90,7 @@ class CashSessionServiceIntegrationTest {
     }
 
     private static RegisterCollectionCommand.Tender tender(PaymentMethod method, String amount) {
-        return new RegisterCollectionCommand.Tender(method, new BigDecimal(amount), null);
+        return new RegisterCollectionCommand.Tender(method, Invoices.account(10), new BigDecimal(amount), null);
     }
 
     @Test

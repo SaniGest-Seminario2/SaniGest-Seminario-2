@@ -92,8 +92,10 @@ describe('esquema', () => {
 
   it('registrar exige NCF, costo mayor que 0 y fecha no futura; el esquema solo, no', () => {
     const issues = (changes: Partial<PurchaseFormValues>, today = '2026-12-01') =>
-      registrationIssues(purchaseSchema(2).parse(base({ ncf: 'B0100000001', ...changes })), today)
+      registrationIssues(purchaseSchema(2).parse(base({ ncf: 'B0100000001', paymentAccount: 'c1', ...changes })), today)
     expect(issues({})).toEqual([])
+    expect(issues({ paymentAccount: '' })).toEqual([{ path: 'paymentAccount', message: 'Es obligatorio' }])
+    expect(issues({ paymentAccount: '', paymentCondition: 'CREDIT', dueDate: '2026-12-31' })).toEqual([])
     expect(issues({ ncf: '' })).toEqual([{ path: 'ncf', message: NCF_REQUIRED }])
     expect(issues({ ncf: '', receiptType: 'OTRO' })).toEqual([])
     expect(issues({}, '2026-11-30')).toEqual([{ path: 'documentDate', message: 'No puede ser posterior a hoy' }])
@@ -153,7 +155,7 @@ describe('mappers', () => {
       lines: [{ ...emptyLine('18.00'), productId: 'p1', quantity: '2.50', discountPercent: '10' }],
     })
     expect(toPurchaseRequest(parsed, 'DRAFT')).toEqual({
-      type: 'PURCHASE', supplierId: 's1', documentDate: '2026-12-01', receiptType: 'OTRO', paymentCondition: 'CASH', status: 'DRAFT',
+      type: 'PURCHASE', supplierId: 's1', documentDate: '2026-12-01', receiptType: 'OTRO', paymentCondition: 'CASH', status: 'DRAFT', paymentMethod: 'CASH',
       receptionStatus: 'PENDING',
       lines: [{ productId: 'p1', quantity: '2.5', unitCost: '0.00', discountPercent: '10.00', itbisRate: '18.00' }],
     })

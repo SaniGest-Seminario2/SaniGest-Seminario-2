@@ -5,7 +5,8 @@ import java.util.List;
 
 /**
  * Ficha de una compra, gasto o activo. Dinero, cantidades y tasas son cadenas decimales; los opcionales sin valor son
- * {@code null}. {@code paymentStatus} es {@code null} en los borradores.
+ * {@code null}. {@code paymentStatus} es {@code null} en los borradores. {@code paymentMethod} y {@code paymentAccount} (id)
+ * solo están en los de contado que los registraron.
  */
 public record PurchaseBody(
     String id,
@@ -22,6 +23,9 @@ public record PurchaseBody(
     String paymentCondition,
     String dueDate,
     String notes,
+    String paymentMethod,
+    String paymentAccount,
+    String paymentReference,
     List<PurchaseLineBody> lines,
     String receptionStatus,
     String warehouse,

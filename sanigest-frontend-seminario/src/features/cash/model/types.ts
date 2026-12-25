@@ -57,10 +57,20 @@ export type CashSession = {
   notes: string | null
 }
 
+/** Un medio en el cuerpo del `POST`. */
+export type TenderInput = {
+  method: TenderMethod
+  /** Id de la cuenta donde entra el dinero. */
+  account: string
+  amount: string
+  /** Solo si tiene valor. */
+  reference?: string
+}
+
 export type Tender = {
   method: TenderMethod
   amount: string
-  /** En el cuerpo del `POST`, solo si tiene valor; en las respuestas, `null` si no hay. */
+  /** `null` si no hay. */
   reference?: string | null
   /** Solo en respuestas: el cobro de factura (`REC-…`) que creó este medio; `null` si no aplicó importe. */
   paymentId?: string | null
@@ -105,7 +115,7 @@ export type CloseSessionRequest = { countedCash: string; notes: string | null; v
 export type CreateCollectionRequest = {
   invoiceId: string
   invoiceVersion: number
-  tenders: Tender[]
+  tenders: TenderInput[]
   notes: string | null
   sessionVersion: number
 }

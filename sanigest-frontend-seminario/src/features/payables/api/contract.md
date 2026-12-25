@@ -53,9 +53,10 @@ createdBy, createdAt`). **404** si no existe, es borrador, es de contado o es de
 Cabecera `Idempotency-Key` (UUID, obligatoria). Cuerpo, solo:
 
 ```json
-{ "amount": "500.00", "paymentDate": "2026-12-23", "method": "TRANSFER", "reference": "TRX-1", "notes": null, "purchaseVersion": 3 }
+{ "amount": "500.00", "paymentDate": "2026-12-23", "method": "TRANSFER", "account": "<id de la cuenta>", "reference": "TRX-1", "notes": null, "purchaseVersion": 3 }
 ```
 
+- `account`: id de la cuenta de dinero, obligatoria.
 - `method`: `CASH | TRANSFER | CARD | CHECK`. `reference` obligatoria con `TRANSFER` y `CHECK`, ≤ 50; `notes` ≤ 500.
 - `amount` > 0 y ≤ saldo; `paymentDate` ≥ `documentDate` y ≤ hoy.
 - **201** `{ payment, balance, paymentStatus, purchaseVersion }`. La misma clave devuelve el primer resultado.
