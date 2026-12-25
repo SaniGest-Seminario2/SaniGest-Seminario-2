@@ -4,6 +4,7 @@ Leer el documento del área antes de modificarla.
 
 ## Entorno local
 - [docker.md](docker.md) — Docker Compose: variables, contenedores, comandos y problemas frecuentes.
+- [ci.md](ci.md) — GitHub Actions: qué ejecuta cada workflow y cómo ampliarlos.
 
 ## Arquitectura y seguridad
 - [auth-architecture.md](auth-architecture.md) — Keycloak, JWT e identidad interna.

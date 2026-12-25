@@ -21,9 +21,15 @@ concurrency:
 
 jobs:
   power:
+    name: Power ${{ inputs.action }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Obtener los scripts
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
@@ -32,21 +38,6 @@ jobs:
       - name: ${{ inputs.action }}
         env:
           INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
-          ACTION: ${{ inputs.action }}
           DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
-        run: |
-          case "$ACTION" in
-            start)
-              aws ec2 start-instances --instance-ids "$INSTANCE_ID" >/dev/null
-              aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
-              echo "Encendida. La app estará disponible en unos minutos: https://${DOMAIN}" | tee -a "$GITHUB_STEP_SUMMARY"
-              ;;
-            stop)
-              aws ec2 stop-instances --instance-ids "$INSTANCE_ID" >/dev/null
-              aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID"
-              echo "Apagada." | tee -a "$GITHUB_STEP_SUMMARY"
-              ;;
-          esac
-          state=$(aws ec2 describe-instances --instance-ids "$INSTANCE_ID" \
-            --query 'Reservations[0].Instances[0].State.Name' --output text)
-          echo "Estado: $state" | tee -a "$GITHUB_STEP_SUMMARY"
+          ACTION: ${{ inputs.action }}
+        run: bash SaniGest-Seminario-2/infrastructure/aws/instance-power.sh "$ACTION"

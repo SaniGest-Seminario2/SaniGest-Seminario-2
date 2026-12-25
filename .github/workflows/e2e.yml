@@ -1,0 +1,108 @@
+name: E2E
+
+# Pruebas de extremo a extremo con los servicios en sus imágenes Docker reales. CI las omite (necesitan construir las
+# imágenes), así que se ejecutan aquí cada noche, a mano, o en los pull request que las tocan.
+on:
+  schedule:
+    # De martes a sábado, 06:00 UTC: tras cada día laborable en República Dominicana.
+    - cron: "0 6 * * 2-6"
+  pull_request:
+    branches: [main, release]
+    paths:
+      - "**/src/test/java/**/e2e/**"
+      - SaniGest-Seminario-2/infrastructure/keycloak/**
+      - .github/workflows/e2e.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_COLOR: "1"
+  MAVEN_ARGS: -B -ntp -Dstyle.color=always
+
+jobs:
+  e2e:
+    name: E2E (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: full-stack
+            module: services/gateway-service
+            tests: SaniGestFullStackE2ETest
+            property: sanigest.e2e.images=true
+            services: config-service eureka-service user-service company-service notification-service gateway-service
+            images: postgres:17 axllent/mailpit:v1.35.1 quay.io/keycloak/keycloak:26.8.2 maven:3.9.11-eclipse-temurin-21-alpine
+          - name: invitations
+            module: services/company-service
+            tests: Company*E2ETest
+            property: sanigest.e2e.notification-image=sanigest-seminario-2-notification-service:latest
+            services: notification-service
+            images: postgres:17 axllent/mailpit:latest
+    defaults:
+      run:
+        working-directory: SaniGest-Seminario-2
+    env:
+      MODULE: ${{ matrix.module }}
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configurar Java 21 y la caché de Maven
+        uses: ./.github/actions/setup-maven
+
+      - name: Descargar las imágenes base
+        env:
+          IMAGES: ${{ matrix.images }}
+        run: |
+          read -ra images <<< "$IMAGES"
+          bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 apache/kafka:4.1.1 \
+            maven:3.9.11-eclipse-temurin-21 eclipse-temurin:21-jre-alpine "${images[@]}"
+
+      # Las pruebas esperan los nombres que genera Compose: sanigest-seminario-2-<servicio>:latest. Compose exige las
+      # variables de .env aunque solo construya.
+      - name: Construir las imágenes de los servicios
+        env:
+          SERVICES: ${{ matrix.services }}
+        run: |
+          read -ra services <<< "$SERVICES"
+          sed -E 's/^([A-Z0-9_]+)=[[:space:]]*$/\1=ci-placeholder/' .env.example > .env
+          # Sin "--ansi always": exige una consola interactiva, que el runner no tiene.
+          docker compose --progress plain build "${services[@]}"
+          source ../.github/scripts/log.sh
+          log_ok "Imágenes construidas: $SERVICES"
+
+      - name: Preparar las librerías internas
+        run: mvn -q -T1C install -DskipTests -pl "$MODULE" -am
+
+      - name: Ejecutar las pruebas
+        env:
+          TESTS: ${{ matrix.tests }}
+          PROPERTY: ${{ matrix.property }}
+        run: mvn test -pl "$MODULE" "-Dtest=$TESTS" "-D$PROPERTY"
+
+      - name: Resumen de las pruebas
+        if: ${{ !cancelled() }}
+        env:
+          NAME: ${{ matrix.name }}
+        run: python3 ../.github/scripts/test_report.py "E2E · $NAME" "$MODULE/target/surefire-reports/TEST-*.xml"
+
+      - name: Publicar los registros
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            SaniGest-Seminario-2/${{ matrix.module }}/target/surefire-reports/
+            SaniGest-Seminario-2/${{ matrix.module }}/target/e2e-logs/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -64,9 +64,12 @@ class SaniGestFullStackE2ETest {
     String kcBase()  { return STACK.keycloakBase(); }
 
     /** Registra un usuario en Keycloak con correo no verificado, espera el correo y lo verifica. */
-    /** RNC ficticio de 9 dígitos, único por ejecución. */
+    /** RNC ficticio de 9 dígitos con dígito verificador válido, único por ejecución. */
     static String taxId() {
-        return String.format("%09d", java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000_000, 1_000_000_000));
+        return java.util.concurrent.ThreadLocalRandom.current().ints(100_000_000, 1_000_000_000)
+            .mapToObj(Integer::toString)
+            .filter(com.sanigest.validation.DominicanTaxId::isValidRnc)
+            .findFirst().orElseThrow();
     }
 
     String registerAndVerify(String email, String password) throws Exception {

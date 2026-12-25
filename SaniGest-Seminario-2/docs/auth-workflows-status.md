@@ -96,6 +96,7 @@ mvn -B -ntp test -pl services/gateway-service -Dtest=SaniGestFullStackE2ETest -D
 ```
 
 Sin `-Dsanigest.e2e.images` la suite se omite (aparece como *skipped*), por eso `mvn verify` no la ejecuta.
+En GitHub la ejecuta cada noche el workflow E2E ([ci.md](ci.md)).
 
 Observaciones:
 - **Sincronización de identidad con el mismo `iat`**: user-service ignora un token cuyo `iat` (granularidad 1 s) es igual al
