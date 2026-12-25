@@ -285,7 +285,8 @@ async def movements(ctx: Context, a: MovementArgs) -> Result:
         "egresos_por_categoria": [{"categoria": c.category, "total": c.total} for c in r.summary.expenses_by_category],
         "movimientos_encontrados": r.page.total_elements,
         "mas_recientes": [_clean(numero=m.number, fecha=m.date, categoria=m.category,
-                                 tipo=_MOVEMENT.get(m.type), importe=m.amount) for m in r.movements],
+                                 tipo=_MOVEMENT.get(m.type), importe=m.amount,
+                                 estado="anulado (no suma)" if m.voided else None) for m in r.movements],
         "nota": "Dinero que entró y salió de verdad; no son las ventas facturadas. El concepto de cada movimiento no "
                 "se consulta aquí: se ve en la pantalla de ingresos y egresos.",
     }

@@ -24,7 +24,7 @@ public interface MoneyAccountRepository extends JpaRepository<MoneyAccount, UUID
     /**
      * Movimientos de cada cuenta desde su fecha de partida hasta {@code to}, con signo: {@code before}, los anteriores a
      * {@code from}; {@code total}, todos. {@code null} si no hay. Una transferencia resta en el origen y suma en el
-     * destino.
+     * destino. Lo anulado no cuenta.
      */
     @Query("""
         SELECT a.id AS accountId,
@@ -33,6 +33,7 @@ public interface MoneyAccountRepository extends JpaRepository<MoneyAccount, UUID
                SUM(CASE WHEN m.type = INCOME OR m.destinationAccountId = a.id THEN m.amount ELSE -m.amount END) AS total
         FROM MoneyAccount a JOIN Movement m ON m.companyId = a.companyId
              AND (m.accountId = a.id OR m.destinationAccountId = a.id) AND m.date >= a.startingDate AND m.date <= :to
+             AND m.voidedAt IS NULL
         WHERE a.companyId = :companyId
         GROUP BY a.id""")
     List<AccountFlow> flows(long companyId, LocalDate from, LocalDate to);

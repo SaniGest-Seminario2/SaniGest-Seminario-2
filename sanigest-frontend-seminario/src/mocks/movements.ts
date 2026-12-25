@@ -1,12 +1,16 @@
-import { delay, http } from 'msw'
-import { accountSchema, movementSchema, startingBalanceSchema, toMovementRequest } from '@/features/movements/model/schemas'
+import { delay, http, HttpResponse } from 'msw'
+import { methodLabel } from '@/features/movements/model/format'
 import {
-  MOVEMENT_ORIGINS, MOVEMENT_TYPES, PAYMENT_METHODS,
+  accountSchema, movementSchema, startingBalanceSchema, supportProblem, toMovementRequest, voidSchema,
+} from '@/features/movements/model/schemas'
+import {
+  MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, PAYMENT_METHODS, TYPE_LABELS,
   type AccountBalance, type CreateMovementRequest, type MoneyAccount, type MovementDetail, type MovementRow, type MovementsSummary,
   type StartingBalance,
 } from '@/features/movements/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
+import { csvAmount, csvContent, CSV_MAX_ROWS, escapeCsv, tooManyRowsMessage } from '@/shared/lib/csv'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import { companyOf, maskedConflict, dateParam, enumParam, fold, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
@@ -29,6 +33,8 @@ type CompanyStore = {
   nextManual: number
   /** Clave → movimiento del primer envío con ella. */
   idempotency: Map<string, MovementDetail>
+  /** Archivo del soporte, por id de movimiento. */
+  files: Map<string, ArrayBuffer>
 }
 const store = new Map<number, CompanyStore>()
 
@@ -71,12 +77,14 @@ const pad = (n: number, width: number) => String(n).padStart(width, '0')
 /** Id del movimiento `index` del mock (0 = el más reciente) y del documento de origen (para los tests). */
 export const movementIdOf = (companyId: number, index: number) => `00000000-0000-4000-d000-${pad(companyId, 4)}${pad(index, 8)}`
 export const sourceIdOf = (companyId: number, index: number) => `00000000-0000-4000-d500-${pad(companyId, 4)}${pad(index, 8)}`
+/** Lo que tiene un movimiento recién registrado: ni anulado ni con soporte. */
+const FRESH = { voided: false, voidReason: null, voidedBy: null, voidedAt: null, support: null } as const
 const manualNumber = (n: number) => `MOV-${pad(n, 6)}`
 
 function seed(companyId: number, today: string, extra: number): CompanyStore {
   const accountRef = (account?: MockAccount) => (account ? { id: accountIdOf(companyId, account), name: ACCOUNT_SEED[account].name } : null)
   const accounts = Object.entries(ACCOUNT_SEED).map(([key, value]) => ({ ...value, id: accountIdOf(companyId, key as MockAccount), active: true }))
-  const current: CompanyStore = { accounts, starting: new Map(), rows: [], nextManual: 1, idempotency: new Map() }
+  const current: CompanyStore = { accounts, starting: new Map(), rows: [], nextManual: 1, idempotency: new Map(), files: new Map() }
   // Del más antiguo al más reciente, para que los números sean correlativos. Dos operaciones por día.
   for (let index = MOVEMENTS_SEED + extra - 1; index >= 0; index -= 1) {
     const row = SEED[index % SEED.length]
@@ -90,7 +98,7 @@ function seed(companyId: number, today: string, extra: number): CompanyStore {
       amount: fromCents(toCents(row.amount) + BigInt(cycle % 10) * 12_575n),
       account: accountRef(row.account), destinationAccount: accountRef(row.destinationAccount), party: row.party ?? null,
       reference: row.reference ?? null, notes: row.notes ?? null, sourceId: manual ? null : sourceIdOf(companyId, index),
-      createdBy: MOCK_USER, createdAt: `${date}T${index % 2 === 0 ? '15' : '14'}:00:00.000Z`,
+      createdBy: MOCK_USER, createdAt: `${date}T${index % 2 === 0 ? '15' : '14'}:00:00.000Z`, ...FRESH,
     })
     if (manual) current.nextManual += 1
   }
@@ -108,13 +116,23 @@ function companyStore(companyId: number, today: string, extra: number): CompanyS
 
 // === Respuestas derivadas ===
 
-const toRow = ({ id, number, date, concept, category, type, origin, method, amount }: MovementDetail): MovementRow =>
-  ({ id, number, date, concept, category, type, origin, method, amount })
+const toRow = ({ id, number, date, concept, category, type, origin, method, amount, voided }: MovementDetail): MovementRow =>
+  ({ id, number, date, concept, category, type, origin, method, amount, voided })
+
+/** El mismo archivo que `MovementCsv` de billing-service. El importe va sin signo: lo da la columna Tipo. */
+const movementsCsv = (rows: readonly MovementDetail[]) => csvContent(
+  ['Referencia', 'Fecha', 'Concepto', 'Categoría', 'Tipo', 'Origen', 'Medio', 'Importe', 'Cuenta', 'Cuenta de destino', 'Estado'],
+  rows.map((m) => [
+    escapeCsv(m.number), escapeCsv(m.date), escapeCsv(m.concept), escapeCsv(m.category), escapeCsv(TYPE_LABELS[m.type]),
+    escapeCsv(ORIGIN_LABELS[m.origin]), escapeCsv(methodLabel(m)), csvAmount(m.amount), escapeCsv(m.account?.name),
+    escapeCsv(m.destinationAccount?.name), escapeCsv(m.voided ? 'Anulado' : 'Vigente'),
+  ]))
 
 const unique = (values: readonly (string | null)[]) => [...new Set(values.filter((v) => v !== null))]
 
-/** `rows`, las del filtro; `scope`, las mismas sin aplicar `category` (sus opciones). Las transferencias no suman. */
-export function summaryOf(rows: readonly MovementRow[], scope: readonly MovementRow[] = rows): MovementsSummary {
+/** `rows`, las del filtro; `scope`, las mismas sin aplicar `category` (sus opciones). Ni transferencias ni anulados suman. */
+export function summaryOf(all: readonly MovementRow[], scope: readonly MovementRow[] = all): MovementsSummary {
+  const rows = all.filter((r) => !r.voided)
   const total = (type: MovementRow['type'], from: readonly MovementRow[] = rows) =>
     addMoney(...from.filter((r) => r.type === type).map((r) => r.amount))
   const flows = rows.filter((r) => r.type !== 'INTERNAL_TRANSFER')
@@ -142,7 +160,7 @@ function balanceOf({ starting, rows }: CompanyStore, account: MoneyAccount, from
   const base = { ...account, startingBalance: start?.amount ?? null, startingDate: start?.date ?? null }
   if (!start || start.date > to) return { ...base, openingBalance: null, closingBalance: null }
   const until = (keep: (date: string) => boolean) => fromCents(rows
-    .filter((r) => r.date >= start.date && r.date <= to && keep(r.date))
+    .filter((r) => !r.voided && r.date >= start.date && r.date <= to && keep(r.date))
     .reduce((sum, r) => {
       if (r.destinationAccount?.id === account.id || (r.account?.id === account.id && r.type === 'INCOME')) return sum + toCents(r.amount)
       return r.account?.id === account.id ? sum - toCents(r.amount) : sum
@@ -213,7 +231,82 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
     current.accounts = [...current.accounts.filter((a) => a.id !== id), saved]
     return respond(id === undefined ? 201 : 200, true, 'Cuenta guardada', saved)
   }
+  /** Valida y aplica los filtros del listado y de la exportación. */
+  const filtered = (url: URL, current: CompanyStore, errors: string[]) => {
+    const search = (url.searchParams.get('search') ?? '').trim()
+    if (search.length > 100) errors.push('search: No debe superar 100 caracteres')
+    const type = enumParam(url, 'type', MOVEMENT_TYPES, errors)
+    const origin = enumParam(url, 'origin', MOVEMENT_ORIGINS, errors)
+    const method = enumParam(url, 'method', PAYMENT_METHODS, errors)
+    const category = url.searchParams.get('category') || undefined
+    const from = dateParam(url, 'from', errors)
+    const to = dateParam(url, 'to', errors)
+    if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
+    const scope = current.rows.filter((r) =>
+      (!type || r.type === type) && (!origin || r.origin === origin) && (!method || r.method === method)
+      && (!from || r.date >= from) && (!to || r.date <= to)
+      && (!search || [r.number, r.concept, r.reference].some((v) => v !== null && fold(v).includes(fold(search)))))
+    const matching = scope.filter((r) => !category || r.category === category)
+      // Del más reciente al más antiguo; en un mismo día, el último registrado primero.
+      .reverse().sort((a, b) => b.date.localeCompare(a.date))
+    return { from, to, scope, matching }
+  }
+  /** Manual y vigente, o la respuesta de error. */
+  const editable = (current: CompanyStore, id: unknown) => {
+    const found = current.rows.find((r) => r.id === id)
+    if (!found) return respond(404, false, NOT_FOUND, null)
+    if (found.origin !== 'MANUAL') return invalid(['movementId: Solo se puede con un movimiento manual'])
+    return found.voided ? maskedConflict() : found
+  }
+  /** Las filas no se mutan: la caché del cliente podría compartirlas. */
+  const update = (current: CompanyStore, row: MovementDetail, changes: Partial<MovementDetail>) => {
+    const updated = { ...row, ...changes }
+    current.rows = current.rows.map((r) => (r === row ? updated : r))
+    return updated
+  }
   return [
+    http.get(`${base}/export`, async ({ params, request }) => {
+      const current = await accountStore(request, params.companyId)
+      if (!('accounts' in current)) return current
+      const errors: string[] = []
+      const { matching } = filtered(new URL(request.url), current, errors)
+      if (errors.length > 0) return invalid(errors)
+      if (matching.length > CSV_MAX_ROWS) return invalid([tooManyRowsMessage(matching.length, 'movimientos')])
+      return new HttpResponse(movementsCsv(matching), { headers: { 'Content-Type': 'text/csv;charset=UTF-8' } })
+    }),
+    http.post(`${base}/:id/void`, async ({ params, request }) => {
+      const current = await accountStore(request, params.companyId)
+      if (!('accounts' in current)) return current
+      const parsed = voidSchema.strict().safeParse(await request.json())
+      if (!parsed.success) return invalid(parsed.error.issues.map((i) => `${String(i.path[0] ?? 'body')}: ${i.message}`))
+      const row = editable(current, params.id)
+      if (!('number' in row)) return row
+      return respond(200, true, 'Movimiento anulado correctamente', update(current, row, {
+        voided: true, voidReason: parsed.data.reason, voidedBy: user, voidedAt: now().toISOString(),
+      }))
+    }),
+    http.put(`${base}/:id/support`, async ({ params, request }) => {
+      const current = await accountStore(request, params.companyId)
+      if (!('accounts' in current)) return current
+      const content = await request.arrayBuffer()
+      const fileName = new URL(request.url).searchParams.get('fileName') ?? ''
+      const contentType = request.headers.get('Content-Type') ?? ''
+      const problem = supportProblem({ name: fileName, type: contentType, size: content.byteLength })
+      if (problem) return invalid([`content: ${problem}`])
+      const row = editable(current, params.id)
+      if (!('number' in row)) return row
+      current.files.set(row.id, content)
+      return respond(200, true, 'Soporte guardado correctamente', update(current, row, {
+        support: { fileName, contentType, size: content.byteLength, uploadedBy: user, uploadedAt: now().toISOString() },
+      }))
+    }),
+    http.get(`${base}/:id/support`, async ({ params, request }) => {
+      const current = await accountStore(request, params.companyId)
+      if (!('accounts' in current)) return current
+      const type = current.rows.find((r) => r.id === params.id)?.support?.contentType
+      const content = current.files.get(String(params.id))
+      return type && content ? new HttpResponse(content, { headers: { 'Content-Type': type } }) : respond(404, false, NOT_FOUND, null)
+    }),
     http.get(accountsUrl, async ({ params, request }) => {
       const current = await accountStore(request, params.companyId)
       return 'accounts' in current
@@ -255,28 +348,13 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       if (typeof companyId !== 'number') return companyId
       const url = new URL(request.url)
       const errors: string[] = []
-      const search = (url.searchParams.get('search') ?? '').trim()
-      if (search.length > 100) errors.push('search: No debe superar 100 caracteres')
-      const type = enumParam(url, 'type', MOVEMENT_TYPES, errors)
-      const origin = enumParam(url, 'origin', MOVEMENT_ORIGINS, errors)
-      const method = enumParam(url, 'method', PAYMENT_METHODS, errors)
-      const category = url.searchParams.get('category') || undefined
-      const from = dateParam(url, 'from', errors)
-      const to = dateParam(url, 'to', errors)
-      if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
+      const current = companyStore(companyId, todayIso(now()), extra)
+      const { from, to, scope, matching } = filtered(url, current, errors)
       const page = queryInt(url, 'page', 0, 10_000, 0, errors)
       const size = queryInt(url, 'size', 1, 100, 20, errors)
       if (errors.length > 0) return invalid(errors)
 
-      const current = companyStore(companyId, todayIso(now()), extra)
       const balances = current.accounts.map((a) => balanceOf(current, a, from, to))
-      const scope = current.rows.filter((r) =>
-        (!type || r.type === type) && (!origin || r.origin === origin) && (!method || r.method === method)
-        && (!from || r.date >= from) && (!to || r.date <= to)
-        && (!search || [r.number, r.concept, r.reference].some((v) => v !== null && fold(v).includes(fold(search)))))
-      const matching = scope.filter((r) => !category || r.category === category)
-        // Del más reciente al más antiguo; en un mismo día, el último registrado primero.
-        .reverse().sort((a, b) => b.date.localeCompare(a.date))
       return respond(200, true, 'Movimientos obtenidos', {
         items: matching.slice(page * size, (page + 1) * size).map(toRow),
         page, size, totalElements: matching.length, totalPages: Math.ceil(matching.length / size),
@@ -313,7 +391,7 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
         account: refOf(result.request.account) ?? null,
         destinationAccount: result.request.type === 'INTERNAL_TRANSFER' ? refOf(result.request.destinationAccount) ?? null : null,
         id: crypto.randomUUID(), number: manualNumber(current.nextManual), origin: 'MANUAL', sourceId: null,
-        createdBy: user, createdAt: now().toISOString(),
+        createdBy: user, createdAt: now().toISOString(), ...FRESH,
       }
       current.nextManual += 1
       current.rows.push(created)

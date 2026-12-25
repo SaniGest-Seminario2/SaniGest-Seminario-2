@@ -11,12 +11,17 @@ import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 
+import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import reactor.core.publisher.Mono;
@@ -48,6 +53,30 @@ public final class GatewayGrpcCalls {
      */
     public static <T> Mono<ResponseEntity<ApiResponse<?>>> unary(String operation, Consumer<StreamObserver<T>> call,
             HttpStatus success, String message, Function<T, ?> mapper) {
+        return call(operation, call, response -> ResponseEntity.status(success)
+            .body(ApiResponse.success(message, mapper.apply(response))));
+    }
+
+    /**
+     * Como {@link #unary}, cuando el éxito es un archivo y no un {@link ApiResponse}; los errores sí lo son. Siempre se
+     * descarga: el navegador no lo interpreta como página ni lo guarda en caché.
+     */
+    public static <T> Mono<ResponseEntity<?>> file(String operation, Consumer<StreamObserver<T>> call,
+            Function<T, FileBody> mapper) {
+        return call(operation, call, response -> {
+            var file = mapper.apply(response);
+            return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                    .filename(file.name(), StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff").cacheControl(CacheControl.noStore()).body(file.content());
+        });
+    }
+
+    public record FileBody(String name, String contentType, byte[] content) {}
+
+    @SuppressWarnings("unchecked") // R es ResponseEntity<ApiResponse<?>> o ResponseEntity<?>: ambos admiten un error.
+    private static <T, R extends ResponseEntity<?>> Mono<R> call(String operation, Consumer<StreamObserver<T>> call,
+            Function<T, R> mapper) {
         long started = System.nanoTime();
         return Mono.deferContextual(view -> {
                 String correlation = view.getOrDefault(CorrelationIdWebFilter.CONTEXT_KEY, null);
@@ -75,15 +104,15 @@ public final class GatewayGrpcCalls {
                     }));
                 });
             })
-            .<ResponseEntity<ApiResponse<?>>>map(response -> ResponseEntity.status(success)
-                .body(ApiResponse.success(message, mapper.apply(response))))
-            .doOnNext(r -> log.info("{}: status={}, durationMs={}", operation, success.value(), elapsedMillis(started)))
+            .map(mapper)
+            .doOnNext(r -> log.info("{}: status={}, durationMs={}", operation, r.getStatusCode().value(),
+                elapsedMillis(started)))
             .onErrorResume(error -> {
                 Status status = error instanceof StatusRuntimeException e ? e.getStatus() : Status.INTERNAL;
                 var mapped = ErrorMapper.toHttp(status);
                 log.info("{}: status={}, grpc={}, durationMs={}", operation, mapped.status(), status.getCode(),
                     elapsedMillis(started));
-                return Mono.just(error(mapped.status(), mapped.message(), mapped.details()));
+                return Mono.just((R) error(mapped.status(), mapped.message(), mapped.details()));
             });
     }
 

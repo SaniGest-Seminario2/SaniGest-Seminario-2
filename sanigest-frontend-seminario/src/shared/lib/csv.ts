@@ -4,6 +4,8 @@
  * decimales sin formato de moneda y fechas ISO, para que la hoja los lea como números y fechas.
  */
 
+import { downloadFile } from './download'
+
 export const CSV_MAX_ROWS = 5000
 export const CSV_PAGE_SIZE = 100
 export const BOM = '\uFEFF'
@@ -47,11 +49,5 @@ export async function collectPages<T>(
   return { ok: true, rows }
 }
 
-export function downloadCsv(filename: string, content: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+export const downloadCsv = (filename: string, content: string): void =>
+  downloadFile(filename, new Blob([content], { type: 'text/csv;charset=utf-8' }))

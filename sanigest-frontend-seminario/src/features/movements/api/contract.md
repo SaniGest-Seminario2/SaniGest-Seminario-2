@@ -11,7 +11,7 @@ notas en el mismo PR.
 ## Notas del frontend
 
 - **Acceso** (`model/movementsAccess.ts`, el único sitio que lo decide; solo oculta, el servidor autoriza):
-  `FINANCE_READ` para ver, `FINANCE_MANAGE` para registrar y `REPORTS_EXPORT` para el CSV. "Consultar origen" exige
+  `FINANCE_READ` para ver, `FINANCE_MANAGE` para registrar, anular y adjuntar soportes, y `REPORTS_EXPORT` para el CSV. "Consultar origen" exige
   además el acceso al módulo de ese origen: Cuentas por cobrar, Facturación, Cuentas por pagar o Compras.
 - **Cuentas**: el botón "Cuentas" (`FINANCE_MANAGE`) gestiona el catálogo de la empresa. El formulario solo ofrece las
   activas; el detalle muestra el nombre actual.
@@ -29,7 +29,11 @@ notas en el mismo PR.
   aparecer.
 - **Idempotencia**: una clave por apertura del formulario. Tras un 504 los campos se bloquean y solo cabe "Reintentar"
   (mismo cuerpo y misma clave) o cerrar: con otro cuerpo, el servidor devolvería el movimiento anterior.
-- **Exportar CSV**: recorre las páginas con `size=100` hasta 5.000 filas (`shared/lib/csv.ts`, común con ventas). El
-  importe va sin signo; lo da la columna Tipo.
+- **Exportar CSV**: lo arma el servidor con los filtros de la pantalla, sin la página; si se pasa del máximo, se muestra su
+  motivo. `shared/lib/csv.ts` queda para ventas y para el mock.
+- **Anular** (solo manuales, en el detalle): pide el motivo. Un 409 (otra persona se adelantó) o un 504 vuelven al detalle
+  releído, con un aviso. En el listado queda "Anulado" y con el importe tachado.
+- **Soporte** (solo manuales): tipo y tamaño se comprueban antes de subir (`supportProblem`). Subir y descargar tienen 60 s
+  de plazo. El archivo no pasa por el store: la mutación lo descarga y devuelve `null`.
 - **Mock autónomo**: sus `REC-9xxxxx` y `PAG-9xxxxx` no existen en otros módulos. Muestra "Datos de prueba" y "Consultar
   origen" deshabilitado. Fecha inyectable (`createMovementsHandlers({ now })`).

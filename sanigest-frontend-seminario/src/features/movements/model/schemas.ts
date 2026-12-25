@@ -8,7 +8,7 @@ import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
-  MANUAL_CATEGORIES, MONEY_ACCOUNT_TYPES, MOVEMENT_TYPES, PAYMENT_METHODS,
+  MANUAL_CATEGORIES, MONEY_ACCOUNT_TYPES, MOVEMENT_TYPES, PAYMENT_METHODS, SUPPORT_MAX_BYTES, SUPPORT_TYPES,
   type CreateMovementRequest, type MovementType, type PaymentMethod,
 } from './types'
 
@@ -17,6 +17,8 @@ export { NOTES_MAX, REFERENCE_MAX }
 export const CONCEPT_MAX = 200
 export const PARTY_MAX = 200
 export const ACCOUNT_NAME_MAX = 60
+export const VOID_REASON_MAX = 500
+export const FILE_NAME_MAX = 150
 export const SAME_ACCOUNT = 'Selecciona una cuenta diferente.'
 
 export type MovementFormValues = {
@@ -41,6 +43,18 @@ export const accountSchema = z.object({
   active: z.boolean(),
 })
 export type AccountFormValues = z.infer<typeof accountSchema>
+
+export const voidSchema = z.object({
+  reason: z.string().trim().min(1, REQUIRED).max(VOID_REASON_MAX, maxLengthMessage(VOID_REASON_MAX)),
+})
+
+/** Lo que impide adjuntar el archivo, o `null`. El servidor comprueba además que el contenido corresponda al tipo. */
+export function supportProblem({ name, type, size }: Pick<File, 'name' | 'type' | 'size'>): string | null {
+  if (!SUPPORT_TYPES.some((t) => t === type)) return 'El soporte debe ser un PDF, PNG o JPEG.'
+  if (size === 0) return 'El archivo está vacío.'
+  if (size > SUPPORT_MAX_BYTES) return 'El archivo supera el máximo de 5 MB.'
+  return name.length > FILE_NAME_MAX ? `El nombre del archivo supera los ${FILE_NAME_MAX} caracteres.` : null
+}
 
 /** Saldo de partida: puede ser 0, pero no negativo ni con fecha futura. */
 export const startingBalanceSchema = ({ today }: { today: string }) => z.object({

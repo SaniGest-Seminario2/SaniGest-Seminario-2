@@ -37,6 +37,7 @@ class MovementGatewayControllerTest {
 
     private final List<ListMovementsRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterMovementRequest> registered = Collections.synchronizedList(new ArrayList<>());
+    private final List<AttachSupportRequest> attached = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -45,7 +46,8 @@ class MovementGatewayControllerTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
+        server = new GrpcServer(0, InsecureServerCredentials.create(), MovementServiceClient.MAX_FILE_MESSAGE_BYTES,
+            new Backend().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         var client = new MovementServiceClient(channel, Duration.ofSeconds(5));
         web = WebTestClient.bindToController(new MovementGatewayController(client),
@@ -177,6 +179,70 @@ class MovementGatewayControllerTest {
     }
 
     @Test
+    void voidsWithAReason() {
+        String path = "/companies/10/movements/" + MOVEMENT + "/void";
+        web.post().uri(path).contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("reason", "x")).exchange()
+            .expectStatus().isUnauthorized();
+        voidIt(path, Map.of()).expectStatus().isBadRequest();
+        voidIt(path, Map.of("reason", "x", "otro", "y")).expectStatus().isBadRequest();
+        voidIt(path, Map.of("reason", " Duplicado ")).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.voided").isEqualTo(true)
+            .jsonPath("$.data.voidReason").isEqualTo("Duplicado")
+            .jsonPath("$.data.voidedBy").isEqualTo("Ana")
+            .jsonPath("$.data.voidedAt").isEqualTo("2027-01-15T08:00:00Z");
+        failWith.set(Status.ALREADY_EXISTS.withDescription("El movimiento ya está anulado"));
+        voidIt(path, Map.of("reason", "x")).expectStatus().isEqualTo(409);
+    }
+
+    private WebTestClient.ResponseSpec voidIt(String path, Map<String, Object> body) {
+        return web.post().uri(path).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(body).exchange();
+    }
+
+    private WebTestClient.ResponseSpec attach(String query, String type, byte[] content) {
+        return web.put().uri("/companies/10/movements/" + MOVEMENT + "/support" + query).header("Authorization", TOKEN)
+            .header("Content-Type", type).bodyValue(content).exchange();
+    }
+
+    @Test
+    void forwardsFilesUpToFiveMegabytes() {
+        byte[] largest = new byte[MovementGatewayController.MAX_SUPPORT_BYTES];
+        largest[largest.length - 1] = 7;
+        attach("?fileName=recibo.pdf", "application/pdf", largest).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.support.fileName").isEqualTo("recibo.pdf")
+            .jsonPath("$.data.support.size").isEqualTo(largest.length);
+        attach("?fileName=a.pdf", "application/pdf", new byte[largest.length + 1]).expectStatus().isEqualTo(413);
+        attach("?fileName=a.html", "text/html", new byte[1]).expectStatus().isEqualTo(415);
+        attach("", "application/pdf", new byte[1]).expectStatus().isBadRequest();
+        assertEquals(1, attached.size());
+        assertEquals(7, attached.getFirst().getContent().byteAt(largest.length - 1));
+    }
+
+    @Test
+    void downloadsTheSupportWithoutLettingTheBrowserRenderIt() {
+        web.get().uri("/companies/10/movements/" + MOVEMENT + "/support").exchange().expectStatus().isUnauthorized();
+        get("/" + MOVEMENT + "/support").expectStatus().isOk()
+            .expectHeader().contentType("application/pdf")
+            .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
+            .expectHeader().value("Content-Disposition", v -> assertTrue(v.startsWith("attachment;"), v))
+            .expectBody(byte[].class).isEqualTo(new byte[] {1, 2, 3});
+        failWith.set(Status.NOT_FOUND.withDescription("El movimiento no tiene soporte"));
+        get("/" + MOVEMENT + "/support").expectStatus().isNotFound().expectBody().jsonPath("$.success").isEqualTo(false);
+    }
+
+    @Test
+    void exportsTheFilterAsCsv() {
+        get("/export?type=EXPENSE&from=2026-12-01").expectStatus().isOk()
+            .expectHeader().contentType("text/csv;charset=UTF-8")
+            .expectBody(byte[].class).isEqualTo(new byte[] {4, 5});
+        assertEquals(MovementType.MOVEMENT_TYPE_EXPENSE, listed.getFirst().getType());
+        assertEquals("2026-12-01", listed.getFirst().getFrom());
+        get("/export?type=x").expectStatus().isBadRequest();
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("Hay 5,001 movimientos"));
+        get("/export").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("Hay 5,001 movimientos");
+    }
+
+    @Test
     void mapsServiceErrors() {
         failWith.set(Status.NOT_FOUND.withDescription("El movimiento no existe en la empresa"));
         get("/" + MOVEMENT).expectStatus().isNotFound();
@@ -283,6 +349,34 @@ class MovementGatewayControllerTest {
         public void registerMovement(RegisterMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
             registered.add(request);
             reply(observer, detail());
+        }
+
+        @Override
+        public void voidMovement(VoidMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
+            reply(observer, detail().toBuilder().setMovement(row().toBuilder().setVoided(true))
+                .setVoidReason(request.getReason()).setVoidedBy("Ana")
+                .setVoidedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000)).build());
+        }
+
+        @Override
+        public void attachSupport(AttachSupportRequest request, StreamObserver<MovementDetailResponse> observer) {
+            attached.add(request);
+            reply(observer, detail().toBuilder().setSupport(MovementSupport.newBuilder().setFileName(request.getFileName())
+                .setContentType(request.getContentType()).setSize(request.getContent().size()).setUploadedBy("Ana")
+                .setUploadedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000))).build());
+        }
+
+        @Override
+        public void getSupport(GetMovementRequest request, StreamObserver<SupportFile> observer) {
+            reply(observer, SupportFile.newBuilder().setFileName("recibo.pdf").setContentType("application/pdf")
+                .setContent(com.google.protobuf.ByteString.copyFrom(new byte[] {1, 2, 3})).build());
+        }
+
+        @Override
+        public void exportMovements(ListMovementsRequest request, StreamObserver<MovementExport> observer) {
+            listed.add(request);
+            reply(observer, MovementExport.newBuilder()
+                .setContent(com.google.protobuf.ByteString.copyFrom(new byte[] {4, 5})).build());
         }
 
         @Override

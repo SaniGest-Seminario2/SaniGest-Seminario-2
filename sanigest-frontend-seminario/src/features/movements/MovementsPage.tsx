@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
@@ -12,15 +12,13 @@ import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
-import { collectPages, CSV_PAGE_SIZE, downloadCsv } from '@/shared/lib/csv'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, PageHeader, type Column } from '@/shared/ui'
 import { AccountsModal } from './AccountsModal'
-import { movementsApi, useGetAccountBalancesQuery, useGetMovementsQuery } from './api/movementsApi'
+import { useExportMovementsMutation, useGetAccountBalancesQuery, useGetMovementsQuery } from './api/movementsApi'
 import { MovementDetailModal } from './MovementDetailModal'
 import { FLOW_TITLE, MovementsCharts } from './MovementsCharts'
 import { MovementsGuard } from './MovementsGuard'
-import { CSV_FILE, movementsCsv, tooManyRows } from './model/csv'
 import { balanceNotes, methodLabel, registeredToast, signedAmount } from './model/format'
 import { useMovementsAccess } from './model/movementsAccess'
 import {
@@ -39,7 +37,7 @@ export const EMPTY = 'No hay movimientos para mostrar.'
 export const NO_BALANCE = 'Sin datos'
 export const MOCK_BADGE = 'Datos de prueba'
 export const EXPORT_LABEL = 'Exportar CSV'
-export const EXPORT_FAILED = 'No se pudo exportar. Inténtalo de nuevo.'
+export const VOIDED = 'Anulado'
 export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
 const NOT_AVAILABLE = 'El listado de ingresos y egresos aún no está disponible.'
 const PAGE_SIZE = 20
@@ -52,13 +50,20 @@ const FILTERS = { type: MOVEMENT_TYPES, origin: MOVEMENT_ORIGINS, method: METHOD
 const DATES = ['from', 'to'] as const
 
 const COLUMNS: readonly Column<MovementRow>[] = [
-  { key: 'number', header: 'Referencia', render: (m) => <span className={styles.nowrap}>{m.number}</span> },
+  { key: 'number', header: 'Referencia', render: (m) => (
+    <>
+      <span className={styles.nowrap}>{m.number}</span>
+      {m.voided && <div><Badge tone="danger">{VOIDED}</Badge></div>}
+    </>
+  ) },
   { key: 'date', header: 'Fecha', render: (m) => formatBusinessDate(m.date) },
   { key: 'concept', header: 'Concepto', render: (m) => m.concept },
   { key: 'category', header: 'Categoría', render: (m) => m.category ?? '—' },
   { key: 'origin', header: 'Origen', render: (m) => ORIGIN_LABELS[m.origin] },
   { key: 'method', header: 'Medio', render: (m) => methodLabel(m) ?? '—' },
-  { key: 'amount', header: 'Importe', render: (m) => <span className={styles.nowrap}>{signedAmount(m)}</span> },
+  { key: 'amount', header: 'Importe', render: (m) => (
+    <span className={m.voided ? styles.voided : styles.nowrap}>{signedAmount(m)}</span>
+  ) },
 ]
 
 export function MovementsRoute() {
@@ -96,7 +101,6 @@ const balanceText = (value: string | null) => (value === null ? NO_BALANCE : for
 /** `#movimientos` de la maqueta (pages/movimientos.html). Filtros en la URL; indicadores y gráficos, del `summary`. */
 function MovementsPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const dispatch = useAppDispatch()
   const { canCreate, canExport } = useMovementsAccess()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const [category, setCategory] = useCategoryParam()
@@ -104,7 +108,7 @@ function MovementsPage() {
   const [creating, setCreating] = useState(false)
   const [managingAccounts, setManagingAccounts] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
-  const [exporting, setExporting] = useState(false)
+  const [exportMovements, { isLoading: exporting }] = useExportMovementsMutation()
   const [exportError, setExportError] = useState<string | null>(null)
   const [toast, showToast] = useToast()
 
@@ -124,18 +128,9 @@ function MovementsPage() {
   const categories = [...new Set([...(summary?.categories ?? []), ...(category ? [category] : [])])]
 
   async function exportCsv() {
-    setExporting(true)
     setExportError(null)
-    try {
-      const result = await collectPages((page) =>
-        dispatch(movementsApi.endpoints.getMovements.initiate({ ...params, page, size: CSV_PAGE_SIZE }, { subscribe: false, forceRefetch: true })).unwrap())
-      if (!result.ok) setExportError(tooManyRows(result.total))
-      else downloadCsv(CSV_FILE, movementsCsv(result.rows))
-    } catch {
-      setExportError(EXPORT_FAILED)
-    } finally {
-      setExporting(false)
-    }
+    const result = await exportMovements(params)
+    if (result.error) setExportError(getErrorMessage(result.error))
   }
 
   return (

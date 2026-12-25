@@ -111,6 +111,13 @@ CASHIER,cajero@sanigest.local,/movements,/movements,403
 PURCHASING_MANAGER,compras@sanigest.local,/movements,/movements,403
 ACCOUNTANT,contador@sanigest.local,/movements,/movements,200
 VIEWER,lector@sanigest.local,/movements,/movements,200
+OWNER,demo@sanigest.local,/movements/export,/movements/export,200
+ADMIN,admin@sanigest.local,/movements/export,/movements/export,200
+BILLER,facturador@sanigest.local,/movements/export,/movements/export,403
+CASHIER,cajero@sanigest.local,/movements/export,/movements/export,403
+PURCHASING_MANAGER,compras@sanigest.local,/movements/export,/movements/export,403
+ACCOUNTANT,contador@sanigest.local,/movements/export,/movements/export,200
+VIEWER,lector@sanigest.local,/movements/export,/movements/export,403
 OWNER,demo@sanigest.local,/cash-sessions,/cash-sessions,200
 ADMIN,admin@sanigest.local,/cash-sessions,/cash-sessions,200
 BILLER,facturador@sanigest.local,/cash-sessions,/cash-sessions,403

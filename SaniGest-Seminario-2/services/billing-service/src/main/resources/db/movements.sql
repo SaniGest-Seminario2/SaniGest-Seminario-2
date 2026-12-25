@@ -84,6 +84,20 @@ ALTER TABLE manual_movements ADD CONSTRAINT ck_manual_movements_type
         OR (type IN ('INCOME', 'EXPENSE') AND destination_account_id IS NULL
             AND category IS NOT NULL AND method IS NOT NULL));
 
+-- Anulacion: los cuatro datos o ninguno.
+ALTER TABLE manual_movements DROP CONSTRAINT IF EXISTS ck_manual_movements_voided;
+ALTER TABLE manual_movements ADD CONSTRAINT ck_manual_movements_voided
+    CHECK (num_nulls(voided_at, voided_by, voided_by_name, void_reason) IN (0, 4));
+
+-- Soporte de un movimiento manual (entidad MovementSupport): como mucho uno.
+ALTER TABLE movement_supports DROP CONSTRAINT IF EXISTS fk_movement_supports_movement;
+ALTER TABLE movement_supports ADD CONSTRAINT fk_movement_supports_movement
+    FOREIGN KEY (movement_id) REFERENCES manual_movements (id) ON DELETE CASCADE;
+ALTER TABLE movement_supports DROP CONSTRAINT IF EXISTS ck_movement_supports_values;
+ALTER TABLE movement_supports ADD CONSTRAINT ck_movement_supports_values
+    CHECK (company_id > 0 AND size BETWEEN 1 AND 5242880
+        AND content_type IN ('application/pdf', 'image/png', 'image/jpeg'));
+
 -- Pagos a proveedores y compras de contado recibidos de Purchasing Service por Kafka (purchasing.supplier-payments.v1).
 -- La clave primaria deduplica reentregas: son inmutables. En una compra de contado payment_id = purchase_id.
 CREATE TABLE IF NOT EXISTS supplier_payment_movements (

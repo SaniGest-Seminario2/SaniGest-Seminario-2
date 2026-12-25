@@ -3,6 +3,7 @@ package com.sanigest.billing.policy;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
 import com.sanigest.billing.dtos.StartingBalanceCommand;
+import com.sanigest.billing.dtos.VoidMovementCommand;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.validation.ValidationErrors;
 
@@ -20,6 +21,7 @@ public final class MovementPolicy {
     public static final int MAX_PARTY = 200;
     public static final int MAX_CATEGORY = 100;
     public static final int MAX_ACCOUNT_NAME = 60;
+    public static final int MAX_VOID_REASON = 500;
 
     /** Categorías de un movimiento manual por tipo. Una transferencia interna no lleva. */
     public static final Map<MovementType, List<String>> CATEGORIES = Map.of(
@@ -53,6 +55,11 @@ public final class MovementPolicy {
         maxLength("reference", c.reference(), PaymentPolicy.MAX_REFERENCE, errors);
         maxLength("notes", c.notes(), PaymentPolicy.MAX_NOTES, errors);
         if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+    }
+
+    public static void validate(VoidMovementCommand c, ValidationErrors errors) {
+        if (c.reason() == null) errors.reject("reason", REQUIRED);
+        maxLength("reason", c.reason(), MAX_VOID_REASON, errors);
     }
 
     public static void validate(SaveMoneyAccountCommand c, ValidationErrors errors) {

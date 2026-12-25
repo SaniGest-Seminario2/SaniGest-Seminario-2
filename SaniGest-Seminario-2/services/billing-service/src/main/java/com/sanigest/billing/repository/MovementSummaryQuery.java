@@ -23,7 +23,8 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Resumen de ingresos y egresos en tres consultas: flujo por día (los totales son su suma), egresos por categoría y
- * opciones del filtro Categoría. Las transferencias internas no suman.
+ * opciones del filtro Categoría. Las transferencias internas y lo
+ * anulado no suman.
  */
 @Repository
 public class MovementSummaryQuery {
@@ -49,7 +50,7 @@ public class MovementSummaryQuery {
         Expression<LocalDate> day = root.get("date");
         criteria.multiselect(day, sumOf(MovementType.INCOME, root, cb), sumOf(MovementType.EXPENSE, root, cb))
             .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
-                cb.notEqual(root.get("type"), MovementType.INTERNAL_TRANSFER))
+                cb.notEqual(root.get("type"), MovementType.INTERNAL_TRANSFER), cb.isNull(root.get("voidedAt")))
             .groupBy(day).orderBy(cb.asc(day));
         return entityManager.createQuery(criteria).getResultList().stream()
             .map(row -> new DayFlow(row.get(0, LocalDate.class), money(row.get(1, BigDecimal.class)),
@@ -65,7 +66,7 @@ public class MovementSummaryQuery {
         Expression<BigDecimal> total = cb.sum(root.<BigDecimal>get("amount"));
         criteria.multiselect(category, total)
             .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
-                cb.equal(root.get("type"), MovementType.EXPENSE))
+                cb.equal(root.get("type"), MovementType.EXPENSE), cb.isNull(root.get("voidedAt")))
             .groupBy(category).orderBy(cb.desc(total), cb.asc(category));
         return entityManager.createQuery(criteria).getResultList().stream()
             .map(row -> new CategoryTotal(row.get(0, String.class), money(row.get(1, BigDecimal.class))))

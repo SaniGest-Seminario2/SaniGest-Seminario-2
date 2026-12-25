@@ -1,6 +1,7 @@
 package com.sanigest.grpc.billing;
 
 import com.sanigest.contract.billing.v1.AccountBalance;
+import com.sanigest.contract.billing.v1.AttachSupportRequest;
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.GetMovementRequest;
 import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
@@ -11,10 +12,13 @@ import com.sanigest.contract.billing.v1.ListMovementsRequest;
 import com.sanigest.contract.billing.v1.ListMovementsResponse;
 import com.sanigest.contract.billing.v1.MoneyAccount;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
+import com.sanigest.contract.billing.v1.MovementExport;
 import com.sanigest.contract.billing.v1.MovementServiceGrpc;
 import com.sanigest.contract.billing.v1.RegisterMovementRequest;
 import com.sanigest.contract.billing.v1.SetStartingBalanceRequest;
+import com.sanigest.contract.billing.v1.SupportFile;
 import com.sanigest.contract.billing.v1.UpdateMoneyAccountRequest;
+import com.sanigest.contract.billing.v1.VoidMovementRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
@@ -37,6 +41,9 @@ public class MovementServiceClient {
 
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+
+    /** Un archivo de 5 MB con sus datos; el límite de gRPC por defecto es 4 MB. También lo usa el servidor. */
+    public static final int MAX_FILE_MESSAGE_BYTES = 6 * 1024 * 1024;
 
     private final GrpcClient client;
     private final Duration timeout;
@@ -63,6 +70,27 @@ public class MovementServiceClient {
     public void registerMovement(RegisterMovementRequest request, String authorization,
             StreamObserver<MovementDetailResponse> observer) {
         stub(authorization).registerMovement(request, observer);
+    }
+
+    /** Repetirla no anula dos veces: la segunda falla con ALREADY_EXISTS. */
+    public void voidMovement(VoidMovementRequest request, String authorization,
+            StreamObserver<MovementDetailResponse> observer) {
+        stub(authorization).voidMovement(request, observer);
+    }
+
+    /** Reemplaza el soporte: repetirla da el mismo resultado. */
+    public void attachSupport(AttachSupportRequest request, String authorization,
+            StreamObserver<MovementDetailResponse> observer) {
+        stub(authorization).attachSupport(request, observer);
+    }
+
+    public void getSupport(GetMovementRequest request, String authorization, StreamObserver<SupportFile> observer) {
+        stub(authorization).withMaxInboundMessageSize(MAX_FILE_MESSAGE_BYTES).getSupport(request, observer);
+    }
+
+    public void exportMovements(ListMovementsRequest request, String authorization,
+            StreamObserver<MovementExport> observer) {
+        stub(authorization).withMaxInboundMessageSize(MAX_FILE_MESSAGE_BYTES).exportMovements(request, observer);
     }
 
     public void listMoneyAccounts(ListMoneyAccountsRequest request, String authorization,

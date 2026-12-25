@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
 import com.sanigest.billing.dtos.AccountBalance;
+import com.sanigest.billing.dtos.AttachSupportCommand;
 import com.sanigest.billing.dtos.CashPayment;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
@@ -18,6 +19,7 @@ import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.RegisterPaymentCommand;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
 import com.sanigest.billing.dtos.StartingBalanceCommand;
+import com.sanigest.billing.dtos.VoidMovementCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
@@ -358,6 +360,98 @@ class MovementServiceIntegrationTest {
         var page = list(query("", LocalDate.parse("2027-01-12"), MovementType.EXPENSE, null, null));
         assertEquals(new BigDecimal("1150.00"), AccountBalance.total(page.balances(), AccountBalance::opening));
         assertEquals(new BigDecimal("1420.00"), AccountBalance.total(page.balances(), AccountBalance::closing));
+    }
+
+    private static final byte[] PDF = "%PDF-1.7 prueba".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+    private Movement voidIt(java.util.UUID id) {
+        return service.voidMovement(new VoidMovementCommand(10, id, "Importe equivocado"), ACTOR, "Ana");
+    }
+
+    private Movement attach(java.util.UUID id, String name, byte[] content) {
+        return service.attach(new AttachSupportCommand(10, id, name, "application/pdf", content), ACTOR, "Ana");
+    }
+
+    @Test
+    void aVoidedMovementStaysListedButCountsNowhere() {
+        startWith("Caja general", "1000.00", "2027-01-10");
+        startWith("Caja chica", "0.00", "2027-01-10");
+        register(MovementType.INCOME, "Otros ingresos", "Correcto", "100.00", "2027-01-12");
+        var wrong = register(MovementType.EXPENSE, "Otros egresos", "Equivocado", "30.00", "2027-01-12");
+        var transfer = register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "200.00", "2027-01-15");
+        assertEquals(List.of("Caja chica: 0.00 → 200.00", "Caja general: 1000.00 → 870.00",
+            "Tarjetas por liquidar: null → null"), balances(null, null));
+
+        var voided = voidIt(wrong.getId());
+        assertTrue(voided.isVoided());
+        assertEquals("Importe equivocado", voided.getVoidReason());
+        assertEquals("Ana", voided.getVoidedByName());
+        assertEquals("Carla", voided.getCreatedByName());
+        voidIt(transfer.getId());
+
+        assertEquals(List.of("Caja chica: 0.00 → 0.00", "Caja general: 1000.00 → 1100.00",
+            "Tarjetas por liquidar: null → null"), balances(null, null));
+        var page = list(all());
+        assertEquals(List.of("MOV-000003", "MOV-000002", "MOV-000001"), page.page().items());
+        assertEquals(new BigDecimal("0.00"), page.summary().expense());
+        assertEquals(new BigDecimal("100.00"), page.summary().net());
+        assertEquals(List.of(), page.summary().expensesByCategory());
+        assertEquals(1, page.summary().byDay().size());
+        assertEquals(new BigDecimal("1100.00"), AccountBalance.total(page.balances(), AccountBalance::closing));
+
+        assertFails(ErrorCode.ALREADY_EXISTS, () -> voidIt(wrong.getId()));
+        assertFails(ErrorCode.ALREADY_EXISTS, () -> attach(wrong.getId(), "a.pdf", PDF));
+    }
+
+    @Test
+    void onlyManualMovementsOfTheCompanyCanBeVoided() {
+        collect("300.00", "2027-01-20", "TRX-77");
+        var collection = service.list(all(), m -> m).page().items().getFirst();
+        assertFails(ErrorCode.INVALID_ARGUMENT, () -> voidIt(collection.getId()));
+        assertFails(ErrorCode.INVALID_ARGUMENT, () -> attach(collection.getId(), "a.pdf", PDF));
+        assertFails(ErrorCode.NOT_FOUND, () -> voidIt(UUID.randomUUID()));
+        var mine = register(MovementType.INCOME, "Otros ingresos", "Mío", "1.00", "2027-01-12");
+        assertFails(ErrorCode.NOT_FOUND,
+            () -> service.voidMovement(new VoidMovementCommand(11, mine.getId(), "x"), ACTOR, "Ana"));
+    }
+
+    @Test
+    void keepsOneSupportThatCanBeReplacedAndSurvivesTheVoid() {
+        var id = register(MovementType.INCOME, "Otros ingresos", "Con soporte", "1.00", "2027-01-12").getId();
+        assertFails(ErrorCode.NOT_FOUND, () -> service.support(10, id));
+        attach(id, "borrador.pdf", PDF);
+        byte[] large = java.util.Arrays.copyOf(PDF, 5 * 1024 * 1024);
+        var movement = attach(id, "Recibo ñ.pdf", large);
+        assertEquals("Recibo ñ.pdf", movement.getSupportName());
+        assertEquals(large.length, movement.getSupportSize());
+        assertEquals("Ana", movement.getSupportUploadedByName());
+        voidIt(id);
+        assertArrayEquals(large, service.support(10, id).getContent());
+        assertFails(ErrorCode.NOT_FOUND, () -> service.support(11, id));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM movement_supports", Integer.class));
+    }
+
+    @Test
+    void exportsTheWholeFilterWithVoidedOnesMarked() {
+        register(MovementType.INCOME, "Otros ingresos", "=SUMA(A1); \"x\"", "1234.50", "2027-01-12");
+        voidIt(register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "200.00", "2027-01-13").getId());
+        String csv = service.export(all(), movements -> new String(com.sanigest.billing.mappers.MovementCsv.of(movements),
+            java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(String.join("\r\n",
+            "\uFEFF\"Referencia\";\"Fecha\";\"Concepto\";\"Categoría\";\"Tipo\";\"Origen\";\"Medio\";\"Importe\";\"Cuenta\";"
+                + "\"Cuenta de destino\";\"Estado\"",
+            "\"MOV-000002\";\"2027-01-13\";\"Reposición\";\"\";\"Transferencia interna\";\"Manual\";\"\";\"200.00\";"
+                + "\"Caja general\";\"Caja chica\";\"Anulado\"",
+            "\"MOV-000001\";\"2027-01-12\";\"'=SUMA(A1); \"\"x\"\"\";\"Otros ingresos\";\"Ingreso\";\"Manual\";\"Efectivo\";"
+                + "\"1234.50\";\"Caja general\";\"\";\"Vigente\""), csv);
+
+        jdbc.update("INSERT INTO manual_movements (id, company_id, number, type, movement_date, category, concept, method, "
+            + "account_id, amount, idempotency_key, created_by, created_by_name, created_at) SELECT gen_random_uuid(), 10, "
+            + "'X-' || n, 'INCOME', '2027-01-01', 'Otros ingresos', 'x', 'CASH', ?, 1, gen_random_uuid(), "
+            + "gen_random_uuid(), 'x', now() FROM generate_series(1, 4999) n", accountId("Caja general"));
+        var error = assertThrows(ServiceException.class, () -> service.export(all(), List::size));
+        assertEquals("Hay 5,001 movimientos y el máximo para exportar es 5,000. Acota el período.", error.getMessage());
+        assertEquals(5000, service.export(query("", null, MovementType.INCOME, null, null), List::size).intValue());
     }
 
     @Test
