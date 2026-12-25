@@ -77,6 +77,8 @@ Cabecera `Idempotency-Key` (UUID, obligatoria). Cuerpo, solo:
   se ignora. "Ver compra" (`/purchases/:id`) exige el flag de compras y el permiso de lectura del tipo.
 - **Listado**: búsqueda en la URL como `q` y al API como `search`; `status`, `aging`, `type`, `includePaid`,
   `supplierId`, `from` y `to` en la URL. `includePaid=true` solo se envía sin `status`. `sort` no se envía.
+- **Antigüedad por proveedor** (`/payables/by-supplier`, `shared-ledger/AgingReportView.tsx`): cada importe abre el listado con ese
+  proveedor y ese tramo. "Exportar CSV" exige `REPORTS_EXPORT`, recorre las páginas y lleva la fecha `asOf` en el nombre.
 - **Respuesta del POST**: actualiza el detalle en caché (`api/payablesApi.ts#applySupplierPayment`) e invalida
   `Payable` (listado y `summary`), `Purchase` (ficha y listado de compras) y `Supplier` ("Balance pendiente").
 - **Idempotencia y errores**: el modal es el de Cobrar (`features/shared-ledger/PaymentModal.tsx`). 504 → "Reintentar"

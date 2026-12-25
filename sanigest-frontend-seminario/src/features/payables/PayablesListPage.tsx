@@ -100,7 +100,8 @@ function PayablesListPage() {
 
   return (
     <>
-      <PageHeader title={PAYABLES_TITLE} description={PAYABLES_DESCRIPTION} />
+      <PageHeader title={PAYABLES_TITLE} description={PAYABLES_DESCRIPTION}
+        actions={<LinkButton to="/payables/by-supplier">Antigüedad por proveedor</LinkButton>} />
       <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel="Pagado en el período"
         paidInRange={rangeError ? undefined : data?.summary.paidInRange} aging={aging}
         onAging={(bucket) => list.setFilter('aging', bucket === aging ? undefined : bucket)} />

@@ -432,3 +432,59 @@ describe('permisos', () => {
     expect(await screen.findByText(/no encontrada/i)).toBeTruthy()
   })
 })
+
+describe('antigüedad por proveedor', () => {
+  const READER = ['PAYABLES_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'SUPPLIERS_READ']
+
+  it('del listado al reporte: una fila por proveedor y los mismos totales', async () => {
+    const { router, user } = setup('/payables')
+    await screen.findByRole('table')
+    await waitFor(() => expect(indicator('Saldo pendiente')).toMatch(/^RD/))
+    const outstanding = indicator('Saldo pendiente')
+    await user.click(screen.getByRole('link', { name: 'Antigüedad por proveedor' }))
+    expect(router.state.location.pathname).toBe('/payables/by-supplier')
+    await screen.findByText(/^Saldos al /)
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
+      .toEqual(['Proveedor', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días', 'Saldo pendiente', 'Acciones'])
+    expect(indicator('Saldo pendiente')).toBe(outstanding)
+    const names = screen.getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[0].textContent)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('un importe abre el listado con ese proveedor y ese tramo', async () => {
+    const { router, user } = setup('/payables/by-supplier')
+    await screen.findByText(/^Saldos al /)
+    const amount = screen.getAllByRole('link').find((a) => a.getAttribute('href')?.includes('aging=D31_60')) as HTMLElement
+    const text = amount.textContent
+    await user.click(amount)
+    expect(router.state.location.pathname).toBe('/payables')
+    expect(search(router).get('supplierId')).toBeTruthy()
+    await waitFor(() => expect(indicator('Saldo pendiente')).toBe(text))
+  })
+
+  it('"Exportar CSV" exige REPORTS_EXPORT y lleva la fecha de los saldos', async () => {
+    setup('/payables/by-supplier', { permissions: READER })
+    await screen.findByText(/^Saldos al /)
+    expect(screen.queryByRole('button', { name: 'Exportar CSV' })).toBeNull()
+    cleanup()
+
+    const names: string[] = []
+    const blobs: Blob[] = []
+    Object.assign(URL, { createObjectURL: (b: Blob) => { blobs.push(b); return 'blob:x' }, revokeObjectURL: () => undefined })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download) })
+    const { user } = setup('/payables/by-supplier', { permissions: [...READER, 'REPORTS_EXPORT'] })
+    await screen.findByText(/^Saldos al /)
+    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await waitFor(() => expect(names).toEqual([`antiguedad_por_pagar_${todayIso()}.csv`]))
+    const lines = (await blobs[0].text()).split('\r\n')
+    expect(lines[0]).toContain('"Proveedor";"Por vencer";"1–30 días"')
+    expect(lines.length).toBe(screen.getAllByRole('row').length)
+    click.mockRestore()
+  })
+
+  it('sin permiso no se abre', async () => {
+    setup('/payables/by-supplier', { permissions: ['CUSTOMERS_READ'] })
+    await waitFor(() => expect(screen.queryByRole('table')).toBeNull())
+    expect(screen.queryByRole('heading', { name: 'Antigüedad por proveedor' })).toBeNull()
+  })
+})

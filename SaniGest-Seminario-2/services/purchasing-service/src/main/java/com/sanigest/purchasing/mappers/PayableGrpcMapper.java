@@ -13,6 +13,10 @@ import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.uuid;
 import static com.sanigest.purchasing.utils.Texts.blankToNull;
 
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.AgingAmounts;
+import com.sanigest.contract.purchasing.v1.SupplierAgingRow;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
 import com.sanigest.contract.purchasing.v1.PageInfo;
@@ -24,11 +28,13 @@ import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.config.BusinessCalendar;
+import com.sanigest.purchasing.dtos.AgingBalances;
 import com.sanigest.purchasing.dtos.PayableDetail;
 import com.sanigest.purchasing.dtos.PayablePage;
 import com.sanigest.purchasing.dtos.PayableQuery;
 import com.sanigest.purchasing.dtos.PayableTotals;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.SupplierAgingPage;
 import com.sanigest.purchasing.dtos.SupplierPaymentResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierPayment;
@@ -127,6 +133,31 @@ public class PayableGrpcMapper {
         UUID id = value == null || value.isBlank() ? null : uuid(value, "purchaseId", errors);
         if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, PayableService.NOT_FOUND);
         return id;
+    }
+
+    /** Mismas reglas de página que el listado; sin más filtros: las cuentas abiertas. */
+    public PayableQuery toQuery(ListPayablesBySupplierRequest request) {
+        return toQuery(ListPayablesRequest.newBuilder().setCompanyId(request.getCompanyId()).setPage(request.getPage())
+            .setSize(request.getSize()).build());
+    }
+
+    public ListPayablesBySupplierResponse toResponse(SupplierAgingPage result) {
+        var page = result.page();
+        var response = ListPayablesBySupplierResponse.newBuilder()
+            .setPage(PageInfo.newBuilder().setPage(page.page()).setSize(page.size())
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .setSummary(amounts(result.totals()))
+            .setAsOf(result.asOf().toString());
+        page.items().forEach(row -> response.addSuppliers(SupplierAgingRow.newBuilder()
+            .setSupplierId(row.supplierId().toString()).setSupplierName(row.supplierName())
+            .setAmounts(amounts(row.balances()))));
+        return response.build();
+    }
+
+    private static AgingAmounts amounts(AgingBalances b) {
+        return AgingAmounts.newBuilder().setOutstanding(money(b.outstanding())).setOverdue(money(b.overdue()))
+            .setCurrent(money(b.current())).setD130(money(b.d1To30())).setD3160(money(b.d31To60()))
+            .setD6190(money(b.d61To90())).setD90Plus(money(b.d90Plus())).build();
     }
 
     public PayableSummary toSummary(Purchase p, LocalDate today) {

@@ -91,6 +91,18 @@ class PayableFacadeTest {
     }
 
     @Test
+    void agingIsLimitedToTheReadableTypes() {
+        grant("PAYABLES_READ", "PURCHASES_READ");
+        facade.bySupplier(query(null), TOKEN);
+        verify(service).bySupplier(argThat(q ->
+            q.visibleTypes().equals(EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET))));
+
+        reset(permissions);
+        grant("PURCHASES_READ");
+        assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.bySupplier(query(null), TOKEN)));
+    }
+
+    @Test
     void readingRequiresPayablesReadAndSomeReadableType() {
         grant("PURCHASES_READ", "EXPENSES_READ");
         assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.list(query(null), TOKEN, p -> p)));

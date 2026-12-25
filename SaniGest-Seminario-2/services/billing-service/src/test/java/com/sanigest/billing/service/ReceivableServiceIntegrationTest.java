@@ -190,4 +190,57 @@ class ReceivableServiceIntegrationTest {
         assertEquals(1, service.list(query(null, ReceivableAging.D1_30, false), i -> i).page().totalElements());
         assertEquals(0, service.list(query(null, ReceivableAging.CURRENT, false), i -> i).page().totalElements());
     }
+
+    /** Una fila por cliente, cada saldo en su tramo; ni pagadas, ni contado, ni borradores, ni otra empresa. */
+    @Test
+    void agingByCustomerGroupsOpenBalances() {
+        var partial = credit(10);
+        service.register(pay(partial, partial.getVersion(), "1000.00", UUID.randomUUID()), ACTOR, "Ana", TODAY);
+        // Vencida hace 30 y 31 días (límite de tramo), 91 días, y una que vence hoy: el mismo cliente.
+        dueOn(credit(10), TODAY.minusDays(30));
+        dueOn(credit(10), TODAY.minusDays(31));
+        dueOn(credit(10), TODAY.minusDays(91));
+        dueOn(credit(10), TODAY);
+        // Otro cliente, con menos saldo y dos nombres distintos en sus facturas.
+        UUID other = UUID.randomUUID();
+        for (String name : java.util.List.of("Zeta", "Zeta SRL")) {
+            jdbc.update("UPDATE invoices SET customer_id = ?, customer_name = ? WHERE id = ?", other, name,
+                dueOn(credit(10), TODAY.minusDays(75)));
+        }
+        var paid = credit(10);
+        service.register(pay(paid, paid.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana", TODAY);
+        create(cash(10, InvoiceStatus.ISSUED));
+        create(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT));
+        credit(11);
+
+        var result = service.byCustomer(query(null, null, false));
+
+        assertEquals(TODAY, result.asOf());
+        assertEquals(2, result.page().totalElements());
+        var first = result.page().items().get(0);
+        assertEquals(partial.getCustomerId(), first.customerId());
+        assertEquals(new BigDecimal("12120.00"), first.balances().outstanding());
+        assertEquals(TOTAL, first.balances().current());
+        assertEquals(new BigDecimal("4248.00"), first.balances().d1To30());
+        assertEquals(TOTAL, first.balances().d31To60());
+        assertEquals(new BigDecimal("0.00"), first.balances().d61To90());
+        assertEquals(TOTAL, first.balances().d90Plus());
+        assertEquals(new BigDecimal("9496.00"), first.balances().overdue());
+        var second = result.page().items().get(1);
+        assertEquals(other, second.customerId());
+        assertEquals(new BigDecimal("5248.00"), second.balances().d61To90());
+
+        // El total es de todos los clientes, también en la segunda página.
+        var page = service.byCustomer(new ReceivableQuery(10, 1, 1, null, null, null, null, null, null, false, null,
+            TODAY));
+        assertEquals(java.util.List.of(other), page.page().items().stream().map(c -> c.customerId()).toList());
+        assertEquals(2, page.page().totalPages());
+        assertEquals(new BigDecimal("17368.00"), page.totals().outstanding());
+    }
+
+    private UUID dueOn(Invoice invoice, LocalDate dueDate) {
+        jdbc.update("UPDATE invoices SET issue_date = ?, due_date = ? WHERE id = ?", dueDate.minusDays(30), dueDate,
+            invoice.getId());
+        return invoice.getId();
+    }
 }

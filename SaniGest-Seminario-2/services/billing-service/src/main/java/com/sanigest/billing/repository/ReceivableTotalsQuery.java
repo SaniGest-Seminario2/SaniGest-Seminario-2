@@ -1,5 +1,8 @@
 package com.sanigest.billing.repository;
 
+import com.sanigest.billing.dtos.AgingBalances;
+import com.sanigest.billing.dtos.CustomerAging;
+import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.ReceivableQuery;
 import com.sanigest.billing.dtos.ReceivableTotals;
 import com.sanigest.billing.entity.Invoice;
@@ -8,14 +11,18 @@ import com.sanigest.billing.enums.ReceivableAging;
 import com.sanigest.billing.policy.InvoiceCalculator;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Tuple;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Selection;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Repository;
@@ -34,25 +41,71 @@ public class ReceivableTotalsQuery {
     }
 
     public ReceivableTotals totals(ReceivableQuery query) {
+        var b = balances(query);
+        return new ReceivableTotals(b.outstanding(), b.overdue(), b.current(), b.d1To30(), b.d31To60(), b.d61To90(),
+            b.d90Plus(), collectedInRange(query));
+    }
+
+    /** Saldo de todo el filtro, por tramo. */
+    public AgingBalances balances(ReceivableQuery query) {
         var cb = entityManager.getCriteriaBuilder();
         var criteria = cb.createTupleQuery();
         var root = criteria.from(Invoice.class);
+        criteria.multiselect(new ArrayList<>(balanceSums(query, root, cb)))
+            .where(ReceivableSpecifications.matching(query).toPredicate(root, criteria, cb));
+        return balances(entityManager.createQuery(criteria).getSingleResult(), 0);
+    }
+
+    /**
+     * Los mismos saldos agrupados por cliente, de mayor a menor saldo. Se agrupa por id: si el nombre cambió entre
+     * documentos, sigue siendo una sola fila.
+     */
+    public PageResult<CustomerAging> byCustomer(ReceivableQuery query) {
+        var cb = entityManager.getCriteriaBuilder();
+        var criteria = cb.createTupleQuery();
+        var root = criteria.from(Invoice.class);
+        Path<UUID> id = root.get("customerId");
+        Path<BigDecimal> balance = root.get("balance");
+        var selections = new ArrayList<Selection<?>>();
+        selections.add(id);
+        selections.add(cb.greatest(root.<String>get("customerName")));
+        selections.addAll(balanceSums(query, root, cb));
+        criteria.multiselect(selections)
+            .where(ReceivableSpecifications.matching(query).toPredicate(root, criteria, cb))
+            .groupBy(id)
+            .orderBy(cb.desc(cb.sum(balance)), cb.asc(id));
+        var items = entityManager.createQuery(criteria)
+            .setFirstResult(query.page() * query.size()).setMaxResults(query.size())
+            .getResultList().stream()
+            .map(row -> new CustomerAging(row.get(0, UUID.class), row.get(1, String.class), balances(row, 2)))
+            .toList();
+
+        var counting = cb.createQuery(Long.class);
+        var counted = counting.from(Invoice.class);
+        counting.select(cb.countDistinct(counted.get("customerId")))
+            .where(ReceivableSpecifications.matching(query).toPredicate(counted, counting, cb));
+        long total = entityManager.createQuery(counting).getSingleResult();
+        return new PageResult<>(items, query.page(), query.size(), total, (int) Math.ceilDiv(total, query.size()));
+    }
+
+    /** Saldo total y uno por tramo, en el orden de {@link ReceivableAging}. */
+    private static List<Expression<BigDecimal>> balanceSums(ReceivableQuery query, Root<Invoice> root,
+            CriteriaBuilder cb) {
         Path<BigDecimal> balance = root.get("balance");
         Path<LocalDate> dueDate = root.get("dueDate");
-        var selections = new ArrayList<Expression<BigDecimal>>();
-        selections.add(cb.sum(balance));
+        var sums = new ArrayList<Expression<BigDecimal>>();
+        sums.add(cb.sum(balance));
         for (var aging : ReceivableAging.values()) {
-            selections.add(sumWhen(cb, ReceivableSpecifications.inAging(aging, dueDate, query.today(), cb), balance));
+            sums.add(sumWhen(cb, ReceivableSpecifications.inAging(aging, dueDate, query.today(), cb), balance));
         }
-        criteria.multiselect(new ArrayList<>(selections))
-            .where(ReceivableSpecifications.matching(query).toPredicate(root, criteria, cb));
-        var row = entityManager.createQuery(criteria).getSingleResult();
+        return sums;
+    }
 
-        BigDecimal outstanding = money(row.get(0, BigDecimal.class));
-        BigDecimal current = money(row.get(1, BigDecimal.class));
-        return new ReceivableTotals(outstanding, outstanding.subtract(current), current,
-            money(row.get(2, BigDecimal.class)), money(row.get(3, BigDecimal.class)),
-            money(row.get(4, BigDecimal.class)), money(row.get(5, BigDecimal.class)), collectedInRange(query));
+    /** Lee {@link #balanceSums} a partir de la columna {@code first}. */
+    private static AgingBalances balances(Tuple row, int first) {
+        return new AgingBalances(money(row.get(first, BigDecimal.class)), money(row.get(first + 1, BigDecimal.class)),
+            money(row.get(first + 2, BigDecimal.class)), money(row.get(first + 3, BigDecimal.class)),
+            money(row.get(first + 4, BigDecimal.class)), money(row.get(first + 5, BigDecimal.class)));
     }
 
     /** Cobros con fecha en [from, to] (sin límite si faltan) de las facturas del alcance. */

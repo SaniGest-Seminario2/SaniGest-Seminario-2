@@ -7,6 +7,7 @@ import com.sanigest.purchasing.dtos.PayableDetail;
 import com.sanigest.purchasing.dtos.PayablePage;
 import com.sanigest.purchasing.dtos.PayableQuery;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.SupplierAgingPage;
 import com.sanigest.purchasing.dtos.SupplierPaymentResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierPayment;
@@ -72,6 +73,12 @@ public class PayableService {
         var page = purchases.findAll(PayableSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
         return new PayablePage<>(PageResult.of(page, mapper), totals.totals(query));
+    }
+
+    /** Antigüedad de saldos por proveedor: la página y el total de todos. */
+    @Transactional(readOnly = true)
+    public SupplierAgingPage bySupplier(PayableQuery query) {
+        return new SupplierAgingPage(totals.bySupplier(query), totals.balances(query), query.today());
     }
 
     @Transactional(readOnly = true)

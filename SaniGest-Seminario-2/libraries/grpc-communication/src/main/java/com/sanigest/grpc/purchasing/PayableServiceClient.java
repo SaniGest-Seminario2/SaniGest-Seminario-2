@@ -1,6 +1,8 @@
 package com.sanigest.grpc.purchasing;
 
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
 import com.sanigest.contract.purchasing.v1.PayableResponse;
@@ -46,6 +48,12 @@ public class PayableServiceClient {
     public void listPayables(ListPayablesRequest request, String authorization,
             StreamObserver<ListPayablesResponse> observer) {
         authenticatedStub(authorization).listPayables(request, observer);
+    }
+
+    /** Lectura de la antigüedad de saldos por proveedor. */
+    public void listPayablesBySupplier(ListPayablesBySupplierRequest request, String authorization,
+            StreamObserver<ListPayablesBySupplierResponse> observer) {
+        authenticatedStub(authorization).listPayablesBySupplier(request, observer);
     }
 
     /** Lectura de la ficha con el historial de pagos. */

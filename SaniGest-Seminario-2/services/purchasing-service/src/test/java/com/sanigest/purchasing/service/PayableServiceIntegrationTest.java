@@ -241,4 +241,30 @@ class PayableServiceIntegrationTest {
         assertEquals(0, service.list(query(null, null, true).withVisibleTypes(EnumSet.of(PurchaseType.EXPENSE)),
             p -> p).page().totalElements());
     }
+
+    /** Una fila por proveedor con saldo; sin los tipos que el usuario no puede leer. */
+    @Test
+    void agingBySupplierGroupsOpenBalancesOfTheReadableTypes() {
+        var partial = credit(10);
+        service.register(pay(partial, partial.getVersion(), "100.00", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY);
+        var old = credit(10);
+        jdbc.update("UPDATE purchases SET document_date = ?, due_date = ? WHERE id = ?", TODAY.minusDays(130),
+            TODAY.minusDays(100), old.getId());
+        var paid = credit(10);
+        service.register(pay(paid, paid.getVersion(), "212.40", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY);
+
+        var result = service.bySupplier(query(null, null, false));
+
+        assertEquals(1, result.page().totalElements());
+        var row = result.page().items().getFirst();
+        assertEquals(supplier, row.supplierId());
+        assertEquals(new BigDecimal("324.80"), row.balances().outstanding());
+        assertEquals(new BigDecimal("112.40"), row.balances().d1To30());
+        assertEquals(TOTAL, row.balances().d90Plus());
+        assertEquals(row.balances(), result.totals());
+
+        var hidden = service.bySupplier(query(null, null, false).withVisibleTypes(EnumSet.of(PurchaseType.EXPENSE)));
+        assertEquals(0, hidden.page().totalElements());
+        assertEquals(new BigDecimal("0.00"), hidden.totals().outstanding());
+    }
 }

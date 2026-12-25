@@ -17,6 +17,8 @@ import "invoice.proto";
 service ReceivableService {
   // Listado paginado con los totales del filtro. Exige RECEIVABLES_READ. Solo lectura.
   rpc ListReceivables(ListReceivablesRequest) returns (ListReceivablesResponse);
+  // Antigüedad de saldos: una fila por cliente con saldo, de mayor a menor saldo. Solo lectura.
+  rpc ListReceivablesByCustomer(ListReceivablesByCustomerRequest) returns (ListReceivablesByCustomerResponse);
   // Ficha con el historial de cobros (vacío sin PAYMENTS_READ). Exige RECEIVABLES_READ. NOT_FOUND si la factura no
   // existe en la empresa, si es un borrador o si es de contado.
   rpc GetReceivable(GetReceivableRequest) returns (ReceivableResponse);
@@ -65,6 +67,12 @@ message ListReceivablesRequest {
   string to = 9;
   bool include_paid = 10;                     // Solo sin status: incluye las pagadas
   ReceivableSort sort = 11;
+}
+
+message ListReceivablesByCustomerRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
 }
 
 message GetReceivableRequest {
@@ -158,4 +166,28 @@ message ListReceivablesResponse {
   repeated ReceivableSummary receivables = 1;
   InvoicePageInfo page = 2;
   ReceivableTotals summary = 3;
+}
+
+// Saldo pendiente repartido por días de atraso.
+message AgingAmounts {
+  string outstanding = 1;
+  string overdue = 2;                         // outstanding − current
+  string current = 3;
+  string d1_30 = 4;
+  string d31_60 = 5;
+  string d61_90 = 6;
+  string d90_plus = 7;
+}
+
+message CustomerAgingRow {
+  string customer_id = 1;
+  string customer_name = 2;                    // Como figura en sus documentos
+  AgingAmounts amounts = 3;
+}
+
+message ListReceivablesByCustomerResponse {
+  repeated CustomerAgingRow customers = 1;
+  InvoicePageInfo page = 2;
+  AgingAmounts summary = 3;                   // Todos los clientes, no solo la página
+  string as_of = 4;                           // "Hoy" con el que se calculó el atraso (AAAA-MM-DD)
 }

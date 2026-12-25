@@ -111,6 +111,25 @@ class PayableGatewayControllerTest {
     }
 
     @Test
+    void agingBySupplierDoesNotCollideWithTheDetail() {
+        web.get().uri("/companies/10/payables/by-supplier?page=1&size=5").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Antigüedad de saldos obtenida")
+            .jsonPath("$.data.items[0].supplierName").isEqualTo("Duarte")
+            .jsonPath("$.data.items[0].d31_60").isEqualTo("30.00")
+            .jsonPath("$.data.summary.outstanding").isEqualTo("150.00")
+            .jsonPath("$.data.summary.d90Plus").isEqualTo("50.00")
+            .jsonPath("$.data.page").isEqualTo(1)
+            .jsonPath("$.data.size").isEqualTo(5)
+            .jsonPath("$.data.asOf").isEqualTo("2027-01-25");
+
+        web.get().uri("/companies/10/payables/by-supplier?size=101").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        web.get().uri("/companies/10/payables/by-supplier").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
     void rejectsUnknownFilterValues() {
         web.get().uri("/companies/10/payables?status=overdue&type=SERVICE&sort=balance&supplierId=x")
             .header("Authorization", TOKEN).exchange()
@@ -223,6 +242,19 @@ class PayableGatewayControllerTest {
                     .setCurrent("0.00").setD130("1624.00").setD3160("0.00").setD6190("0.00").setD90Plus("0.00")
                     .setPaidInRange("1000.00"))
                 .build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void listPayablesBySupplier(ListPayablesBySupplierRequest request,
+                StreamObserver<ListPayablesBySupplierResponse> observer) {
+            var amounts = AgingAmounts.newBuilder().setOutstanding("150.00").setOverdue("140.00").setCurrent("10.00")
+                .setD130("20.00").setD3160("30.00").setD6190("40.00").setD90Plus("50.00");
+            observer.onNext(ListPayablesBySupplierResponse.newBuilder()
+                .addSuppliers(SupplierAgingRow.newBuilder().setSupplierId(KEY).setSupplierName("Duarte").setAmounts(amounts))
+                .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize())
+                    .setTotalElements(6).setTotalPages(2))
+                .setSummary(amounts).setAsOf("2027-01-25").build());
             observer.onCompleted();
         }
 

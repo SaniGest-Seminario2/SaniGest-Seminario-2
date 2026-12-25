@@ -1,8 +1,13 @@
+import type { AgingReport, AgingReportParams, AgingRow } from '@/features/shared-ledger/model/agingReport'
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { fromCents, toCents } from '@/shared/lib/decimal'
 import type {
   CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, ReceivableDetail, ReceivableListParams, ReceivablesPage,
 } from '../model/types'
+
+type ReceivablesByParty = Omit<AgingReport, 'items'> & {
+  items: (Omit<AgingRow, 'id' | 'name'> & { customerId: string; customerName: string })[]
+}
 
 /** La cuenta tras el cobro: saldo, estado y versión del servidor; el cobro se suma al historial si se muestra. */
 export function applyPayment(draft: ReceivableDetail, { payment, balance, paymentStatus, invoiceVersion }: CreatePaymentResponse): void {
@@ -27,6 +32,14 @@ export const receivablesApi = baseApi.injectEndpoints({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/receivables'),
         params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0 && v !== false)),
+      }),
+      providesTags: ['Receivable'],
+    }),
+    /** Antigüedad de saldos: una fila por cliente con saldo, de mayor a menor. */
+    getReceivablesByCustomer: build.query<AgingReport, AgingReportParams>({
+      query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/receivables/by-customer'), params }),
+      transformResponse: ({ items, ...rest }: ReceivablesByParty) => ({
+        ...rest, items: items.map(({ customerId, customerName, ...amounts }) => ({ id: customerId, name: customerName, ...amounts })),
       }),
       providesTags: ['Receivable'],
     }),
@@ -64,4 +77,4 @@ export const receivablesApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useCreatePaymentMutation, useGetCustomerBalancesQuery, useGetReceivableQuery, useGetReceivablesQuery } = receivablesApi
+export const { useCreatePaymentMutation, useGetCustomerBalancesQuery, useGetReceivableQuery, useGetReceivablesByCustomerQuery, useGetReceivablesQuery } = receivablesApi

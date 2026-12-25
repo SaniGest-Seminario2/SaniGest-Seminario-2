@@ -4,6 +4,7 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.ReceivableAging;
@@ -51,6 +52,7 @@ import reactor.core.publisher.Mono;
 public class ReceivableGatewayController {
 
     static final String LISTED_MESSAGE = "Cuentas por cobrar obtenidas";
+    static final String AGING_MESSAGE = "Antigüedad de saldos obtenida";
     static final String READ_MESSAGE = "Cuenta por cobrar obtenida";
     static final String BALANCES_MESSAGE = "Saldos obtenidos";
     static final String REGISTERED_MESSAGE = "Cobro registrado correctamente";
@@ -115,6 +117,32 @@ public class ReceivableGatewayController {
         }
         return unary("ListReceivables", observer -> client.listReceivables(request, authorization, observer),
             HttpStatus.OK, LISTED_MESSAGE, ReceivableRestMapper::receivables);
+    }
+
+    /**
+     * Antigüedad de saldos: una fila por cliente con saldo, de mayor a menor, y el total en {@code summary}; exige
+     * {@code RECEIVABLES_READ}. Segura de reintentar.
+     */
+    @GetMapping("/receivables/by-customer")
+    public Mono<ResponseEntity<ApiResponse<?>>> byCustomer(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "page", required = false) String page,
+            @RequestParam(value = "size", required = false) String size) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListReceivablesByCustomerRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
+            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListReceivablesByCustomer",
+            observer -> client.listReceivablesByCustomer(request, authorization, observer),
+            HttpStatus.OK, AGING_MESSAGE, ReceivableRestMapper::byCustomer);
     }
 
     /**

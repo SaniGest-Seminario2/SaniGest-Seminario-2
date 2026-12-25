@@ -13,6 +13,8 @@ import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
 import static com.sanigest.billing.utils.Texts.blankToNull;
 
 import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.AgingBalances;
+import com.sanigest.billing.dtos.CustomerAgingPage;
 import com.sanigest.billing.dtos.CustomerBalance;
 import com.sanigest.billing.dtos.PaymentResult;
 import com.sanigest.billing.dtos.ReceivableDetail;
@@ -31,6 +33,10 @@ import com.sanigest.billing.service.ReceivableService;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
+import com.sanigest.contract.billing.v1.AgingAmounts;
+import com.sanigest.contract.billing.v1.CustomerAgingRow;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
 import com.sanigest.contract.billing.v1.ReceivableResponse;
@@ -147,6 +153,31 @@ public class ReceivableGrpcMapper {
         UUID id = value == null || value.isBlank() ? null : uuid(value, "invoiceId", errors);
         if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, ReceivableService.NOT_FOUND);
         return id;
+    }
+
+    /** Mismas reglas de página que el listado; sin más filtros: las cuentas abiertas. */
+    public ReceivableQuery toQuery(ListReceivablesByCustomerRequest request) {
+        return toQuery(ListReceivablesRequest.newBuilder().setCompanyId(request.getCompanyId()).setPage(request.getPage())
+            .setSize(request.getSize()).build());
+    }
+
+    public ListReceivablesByCustomerResponse toResponse(CustomerAgingPage result) {
+        var page = result.page();
+        var response = ListReceivablesByCustomerResponse.newBuilder()
+            .setPage(InvoicePageInfo.newBuilder().setPage(page.page()).setSize(page.size())
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .setSummary(amounts(result.totals()))
+            .setAsOf(result.asOf().toString());
+        page.items().forEach(row -> response.addCustomers(CustomerAgingRow.newBuilder()
+            .setCustomerId(row.customerId().toString()).setCustomerName(row.customerName())
+            .setAmounts(amounts(row.balances()))));
+        return response.build();
+    }
+
+    private static AgingAmounts amounts(AgingBalances b) {
+        return AgingAmounts.newBuilder().setOutstanding(money(b.outstanding())).setOverdue(money(b.overdue()))
+            .setCurrent(money(b.current())).setD130(money(b.d1To30())).setD3160(money(b.d31To60()))
+            .setD6190(money(b.d61To90())).setD90Plus(money(b.d90Plus())).build();
     }
 
     public ReceivableSummary toSummary(Invoice i, LocalDate today) {

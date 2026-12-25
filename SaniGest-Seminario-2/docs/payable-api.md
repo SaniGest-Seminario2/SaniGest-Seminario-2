@@ -1,6 +1,7 @@
 # API de cuentas por pagar y pagos a proveedores (Purchasing Service)
 
-Pantallas del frontend: `/payables` (listado con indicadores y antigüedad) y `/payables/{purchaseId}` (ficha,
+Pantallas del frontend: `/payables` (listado con indicadores y antigüedad), `/payables/by-supplier` (antigüedad por
+proveedor) y `/payables/{purchaseId}` (ficha,
 historial y "Registrar pago"). Espejo de [receivable-api.md](receivable-api.md).
 
 ## Modelo
@@ -71,6 +72,14 @@ Dinero como string con 2 decimales; fechas `AAAA-MM-DD`.
 concept, lineCount, supplierId, supplierName, supplierInvoiceNumber, ncf, documentDate, dueDate, total, paid, balance,
 paymentStatus, daysOverdue` (`supplierInvoiceNumber` y `ncf` son `null` si no tienen). `summary` (sobre todo el
 filtro, no solo la página): `outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus, paidInRange`.
+
+### `GET /companies/{companyId}/payables/by-supplier`
+
+Antigüedad de saldos: una fila por proveedor con saldo, de mayor a menor. Exige `PAYABLES_READ`. Solo suma los tipos legibles. Solo admite `page` y `size`.
+`data`: `{items[], page, size, totalElements, totalPages, summary, asOf}`. Cada fila: `supplierId, supplierName, outstanding,
+overdue, current, d1_30, d31_60, d61_90, d90Plus`; `summary`, los mismos importes de todas las filas, no solo la página.
+`asOf` es el "hoy" del cálculo: no hay reporte a una fecha pasada. Se agrupa por id; el nombre es el de los documentos
+(si cambió, el último en orden alfabético).
 
 ### `GET /companies/{companyId}/payables/{purchaseId}`
 

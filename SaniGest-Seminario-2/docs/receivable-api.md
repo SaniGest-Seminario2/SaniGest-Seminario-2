@@ -1,6 +1,7 @@
 # API de cuentas por cobrar y cobros (Billing Service)
 
-Pantallas del frontend: `/receivables` (listado con indicadores y antigüedad) y `/receivables/{invoiceId}` (ficha,
+Pantallas del frontend: `/receivables` (listado con indicadores y antigüedad), `/receivables/by-customer` (antigüedad
+por cliente) y `/receivables/{invoiceId}` (ficha,
 historial y "Registrar cobro").
 
 ## Modelo
@@ -63,6 +64,14 @@ customerId, customerName, issueDate, dueDate, total, credited, collected, balanc
 [notas de crédito](credit-note-api.md), que también bajan el saldo. `summary`
 (sobre todo el filtro, no solo la página): `outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus,
 collectedInRange`.
+
+### `GET /companies/{companyId}/receivables/by-customer`
+
+Antigüedad de saldos: una fila por cliente con saldo, de mayor a menor. Exige `RECEIVABLES_READ`. Solo admite `page` y `size`.
+`data`: `{items[], page, size, totalElements, totalPages, summary, asOf}`. Cada fila: `customerId, customerName, outstanding,
+overdue, current, d1_30, d31_60, d61_90, d90Plus`; `summary`, los mismos importes de todas las filas, no solo la página.
+`asOf` es el "hoy" del cálculo: no hay reporte a una fecha pasada. Se agrupa por id; el nombre es el de los documentos
+(si cambió, el último en orden alfabético).
 
 ### `GET /companies/{companyId}/receivables/customer-balances?customerIds=a,b`
 

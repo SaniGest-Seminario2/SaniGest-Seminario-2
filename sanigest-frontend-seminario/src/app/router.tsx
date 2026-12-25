@@ -32,8 +32,10 @@ import { CashSessionDetailRoute } from '@/features/cash/CashSessionDetailPage'
 import { CashSessionsRoute } from '@/features/cash/CashSessionsPage'
 import { MovementsRoute } from '@/features/movements/MovementsPage'
 import { PayableDetailRoute } from '@/features/payables/PayableDetailPage'
+import { PayablesAgingRoute } from '@/features/payables/PayablesAgingPage'
 import { PayablesListRoute } from '@/features/payables/PayablesListPage'
 import { ReceivableDetailRoute } from '@/features/receivables/ReceivableDetailPage'
+import { ReceivablesAgingRoute } from '@/features/receivables/ReceivablesAgingPage'
 import { ReceivablesListRoute } from '@/features/receivables/ReceivablesListPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
@@ -142,9 +144,11 @@ export const routes: RouteObject[] = [
               { path: 'invoices/:invoiceId/credit-notes/:noteId', element: <CreditNoteRoute /> },
               // Detrás de VITE_FEATURE_RECEIVABLES: con el flag apagado responde "Página no encontrada".
               { path: 'receivables', element: <ReceivablesListRoute /> },
+              { path: 'receivables/by-customer', element: <ReceivablesAgingRoute /> },
               { path: 'receivables/:invoiceId', element: <ReceivableDetailRoute /> },
               // Detrás de VITE_FEATURE_PAYABLES: con el flag apagado responde "Página no encontrada".
               { path: 'payables', element: <PayablesListRoute /> },
+              { path: 'payables/by-supplier', element: <PayablesAgingRoute /> },
               { path: 'payables/:purchaseId', element: <PayableDetailRoute /> },
               // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ: con el flag apagado responde "Página no encontrada".
               { path: 'movements', element: <MovementsRoute /> },

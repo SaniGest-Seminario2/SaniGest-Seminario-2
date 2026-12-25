@@ -3,6 +3,8 @@ package com.sanigest.grpc.billing;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
 import com.sanigest.contract.billing.v1.ReceivableResponse;
@@ -48,6 +50,12 @@ public class ReceivableServiceClient {
     public void listReceivables(ListReceivablesRequest request, String authorization,
             StreamObserver<ListReceivablesResponse> observer) {
         authenticatedStub(authorization).listReceivables(request, observer);
+    }
+
+    /** Lectura de la antigüedad de saldos por cliente. */
+    public void listReceivablesByCustomer(ListReceivablesByCustomerRequest request, String authorization,
+            StreamObserver<ListReceivablesByCustomerResponse> observer) {
+        authenticatedStub(authorization).listReceivablesByCustomer(request, observer);
     }
 
     /** Lectura de la ficha con el historial de cobros. */

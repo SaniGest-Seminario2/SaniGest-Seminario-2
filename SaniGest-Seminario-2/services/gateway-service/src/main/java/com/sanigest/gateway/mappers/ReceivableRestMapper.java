@@ -1,6 +1,8 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.billing.v1.CustomerAgingRow;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
@@ -12,6 +14,9 @@ import com.sanigest.contract.billing.v1.ReceivableSort;
 import com.sanigest.contract.billing.v1.ReceivableStatusFilter;
 import com.sanigest.contract.billing.v1.ReceivableSummary;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
+import com.sanigest.gateway.dtos.AgingPageBody;
+import com.sanigest.gateway.dtos.AgingTotalsBody;
+import com.sanigest.gateway.dtos.CustomerAgingBody;
 import com.sanigest.gateway.dtos.CustomerBalanceBody;
 import com.sanigest.gateway.dtos.PaymentBody;
 import com.sanigest.gateway.dtos.ReceivableBody;
@@ -87,6 +92,21 @@ public final class ReceivableRestMapper {
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
             new ReceivableTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
                 s.getD6190(), s.getD90Plus(), s.getCollectedInRange()));
+    }
+
+    public static AgingPageBody<CustomerAgingBody> byCustomer(ListReceivablesByCustomerResponse r) {
+        var page = r.getPage();
+        var s = r.getSummary();
+        return new AgingPageBody<>(r.getCustomersList().stream().map(ReceivableRestMapper::customerAging).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
+            new AgingTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
+                s.getD6190(), s.getD90Plus()), r.getAsOf());
+    }
+
+    private static CustomerAgingBody customerAging(CustomerAgingRow row) {
+        var a = row.getAmounts();
+        return new CustomerAgingBody(row.getCustomerId(), row.getCustomerName(), a.getOutstanding(), a.getOverdue(), a.getCurrent(),
+            a.getD130(), a.getD3160(), a.getD6190(), a.getD90Plus());
     }
 
     public static ReceivableBody detail(ReceivableResponse r) {
