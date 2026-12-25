@@ -1,21 +1,28 @@
 package com.sanigest.billing.service;
 
+import com.sanigest.billing.dtos.AttachSupportCommand;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
+import com.sanigest.billing.dtos.VoidMovementCommand;
 import com.sanigest.billing.entity.ManualMovement;
 import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.entity.MovementSupport;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.ManualMovementRepository;
 import com.sanigest.billing.repository.MovementNumberSequence;
 import com.sanigest.billing.repository.MovementRepository;
 import com.sanigest.billing.repository.MovementSpecifications;
 import com.sanigest.billing.repository.MovementSummaryQuery;
+import com.sanigest.billing.repository.MovementSupportRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -37,6 +44,11 @@ public class MovementService {
 
     /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
     public static final String NOT_FOUND = "El movimiento no existe en la empresa";
+    static final String ALREADY_VOIDED = "El movimiento ya está anulado";
+    static final String ONLY_MANUAL = "Solo se puede hacer en un movimiento manual";
+    static final String NO_SUPPORT = "El movimiento no tiene soporte";
+    /** El mismo límite que las demás exportaciones ({@code CSV_MAX_ROWS} del frontend). */
+    static final int MAX_EXPORT = 5000;
     /** Del más reciente al más antiguo; en un mismo día, el último registrado primero. Orden estable. */
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("date"), Sort.Order.desc("createdAt"),
         Sort.Order.desc("number"), Sort.Order.asc("id"));
@@ -46,14 +58,19 @@ public class MovementService {
     private final MovementNumberSequence numbers;
     private final MovementSummaryQuery summaries;
     private final MoneyAccountService accounts;
+    private final MovementSupportRepository supports;
+    private final Clock clock;
 
     public MovementService(MovementRepository movements, ManualMovementRepository manual,
-            MovementNumberSequence numbers, MovementSummaryQuery summaries, MoneyAccountService accounts) {
+            MovementNumberSequence numbers, MovementSummaryQuery summaries, MoneyAccountService accounts,
+            MovementSupportRepository supports, Clock clock) {
         this.movements = movements;
         this.manual = manual;
         this.numbers = numbers;
         this.summaries = summaries;
         this.accounts = accounts;
+        this.supports = supports;
+        this.clock = clock;
     }
 
     /** Página ya convertida dentro de la transacción, más el resumen del filtro completo y los saldos del período. */
@@ -95,6 +112,52 @@ public class MovementService {
             throw new DuplicateIdempotencyKeyException(e);
         }
         return get(command.companyId(), movement.getId());
+    }
+
+    /** Anula un movimiento manual, bloqueado: dos anulaciones simultáneas no se pisan. */
+    @Transactional
+    public Movement voidMovement(VoidMovementCommand command, UUID actorId, String actorName) {
+        var movement = manualForUpdate(command.companyId(), command.movementId());
+        movement.voidIt(command.reason(), actorId, actorName, clock.instant());
+        manual.saveAndFlush(movement);
+        return get(command.companyId(), command.movementId());
+    }
+
+    /** Guarda o reemplaza el soporte. El bloqueo del movimiento impide dos primeras subidas simultáneas. */
+    @Transactional
+    public Movement attach(AttachSupportCommand command, UUID actorId, String actorName) {
+        var movement = manualForUpdate(command.companyId(), command.movementId());
+        var support = supports.findById(movement.getId()).orElseGet(() -> MovementSupport.of(movement));
+        support.replace(command.fileName(), command.contentType(), command.content(), actorId, actorName, clock.instant());
+        supports.saveAndFlush(support);
+        return get(command.companyId(), command.movementId());
+    }
+
+    @Transactional(readOnly = true)
+    public MovementSupport support(long companyId, UUID movementId) {
+        return supports.findByCompanyIdAndMovementId(companyId, movementId)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NO_SUPPORT));
+    }
+
+    /** Todo el filtro, en el orden del listado, hasta {@link #MAX_EXPORT} filas. */
+    @Transactional(readOnly = true)
+    public <T> T export(MovementQuery query, Function<List<Movement>, T> mapper) {
+        var filter = MovementSpecifications.matching(query);
+        long total = movements.count(filter);
+        if (total > MAX_EXPORT) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, String.format(Locale.US,
+                "Hay %,d movimientos y el máximo para exportar es %,d. Acota el período.", total, MAX_EXPORT));
+        }
+        return mapper.apply(movements.findAll(filter, NEWEST_FIRST));
+    }
+
+    /** Vigente y bloqueado hasta el fin de la transacción. */
+    private ManualMovement manualForUpdate(long companyId, UUID movementId) {
+        var movement = manual.findForUpdate(companyId, movementId).orElseThrow(() ->
+            movements.findByCompanyIdAndId(companyId, movementId).isPresent()
+                ? new ServiceException(ErrorCode.INVALID_ARGUMENT, ONLY_MANUAL) : notFound());
+        if (movement.isVoided()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_VOIDED);
+        return movement;
     }
 
     public static ServiceException notFound() {

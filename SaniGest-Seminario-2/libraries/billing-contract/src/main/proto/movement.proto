@@ -9,8 +9,10 @@ import "receivable.proto";
 
 // Ingresos y egresos: entradas y salidas efectivas de dinero de una empresa. Reúne los cobros de facturas (REC-), las
 // ventas de contado (FAC-), los pagos a proveedores (PAG-) y las compras de contado (CMP-), que llegan de Purchasing
-// Service por Kafka, y los movimientos manuales (MOV-), los únicos que se registran aquí. Un movimiento es inmutable. Toda operación es delegada: el actor sale del JWT reenviado y la
-// autorización se evalúa en Company Service (CheckPermissions). Consultar: FINANCE_READ. Registrar: FINANCE_MANAGE.
+// Service por Kafka, y los movimientos manuales (MOV-), los únicos que se registran aquí. Un movimiento no se edita; uno manual se puede anular: se sigue
+// listando, pero no cuenta en el resumen ni en los saldos. Toda operación es delegada: el actor sale del JWT reenviado y la
+// autorización se evalúa en Company Service (CheckPermissions). Consultar: FINANCE_READ. Registrar, anular y adjuntar: FINANCE_MANAGE.
+// Exportar: FINANCE_READ y REPORTS_EXPORT.
 // Ver docs/movement-api.md.
 //
 // Dinero como cadena decimal con 2 decimales, sin signo salvo net; fechas AAAA-MM-DD en America/Santo_Domingo.
@@ -21,6 +23,15 @@ service MovementService {
   rpc GetMovement(GetMovementRequest) returns (MovementDetailResponse);
   // Registra un movimiento manual. Idempotente por idempotency_key.
   rpc RegisterMovement(RegisterMovementRequest) returns (MovementDetailResponse);
+  // Anula un movimiento manual. ALREADY_EXISTS si ya estaba anulado; INVALID_ARGUMENT si no es manual.
+  rpc VoidMovement(VoidMovementRequest) returns (MovementDetailResponse);
+  // Guarda o reemplaza el soporte de un movimiento manual. ALREADY_EXISTS si está anulado. El mensaje supera los 4 MB por
+  // defecto de gRPC.
+  rpc AttachSupport(AttachSupportRequest) returns (MovementDetailResponse);
+  // El archivo del soporte. NOT_FOUND si no tiene.
+  rpc GetSupport(GetMovementRequest) returns (SupportFile);
+  // CSV de todo el filtro (page y size se ignoran). INVALID_ARGUMENT si supera el máximo de filas.
+  rpc ExportMovements(ListMovementsRequest) returns (MovementExport);
   // Cuentas de dinero de la empresa, activas e inactivas, por nombre. La primera consulta crea las iniciales. También
   // la admite quien factura, cobra, compra o paga: tiene que elegir la cuenta.
   rpc ListMoneyAccounts(ListMoneyAccountsRequest) returns (ListMoneyAccountsResponse);
@@ -135,6 +146,31 @@ message GetMovementRequest {
   string movement_id = 2;
 }
 
+message VoidMovementRequest {
+  int64 company_id = 1;
+  string movement_id = 2;
+  string reason = 3;                          // Obligatorio (máx. 500)
+}
+
+// SENSIBLE: no registrar ni el nombre ni el contenido.
+message AttachSupportRequest {
+  int64 company_id = 1;
+  string movement_id = 2;
+  string file_name = 3;                       // Obligatorio (máx. 150)
+  string content_type = 4;                    // application/pdf, image/png o image/jpeg; debe coincidir con el contenido
+  bytes content = 5;                          // De 1 byte a 5 MB
+}
+
+message SupportFile {
+  string file_name = 1;
+  string content_type = 2;
+  bytes content = 3;
+}
+
+message MovementExport {
+  bytes content = 1;                          // CSV en UTF-8 con BOM
+}
+
 message RegisterMovementRequest {
   int64 company_id = 1;
   MovementType type = 2;
@@ -162,6 +198,15 @@ message Movement {
   MovementOrigin origin = 7;
   PaymentMethod method = 8;                   // Sin valor en una transferencia y en ventas o compras que no lo registraron
   string amount = 9;
+  bool voided = 10;                           // Solo uno manual: no cuenta en el resumen ni en los saldos
+}
+
+message MovementSupport {
+  string file_name = 1;
+  string content_type = 2;
+  int32 size = 3;                             // Bytes
+  string uploaded_by = 4;
+  google.protobuf.Timestamp uploaded_at = 5;
 }
 
 // SENSIBLE: datos de terceros, referencia bancaria y notas.
@@ -176,6 +221,10 @@ message MovementDetailResponse {
   google.protobuf.Timestamp created_at = 9;
   MoneyAccountRef account = 10;               // Ausente en los registrados antes de pedir la cuenta
   MoneyAccountRef destination_account = 11;
+  string void_reason = 12;                    // Los tres, solo en uno anulado
+  string voided_by = 13;
+  google.protobuf.Timestamp voided_at = 14;
+  MovementSupport support = 15;               // Ausente sin soporte
 }
 
 message MovementDayFlow {

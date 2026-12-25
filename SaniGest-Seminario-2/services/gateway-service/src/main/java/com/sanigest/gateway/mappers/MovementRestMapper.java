@@ -12,6 +12,7 @@ import com.sanigest.contract.billing.v1.Movement;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.MovementSummary;
+import com.sanigest.contract.billing.v1.MovementSupport;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.gateway.dtos.AccountBalanceBody;
@@ -84,17 +85,24 @@ public final class MovementRestMapper {
     public static MovementDetailBody detail(MovementDetailResponse r) {
         var m = row(r.getMovement());
         return new MovementDetailBody(m.id(), m.number(), m.date(), m.concept(), m.category(), m.type(), m.origin(),
-            m.method(), m.amount(), r.hasAccount() ? ref(r.getAccount()) : null,
+            m.method(), m.amount(), m.voided(), r.hasAccount() ? ref(r.getAccount()) : null,
             r.hasDestinationAccount() ? ref(r.getDestinationAccount()) : null,
             emptyToNull(r.getParty()), emptyToNull(r.getReference()), emptyToNull(r.getNotes()),
-            emptyToNull(r.getSourceId()), emptyToNull(r.getCreatedBy()), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
+            emptyToNull(r.getSourceId()), emptyToNull(r.getCreatedBy()), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
+            emptyToNull(r.getVoidReason()), emptyToNull(r.getVoidedBy()), r.hasVoidedAt() ? instant(r.getVoidedAt()) : null,
+            r.hasSupport() ? support(r.getSupport()) : null);
     }
 
     private static MovementBody row(Movement m) {
         return new MovementBody(m.getId(), m.getNumber(), m.getDate(), m.getConcept(), emptyToNull(m.getCategory()),
             domainName(m.getType(), TYPE), domainName(m.getOrigin(), ORIGIN),
             m.getMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null : domainName(m.getMethod(), METHOD),
-            m.getAmount());
+            m.getAmount(), m.getVoided());
+    }
+
+    private static MovementDetailBody.Support support(MovementSupport s) {
+        return new MovementDetailBody.Support(s.getFileName(), s.getContentType(), s.getSize(), s.getUploadedBy(),
+            instant(s.getUploadedAt()));
     }
 
     private static MovementSummaryBody summary(MovementSummary s) {

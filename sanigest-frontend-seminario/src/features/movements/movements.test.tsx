@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
+import { File as NodeFile } from 'node:buffer'
 import { Provider } from 'react-redux'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,12 +13,15 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
 import { accountIdOf, createMovementsHandlers, movementIdOf, MOVEMENTS_SEED, resetMovementsMock, sourceIdOf } from '@/mocks/movements'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
+import { tooManyRowsMessage } from '@/shared/lib/csv'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { MOCK_ORIGIN_HINT, NO_ACCOUNT, OPEN_ORIGIN } from './MovementDetailModal'
+import { CSV_FILE } from './api/movementsApi'
+import {
+  ALREADY_VOIDED, ATTACH, FILE_LABEL, MOCK_ORIGIN_HINT, NO_ACCOUNT, NO_SUPPORT, OPEN_ORIGIN, REPLACE, VOID_LABEL, VOID_UNCERTAIN,
+} from './MovementDetailModal'
 import { EXPENSES_TITLE, FILTERED_NOTE, FLOW_TITLE, NO_CHART_DATA } from './MovementsCharts'
 import { ACCOUNTS_TITLE, ADD_ACCOUNT, DUPLICATE_ACCOUNT, NO_ACCOUNT_BALANCE } from './AccountsModal'
-import { ACCOUNTS_LABEL, EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL } from './MovementsPage'
-import { CSV_FILE, tooManyRows } from './model/csv'
+import { ACCOUNTS_LABEL, EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL, VOIDED } from './MovementsPage'
 import { BEFORE_BALANCES, NO_STARTING_BALANCES, ONLY_DATES } from './model/format'
 import { SAME_ACCOUNT } from './model/schemas'
 import { MANUAL_CATEGORIES, type MovementDetail, type MovementsPageData } from './model/types'
@@ -84,7 +88,7 @@ const field = (label: string | RegExp) => within(dialog()).getByLabelText(label)
 const pageData = (changes: Partial<MovementsPageData['summary']> = {}): MovementsPageData => ({
   items: [{
     id: movementIdOf(1, 0), number: 'REC-900024', date: '2026-12-23', concept: 'Cobro', category: 'Ventas', type: 'INCOME',
-    origin: 'COLLECTION', method: 'CASH', amount: '1.00',
+    origin: 'COLLECTION', method: 'CASH', amount: '1.00', voided: false,
   }],
   page: 0, size: 20, totalElements: 77, totalPages: 4,
   summary: {
@@ -601,25 +605,108 @@ describe('detalle', () => {
   })
 })
 
-describe('exportar CSV', () => {
-  function spyDownload() {
-    const blobs: Blob[] = []
-    const names: string[] = []
-    Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:x' }), revokeObjectURL: vi.fn() })
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click(this: HTMLAnchorElement) { names.push(this.download) })
-    return { blobs, names }
+function spyDownload() {
+  const blobs: Blob[] = []
+  const names: string[] = []
+  Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:x' }), revokeObjectURL: vi.fn() })
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click(this: HTMLAnchorElement) { names.push(this.download) })
+  return { blobs, names }
+}
+
+describe('anular y soporte', () => {
+  const MANUAL = 2
+  async function open(index = MANUAL, permissions = ACCOUNTANT) {
+    const view = setup('/movements', { permissions })
+    await ready()
+    await view.user.click(within(rows()[index]).getByRole('button', { name: 'Ver detalle' }))
+    await within(dialog()).findByText('Registrado por')
+    return view
+  }
+  const button = (name: string) => within(dialog()).queryByRole('button', { name }) as HTMLButtonElement | null
+  // El `File` de jsdom no se puede enviar con el `fetch` de Node.
+  const PDF = new NodeFile(['%PDF-1.7 prueba'], 'recibo ñ.pdf', { type: 'application/pdf' }) as File
+
+  async function confirmVoid(user: ReturnType<typeof userEvent.setup>, reason = 'Importe equivocado') {
+    await user.click(button(VOID_LABEL) as HTMLButtonElement)
+    if (reason) await user.type(field(/^Motivo/), reason)
+    await user.click(button('Anular movimiento') as HTMLButtonElement)
   }
 
-  it('descarga todas las páginas del filtro en movimientos.csv', async () => {
+  it('anular pide el motivo; queda marcado en el listado y fuera de los totales', async () => {
+    const { user } = await open()
+    const income = card('Entradas')
+    await confirmVoid(user, '')
+    expect(field(/^Motivo/).getAttribute('aria-invalid')).toBe('true')
+    await user.type(field(/^Motivo/), 'Importe equivocado')
+    await user.click(button('Anular movimiento') as HTMLButtonElement)
+    expect(await within(dialog()).findByText('Movimiento anulado')).toBeTruthy()
+    expect(within(dialog()).getByText('Importe equivocado')).toBeTruthy()
+    expect(button(VOID_LABEL)).toBeNull()
+    expect(button(ATTACH)).toBeNull()
+    expect(within(rows()[MANUAL]).getByText(VOIDED)).toBeTruthy()
+    await waitFor(() => expect(card('Entradas')).not.toBe(income))
+    expect(card('Movimientos')).toBe(String(MOVEMENTS_SEED))
+  })
+
+  it.each([[409, ALREADY_VOIDED], [504, VOID_UNCERTAIN]])('un %d vuelve al detalle releído, con aviso', async (status, notice) => {
+    const { user } = await open()
+    let reads = 0
+    server.use(
+      http.post(`${LIST_URL}/:id/void`, () => fail(status)),
+      http.get(`${LIST_URL}/:id`, () => { reads += 1 }),
+    )
+    await confirmVoid(user)
+    expect(await within(dialog()).findByText(notice)).toBeTruthy()
+    await waitFor(() => expect(reads).toBe(1))
+  })
+
+  it('adjunta, descarga con su nombre y permite reemplazar', async () => {
     const { blobs, names } = spyDownload()
-    const { user } = setup('/movements?origin=COLLECTION', { extra: 400 })
+    const { user } = await open()
+    expect(within(dialog()).getByText(NO_SUPPORT)).toBeTruthy()
+    expect(button('Descargar')).toBeNull()
+    await user.upload(field(FILE_LABEL), PDF)
+    expect(await within(dialog()).findByText('recibo ñ.pdf')).toBeTruthy()
+    expect(button(REPLACE)).toBeTruthy()
+    await user.click(button('Descargar') as HTMLButtonElement)
+    await waitFor(() => expect(names).toEqual(['recibo ñ.pdf']))
+    expect(await blobs[0].text()).toBe('%PDF-1.7 prueba')
+  })
+
+  it('no envía un archivo no admitido y muestra el motivo del servidor sin el campo', async () => {
+    const { user } = await open()
+    let sent = 0
+    server.use(http.put(`${LIST_URL}/:id/support`, () => { sent += 1; return fail(400, 'Error de validación', 'content: No es un PDF') }))
+    await userEvent.setup({ applyAccept: false }).upload(field(FILE_LABEL), new File(['x'], 'a.html', { type: 'text/html' }))
+    expect(await within(dialog()).findByText('El soporte debe ser un PDF, PNG o JPEG.')).toBeTruthy()
+    expect(sent).toBe(0)
+    await user.upload(field(FILE_LABEL), PDF)
+    expect(await within(dialog()).findByText('No es un PDF')).toBeTruthy()
+  })
+
+  it('solo en los manuales y con FINANCE_MANAGE', async () => {
+    await open(0)
+    expect(button(VOID_LABEL)).toBeNull()
+    expect(within(dialog()).queryByText(NO_SUPPORT)).toBeNull()
+    cleanup()
+    await open(MANUAL, VIEWER)
+    expect(within(dialog()).getByText(NO_SUPPORT)).toBeTruthy()
+    expect(button(VOID_LABEL)).toBeNull()
+    expect(button(ATTACH)).toBeNull()
+  })
+})
+
+describe('exportar CSV', () => {
+  it('descarga en movimientos.csv lo que arma el servidor con el filtro, sin la página', async () => {
+    const { blobs, names } = spyDownload()
+    const { user } = setup('/movements?origin=COLLECTION&page=1', { extra: 400 })
     await ready()
-    const urls = captureRequests()
+    const urls: URL[] = []
+    server.use(http.get(`${LIST_URL}/export`, ({ request }) => { urls.push(new URL(request.url)) }))
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
     await waitFor(() => expect(names).toEqual([CSV_FILE]))
-    // 424 movimientos, 3 de cada 8 son cobros: 159, en dos páginas de 100.
-    expect(urls.map((u) => [u.searchParams.get('page'), u.searchParams.get('size'), u.searchParams.get('origin')]))
-      .toEqual([[null, '100', 'COLLECTION'], ['1', '100', 'COLLECTION']])
+    expect(urls.map((u) => u.search)).toEqual(['?origin=COLLECTION'])
+    // 424 movimientos, 3 de cada 8 son cobros: 159.
     const lines = (await blobs[0].text()).split('\r\n')
     expect(lines).toHaveLength(160)
     expect(lines.slice(1).every((l) => l.includes('"Ingreso";"Caja y cobros"'))).toBe(true)
@@ -630,7 +717,7 @@ describe('exportar CSV', () => {
     const { user } = setup('/movements', { extra: 5000 })
     await ready()
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
-    expect(await screen.findByText(tooManyRows(5000 + MOVEMENTS_SEED))).toBeTruthy()
+    expect(await screen.findByText(tooManyRowsMessage(5000 + MOVEMENTS_SEED, 'movimientos'))).toBeTruthy()
     expect(names).toEqual([])
   })
 })

@@ -51,7 +51,7 @@ export const MANUAL_CATEGORIES: Readonly<Record<MovementType, readonly string[]>
   INTERNAL_TRANSFER: [],
 }
 
-/** Una entrada o salida efectiva de dinero, inmutable. Dinero: string con 2 decimales, siempre positivo. */
+/** Una entrada o salida efectiva de dinero. No se edita; una manual se puede anular. Dinero: string con 2 decimales, siempre positivo. */
 export type MovementRow = {
   id: string
   /** `REC-…`, `FAC-…`, `PAG-…`, `CMP-…` o `MOV-…`, según el origen. */
@@ -65,7 +65,15 @@ export type MovementRow = {
   /** `null` en una transferencia interna y en las operaciones de contado anteriores a que se pidiera. */
   method: PaymentMethod | null
   amount: string
+  /** Anulado: sigue en el listado, pero no cuenta en totales ni saldos. Solo los manuales. */
+  voided: boolean
 }
+
+/** Tipos y tamaño que admite el soporte (`SupportPolicy` de billing-service). */
+export const SUPPORT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const
+export const SUPPORT_MAX_BYTES = 5 * 1024 * 1024
+/** Datos del documento adjunto; el archivo se descarga aparte. `size` en bytes. */
+export type MovementSupport = { fileName: string; contentType: string; size: number; uploadedBy: string; uploadedAt: string }
 
 export type DayFlow = { day: string; income: string; expense: string }
 export type CategoryTotal = { category: string; total: string }
@@ -121,6 +129,11 @@ export type MovementDetail = MovementRow & {
   /** `null` en las operaciones de contado: la factura y la compra no guardan quién las registró. */
   createdBy: string | null
   createdAt: string
+  /** Los tres, `null` si está vigente. */
+  voidReason: string | null
+  voidedBy: string | null
+  voidedAt: string | null
+  support: MovementSupport | null
 }
 
 type CreateCommon = {

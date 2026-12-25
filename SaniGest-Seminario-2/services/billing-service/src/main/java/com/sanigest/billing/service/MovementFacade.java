@@ -4,13 +4,17 @@ import com.sanigest.billing.client.CompanyPermissionClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.AccountBalance;
+import com.sanigest.billing.dtos.AttachSupportCommand;
+import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
 import com.sanigest.billing.dtos.StartingBalanceCommand;
+import com.sanigest.billing.dtos.VoidMovementCommand;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.entity.MovementSupport;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -28,8 +32,8 @@ import org.springframework.stereotype.Component;
  * transacción; después delega en {@link MovementService}.
  * <p>
  * <b>Permisos</b>: listado, detalle y saldos {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT y VIEWER); la lista de cuentas,
- * además quien factura, cobra, compra o paga, porque tiene que elegir una ({@link #ACCOUNT_READERS}); registrar
- * y gestionar cuentas {@code FINANCE_MANAGE} (OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que
+ * además quien factura, cobra, compra o paga, porque tiene que elegir una ({@link #ACCOUNT_READERS}); registrar,
+ * anular, adjuntar y gestionar cuentas {@code FINANCE_MANAGE}, y exportar {@code REPORTS_EXPORT} (OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que
  * en facturas y cobros).
  */
 @Component
@@ -37,6 +41,7 @@ public class MovementFacade {
 
     static final String DUPLICATE_SUBMISSION = "El movimiento ya se está registrando; recargue el listado";
     private static final String READ = BillingPermission.FINANCE_READ.name();
+    private static final String EXPORT = BillingPermission.REPORTS_EXPORT.name();
     private static final String MANAGE = BillingPermission.FINANCE_MANAGE.name();
     /** Basta uno. */
     static final Set<String> ACCOUNT_READERS = Set.of(READ, BillingPermission.INVOICES_CREATE.name(),
@@ -99,12 +104,40 @@ public class MovementFacade {
         permissions.requirePermission(command.companyId(), MANAGE, authorization);
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
-        String author = actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName();
         try {
-            return service.register(command, actor.userId(), author, calendar.today());
+            return service.register(command, actor.userId(), author(actor), calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
         }
+    }
+
+    public Movement voidMovement(VoidMovementCommand command, String authorization) {
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        return service.voidMovement(command, actor.userId(), author(actor));
+    }
+
+    public Movement attach(AttachSupportCommand command, String authorization) {
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        return service.attach(command, actor.userId(), author(actor));
+    }
+
+    public MovementSupport support(long companyId, UUID movementId, String authorization) {
+        permissions.requirePermission(companyId, READ, authorization);
+        return service.support(companyId, movementId);
+    }
+
+    /** Exige los dos: {@code FINANCE_READ} para ver los datos y {@code REPORTS_EXPORT} para llevárselos. */
+    public <T> T export(MovementQuery query, String authorization, Function<List<Movement>, T> mapper) {
+        var granted = permissions.grantedPermissions(query.companyId(), Set.of(READ, EXPORT), authorization);
+        CompanyPermissionClient.require(granted, READ);
+        CompanyPermissionClient.require(granted, EXPORT);
+        return service.export(query, mapper);
+    }
+
+    private static String author(CurrentUserIdentity actor) {
+        return actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName();
     }
 }

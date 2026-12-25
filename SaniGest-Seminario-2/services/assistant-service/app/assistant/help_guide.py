@@ -56,7 +56,8 @@ ARTICLES: tuple[Article, ...] = (
              "/movements", "Ingresos y egresos", """
         En "Ingresos y egresos" pulsa "+ Nuevo movimiento". Elige si es ingreso, egreso o transferencia interna e
         indica fecha, concepto, cuenta e importe. Los cobros de facturas y los pagos a proveedores aparecen solos: no
-        hay que registrarlos a mano. Un movimiento registrado no se edita."""),
+        hay que registrarlos a mano. Un movimiento registrado no se edita: si te equivocaste, abre su detalle, pulsa
+        "Anular" y registra otro. Desde el detalle también puedes adjuntar su soporte (PDF o imagen)."""),
     _article("invitar_usuario", "¿Cómo invito a un usuario a la empresa?", {"MEMBERS_INVITE", "INVITATIONS_READ"},
              "/team/invitations", "Empresa y equipo", """
         En "Empresa y equipo", pestaña "Invitaciones", pulsa "+ Invitar usuario", escribe su correo, elige el rol y

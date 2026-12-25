@@ -4,7 +4,8 @@ Pantallas del frontend: `/movements` (listado, indicadores y gráficos), "Detall
 
 ## Modelo
 
-Un **movimiento** es una entrada o salida efectiva de dinero. Es inmutable: no se edita ni se anula.
+Un **movimiento** es una entrada o salida efectiva de dinero. No se edita. Solo uno manual se puede anular aquí; los demás
+se corrigen en su módulo.
 
 | `origin` | Tipo | `number` | `sourceId` | De dónde sale |
 |---|---|---|---|---|
@@ -25,6 +26,20 @@ Un **movimiento** es una entrada o salida efectiva de dinero. Es inmutable: no s
 - Categoría de un cobro: "Cobros de clientes"; de una venta de contado: "Ventas de contado". La de un pago o una compra
   de contado sale de la compra: "Compras de mercancía", o la categoría
   del gasto o del activo ("Alquiler", "Mobiliario"…).
+
+### Anulación
+
+- Exige un motivo y no se puede deshacer. Guarda quién la hizo y cuándo.
+- El movimiento sigue en el listado, en la búsqueda y en el CSV, con `voided: true`. Deja de contar en `summary` y en los
+  saldos, también en los de períodos pasados.
+- Conserva su soporte, que ya no se puede reemplazar.
+
+### Soporte
+
+- Un movimiento manual admite un documento: PDF, PNG o JPEG de hasta 5 MB. Subir otro reemplaza el anterior.
+- El tipo se comprueba por el contenido del archivo, no solo por su `Content-Type`. No se busca malware.
+- Se guarda en la base de Billing (`movement_supports`, `bytea`): entra en sus copias de seguridad y no necesita otro
+  servicio. Si su volumen pesa en la base, el paso siguiente es moverlo a S3.
 
 ### Cuentas de dinero
 
@@ -54,8 +69,8 @@ Cada empresa tiene su catálogo (`money_accounts`): cajas (`CASH`), bancos (`BAN
 ```
 Frontend ──REST──▶ gateway-service ──gRPC MovementService──▶ billing-service ──▶ PostgreSQL (invoice_payments, invoices,
                    (forma)                                    │      ▲            supplier_payment_movements,
-                                                              │      │            manual_movements, movement_sequences,
-                                                              │      │            money_accounts)
+                                                              │      │            manual_movements, movement_supports,
+                                                              │      │            movement_sequences, money_accounts)
                                                               │      └── Kafka purchasing.supplier-payments.v1 ◀── outbox
                                                               ├─ user-service     GetCurrentUser        de purchasing-service
                                                               └─ company-service  CheckPermissions
@@ -94,15 +109,15 @@ Frontend ──REST──▶ gateway-service ──gRPC MovementService──▶
 
 | Acción | Permiso | Roles |
 |---|---|---|
-| Listado, detalle y saldos | `FINANCE_READ` | OWNER, ADMIN, ACCOUNTANT, VIEWER |
+| Listado, detalle, saldos y descarga del soporte | `FINANCE_READ` | OWNER, ADMIN, ACCOUNTANT, VIEWER |
 | Leer las cuentas | `FINANCE_READ` o uno de los que registran dinero: `INVOICES_CREATE`, `PAYMENTS_CREATE`, `PURCHASES_CREATE`, `EXPENSES_CREATE`, `PAYABLES_MANAGE` | Los de cada permiso |
-| Registrar; crear y editar cuentas; fijar su saldo de partida | `FINANCE_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
-
-El CSV se arma en el navegador y lo limita `REPORTS_EXPORT`, solo en el frontend.
+| Registrar, anular y adjuntar soportes; crear y editar cuentas; fijar su saldo de partida | `FINANCE_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
+| Exportar el CSV | `FINANCE_READ` y `REPORTS_EXPORT` | OWNER, ADMIN, ACCOUNTANT |
 
 ## Endpoints
 
-Todas exigen `Authorization: Bearer <JWT>` y responden con el sobre `ApiResponse`. Dinero como texto con 2 decimales,
+Todas exigen `Authorization: Bearer <JWT>` y responden con el sobre `ApiResponse`, salvo las dos que devuelven un
+archivo (sus errores sí lo llevan). Dinero como texto con 2 decimales,
 siempre positivo salvo `net`; fechas `AAAA-MM-DD` en `America/Santo_Domingo`.
 
 | Método y ruta | Respuesta |
@@ -110,6 +125,10 @@ siempre positivo salvo `net`; fechas `AAAA-MM-DD` en `America/Santo_Domingo`.
 | `GET /companies/{companyId}/movements` | 200 con la página y `summary` |
 | `GET /companies/{companyId}/movements/{id}` | 200 con el detalle |
 | `POST /companies/{companyId}/movements` | 201 con el detalle |
+| `GET /companies/{companyId}/movements/export` | 200 con el CSV |
+| `POST /companies/{companyId}/movements/{id}/void` | 200 con el detalle |
+| `PUT /companies/{companyId}/movements/{id}/support?fileName=` | 200 con el detalle |
+| `GET /companies/{companyId}/movements/{id}/support` | 200 con el archivo |
 | `GET /companies/{companyId}/money-accounts` | 200 con todas las cuentas, por nombre |
 | `POST /companies/{companyId}/money-accounts` | 201 con la cuenta, activa |
 | `PUT /companies/{companyId}/money-accounts/{id}` | 200 con la cuenta |
@@ -134,7 +153,7 @@ Del más reciente al más antiguo; no hay parámetro de orden. Parámetros, todo
 {
   "items": [ { "id": "…", "number": "PAG-000004", "date": "2026-12-23", "concept": "Alquiler del local",
                "category": "Alquiler", "type": "EXPENSE", "origin": "SUPPLIER_PAYMENT", "method": "TRANSFER",
-               "amount": "25000.00" } ],
+               "amount": "25000.00", "voided": false } ],
   "page": 0, "size": 20, "totalElements": 1, "totalPages": 1,
   "summary": {
     "income": "0.00", "expense": "25000.00", "net": "-25000.00", "openingBalance": null, "closingBalance": null,
@@ -155,7 +174,10 @@ Del más reciente al más antiguo; no hay parámetro de orden. Parámetros, todo
 ### Detalle
 
 La fila más `account`, `destinationAccount`, `party`, `reference`, `notes`, `sourceId`, `createdBy` (nombre) y
-`createdAt`. Las cuentas van como `{ "id": "…", "name": "Caja general" }`.
+`createdAt`. Las cuentas van como `{ "id": "…", "name": "Caja general" }`. Además, `null` mientras no los haya:
+
+- `voidReason`, `voidedBy` (nombre) y `voidedAt`.
+- `support`: `{ "fileName", "contentType", "size", "uploadedBy", "uploadedAt" }`, con `size` en bytes.
 
 ### Registrar un movimiento manual
 
@@ -189,6 +211,23 @@ Categorías:
 - `INCOME`: Aportación de socios, Préstamo recibido, Intereses bancarios, Otros ingresos.
 - `EXPENSE`: Retiro de socios, Amortización de préstamo, Comisiones bancarias, Otros egresos.
 
+### Anular
+
+`POST …/{id}/void` con `{ "reason": "Importe equivocado" }`: obligatorio, ≤ 500. No lleva `Idempotency-Key`: repetirla
+responde 409. Tras un 504, consultar el detalle.
+
+### Adjuntar y descargar el soporte
+
+- `PUT …/{id}/support?fileName=recibo.pdf`: el cuerpo es el archivo tal cual, con su `Content-Type` (`application/pdf`,
+  `image/png` o `image/jpeg`). `fileName`: obligatorio, ≤ 150; se descartan las carpetas. Repetirla da el mismo resultado.
+- `GET …/{id}/support`: siempre como descarga (`Content-Disposition: attachment`, `nosniff`, sin caché).
+
+### Exportar
+
+Los filtros del listado, sin `page` ni `size`; hasta 5.000 filas, o 400 con el motivo. Separador `;`, UTF-8 con BOM, cada
+campo entre comillas y las fórmulas neutralizadas. Importe sin signo: lo da la columna Tipo. Lo anulado lleva "Anulado" en
+Estado.
+
 ### Cuentas
 
 ```jsonc
@@ -216,10 +255,8 @@ Categorías:
 | 400 | Forma inválida o una regla incumplida (`campo: mensaje`) |
 | 401 | Sin token o inválido |
 | 403 | Sin el permiso necesario |
-| 404 | El movimiento no existe, es de otra empresa o el id no es un UUID |
-| 409 | Ya existe una cuenta con ese nombre |
+| 404 | El movimiento no existe, es de otra empresa, el id no es un UUID o no tiene soporte |
+| 409 | Ya existe una cuenta con ese nombre, o el movimiento está anulado (al anular o adjuntar) |
+| 413 | El soporte supera los 5 MB |
+| 415 | El soporte no es PDF, PNG ni JPEG |
 | 503, 504 | Servicio no disponible o sin respuesta a tiempo. Un alta se puede repetir con la misma clave |
-
-## Pendiente
-
-- Anular un movimiento manual, adjuntar el documento de soporte y exportar en el servidor.

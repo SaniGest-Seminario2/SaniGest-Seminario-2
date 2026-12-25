@@ -153,7 +153,8 @@ Pendiente de decidir por el negocio o al crear cada operación:
 - **`FINANCE_READ` y `FINANCE_MANAGE`** los comprueba Billing Service en ingresos y egresos
   ([movement-api.md](movement-api.md)). El catálogo de cuentas lo lee también quien registra ventas, cobros, compras o
   pagos, sin ver los movimientos.
-- **`REPORTS_EXPORT`** solo lo aplica el frontend (el CSV se arma en el navegador con datos que el rol ya puede leer).
+- **`REPORTS_EXPORT`** lo comprueba Billing Service al exportar ingresos y egresos. En ventas solo lo aplica el frontend
+  (el CSV se arma en el navegador con datos que el rol ya puede leer).
 
 ## Protección del propietario (invariantes de dominio)
 

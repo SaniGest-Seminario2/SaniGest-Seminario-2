@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { summaryOf } from '@/mocks/movements'
-import { BOM } from '@/shared/lib/csv'
-import { movementsCsv } from './csv'
-import { barWidths, signedAmount } from './format'
-import { movementFormDefaults, movementSchema, SAME_ACCOUNT, toMovementRequest, type MovementFormValues } from './schemas'
-import type { MovementRow } from './types'
+import { barWidths, fileSize, signedAmount } from './format'
+import { movementFormDefaults, movementSchema, SAME_ACCOUNT, supportProblem, toMovementRequest, type MovementFormValues } from './schemas'
+import { SUPPORT_MAX_BYTES, type MovementRow } from './types'
 
 const TODAY = '2026-12-23'
 const row = (changes: Partial<MovementRow> = {}): MovementRow => ({
   id: '1', number: 'REC-000001', date: '2026-12-01', concept: 'Cobro', category: 'Ventas', type: 'INCOME', origin: 'COLLECTION',
-  method: 'TRANSFER', amount: '1500.50', ...changes,
+  method: 'TRANSFER', amount: '1500.50', voided: false, ...changes,
 })
 
 describe('importe', () => {
@@ -26,23 +24,21 @@ describe('importe', () => {
   })
 })
 
-describe('CSV', () => {
-  it('columnas de la maqueta con Tipo, importe sin signo ni formato y fecha ISO', () => {
-    const [header, first, transfer] = movementsCsv([row(), row({ type: 'INTERNAL_TRANSFER', origin: 'MANUAL', category: null, method: null })]).split('\r\n')
-    expect(header).toBe(`${BOM}"Referencia";"Fecha";"Concepto";"Categoría";"Tipo";"Origen";"Medio";"Importe"`)
-    expect(first).toBe('"REC-000001";"2026-12-01";"Cobro";"Ventas";"Ingreso";"Caja y cobros";"Transferencia bancaria";"1500.50"')
-    expect(transfer).toBe('"REC-000001";"2026-12-01";"Cobro";"";"Transferencia interna";"Manual";"";"1500.50"')
+describe('soporte', () => {
+  const file = (changes: Partial<Pick<File, 'name' | 'type' | 'size'>> = {}) =>
+    supportProblem({ name: 'recibo.pdf', type: 'application/pdf', size: SUPPORT_MAX_BYTES, ...changes })
+
+  it('solo PDF, PNG o JPEG, de 1 byte a 5 MB', () => {
+    expect(file()).toBeNull()
+    expect(file({ type: 'image/png' })).toBeNull()
+    expect(file({ type: 'text/html' })).toContain('PDF, PNG o JPEG')
+    expect(file({ size: SUPPORT_MAX_BYTES + 1 })).toContain('5 MB')
+    expect(file({ size: 0 })).toContain('vacío')
+    expect(file({ name: 'a'.repeat(151) })).toContain('150')
   })
 
-  it('una operación de contado antigua no tiene medio: "No especificado"', () => {
-    const [, sale] = movementsCsv([row({ origin: 'CASH_SALE', method: null })]).split('\r\n')
-    expect(sale).toContain('"Ventas de contado";"No especificado"')
-  })
-
-  it('neutraliza las fórmulas del texto libre', () => {
-    const csv = movementsCsv([row({ concept: '=HYPERLINK("x")', category: '@SUM(A1)' })])
-    expect(csv).toContain(`"'=HYPERLINK(""x"")"`)
-    expect(csv).toContain(`"'@SUM(A1)"`)
+  it('tamaño legible', () => {
+    expect([1, 348_160, 1_258_291].map(fileSize)).toEqual(['1 KB', '340 KB', '1.2 MB'])
   })
 })
 

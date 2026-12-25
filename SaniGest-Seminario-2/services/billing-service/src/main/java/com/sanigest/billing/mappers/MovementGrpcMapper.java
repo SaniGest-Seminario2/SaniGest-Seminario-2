@@ -12,21 +12,27 @@ import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
 import static com.sanigest.billing.utils.Texts.blankToNull;
 
+import com.google.protobuf.ByteString;
 import com.sanigest.billing.dtos.AccountBalance;
+import com.sanigest.billing.dtos.AttachSupportCommand;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
 import com.sanigest.billing.dtos.StartingBalanceCommand;
+import com.sanigest.billing.dtos.VoidMovementCommand;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.entity.MovementSupport;
 import com.sanigest.billing.enums.MoneyAccountType;
 import com.sanigest.billing.enums.MovementOrigin;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.policy.MovementPolicy;
+import com.sanigest.billing.policy.SupportPolicy;
 import com.sanigest.billing.service.MoneyAccountService;
 import com.sanigest.billing.service.MovementService;
+import com.sanigest.contract.billing.v1.AttachSupportRequest;
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
@@ -38,10 +44,13 @@ import com.sanigest.contract.billing.v1.MoneyAccountRef;
 import com.sanigest.contract.billing.v1.MovementCategoryTotal;
 import com.sanigest.contract.billing.v1.MovementDayFlow;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
+import com.sanigest.contract.billing.v1.MovementExport;
 import com.sanigest.contract.billing.v1.MovementSummary;
 import com.sanigest.contract.billing.v1.RegisterMovementRequest;
 import com.sanigest.contract.billing.v1.SetStartingBalanceRequest;
+import com.sanigest.contract.billing.v1.SupportFile;
 import com.sanigest.contract.billing.v1.UpdateMoneyAccountRequest;
+import com.sanigest.contract.billing.v1.VoidMovementRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.validation.ValidationErrors;
 
@@ -107,6 +116,34 @@ public class MovementGrpcMapper {
         return command;
     }
 
+    public VoidMovementCommand toCommand(VoidMovementRequest r) {
+        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var command = new VoidMovementCommand(r.getCompanyId(), toMovementId(r.getMovementId()), blankToNull(r.getReason()));
+        var errors = new ValidationErrors();
+        MovementPolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    public AttachSupportCommand toCommand(AttachSupportRequest r) {
+        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var command = new AttachSupportCommand(r.getCompanyId(), toMovementId(r.getMovementId()),
+            SupportPolicy.cleanName(r.getFileName()), r.getContentType(), r.getContent().toByteArray());
+        var errors = new ValidationErrors();
+        SupportPolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    public SupportFile toFile(MovementSupport s) {
+        return SupportFile.newBuilder().setFileName(s.getFileName()).setContentType(s.getContentType())
+            .setContent(ByteString.copyFrom(s.getContent())).build();
+    }
+
+    public MovementExport toExport(List<Movement> movements) {
+        return MovementExport.newBuilder().setContent(ByteString.copyFrom(MovementCsv.of(movements))).build();
+    }
+
     /** Un id que no es un UUID canónico no identifica a ningún movimiento: NOT_FOUND. */
     public UUID toMovementId(String value) {
         UUID id = canonicalUuid(value);
@@ -123,7 +160,8 @@ public class MovementGrpcMapper {
             .setCategory(orEmpty(m.getCategory()))
             .setType(proto(com.sanigest.contract.billing.v1.MovementType.class, TYPE, m.getType()))
             .setOrigin(proto(com.sanigest.contract.billing.v1.MovementOrigin.class, ORIGIN, m.getOrigin()))
-            .setAmount(money(m.getAmount()));
+            .setAmount(money(m.getAmount()))
+            .setVoided(m.isVoided());
         if (m.getMethod() != null) {
             builder.setMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, m.getMethod()));
         }
@@ -139,6 +177,15 @@ public class MovementGrpcMapper {
             .setSourceId(m.getSourceId() == null ? "" : m.getSourceId().toString())
             .setCreatedBy(orEmpty(m.getCreatedByName()))
             .setCreatedAt(timestamp(m.getCreatedAt()));
+        if (m.isVoided()) {
+            builder.setVoidReason(m.getVoidReason()).setVoidedBy(m.getVoidedByName())
+                .setVoidedAt(timestamp(m.getVoidedAt()));
+        }
+        if (m.getSupportName() != null) {
+            builder.setSupport(com.sanigest.contract.billing.v1.MovementSupport.newBuilder()
+                .setFileName(m.getSupportName()).setContentType(m.getSupportType()).setSize(m.getSupportSize())
+                .setUploadedBy(m.getSupportUploadedByName()).setUploadedAt(timestamp(m.getSupportUploadedAt())));
+        }
         if (m.getAccountId() != null) builder.setAccount(ref(m.getAccountId(), m.getAccountName()));
         if (m.getDestinationAccountId() != null) {
             builder.setDestinationAccount(ref(m.getDestinationAccountId(), m.getDestinationAccountName()));

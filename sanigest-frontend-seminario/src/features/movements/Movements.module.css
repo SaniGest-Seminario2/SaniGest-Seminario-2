@@ -7,6 +7,12 @@
   white-space: nowrap;
 }
 
+.voided {
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
 /* === Botón que alterna listado y flujo: tono azul suave, para no competir con "Nuevo movimiento" === */
 button.viewToggle {
   padding: 11px 16px;
@@ -123,6 +129,16 @@ dialog.detailModal {
 }
 .details dl dd {
   font-weight: 400;
+}
+
+/* Soporte de un movimiento manual. */
+.support {
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+}
+.support small {
+  display: block;
+  color: var(--color-text-muted);
 }
 
 @media (max-width: 600px) {

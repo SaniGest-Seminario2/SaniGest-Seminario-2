@@ -1,7 +1,34 @@
-import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
+import { baseApi, companyPath, isApiError, isUncertainWrite, type ApiError } from '@/shared/api'
+import { downloadFile } from '@/shared/lib/download'
 import type {
   AccountBalance, CreateMovementRequest, MoneyAccount, MovementDetail, MovementListParams, MovementsPageData, StartingBalance,
 } from '../model/types'
+
+export const CSV_FILE = 'movimientos.csv'
+
+/** Subir o bajar 5 MB con una conexión lenta tarda más que una petición normal. */
+const FILE_TIMEOUT_MS = 60_000
+
+/** Solo los parámetros con valor: los valores por defecto los decide el servidor. */
+const withValue = (params: object) =>
+  Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0))
+
+/** Un archivo llega tal cual; se envuelve como `ApiResponse` para compartir el manejo de errores, que sí lo son. */
+const fileRequest = (url: string, params: Record<string, unknown> = {}) => ({
+  url, params, timeout: FILE_TIMEOUT_MS,
+  responseHandler: async (response: Response): Promise<unknown> =>
+    (response.ok ? { success: true, message: '', data: await response.blob() } : response.json().catch(() => undefined)),
+})
+
+const isConflict = (error: unknown) => isApiError(error) && error.status === 409
+const changed = (error: unknown) => !error || isUncertainWrite(error) || isConflict(error)
+
+/** Descarga el archivo y no lo devuelve: un `Blob` no debe quedar en el store. */
+function saved(result: { data?: unknown; error?: ApiError }, name: string): { data: null } | { error: ApiError } {
+  if (result.error) return { error: result.error }
+  downloadFile(name, result.data as Blob)
+  return { data: null }
+}
 
 /**
  * Ingresos y egresos de billing-service (docs/movement-api.md del backend; notas en ./contract.md). El alta lleva
@@ -9,18 +36,40 @@ import type {
  */
 export const movementsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** Solo se envían los parámetros con valor: los valores por defecto los decide el servidor. */
     getMovements: build.query<MovementsPageData, MovementListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/movements'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+        params: withValue(params),
       }),
       providesTags: ['Movement'],
     }),
-    /** Inmutable salvo el nombre de sus cuentas: no se invalida con las altas. */
     getMovement: build.query<MovementDetail, { companyId: number; id: string }>({
       query: ({ companyId, id }) => companyPath(companyId, `/movements/${encodeURIComponent(id)}`),
-      providesTags: ['MoneyAccount'],
+      providesTags: (_result, _error, { id }) => ['MoneyAccount', { type: 'Movement', id }],
+    }),
+    /** CSV de todo el filtro, armado por el servidor. 400 si supera el máximo de filas. */
+    exportMovements: build.mutation<null, Omit<MovementListParams, 'page' | 'size'>>({
+      queryFn: async ({ companyId, ...params }, _api, _extra, baseQuery) =>
+        saved(await baseQuery(fileRequest(companyPath(companyId, '/movements/export'), withValue(params))), CSV_FILE),
+    }),
+    /** Un 409 (ya anulado por otra persona) o un 504 obligan a releer. */
+    voidMovement: build.mutation<MovementDetail, { companyId: number; id: string; reason: string }>({
+      query: ({ companyId, id, reason }) => ({
+        url: companyPath(companyId, `/movements/${encodeURIComponent(id)}/void`), method: 'POST', body: { reason },
+      }),
+      invalidatesTags: (_result, error) => (changed(error) ? ['Movement'] : []),
+    }),
+    /** El cuerpo es el archivo tal cual. Repetirla da el mismo resultado. */
+    attachSupport: build.mutation<MovementDetail, { companyId: number; id: string; file: File }>({
+      query: ({ companyId, id, file }) => ({
+        url: companyPath(companyId, `/movements/${encodeURIComponent(id)}/support`), method: 'PUT', body: file,
+        headers: { 'Content-Type': file.type }, params: { fileName: file.name }, timeout: FILE_TIMEOUT_MS,
+      }),
+      invalidatesTags: (_result, error, { id }) => (changed(error) ? [{ type: 'Movement', id }] : []),
+    }),
+    downloadSupport: build.mutation<null, { companyId: number; id: string; fileName: string }>({
+      queryFn: async ({ companyId, id, fileName }, _api, _extra, baseQuery) =>
+        saved(await baseQuery(fileRequest(companyPath(companyId, `/movements/${encodeURIComponent(id)}/support`))), fileName),
     }),
     /** Refresca el listado y su `summary`. Un rechazo no cambió nada; tras un 504 pudo registrarse. */
     createMovement: build.mutation<MovementDetail, { companyId: number; body: CreateMovementRequest; idempotencyKey: string }>({
@@ -59,6 +108,7 @@ export const movementsApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateMovementMutation, useGetAccountBalancesQuery, useGetMoneyAccountsQuery, useGetMovementQuery, useGetMovementsQuery,
-  useSaveMoneyAccountMutation, useSetStartingBalanceMutation,
+  useAttachSupportMutation, useCreateMovementMutation, useDownloadSupportMutation, useExportMovementsMutation,
+  useGetAccountBalancesQuery, useGetMoneyAccountsQuery, useGetMovementQuery, useGetMovementsQuery, useSaveMoneyAccountMutation,
+  useSetStartingBalanceMutation, useVoidMovementMutation,
 } = movementsApi

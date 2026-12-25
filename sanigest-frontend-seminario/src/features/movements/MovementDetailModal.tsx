@@ -1,46 +1,83 @@
-import { useRef } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useRef, useState, type ChangeEvent } from 'react'
+import { useForm } from 'react-hook-form'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
-import { getErrorMessage } from '@/shared/api'
+import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
+import { FormNotice } from '@/shared/components/FormNotice'
 import { featureFlags } from '@/shared/config/env'
+import { applyServerErrors } from '@/shared/forms/applyServerErrors'
+import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 import { printSection } from '@/shared/lib/printSection'
-import { Actions, Alert, Button, DetailList, LinkButton, Modal, Spinner } from '@/shared/ui'
-import { useGetMovementQuery } from './api/movementsApi'
+import { Actions, Alert, Button, DetailList, LinkButton, Modal, Spinner, TextAreaField } from '@/shared/ui'
+import {
+  useAttachSupportMutation, useDownloadSupportMutation, useGetMovementQuery, useVoidMovementMutation,
+} from './api/movementsApi'
 import { useMovementsAccess } from './model/movementsAccess'
-import { methodLabel } from './model/format'
-import { ORIGIN_LABELS, TYPE_LABELS, type MovementDetail, type MovementOrigin } from './model/types'
+import { fileSize, methodLabel } from './model/format'
+import { supportProblem, VOID_REASON_MAX, voidSchema } from './model/schemas'
+import { ORIGIN_LABELS, SUPPORT_TYPES, TYPE_LABELS, type MovementDetail, type MovementOrigin } from './model/types'
 import styles from './Movements.module.css'
 
 export const DETAIL_TITLE = 'Detalle del movimiento'
 export const OPEN_ORIGIN = 'Consultar origen'
 export const NO_ACCOUNT = 'No especificada'
 export const MOCK_ORIGIN_HINT = 'Movimiento de prueba: su origen no existe'
+export const ATTACH = 'Adjuntar soporte'
+export const REPLACE = 'Reemplazar soporte'
+export const FILE_LABEL = 'Archivo del soporte'
+export const NO_SUPPORT = 'Sin soporte adjunto (PDF o imagen, hasta 5 MB).'
+export const VOID_LABEL = 'Anular'
+export const VOID_NOTE = 'Seguirá en el listado como "Anulado", pero dejará de contar en los totales y saldos. No se puede deshacer.'
+export const ALREADY_VOIDED = 'Otra persona ya había anulado este movimiento.'
+export const VOID_UNCERTAIN = 'No recibimos respuesta y puede que se haya anulado. Comprueba abajo su estado antes de repetirlo.'
 
-/** `#detalle-movimiento` de la maqueta. Solo lectura: un movimiento no se edita ni se anula. */
+/** `#detalle-movimiento` de la maqueta. No se edita; un movimiento manual se puede anular y lleva su soporte. */
 export function MovementDetailModal({ id, onClose }: { /** `null` = cerrado. */ id: string | null; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
   return (
-    <Modal open={id !== null} title={DETAIL_TITLE} onClose={onClose} className={styles.detailModal}>
-      {id !== null && <DetailBody id={id} />}
+    <Modal open={id !== null} title={DETAIL_TITLE} onClose={onClose} busy={busy} className={styles.detailModal}>
+      {id !== null && <DetailBody id={id} onBusy={setBusy} />}
     </Modal>
   )
 }
 
-function DetailBody({ id }: { id: string }) {
+type OnBusy = (busy: boolean) => void
+
+function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data, error, isFetching, refetch } = useGetMovementQuery({ companyId, id })
+  const { canCreate: canManage } = useMovementsAccess()
+  const [voiding, setVoiding] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  if (data && voiding) {
+    return <VoidForm movement={data} companyId={companyId} onBusy={onBusy} onDone={(result) => { setNotice(result); setVoiding(false) }} />
+  }
   if (data) {
+    const manual = data.origin === 'MANUAL'
     return (
       <div ref={ref} className={styles.details}>
+        <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
+        {data.voided && (
+          <Alert title="Movimiento anulado">
+            <p>{data.voidReason}</p>
+            <p>{[data.voidedBy, data.voidedAt && formatDateTime(data.voidedAt)].filter(Boolean).join(' · ')}</p>
+          </Alert>
+        )}
         <DetailList items={detailItems(data)} />
+        {manual && <Support movement={data} companyId={companyId} canAttach={canManage && !data.voided} onBusy={onBusy} />}
         <div className={`${styles.summary} ${styles.printHidden}`}>
           <Actions>
             <OriginLink movement={data} />
             {/* Se imprime el diálogo entero, con su título. */}
             <Button variant="secondary" onClick={() => printSection(ref.current?.closest('dialog'))}>Imprimir</Button>
+            {manual && canManage && !data.voided && (
+              <Button variant="danger" disabled={isFetching} onClick={() => { setNotice(null); setVoiding(true) }}>{VOID_LABEL}</Button>
+            )}
           </Actions>
         </div>
       </div>
@@ -55,6 +92,106 @@ function DetailBody({ id }: { id: string }) {
     )
   }
   return <Spinner />
+}
+
+type ActionProps = { movement: MovementDetail; companyId: number; onBusy: OnBusy }
+
+/** Documento adjunto: descargarlo y, si se puede, subirlo o reemplazarlo. */
+function Support({ movement: { id, support }, companyId, canAttach, onBusy }: ActionProps & { canAttach: boolean }) {
+  const [attach, { isLoading: attaching }] = useAttachSupportMutation()
+  const [download, { isLoading: downloading }] = useDownloadSupportMutation()
+  const [problem, setProblem] = useState<string | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+
+  async function onFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    // Vacío, para que elegir de nuevo el mismo archivo vuelva a avisar.
+    event.target.value = ''
+    if (!file) return
+    const invalid = supportProblem(file)
+    setProblem(invalid)
+    if (invalid) return
+    onBusy(true)
+    try {
+      const { error } = await attach({ companyId, id, file })
+      if (error) setProblem(attachError(error))
+    } finally {
+      onBusy(false)
+    }
+  }
+  async function onDownload(fileName: string) {
+    const { error } = await download({ companyId, id, fileName })
+    setProblem(error ? getErrorMessage(error) : null)
+  }
+
+  return (
+    <div className={`${styles.support} ${styles.printHidden}`}>
+      <p>
+        <strong>Soporte: </strong>
+        {support ? support.fileName : NO_SUPPORT}
+        {support && <small>{[fileSize(support.size), support.uploadedBy, formatDateTime(support.uploadedAt)].join(' · ')}</small>}
+      </p>
+      {problem && <Alert variant="error">{problem}</Alert>}
+      <Actions>
+        {support && (
+          <Button variant="secondary" loading={downloading} loadingText="Descargando…" disabled={attaching}
+            onClick={() => void onDownload(support.fileName)}>Descargar</Button>
+        )}
+        {canAttach && (
+          <>
+            <input ref={input} type="file" hidden accept={SUPPORT_TYPES.join(',')} aria-label={FILE_LABEL}
+              onChange={(event) => void onFile(event)} />
+            <Button variant="secondary" loading={attaching} loadingText="Subiendo…"
+              onClick={() => input.current?.click()}>{support ? REPLACE : ATTACH}</Button>
+          </>
+        )}
+      </Actions>
+    </div>
+  )
+}
+
+/** Un 400 trae el motivo por campo (`content: …`): aquí basta el motivo. */
+function attachError(error: unknown): string {
+  const [reason] = isApiError(error) && error.status === 400 ? Object.values(error.fieldErrors) : []
+  return reason ?? getErrorMessage(error, { 409: ALREADY_VOIDED, 413: 'El archivo supera el máximo de 5 MB.' })
+}
+
+/** `onDone` vuelve al detalle, con un aviso si hay que comprobar cómo quedó. */
+function VoidForm({ movement, companyId, onBusy, onDone }: ActionProps & { onDone: (notice: string | null) => void }) {
+  const { register, handleSubmit, setError, formState: { errors } } = useForm<{ reason: string }>({
+    resolver: zodResolver(voidSchema), defaultValues: { reason: '' },
+  })
+  const [voidMovement] = useVoidMovementMutation()
+  const [notice, setNotice] = useState<string | null>(null)
+
+  async function send({ reason }: { reason: string }) {
+    onBusy(true)
+    try {
+      const { error } = await voidMovement({ companyId, id: movement.id, reason })
+      if (!error) onDone(null)
+      else if (isUncertainWrite(error)) onDone(VOID_UNCERTAIN)
+      else if (isApiError(error) && error.status === 409) onDone(ALREADY_VOIDED)
+      else setNotice(applyServerErrors(error, setError, ['reason']))
+    } finally {
+      onBusy(false)
+    }
+  }
+  const [submit, saving] = useSingleSubmit(send)
+  const onSubmit = handleSubmit((values) => submit(values))
+
+  return (
+    <form onSubmit={(event) => void onSubmit(event)} noValidate>
+      <p className={styles.note}><strong>{movement.number}</strong> · {movement.concept} · {formatMoney(movement.amount)}. {VOID_NOTE}</p>
+      <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
+      <div className={styles.summary}>
+        <TextAreaField label="Motivo" required rows={3} maxLength={VOID_REASON_MAX} error={errors.reason?.message} {...register('reason')} />
+      </div>
+      <Actions>
+        <Button variant="secondary" onClick={() => onDone(null)} disabled={saving}>Volver</Button>
+        <Button type="submit" variant="danger" loading={saving} loadingText="Anulando…">Anular movimiento</Button>
+      </Actions>
+    </form>
+  )
 }
 
 function detailItems(m: MovementDetail) {

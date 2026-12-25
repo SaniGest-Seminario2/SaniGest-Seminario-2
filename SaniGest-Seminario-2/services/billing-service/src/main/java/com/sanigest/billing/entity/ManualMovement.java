@@ -20,8 +20,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Movimiento registrado a mano ({@code MOV-000001}): dinero que no pasa por facturas ni compras. Inmutable: no tiene
- * setters ni versión; la anulación queda fuera de alcance. Pertenece a un único {@code companyId}. Se lee como
+ * Movimiento registrado a mano ({@code MOV-000001}): dinero que no pasa por facturas ni compras. No se edita:
+ * solo se puede anular, una vez. Pertenece a un único {@code companyId}. Se lee como
  * {@link Movement}, junto con los cobros y los pagos.
  */
 @Entity
@@ -88,6 +88,19 @@ public class ManualMovement {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Los cuatro, o ninguno. Anulado sigue en el listado, pero no cuenta en totales ni saldos. */
+    @Column(name = "voided_at")
+    private Instant voidedAt;
+
+    @Column(name = "voided_by")
+    private UUID voidedBy;
+
+    @Column(name = "voided_by_name", length = 200)
+    private String voidedByName;
+
+    @Column(name = "void_reason", length = 500)
+    private String voidReason;
+
     protected ManualMovement() {}
 
     /** A partir de un comando ya validado por {@code MovementPolicy}. */
@@ -112,6 +125,16 @@ public class ManualMovement {
         movement.createdByName = Objects.requireNonNull(createdByName, "createdByName");
         return movement;
     }
+
+    public void voidIt(String reason, UUID actorId, String actorName, Instant now) {
+        if (isVoided()) throw new IllegalStateException("El movimiento ya está anulado");
+        voidReason = Objects.requireNonNull(reason, "reason");
+        voidedBy = Objects.requireNonNull(actorId, "actorId");
+        voidedByName = Objects.requireNonNull(actorName, "actorName");
+        voidedAt = now.truncatedTo(ChronoUnit.MICROS);
+    }
+
+    public boolean isVoided() { return voidedAt != null; }
 
     @PrePersist
     void onCreate() {

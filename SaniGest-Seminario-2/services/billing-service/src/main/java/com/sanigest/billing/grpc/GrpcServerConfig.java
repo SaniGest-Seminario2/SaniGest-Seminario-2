@@ -2,6 +2,7 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
@@ -64,6 +65,8 @@ public class GrpcServerConfig {
         GrpcServer server = new GrpcServer(
             port,
             GrpcTransportCredentials.server(tls),
+            // Los soportes de los movimientos llegan a 5 MB.
+            MovementServiceClient.MAX_FILE_MESSAGE_BYTES,
             // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
             ServerInterceptors.intercept(invoices, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(receivables, auth, serviceAuth, CorrelationId.serverInterceptor()),
