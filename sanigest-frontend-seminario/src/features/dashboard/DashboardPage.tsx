@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { usePermission } from '@/features/company/usePermission'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
 import { getErrorMessage } from '@/shared/api'
@@ -22,6 +23,7 @@ import type { AnalyticsSummary, PurchaseTotals } from './model/types'
 import { bucketTitle, SERIES } from './chartSeries'
 import { LowStockCard } from './LowStockCard'
 import { MonthlyCard } from './MonthlyCard'
+import { ProInsightsCard } from './ProInsightsCard'
 import { ProjectionCard } from './ProjectionCard'
 import { ReceivablesCard } from './ReceivablesCard'
 import { SalesChart } from './SalesChart'
@@ -102,6 +104,7 @@ function Dashboard() {
   const companyId = useAppSelector(selectActiveCompanyId) ?? 0
   const { canRead: canReadReceivables } = useReceivablesAccess()
   const { canRead: canReadProducts } = useProductsAccess()
+  const canReadInsights = usePermission('INSIGHTS_READ')
   const [params, setParams] = useSearchParams()
   const [showTable, setShowTable] = useState(false)
   const [showAllProducts, setShowAllProducts] = useState(false)
@@ -152,10 +155,14 @@ function Dashboard() {
           {canReadProducts && <LowStockCard companyId={companyId} />}
         </div>
       )}
-      <div className={styles.columns}>
-        <AlertsCard companyId={companyId} />
-        <ProjectionCard companyId={companyId} />
-      </div>
+      {canReadInsights
+        ? (
+          <div className={styles.columns}>
+            <AlertsCard companyId={companyId} />
+            <ProjectionCard companyId={companyId} />
+          </div>
+        )
+        : <ProInsightsCard />}
       <MonthlyCard companyId={companyId} />
 
       <h2 className={styles.sectionTitle}>Análisis por período</h2>

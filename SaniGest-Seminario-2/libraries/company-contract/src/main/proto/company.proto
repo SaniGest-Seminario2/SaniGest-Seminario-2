@@ -86,6 +86,11 @@ service CompanyService {
   rpc ConfirmSubscriptionCheckout(ConfirmSubscriptionCheckoutRequest) returns (ConfirmSubscriptionCheckoutResponse);
   // Exige SUBSCRIPTION_MANAGE. Activa o cancela la renovación y elige el plan de la próxima. No cobra.
   rpc UpdateSubscriptionRenewal(UpdateSubscriptionRenewalRequest) returns (SubscriptionResponse);
+  // Cuenta una pregunta al asistente contra el plan. Exige COMPANY_READ. RESOURCE_EXHAUSTED si el plan no incluye más
+  // este mes o si la suscripción venció. Solo la llama assistant-service, antes de consultar al modelo.
+  rpc UseAssistantQuestion(UseAssistantQuestionRequest) returns (AssistantUsageResponse);
+  // Devuelve la pregunta contada si el asistente no pudo responderla.
+  rpc ReturnAssistantQuestion(ReturnAssistantQuestionRequest) returns (AssistantUsageResponse);
 }
 message CreateCompanyRequest {
   string name = 1; string legal_name = 2; string tax_id = 3; string company_type = 4;
@@ -250,6 +255,7 @@ message CheckPermissionsResponse {
   bool allowed = 1;                           // true solo si TODOS los permisos están concedidos
   repeated PermissionDecision decisions = 2;
   CompanyRole role = 3;                       // UNSPECIFIED si no hay membresía ACTIVE
+  int32 max_invoices_per_month = 4;           // facturas que incluye el plan; 0 = sin límite
 }
 
 message PageInfo {
@@ -476,6 +482,9 @@ message SubscriptionResponse {
   string currency = 11;
   repeated SubscriptionPlanInfo plans = 12;
   repeated SubscriptionPayment payments = 13;
+  int32 active_users = 14;
+  int32 assistant_questions_used = 15;        // en el mes calendario en curso
+  string upgrade_price = 16;                  // pasar ahora de BASIC a PRO; vacío si no aplica
 }
 
 message SubscriptionCheckoutResponse {
@@ -485,7 +494,12 @@ message SubscriptionCheckoutResponse {
   string currency = 4;
   string provider = 5;                        // SIMULATED
   google.protobuf.Timestamp expires_at = 6;
+  bool upgrade = 7;                           // cobra solo la diferencia por lo que queda del periodo
 }
+
+message UseAssistantQuestionRequest { int64 company_id = 1; }
+message ReturnAssistantQuestionRequest { int64 company_id = 1; }
+message AssistantUsageResponse {}
 
 message ConfirmSubscriptionCheckoutResponse {
   bool approved = 1;

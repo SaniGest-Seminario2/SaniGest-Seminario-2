@@ -4,12 +4,20 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Alta idempotente: la misma {@code idempotencyKey} en la empresa devuelve la factura creada la primera vez. */
-public record CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey) {
+/**
+ * Alta idempotente: la misma {@code idempotencyKey} en la empresa devuelve la factura creada la primera vez.
+ *
+ * @param invoicesPerMonth facturas al mes que incluye el plan de la empresa; 0 = sin límite
+ */
+public record CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey, int invoicesPerMonth) {
 
     public CreateInvoiceCommand {
         Objects.requireNonNull(values, "values");
         Objects.requireNonNull(idempotencyKey, "idempotencyKey");
+    }
+
+    public CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey) {
+        this(values, idempotencyKey, 0);
     }
 
     /**

@@ -226,6 +226,20 @@ public class CompanyManagementFacade {
             actor -> subscriptions.updateRenewal(companyId, actor.userId(), autoRenew, plan));
     }
 
+    public void useAssistantQuestion(Long companyId) {
+        run("use_assistant_question", actor -> {
+            subscriptions.useAssistantQuestion(companyId, actor.userId());
+            return null;
+        });
+    }
+
+    public void returnAssistantQuestion(Long companyId) {
+        run("return_assistant_question", actor -> {
+            subscriptions.returnAssistantQuestion(companyId, actor.userId());
+            return null;
+        });
+    }
+
     private <T> T run(String operation, Function<CurrentUserIdentity, T> action) {
         return run(operation, false, action);
     }

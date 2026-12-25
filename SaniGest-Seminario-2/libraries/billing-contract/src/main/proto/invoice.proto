@@ -23,6 +23,9 @@ service InvoiceService {
   // Edición de un borrador (también para emitirlo). Exige INVOICES_CREATE. ALREADY_EXISTS si version no es la vigente
   // o si ya está emitida (una factura emitida es inmutable). No reintentar.
   rpc UpdateInvoice(UpdateInvoiceRequest) returns (InvoiceResponse);
+  // Facturas emitidas en el mes en curso y las que incluye el plan de la empresa. Exige SALES_READ. Emitir por encima
+  // del límite (CreateInvoice, UpdateInvoice) responde RESOURCE_EXHAUSTED; los borradores no cuentan.
+  rpc GetInvoiceUsage(GetInvoiceUsageRequest) returns (InvoiceUsageResponse);
 }
 
 enum InvoiceStatus {
@@ -109,6 +112,13 @@ message UpdateInvoiceRequest {
 message GetInvoiceRequest {
   int64 company_id = 1;
   string invoice_id = 2;
+}
+
+message GetInvoiceUsageRequest { int64 company_id = 1; }
+
+message InvoiceUsageResponse {
+  int32 used = 1;
+  int32 max = 2;                              // 0 = sin límite
 }
 
 message ListInvoicesRequest {

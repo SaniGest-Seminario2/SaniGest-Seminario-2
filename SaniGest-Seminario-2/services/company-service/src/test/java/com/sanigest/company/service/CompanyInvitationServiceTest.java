@@ -78,7 +78,8 @@ class CompanyInvitationServiceTest {
     private final InvitationTokenEncryptionService encryption = spy(new InvitationTokenEncryptionService(keys));
 
     private final CompanyInvitationService service = new CompanyInvitationService(
-        companies, invitations, new CompanyAuthorizationService(memberships, org.mockito.Mockito.mock(SubscriptionAccess.class)), new CompanyRoleDelegationPolicy(),
+        companies, invitations, new CompanyAuthorizationService(memberships, org.mockito.Mockito.mock(SubscriptionAccess.class)),
+        org.mockito.Mockito.mock(SubscriptionAccess.class), new CompanyRoleDelegationPolicy(),
         tokens, new InvitationProperties(Duration.ofHours(48)),
         new InvitationDeliveryOutbox(encryption, outbox,
             new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1"))),
@@ -422,7 +423,7 @@ class CompanyInvitationServiceTest {
             .map(Class::getSimpleName).sorted().toList();
         assertEquals(List.of("AuditTrail", "Clock", "CompanyAuthorizationService", "CompanyInvitationRepository",
             "CompanyRepository", "CompanyRoleDelegationPolicy", "InvitationDeliveryOutbox", "InvitationProperties",
-            "InvitationTokenGenerator"), dependencies);
+            "InvitationTokenGenerator", "SubscriptionAccess"), dependencies);
         var outboxDependencies = Arrays.stream(InvitationDeliveryOutbox.class.getConstructors()[0].getParameterTypes())
             .map(Class::getSimpleName).sorted().toList();
         assertEquals(List.of("InvitationTokenEncryptionService", "OutboxEventService", "OutboxProperties"),

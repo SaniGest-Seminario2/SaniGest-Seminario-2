@@ -19,8 +19,9 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 const TRIAL: SubscriptionBody = {
   companyId: 1, plan: 'PRO', nextPlan: 'PRO', status: 'TRIAL', periodEnd: inDays(20), graceUntil: inDays(25),
   autoRenew: false, card: null, paymentsAvailable: true, currency: 'DOP', payments: [],
+  activeUsers: 5, assistantQuestionsUsed: 12, upgradePrice: null,
   plans: [
-    { code: 'BASIC', price: '1500.00', maxUsers: 3, maxInvoicesPerMonth: 200, assistantQuestionsPerMonth: 20 },
+    { code: 'BASIC', price: '1500.00', maxUsers: 3, maxInvoicesPerMonth: 300, assistantQuestionsPerMonth: 30 },
     { code: 'PRO', price: '3500.00', maxUsers: 15, maxInvoicesPerMonth: 2000, assistantQuestionsPerMonth: 500 },
   ],
 }
@@ -33,12 +34,16 @@ function mockSubscription(initial: SubscriptionBody) {
     http.get(apiUrl('/companies/1/subscription'), () => ok(current)),
     http.post(apiUrl('/companies/1/subscription/checkouts'), async ({ request }) => {
       const { plan } = await request.json() as { plan: string }
-      return ok({ checkoutId: 'c-1', plan, amount: '1500.00', currency: 'DOP', provider: 'SIMULATED', expiresAt: inDays(1) }, 201)
+      const upgrade = current.upgradePrice !== null
+      return ok({
+        checkoutId: 'c-1', plan, amount: current.upgradePrice ?? '1500.00', currency: 'DOP', provider: 'SIMULATED', expiresAt: inDays(1), upgrade,
+      }, 201)
     }),
     http.post(apiUrl('/companies/1/subscription/checkouts/c-1/confirm'), async ({ request }) => {
       const { result } = await request.json() as { result: string }
       if (result === 'DECLINED') return ok({ approved: false, declineReason: 'Fondos insuficientes', subscription: current })
-      current = { ...ACTIVE, plan: 'BASIC', nextPlan: 'BASIC' }
+      const plan = current.upgradePrice === null ? 'BASIC' : 'PRO'
+      current = { ...ACTIVE, plan, nextPlan: plan }
       return ok({ approved: true, declineReason: null, subscription: current })
     }),
     http.put(apiUrl('/companies/1/subscription/renewal'), async ({ request }) => {
@@ -86,6 +91,30 @@ describe('SubscriptionTab', () => {
     expect(await screen.findByText(/Cancelaste la renovación/)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Reactivar renovación' }))
     expect(await screen.findByText(/Se renueva automáticamente/)).toBeTruthy()
+  })
+
+  it('muestra el consumo y pasa de Básico a Pro pagando solo la diferencia', async () => {
+    mockActorBackend('OWNER', [...OWNER, 'SALES_READ'])
+    mockSubscription({ ...ACTIVE, plan: 'BASIC', nextPlan: 'BASIC', activeUsers: 3, upgradePrice: '1000.00' })
+    server.use(http.get(apiUrl('/companies/1/invoices/usage'), () => ok({ used: 290, max: 300 })))
+    renderTab()
+    expect(await screen.findByText('290 de 300')).toBeTruthy()
+    expect(screen.getByText('3 de 3')).toBeTruthy()
+    expect(screen.getByText('12 de 30')).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: /Pasar a Pro ahora por .*1,000\.00/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pago simulado' })
+    expect(dialog.textContent).toContain('la diferencia por lo que queda del periodo')
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Pagar/ }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Pasar a Pro/ })).toBeNull())
+    expect(screen.getByText('290 de 2,000')).toBeTruthy()
+  })
+
+  it('avisa qué implica pagar el Básico durante la prueba', async () => {
+    mockActorBackend('OWNER', OWNER)
+    mockSubscription(TRIAL)
+    renderTab()
+    expect(await screen.findByText(/límites se aplican desde hoy.*5 usuarios: nadie pierde el acceso/)).toBeTruthy()
   })
 
   it('un administrador la ve, pero no puede pagar', async () => {

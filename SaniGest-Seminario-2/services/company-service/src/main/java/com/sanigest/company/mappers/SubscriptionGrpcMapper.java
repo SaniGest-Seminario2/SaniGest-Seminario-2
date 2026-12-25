@@ -39,7 +39,9 @@ public final class SubscriptionGrpcMapper {
         var response = SubscriptionResponse.newBuilder().setCompanyId(v.companyId()).setPlan(v.plan().name())
             .setNextPlan(v.nextPlan().name()).setStatus(v.status().name()).setPeriodEnd(timestamp(v.periodEnd()))
             .setGraceUntil(timestamp(v.graceUntil())).setAutoRenew(v.autoRenew()).setCardBrand(text(v.cardBrand()))
-            .setCardLast4(text(v.cardLast4())).setPaymentsAvailable(v.paymentsAvailable()).setCurrency(v.currency());
+            .setCardLast4(text(v.cardLast4())).setPaymentsAvailable(v.paymentsAvailable()).setCurrency(v.currency())
+            .setActiveUsers(Math.toIntExact(v.activeUsers())).setAssistantQuestionsUsed(v.assistantQuestions())
+            .setUpgradePrice(v.upgradePrice() == null ? "" : v.upgradePrice().toPlainString());
         v.prices().forEach((plan, price) -> response.addPlans(SubscriptionPlanInfo.newBuilder().setCode(plan.name())
             .setPrice(price.toPlainString()).setMaxUsers(plan.maxUsers())
             .setMaxInvoicesPerMonth(plan.maxInvoicesPerMonth())
@@ -54,7 +56,7 @@ public final class SubscriptionGrpcMapper {
     public static SubscriptionCheckoutResponse toResponse(SubscriptionCheckout c) {
         return SubscriptionCheckoutResponse.newBuilder().setCheckoutId(c.getId().toString()).setPlan(c.getPlan().name())
             .setAmount(c.getAmount().toPlainString()).setCurrency(c.getCurrency()).setProvider(c.getProvider())
-            .setExpiresAt(timestamp(c.getExpiresAt())).build();
+            .setExpiresAt(timestamp(c.getExpiresAt())).setUpgrade(c.isUpgrade()).build();
     }
 
     public static ConfirmSubscriptionCheckoutResponse toResponse(CheckoutResult r) {

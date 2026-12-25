@@ -1,7 +1,7 @@
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { toFormFieldErrors } from '@/shared/forms/fieldPaths'
 import type {
-  CreateInvoiceRequest, InvoiceDetail, InvoiceListParams, InvoicesPage, UpdateInvoiceRequest,
+  CreateInvoiceRequest, InvoiceDetail, InvoiceListParams, InvoicesPage, InvoiceUsage, UpdateInvoiceRequest,
 } from '../model/types'
 
 type InvoiceKey = { companyId: number; id: string }
@@ -25,6 +25,11 @@ export const invoicesApi = baseApi.injectEndpoints({
     getInvoice: build.query<InvoiceDetail, InvoiceKey>({
       query: invoicePath,
       providesTags: ['Invoice'],
+    }),
+    /** Facturas emitidas este mes y las que incluye el plan (`max: null` = sin límite). Exige `SALES_READ`. */
+    getInvoiceUsage: build.query<InvoiceUsage, number>({
+      query: (companyId) => companyPath(companyId, '/invoices/usage'),
+      providesTags: ['Invoice', 'Subscription'],
     }),
     createInvoice: build.mutation<InvoiceDetail, { companyId: number; body: CreateInvoiceRequest; idempotencyKey: string }>({
       query: ({ companyId, body, idempotencyKey }) => ({
@@ -52,5 +57,5 @@ export const invoicesApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateInvoiceMutation, useGetInvoiceQuery, useGetInvoicesQuery, useLazyGetInvoiceQuery, useUpdateInvoiceMutation,
+  useCreateInvoiceMutation, useGetInvoiceQuery, useGetInvoicesQuery, useGetInvoiceUsageQuery, useLazyGetInvoiceQuery, useUpdateInvoiceMutation,
 } = invoicesApi

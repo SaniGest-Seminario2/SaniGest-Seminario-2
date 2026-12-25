@@ -15,7 +15,7 @@ Frontend ─REST─▶ Gateway ─gRPC (2 JWT)─▶ Assistant Service ─HTTPS�
 1. **Antes de preguntar al modelo:** se piden a Company Service los permisos vigentes (`CheckPermissions`, sin caché) y el
    modelo recibe únicamente las herramientas que ese rol puede usar. Una que no se le ofreció no se ejecuta aunque la pida.
 2. **En cada consulta:** se reenvía el JWT de quien pregunta y el servicio de origen vuelve a exigir su permiso.
-3. **Solo lectura:** la matriz de cada servicio admite al asistente únicamente en RPC `Get*`/`List*` y `CheckPermissions`
+3. **Solo lectura:** la matriz de cada servicio admite al asistente únicamente en RPC `Get*`/`List*` y `CheckPermissions`, más el contador de preguntas del plan
    ([service-to-service-auth.md](service-to-service-auth.md)).
 
 La empresa sale de la ruta y nunca del modelo. Los enlaces y las sugerencias los arma el servicio, no el modelo.
@@ -24,7 +24,8 @@ La empresa sale de la ruta y nunca del modelo. Los enlaces y las sugerencias los
 |---|---|:-:|:-:|:-:|:-:|
 | Resumen del día (solo sus secciones) | `COMPANY_READ` | ✓ | ✓ | ✓ | ✓ |
 | Ventas | `SALES_READ` | ✓ | ✓ | | |
-| Proyección, alertas, más vendidos | `REPORTS_READ` | ✓ | | | |
+| Más vendidos, resultado del período | `REPORTS_READ` | ✓ | | | |
+| Proyección y alertas (plan Pro) | `INSIGHTS_READ` | ✓ | | | |
 | Ingresos y egresos | `FINANCE_READ` | ✓ | | | |
 | Cobros pendientes | `RECEIVABLES_READ` | ✓ | ✓ | ✓ | |
 | Facturas | `INVOICES_READ` | ✓ | ✓ | ✓ | |
@@ -84,7 +85,7 @@ negocio, pero aún no se consulta) u `OFF_TOPIC`. `suggestions` trae alternativa
 |---|---|
 | 400 | Forma inválida (campos desconocidos, longitudes, `history`) |
 | 401 / 403 | Sin sesión / sin membresía activa en la empresa |
-| 429 | Límite por usuario: 10 preguntas por minuto y 200 por día (en memoria; se reinicia con el servicio) |
+| 429 | Límite por usuario: 10 preguntas por minuto y 200 por día (en memoria; se reinicia con el servicio). También si la empresa agotó las del plan este mes o su suscripción venció ([subscriptions.md](subscriptions.md)); `data` dice cuál |
 | 503 | Sin clave, API de Claude o Company Service no disponibles |
 
 ## Desarrollo gratis con un modelo local

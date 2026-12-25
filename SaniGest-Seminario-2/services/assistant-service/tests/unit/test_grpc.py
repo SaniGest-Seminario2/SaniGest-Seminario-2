@@ -4,8 +4,9 @@ import grpc
 import pytest
 
 from app.assistant.agent import Agent
-from app.clients.backends import BackendUnavailable
+from app.clients.backends import BackendExhausted, BackendUnavailable
 from app.clients.company_permissions import CompanyPermissionClient
+from app.clients.question_quota import QuestionQuota
 from app.config.settings import Settings
 from app.grpc.generated import assistant_pb2 as pb
 from app.grpc.generated import assistant_pb2_grpc
@@ -26,7 +27,8 @@ async def start():
     async def _start(role, model=None):
         backends = FakeBackends(role)
         agent = Agent(SETTINGS, backends, client=model)
-        server, port = create_server(AssistantServicer(SETTINGS, CompanyPermissionClient(backends), agent),
+        server, port = create_server(AssistantServicer(SETTINGS, CompanyPermissionClient(backends),
+                                                       QuestionQuota(backends), agent),
                                      AuthenticationInterceptor(TokenValidator(SETTINGS, jwks_client=FakeJwks())), 0,
                                      host="127.0.0.1")
         await server.start()
@@ -70,6 +72,23 @@ async def test_ask_and_limit(start):
     assert await code_of(stub.Ask(request, metadata=auth())) == grpc.StatusCode.RESOURCE_EXHAUSTED
     other = user_token(sub="otro-usuario")
     assert (await stub.Ask(request, metadata=auth(user=other))).answer == "Hola"
+
+
+async def test_a_question_counts_against_the_plan_only_if_it_is_answered(start):
+    stub, backends = await start("OWNER", FakeModel(reply(text("Hola"))))
+    request = pb.AskRequest(company_id=10, question="hola")
+    await stub.Ask(request, metadata=auth())
+    assert backends.names().count("use_question") == 1 and "return_question" not in backends.names()
+
+    backends.fail["use_question"] = BackendExhausted("La empresa ya usó las 30 preguntas")
+    with pytest.raises(grpc.aio.AioRpcError) as e:
+        await stub.Ask(request, metadata=auth())
+    assert (e.value.code(), e.value.details()) == (
+        grpc.StatusCode.RESOURCE_EXHAUSTED, "La empresa ya usó las 30 preguntas")
+
+    broken, backends = await start("OWNER", FakeModel(reply(text(""))))
+    assert await code_of(broken.Ask(request, metadata=auth())) == grpc.StatusCode.UNAVAILABLE
+    assert backends.names().count("return_question") == 1
 
 
 async def test_requires_both_identities_and_membership(start):

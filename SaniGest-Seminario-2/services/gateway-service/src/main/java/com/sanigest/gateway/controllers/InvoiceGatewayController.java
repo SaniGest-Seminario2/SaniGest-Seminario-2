@@ -4,6 +4,7 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
+import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
 import com.sanigest.contract.billing.v1.InvoiceInput;
 import com.sanigest.contract.billing.v1.InvoiceLineInput;
 import com.sanigest.contract.billing.v1.InvoiceListStatus;
@@ -153,6 +154,25 @@ public class InvoiceGatewayController {
             return unary("CreateInvoice", observer -> client.createInvoice(request, authorization, observer),
                 HttpStatus.CREATED, CREATED_MESSAGE, InvoiceRestMapper::detail);
         });
+    }
+
+    /**
+     * Facturas emitidas en el mes en curso y las que incluye el plan ({@code max: null} = sin límite); exige
+     * {@code SALES_READ}.
+     */
+    @GetMapping("/usage")
+    public Mono<ResponseEntity<ApiResponse<?>>> usage(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = GetInvoiceUsageRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("GetInvoiceUsage", observer -> client.getInvoiceUsage(request, authorization, observer),
+            HttpStatus.OK, "Consumo obtenido", InvoiceRestMapper::usage);
     }
 
     /**

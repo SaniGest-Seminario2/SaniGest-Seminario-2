@@ -134,3 +134,5 @@ export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = { CONS
 export const PAYMENT_CONDITION_LABELS: Readonly<Record<PaymentCondition, string>> = { CASH: 'Contado', CREDIT: 'Crédito' }
 /** Serie del NCF de cada comprobante (Norma General 06-2018 de la DGII). */
 export const NCF_SERIES: Readonly<Record<ReceiptType, string>> = { CREDITO_FISCAL: 'B01', CONSUMIDOR_FINAL: 'B02' }
+
+export type InvoiceUsage = { used: number; max: number | null }

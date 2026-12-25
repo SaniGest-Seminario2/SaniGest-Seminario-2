@@ -44,7 +44,8 @@ class AcceptInvitationServiceTest {
     private final InvitationTokenGenerator tokens = new InvitationTokenGenerator();
     private final AuditTrail audit = mock(AuditTrail.class);
     private final InvitationDeliveryOutbox deliveryOutbox = mock(InvitationDeliveryOutbox.class);
-    private final AcceptInvitationService service = new AcceptInvitationService(invitations, memberships, tokens, audit,
+    private final AcceptInvitationService service = new AcceptInvitationService(invitations, memberships,
+        mock(SubscriptionAccess.class), tokens, audit,
         deliveryOutbox, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test

@@ -18,6 +18,14 @@ CREATE TABLE IF NOT EXISTS ncf_sequences (
     PRIMARY KEY (company_id, series)
 );
 
+-- Facturas emitidas por mes calendario, para el limite del plan (InvoiceQuota).
+CREATE TABLE IF NOT EXISTS invoice_usage (
+    company_id BIGINT NOT NULL CHECK (company_id > 0),
+    month DATE NOT NULL,
+    issued INTEGER NOT NULL CHECK (issued > 0),
+    PRIMARY KEY (company_id, month)
+);
+
 -- El numero interno es unico dentro de cada empresa: garantia final del correlativo.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_invoices_company_number ON invoices (company_id, number);
 

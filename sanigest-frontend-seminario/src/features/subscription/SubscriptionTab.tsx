@@ -8,7 +8,8 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, ConfirmDialog, DetailList, Panel, Spinner, type DetailItem } from '@/shared/ui'
 import { useGetSubscriptionQuery, useStartCheckoutMutation, useUpdateRenewalMutation } from './api/subscriptionApi'
-import { PLAN_LABELS, STATUS_LABELS, type CheckoutBody, type PlanBody, type PlanCode, type SubscriptionBody } from './model/types'
+import { IN_BOTH_PLANS, PLAN_EXTRAS, PLAN_LABELS, STATUS_LABELS, type CheckoutBody, type PlanBody, type PlanCode, type SubscriptionBody } from './model/types'
+import { PlanUsage } from './PlanUsage'
 import { SimulatedPaymentDialog } from './SimulatedPaymentDialog'
 import styles from './subscription.module.css'
 
@@ -64,12 +65,33 @@ export function SubscriptionTab() {
     if (!active) {
       return <Button onClick={() => void pay(plan.code)} loading={starting.isLoading}>Pagar plan {label}</Button>
     }
-    if (!subscription.autoRenew || plan.code === subscription.nextPlan) return null
-    return (
+    const atRenewal = subscription.autoRenew && plan.code !== subscription.nextPlan && (
       <Button variant="secondary" loading={renewal.isLoading}
         onClick={() => void changeRenewal(true, plan.code, `Tu plan será ${label} desde la próxima renovación`)}>
         Cambiar a {label} al renovar
       </Button>
+    )
+    const upgrade = plan.code === 'PRO' && subscription.upgradePrice !== null && (
+      <>
+        <Button onClick={() => void pay(plan.code)} loading={starting.isLoading}>
+          Pasar a {label} ahora por {formatMoney(subscription.upgradePrice)}
+        </Button>
+        <small>Pagas solo la diferencia por lo que queda del periodo. La fecha de renovación no cambia.</small>
+      </>
+    )
+    return <>{upgrade}{atRenewal}</>
+  }
+
+  /** Qué implica elegir un plan menor, antes de pagarlo. */
+  const caution = (plan: PlanBody) => {
+    if (plan.code !== 'BASIC' || subscription.plan !== 'PRO') return null
+    const overUsers = subscription.activeUsers > plan.maxUsers
+    if (!overUsers && subscription.status !== 'TRIAL') return null
+    return (
+      <small>
+        {subscription.status === 'TRIAL' && 'Si lo pagas durante la prueba, sus límites se aplican desde hoy. '}
+        {overUsers && `Tienes ${subscription.activeUsers} usuarios: nadie pierde el acceso, pero no podrás agregar más.`}
+      </small>
     )
   }
 
@@ -94,6 +116,7 @@ export function SubscriptionTab() {
         {starting.error && <Alert variant="error">{getErrorMessage(starting.error, { 409: 'La empresa ya tiene una suscripción activa.' })}</Alert>}
         {renewal.error && <Alert variant="error">{getErrorMessage(renewal.error, { 409: 'La suscripción ya no está activa: elige un plan y paga.' })}</Alert>}
         <DetailList items={details} />
+        {subscription.paymentsAvailable && <PlanUsage subscription={subscription} />}
         {canManage && active && (
           <div className={styles.actions}>
             {subscription.autoRenew
@@ -105,6 +128,7 @@ export function SubscriptionTab() {
 
       <Panel className={styles.panel}>
         <h3>Planes</h3>
+        <p>Los dos incluyen: {IN_BOTH_PLANS}.</p>
         <div className={styles.plans}>
           {subscription.plans.map((plan) => (
             <article key={plan.code} className={styles.plan} aria-label={`Plan ${PLAN_LABELS[plan.code]}`}>
@@ -114,7 +138,9 @@ export function SubscriptionTab() {
                 <li>Hasta {plan.maxUsers} usuarios</li>
                 <li>Hasta {plan.maxInvoicesPerMonth.toLocaleString('en-US')} facturas al mes</li>
                 <li>{plan.assistantQuestionsPerMonth} preguntas al asistente al mes</li>
+                {PLAN_EXTRAS[plan.code].map((extra) => <li key={extra}>{extra}</li>)}
               </ul>
+              {caution(plan)}
               {action(plan)}
             </article>
           ))}

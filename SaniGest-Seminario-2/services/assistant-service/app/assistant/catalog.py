@@ -37,6 +37,7 @@ def _topic(id: str, name: str, permissions: set[str], suggestions: list[Suggesti
     return Topic(id, name, frozenset(permissions), tuple(suggestions), tuple(related))
 
 
+INSIGHTS = "insights"
 TOPICS: tuple[Topic, ...] = (
     _topic("day", "Resumen del día", {"COMPANY_READ"}, [
         Suggestion("¿Qué debo atender hoy?"),
@@ -46,11 +47,14 @@ TOPICS: tuple[Topic, ...] = (
         Suggestion("¿Vendimos más que el mes pasado?"),
         Suggestion("¿Cuáles fueron las ventas más grandes de este mes?"),
     ], ["invoices", "receivables", "products"]),
-    _topic("analytics", "Proyección, alertas y más vendidos", {"REPORTS_READ"}, [
+    _topic("analytics", "Más vendidos y resultado del período", {"REPORTS_READ"}, [
         Suggestion("¿Cuáles son los productos más vendidos?"),
+        Suggestion("¿Vendimos más de lo que gastamos este mes?"),
+    ], ["sales", "products", "receivables"]),
+    _topic(INSIGHTS, "Proyección y alertas", {"INSIGHTS_READ"}, [
         Suggestion("¿Cómo vamos a cerrar el mes?"),
         Suggestion("¿Qué clientes dejaron de comprar?"),
-    ], ["sales", "products", "receivables"]),
+    ], ["analytics", "sales", "products"]),
     _topic("finance", "Ingresos y egresos", {"FINANCE_READ"}, [
         Suggestion("¿Cuánto entró y salió este mes?"),
         Suggestion("¿En qué gastamos más este mes?"),
@@ -94,6 +98,11 @@ def allowed_topics(access: Access) -> list[Topic]:
 
 def denied_topics(access: Access) -> list[Topic]:
     return [t for t in TOPICS if not access.allows(t.permissions)]
+
+
+def needs_plan(access: Access, topic: Topic) -> bool:
+    """El rol lo incluye (los mismos que ``REPORTS_READ``), pero el plan de la empresa no."""
+    return topic.id == INSIGHTS and not access.allows(topic.permissions) and access.allows({"REPORTS_READ"})
 
 
 def starters(access: Access) -> list[Suggestion]:

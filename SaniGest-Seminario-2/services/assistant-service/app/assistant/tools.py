@@ -483,7 +483,7 @@ async def day_briefing(ctx: Context, _: NoArgs) -> Result:
     sections = {name: run for name, permissions, run in (
         ("facturas_vencidas", {"RECEIVABLES_READ"}, overdue),
         ("existencias", {"PRODUCTS_READ"}, stock),
-        ("alertas", {"REPORTS_READ"}, business),
+        ("alertas", {"INSIGHTS_READ"}, business),
     ) if ctx.access.allows(permissions)}
     data: dict[str, Any] = {"moneda": "RD$"}
     links = []
@@ -531,9 +531,9 @@ TOOLS: tuple[Tool, ...] = (
         Total vendido cada día de un período (máximo 366 días) y el mejor día."""),
     _tool("productos_mas_vendidos", "analytics", {"REPORTS_READ"}, TopArgs, top_products, """
         Productos o servicios más vendidos de un período, por importe."""),
-    _tool("proyeccion_del_mes", "analytics", {"REPORTS_READ"}, NoArgs, sales_projection, """
+    _tool("proyeccion_del_mes", "insights", {"INSIGHTS_READ"}, NoArgs, sales_projection, """
         Lo vendido este mes hasta hoy, el cierre estimado del mes y el total del mes anterior."""),
-    _tool("alertas_del_negocio", "analytics", {"REPORTS_READ"}, NoArgs, alerts, """
+    _tool("alertas_del_negocio", "insights", {"INSIGHTS_READ"}, NoArgs, alerts, """
         Caída reciente de ventas y clientes habituales que dejaron de comprar."""),
     _tool("resultado_del_periodo", "analytics", {"REPORTS_READ"}, Period, period_result, """
         Ventas frente a compras, gastos y activos registrados en un período, su neto y el ITBIS facturado."""),

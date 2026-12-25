@@ -70,7 +70,7 @@ operación solo-servicio; los endpoints de usuario no son invocables con un toke
 | `sanigest-analytics-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-gateway-service` | analytics-service | `AnalyticsService/*` (todas) | `sanigest-analytics-service` | `sanigest.analytics.delegated` | Delegada |
 | `sanigest-gateway-service` | assistant-service | `AssistantService/*` (todas) | `sanigest-assistant-service` | `sanigest.assistant.delegated` | Delegada |
-| `sanigest-assistant-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
+| `sanigest-assistant-service` | company-service | `CompanyService/CheckPermissions`, `UseAssistantQuestion`, `ReturnAssistantQuestion` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-assistant-service` | customer-service | `CustomerService/GetCustomer`, `ListCustomers` | `sanigest-customer-service` | `sanigest.customer.delegated` | Delegada |
 | `sanigest-assistant-service` | catalog-service | `ProductService/GetProduct`, `ListProducts` | `sanigest-catalog-service` | `sanigest.catalog.delegated` | Delegada |
 | `sanigest-assistant-service` | billing-service | `InvoiceService/ListInvoices`, `ReceivableService/ListReceivables`, `GetReceivable`, `SaleService/ListSales`, `MovementService/ListMovements` | `sanigest-billing-service` | `sanigest.billing.delegated` | Delegada |
@@ -142,5 +142,5 @@ gRPC en el mismo orden (servicio, luego usuario). Su credencial propia (`app/cli
 `sanigest.company.delegated`, para `CheckPermissions`.
 
 `services/assistant-service` usa las mismas reglas y solo admite al gateway. Reenvía siempre el JWT de quien pregunta y sus
-filas de la matriz contienen únicamente lecturas: `tests/unit/test_read_only.py` compara su lista de RPC con la de cada
+filas de la matriz contienen únicamente lecturas, salvo el contador de preguntas del plan: `tests/unit/test_read_only.py` compara su lista de RPC con la de cada
 servicio, de modo que ninguna de las dos puede crecer sin la otra.

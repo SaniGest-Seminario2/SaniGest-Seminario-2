@@ -13,6 +13,7 @@ import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoicePage;
 import com.sanigest.billing.dtos.InvoiceQuery;
+import com.sanigest.billing.dtos.InvoiceUsage;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.BillingPermission;
@@ -91,13 +92,14 @@ public class InvoiceFacade {
     public Invoice create(CreateInvoiceCommand command, String authorization) {
         var values = command.values();
         var actor = currentUser.resolve(authorization);
-        permissions.requirePermission(values.companyId(), BillingPermission.INVOICES_CREATE.name(), authorization);
+        int invoicesPerMonth = permissions.requirePermissionAndInvoiceLimit(values.companyId(),
+            BillingPermission.INVOICES_CREATE.name(), authorization);
         var existing = service.findByIdempotencyKey(values.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
             return existing.get();
         }
         var references = references(values, authorization);
-        var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey());
+        var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), invoicesPerMonth);
         try {
             var mailing = mailing(values, references.customer(), authorization);
             return withReservedStock(command.invoiceId(), references, authorization,
@@ -127,19 +129,27 @@ public class InvoiceFacade {
         return service.get(companyId, invoiceId);
     }
 
+    /** Consumo del plan. Exige {@code SALES_READ}: cuántas facturas emite la empresa es un dato de ventas. */
+    public InvoiceUsage usage(long companyId, String authorization) {
+        int max = permissions.requirePermissionAndInvoiceLimit(companyId, BillingPermission.SALES_READ.name(), authorization);
+        return new InvoiceUsage(service.issuedThisMonth(companyId), max);
+    }
+
     /**
      * Edición de un borrador (también para emitirlo). Una factura emitida se rechaza antes de consultar el cliente y el
      * catálogo; {@link InvoiceService#update} lo vuelve a comprobar con la fila bloqueada.
      */
     public Invoice update(UpdateInvoiceCommand command, String authorization) {
         var values = command.values();
-        permissions.requirePermission(values.companyId(), BillingPermission.INVOICES_CREATE.name(), authorization);
+        int invoicesPerMonth = permissions.requirePermissionAndInvoiceLimit(values.companyId(),
+            BillingPermission.INVOICES_CREATE.name(), authorization);
         var current = service.get(values.companyId(), command.invoiceId());
         if (current.getStatus() != InvoiceStatus.DRAFT) {
             throw InvoiceService.alreadyIssued();
         }
         var references = references(values, authorization);
-        var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values());
+        var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
+            invoicesPerMonth);
         var mailing = mailing(values, references.customer(), authorization);
         return withReservedStock(command.invoiceId(), references, authorization,
             () -> service.update(priced, references.customer(), references.products(), mailing),

@@ -44,6 +44,8 @@ public class SubscriptionService {
     static final String ALREADY_ACTIVE = "La empresa ya tiene una suscripción activa";
     static final String NOT_RENEWABLE = "La suscripción no está activa: elija un plan y pague para reactivarla";
     static final String CHECKOUT_EXPIRED = "checkoutId: El pago venció; inícielo de nuevo";
+    static final String ASSISTANT_EXHAUSTED = "La empresa ya usó las %d preguntas al asistente que incluye su plan este mes";
+    static final String ASSISTANT_READ_ONLY = "La suscripción de la empresa venció: el asistente vuelve al reactivarla";
     private static final Duration CHECKOUT_TTL = Duration.ofMinutes(30);
     private static final Logger log = LoggerFactory.getLogger(SubscriptionService.class);
 
@@ -106,11 +108,19 @@ public class SubscriptionService {
     public SubscriptionCheckout startCheckout(Long companyId, UUID actorId, SubscriptionPlan plan, String provider) {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
         Instant now = clock.instant();
-        if (locked(companyId).status(now) == SubscriptionStatus.ACTIVE) {
+        var subscription = locked(companyId);
+        if (canUpgrade(subscription, now) && plan == SubscriptionPlan.PRO) {
+            // Vence, como tarde, con el periodo: el precio es la parte que queda de este, no del siguiente.
+            Instant end = subscription.getPeriodEnd();
+            Instant expiry = now.plus(CHECKOUT_TTL).isBefore(end) ? now.plus(CHECKOUT_TTL) : end;
+            return checkouts.save(new SubscriptionCheckout(companyId, plan, properties.upgradePrice(now, end),
+                SubscriptionProperties.CURRENCY, provider, actorId, expiry, true));
+        }
+        if (subscription.status(now) == SubscriptionStatus.ACTIVE) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
         }
         return checkouts.save(new SubscriptionCheckout(companyId, plan, properties.priceOf(plan),
-            SubscriptionProperties.CURRENCY, provider, actorId, now.plus(CHECKOUT_TTL)));
+            SubscriptionProperties.CURRENCY, provider, actorId, now.plus(CHECKOUT_TTL), false));
     }
 
     /** Pago listo para confirmarse; si ya se aprobó, se devuelve igual ({@code completed}). */
@@ -122,6 +132,11 @@ public class SubscriptionService {
         if (!checkout.isCompleted() && !clock.instant().isBefore(checkout.getExpiresAt())) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, CHECKOUT_EXPIRED);
         }
+        // Otro pago abierto ya amplió el plan: no se cobra la diferencia dos veces.
+        if (checkout.isUpgrade() && !checkout.isCompleted()
+                && !canUpgrade(subscriptions.findById(companyId).orElseThrow(SubscriptionService::notFound), clock.instant())) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
+        }
         return checkout;
     }
 
@@ -130,11 +145,16 @@ public class SubscriptionService {
         var subscription = locked(companyId);
         // Con la suscripción bloqueada: dos confirmaciones a la vez se aplican una tras otra.
         var checkout = checkouts.findByIdAndCompanyId(checkoutId, companyId).orElseThrow(SubscriptionService::notFound);
-        if (apply(subscription, checkout.getPlan(), checkout.getAmount(), result)) {
-            subscription.renewWith(checkout.getPlan());
+        if (record(subscription, checkout.getPlan(), checkout.getAmount(), result)) {
+            if (checkout.isUpgrade()) {
+                subscription.upgrade(checkout.getPlan(), result.card());
+            } else {
+                extend(subscription, checkout.getPlan(), result);
+                subscription.renewWith(checkout.getPlan());
+            }
             checkout.complete();
             audit.record(AuditAction.SUBSCRIPTION_ACTIVATED, actorId, companyId, null, "SUBSCRIPTION", companyId,
-                "plan=" + checkout.getPlan());
+                "plan=" + checkout.getPlan() + ",upgrade=" + checkout.isUpgrade());
             log.info("Suscripción pagada: companyId={}, plan={}", companyId, checkout.getPlan());
         }
         subscriptions.flush();
@@ -177,29 +197,60 @@ public class SubscriptionService {
         if (!result.approved() && !stillDue) {
             return;
         }
-        if (!apply(subscription, charge.plan(), charge.amount(), result) && !result.approved()) {
+        if (record(subscription, charge.plan(), charge.amount(), result)) {
+            extend(subscription, charge.plan(), result);
+        } else if (!result.approved()) {
             subscription.renewalDeclined(now, properties.retryInterval());
         }
         log.info("Renovación: companyId={}, plan={}, approved={}", charge.companyId(), charge.plan(), result.approved());
     }
 
-    /** Registra el intento y, si se aprobó y no se había aplicado ya, extiende el periodo. */
-    private boolean apply(CompanySubscription subscription, SubscriptionPlan plan, BigDecimal amount, PaymentResult result) {
+    /**
+     * Cuenta la pregunta antes de hacerla, de forma atómica. Con la suscripción vencida no hay asistente: cada respuesta
+     * tiene un costo.
+     */
+    @Transactional
+    public void useAssistantQuestion(Long companyId, UUID actorId) {
+        var companyAccess = authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
+        if (companyAccess.readOnly()) {
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, ASSISTANT_READ_ONLY);
+        }
+        int max = companyAccess.plan() == null ? 0 : companyAccess.plan().assistantQuestionsPerMonth();
+        if (subscriptions.useAssistantQuestion(companyId, SubscriptionProperties.month(clock.instant()), max) == 0) {
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, ASSISTANT_EXHAUSTED.formatted(max));
+        }
+    }
+
+    /** Devuelve una pregunta que el asistente no pudo responder. */
+    @Transactional
+    public void returnAssistantQuestion(Long companyId, UUID actorId) {
+        authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
+        subscriptions.returnAssistantQuestion(companyId, SubscriptionProperties.month(clock.instant()));
+    }
+
+    /** Solo dentro de un periodo pagado: en la gracia o sin pagar se elige el plan con un pago normal. */
+    private static boolean canUpgrade(CompanySubscription s, Instant now) {
+        return s.isPaid() && s.getPlan() == SubscriptionPlan.BASIC && now.isBefore(s.getPeriodEnd());
+    }
+
+    /** Registra el intento. {@code true} si se aprobó y no se había aplicado ya. */
+    private boolean record(CompanySubscription subscription, SubscriptionPlan plan, BigDecimal amount, PaymentResult result) {
         if (result.approved() && payments.existsByReference(result.reference())) {
             return false;
         }
         Instant now = clock.instant();
         payments.save(new SubscriptionPayment(subscription.getCompanyId(), plan, amount, SubscriptionProperties.CURRENCY,
             result, now));
-        if (!result.approved()) {
-            return false;
-        }
+        return result.approved();
+    }
+
+    private void extend(CompanySubscription subscription, SubscriptionPlan plan, PaymentResult result) {
+        Instant now = clock.instant();
         Instant end = properties.endOfPeriod(subscription.nextPeriodStart(now));
         if (!end.isAfter(now)) {
             end = properties.endOfPeriod(now);
         }
         subscription.activate(plan, end, properties.grace(), result.card());
-        return true;
     }
 
     private CompanySubscription locked(Long companyId) {
@@ -207,14 +258,18 @@ public class SubscriptionService {
     }
 
     private SubscriptionView view(CompanySubscription s) {
+        Instant now = clock.instant();
         var prices = new EnumMap<SubscriptionPlan, BigDecimal>(SubscriptionPlan.class);
         for (var plan : SubscriptionPlan.values()) {
             prices.put(plan, properties.priceOf(plan));
         }
-        return new SubscriptionView(s.getCompanyId(), s.getPlan(), s.getNextPlan(), s.status(clock.instant()),
+        return new SubscriptionView(s.getCompanyId(), s.getPlan(), s.getNextPlan(), s.status(now),
             s.getPeriodEnd(), s.getGraceUntil(), s.isAutoRenew(), s.getCardBrand(), s.getCardLast4(),
             access.paymentsAvailable(), SubscriptionProperties.CURRENCY, prices,
-            payments.findTop12ByCompanyIdOrderByCreatedAtDesc(s.getCompanyId()));
+            payments.findTop12ByCompanyIdOrderByCreatedAtDesc(s.getCompanyId()),
+            access.activeUsers(s.getCompanyId()),
+            subscriptions.assistantQuestions(s.getCompanyId(), SubscriptionProperties.month(now)),
+            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null);
     }
 
     private static ServiceException notFound() {

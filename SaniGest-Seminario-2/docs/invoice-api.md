@@ -51,6 +51,7 @@ Base: `/companies/{companyId}/invoices`. Respuestas con el envoltorio `{ success
 |---|---|---|
 | `GET` | `/` | 200 + página con `summary` |
 | `GET` | `/{invoiceId}` | 200 + ficha |
+| `GET` | `/usage` | 200 + `{ "used": 12, "max": 300 }`: emitidas este mes y las que incluye el plan (`null` = sin límite). Exige `SALES_READ` |
 | `POST` | `/` (cabecera `Idempotency-Key: <UUID>` obligatoria) | 201 + ficha |
 | `PUT` | `/{invoiceId}` (cuerpo + `version`) | 200 + ficha |
 
@@ -156,6 +157,7 @@ bloquea (`FOR UPDATE`) durante la edición.
 | Sin permiso (también sin `CUSTOMERS_READ` o `PRODUCTS_READ` al escribir) | 403 |
 | No existe en la empresa | 404 |
 | Versión vieja o factura ya emitida | 409 (enmascarado) |
+| Emitir con las facturas del mes agotadas (el motivo va en `data`; guardar borrador sí se permite, ver [subscriptions.md](subscriptions.md)) | 429 |
 | Servicios dependientes caídos o lentos | 503 / 504 |
 
 ## Clientes: listado y ficha (customer-service)

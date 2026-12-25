@@ -23,7 +23,8 @@ public final class CompanyRolePermissions {
 
     private static final Set<CompanyPermission> READ_ONLY = EnumSet.of(
         COMPANY_READ, CUSTOMERS_READ, PRODUCTS_READ, PRODUCTS_COST_READ, SUPPLIERS_READ, SALES_READ, INVOICES_READ,
-        PAYMENTS_READ, PURCHASES_READ, EXPENSES_READ, INVENTORY_READ, FINANCE_READ, RECEIVABLES_READ, PAYABLES_READ, REPORTS_READ);
+        PAYMENTS_READ, PURCHASES_READ, EXPENSES_READ, INVENTORY_READ, FINANCE_READ, RECEIVABLES_READ, PAYABLES_READ, REPORTS_READ,
+        INSIGHTS_READ);
 
     private static final Set<CompanyPermission> ADMIN_PERMISSIONS = EnumSet.of(
         COMPANY_READ, COMPANY_UPDATE, COMPANY_SETTINGS_READ, COMPANY_SETTINGS_UPDATE, SUBSCRIPTION_READ,
@@ -42,7 +43,7 @@ public final class CompanyRolePermissions {
         RECEIVABLES_READ, RECEIVABLES_MANAGE,
         PAYABLES_READ, PAYABLES_MANAGE,
         CASH_SESSIONS_READ,
-        REPORTS_READ, REPORTS_EXPORT);
+        REPORTS_READ, INSIGHTS_READ, REPORTS_EXPORT);
 
     /**
      * Lo único permitido con la suscripción vencida: consultar, exportar y pagar. Explícito, como el resto de la
@@ -105,7 +106,7 @@ public final class CompanyRolePermissions {
             RECEIVABLES_READ, RECEIVABLES_MANAGE,
             PAYABLES_READ, PAYABLES_MANAGE,
             CASH_SESSIONS_READ,
-            REPORTS_READ, REPORTS_EXPORT));
+            REPORTS_READ, INSIGHTS_READ, REPORTS_EXPORT));
 
         policy.put(CompanyRole.VIEWER, READ_ONLY);
 

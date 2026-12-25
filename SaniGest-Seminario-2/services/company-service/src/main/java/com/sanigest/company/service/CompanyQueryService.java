@@ -8,6 +8,7 @@ import com.sanigest.company.dtos.PermissionCheck;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
@@ -109,7 +110,8 @@ public class CompanyQueryService {
         for (CompanyPermission permission : requested) {
             decisions.put(permission, access.map(a -> a.can(permission)).orElse(false));
         }
-        return new PermissionCheck(access.map(CompanyAccess::role).orElse(null), decisions);
+        return new PermissionCheck(access.map(CompanyAccess::role).orElse(null), decisions,
+            access.map(CompanyAccess::plan).map(SubscriptionPlan::maxInvoicesPerMonth).orElse(0));
     }
 
     private static void requireIds(Long companyId, UUID userId) {

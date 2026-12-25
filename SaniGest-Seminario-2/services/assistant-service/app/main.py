@@ -15,6 +15,7 @@ from app.api import health
 from app.assistant.agent import Agent
 from app.clients.backends import Backends
 from app.clients.company_permissions import CompanyPermissionClient
+from app.clients.question_quota import QuestionQuota
 from app.clients.service_token import ServiceTokenProvider
 from app.config.settings import Settings, get_settings
 from app.grpc.server import create_server
@@ -39,7 +40,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         agent = Agent(settings, backends)
         if not agent.available:
             log.warning("Sin ANTHROPIC_API_KEY ni ASSISTANT_BASE_URL: el asistente responderá que no está disponible")
-        server, port = create_server(AssistantServicer(settings, CompanyPermissionClient(backends), agent),
+        server, port = create_server(AssistantServicer(settings, CompanyPermissionClient(backends),
+                                                       QuestionQuota(backends), agent),
                                      AuthenticationInterceptor(TokenValidator(settings)), settings.grpc_port)
         await server.start()
         log.info("gRPC escuchando en el puerto %s (modelo %s)", port, settings.model)

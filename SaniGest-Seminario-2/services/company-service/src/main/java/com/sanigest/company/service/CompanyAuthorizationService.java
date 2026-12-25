@@ -92,7 +92,8 @@ public class CompanyAuthorizationService {
     }
 
     private CompanyAccess access(CompanyMembership m, Long companyId, UUID userId) {
-        return new CompanyAccess(m.getId(), companyId, userId, m.getRole(), subscriptions.isReadOnly(companyId));
+        return new CompanyAccess(m.getId(), companyId, userId, m.getRole(), subscriptions.isReadOnly(companyId),
+            subscriptions.planOf(companyId));
     }
 
     /** Acceso ACTIVE, si existe, sin lanzar: para decisiones informativas (CheckPermissions). */

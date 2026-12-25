@@ -1,4 +1,4 @@
-"""Consultas a los demás servicios. Solo lecturas: cada método de esta clase es un RPC ``Get*`` o ``List*``.
+"""Consultas a los demás servicios. Solo lecturas (``Get*`` o ``List*``), salvo contar las preguntas del plan.
 
 Todas llevan el JWT del usuario que pregunta y la credencial propia del servicio: quien decide si puede ver el dato es
 el servicio dueño, igual que en las pantallas. La lista de RPC admitidos se repite en ``sanigest.security.service-auth``
@@ -48,6 +48,10 @@ class BackendInvalid(Exception):
     """Argumento rechazado; el mensaje del servicio es apto para mostrar."""
 
 
+class BackendExhausted(Exception):
+    """El plan no incluye más; el mensaje del servicio es apto para mostrar."""
+
+
 class BackendUnavailable(Exception):
     pass
 
@@ -55,6 +59,9 @@ class BackendUnavailable(Exception):
 # RPC -> (canal, stub, método). Es la lista completa de lo que el asistente puede hacer.
 METHODS = {
     "check_permissions": ("company", company_pb2_grpc.CompanyServiceStub, "CheckPermissions"),
+    # Lo único que escribe: el contador de preguntas del plan. No es una herramienta del modelo.
+    "use_question": ("company", company_pb2_grpc.CompanyServiceStub, "UseAssistantQuestion"),
+    "return_question": ("company", company_pb2_grpc.CompanyServiceStub, "ReturnAssistantQuestion"),
     "get_customer": ("customer", customer_pb2_grpc.CustomerServiceStub, "GetCustomer"),
     "list_customers": ("customer", customer_pb2_grpc.CustomerServiceStub, "ListCustomers"),
     "get_product": ("catalog", product_pb2_grpc.ProductServiceStub, "GetProduct"),
@@ -108,6 +115,8 @@ class Backends:
                     raise BackendNotFound from None
                 case grpc.StatusCode.INVALID_ARGUMENT:
                     raise BackendInvalid(e.details() or "Dato inválido") from None
+                case grpc.StatusCode.RESOURCE_EXHAUSTED:
+                    raise BackendExhausted(e.details() or "Se alcanzó el límite del plan") from None
                 case _:
                     raise BackendUnavailable from None
 

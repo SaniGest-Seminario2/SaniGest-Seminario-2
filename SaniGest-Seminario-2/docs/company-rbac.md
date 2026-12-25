@@ -106,9 +106,12 @@ Generada a partir de `CompanyRolePermissions`.
 | `PAYABLES_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
 | `CASH_SESSIONS_READ` | ✔ | ✔ |  |  |  | ✔ |  |
 | `REPORTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
+| `INSIGHTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
 | `REPORTS_EXPORT` | ✔ | ✔ |  |  |  | ✔ |  |
 
-Totales: OWNER 58, ADMIN 55, BILLER 13, CASHIER 8, PURCHASING_MANAGER 15, ACCOUNTANT 23, VIEWER 15.
+Totales: OWNER 59, ADMIN 56, BILLER 13, CASHIER 8, PURCHASING_MANAGER 15, ACCOUNTANT 24, VIEWER 16.
+
+`INSIGHTS_READ` (proyección y alertas) exige además el plan Pro ([subscriptions.md](subscriptions.md)).
 
 Notas sobre la política:
 

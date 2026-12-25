@@ -38,7 +38,7 @@ import com.sanigest.company.utils.EmailNormalizer;
  * (ver {@link CompanyInvitationFacade}).
  * <p>
  * Orden: validar la solicitud → autorizar (membresía activa + MEMBERS_INVITE en <b>esta</b> empresa) →
- * política de delegación → autoinvitación → invitación pendiente previa → token → persistir la invitación →
+ * política de delegación → autoinvitación → invitación pendiente previa → plaza en el plan → token → persistir la invitación →
  * cifrar el token → registrar {@code company.invitation.created.v1} en el outbox. No se consulta nada de las
  * invitaciones antes de autorizar, y el token solo se genera cuando todo lo anterior pasó.
  * <p>
@@ -58,6 +58,7 @@ public class CompanyInvitationService {
     private final CompanyRepository companies;
     private final CompanyInvitationRepository invitations;
     private final CompanyAuthorizationService authorization;
+    private final SubscriptionAccess subscriptions;
     private final CompanyRoleDelegationPolicy delegationPolicy;
     private final InvitationTokenGenerator tokenGenerator;
     private final InvitationProperties properties;
@@ -69,6 +70,7 @@ public class CompanyInvitationService {
         CompanyRepository companies,
         CompanyInvitationRepository invitations,
         CompanyAuthorizationService authorization,
+        SubscriptionAccess subscriptions,
         CompanyRoleDelegationPolicy delegationPolicy,
         InvitationTokenGenerator tokenGenerator,
         InvitationProperties properties,
@@ -79,6 +81,7 @@ public class CompanyInvitationService {
         this.companies = companies;
         this.invitations = invitations;
         this.authorization = authorization;
+        this.subscriptions = subscriptions;
         this.delegationPolicy = delegationPolicy;
         this.tokenGenerator = tokenGenerator;
         this.properties = properties;
@@ -115,6 +118,7 @@ public class CompanyInvitationService {
 
         invitations.findByCompanyIdAndEmailAndStatus(company.getId(), email, InvitationStatus.PENDING)
             .ifPresent(pending -> expireOrReject(pending, now));
+        subscriptions.requireSeatToInvite(company.getId());
 
         var token = tokenGenerator.generate();
         var invitation = new CompanyInvitation(company, email, role, token.tokenHash(), currentUser.userId(), now,

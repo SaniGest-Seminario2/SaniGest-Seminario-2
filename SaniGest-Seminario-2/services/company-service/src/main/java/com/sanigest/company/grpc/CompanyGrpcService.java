@@ -341,6 +341,23 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 request.getAutoRenew(), SubscriptionGrpcMapper.plan(request.getPlan()))));
     }
 
+    @Override
+    public void useAssistantQuestion(UseAssistantQuestionRequest request, StreamObserver<AssistantUsageResponse> observer) {
+        unary("UseAssistantQuestion", observer, () -> {
+            management.useAssistantQuestion(managementMapper.companyId(request.getCompanyId()));
+            return AssistantUsageResponse.getDefaultInstance();
+        });
+    }
+
+    @Override
+    public void returnAssistantQuestion(ReturnAssistantQuestionRequest request,
+            StreamObserver<AssistantUsageResponse> observer) {
+        unary("ReturnAssistantQuestion", observer, () -> {
+            management.returnAssistantQuestion(managementMapper.companyId(request.getCompanyId()));
+            return AssistantUsageResponse.getDefaultInstance();
+        });
+    }
+
     private <T> void unary(String operation, StreamObserver<T> observer, Supplier<T> call) {
         GrpcUnaryHandler.unary(log, operation, observer, call);
     }

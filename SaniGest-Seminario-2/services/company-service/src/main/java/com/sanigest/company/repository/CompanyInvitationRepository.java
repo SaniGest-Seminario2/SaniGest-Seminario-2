@@ -28,6 +28,8 @@ public interface CompanyInvitationRepository extends JpaRepository<CompanyInvita
 
     Optional<CompanyInvitation> findByTokenHash(String tokenHash);
 
+    long countByCompanyIdAndStatusAndExpiresAtAfter(Long companyId, com.sanigest.company.enums.InvitationStatus status, Instant now);
+
     /**
      * Lee la invitación con {@code SELECT ... FOR UPDATE}: serializa las aceptaciones (y futuras revocaciones) de
      * una misma invitación hasta el fin de la transacción. Usar solo dentro de una transacción y sin llamadas

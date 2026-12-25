@@ -6,11 +6,12 @@ pago y totales. Es opcional por empresa: **Configuración → Documentos → "En
 
 ## Cuándo se envía
 
-Al emitir una factura (al crearla emitida o al emitir un borrador), y solo si se cumplen las tres condiciones:
+Al emitir una factura (al crearla emitida o al emitir un borrador), y solo si se cumplen las cuatro condiciones:
 
 1. La empresa activó la opción.
 2. El cliente tiene correo en Customer Service.
-3. La emisión se confirma. El correo se registra en el outbox en la misma transacción, así que una emisión
+3. El plan de la empresa es Pro o está en prueba. Con el Básico la opción se conserva, pero no envía nada.
+4. La emisión se confirma. El correo se registra en el outbox en la misma transacción, así que una emisión
    revertida no envía nada.
 
 Si el cliente no tiene correo, no se consulta Company Service. Si Company Service no responde al emitir, la

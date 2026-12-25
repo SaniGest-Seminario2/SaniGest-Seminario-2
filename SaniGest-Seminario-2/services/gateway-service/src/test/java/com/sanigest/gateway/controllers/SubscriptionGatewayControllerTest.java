@@ -54,6 +54,8 @@ class SubscriptionGatewayControllerTest {
             .jsonPath("$.data.status").isEqualTo("TRIAL")
             .jsonPath("$.data.periodEnd").isEqualTo("1970-01-01T00:01:00Z")
             .jsonPath("$.data.card").isEmpty()
+            .jsonPath("$.data.activeUsers").isEqualTo(2)
+            .jsonPath("$.data.upgradePrice").isEqualTo("1000.00")
             .jsonPath("$.data.plans[0].price").isEqualTo("1500.00");
     }
 
@@ -93,6 +95,7 @@ class SubscriptionGatewayControllerTest {
     private final class Backend extends CompanyServiceGrpc.CompanyServiceImplBase {
         private final SubscriptionResponse subscription = SubscriptionResponse.newBuilder().setCompanyId(10)
             .setPlan("PRO").setNextPlan("PRO").setStatus("TRIAL").setCurrency("DOP")
+            .setActiveUsers(2).setUpgradePrice("1000.00")
             .setPeriodEnd(Timestamp.newBuilder().setSeconds(60))
             .addPlans(SubscriptionPlanInfo.newBuilder().setCode("BASIC").setPrice("1500.00")).build();
 

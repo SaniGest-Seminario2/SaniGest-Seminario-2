@@ -1,4 +1,7 @@
-"""El asistente no puede escribir: ni por su cliente ni por lo que cada servicio le autoriza."""
+"""El asistente no puede escribir, ni por su cliente ni por lo que cada servicio le autoriza.
+
+Única excepción: contar las preguntas que incluye el plan.
+"""
 
 import yaml
 
@@ -31,8 +34,14 @@ def _granted(service: str) -> set[str]:
 
 
 def test_only_reads():
-    for _, _, method in METHODS.values():
-        assert method.startswith(("Get", "List")) or method == "CheckPermissions"
+    writes = {method for _, _, method in METHODS.values()
+              if not method.startswith(("Get", "List")) and method != "CheckPermissions"}
+    assert writes == {"UseAssistantQuestion", "ReturnAssistantQuestion"}
+
+
+def test_the_model_cannot_touch_the_question_counter():
+    source = (REPO / "services/assistant-service/app/assistant/tools.py").read_text(encoding="utf-8")
+    assert "use_question" not in source and "return_question" not in source
 
 
 def test_each_service_grants_exactly_what_is_used():

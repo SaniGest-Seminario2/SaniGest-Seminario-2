@@ -90,7 +90,9 @@ public class CompanySettingsService {
      */
     @Transactional(readOnly = true)
     public InvoiceSenderView invoiceSender(Long companyId, UUID actorId) {
-        authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
+        var access = authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
+        // La opción se conserva al bajar de plan, pero solo tiene efecto si el plan la incluye.
+        boolean emailIncluded = access.plan() == null || access.plan().includesInvoiceEmail();
         var company = companies.findById(companyId)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
         var documents = settings.findById(companyId).map(CompanySettings::toValues)
@@ -98,7 +100,7 @@ public class CompanySettingsService {
         String displayName = documents.invoiceDisplayName() == null || documents.invoiceDisplayName().isBlank()
             ? company.getName() : documents.invoiceDisplayName();
         return new InvoiceSenderView(companyId, displayName, company.getEmail() == null ? "" : company.getEmail(),
-            documents.emailInvoiceOnIssue(), documents.invoiceFooter());
+            emailIncluded && documents.emailInvoiceOnIssue(), documents.invoiceFooter());
     }
 
     private CompanySettingsView defaults(Long companyId) {

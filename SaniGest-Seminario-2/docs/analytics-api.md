@@ -10,6 +10,8 @@ Frontend ─REST─▶ Gateway ─gRPC (2 JWT)─▶ Analytics Service ─gRPC C
 
 - **Autorización:** `REPORTS_READ` (OWNER, ADMIN, ACCOUNTANT y VIEWER; ver [company-rbac.md](company-rbac.md)), verificado
   en Company Service en cada llamada, sin caché. Fail-closed: si Company Service no responde, 503.
+- **Plan Pro:** la proyección y las alertas exigen `INSIGHTS_READ`: los mismos roles, pero solo si el plan de la empresa las
+  incluye ([subscriptions.md](subscriptions.md)).
 - **Consistencia eventual:** un documento recién emitido o registrado puede tardar unos segundos en aparecer.
 - **Histórico:** solo cuentan los documentos emitidos/registrados después de activar los eventos (no hay backfill aún).
 
@@ -112,7 +114,7 @@ venta más reciente del rango.
 |---|---|
 | 400 | forma inválida (empresa, `limit`, `itemType`) en el gateway; fechas o rango inválidos en el servicio (`data` con el motivo) |
 | 401 | sin token o token inválido |
-| 403 | sin `REPORTS_READ` en la empresa, o sin membresía activa |
+| 403 | sin `REPORTS_READ` (o `INSIGHTS_READ`) en la empresa, o sin membresía activa |
 | 503 | Analytics Service o Company Service no disponibles |
 
 ## Contrato gRPC
