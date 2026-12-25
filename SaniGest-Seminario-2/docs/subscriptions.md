@@ -85,7 +85,8 @@ Pro ahora, o `null`. El mismo `POST .../checkouts` con `PRO` abre ese pago (`upg
 
 ## Probar en local
 
-`docker compose up` activa la pasarela simulada (`compose.override.yml`). En la app: **Empresa y equipo → Suscripción**.
+`docker compose up` activa la pasarela simulada (`compose.override.yml`). En la app: al registrar una empresa
+(**Elige cómo empezar**: prueba gratis o pagar) y, después, en **Empresa y equipo → Suscripción**.
 
 | Tarjeta simulada | Resultado |
 |---|---|

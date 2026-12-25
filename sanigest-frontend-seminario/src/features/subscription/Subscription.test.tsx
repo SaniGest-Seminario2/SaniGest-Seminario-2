@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { mockActorBackend, renderAt } from '@/features/team/support/renderTeam'
 import { apiUrl, ok, server } from '@/test/server'
 import type { SubscriptionBody } from './model/types'
+import { ChoosePlanPage } from './ChoosePlanPage'
 import { SubscriptionBanner } from './SubscriptionBanner'
 import { SubscriptionTab } from './SubscriptionTab'
 
@@ -144,11 +145,57 @@ describe('SubscriptionBanner', () => {
     expect(screen.getByRole('link', { name: 'Ver suscripción' }).getAttribute('href')).toBe('/team/subscription')
   })
 
-  it('no molesta con la prueba recién empezada', async () => {
+  it('con la prueba recién empezada solo indica los días que quedan', async () => {
     mockActorBackend('OWNER', OWNER)
     mockSubscription(TRIAL)
-    const { store } = renderBanner()
-    await waitFor(() => expect(JSON.stringify(store.getState())).toContain('"TRIAL"'))
+    renderBanner()
+    expect(await screen.findByText(/Prueba Pro: quedan 20 días/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver planes' }).getAttribute('href')).toBe('/team/subscription')
     expect(screen.queryByText(/Tu prueba gratis termina/)).toBeNull()
+  })
+})
+
+describe('ChoosePlanPage', () => {
+  const renderChoice = () => renderAt('/companies/plan', '/companies/plan', <ChoosePlanPage />)
+
+  it('la prueba gratis no pide tarjeta: entra directo', async () => {
+    mockActorBackend('OWNER', OWNER)
+    mockSubscription({ ...TRIAL, periodEnd: inDays(30) })
+    const { router } = renderChoice()
+    expect(await screen.findByRole('heading', { name: 'Prueba gratis de 30 días' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Empezar prueba gratis' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
+  it('un rechazo no saca de la pantalla; al pagar entra', async () => {
+    mockActorBackend('OWNER', OWNER)
+    mockSubscription(TRIAL)
+    const { router } = renderChoice()
+    await userEvent.click(await screen.findByRole('button', { name: 'Pagar plan Básico' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pago simulado' })
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Tarjeta rechazada/ }))
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Pagar/ }))
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('Fondos insuficientes')
+    expect(router.state.location.pathname).toBe('/companies/plan')
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Tarjeta aprobada/ }))
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Pagar/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
+  it('un RNC que ya usó su prueba solo puede pagar o entrar en solo lectura', async () => {
+    mockActorBackend('OWNER', OWNER)
+    mockSubscription({ ...TRIAL, status: 'READ_ONLY' })
+    renderChoice()
+    expect(await screen.findByText(/ya usó su prueba/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Empezar prueba gratis' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pagar plan Pro' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Entrar sin pagar' }).getAttribute('href')).toBe('/')
+  })
+
+  it('sin pasarela de pago no hay nada que elegir', async () => {
+    mockActorBackend('OWNER', OWNER)
+    mockSubscription({ ...TRIAL, paymentsAvailable: false })
+    const { router } = renderChoice()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 })

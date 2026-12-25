@@ -54,7 +54,7 @@ describe('RegisterCompanyPage', () => {
     for (const input of screen.getAllByRole('textbox')) expect(input.getAttribute('placeholder')).toBeTruthy()
   })
 
-  it('envía el taxId sin guiones, activa la empresa y navega a /', async () => {
+  it('envía el taxId sin guiones, activa la empresa y pasa a elegir el plan', async () => {
     let body: Record<string, unknown> = {}
     server.use(http.post(apiUrl('/companies'), async ({ request }) => {
       body = (await request.json()) as Record<string, unknown>
@@ -63,7 +63,7 @@ describe('RegisterCompanyPage', () => {
     const { router, store } = renderPage('/companies/new', <RegisterCompanyPage />)
     const user = await fillValid('4-01-00755-1')
     await submit(user)
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/companies/plan'))
     expect(body).toMatchObject({ taxId: '401007551', currency: 'DOP', companyType: 'PERSONA_JURIDICA', legalName: '' })
     expect(store.getState().activeCompany.companyId).toBe(42)
     expect(sessionStorage.getItem('sanigest.lastCompanyId')).toBe('42')
@@ -119,7 +119,7 @@ describe('RegisterCompanyPage', () => {
     fireEvent.submit(form)
     fireEvent.submit(form)
     fireEvent.submit(form)
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/companies/plan'))
     expect(posts).toBe(1)
   })
 })

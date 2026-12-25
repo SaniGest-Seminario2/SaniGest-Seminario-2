@@ -7,14 +7,14 @@ import { formatDate, formatDateTime } from '@/shared/lib/formatDate'
 import { useNow } from '@/shared/hooks/useNow'
 import { Alert } from '@/shared/ui'
 import { useGetSubscriptionQuery } from './api/subscriptionApi'
+import { PLAN_LABELS, trialDaysLeft } from './model/types'
 import styles from './subscription.module.css'
 
-const DAY_MS = 86_400_000
 const TRIAL_NOTICE_DAYS = 7
 
 /**
- * Aviso sobre las pantallas de la empresa. "Solo lectura" lo ve todo el equipo (viene con los permisos); los avisos de
- * vencimiento, solo quien puede ver la suscripción.
+ * Aviso sobre las pantallas de la empresa. "Solo lectura" lo ve todo el equipo (viene con los permisos); los días de
+ * prueba y los avisos de vencimiento, solo quien puede ver la suscripción.
  */
 export function SubscriptionBanner() {
   const companyId = useAppSelector(selectActiveCompanyId)
@@ -44,7 +44,15 @@ export function SubscriptionBanner() {
       </div>
     )
   }
-  if (currentData.status === 'TRIAL' && Date.parse(currentData.periodEnd) - now < TRIAL_NOTICE_DAYS * DAY_MS) {
+  if (currentData.status === 'TRIAL') {
+    const days = trialDaysLeft(currentData, now)
+    if (days > TRIAL_NOTICE_DAYS) {
+      return (
+        <p className={`${styles.banner} ${styles.trial}`}>
+          Prueba {PLAN_LABELS[currentData.plan]}: quedan {days} días · <Link to="/team/subscription">Ver planes</Link>
+        </p>
+      )
+    }
     return (
       <div className={styles.banner}>
         <Alert>Tu prueba gratis termina el {formatDate(currentData.periodEnd)}. {link}</Alert>

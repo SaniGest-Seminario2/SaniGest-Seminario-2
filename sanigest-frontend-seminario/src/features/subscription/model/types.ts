@@ -54,6 +54,12 @@ export type CheckoutBody = {
 
 export type ConfirmationBody = { approved: boolean; declineReason: string | null; subscription: SubscriptionBody }
 
+const DAY_MS = 86_400_000
+
+/** Días de prueba que quedan; uno empezado cuenta entero. */
+export const trialDaysLeft = (subscription: Pick<SubscriptionBody, 'periodEnd'>, now: number) =>
+  Math.max(0, Math.ceil((Date.parse(subscription.periodEnd) - now) / DAY_MS))
+
 export const PLAN_LABELS: Readonly<Record<PlanCode, string>> = { BASIC: 'Básico', PRO: 'Pro' }
 
 /** Lo que tienen los dos planes: el Básico opera el negocio completo. */
