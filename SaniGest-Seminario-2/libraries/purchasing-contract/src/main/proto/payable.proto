@@ -19,6 +19,8 @@ import "purchase.proto";
 service PayableService {
   // Listado paginado con los totales del filtro, limitado a los tipos que el usuario puede leer. Solo lectura.
   rpc ListPayables(ListPayablesRequest) returns (ListPayablesResponse);
+  // Antigüedad de saldos: una fila por proveedor con saldo, de mayor a menor saldo. Solo suma los tipos que el usuario puede leer. Solo lectura.
+  rpc ListPayablesBySupplier(ListPayablesBySupplierRequest) returns (ListPayablesBySupplierResponse);
   // Ficha con el historial de pagos. NOT_FOUND si el registro no existe en la empresa, si es un borrador o si es de
   // contado.
   rpc GetPayable(GetPayableRequest) returns (PayableResponse);
@@ -66,6 +68,12 @@ message ListPayablesRequest {
   string to = 10;
   bool include_paid = 11;                     // Solo sin status: incluye las pagadas
   PayableSort sort = 12;
+}
+
+message ListPayablesBySupplierRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // base 0
+  int32 size = 3;                             // 0 = 20; máximo 100
 }
 
 message GetPayableRequest {
@@ -149,4 +157,28 @@ message ListPayablesResponse {
   repeated PayableSummary payables = 1;
   PageInfo page = 2;
   PayableTotals summary = 3;
+}
+
+// Saldo pendiente repartido por días de atraso.
+message AgingAmounts {
+  string outstanding = 1;
+  string overdue = 2;                         // outstanding − current
+  string current = 3;
+  string d1_30 = 4;
+  string d31_60 = 5;
+  string d61_90 = 6;
+  string d90_plus = 7;
+}
+
+message SupplierAgingRow {
+  string supplier_id = 1;
+  string supplier_name = 2;                    // Como figura en sus documentos
+  AgingAmounts amounts = 3;
+}
+
+message ListPayablesBySupplierResponse {
+  repeated SupplierAgingRow suppliers = 1;
+  PageInfo page = 2;
+  AgingAmounts summary = 3;                   // Todos los proveedores, no solo la página
+  string as_of = 4;                           // "Hoy" con el que se calculó el atraso (AAAA-MM-DD)
 }

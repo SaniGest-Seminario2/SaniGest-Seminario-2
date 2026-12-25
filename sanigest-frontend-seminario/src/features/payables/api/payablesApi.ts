@@ -1,8 +1,13 @@
+import type { AgingReport, AgingReportParams, AgingRow } from '@/features/shared-ledger/model/agingReport'
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { fromCents, toCents } from '@/shared/lib/decimal'
 import type {
   CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, PayableDetail, PayableListParams, PayablesPage,
 } from '../model/types'
+
+type PayablesByParty = Omit<AgingReport, 'items'> & {
+  items: (Omit<AgingRow, 'id' | 'name'> & { supplierId: string; supplierName: string })[]
+}
 
 /** La cuenta tras el pago: saldo, estado y versión del servidor; el pago se suma al historial. */
 export function applySupplierPayment(draft: PayableDetail, { payment, balance, paymentStatus, purchaseVersion }: CreateSupplierPaymentResponse): void {
@@ -27,6 +32,14 @@ export const payablesApi = baseApi.injectEndpoints({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/payables'),
         params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0 && v !== false)),
+      }),
+      providesTags: ['Payable'],
+    }),
+    /** Antigüedad de saldos: una fila por proveedor con saldo, de mayor a menor. */
+    getPayablesBySupplier: build.query<AgingReport, AgingReportParams>({
+      query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/payables/by-supplier'), params }),
+      transformResponse: ({ items, ...rest }: PayablesByParty) => ({
+        ...rest, items: items.map(({ supplierId, supplierName, ...amounts }) => ({ id: supplierId, name: supplierName, ...amounts })),
       }),
       providesTags: ['Payable'],
     }),
@@ -57,4 +70,4 @@ export const payablesApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useCreateSupplierPaymentMutation, useGetPayableQuery, useGetPayablesQuery } = payablesApi
+export const { useCreateSupplierPaymentMutation, useGetPayableQuery, useGetPayablesBySupplierQuery, useGetPayablesQuery } = payablesApi

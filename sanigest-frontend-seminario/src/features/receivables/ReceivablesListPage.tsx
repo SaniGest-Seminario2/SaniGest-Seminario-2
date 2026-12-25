@@ -90,7 +90,8 @@ function ReceivablesListPage() {
 
   return (
     <>
-      <PageHeader title={RECEIVABLES_TITLE} description={RECEIVABLES_DESCRIPTION} />
+      <PageHeader title={RECEIVABLES_TITLE} description={RECEIVABLES_DESCRIPTION}
+        actions={<LinkButton to="/receivables/by-customer">Antigüedad por cliente</LinkButton>} />
       <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel="Cobrado en el período"
         paidInRange={rangeError ? undefined : data?.summary.collectedInRange} aging={aging}
         onAging={(bucket) => list.setFilter('aging', bucket === aging ? undefined : bucket)} />

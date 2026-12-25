@@ -20,6 +20,8 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 - **Listado**: búsqueda en la URL como `q` y al API como `search`; `status`, `aging`, `includePaid`, `customerId`,
   `from` y `to` en la URL. `includePaid=true` solo se envía sin `status`. `sort` no se envía (`dueDate`). Clic en un
   tramo aplica ese `aging` (otro clic lo quita).
+- **Antigüedad por cliente** (`/receivables/by-customer`, `shared-ledger/AgingReportView.tsx`): cada importe abre el listado con ese
+  cliente y ese tramo. "Exportar CSV" exige `REPORTS_EXPORT`, recorre las páginas y lleva la fecha `asOf` en el nombre.
 - **Cuerpo del POST** (`model/schemas.ts#toPaymentRequest`): solo `amount, paymentDate, method, account, reference, notes,
   invoiceVersion`; `reference` y `notes` vacías van `null`.
 - **Respuesta del POST** `{ payment, balance, paymentStatus, invoiceVersion }`: actualiza el detalle en caché

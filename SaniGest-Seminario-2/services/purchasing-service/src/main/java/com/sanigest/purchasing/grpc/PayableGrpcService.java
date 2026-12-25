@@ -1,6 +1,8 @@
 package com.sanigest.purchasing.grpc;
 
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
 import com.sanigest.contract.purchasing.v1.PayableResponse;
@@ -32,6 +34,7 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
 
     private static final Logger log = LoggerFactory.getLogger(PayableGrpcService.class);
     private static final String LIST = "ListPayables";
+    private static final String BY_SUPPLIER = "ListPayablesBySupplier";
     private static final String GET = "GetPayable";
     private static final String REGISTER = "RegisterSupplierPayment";
 
@@ -52,6 +55,13 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
             var query = mapper.toQuery(request);
             return mapper.toListResponse(payables.list(query, bearer(), p -> mapper.toSummary(p, query.today())));
         }, listener(LIST));
+    }
+
+    @Override
+    public void listPayablesBySupplier(ListPayablesBySupplierRequest request,
+            StreamObserver<ListPayablesBySupplierResponse> observer) {
+        GrpcUnaryHandler.unary(log, BY_SUPPLIER, observer,
+            () -> mapper.toResponse(payables.bySupplier(mapper.toQuery(request), bearer())), listener(BY_SUPPLIER));
     }
 
     @Override

@@ -274,6 +274,30 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
         summary: totalsOf(matching, payments, todayDate),
       })
     }),
+    http.get(`${base}/payables/by-supplier`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const todayDate = todayIso(now())
+      const url = new URL(request.url)
+      const errors: string[] = []
+      const page = queryInt(url, 'page', 0, 10_000, 0, errors)
+      const size = queryInt(url, 'size', 1, 100, 20, errors)
+      if (errors.length > 0) return invalid(errors)
+      const open = payablesOf(companyStore(companyId, todayDate)).map((s) => toSummary(s, todayDate)).filter((r) => hasBalance(r.balance))
+      const amounts = (rows: typeof open) => {
+        const { outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus } = totalsOf(rows, [], todayDate)
+        return { outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus }
+      }
+      const all = [...new Set(open.map((r) => r.supplierId))].map((id) => {
+        const own = open.filter((r) => r.supplierId === id)
+        return { supplierId: id, supplierName: own[0].supplierName, ...amounts(own) }
+      }).sort((a, b) => Number(toCents(b.outstanding) - toCents(a.outstanding)) || a.supplierId.localeCompare(b.supplierId))
+      return respond(200, true, 'Antigüedad de saldos obtenida', {
+        items: all.slice(page * size, (page + 1) * size),
+        page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size), summary: amounts(open), asOf: todayDate,
+      })
+    }),
     http.get(`${base}/payables/:purchaseId`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

@@ -6,6 +6,8 @@ import com.sanigest.billing.service.ReceivableFacade;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
 import com.sanigest.contract.billing.v1.ReceivableResponse;
@@ -35,6 +37,7 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
 
     private static final Logger log = LoggerFactory.getLogger(ReceivableGrpcService.class);
     private static final String LIST = "ListReceivables";
+    private static final String BY_CUSTOMER = "ListReceivablesByCustomer";
     private static final String GET = "GetReceivable";
     private static final String BALANCES = "GetCustomerBalances";
     private static final String REGISTER = "RegisterPayment";
@@ -57,6 +60,13 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
             var query = mapper.toQuery(request);
             return mapper.toListResponse(receivables.list(query, bearer(), i -> mapper.toSummary(i, query.today())));
         }, listener(LIST));
+    }
+
+    @Override
+    public void listReceivablesByCustomer(ListReceivablesByCustomerRequest request,
+            StreamObserver<ListReceivablesByCustomerResponse> observer) {
+        GrpcUnaryHandler.unary(log, BY_CUSTOMER, observer,
+            () -> mapper.toResponse(receivables.byCustomer(mapper.toQuery(request), bearer())), listener(BY_CUSTOMER));
     }
 
     @Override

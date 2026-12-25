@@ -535,3 +535,59 @@ function cleanupAndOpen(entry: string, permissions: string[]) {
   cleanup()
   setup(entry, { permissions })
 }
+
+describe('antigüedad por cliente', () => {
+  const READER = ['RECEIVABLES_READ', 'CUSTOMERS_READ']
+
+  it('del listado al reporte: una fila por cliente y los mismos totales', async () => {
+    const { router, user } = setup('/receivables')
+    await screen.findByRole('table')
+    await waitFor(() => expect(indicator('Saldo pendiente')).toMatch(/^RD/))
+    const outstanding = indicator('Saldo pendiente')
+    await user.click(screen.getByRole('link', { name: 'Antigüedad por cliente' }))
+    expect(router.state.location.pathname).toBe('/receivables/by-customer')
+    await screen.findByText(/^Saldos al /)
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
+      .toEqual(['Cliente', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días', 'Saldo pendiente', 'Acciones'])
+    expect(indicator('Saldo pendiente')).toBe(outstanding)
+    const names = screen.getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[0].textContent)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('un importe abre el listado con ese cliente y ese tramo', async () => {
+    const { router, user } = setup('/receivables/by-customer')
+    await screen.findByText(/^Saldos al /)
+    const amount = screen.getAllByRole('link').find((a) => a.getAttribute('href')?.includes('aging=D31_60')) as HTMLElement
+    const text = amount.textContent
+    await user.click(amount)
+    expect(router.state.location.pathname).toBe('/receivables')
+    expect(search(router).get('customerId')).toBeTruthy()
+    await waitFor(() => expect(indicator('Saldo pendiente')).toBe(text))
+  })
+
+  it('"Exportar CSV" exige REPORTS_EXPORT y lleva la fecha de los saldos', async () => {
+    setup('/receivables/by-customer', { permissions: READER })
+    await screen.findByText(/^Saldos al /)
+    expect(screen.queryByRole('button', { name: 'Exportar CSV' })).toBeNull()
+    cleanup()
+
+    const names: string[] = []
+    const blobs: Blob[] = []
+    Object.assign(URL, { createObjectURL: (b: Blob) => { blobs.push(b); return 'blob:x' }, revokeObjectURL: () => undefined })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download) })
+    const { user } = setup('/receivables/by-customer', { permissions: [...READER, 'REPORTS_EXPORT'] })
+    await screen.findByText(/^Saldos al /)
+    await user.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+    await waitFor(() => expect(names).toEqual([`antiguedad_por_cobrar_${todayIso()}.csv`]))
+    const lines = (await blobs[0].text()).split('\r\n')
+    expect(lines[0]).toContain('"Cliente";"Por vencer";"1–30 días"')
+    expect(lines.length).toBe(screen.getAllByRole('row').length)
+    click.mockRestore()
+  })
+
+  it('sin permiso no se abre', async () => {
+    setup('/receivables/by-customer', { permissions: ['CUSTOMERS_READ'] })
+    await waitFor(() => expect(screen.queryByRole('table')).toBeNull())
+    expect(screen.queryByRole('heading', { name: 'Antigüedad por cliente' })).toBeNull()
+  })
+})

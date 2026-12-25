@@ -9,6 +9,7 @@ import com.sanigest.purchasing.dtos.PayableDetail;
 import com.sanigest.purchasing.dtos.PayablePage;
 import com.sanigest.purchasing.dtos.PayableQuery;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.SupplierAgingPage;
 import com.sanigest.purchasing.dtos.SupplierPaymentResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PurchaseType;
@@ -63,6 +64,11 @@ public class PayableFacade {
             throw denied();
         }
         return service.list(query.withVisibleTypes(visible), mapper);
+    }
+
+    /** Antigüedad de saldos por proveedor, solo con los tipos que puede leer. */
+    public SupplierAgingPage bySupplier(PayableQuery query, String authorization) {
+        return service.bySupplier(query.withVisibleTypes(readableTypes(query.companyId(), READ, authorization)));
     }
 
     /** Ficha con su historial: exige además el permiso de lectura de su tipo. */

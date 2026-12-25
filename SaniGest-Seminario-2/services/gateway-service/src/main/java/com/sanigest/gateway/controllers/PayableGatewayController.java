@@ -3,6 +3,7 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
 import com.sanigest.contract.purchasing.v1.PayableAging;
 import com.sanigest.contract.purchasing.v1.PayableSort;
@@ -51,6 +52,7 @@ import reactor.core.publisher.Mono;
 public class PayableGatewayController {
 
     static final String LISTED_MESSAGE = "Cuentas por pagar obtenidas";
+    static final String AGING_MESSAGE = "Antigüedad de saldos obtenida";
     static final String READ_MESSAGE = "Cuenta por pagar obtenida";
     static final String REGISTERED_MESSAGE = "Pago registrado correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
@@ -118,6 +120,32 @@ public class PayableGatewayController {
         }
         return unary("ListPayables", observer -> client.listPayables(request, authorization, observer),
             HttpStatus.OK, LISTED_MESSAGE, PayableRestMapper::payables);
+    }
+
+    /**
+     * Antigüedad de saldos: una fila por proveedor con saldo, de mayor a menor, y el total en {@code summary}; exige
+     * {@code PAYABLES_READ}. Segura de reintentar.
+     */
+    @GetMapping("/payables/by-supplier")
+    public Mono<ResponseEntity<ApiResponse<?>>> bySupplier(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "page", required = false) String page,
+            @RequestParam(value = "size", required = false) String size) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListPayablesBySupplierRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
+            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListPayablesBySupplier",
+            observer -> client.listPayablesBySupplier(request, authorization, observer),
+            HttpStatus.OK, AGING_MESSAGE, PayableRestMapper::bySupplier);
     }
 
     /**

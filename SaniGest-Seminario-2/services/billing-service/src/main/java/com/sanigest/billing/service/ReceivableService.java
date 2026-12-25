@@ -1,6 +1,7 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.dtos.CustomerBalance;
+import com.sanigest.billing.dtos.CustomerAgingPage;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.PaymentResult;
 import com.sanigest.billing.dtos.ReceivableDetail;
@@ -73,6 +74,12 @@ public class ReceivableService {
         var page = invoices.findAll(ReceivableSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
         return new ReceivablePage<>(PageResult.of(page, mapper), totals.totals(query));
+    }
+
+    /** Antigüedad de saldos por cliente: la página y el total de todos. */
+    @Transactional(readOnly = true)
+    public CustomerAgingPage byCustomer(ReceivableQuery query) {
+        return new CustomerAgingPage(totals.byCustomer(query), totals.balances(query), query.today());
     }
 
     /** Un saldo por cliente pedido, en el mismo orden; 0.00 si no debe nada. Una sola consulta. */

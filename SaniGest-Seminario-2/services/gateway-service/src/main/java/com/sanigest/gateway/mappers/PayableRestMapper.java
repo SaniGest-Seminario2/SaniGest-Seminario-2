@@ -1,6 +1,8 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.purchasing.v1.SupplierAgingRow;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
 import com.sanigest.contract.purchasing.v1.PayableAging;
 import com.sanigest.contract.purchasing.v1.PayableResponse;
@@ -12,6 +14,9 @@ import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentResponse;
 import com.sanigest.contract.purchasing.v1.SupplierPayment;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
+import com.sanigest.gateway.dtos.AgingPageBody;
+import com.sanigest.gateway.dtos.AgingTotalsBody;
+import com.sanigest.gateway.dtos.SupplierAgingBody;
 import com.sanigest.gateway.dtos.PayableBody;
 import com.sanigest.gateway.dtos.PayableListItemBody;
 import com.sanigest.gateway.dtos.PayablePageBody;
@@ -85,6 +90,21 @@ public final class PayableRestMapper {
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
             new PayableTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
                 s.getD6190(), s.getD90Plus(), s.getPaidInRange()));
+    }
+
+    public static AgingPageBody<SupplierAgingBody> bySupplier(ListPayablesBySupplierResponse r) {
+        var page = r.getPage();
+        var s = r.getSummary();
+        return new AgingPageBody<>(r.getSuppliersList().stream().map(PayableRestMapper::supplierAging).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
+            new AgingTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
+                s.getD6190(), s.getD90Plus()), r.getAsOf());
+    }
+
+    private static SupplierAgingBody supplierAging(SupplierAgingRow row) {
+        var a = row.getAmounts();
+        return new SupplierAgingBody(row.getSupplierId(), row.getSupplierName(), a.getOutstanding(), a.getOverdue(), a.getCurrent(),
+            a.getD130(), a.getD3160(), a.getD6190(), a.getD90Plus());
     }
 
     public static PayableBody detail(PayableResponse r) {

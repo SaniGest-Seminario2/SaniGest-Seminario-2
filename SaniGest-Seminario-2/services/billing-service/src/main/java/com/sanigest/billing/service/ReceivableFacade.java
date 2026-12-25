@@ -3,6 +3,7 @@ package com.sanigest.billing.service;
 import com.sanigest.billing.client.CompanyPermissionClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.CustomerAgingPage;
 import com.sanigest.billing.dtos.CustomerBalance;
 import com.sanigest.billing.dtos.PaymentResult;
 import com.sanigest.billing.dtos.ReceivableDetail;
@@ -54,6 +55,12 @@ public class ReceivableFacade {
     public <T> ReceivablePage<T> list(ReceivableQuery query, String authorization, Function<Invoice, T> mapper) {
         permissions.requirePermission(query.companyId(), READ, authorization);
         return service.list(query, mapper);
+    }
+
+    /** Antigüedad de saldos por cliente. */
+    public CustomerAgingPage byCustomer(ReceivableQuery query, String authorization) {
+        permissions.requirePermission(query.companyId(), READ, authorization);
+        return service.byCustomer(query);
     }
 
     /** Saldo pendiente de varios clientes (columna del listado de clientes). */
