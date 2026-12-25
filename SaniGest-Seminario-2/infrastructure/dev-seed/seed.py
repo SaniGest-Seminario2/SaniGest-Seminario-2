@@ -236,7 +236,7 @@ def ensure_keycloak() -> None:
         if status != 201:
             sys.exit(f"No se pudo crear el cliente {CLIENT_ID} ({status}): {data}")
         log(f"Keycloak: cliente {CLIENT_ID} creado")
-    for email, first, last, _ in [(EMAIL, "Usuario", "Demo (dueño)", "OWNER"), *TEAM]:
+    for email, first, last, _ in [(EMAIL, "Usuario", "Demo", "OWNER"), *TEAM]:
         _, users = http("GET", f"{base}/users?email={urllib.parse.quote(email)}&exact=true", token=token)
         if users:
             continue

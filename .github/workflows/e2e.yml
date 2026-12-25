@@ -7,7 +7,7 @@ on:
     # De martes a sábado, 06:00 UTC: tras cada día laborable en República Dominicana.
     - cron: "0 6 * * 2-6"
   pull_request:
-    branches: [main, release]
+    branches: [main, release-dev]
     paths:
       - "**/src/test/java/**/e2e/**"
       - SaniGest-Seminario-2/infrastructure/keycloak/**

@@ -21,11 +21,18 @@ variable "github_repository" {
   default = "SaniGest-Seminario2/SaniGest-Seminario-2"
 }
 
-# Ramas cuyos workflows pueden asumir el rol de despliegue. "release" despliega; "main" solo para el workflow de
+# El mismo repositorio con los IDs inmutables de GitHub (owner@id/nombre@id): formato alternativo del "sub" del token
+# OIDC. El rol acepta ambos.
+variable "github_repository_immutable" {
+  type    = string
+  default = "SaniGest-Seminario2@353934099/SaniGest-Seminario-2@1458014126"
+}
+
+# Ramas cuyos workflows pueden asumir el rol de despliegue. "release-dev" despliega; "main" solo para el workflow de
 # encender/apagar lanzado a mano.
 variable "github_branches" {
   type    = list(string)
-  default = ["release", "main"]
+  default = ["release-dev", "main"]
 }
 
 # Dominio propio opcional. Vacío: se usa <ip-con-guiones>.sslip.io, que resuelve a la Elastic IP sin registrar nada.

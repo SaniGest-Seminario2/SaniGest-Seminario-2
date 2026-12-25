@@ -1,11 +1,11 @@
 name: Deploy
 
-# Despliega en la EC2 de AWS cada push a la rama release (normalmente, al fusionar un PR main → release).
+# Despliega en la EC2 de AWS cada push a la rama release-dev (normalmente, al fusionar un PR main → release-dev).
 # Requisitos (docs/deploy-aws.md): terraform apply hecho y variables del repositorio AWS_REGION,
 # AWS_DEPLOY_ROLE_ARN, EC2_INSTANCE_ID y SANIGEST_DOMAIN definidas (salida github_variables de Terraform).
 on:
   push:
-    branches: [release]
+    branches: [release-dev]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
     needs: images
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # Sin "environment:": cambiaría el sub del token OIDC (environment:production en lugar de ref:refs/heads/release)
+    # Sin "environment:": cambiaría el sub del token OIDC (environment:production en lugar de ref:refs/heads/release-dev)
     # y la política de confianza del rol (infrastructure/terraform/iam.tf) lo rechazaría.
     permissions:
       contents: read
@@ -41,6 +41,8 @@ jobs:
       INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
       REGION: ${{ vars.AWS_REGION }}
       DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
+      # release-dev → dev: remote-deploy.sh suma compose.dev.yml (pagos y DGII simulados).
+      ENVIRONMENT: dev
     steps:
       - name: Obtener los scripts
         uses: actions/checkout@v7

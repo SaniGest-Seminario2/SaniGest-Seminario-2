@@ -4,7 +4,7 @@ name: Dependencies
 # cambio); la revisión semanal y la manual sí fallan, para que no pasen inadvertidas.
 on:
   pull_request:
-    branches: [main, release]
+    branches: [main, release-dev]
     paths:
       - "**/pom.xml"
       - "**/pyproject.toml"

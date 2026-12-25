@@ -4,7 +4,7 @@ name: Images
 # una librería nueva sin su COPY) no se descubre hasta desplegar. No publica nada.
 on:
   pull_request:
-    branches: [main, release]
+    branches: [main, release-dev]
     # Mantener igual al filtro de .github/scripts/plan-images.sh.
     paths:
       - "**/Dockerfile"

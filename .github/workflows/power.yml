@@ -1,7 +1,7 @@
 name: Power
 
 # Encender o apagar la EC2 a mano (Actions → Power → Run workflow). Apagada solo se paga disco e IP (~6 USD/mes).
-# Los contenedores tienen restart: unless-stopped, así que al encender vuelve a levantarse todo solo (~3-5 min).
+# Los contenedores tienen restart: unless-stopped, así que al encender vuelve a levantarse todo solo (~7-10 min).
 on:
   workflow_dispatch:
     inputs:

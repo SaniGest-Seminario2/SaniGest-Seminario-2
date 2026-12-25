@@ -1,7 +1,8 @@
 # Despliegue en AWS
 
 Entorno de demostración de bajo coste: **una EC2** (`m7i-flex.large`, 8 GB) que ejecuta el mismo `compose.yml` de
-desarrollo más [compose.prod.yml](../compose.prod.yml). Sin RDS, MSK, ALB ni NAT Gateway.
+desarrollo más [compose.prod.yml](../compose.prod.yml) y, en dev, [compose.dev.yml](../compose.dev.yml).
+Sin RDS, MSK, ALB ni NAT Gateway.
 
 ```
 Internet ──443──▶ Caddy (edge) ─┬─ <dominio>        → frontend (estático)
@@ -26,13 +27,24 @@ Internet ──443──▶ Caddy (edge) ─┬─ <dominio>        → frontend
 | Instalación de Docker y swap (primer arranque) | [user_data.sh](../infrastructure/terraform/user_data.sh) |
 | Despliegue en la instancia (genera secretos, `.env`, `compose up`) | [remote-deploy.sh](../infrastructure/aws/remote-deploy.sh) |
 | Caddy + build del frontend | [infrastructure/edge](../infrastructure/edge) |
-| CI/CD | `.github/workflows/deploy.yml` (push a `release`) y `power.yml` (encender/apagar); lanzan [ssm-deploy.sh](../infrastructure/aws/ssm-deploy.sh) e [instance-power.sh](../infrastructure/aws/instance-power.sh) |
+| CI/CD | `.github/workflows/deploy.yml` (push a `release-dev`) y `power.yml` (encender/apagar); lanzan [ssm-deploy.sh](../infrastructure/aws/ssm-deploy.sh) e [instance-power.sh](../infrastructure/aws/instance-power.sh) |
 
 ## Flujo de ramas
 
-`feat/*` → PR a **`main`** (CI) → PR **`main` → `release`** → al fusionar, **Deploy** construye las imágenes, las
+`feat/*` → PR a **`main`** (CI) → PR **`main` → `release-dev`** → al fusionar, **Deploy** construye las imágenes, las
 publica en GHCR (`ghcr.io/<owner>/sanigest-*:<sha>`) y las despliega por SSM. También se puede lanzar a mano
-(Actions → Deploy → Run workflow, sobre `release`).
+(Actions → Deploy → Run workflow, sobre `release-dev`).
+
+## Ambiente dev
+
+`release-dev` despliega con `ENVIRONMENT: dev` ([deploy.yml](../../.github/workflows/deploy.yml)). Nada es real:
+
+| | En dev |
+|---|---|
+| Correos | Los captura Mailpit |
+| Pagos de suscripción | Simulados ([subscriptions.md](subscriptions.md)) |
+| Factura electrónica | DGII simulada, sin validez fiscal ([electronic-invoicing.md](electronic-invoicing.md)) |
+| Asistente | Apagado: sin `ANTHROPIC_API_KEY`, el chat aparece como no disponible |
 
 ## Puesta en marcha (una vez)
 
@@ -57,7 +69,7 @@ terraform output github_variables
 
 3. En GitHub → Settings → Secrets and variables → Actions → **Variables**, crear las cuatro de `github_variables`:
    `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN`, `EC2_INSTANCE_ID`, `SANIGEST_DOMAIN`. No hay secretos que crear.
-4. Abrir un PR `main` → `release` y fusionarlo (o lanzar **Deploy** a mano). El primer despliegue tarda ~15–20 min
+4. Abrir un PR `main` → `release-dev` y fusionarlo (o lanzar **Deploy** a mano). El primer despliegue tarda ~15–20 min
    (compila las imágenes y arranca Keycloak por primera vez).
 5. Abrir `https://<dominio>`, registrarse, y verificar el correo desde `https://mail.<dominio>`.
 
@@ -70,12 +82,12 @@ aws ssm get-parameter --name /sanigest/prod/secrets --with-decryption --query Pa
 # Consola en la instancia (sin SSH; requiere el plugin de Session Manager)
 aws ssm start-session --target <instance_id>
 sudo -i; cd /opt/sanigest/repo/SaniGest-Seminario-2
-docker compose -f compose.yml -f compose.prod.yml ps
-docker compose -f compose.yml -f compose.prod.yml logs -f gateway-service
+docker compose ps
+docker compose logs -f gateway-service
 ```
 
 - **Apagar / encender**: Actions → **Power** (`stop` / `start`). Al encender, los contenedores se levantan solos
-  (~3–5 min). Un despliegue enciende la instancia si estaba apagada.
+  (~7–10 min). Un despliegue enciende la instancia si estaba apagada.
 - **Secretos**: se generan una sola vez en `/opt/sanigest/state/secrets.env`. No borrarlo: las bases de datos ya
   creadas conservan sus contraseñas.
 - **Datos**: viven en volúmenes Docker del disco de la instancia. `terraform destroy` (o reemplazar la instancia)
