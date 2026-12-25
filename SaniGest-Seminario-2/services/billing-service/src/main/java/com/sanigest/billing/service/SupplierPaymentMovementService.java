@@ -26,11 +26,11 @@ public class SupplierPaymentMovementService {
     static final String OTHER_EXPENSE = "Otros gastos";
     static final String OTHER_ASSET = "Otros activos";
     /** Etiquetas de {@code ExpenseCategory} de Purchasing Service, como en la pantalla de compras. */
-    private static final Map<String, String> EXPENSES = Map.of("ELECTRICITY", "Electricidad", "RENT", "Alquiler",
+    static final Map<String, String> EXPENSES = Map.of("ELECTRICITY", "Electricidad", "RENT", "Alquiler",
         "TELECOM", "Internet y telefonía", "TRANSPORT", "Transporte", "MAINTENANCE", "Mantenimiento",
         "ADVERTISING", "Publicidad", "PROFESSIONAL_SERVICES", "Servicios profesionales", "OTHER", OTHER_EXPENSE);
     /** Etiquetas de {@code AssetCategory}. */
-    private static final Map<String, String> ASSETS = Map.of("IT_EQUIPMENT", "Equipos informáticos",
+    static final Map<String, String> ASSETS = Map.of("IT_EQUIPMENT", "Equipos informáticos",
         "FURNITURE", "Mobiliario", "MACHINERY", "Maquinaria", "VEHICLES", "Vehículos", "OTHER", OTHER_ASSET);
 
     private final JdbcClient jdbc;

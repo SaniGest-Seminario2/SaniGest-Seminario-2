@@ -1,0 +1,170 @@
+import type { ReactNode } from 'react'
+import { Navigate, useLocation } from 'react-router'
+import { useAppSelector } from '@/app/hooks'
+import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { RangeToolbar } from '@/features/dashboard/RangeToolbar'
+import { useRangeParams } from '@/features/dashboard/model/useRangeParams'
+import { NoAccessPage, NotFoundPage } from '@/pages/pages'
+import { getErrorMessage } from '@/shared/api'
+import { Indicators } from '@/shared/components/Indicators'
+import { featureFlags } from '@/shared/config/env'
+import { downloadCsv } from '@/shared/lib/csv'
+import { formatMoney } from '@/shared/lib/money'
+import { Alert, Badge, Button, PageHeader, Panel, Spinner, Tabs } from '@/shared/ui'
+import { useGetCashFlowQuery, useGetIncomeStatementQuery } from './api/reportsApi'
+import { useReportsAccess } from './model/reportsAccess'
+import { balancesMatch, cashFlowRows, incomeRows, statementCsv, type StatementRow } from './model/statement'
+import type { ReportParams, ReportRange } from './model/types'
+import styles from './Reports.module.css'
+
+export const REPORTS_TITLE = 'Reportes financieros'
+export const INCOME_STATEMENT = 'Estado de resultados'
+export const CASH_FLOW = 'Flujo de efectivo'
+export const EXPORT_LABEL = 'Exportar CSV'
+export const BALANCES_DIFFER = 'La variación no coincide con la diferencia entre los saldos: hay movimientos sin cuenta, o '
+  + 'cuentas cuyo saldo de partida es posterior o falta.'
+export const NO_BALANCES = 'Para ver el saldo inicial y final, fija el saldo de partida de tus cuentas en Ingresos y egresos.'
+const INCOME_PATH = '/reports/income-statement'
+const CASH_FLOW_PATH = '/reports/cash-flow'
+const FRESH = { refetchOnMountOrArgChange: true } as const
+
+/** Detrás de VITE_FEATURE_REPORTS ("Página no encontrada") y de `REPORTS_READ` y `FINANCE_READ` ("Sin acceso"). */
+function ReportsGuard({ children }: { children: ReactNode }) {
+  const { canRead, isLoading } = useReportsAccess()
+  if (!featureFlags.reports) return <NotFoundPage />
+  if (canRead) return <>{children}</>
+  return isLoading ? <Spinner /> : <NoAccessPage />
+}
+
+type Report = {
+  title: string
+  fileName: string
+  range: ReportRange
+  rows?: readonly StatementRow[]
+  indicators: readonly { label: string; value?: string }[]
+  query: { error?: unknown; isFetching: boolean; refetch: () => unknown }
+  /** Avisos y criterios del reporte, bajo la tabla. */
+  children?: ReactNode
+}
+
+function ReportView({ title, fileName, range, rows, indicators, query, children }: Report) {
+  const { canExport } = useReportsAccess()
+  if (query.error && !query.isFetching) {
+    return (
+      <Alert variant="error" title="No se pudo cargar el reporte">
+        <p>{getErrorMessage(query.error)}</p>
+        <Button variant="link" onClick={() => void query.refetch()}>Reintentar</Button>
+      </Alert>
+    )
+  }
+  // Al cambiar de período se espera al nuevo: un reporte nunca muestra cifras de otras fechas.
+  if (!rows || query.isFetching) return <Spinner />
+  return (
+    <>
+      <Indicators items={indicators.map(({ label, value }) => ({ label, value: value && formatMoney(value) }))} />
+      <Panel className={styles.report}>
+        <div className={styles.head}>
+          <h2>{title}</h2>
+          {featureFlags.mockReports && <Badge tone="info">Datos de prueba</Badge>}
+          {canExport && (
+            <Button variant="secondary" onClick={() => downloadCsv(`${fileName}_${range.from}_${range.to}.csv`, statementCsv(rows))}>
+              {EXPORT_LABEL}
+            </Button>
+          )}
+        </div>
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <caption className="visually-hidden">{title}</caption>
+            <thead><tr><th scope="col">Concepto</th><th scope="col">Importe</th></tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className={styles[r.kind]}>
+                  {r.amount === undefined
+                    ? <th scope="rowgroup" colSpan={2}>{r.label}</th>
+                    : <><th scope="row">{r.label}</th><td>{formatMoney(r.amount)}</td></>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+      {children}
+    </>
+  )
+}
+
+function IncomeStatementReport(params: ReportParams) {
+  const query = useGetIncomeStatementQuery(params, FRESH)
+  const data = query.currentData
+  return (
+    <ReportView title={INCOME_STATEMENT} fileName="estado_de_resultados" range={params} rows={data && incomeRows(data)} query={query}
+      indicators={[
+        { label: 'Ventas netas', value: data?.netSales }, { label: 'Utilidad bruta', value: data?.grossProfit },
+        { label: 'Gastos operativos', value: data?.totalExpenses },
+        { label: 'Utilidad antes de impuestos', value: data?.profitBeforeTax },
+      ]}>
+      {data && data.uncosted.products > 0 && (
+        <Alert title="Hay ventas sin costo conocido">
+          {data.uncosted.products === 1 ? 'Un producto vendido no tiene' : `${data.uncosted.products} productos vendidos no tienen`}{' '}
+          ninguna compra registrada. Sus ventas ({formatMoney(data.uncosted.sales)}) no restan costo, así que la utilidad real es menor.
+        </Alert>
+      )}
+      <p className={styles.note}>
+        Por fecha de factura y de compra, se hayan cobrado o pagado o no, y sin ITBIS. El costo de ventas usa el costo promedio de
+        compra de cada producto. Una nota de crédito resta en la fecha de su factura. Los activos no son gasto y no se calcula
+        depreciación ni impuesto sobre la renta. La amortización de préstamos no se incluye: registra sus intereses aparte, en
+        Otros egresos.
+      </p>
+    </ReportView>
+  )
+}
+
+function CashFlowReport(params: ReportParams) {
+  const query = useGetCashFlowQuery(params, FRESH)
+  const data = query.currentData
+  return (
+    <ReportView title={CASH_FLOW} fileName="flujo_de_efectivo" range={params} rows={data && cashFlowRows(data)} query={query}
+      indicators={[
+        { label: 'Operación', value: data?.operating.net }, { label: 'Inversión', value: data?.investing.net },
+        { label: 'Financiamiento', value: data?.financing.net }, { label: 'Variación neta', value: data?.net },
+      ]}>
+      {data && data.openingBalance === null && <Alert>{NO_BALANCES}</Alert>}
+      {data && !balancesMatch(data) && <Alert>{BALANCES_DIFFER}</Alert>}
+      <p className={styles.note}>
+        Dinero que entró y salió en el período, con ITBIS: los mismos movimientos de Ingresos y egresos, sin transferencias internas
+        ni anulados.
+      </p>
+    </ReportView>
+  )
+}
+
+function ReportsPage() {
+  const companyId = useAppSelector(selectActiveCompanyId) ?? 0
+  const { pathname, search } = useLocation()
+  const params = useRangeParams('month')
+  const isCashFlow = pathname === CASH_FLOW_PATH
+  const Report = isCashFlow ? CashFlowReport : IncomeStatementReport
+  return (
+    <div className={styles.page}>
+      <PageHeader title={REPORTS_TITLE} description="Cuánto ganó la empresa y cómo se movió su efectivo." />
+      <RangeToolbar {...params} />
+      {/* Las dos pestañas conservan el período. */}
+      <Tabs label={REPORTS_TITLE} items={[
+        { to: `${INCOME_PATH}${search}`, label: INCOME_STATEMENT, active: !isCashFlow },
+        { to: `${CASH_FLOW_PATH}${search}`, label: CASH_FLOW, active: isCashFlow },
+      ]}>
+        <div className={styles.page}>
+          {params.range && companyId > 0 && <Report companyId={companyId} from={params.range.from} to={params.range.to} />}
+        </div>
+      </Tabs>
+    </div>
+  )
+}
+
+export function ReportsRoute() {
+  return <ReportsGuard><ReportsPage /></ReportsGuard>
+}
+
+export function ReportsIndexRoute() {
+  return <Navigate to={INCOME_PATH} replace />
+}

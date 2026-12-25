@@ -35,6 +35,7 @@ import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
+import com.sanigest.contract.billing.v1.CashFlowRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.messaging.kafka.contract.ConsumerOptions;
@@ -185,6 +186,54 @@ class MovementServiceIntegrationTest {
         assertEquals("Caja general", collection.getAccountName());
         assertEquals("Ana", collection.getCreatedByName());
         assertEquals(collection.getId(), service.get(10, collection.getId()).getId());
+    }
+
+    /** "sección tipo categoría total" de cada línea; las manuales, con asterisco. */
+    private List<String> cashFlow(String from, String to) {
+        return service.cashFlow(10, LocalDate.parse(from), LocalDate.parse(to)).lines().stream()
+            .map(l -> l.activity() + " " + l.type() + " " + l.category() + " " + l.total() + (l.manual() ? " *" : ""))
+            .toList();
+    }
+
+    @Test
+    void cashFlowGroupsTheSameMoneyByActivity() {
+        startWith("Caja general", "1000.00", "2027-01-01");
+        collect("300.00", "2027-01-20", "TRX-77");
+        collect("50.00", "2027-01-22", "TRX-78");
+        receive(paid(UUID.randomUUID(), "PAG-000001", "120.00", "2027-01-21", PurchaseRecordedEvent.Type.EXPENSE,
+            "RENT"), 1);
+        receive(paid(UUID.randomUUID(), "PAG-000002", "700.00", "2027-01-21", PurchaseRecordedEvent.Type.ASSET,
+            null), 2);
+        // Una pagada a crédito y otra de contado: la misma categoría, una sola línea.
+        receive(paid(UUID.randomUUID(), "PAG-000003", "20.00", "2027-01-21", PurchaseRecordedEvent.Type.PURCHASE,
+            null), 3);
+        receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, null), 4);
+        register(MovementType.INCOME, "Préstamo recibido", "Banco", "900.00", "2027-01-21");
+        register(MovementType.EXPENSE, "Retiro de socios", "Retiro", "40.00", "2027-01-21");
+        register(MovementType.INCOME, "Intereses bancarios", "Enero", "5.00", "2027-01-21");
+        register(MovementType.INTERNAL_TRANSFER, null, "Reposición de caja", "60.00", "2027-01-22");
+        voidIt(register(MovementType.EXPENSE, "Otros egresos", "Equivocado", "9.00", "2027-01-21").getId());
+        register(MovementType.EXPENSE, "Otros egresos", "Fuera del período", "7.00", "2027-01-23");
+
+        assertEquals(List.of("OPERATING INCOME Cobros de clientes 350.00", "OPERATING INCOME Intereses bancarios 5.00 *",
+            "OPERATING EXPENSE Alquiler 120.00", "OPERATING EXPENSE Compras de mercancía 100.00",
+            "INVESTING EXPENSE Otros activos 700.00",
+            "FINANCING INCOME Préstamo recibido 900.00 *", "FINANCING EXPENSE Retiro de socios 40.00 *"),
+            cashFlow("2027-01-20", "2027-01-22"));
+        assertEquals(List.of(), cashFlow("2027-01-01", "2027-01-19"));
+
+        // Los pagos sin cuenta no mueven el saldo, aunque sí estén en el flujo.
+        var response = new MovementGrpcMapper().toCashFlow(
+            service.cashFlow(10, LocalDate.parse("2027-01-20"), LocalDate.parse("2027-01-22")));
+        assertEquals("1000.00", response.getOpeningBalance());
+        assertEquals("2155.00", response.getClosingBalance());
+        assertEquals("", new MovementGrpcMapper().toCashFlow(
+            service.cashFlow(11, LocalDate.parse("2027-01-20"), LocalDate.parse("2027-01-22"))).getOpeningBalance());
+        // Un flujo es de un período: sin las dos fechas no hay reporte.
+        for (var request : List.of(CashFlowRequest.newBuilder().setCompanyId(10).setFrom("2027-01-20").build(),
+                CashFlowRequest.newBuilder().setCompanyId(10).setFrom("2027-01-20").setTo("2027-01-19").build())) {
+            assertFails(ErrorCode.INVALID_ARGUMENT, () -> new MovementGrpcMapper().toRange(request));
+        }
     }
 
     private Invoice cashSale(CashPayment payment) {

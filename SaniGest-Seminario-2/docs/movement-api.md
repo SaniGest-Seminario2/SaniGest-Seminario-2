@@ -250,6 +250,8 @@ Estado.
 
 `amount`: ≥ 0, 2 decimales. `date`: no posterior a hoy. Repetir el `PUT` da el mismo resultado.
 
+El RPC `GetCashFlow` agrupa estos mismos movimientos por actividad: ver [report-api.md](report-api.md).
+
 ## Errores
 
 | Código | Caso |

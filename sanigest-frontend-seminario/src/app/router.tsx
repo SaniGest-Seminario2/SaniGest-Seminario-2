@@ -25,6 +25,7 @@ import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
 import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
 import { NewInvoiceRoute } from '@/features/invoices/NewInvoicePage'
 import { DashboardRoute } from '@/features/dashboard/DashboardPage'
+import { ReportsIndexRoute, ReportsRoute } from '@/features/reports/ReportsPage'
 import { SaleDetailRoute } from '@/features/sales/SaleDetailPage'
 import { SalesListRoute } from '@/features/sales/SalesListPage'
 import { CashRoute } from '@/features/cash/CashPage'
@@ -152,6 +153,10 @@ export const routes: RouteObject[] = [
               { path: 'payables/:purchaseId', element: <PayableDetailRoute /> },
               // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ: con el flag apagado responde "Página no encontrada".
               { path: 'movements', element: <MovementsRoute /> },
+              // Detrás de VITE_FEATURE_REPORTS, REPORTS_READ y FINANCE_READ. Cada reporte tiene su URL.
+              { path: 'reports', element: <ReportsIndexRoute /> },
+              { path: 'reports/income-statement', element: <ReportsRoute /> },
+              { path: 'reports/cash-flow', element: <ReportsRoute /> },
               // Detrás de VITE_FEATURE_CASH: con el flag apagado responde "Página no encontrada".
               { path: 'cash', element: <CashRoute /> },
               { path: 'cash/sessions', element: <CashSessionsRoute /> },

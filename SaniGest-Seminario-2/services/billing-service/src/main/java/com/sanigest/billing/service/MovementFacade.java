@@ -5,6 +5,7 @@ import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.AccountBalance;
 import com.sanigest.billing.dtos.AttachSupportCommand;
+import com.sanigest.billing.dtos.CashFlow;
 import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
@@ -88,6 +89,11 @@ public class MovementFacade {
     public <T> MovementPage<T> list(MovementQuery query, String authorization, Function<Movement, T> mapper) {
         permissions.requirePermission(query.companyId(), READ, authorization);
         return service.list(query, mapper);
+    }
+
+    public CashFlow cashFlow(long companyId, LocalDate from, LocalDate to, String authorization) {
+        permissions.requirePermission(companyId, READ, authorization);
+        return service.cashFlow(companyId, from, to);
     }
 
     public Movement get(long companyId, UUID movementId, String authorization) {

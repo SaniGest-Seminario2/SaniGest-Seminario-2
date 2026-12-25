@@ -38,6 +38,8 @@ interface ImportMetaEnv {
   readonly VITE_MOCK_SALES?: string
   readonly VITE_FEATURE_DASHBOARD?: string
   readonly VITE_MOCK_DASHBOARD?: string
+  readonly VITE_FEATURE_REPORTS?: string
+  readonly VITE_MOCK_REPORTS?: string
   /** Caja y cobros (contrato propuesto) y su mock autónomo. */
   readonly VITE_FEATURE_CASH?: string
   readonly VITE_MOCK_CASH?: string

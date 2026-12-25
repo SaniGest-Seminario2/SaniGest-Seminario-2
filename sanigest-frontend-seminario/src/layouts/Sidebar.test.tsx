@@ -40,6 +40,7 @@ const MOCKUP = [
   ['/receivables', 'Cuentas por cobrar', 'arrow-down'],
   ['/payables', 'Cuentas por pagar', 'arrow-up'],
   ['/movements', 'Ingresos y egresos', 'right-left'],
+  ['/reports', 'Reportes financieros', 'chart-line'],
 ]
 
 const activeLinks = () => screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')

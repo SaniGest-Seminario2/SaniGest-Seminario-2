@@ -41,6 +41,9 @@ service MovementService {
   rpc UpdateMoneyAccount(UpdateMoneyAccountRequest) returns (MoneyAccount);
   // Saldos por cuenta en un período. FINANCE_READ: a diferencia de ListMoneyAccounts, no basta con registrar dinero.
   rpc ListAccountBalances(ListAccountBalancesRequest) returns (ListAccountBalancesResponse);
+  // Flujo de efectivo por actividad y categoría, con las mismas entradas y salidas que el resumen del listado.
+  // FINANCE_READ. from y to son obligatorias.
+  rpc GetCashFlow(CashFlowRequest) returns (CashFlowResponse);
   // Fija o corrige el saldo de partida de una cuenta. NOT_FOUND como en GetMovement.
   rpc SetStartingBalance(SetStartingBalanceRequest) returns (AccountBalance);
 }
@@ -256,4 +259,31 @@ message ListMovementsResponse {
   repeated Movement movements = 1;
   InvoicePageInfo page = 2;
   MovementSummary summary = 3;
+}
+
+message CashFlowRequest {
+  int64 company_id = 1;
+  string from = 2;                            // AAAA-MM-DD, inclusive
+  string to = 3;
+}
+
+enum CashFlowActivity {
+  CASH_FLOW_ACTIVITY_UNSPECIFIED = 0;
+  CASH_FLOW_ACTIVITY_OPERATING = 1;
+  CASH_FLOW_ACTIVITY_INVESTING = 2;           // Compra de activos
+  CASH_FLOW_ACTIVITY_FINANCING = 3;           // Socios y préstamos
+}
+
+message CashFlowLine {
+  CashFlowActivity activity = 1;
+  MovementType type = 2;                      // INCOME o EXPENSE
+  string category = 3;
+  string total = 4;                           // Sin signo
+  bool manual = 5;                            // Registrada a mano: no sale de una factura ni de una compra
+}
+
+message CashFlowResponse {
+  repeated CashFlowLine lines = 1;            // Por actividad; entradas antes que salidas; de mayor a menor
+  string opening_balance = 2;                 // Como en MovementSummary: vacíos si ninguna cuenta tiene saldo
+  string closing_balance = 3;
 }

@@ -6,6 +6,7 @@ import com.sanigest.contract.analytics.v1.AnalyticsRangeRequest;
 import com.sanigest.contract.analytics.v1.AnalyticsServiceGrpc;
 import com.sanigest.contract.analytics.v1.DailyPurchasesResponse;
 import com.sanigest.contract.analytics.v1.DailySalesResponse;
+import com.sanigest.contract.analytics.v1.IncomeStatementResponse;
 import com.sanigest.contract.analytics.v1.SalesProjectionRequest;
 import com.sanigest.contract.analytics.v1.SalesProjectionResponse;
 import com.sanigest.contract.analytics.v1.SummaryResponse;
@@ -61,6 +62,11 @@ public class AnalyticsServiceClient {
     public void getTopProducts(TopProductsRequest request, String authorization,
             StreamObserver<TopProductsResponse> observer) {
         stub(authorization).getTopProducts(request, observer);
+    }
+
+    public void getIncomeStatement(AnalyticsRangeRequest request, String authorization,
+            StreamObserver<IncomeStatementResponse> observer) {
+        stub(authorization).getIncomeStatement(request, observer);
     }
 
     public void getSalesProjection(SalesProjectionRequest request, String authorization,

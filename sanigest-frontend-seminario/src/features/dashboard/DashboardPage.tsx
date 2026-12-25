@@ -1,30 +1,26 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission } from '@/features/company/usePermission'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
 import { getErrorMessage } from '@/shared/api'
-import { isIsoDate } from '@/shared/hooks/useListQueryParams'
-import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
-import { Alert, Button, PageHeader, Panel } from '@/shared/ui'
+import { Alert, Button, PageHeader } from '@/shared/ui'
 import { useGetAnalyticsSummaryQuery, useGetDailySalesQuery, useGetTopProductsQuery } from './api/analyticsApi'
 import { AlertsCard } from './AlertsCard'
 import { Card } from './Card'
 import { DashboardGuard } from './DashboardGuard'
 import { bucketize, changeOf, granularityOf, GRANULARITY_LABELS } from './model/days'
-import {
-  DASHBOARD_PERIOD_LABELS, DASHBOARD_PERIODS, dashboardPeriodOf, dashboardRange, DEFAULT_DASHBOARD_PERIOD, MAX_RANGE_DAYS,
-  MIN_DATE, previousRange, rangeError, type DashboardPeriod,
-} from './model/period'
+import { DEFAULT_DASHBOARD_PERIOD, previousRange } from './model/period'
 import type { AnalyticsSummary, PurchaseTotals } from './model/types'
+import { useRangeParams } from './model/useRangeParams'
 import { bucketTitle, SERIES } from './chartSeries'
 import { LowStockCard } from './LowStockCard'
 import { MonthlyCard } from './MonthlyCard'
 import { ProInsightsCard } from './ProInsightsCard'
 import { ProjectionCard } from './ProjectionCard'
+import { RangeToolbar } from './RangeToolbar'
 import { ReceivablesCard } from './ReceivablesCard'
 import { SalesChart } from './SalesChart'
 import styles from './Dashboard.module.css'
@@ -105,21 +101,10 @@ function Dashboard() {
   const { canRead: canReadReceivables } = useReceivablesAccess()
   const { canRead: canReadProducts } = useProductsAccess()
   const canReadInsights = usePermission('INSIGHTS_READ')
-  const [params, setParams] = useSearchParams()
+  const params = useRangeParams(DEFAULT_DASHBOARD_PERIOD)
+  const { from, to, error, range } = params
   const [showTable, setShowTable] = useState(false)
   const [showAllProducts, setShowAllProducts] = useState(false)
-  const now = new Date()
-  const param = (name: string) => {
-    const value = params.get(name)
-    return value && isIsoDate(value) ? value : undefined
-  }
-  const custom = params.has('from') || params.has('to')
-  const fallback = dashboardRange(DEFAULT_DASHBOARD_PERIOD, now)
-  const from = custom ? param('from') : fallback.from
-  const to = custom ? param('to') : fallback.to
-  const error = rangeError(from, to)
-  const range = error ? null : { from: from!, to: to! }
-  const period = range ? dashboardPeriodOf(range, now) : null
   const skip = !companyId || range === null
   const args = { companyId, from, to }
 
@@ -129,13 +114,6 @@ function Dashboard() {
   const topQuery = useGetTopProductsQuery({ ...args, limit: TOP_LIMIT }, { skip })
   const summary = summaryQuery.data
   const loadError = summaryQuery.error ?? dailyQuery.error ?? topQuery.error
-
-  const setRange = (next: { from?: string; to?: string }) => setParams((current) => {
-    const out = new URLSearchParams(current)
-    for (const name of ['from', 'to'] as const) out.set(name, next[name] ?? '')
-    return out
-  }, { replace: true })
-  const choose = (p: DashboardPeriod) => setRange(dashboardRange(p, new Date()))
 
   const daily = dailyQuery.data
   const granularity = daily ? granularityOf(daily.range.from, daily.range.to) : 'day'
@@ -166,28 +144,7 @@ function Dashboard() {
       <MonthlyCard companyId={companyId} />
 
       <h2 className={styles.sectionTitle}>Análisis por período</h2>
-      <Panel className={styles.toolbar}>
-        <div className={styles.periods} role="group" aria-label="Período">
-          {DASHBOARD_PERIODS.map((p) => (
-            <button key={p} type="button" className={styles.period} aria-pressed={period === p} onClick={() => choose(p)}>
-              {DASHBOARD_PERIOD_LABELS[p]}
-            </button>
-          ))}
-        </div>
-        <div className={styles.dates}>
-          <label>Desde
-            <input type="date" value={from ?? ''} min={MIN_DATE} max={to} aria-invalid={error !== null || undefined}
-              onChange={(e) => setRange({ from: e.target.value || undefined, to })} />
-          </label>
-          <label>Hasta
-            <input type="date" value={to ?? ''} min={from ?? MIN_DATE} aria-invalid={error !== null || undefined}
-              onChange={(e) => setRange({ from, to: e.target.value || undefined })} />
-          </label>
-        </div>
-        {error
-          ? <p className={styles.fieldError} role="alert">{error}</p>
-          : <p className={styles.rangeNote}>{formatBusinessDate(range!.from)} – {formatBusinessDate(range!.to)} · máximo {MAX_RANGE_DAYS} días</p>}
-      </Panel>
+      <RangeToolbar {...params} />
 
       {loadError !== undefined && !error && (
         <Alert variant="error" title="No se pudo cargar el dashboard">

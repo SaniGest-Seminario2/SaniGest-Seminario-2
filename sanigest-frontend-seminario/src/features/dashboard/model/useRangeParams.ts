@@ -1,0 +1,29 @@
+import { useSearchParams } from 'react-router'
+import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { dashboardPeriodOf, dashboardRange, rangeError, type DashboardPeriod, type Range } from './period'
+
+/** Período de un reporte en la URL (`from` y `to`). Sin ninguno, `fallback`; con uno inválido, `error` y sin `range`. */
+export function useRangeParams(fallback: DashboardPeriod) {
+  const [params, setParams] = useSearchParams()
+  const now = new Date()
+  const param = (name: string) => {
+    const value = params.get(name)
+    return value && isIsoDate(value) ? value : undefined
+  }
+  const custom = params.has('from') || params.has('to')
+  const initial = dashboardRange(fallback, now)
+  const from = custom ? param('from') : initial.from
+  const to = custom ? param('to') : initial.to
+  const error = rangeError(from, to)
+  const range: Range | null = error ? null : { from: from!, to: to! }
+
+  const setRange = (next: { from?: string; to?: string }) => setParams((current) => {
+    const out = new URLSearchParams(current)
+    for (const name of ['from', 'to'] as const) out.set(name, next[name] ?? '')
+    return out
+  }, { replace: true })
+
+  return { from, to, error, range, period: range ? dashboardPeriodOf(range, now) : null, setRange }
+}
+
+export type RangeParams = ReturnType<typeof useRangeParams>
