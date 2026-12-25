@@ -1,6 +1,6 @@
 /** Contrato: docs/subscriptions.md del backend. */
 export type PlanCode = 'BASIC' | 'PRO'
-export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'READ_ONLY' | 'CANCELED'
+export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'READ_ONLY' | 'CANCELED' | 'SUSPENDED'
 
 export type PlanBody = {
   code: PlanCode
@@ -41,6 +41,8 @@ export type SubscriptionBody = {
   upgradePrice: string | null
   /** Pro por cortesía de SaniGest: no vence ni se cobra. */
   complimentary: boolean
+  /** Por qué la suspendió SaniGest; `null` si no está suspendida. */
+  suspensionReason: string | null
 }
 
 export type CheckoutBody = {
@@ -82,4 +84,9 @@ export const STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
   PAST_DUE: 'Pago pendiente',
   READ_ONLY: 'Solo lectura',
   CANCELED: 'Cancelada',
+  SUSPENDED: 'Suspendida',
 }
+
+/** No se arregla pagando: la reactiva SaniGest. */
+export const suspendedText = ({ suspensionReason }: Pick<SubscriptionBody, 'suspensionReason'>) =>
+  `${suspensionReason ? `Motivo: ${suspensionReason.replace(/\.$/, '')}. ` : ''}Puedes consultar y exportar los datos, pero no registrar nada nuevo ni pagar.`

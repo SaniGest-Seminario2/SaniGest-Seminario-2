@@ -27,7 +27,7 @@ public final class SubscriptionRestMapper {
                 p.getMaxInvoicesPerMonth(), p.getAssistantQuestionsPerMonth())).toList(),
             s.getPaymentsList().stream().map(SubscriptionRestMapper::payment).toList(),
             s.getActiveUsers(), s.getAssistantQuestionsUsed(), blankToNull(s.getUpgradePrice()),
-            s.getComplimentary());
+            s.getComplimentary(), blankToNull(s.getSuspensionReason()));
     }
 
     public static Checkout checkout(SubscriptionCheckoutResponse c) {

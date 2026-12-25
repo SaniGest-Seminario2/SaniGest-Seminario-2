@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { mockActorBackend, renderAt } from '@/features/team/support/renderTeam'
-import { apiUrl, ok, server } from '@/test/server'
+import { apiUrl, fail, ok, server } from '@/test/server'
 import type { SubscriptionBody } from './model/types'
 import { ChoosePlanPage } from './ChoosePlanPage'
 import { SubscriptionBanner } from './SubscriptionBanner'
@@ -20,7 +20,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 const TRIAL: SubscriptionBody = {
   companyId: 1, plan: 'PRO', nextPlan: 'PRO', status: 'TRIAL', periodEnd: inDays(20), graceUntil: inDays(25),
   autoRenew: false, card: null, paymentsAvailable: true, currency: 'DOP', payments: [],
-  activeUsers: 5, assistantQuestionsUsed: 12, upgradePrice: null, complimentary: false,
+  activeUsers: 5, assistantQuestionsUsed: 12, upgradePrice: null, complimentary: false, suspensionReason: null,
   plans: [
     { code: 'BASIC', price: '1500.00', maxUsers: 3, maxInvoicesPerMonth: 300, assistantQuestionsPerMonth: 30 },
     { code: 'PRO', price: '3500.00', maxUsers: 15, maxInvoicesPerMonth: 2000, assistantQuestionsPerMonth: 500 },
@@ -137,8 +137,49 @@ describe('SubscriptionTab', () => {
   })
 })
 
+it('una empresa suspendida lo explica y no ofrece pagar', async () => {
+  mockActorBackend('OWNER', OWNER)
+  mockSubscription({ ...ACTIVE, status: 'SUSPENDED', suspensionReason: 'Uso indebido' })
+  renderTab()
+  expect(await screen.findByText(/^Motivo: Uso indebido\. Puedes consultar/)).toBeTruthy()
+  expect(screen.getByText('Suspendida')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Planes' })).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
 describe('SubscriptionBanner', () => {
   const renderBanner = () => renderAt('/', '/', <><SubscriptionBanner /><p>Contenido</p></>)
+
+  it('suspendida: no dice que venció', async () => {
+    server.use(http.get(apiUrl('/companies/1/permissions/me'), () =>
+      ok({ companyId: 1, membershipId: 'm', role: 'OWNER', permissions: OWNER, readOnly: true })))
+    mockSubscription({ ...ACTIVE, status: 'SUSPENDED', suspensionReason: 'Uso indebido' })
+    renderBanner()
+    expect(await screen.findByText('SaniGest suspendió esta empresa')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain('Motivo: Uso indebido.')
+    expect(screen.queryByText(/venció/)).toBeNull()
+
+    const bodies: unknown[] = []
+    server.use(
+      http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
+      http.post(apiUrl('/companies/1/subscription/support'), async ({ request }) => {
+        bodies.push(await request.json())
+        return bodies.length === 1 ? fail(429, 'No se pudo procesar', 'Ya envió un mensaje hace poco') : ok({}, 202)
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Contactar a SaniGest' }))
+    const dialog = screen.getByRole('dialog')
+    const send = within(dialog).getByRole('button', { name: 'Enviar' }) as HTMLButtonElement
+    await userEvent.type(within(dialog).getByLabelText(/^Mensaje/), 'Hola')
+    expect(send.disabled).toBe(true)
+    await userEvent.type(within(dialog).getByLabelText(/^Mensaje/), ', ¿qué pasó?')
+    await userEvent.click(send)
+    expect(await within(dialog).findByText('Ya envió un mensaje hace poco')).toBeTruthy()
+    await userEvent.click(send)
+    expect((await screen.findByText(/^Mensaje enviado/)).textContent).toContain('Te responderemos a')
+    expect(bodies).toEqual([{ message: 'Hola, ¿qué pasó?' }, { message: 'Hola, ¿qué pasó?' }])
+    expect(screen.queryByRole('button', { name: 'Contactar a SaniGest' })).toBeNull()
+  })
 
   it('avisa del solo lectura a un cajero sin consultar la suscripción', async () => {
     server.use(http.get(apiUrl('/companies/1/permissions/me'), () =>

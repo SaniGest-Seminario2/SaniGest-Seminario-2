@@ -107,6 +107,34 @@ class PlatformGatewayControllerTest {
     }
 
     @Test
+    void theTrialAndTheSuspensionSendTheDecisionAndTheReason() {
+        change("trial", Map.of("endsOn", "2027-01-31", "reason", "Pidió más tiempo")).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.company.invoices.used").isEqualTo(12)
+            .jsonPath("$.data.company.paid").isEqualTo(false);
+        assertEquals(ExtendTrialRequest.newBuilder().setCompanyId(2).setEndsOn("2027-01-31").setReason("Pidió más tiempo")
+            .build(), received.get(0));
+        received.clear();
+        change("suspension", Map.of("suspended", true, "reason", "Uso indebido")).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.company.status").isEqualTo("SUSPENDED");
+        assertEquals(SetCompanySuspensionRequest.newBuilder().setCompanyId(2).setSuspended(true).setReason("Uso indebido")
+            .build(), received.get(0));
+        received.clear();
+        change("trial", Map.of("reason", "Pidió más tiempo")).expectStatus().isBadRequest();
+        change("trial", Map.of("endsOn", 30, "reason", "Pidió más tiempo")).expectStatus().isBadRequest();
+        change("suspension", Map.of("suspended", "true", "reason", "Uso indebido")).expectStatus().isBadRequest();
+        change("suspension", Map.of("suspended", true)).expectStatus().isBadRequest();
+        for (var path : List.of("trial", "suspension")) {
+            web.put().uri("/platform/companies/2/" + path).bodyValue(Map.of("reason", "Uso indebido")).exchange()
+                .expectStatus().isUnauthorized();
+        }
+        assertTrue(received.isEmpty());
+    }
+
+    private WebTestClient.ResponseSpec change(String path, Object body) {
+        return web.put().uri("/platform/companies/2/" + path).header("Authorization", "Bearer t").bodyValue(body).exchange();
+    }
+
+    @Test
     void summaryPaymentsAndAccessesAreMapped() {
         get("/summary").expectStatus().isOk().expectBody()
             .jsonPath("$.data.statuses.TRIAL").isEqualTo(3)
@@ -189,6 +217,18 @@ class PlatformGatewayControllerTest {
                 StreamObserver<PlatformCompanyDetailResponse> observer) {
             reply(request, PlatformCompanyDetailResponse.newBuilder().setCompany(demo).setEmail("contacto@demo.test")
                 .addPayments(payment).build(), observer);
+        }
+
+        @Override
+        public void extendTrial(ExtendTrialRequest request, StreamObserver<PlatformCompanyDetailResponse> observer) {
+            reply(request, PlatformCompanyDetailResponse.newBuilder().setCompany(demo).build(), observer);
+        }
+
+        @Override
+        public void setCompanySuspension(SetCompanySuspensionRequest request,
+                StreamObserver<PlatformCompanyDetailResponse> observer) {
+            reply(request, PlatformCompanyDetailResponse.newBuilder().setCompany(demo.toBuilder().setStatus("SUSPENDED")).build(),
+                observer);
         }
 
         @Override

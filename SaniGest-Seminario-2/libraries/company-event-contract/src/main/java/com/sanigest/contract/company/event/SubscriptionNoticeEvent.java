@@ -41,7 +41,9 @@ public record SubscriptionNoticeEvent(
         /** Cobro aprobado: primer pago, cambio de plan o renovación; fecha: próxima renovación. */
         PAYMENT_APPROVED,
         /** Renovación rechazada; fecha: fin de la gracia. */
-        RENEWAL_DECLINED
+        RENEWAL_DECLINED,
+        /** Mensaje de la empresa para SaniGest: el destinatario es SaniGest; fecha: cuándo se escribió. */
+        SUPPORT_REQUEST
     }
 
     /**
@@ -49,9 +51,11 @@ public record SubscriptionNoticeEvent(
      * @param amount        texto decimal con dos decimales, en DOP; solo en pagos y rechazos
      * @param card          marca y últimos cuatro dígitos; solo en pagos y rechazos
      * @param declineReason motivo apto para mostrar; solo en rechazos
+     * @param message       lo que escribió la empresa, con saltos de línea; solo en {@link Kind#SUPPORT_REQUEST}
+     * @param replyTo       correo de quien lo escribió; solo en {@link Kind#SUPPORT_REQUEST}
      */
     public record Data(long companyId, Kind kind, String companyName, String recipientEmail, String plan, Instant date,
-                       String amount, String card, String declineReason) {
+                       String amount, String card, String declineReason, String message, String replyTo) {
         public Data {
             Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(companyName, "companyName");
@@ -60,7 +64,13 @@ public record SubscriptionNoticeEvent(
             Objects.requireNonNull(date, "date");
         }
 
-        /** Sin nombres, correos ni importes. */
+        /** Aviso para la empresa. */
+        public Data(long companyId, Kind kind, String companyName, String recipientEmail, String plan, Instant date,
+                    String amount, String card, String declineReason) {
+            this(companyId, kind, companyName, recipientEmail, plan, date, amount, card, declineReason, null, null);
+        }
+
+        /** Sin nombres, correos, importes ni mensajes. */
         @Override
         public String toString() {
             return "Data[companyId=" + companyId + ", kind=" + kind + "]";

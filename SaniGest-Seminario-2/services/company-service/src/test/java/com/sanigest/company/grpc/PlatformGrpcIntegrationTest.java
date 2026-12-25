@@ -9,6 +9,7 @@ import com.sanigest.company.client.CurrentUserResolver;
 import com.sanigest.company.config.SubscriptionConfig;
 import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.entity.CompanySubscription;
+import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.enums.SubscriptionStatus;
 import com.sanigest.company.payment.SimulatedPaymentGateway;
@@ -103,6 +104,7 @@ class PlatformGrpcIntegrationTest {
     @Autowired private SubscriptionBilling billing;
     @Autowired private SubscriptionService subscriptions;
     @Autowired private CompanySubscriptionRepository subscriptionRows;
+    @Autowired private com.sanigest.company.service.CompanyAuthorizationService authorization;
     @Autowired private CompanyActivity activity;
     @Autowired private MutableClock clock;
     @Autowired private JdbcTemplate jdbc;
@@ -158,6 +160,10 @@ class PlatformGrpcIntegrationTest {
             assertEquals(Status.Code.PERMISSION_DENIED, failure(token, client::openPlatformCompany, open).getCode());
             assertEquals(Status.Code.PERMISSION_DENIED,
                 failure(token, client::setComplimentaryPlan, complimentary(id, true)).getCode());
+            assertEquals(Status.Code.PERMISSION_DENIED,
+                failure(token, client::extendTrial, trialUntil(id, "2026-05-01")).getCode());
+            assertEquals(Status.Code.PERMISSION_DENIED,
+                failure(token, client::setCompanySuspension, suspension(id, true)).getCode());
             assertEquals(Status.Code.PERMISSION_DENIED,
                 failure(token, client::listPlatformPayments, ListPlatformPaymentsRequest.getDefaultInstance()).getCode());
             assertEquals(Status.Code.PERMISSION_DENIED,
@@ -224,20 +230,24 @@ class PlatformGrpcIntegrationTest {
         long id = company("Comercial Uno");
         for (boolean paid : new boolean[] {false, true}) {
             for (boolean autoRenew : new boolean[] {false, true}) {
-                for (int failed : new int[] {0, 1, 2}) {
-                    // El 2 representa además a una empresa con Pro sin costo.
-                    jdbc.update("UPDATE company_subscriptions SET plan = 'BASIC', paid = ?, auto_renew = ?, "
-                        + "failed_renewals = ?, complimentary = ?, next_charge_at = NULL", paid, autoRenew, failed, failed == 2);
-                    var row = subscriptionRows.findById(id).orElseThrow();
-                    for (Instant now : List.of(row.getPeriodEnd().minusSeconds(1), row.getPeriodEnd(),
-                            row.getGraceUntil().minusSeconds(1), row.getGraceUntil())) {
-                        clock.set(now);
-                        var shown = onlyCompany(ListPlatformCompaniesRequest.getDefaultInstance());
-                        String context = "paid=" + paid + ", autoRenew=" + autoRenew + ", failed=" + failed + ", " + now;
-                        assertEquals(row.status(now).name(), shown.getStatus(), context);
-                        assertEquals(row.getPlan().name(), shown.getPlan(), context);
-                        assertEquals(row.blockedAt().getEpochSecond(), shown.getBlockedAt().getSeconds(), context);
-                        assertEquals(1, repository.countByStatus(now).get(row.status(now)), context);
+                for (int failed : new int[] {0, 1}) {
+                    for (int exception = 0; exception < 4; exception++) {
+                        boolean complimentary = (exception & 1) != 0;
+                        boolean suspended = (exception & 2) != 0;
+                        jdbc.update("UPDATE company_subscriptions SET plan = 'BASIC', paid = ?, auto_renew = ?, failed_renewals = ?, "
+                            + "complimentary = ?, suspended = ?, next_charge_at = NULL", paid, autoRenew, failed, complimentary, suspended);
+                        var row = subscriptionRows.findById(id).orElseThrow();
+                        for (Instant now : List.of(row.getPeriodEnd().minusSeconds(1), row.getPeriodEnd(),
+                                row.getGraceUntil().minusSeconds(1), row.getGraceUntil())) {
+                            clock.set(now);
+                            var shown = onlyCompany(ListPlatformCompaniesRequest.getDefaultInstance());
+                            String context = "paid=" + paid + ", autoRenew=" + autoRenew + ", failed=" + failed
+                                + ", complimentary=" + complimentary + ", suspended=" + suspended + ", " + now;
+                            assertEquals(row.status(now).name(), shown.getStatus(), context);
+                            assertEquals(row.getPlan().name(), shown.getPlan(), context);
+                            assertEquals(row.blockedAt().getEpochSecond(), shown.getBlockedAt().getSeconds(), context);
+                            assertEquals(1, repository.countByStatus(now).get(row.status(now)), context);
+                        }
                     }
                 }
             }
@@ -300,7 +310,7 @@ class PlatformGrpcIntegrationTest {
         var summary = call(client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance());
         var statuses = summary.getStatusesList().stream()
             .collect(Collectors.toMap(PlatformStatusCount::getStatus, PlatformStatusCount::getCompanies));
-        assertEquals(Map.of("TRIAL", 1, "ACTIVE", 3, "PAST_DUE", 1, "READ_ONLY", 0, "CANCELED", 0), statuses);
+        assertEquals(Map.of("TRIAL", 1, "ACTIVE", 3, "PAST_DUE", 1, "READ_ONLY", 0, "CANCELED", 0, "SUSPENDED", 0), statuses);
         assertEquals("5000.00", summary.getExpectedMonthly(), "Pro (3500) más Básico (1500); la cancelada no cuenta");
         assertEquals(4, summary.getFinishedTrials());
         assertEquals(3, summary.getConvertedTrials());
@@ -387,6 +397,123 @@ class PlatformGrpcIntegrationTest {
     private static SetComplimentaryPlanRequest complimentary(long id, boolean value) {
         return SetComplimentaryPlanRequest.newBuilder().setCompanyId(id).setComplimentary(value)
             .setReason(" Empresa propia ").build();
+    }
+
+    @Test
+    void extendingTheTrialReachesTheEndOfThatDayAndRepeatingItChangesNothing() {
+        long id = company("En prueba");
+        var now = java.time.LocalDate.ofInstant(START, java.time.ZoneId.of("America/Santo_Domingo"));
+        String day = now.plusDays(60).toString();
+
+        var extended = call(client::extendTrial, trialUntil(id, day)).getCompany();
+        call(client::extendTrial, trialUntil(id, day));
+
+        assertEquals("TRIAL", extended.getStatus());
+        assertFalse(extended.getPaid());
+        assertEquals(Instant.parse(now.plusDays(61) + "T03:59:59Z").getEpochSecond(), extended.getPeriodEnd().getSeconds());
+        assertEquals(1, logged("TRIAL_EXTENDED"));
+        clock.advance(Duration.ofDays(59));
+        assertEquals(SubscriptionStatus.TRIAL, status(id));
+
+        clock.advance(Duration.ofDays(20));
+        assertEquals(SubscriptionStatus.READ_ONLY, status(id));
+        call(client::extendTrial, trialUntil(id, now.plusDays(100).toString()));
+        assertEquals(SubscriptionStatus.TRIAL, status(id), "Una prueba vencida también se puede extender");
+    }
+
+    @Test
+    void theTrialIsOnlyExtendedForwardAndNeverForPaidExemptOrSuspendedCompanies() {
+        long id = company("En prueba");
+        var now = java.time.LocalDate.ofInstant(START, java.time.ZoneId.of("America/Santo_Domingo"));
+        for (var day : List.of("", "pronto", "2026-02-30", now.plusDays(10).toString(), now.plusDays(91).toString())) {
+            assertEquals(Status.Code.INVALID_ARGUMENT,
+                failure("admin-otp", client::extendTrial, trialUntil(id, day)).getCode(), day);
+        }
+        var valid = trialUntil(id, now.plusDays(90).toString());
+        assertEquals(Status.Code.INVALID_ARGUMENT,
+            failure("admin-otp", client::extendTrial, valid.toBuilder().setReason("x").build()).getCode());
+        call(client::setCompanySuspension, suspension(id, true));
+        assertEquals(Status.Code.ALREADY_EXISTS, failure("admin-otp", client::extendTrial, valid).getCode());
+        call(client::setCompanySuspension, suspension(id, false));
+        call(client::setComplimentaryPlan, complimentary(id, true));
+        assertEquals(Status.Code.ALREADY_EXISTS, failure("admin-otp", client::extendTrial, valid).getCode());
+        call(client::setComplimentaryPlan, complimentary(id, false));
+        pay(id, "BASIC", "APPROVED");
+        assertEquals(Status.Code.ALREADY_EXISTS, failure("admin-otp", client::extendTrial, valid).getCode());
+        assertEquals(0, logged("TRIAL_EXTENDED"));
+    }
+
+    @Test
+    void aSuspendedCompanyCanOnlyReadAndIsNeitherChargedNorWarned() {
+        long id = company("Suspendida");
+        pay(id, "BASIC", "APPROVED");
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
+
+        assertEquals("SUSPENDED", call(client::setCompanySuspension, suspension(id, true)).getCompany().getStatus());
+        call(client::setCompanySuspension, suspension(id, true));
+
+        assertEquals(1, logged("COMPANY_SUSPENDED"), "Repetirlo no cambia nada ni se anota");
+        var access = authorization.requirePermission(id, OWNER, CompanyPermission.COMPANY_READ);
+        assertTrue(access.readOnly());
+        assertFalse(access.can(CompanyPermission.COMPANY_UPDATE));
+        assertTrue(access.can(CompanyPermission.REPORTS_EXPORT));
+        assertNull(billing.get(id, OWNER).upgradePrice());
+        assertEquals("Uso indebido", billing.get(id, OWNER).suspensionReason(), "La empresa sabe por qué");
+        assertThrows(ServiceException.class, () -> billing.startCheckout(id, OWNER, SubscriptionPlan.PRO));
+        assertThrows(ServiceException.class, () -> billing.confirmCheckout(id, OWNER, checkout.getId(), "APPROVED"));
+        assertThrows(ServiceException.class, () -> billing.updateRenewal(id, OWNER, false, SubscriptionPlan.BASIC));
+        assertEquals("0.00", call(client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance()).getExpectedMonthly());
+        clock.advance(Duration.ofDays(400));
+        billing.renewDue();
+        billing.notifyDue();
+        assertEquals(SubscriptionStatus.SUSPENDED, status(id));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM subscription_payments", Integer.class));
+    }
+
+    @Test
+    void reactivatingReturnsWhatWasLeftOrGivesTheFullGraceWithoutASurpriseCharge() {
+        long trial = company("En prueba");
+        long paying = company("Paga");
+        long exempt = company("Propia");
+        pay(paying, "BASIC", "APPROVED");
+        call(client::setComplimentaryPlan, complimentary(exempt, true));
+        for (long id : List.of(trial, paying, exempt)) {
+            call(client::setCompanySuspension, suspension(id, true));
+            assertEquals(SubscriptionStatus.SUSPENDED, status(id));
+        }
+        clock.advance(Duration.ofDays(10));
+        for (long id : List.of(trial, paying, exempt)) {
+            call(client::setCompanySuspension, suspension(id, false));
+        }
+        assertEquals(SubscriptionStatus.TRIAL, status(trial));
+        assertNull(billing.get(trial, OWNER).suspensionReason());
+        assertEquals(SubscriptionStatus.ACTIVE, status(paying));
+        assertTrue(subscriptionRows.findById(paying).orElseThrow().isAutoRenew(), "Su renovación sigue como estaba");
+        assertEquals(SubscriptionStatus.ACTIVE, status(exempt));
+
+        call(client::setCompanySuspension, suspension(paying, true));
+        clock.advance(Duration.ofDays(400));
+        call(client::setCompanySuspension, suspension(paying, false));
+        billing.renewDue();
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM subscription_payments", Integer.class));
+        assertEquals(SubscriptionStatus.PAST_DUE, status(paying));
+        assertFalse(authorization.requirePermission(paying, OWNER, CompanyPermission.COMPANY_READ).readOnly());
+        clock.advance(Duration.ofDays(5));
+        assertEquals(SubscriptionStatus.READ_ONLY, status(paying));
+        pay(paying, "BASIC", "APPROVED");
+        assertEquals(SubscriptionStatus.ACTIVE, status(paying));
+    }
+
+    private static ExtendTrialRequest trialUntil(long id, String day) {
+        return ExtendTrialRequest.newBuilder().setCompanyId(id).setEndsOn(day).setReason("Pidió más tiempo").build();
+    }
+
+    private static SetCompanySuspensionRequest suspension(long id, boolean value) {
+        return SetCompanySuspensionRequest.newBuilder().setCompanyId(id).setSuspended(value).setReason("Uso indebido").build();
+    }
+
+    private int logged(String action) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM platform_accesses WHERE action = ?", Integer.class, action);
     }
 
     @Test

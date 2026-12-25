@@ -37,16 +37,18 @@ public class PlatformRepository {
 
     /** Misma regla que {@code CompanySubscription.status}; una prueba comprueba que coinciden. */
     private static final String STATUS = """
-        CASE WHEN s.complimentary THEN 'ACTIVE'
+        CASE WHEN s.suspended THEN 'SUSPENDED'
+             WHEN s.complimentary THEN 'ACTIVE'
              WHEN s.period_end > :now THEN CASE WHEN s.paid THEN 'ACTIVE' ELSE 'TRIAL' END
              WHEN s.paid AND NOT s.auto_renew THEN 'CANCELED'
              WHEN s.grace_until > :now THEN
                  CASE WHEN s.paid AND s.failed_renewals = 0 THEN 'ACTIVE' ELSE 'PAST_DUE' END
              ELSE 'READ_ONLY' END""";
 
-    private static final String TRIAL_ENDING = "(NOT s.complimentary AND NOT s.paid AND s.period_end > :now AND s.period_end <= :soon)";
-    private static final String RENEWAL_FAILED = "(s.paid AND s.auto_renew AND s.failed_renewals > 0)";
-    private static final String CANCELLATION = "(NOT s.complimentary AND s.paid AND NOT s.auto_renew)";
+    private static final String TRIAL_ENDING = "(NOT s.suspended AND NOT s.complimentary AND NOT s.paid "
+        + "AND s.period_end > :now AND s.period_end <= :soon)";
+    private static final String RENEWAL_FAILED = "(NOT s.suspended AND s.paid AND s.auto_renew AND s.failed_renewals > 0)";
+    private static final String CANCELLATION = "(NOT s.suspended AND NOT s.complimentary AND s.paid AND NOT s.auto_renew)";
     /** Misma regla que {@code CompanySubscription.getPlan}. */
     private static final String PLAN = "CASE WHEN s.complimentary THEN 'PRO' ELSE s.plan END";
 
@@ -79,7 +81,7 @@ public class PlatformRepository {
     public Map<SubscriptionPlan, Integer> renewingByPlan(Instant now) {
         var counts = new EnumMap<SubscriptionPlan, Integer>(SubscriptionPlan.class);
         jdbc.sql("SELECT s.next_plan, COUNT(*) AS total" + COMPANIES
-                + "WHERE s.paid AND s.auto_renew AND s.grace_until > :now GROUP BY 1")
+                + "WHERE NOT s.suspended AND s.paid AND s.auto_renew AND s.grace_until > :now GROUP BY 1")
             .param("now", Timestamp.from(now))
             .query(rs -> {
                 counts.put(SubscriptionPlan.valueOf(rs.getString("next_plan")), rs.getInt("total"));
@@ -186,7 +188,7 @@ public class PlatformRepository {
         params.put("serverZone", ZoneId.systemDefault().getId());
         return jdbc.sql("SELECT c.id, c.name, c.legal_name, c.tax_id, c.email, " + PLAN + " AS plan, " + STATUS + " AS status, "
                 + "s.period_end, CASE WHEN s.paid AND NOT s.auto_renew THEN s.period_end ELSE s.grace_until END AS blocked_at, "
-                + "s.auto_renew, s.failed_renewals, s.complimentary, "
+                + "s.auto_renew, s.failed_renewals, s.complimentary, s.paid, "
                 + "(SELECT COUNT(*) FROM company_memberships m WHERE m.company_id = c.id AND m.status = 'ACTIVE') AS users, "
                 + "(SELECT COALESCE(SUM(u.questions), 0) FROM assistant_usage u "
                 + "WHERE u.company_id = c.id AND u.month = :month) AS questions, "
@@ -197,7 +199,8 @@ public class PlatformRepository {
                 rs.getString("tax_id"), rs.getString("email"), SubscriptionPlan.valueOf(rs.getString("plan")),
                 SubscriptionStatus.valueOf(rs.getString("status")), instant(rs, "period_end"), instant(rs, "blocked_at"),
                 rs.getBoolean("auto_renew"), rs.getInt("failed_renewals"), rs.getInt("users"), rs.getInt("questions"),
-                instant(rs, "last_used_at"), instant(rs, "created_at"), rs.getBoolean("complimentary")))
+                instant(rs, "last_used_at"), instant(rs, "created_at"), rs.getBoolean("complimentary"),
+                rs.getBoolean("paid")))
             .list();
     }
 

@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Lo que la suscripción permite a la empresa. Sin pasarela configurada no se aplica nada: no se bloquea a quien no tiene
- * cómo pagar. Una empresa sin fila (anterior a las suscripciones y aún sin su prueba inicial) tampoco tiene límites.
+ * cómo pagar; solo una suspensión de SaniGest vale siempre. Una empresa sin fila (anterior a las suscripciones y aún sin su prueba inicial) tampoco tiene límites.
  */
 @Component
 public class SubscriptionAccess {
@@ -46,7 +46,8 @@ public class SubscriptionAccess {
     }
 
     public boolean isReadOnly(Long companyId) {
-        return enforcedOn(companyId).map(s -> s.status(clock.instant()).blocksWrites()).orElse(false);
+        return subscriptions.findById(companyId).filter(s -> enforced || s.isSuspended())
+            .map(s -> s.status(clock.instant()).blocksWrites()).orElse(false);
     }
 
     /** Plan cuyos límites se aplican; {@code null} = sin límites. */

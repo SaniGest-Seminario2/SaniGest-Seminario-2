@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
@@ -9,6 +9,7 @@ import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { initAuth, loginWithCode } from '@/features/auth/keycloak'
+import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, server } from '@/test/server'
 import { platformAccessOf } from './platformAccess'
 import type { PlatformCompany } from './types'
@@ -27,6 +28,7 @@ const COMPANY: PlatformCompany = {
   companyId: 2, name: 'Comercial Demo', taxId: '401007551', plan: 'BASIC', status: 'PAST_DUE', periodEnd: '2026-12-20T15:00:00Z',
   blockedAt: '2026-12-25T15:00:00Z', autoRenew: true, failedRenewals: 2, users: { used: 3, max: 3 }, invoices: { used: 1250, max: 2000 },
   assistantQuestions: { used: 4, max: 30 }, lastActivity: '2026-12-24T15:00:00Z', createdAt: '2026-10-01T15:00:00Z', complimentary: false,
+  paid: true,
 }
 const PAYMENT = {
   id: 'p1', plan: 'BASIC', amount: '1500.00', currency: 'DOP', approved: false, declineReason: 'Fondos insuficientes',
@@ -51,7 +53,7 @@ function renderApp(path: string, accessToken = GRANTED, companies: unknown[] = [
       return ok(page([{ companyId: 2, companyName: 'Comercial Demo', payment: PAYMENT }]))
     }),
     http.get(apiUrl('/platform/summary'), () => ok({
-      currency: 'DOP', statuses: { ACTIVE: 7, TRIAL: 5, PAST_DUE: 1, READ_ONLY: 2, CANCELED: 0 }, expectedMonthly: '19500.00',
+      currency: 'DOP', statuses: { ACTIVE: 7, TRIAL: 5, PAST_DUE: 1, READ_ONLY: 2, CANCELED: 0, SUSPENDED: 0 }, expectedMonthly: '19500.00',
       months: [
         { month: '2026-11', newCompanies: 4, cancellations: 1, collected: '9000.00' },
         { month: '2026-12', newCompanies: 3, cancellations: 0, collected: '12500.00' },
@@ -214,6 +216,61 @@ describe('pantallas del panel', () => {
     expect(screen.getByRole('button', { name: 'Quitar Pro sin costo' })).toBeTruthy()
   })
 
+  it('extiende la prueba hasta una fecha posterior y con un motivo', async () => {
+    const bodies: unknown[] = []
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
+    const trial = { ...COMPANY, status: 'TRIAL', paid: false, autoRenew: false, failedRenewals: 0, periodEnd: inDays(5) }
+    const detail = { company: trial, legalName: 'Comercial Demo SRL', email: 'contacto@example.com', payments: [] }
+    renderApp('/platform/companies/2')
+    server.use(
+      http.post(apiUrl('/platform/companies/2/open'), () => ok(detail)),
+      http.put(apiUrl('/platform/companies/2/trial'), async ({ request }) => { bodies.push(await request.json()); return ok(detail) }),
+    )
+    await userEvent.type(await screen.findByLabelText(/^Motivo/), 'Pidió más días')
+    await userEvent.click(screen.getByRole('button', { name: 'Ver ficha' }))
+    expect(await screen.findByText('Fin de la prueba')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Extender la prueba' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText(/^Motivo/), 'Pidió más días')
+    const date = within(dialog).getByLabelText(/^Nueva fecha de fin/) as HTMLInputElement
+    const confirm = within(dialog).getByRole('button', { name: 'Extender' }) as HTMLButtonElement
+    const suggested = date.value
+    expect(suggested).toBe(addDays(todayIso(), 20))
+    fireEvent.change(date, { target: { value: addDays(todayIso(), 91) } })
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(date, { target: { value: suggested } })
+    await userEvent.click(confirm)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(bodies).toEqual([{ endsOn: suggested, reason: 'Pidió más días' }])
+  })
+
+  it('suspende y reactiva; suspendida solo ofrece reactivar', async () => {
+    const bodies: unknown[] = []
+    const detail = { company: COMPANY, legalName: 'Comercial Demo SRL', email: 'contacto@example.com', payments: [] }
+    renderApp('/platform/companies/2')
+    server.use(
+      http.post(apiUrl('/platform/companies/2/open'), () => ok(detail)),
+      http.put(apiUrl('/platform/companies/2/suspension'), async ({ request }) => {
+        const body = await request.json() as { suspended: boolean }
+        bodies.push(body)
+        return ok({ ...detail, company: { ...COMPANY, status: body.suspended ? 'SUSPENDED' : 'ACTIVE' } })
+      }),
+    )
+    await userEvent.type(await screen.findByLabelText(/^Motivo/), 'Revisar un reclamo')
+    await userEvent.click(screen.getByRole('button', { name: 'Ver ficha' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Suspender empresa' }))
+    expect(screen.queryByRole('button', { name: 'Extender la prueba' })).toBeNull()
+    await userEvent.type(within(screen.getByRole('dialog')).getByLabelText(/^Motivo/), 'Uso indebido')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Suspender' }))
+    expect(await screen.findByText('Suspendida')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Dar Pro sin costo' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Reactivar empresa' }))
+    await userEvent.type(within(screen.getByRole('dialog')).getByLabelText(/^Motivo/), 'Se resolvió')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivar' }))
+    expect(await screen.findByText('Activa')).toBeTruthy()
+    expect(bodies).toEqual([{ suspended: true, reason: 'Uso indebido' }, { suspended: false, reason: 'Se resolvió' }])
+  })
+
   it('suscripciones: cobros con su motivo de rechazo y las empresas por revisar', async () => {
     const { queries } = renderApp('/platform/subscriptions')
     expect(await screen.findByText('Fondos insuficientes')).toBeTruthy()
@@ -222,7 +279,7 @@ describe('pantallas del panel', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Renovaciones fallidas' }))
     await waitFor(() => expect(queries.at(-1)).toBe('?size=20&situation=RENEWAL_FAILED'))
     expect(await screen.findByRole('columnheader', { name: 'Queda en solo lectura' })).toBeTruthy()
-    expect(screen.getByText('25/12/2026')).toBeTruthy()
+    expect(await screen.findByText('25/12/2026')).toBeTruthy()
   })
 
   it('el registro dice quién, qué y por qué', async () => {

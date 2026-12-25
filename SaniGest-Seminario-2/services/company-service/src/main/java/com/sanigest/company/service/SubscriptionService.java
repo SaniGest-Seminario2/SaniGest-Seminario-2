@@ -1,6 +1,7 @@
 package com.sanigest.company.service;
 
 import com.sanigest.company.config.SubscriptionProperties;
+import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.dtos.RenewalCharge;
 import com.sanigest.company.dtos.SubscriptionView;
 import com.sanigest.company.entity.Company;
@@ -27,6 +28,7 @@ import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +48,14 @@ public class SubscriptionService {
     static final String NOT_RENEWABLE = "La suscripción no está activa: elija un plan y pague para reactivarla";
     static final String CHECKOUT_EXPIRED = "checkoutId: El pago venció; inícielo de nuevo";
     static final String ASSISTANT_EXHAUSTED = "La empresa ya usó las %d preguntas al asistente que incluye su plan este mes";
-    static final String ASSISTANT_READ_ONLY = "La suscripción de la empresa venció: el asistente vuelve al reactivarla";
+    static final String ASSISTANT_READ_ONLY = "La empresa está en solo lectura: el asistente vuelve al reactivarla";
+    static final String SUSPENDED = "SaniGest suspendió esta empresa: no se puede pagar hasta que la reactive";
+    static final String MESSAGE_LENGTH = "message: Escriba el mensaje, de 10 a 1000 caracteres";
+    static final String SUPPORT_COOLDOWN = "Ya envió un mensaje hace poco: espere unos minutos para enviar otro";
+    private static final int MIN_MESSAGE = 10;
+    private static final int MAX_MESSAGE = 1000;
+    static final Duration SUPPORT_INTERVAL = Duration.ofMinutes(10);
+    private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n]]");
     private static final Duration CHECKOUT_TTL = Duration.ofMinutes(30);
     /** Evita avisar de golpe a las empresas que ya llevaban tiempo vencidas. */
     private static final Duration NOTICE_TOLERANCE = Duration.ofDays(1);
@@ -114,6 +123,7 @@ public class SubscriptionService {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
         Instant now = clock.instant();
         var subscription = locked(companyId);
+        requireNotSuspended(subscription);
         if (canUpgrade(subscription, now) && plan == SubscriptionPlan.PRO) {
             // Vence, como tarde, con el periodo: el precio es la parte que queda de este, no del siguiente.
             Instant end = subscription.getPeriodEnd();
@@ -139,6 +149,7 @@ public class SubscriptionService {
         }
         if (!checkout.isCompleted()) {
             var subscription = subscriptions.findById(companyId).orElseThrow(SubscriptionService::notFound);
+            requireNotSuspended(subscription);
             // Con el pago abierto, SaniGest le dio Pro sin costo u otro pago ya amplió el plan: no se cobra.
             if (subscription.isComplimentary() || (checkout.isUpgrade() && !canUpgrade(subscription, clock.instant()))) {
                 throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
@@ -187,7 +198,8 @@ public class SubscriptionService {
 
     @Transactional(readOnly = true)
     public List<RenewalCharge> dueRenewals(int limit) {
-        return subscriptions.findByComplimentaryFalseAndNextChargeAtLessThanEqualOrderByNextChargeAt(clock.instant(), Limit.of(limit)).stream()
+        return subscriptions.findByComplimentaryFalseAndSuspendedFalseAndNextChargeAtLessThanEqualOrderByNextChargeAt(
+                clock.instant(), Limit.of(limit)).stream()
             .map(s -> new RenewalCharge(s.getCompanyId(), s.getNextPlan(), properties.priceOf(s.getNextPlan()),
                 s.getCardToken(), s.getFailedRenewals(), "renewal:" + s.getCompanyId() + ":"
                     + s.getPeriodEnd().toEpochMilli() + ":" + s.getFailedRenewals()))
@@ -198,9 +210,9 @@ public class SubscriptionService {
     public void applyRenewal(RenewalCharge charge, PaymentResult result) {
         var subscription = locked(charge.companyId());
         Instant now = clock.instant();
-        boolean stillDue = subscription.getNextChargeAt() != null && !subscription.getNextChargeAt().isAfter(now)
+        boolean stillDue = !subscription.isSuspended() && subscription.getNextChargeAt() != null && !subscription.getNextChargeAt().isAfter(now)
             && subscription.getFailedRenewals() == charge.failedRenewals();
-        // Un rechazo que llega tarde (otra instancia lo registró o el propietario ya pagó) no cuenta. Un cobro
+        // Un rechazo que llega tarde (otra instancia lo registró, el propietario ya pagó o se suspendió) no cuenta. Un cobro
         // aprobado se aplica siempre: el dinero ya salió de la tarjeta.
         if (!result.approved() && !stillDue) {
             return;
@@ -237,6 +249,22 @@ public class SubscriptionService {
         }
     }
 
+    /** Mensaje de la empresa a SaniGest, por correo. Uno cada {@link #SUPPORT_INTERVAL}, aunque lo escriban dos personas. */
+    @Transactional
+    public void contactSupport(Long companyId, CurrentUserIdentity actor, String message) {
+        authorization.requirePermission(companyId, actor.userId(), CompanyPermission.SUBSCRIPTION_READ);
+        String text = CONTROL.matcher(message.replace("\r\n", "\n")).replaceAll(" ").strip();
+        if (text.length() < MIN_MESSAGE || text.length() > MAX_MESSAGE) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MESSAGE_LENGTH);
+        }
+        var subscription = locked(companyId);
+        Instant now = clock.instant();
+        if (!subscription.requestSupport(now, SUPPORT_INTERVAL)) {
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, SUPPORT_COOLDOWN);
+        }
+        notices.supportRequest(subscription, properties.supportEmail(), text, actor.email(), now);
+    }
+
     /**
      * Cuenta la pregunta antes de hacerla, de forma atómica. Con la suscripción vencida no hay asistente: cada respuesta
      * tiene un costo.
@@ -260,9 +288,15 @@ public class SubscriptionService {
         subscriptions.returnAssistantQuestion(companyId, SubscriptionProperties.month(clock.instant()));
     }
 
+    private static void requireNotSuspended(CompanySubscription subscription) {
+        if (subscription.isSuspended()) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SUSPENDED);
+        }
+    }
+
     /** Solo dentro de un periodo pagado: en la gracia o sin pagar se elige el plan con un pago normal. */
     private static boolean canUpgrade(CompanySubscription s, Instant now) {
-        return s.isPaid() && s.getPlan() == SubscriptionPlan.BASIC && now.isBefore(s.getPeriodEnd());
+        return !s.isSuspended() && s.isPaid() && s.getPlan() == SubscriptionPlan.BASIC && now.isBefore(s.getPeriodEnd());
     }
 
     /** Registra el intento. {@code true} si se aprobó y no se había aplicado ya. */
@@ -301,7 +335,8 @@ public class SubscriptionService {
             payments.findTop12ByCompanyIdOrderByCreatedAtDesc(s.getCompanyId()),
             access.activeUsers(s.getCompanyId()),
             subscriptions.assistantQuestions(s.getCompanyId(), SubscriptionProperties.month(now)),
-            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null, s.isComplimentary());
+            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null, s.isComplimentary(),
+            s.getSuspensionReason());
     }
 
     private static ServiceException notFound() {

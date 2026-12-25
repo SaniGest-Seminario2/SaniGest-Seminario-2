@@ -38,6 +38,8 @@ export type PlatformCompany = {
   createdAt: string
   /** Pro sin costo, dado por SaniGest: no vence ni se cobra. */
   complimentary: boolean
+  /** Tiene o tuvo un plan pagado; si no, se puede extender su prueba. */
+  paid: boolean
 }
 
 export type PlatformCompanyDetail = {
@@ -50,7 +52,7 @@ export type PlatformCompanyDetail = {
 export type PlatformPayment = { companyId: number; companyName: string; payment: SubscriptionPaymentBody }
 
 export type PlatformActionCode = 'SUMMARY_VIEWED' | 'COMPANIES_VIEWED' | 'COMPANY_OPENED' | 'PAYMENTS_VIEWED' | 'ACCESSES_VIEWED'
-  | 'COMPLIMENTARY_GRANTED' | 'COMPLIMENTARY_REVOKED'
+  | 'COMPLIMENTARY_GRANTED' | 'COMPLIMENTARY_REVOKED' | 'TRIAL_EXTENDED' | 'COMPANY_SUSPENDED' | 'COMPANY_REACTIVATED'
 
 export type PlatformAccessEntry = {
   id: string
@@ -65,11 +67,12 @@ export type PlatformAccessEntry = {
 export const SITUATIONS = ['TRIAL_ENDING', 'RENEWAL_FAILED', 'CANCELLATION', 'COMPLIMENTARY'] as const
 export type Situation = (typeof SITUATIONS)[number]
 
-export const PLATFORM_STATUSES = ['ACTIVE', 'TRIAL', 'PAST_DUE', 'READ_ONLY', 'CANCELED'] as const satisfies readonly SubscriptionStatus[]
+export const PLATFORM_STATUSES = ['ACTIVE', 'TRIAL', 'PAST_DUE', 'READ_ONLY', 'CANCELED', 'SUSPENDED'] as const satisfies readonly SubscriptionStatus[]
 
 /** Como las ve SaniGest: "Solo lectura" es lo que le pasa a la empresa; aquí interesa que venció. */
 export const PLATFORM_STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
   ACTIVE: 'Activa', TRIAL: 'En prueba', PAST_DUE: 'Pago pendiente', READ_ONLY: 'Vencida', CANCELED: 'Cancelada',
+  SUSPENDED: 'Suspendida',
 }
 
 export const ACTION_LABELS: Readonly<Record<PlatformActionCode, string>> = {
@@ -80,7 +83,12 @@ export const ACTION_LABELS: Readonly<Record<PlatformActionCode, string>> = {
   ACCESSES_VIEWED: 'Vio este registro',
   COMPLIMENTARY_GRANTED: 'Dio Pro sin costo a',
   COMPLIMENTARY_REVOKED: 'Quitó Pro sin costo a',
+  TRIAL_EXTENDED: 'Extendió la prueba de',
+  COMPANY_SUSPENDED: 'Suspendió a',
+  COMPANY_REACTIVATED: 'Reactivó a',
 }
 
 export const REASON_MIN = 5
 export const REASON_MAX = 200
+/** Desde hoy; lo valida company-service. */
+export const TRIAL_MAX_DAYS = 90

@@ -205,6 +205,11 @@ public class CompanyServiceClient {
     }
 
     /** Cada llamada lleva el deadline, el {@code authorization} del usuario y la correlación del {@code Context}. */
+    public void contactSupport(ContactSupportRequest request, String authorization,
+            StreamObserver<ContactSupportResponse> observer) {
+        authenticatedStub(authorization).contactSupport(request, observer);
+    }
+
     private CompanyServiceGrpc.CompanyServiceStub authenticatedStub(String authorization) {
         return GrpcClient.withTimeout(CompanyServiceGrpc.newStub(client.channel()), timeout)
             .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor());

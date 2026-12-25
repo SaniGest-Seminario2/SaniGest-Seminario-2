@@ -46,6 +46,8 @@ también el código. Hay que revisarlo antes de producción.
 | `GET /platform/companies?q&status&plan&situation&page&size` | Empresas con plan, estado, usuarios, consumo del mes y última actividad |
 | `POST /platform/companies/{id}/open` `{"reason": "..."}` | Ficha de una empresa y sus últimos cobros. Exige el motivo (5 a 200 caracteres) |
 | `PUT /platform/companies/{id}/complimentary` `{"complimentary": true, "reason": "..."}` | Da (`true`) o quita (`false`) Pro sin costo. Devuelve la ficha |
+| `PUT /platform/companies/{id}/trial` `{"endsOn": "2027-01-31", "reason": "..."}` | Extiende la prueba hasta el final de ese día. Devuelve la ficha |
+| `PUT /platform/companies/{id}/suspension` `{"suspended": true, "reason": "..."}` | Suspende (`true`) o reactiva (`false`) la empresa. Devuelve la ficha |
 | `GET /platform/payments?result=APPROVED\|DECLINED&page&size` | Cobros de las suscripciones |
 | `GET /platform/accesses?page&size` | Registro de accesos |
 
@@ -62,6 +64,25 @@ la ficha, con motivo, y queda en el registro.
   tiene los días de gracia para pagar antes de quedar en solo lectura.
 - Cuenta como activa, pero no en el ingreso esperado ni en las pruebas que terminan pagando.
 
+## Extender la prueba
+
+Para empresas sin plan pagado, también si la prueba ya venció. Se elige la nueva fecha de fin: posterior a la actual y a no más
+de 90 días de hoy. No se puede con Pro sin costo ni con la empresa suspendida (409).
+
+## Suspender y reactivar
+
+`company_subscriptions.suspended`. No borra nada.
+
+- Mientras dure: la empresa queda en solo lectura (puede consultar y exportar), no se le cobra, no puede pagar y no recibe
+  avisos de vencimiento. Vale aunque no haya pasarela de pago y aunque tenga Pro sin costo.
+- La prueba o el periodo pagado siguen corriendo. No se devuelve lo pagado.
+- Al reactivarla vuelve a lo que le quedaba, con su renovación automática como estaba. Si ya terminó, no se cobra nada: tiene
+  los días de gracia para pagar.
+- El propietario y los administradores ven el motivo que se escribió al suspender; el resto del equipo, solo que la empresa
+  está en solo lectura. El motivo de reactivar es interno. No se le envía ningún correo.
+- Desde ese aviso pueden escribir a SaniGest. El mensaje llega a `SUPPORT_EMAIL` (en local, a Mailpit) con un enlace a esta
+  ficha, y al responder el correo se contesta a quien escribió.
+
 ## Qué significa cada dato
 
 - **Ingreso mensual esperado**: precio del plan que se cobrará a cada empresa que paga y tiene la renovación activa.
@@ -76,12 +97,10 @@ la ficha, con motivo, y queda en el registro.
 
 ## Registro de accesos
 
-`platform_accesses` guarda quién, cuándo, qué y por qué. Abrir una empresa y dar o quitar Pro sin costo
-se anotan siempre, con su motivo; las pantallas
-generales, una vez por persona y hora. Un trigger rechaza modificar, borrar o vaciar la tabla. Si no se puede anotar, no se
+`platform_accesses` guarda quién, cuándo, qué y por qué. Abrir una empresa y cualquier cambio sobre ella
+se anotan siempre, con su motivo; las pantallas generales, una vez por persona y hora. Un trigger rechaza modificar, borrar o vaciar la tabla. Si no se puede anotar, no se
 muestra nada.
 
 ## Pendiente
 
-- Extender la prueba, suspender y reactivar una empresa.
 - Entrada de soporte a una empresa, con su permiso, por tiempo limitado y registrada.

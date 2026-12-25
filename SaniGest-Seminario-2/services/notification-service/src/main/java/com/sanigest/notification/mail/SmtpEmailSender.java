@@ -50,7 +50,7 @@ import com.sanigest.notification.policy.SmtpTargetPolicy;
  *   <li>Modo CAPTURE y destino autorizado ({@link SmtpTargetPolicy}) sobre el emisor <b>efectivo</b>.</li>
  *   <li>Destinatario, asunto y contenido del {@link RenderedEmail}: se <b>rechazan</b>, nunca se sanean ni se
  *       sustituyen.</li>
- *   <li>Mensaje MIME: From (solo de configuración), un único To, Subject y Date; cuerpo {@code multipart/alternative}
+ *   <li>Mensaje MIME: From (solo de configuración), un único To, Reply-To si el correo lo lleva, Subject y Date; cuerpo {@code multipart/alternative}
  *       con {@code text/plain} y {@code text/html} en UTF-8 (este, con su imagen en {@code multipart/related} si lleva); {@code Message-ID} propio.</li>
  *   <li>Un único {@code JavaMailSender.send}; los fallos se clasifican ({@link SmtpFailureClassifier}).</li>
  * </ol>
@@ -127,8 +127,10 @@ public class SmtpEmailSender implements EmailSender {
         String subject = subject(email.subject());
         requireContent(email.htmlBody(), email.textBody());
 
+        InternetAddress replyTo = email.replyTo() == null ? null : recipient(email.replyTo());
+
         String messageId = newMessageId();
-        MimeMessage message = prepare(recipient, subject, email, messageId);
+        MimeMessage message = prepare(recipient, replyTo, subject, email, messageId);
         try {
             mailSender.send(message);
         } catch (RuntimeException e) {
@@ -203,12 +205,13 @@ public class SmtpEmailSender implements EmailSender {
 
     // ---------- mensaje MIME ----------
 
-    private MimeMessage prepare(InternetAddress recipient, String subject, RenderedEmail email, String messageId) {
+    private MimeMessage prepare(InternetAddress recipient, InternetAddress replyTo, String subject, RenderedEmail email, String messageId) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             var helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_NO, CHARSET);
             helper.setFrom(properties.fromAddress(), properties.fromName());
             helper.setTo(recipient);
+            if (replyTo != null) helper.setReplyTo(replyTo);
             helper.setSubject(subject);
             helper.setSentDate(Date.from(clock.instant()));
 

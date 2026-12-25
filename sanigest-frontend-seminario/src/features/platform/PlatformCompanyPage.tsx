@@ -7,7 +7,7 @@ import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
 import { formatDate } from '@/shared/lib/formatDate'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, TextAreaField } from '@/shared/ui'
-import { ComplimentaryPlan } from './ComplimentaryPlan'
+import { CompanyActions } from './CompanyActions'
 import { formatActivity, formatUsage } from './companyColumns'
 import { PAYMENT_COLUMNS } from './paymentColumns'
 import styles from './platform.module.css'
@@ -27,7 +27,7 @@ function PlatformCompanyPage({ companyId }: { companyId: number }) {
   const listPath = listPathFrom(useLocation().state, LIST)
   const [open, { data, error, isLoading }] = useOpenPlatformCompanyMutation()
   const [reason, setReason] = useState('')
-  // Dar o quitar Pro devuelve la ficha ya cambiada.
+  // Cada acción devuelve la ficha ya cambiada.
   const [changed, setChanged] = useState<PlatformCompanyDetail | null>(null)
   const detail = changed ?? data
   const valid = reason.trim().length >= REASON_MIN
@@ -68,7 +68,9 @@ function CompanyCard({ detail: { company: c, legalName, email, payments }, onCha
         { label: 'Última actividad', value: formatActivity(c) },
         { label: 'Plan', value: PLAN_LABELS[c.plan] },
         ...(c.complimentary ? [{ label: 'Cobro', value: 'Sin costo: no vence ni se cobra' }] : [
-          { label: 'Fin del periodo', value: formatDate(c.periodEnd) },
+          { label: c.paid ? 'Fin del periodo' : 'Fin de la prueba', value: formatDate(c.periodEnd) },
+        ]),
+        ...(c.complimentary || c.status === 'SUSPENDED' ? [] : [
           { label: 'Queda en solo lectura', value: c.autoRenew && c.failedRenewals === 0 ? 'Si falla la renovación' : formatDate(c.blockedAt) },
           { label: 'Renovación automática', value: c.autoRenew ? 'Sí' : 'No' },
         ]),
@@ -77,7 +79,7 @@ function CompanyCard({ detail: { company: c, legalName, email, payments }, onCha
         { label: 'Facturas este mes', value: formatUsage(c.invoices) },
         { label: 'Preguntas al asistente este mes', value: formatUsage(c.assistantQuestions) },
       ]} />
-      <ComplimentaryPlan company={c} onChange={onChange} />
+      <CompanyActions company={c} onChange={onChange} />
       <h3 className={styles.heading}>Últimos cobros</h3>
       {payments.length === 0
         ? <p>Todavía no se le ha cobrado.</p>

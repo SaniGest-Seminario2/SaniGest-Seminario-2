@@ -4,6 +4,7 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesRequest;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesResponse;
+import com.sanigest.contract.company.v1.ExtendTrialRequest;
 import com.sanigest.contract.company.v1.GetPlatformSummaryRequest;
 import com.sanigest.contract.company.v1.ListPlatformAccessesRequest;
 import com.sanigest.contract.company.v1.ListPlatformCompaniesRequest;
@@ -12,6 +13,7 @@ import com.sanigest.contract.company.v1.ListPlatformPaymentsRequest;
 import com.sanigest.contract.company.v1.OpenPlatformCompanyRequest;
 import com.sanigest.contract.company.v1.PlatformCompany;
 import com.sanigest.contract.company.v1.PlatformCompanyDetailResponse;
+import com.sanigest.contract.company.v1.SetCompanySuspensionRequest;
 import com.sanigest.contract.company.v1.SetComplimentaryPlanRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PlatformRestMapper;
@@ -19,6 +21,8 @@ import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.PlatformUsageServiceClient;
 import com.sanigest.grpc.company.PlatformServiceClient;
 import com.sanigest.http.response.ApiResponse;
+
+import io.grpc.stub.StreamObserver;
 
 import java.util.List;
 import java.util.Map;
@@ -131,23 +135,60 @@ public class PlatformGatewayController {
     public Mono<ResponseEntity<ApiResponse<?>>> complimentary(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
+        return change(companyId, authorization, body, "complimentary", RequestShape::requiredBoolean,
+            "SetComplimentaryPlan", "Plan actualizado", (id, complimentary, reason, observer) -> client.setComplimentaryPlan(
+                SetComplimentaryPlanRequest.newBuilder().setCompanyId(id).setComplimentary(complimentary).setReason(reason)
+                    .build(), authorization, observer));
+    }
+
+    /** Extiende la prueba hasta el final de ese día. Cuerpo: {@code {endsOn, reason}}, con la fecha AAAA-MM-DD. */
+    @PutMapping("/companies/{companyId}/trial")
+    public Mono<ResponseEntity<ApiResponse<?>>> trial(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        return change(companyId, authorization, body, "endsOn", RequestShape::requiredText,
+            "ExtendTrial", "Prueba extendida", (id, endsOn, reason, observer) -> client.extendTrial(
+                ExtendTrialRequest.newBuilder().setCompanyId(id).setEndsOn(endsOn).setReason(reason).build(),
+                authorization, observer));
+    }
+
+    /** Suspende o reactiva. Cuerpo: {@code {suspended, reason}}. */
+    @PutMapping("/companies/{companyId}/suspension")
+    public Mono<ResponseEntity<ApiResponse<?>>> suspension(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        return change(companyId, authorization, body, "suspended", RequestShape::requiredBoolean,
+            "SetCompanySuspension", "Empresa actualizada", (id, suspended, reason, observer) -> client.setCompanySuspension(
+                SetCompanySuspensionRequest.newBuilder().setCompanyId(id).setSuspended(suspended).setReason(reason).build(),
+                authorization, observer));
+    }
+
+    private interface FieldReader<V> {
+        V read(RequestShape shape, Map<String, Object> json, String field);
+    }
+
+    private interface Change<V> {
+        void send(long companyId, V value, String reason, StreamObserver<PlatformCompanyDetailResponse> observer);
+    }
+
+    /** Un cambio sobre una empresa: un dato y su motivo. Devuelve la ficha ya cambiada. */
+    private <V> Mono<ResponseEntity<ApiResponse<?>>> change(String companyId, String authorization,
+            Mono<Map<String, Object>> body, String field, FieldReader<V> reader, String operation, String message,
+            Change<V> change) {
         if (RequestShape.missing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticated());
         }
         return RequestShape.withJsonBody(body, json -> {
             var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("complimentary", "reason"));
+            shape.onlyAllowed(json, Set.of(field, "reason"));
             long id = shape.companyId(companyId);
-            boolean complimentary = shape.requiredBoolean(json, "complimentary");
+            V value = reader.read(shape, json, field);
             String reason = shape.requiredText(json, "reason");
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
-            var request = SetComplimentaryPlanRequest.newBuilder().setCompanyId(id).setComplimentary(complimentary)
-                .setReason(reason).build();
-            return withInvoices(GatewayGrpcCalls.<PlatformCompanyDetailResponse>unary("SetComplimentaryPlan",
-                    observer -> client.setComplimentaryPlan(request, authorization, observer), HttpStatus.OK,
-                    "Plan actualizado", r -> r),
+            return withInvoices(GatewayGrpcCalls.<PlatformCompanyDetailResponse>unary(operation,
+                    observer -> change.send(id, value, reason, observer), HttpStatus.OK, message, r -> r),
                 PlatformCompanyDetailResponse.class, r -> List.of(id), authorization, PlatformRestMapper::detail);
         });
     }

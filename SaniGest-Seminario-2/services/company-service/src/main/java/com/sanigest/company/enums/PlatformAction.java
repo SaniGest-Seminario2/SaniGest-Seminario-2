@@ -10,5 +10,9 @@ public enum PlatformAction {
     ACCESSES_VIEWED,
     /** Dio o quitó el plan Pro sin costo: llevan empresa y motivo. */
     COMPLIMENTARY_GRANTED,
-    COMPLIMENTARY_REVOKED
+    COMPLIMENTARY_REVOKED,
+    /** Cambios sobre una empresa: llevan empresa y motivo. */
+    TRIAL_EXTENDED,
+    COMPANY_SUSPENDED,
+    COMPANY_REACTIVATED
 }

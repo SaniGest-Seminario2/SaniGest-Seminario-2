@@ -44,6 +44,15 @@ public class CompanySubscription {
     @ColumnDefault("false")
     @Column(nullable = false) private boolean complimentary;
 
+    /** Suspendida por SaniGest: solo lectura, sin cobros ni avisos. Las fechas siguen corriendo debajo. */
+    @ColumnDefault("false")
+    @Column(nullable = false) private boolean suspended;
+    /** Lo ve la empresa. {@code null} si no está suspendida. */
+    @Column(name = "suspension_reason", length = 200) private String suspensionReason;
+
+    /** Último mensaje de la empresa a SaniGest: limita cada cuánto puede escribir. */
+    @Column(name = "support_requested_at") private Instant supportRequestedAt;
+
     @Column(name = "card_token", length = 200) private String cardToken;
     @Column(name = "card_brand", length = 30) private String cardBrand;
     @Column(name = "card_last4", length = 4) private String cardLast4;
@@ -73,6 +82,9 @@ public class CompanySubscription {
     }
 
     public SubscriptionStatus status(Instant now) {
+        if (suspended) {
+            return SubscriptionStatus.SUSPENDED;
+        }
         if (complimentary) {
             return SubscriptionStatus.ACTIVE;
         }
@@ -102,7 +114,7 @@ public class CompanySubscription {
      * @param tolerance pasado ese tiempo en solo lectura ya no se avisa: sería noticia vieja
      */
     public Kind dueNotice(Instant now, Duration reminder, Duration tolerance) {
-        if (complimentary) {
+        if (complimentary || suspended) {
             return null;
         }
         Kind due = null;
@@ -185,12 +197,47 @@ public class CompanySubscription {
         failedRenewals = 0;
     }
 
-    /**
-     * Vuelve a lo que le quedaba de prueba o de periodo pagado. Si ya no le queda nada, tiene la gracia completa para
-     * pagar en vez de bloquearse en el momento.
-     */
+    /** Vuelve a lo que le quedaba, con la gracia completa si ya no le queda nada. */
     public void revokeComplimentary(Instant now, Duration grace) {
         complimentary = false;
+        resume(now, grace);
+    }
+
+    /** {@code false} si ya envió un mensaje hace menos de {@code cooldown}. */
+    public boolean requestSupport(Instant now, Duration cooldown) {
+        if (supportRequestedAt != null && now.isBefore(supportRequestedAt.plus(cooldown))) {
+            return false;
+        }
+        supportRequestedAt = micros(now);
+        return true;
+    }
+
+    public void suspend(String reason) {
+        suspended = true;
+        suspensionReason = Objects.requireNonNull(reason, "reason");
+    }
+
+    /** Vuelve a lo que le quedaba, con la gracia completa si ya no le queda nada. */
+    public void reactivate(Instant now, Duration grace) {
+        suspended = false;
+        suspensionReason = null;
+        if (!complimentary) {
+            resume(now, grace);
+        }
+    }
+
+    /** Solo mientras no tenga un plan pagado. El aviso de fin de prueba volverá a enviarse. */
+    public void extendTrial(Instant newEnd, Duration grace) {
+        periodEnd = micros(newEnd);
+        graceUntil = periodEnd.plus(grace);
+        lastNotice = null;
+    }
+
+    /**
+     * Si la prueba o el periodo pagado terminó entretanto, no se cobra por sorpresa ni se bloquea en el momento: tiene la
+     * gracia completa para pagar.
+     */
+    private void resume(Instant now, Duration grace) {
         if (!now.isBefore(periodEnd)) {
             paid = false;
             autoRenew = false;
@@ -211,6 +258,8 @@ public class CompanySubscription {
     /** Plan que se aplica ahora. */
     public SubscriptionPlan getPlan() { return complimentary ? SubscriptionPlan.PRO : plan; }
     public boolean isComplimentary() { return complimentary; }
+    public boolean isSuspended() { return suspended; }
+    public String getSuspensionReason() { return suspensionReason; }
     public SubscriptionPlan getNextPlan() { return nextPlan; }
     public boolean isPaid() { return paid; }
     public Instant getPeriodEnd() { return periodEnd; }

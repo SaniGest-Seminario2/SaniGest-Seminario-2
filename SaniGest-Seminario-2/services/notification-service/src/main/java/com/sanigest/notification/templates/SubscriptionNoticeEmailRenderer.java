@@ -14,6 +14,7 @@ import com.sanigest.notification.enums.RenderingFailure;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
 import com.sanigest.notification.metrics.RenderingMetrics;
 import com.sanigest.notification.policy.EmailSubjectPolicy;
+import com.sanigest.notification.policy.RecipientPolicy;
 import com.sanigest.notification.validation.SubscriptionNoticeEventValidator;
 
 import java.time.Duration;
@@ -39,6 +40,8 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
 
     /** Pantalla de la suscripción en el frontend. */
     static final String SUBSCRIPTION_PATH = "/team/subscription";
+    /** Ficha de la empresa en el panel de los dueños de SaniGest (docs/platform-panel.md). */
+    static final String PLATFORM_COMPANY_PATH = "/platform/companies/";
     private static final Logger log = LoggerFactory.getLogger(SubscriptionNoticeEmailRenderer.class);
 
     /** Asunto y título del aviso, texto, botón y nombre de la fecha en el detalle ({@code null} = no se muestra). */
@@ -101,7 +104,10 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
         };
         String date = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy, h:mm a", template.locale())
             .format(instant(text(t, "date")).atZone(properties.zone()));
-        Copy copy = copy(kind(text(t, "kind")), company, date);
+        Kind kind = kind(text(t, "kind"));
+        boolean support = kind == Kind.SUPPORT_REQUEST;
+        String replyTo = support ? email(text(t, "replyTo")) : null;
+        Copy copy = support ? supportRequest(company, replyTo) : copy(kind, company, date);
 
         Map<String, Object> v = new HashMap<>();
         v.put("applicationName", CompanyInvitationEmailRenderer.APPLICATION_NAME);
@@ -110,7 +116,7 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
         v.put("message", copy.message());
         v.put("planName", plan);
         v.put("actionLabel", copy.action());
-        v.put("actionLink", frontend.baseUrl() + SUBSCRIPTION_PATH);
+        v.put("actionLink", frontend.baseUrl() + (support ? PLATFORM_COMPANY_PATH + n.referenceId() : SUBSCRIPTION_PATH));
         if (copy.dateLabel() != null) {
             v.put("dateLabel", copy.dateLabel());
             v.put("date", date);
@@ -122,8 +128,10 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
         String reason = optional(t, "declineReason");
         if (reason != null) v.put("declineReason", reason);
 
+        if (support) v.put("supportMessage", text(t, "message"));
+
         return new RenderedEmail(n.notificationId(), template, n.recipient(), EmailSubjectPolicy.requireSafe(copy.subject()),
-            templates.renderHtml(template, v), templates.renderText(template, v));
+            templates.renderHtml(template, v), templates.renderText(template, v), null, replyTo);
     }
 
     /** La fecha acaba en "a. m." o "p. m.": no puede cerrar una frase, o quedarían dos puntos seguidos. */
@@ -148,7 +156,22 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
                 "La tarjeta fue rechazada. Lo volveremos a intentar, pero puedes pagar ahora con otra tarjeta. Si no se "
                     + "completa el pago antes del " + date + ", la empresa quedará en solo lectura.", "Pagar ahora",
                 "Fecha límite para pagar");
+            case SUPPORT_REQUEST -> throw new IllegalArgumentException("No es un aviso para la empresa");
         };
+    }
+
+    /** El único que recibe SaniGest y no la empresa. */
+    private static Copy supportRequest(String company, String replyTo) {
+        return new Copy("Mensaje de " + company, "Mensaje de " + company,
+            replyTo + " escribió desde SaniGest. Responde a este correo para contestarle.", "Abrir la ficha", "Enviado");
+    }
+
+    private static String email(String value) {
+        try {
+            return RecipientPolicy.normalize(NotificationChannel.EMAIL, value);
+        } catch (IllegalArgumentException e) {
+            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        }
     }
 
     private static Kind kind(String value) {

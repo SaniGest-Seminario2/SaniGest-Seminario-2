@@ -8,15 +8,16 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, ConfirmDialog, DetailList, Panel, Spinner, type DetailItem } from '@/shared/ui'
 import { useGetSubscriptionQuery, useStartCheckoutMutation, useUpdateRenewalMutation } from './api/subscriptionApi'
-import { PLAN_LABELS, STATUS_LABELS, type CheckoutBody, type PlanBody, type PlanCode, type SubscriptionBody } from './model/types'
+import { PLAN_LABELS, STATUS_LABELS, suspendedText, type CheckoutBody, type PlanBody, type PlanCode, type SubscriptionBody } from './model/types'
 import { PlanCards } from './PlanCards'
 import { PlanUsage } from './PlanUsage'
 import { SimulatedPaymentDialog } from './SimulatedPaymentDialog'
 import styles from './subscription.module.css'
 
-const TONES = { TRIAL: 'info', ACTIVE: 'success', PAST_DUE: 'warning', READ_ONLY: 'danger', CANCELED: 'neutral' } as const
+const TONES = { TRIAL: 'info', ACTIVE: 'success', PAST_DUE: 'warning', READ_ONLY: 'danger', CANCELED: 'neutral', SUSPENDED: 'danger' } as const
 
 function summary(s: SubscriptionBody): string {
+  if (s.status === 'SUSPENDED') return suspendedText(s)
   if (s.complimentary) return `SaniGest te da el plan ${PLAN_LABELS[s.plan]} sin costo. No vence y no se te cobrará.`
   const end = formatDateTime(s.periodEnd)
   switch (s.status) {
@@ -51,6 +52,7 @@ export function SubscriptionTab() {
   }
 
   const active = subscription.status === 'ACTIVE'
+  const suspended = subscription.status === 'SUSPENDED'
   const pay = async (plan: PlanCode) => {
     const { data } = await startCheckout({ companyId, plan })
     if (data) setCheckout(data)
@@ -98,10 +100,10 @@ export function SubscriptionTab() {
           <h2>Mi suscripción</h2>
           <Badge tone={TONES[subscription.status]}>{STATUS_LABELS[subscription.status]}</Badge>
         </div>
-        {subscription.paymentsAvailable
+        {subscription.paymentsAvailable || suspended
           ? <p>{summary(subscription)}</p>
           : <Alert>Los pagos con tarjeta aún no están disponibles. Mientras tanto puedes usar SaniGest sin límites de tiempo.</Alert>}
-        {!canManage && <Alert>Solo el propietario de la empresa puede pagar o cambiar el plan.</Alert>}
+        {!canManage && !suspended && <Alert>Solo el propietario de la empresa puede pagar o cambiar el plan.</Alert>}
         {starting.error && <Alert variant="error">{getErrorMessage(starting.error, { 409: 'La empresa ya tiene una suscripción activa.' })}</Alert>}
         {renewal.error && <Alert variant="error">{getErrorMessage(renewal.error, { 409: 'La suscripción ya no está activa: elige un plan y paga.' })}</Alert>}
         <DetailList items={details} />
@@ -115,7 +117,7 @@ export function SubscriptionTab() {
         )}
       </Panel>
 
-      {!subscription.complimentary && (
+      {!subscription.complimentary && !suspended && (
         <Panel className={styles.panel}>
           <h3>Planes</h3>
           <PlanCards subscription={subscription} action={action} />

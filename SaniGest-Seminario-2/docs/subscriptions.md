@@ -52,6 +52,7 @@ El estado no se guarda; se calcula de las fechas, así que vence a su hora aunqu
 | `PAST_DUE` | Venció la prueba o se rechazó la renovación; 5 días de gracia | Sí |
 | `READ_ONLY` | Terminó la gracia, o el RNC/cédula ya había usado su prueba | No |
 | `CANCELED` | Canceló la renovación y terminó el periodo pagado | No |
+| `SUSPENDED` | La suspendió SaniGest ([platform-panel.md](platform-panel.md#suspender-y-reactivar)). No se arregla pagando | No |
 
 En solo lectura quedan los permisos de consulta, `REPORTS_EXPORT`, los de suscripción y los necesarios para dejar válida una
 factura ya emitida que la DGII rechazó: `CUSTOMERS_UPDATE` e `INVOICES_RESEND` (`CompanyRolePermissions.ALLOWED_WHEN_READ_ONLY`). Un permiso nuevo queda bloqueado hasta agregarlo ahí. Los demás
@@ -65,6 +66,7 @@ servicios no cambian: reciben la decisión por `CheckPermissions`.
 - Pagar el Básico durante la prueba aplica sus límites desde ese momento.
 - Bajar de plan se aplica en la próxima renovación. Cancelar conserva el periodo pagado y se puede deshacer.
 - SaniGest puede dar a una empresa Pro sin costo: no vence ni se cobra ([platform-panel.md](platform-panel.md#pro-sin-costo)).
+- SaniGest puede extender una prueba, o suspender y reactivar una empresa, desde el mismo panel.
 - Solo el OWNER paga o cambia la renovación (`SUBSCRIPTION_MANAGE`); el ADMIN consulta (`SUBSCRIPTION_READ`).
 - SaniGest nunca recibe el número de la tarjeta: guarda el token de la pasarela, la marca y los últimos 4 dígitos.
 
@@ -81,6 +83,7 @@ guarda el correo del propietario.
 | `READ_ONLY` | La empresa quedó en solo lectura |
 | `PAYMENT_APPROVED` | Cada cobro aprobado: primer pago, paso a Pro o renovación |
 | `RENEWAL_DECLINED` | Primer rechazo de una renovación. Los reintentos diarios no repiten el correo |
+| `SUPPORT_REQUEST` | La empresa escribió a SaniGest. Llega a `SUPPORT_EMAIL` y se responde a quien lo escribió (`Reply-To`) |
 
 - Cada aviso de vencimiento sale una vez por periodo (`company_subscriptions.last_notice`, que se borra al pagar).
 - No se avisa de un rechazo al pagar en pantalla, ni a una empresa creada sin prueba: ya lo ven en el momento.
@@ -99,6 +102,10 @@ guarda el correo del propietario.
 | POST | `/companies/{id}/subscription/checkouts` | `{"plan": "BASIC"}` |
 | POST | `/companies/{id}/subscription/checkouts/{checkoutId}/confirm` | `{"result": "APPROVED"}` |
 | PUT | `/companies/{id}/subscription/renewal` | `{"autoRenew": true, "plan": "PRO"}` |
+| POST | `/companies/{id}/subscription/support` | `{"message": "..."}` (10 a 1000 caracteres) |
+
+`support` envía un mensaje a SaniGest. Lo usan el propietario y los administradores, también con la empresa suspendida; uno
+cada 10 minutos por empresa (429). Responde 202. En la web, el botón está en el aviso de empresa suspendida.
 
 Un pago rechazado responde 200 con `approved: false` y `declineReason`. Confirmar dos veces el mismo pago cobra una vez.
 `GET /companies/{id}/permissions/me` incluye `readOnly`.
@@ -138,7 +145,8 @@ con un RNC que no hayas usado. Los correos se ven en Mailpit (http://localhost:8
 abierta y con una clave de idempotencia. Hoy solo existe `SimulatedPaymentGateway`, que no se crea con el perfil `prod`
 y solo se activa en local y en dev (`compose.dev.yml`).
 
-Con `COMPANY_PAYMENT_GATEWAY=none` (el valor por defecto, y el de producción) no se puede pagar y **no se bloquea a nadie**.
+Con `COMPANY_PAYMENT_GATEWAY=none` (el valor por defecto, y el de producción) no se puede pagar y **no se bloquea a nadie**, salvo
+a quien SaniGest suspenda.
 Antes de activar una pasarela real hay que decidir qué pasa con las empresas cuya prueba ya venció: quedarían en solo
 lectura de inmediato.
 
@@ -146,4 +154,3 @@ lectura de inmediato.
 
 - Pasarela real (Azul) y su página de pago.
 - Precios definitivos: los de `config-data/company-service.yml` son provisionales.
-- Extender la prueba, suspender y reactivar desde el [panel de plataforma](platform-panel.md), que hoy solo consulta.

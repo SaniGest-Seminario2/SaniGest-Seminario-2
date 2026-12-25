@@ -9,9 +9,9 @@ import java.util.UUID;
  * ({@code multipart/alternative} con {@link #textBody()} y {@link #htmlBody()}).
  * <ul>
  *   <li>Solo lo necesario para la entrega: destinatario (de {@code Notification.recipient}), asunto validado, cuerpos
- *       HTML y texto, y para trazabilidad {@code notificationId} y la plantilla usada. El remitente, Reply-To y demás
- *       cabeceras los fijará el emisor desde su configuración ({@code notification.mail.*}), nunca desde datos del
- *       evento. No hay CC/BCC ni destinatarios adicionales.</li>
+ *       HTML y texto, y para trazabilidad {@code notificationId} y la plantilla usada. El remitente y demás
+ *       cabeceras los fija el emisor desde su configuración ({@code notification.mail.*}), nunca desde datos del
+ *       evento; solo {@link #replyTo()} puede venir de él, para contestar a quien escribió a SaniGest. No hay CC/BCC ni destinatarios adicionales.</li>
  *   <li><b>Material sensible:</b> ambos cuerpos contienen el enlace de invitación con el token original (debe llegar al
  *       destinatario). {@link #toString()} no muestra cuerpos, asunto ni destinatario.</li>
  *   <li>No es {@link java.io.Serializable}, no es entidad JPA, no tiene getters JavaBean (un serializador JSON no
@@ -29,6 +29,7 @@ public final class RenderedEmail {
     private final String htmlBody;
     private final String textBody;
     private final InlineImage image;
+    private final String replyTo;
 
     /** PNG que el HTML muestra con {@code cid:<contentId>}: va dentro del correo, no se descarga de ningún sitio. */
     public record InlineImage(String contentId, byte[] png) {
@@ -46,6 +47,12 @@ public final class RenderedEmail {
     /** @param image imagen del HTML; {@code null} si no lleva */
     public RenderedEmail(UUID notificationId, TemplateIdentifier template, String recipient, String subject,
                          String htmlBody, String textBody, InlineImage image) {
+        this(notificationId, template, recipient, subject, htmlBody, textBody, image, null);
+    }
+
+    /** @param replyTo a quién se responde, si no es al remitente; {@code null} si no aplica */
+    public RenderedEmail(UUID notificationId, TemplateIdentifier template, String recipient, String subject,
+                         String htmlBody, String textBody, InlineImage image, String replyTo) {
         this.notificationId = Objects.requireNonNull(notificationId, "notificationId");
         this.template = Objects.requireNonNull(template, "template");
         this.recipient = requireText(recipient, "recipient");
@@ -53,6 +60,7 @@ public final class RenderedEmail {
         this.htmlBody = requireText(htmlBody, "htmlBody");
         this.textBody = requireText(textBody, "textBody");
         this.image = image;
+        this.replyTo = replyTo;
     }
 
     public UUID notificationId() { return notificationId; }
@@ -63,6 +71,8 @@ public final class RenderedEmail {
     public String textBody() { return textBody; }
     /** {@code null} si no lleva. */
     public InlineImage image() { return image; }
+    /** {@code null} si no lleva. */
+    public String replyTo() { return replyTo; }
 
     private static String requireText(String value, String field) {
         if (value == null || value.isBlank()) {

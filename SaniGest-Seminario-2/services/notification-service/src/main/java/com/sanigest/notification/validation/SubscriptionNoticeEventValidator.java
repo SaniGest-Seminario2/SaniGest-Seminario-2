@@ -10,6 +10,7 @@ import com.sanigest.notification.policy.RecipientPolicy;
 import com.sanigest.notification.security.EventFingerprint;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -35,6 +36,7 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
     private static final Pattern PLAN = Pattern.compile("BASIC|PRO");
     private static final Pattern AMOUNT = Pattern.compile("[0-9]{1,13}\\.[0-9]{2}");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
+    private static final Pattern CONTROL_EXCEPT_LINE = Pattern.compile("[\\p{Cntrl}&&[^\\n]]");
 
     private final EventValidator reader;
 
@@ -77,10 +79,18 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
         String card = optional(data, "card", 100, eventId);
         String declineReason = optional(data, "declineReason", 200, eventId);
 
-        String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, List.of(eventId.toString(), eventType,
+        String message = optional(data, "message", 1000, eventId);
+        String replyTo = optional(data, "replyTo", 1000, eventId);
+
+        var fields = new ArrayList<>(List.of(eventId.toString(), eventType,
             Integer.toString(eventVersion), EventValidator.iso(occurredAt), aggregateType, aggregateId,
             Long.toString(companyId), kindName, companyName, recipient, plan, EventValidator.iso(date), empty(amount),
             empty(card), empty(declineReason)));
+        // Solo si llegan: los avisos anteriores conservan su huella.
+        if (message != null || replyTo != null) {
+            fields.addAll(List.of(empty(message), empty(replyTo)));
+        }
+        String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, fields);
         var identified = new InvalidEventException.Identified(eventId, eventType, eventVersion, occurredAt,
             SOURCE_SERVICE, aggregateType, aggregateId, fingerprint);
 
@@ -112,17 +122,31 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
         if (CONTROL.matcher(empty(card) + empty(declineReason)).find()) {
             throw new InvalidEventException("INVALID_DETAIL", identified);
         }
-        try {
-            RecipientPolicy.normalize(NotificationChannel.EMAIL, recipient);
-        } catch (IllegalArgumentException e) {
-            throw new InvalidEventException("INVALID_RECIPIENT", identified);
+        boolean support = kind == Kind.SUPPORT_REQUEST;
+        if (support ? message == null || message.isBlank() || CONTROL_EXCEPT_LINE.matcher(message).find() : message != null) {
+            throw new InvalidEventException("INVALID_MESSAGE", identified);
+        }
+        if (support == (replyTo == null)) {
+            throw new InvalidEventException("INVALID_REPLY_TO", identified);
+        }
+        requireEmail(recipient, "INVALID_RECIPIENT", identified);
+        if (replyTo != null) {
+            requireEmail(replyTo, "INVALID_REPLY_TO", identified);
         }
 
         var event = new SubscriptionNoticeEvent(eventId, eventType, eventVersion, occurredAt, aggregateType, aggregateId,
             new SubscriptionNoticeEvent.Data(companyId, kind, companyName, recipient, plan, date, amount, card,
-                declineReason));
+                declineReason, message, replyTo));
         return new ValidatedEvent(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE, aggregateType,
             aggregateId, fingerprint, event);
+    }
+
+    private static void requireEmail(String value, String code, InvalidEventException.Identified identified) {
+        try {
+            RecipientPolicy.normalize(NotificationChannel.EMAIL, value);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidEventException(code, identified);
+        }
     }
 
     private static String text(JsonNode data, String name, int max, UUID eventId) {

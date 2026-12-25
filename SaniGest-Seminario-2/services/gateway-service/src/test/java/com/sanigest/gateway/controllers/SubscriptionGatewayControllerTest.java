@@ -56,6 +56,7 @@ class SubscriptionGatewayControllerTest {
             .jsonPath("$.data.card").isEmpty()
             .jsonPath("$.data.activeUsers").isEqualTo(2)
             .jsonPath("$.data.upgradePrice").isEqualTo("1000.00")
+            .jsonPath("$.data.suspensionReason").isEmpty()
             .jsonPath("$.data.plans[0].price").isEqualTo("1500.00");
     }
 
@@ -68,6 +69,16 @@ class SubscriptionGatewayControllerTest {
             .jsonPath("$.data.declineReason").isEqualTo("Fondos insuficientes");
         assertEquals("PRO", ((StartSubscriptionCheckoutRequest) received.get(0)).getPlan());
         assertEquals("DECLINED", ((ConfirmSubscriptionCheckoutRequest) received.get(1)).getPaymentResult());
+    }
+
+    @Test
+    void sendsAMessageToSaniGest() {
+        post("/support", Map.of("message", "Necesito\nayuda")).expectStatus().isAccepted();
+        assertEquals("Necesito\nayuda", ((ContactSupportRequest) received.get(0)).getMessage());
+        received.clear();
+        post("/support", Map.of()).expectStatus().isBadRequest();
+        post("/support", Map.of("message", "Necesito ayuda", "email", "otro@example.com")).expectStatus().isBadRequest();
+        assertTrue(received.isEmpty());
     }
 
     @Test
@@ -122,6 +133,11 @@ class SubscriptionGatewayControllerTest {
         public void updateSubscriptionRenewal(UpdateSubscriptionRenewalRequest request,
                 StreamObserver<SubscriptionResponse> observer) {
             observer.onError(Status.ALREADY_EXISTS.withDescription("La suscripción no está activa").asRuntimeException());
+        }
+
+        @Override
+        public void contactSupport(ContactSupportRequest request, StreamObserver<ContactSupportResponse> observer) {
+            reply(request, ContactSupportResponse.getDefaultInstance(), observer);
         }
 
         private <T> void reply(Message request, T response, StreamObserver<T> observer) {

@@ -402,6 +402,34 @@ class SubscriptionIntegrationTest {
     }
 
     @Test
+    void aCompanyWritesToSaniGestAtMostOnceEveryTenMinutes() {
+        long id = company();
+        var ana = new com.sanigest.company.dtos.CurrentUserIdentity(OWNER, "ana@example.com", true);
+        assertThrows(ServiceException.class, () -> billing.contactSupport(id, ana, "   corto   "));
+        assertThrows(ServiceException.class, () -> billing.contactSupport(id, ana, "x".repeat(1001)));
+        assertThrows(ServiceException.class, () -> billing.contactSupport(id,
+            new com.sanigest.company.dtos.CurrentUserIdentity(java.util.UUID.randomUUID(), "otra@example.com", true),
+            "No soy de esta empresa"));
+        assertEquals(List.of(), notices(id));
+
+        clock.advance(Duration.ofDays(40)); // En solo lectura también se puede escribir.
+        billing.contactSupport(id, ana, " Hola:\r\n¿me ayudan?\t");
+        clock.advance(Duration.ofMinutes(9));
+        assertEquals(ErrorCode.RESOURCE_EXHAUSTED, assertThrows(ServiceException.class,
+            () -> billing.contactSupport(id, ana, "Otro mensaje distinto")).getCode());
+        clock.advance(Duration.ofMinutes(1));
+        billing.contactSupport(id, ana, "Otro mensaje distinto");
+
+        assertEquals(List.of("SUPPORT_REQUEST", "SUPPORT_REQUEST"), notices(id));
+        var data = jdbc.queryForList("SELECT payload #>> '{data,recipientEmail}' AS email, payload #>> '{data,replyTo}' AS reply, "
+            + "payload #>> '{data,message}' AS message FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
+            + "AND aggregate_id = ? ORDER BY created_at", String.valueOf(id)).getFirst();
+        assertEquals("soporte@sanigest.local", data.get("email"));
+        assertEquals("ana@example.com", data.get("reply"));
+        assertEquals("Hola:\n¿me ayudan?", data.get("message"));
+    }
+
+    @Test
     void aLongExpiredCompanyAndOneWithoutTrialAreNotWarned() {
         long expired = company("401007552");
         long withoutTrial = company("401007552");

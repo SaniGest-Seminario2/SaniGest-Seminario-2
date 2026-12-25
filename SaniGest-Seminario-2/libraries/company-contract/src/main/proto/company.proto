@@ -86,6 +86,9 @@ service CompanyService {
   rpc ConfirmSubscriptionCheckout(ConfirmSubscriptionCheckoutRequest) returns (ConfirmSubscriptionCheckoutResponse);
   // Exige SUBSCRIPTION_MANAGE. Activa o cancela la renovación y elige el plan de la próxima. No cobra.
   rpc UpdateSubscriptionRenewal(UpdateSubscriptionRenewalRequest) returns (SubscriptionResponse);
+  // Envía a SaniGest, por correo, un mensaje de la empresa. Exige SUBSCRIPTION_READ, también suspendida o en solo lectura.
+  // RESOURCE_EXHAUSTED si ya envió uno hace poco.
+  rpc ContactSupport(ContactSupportRequest) returns (ContactSupportResponse);
   // Cuenta una pregunta al asistente contra el plan. Exige COMPANY_READ. RESOURCE_EXHAUSTED si el plan no incluye más
   // este mes o si la suscripción venció. Solo la llama assistant-service, antes de consultar al modelo.
   rpc UseAssistantQuestion(UseAssistantQuestionRequest) returns (AssistantUsageResponse);
@@ -474,7 +477,7 @@ message SubscriptionResponse {
   int64 company_id = 1;
   string plan = 2;
   string next_plan = 3;                       // plan de la próxima renovación
-  string status = 4;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED
+  string status = 4;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED, SUSPENDED
   google.protobuf.Timestamp period_end = 5;
   google.protobuf.Timestamp grace_until = 6;
   bool auto_renew = 7;
@@ -488,6 +491,7 @@ message SubscriptionResponse {
   int32 assistant_questions_used = 15;        // en el mes calendario en curso
   string upgrade_price = 16;                  // pasar ahora de BASIC a PRO; vacío si no aplica
   bool complimentary = 17;                    // Pro por cortesía de SaniGest: no vence ni se cobra
+  string suspension_reason = 18;              // por qué la suspendió SaniGest; vacío si no está suspendida
 }
 
 message SubscriptionCheckoutResponse {
@@ -499,6 +503,12 @@ message SubscriptionCheckoutResponse {
   google.protobuf.Timestamp expires_at = 6;
   bool upgrade = 7;                           // cobra solo la diferencia por lo que queda del periodo
 }
+
+message ContactSupportRequest {
+  int64 company_id = 1;
+  string message = 2;                         // de 10 a 1000 caracteres; admite saltos de línea
+}
+message ContactSupportResponse {}
 
 message UseAssistantQuestionRequest { int64 company_id = 1; }
 message ReturnAssistantQuestionRequest { int64 company_id = 1; }

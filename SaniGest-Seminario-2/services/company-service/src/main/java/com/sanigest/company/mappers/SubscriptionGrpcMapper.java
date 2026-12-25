@@ -42,7 +42,7 @@ public final class SubscriptionGrpcMapper {
             .setCardLast4(text(v.cardLast4())).setPaymentsAvailable(v.paymentsAvailable()).setCurrency(v.currency())
             .setActiveUsers(Math.toIntExact(v.activeUsers())).setAssistantQuestionsUsed(v.assistantQuestions())
             .setUpgradePrice(v.upgradePrice() == null ? "" : v.upgradePrice().toPlainString())
-            .setComplimentary(v.complimentary());
+            .setComplimentary(v.complimentary()).setSuspensionReason(text(v.suspensionReason()));
         v.prices().forEach((plan, price) -> response.addPlans(SubscriptionPlanInfo.newBuilder().setCode(plan.name())
             .setPrice(price.toPlainString()).setMaxUsers(plan.maxUsers())
             .setMaxInvoicesPerMonth(plan.maxInvoicesPerMonth())

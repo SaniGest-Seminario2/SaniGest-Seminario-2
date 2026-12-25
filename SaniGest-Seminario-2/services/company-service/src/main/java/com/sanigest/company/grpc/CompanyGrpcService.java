@@ -350,6 +350,14 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     @Override
+    public void contactSupport(ContactSupportRequest request, StreamObserver<ContactSupportResponse> observer) {
+        unary("ContactSupport", observer, () -> {
+            management.contactSupport(managementMapper.companyId(request.getCompanyId()), request.getMessage());
+            return ContactSupportResponse.getDefaultInstance();
+        });
+    }
+
+    @Override
     public void useAssistantQuestion(UseAssistantQuestionRequest request, StreamObserver<AssistantUsageResponse> observer) {
         unary("UseAssistantQuestion", observer, () -> {
             management.useAssistantQuestion(managementMapper.companyId(request.getCompanyId()));
