@@ -35,14 +35,14 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
 
     @Override
     public ElectronicInvoiceResult submit(ElectronicInvoiceDocument document) {
-        var invoice = document.invoice();
+        var fiscal = document.document();
         var result = resultFor(document);
-        String code = UUID.nameUUIDFromBytes((document.issuerTaxId() + invoice.getNcf()).getBytes(StandardCharsets.UTF_8))
+        String code = UUID.nameUUIDFromBytes((document.issuerTaxId() + fiscal.getNcf()).getBytes(StandardCharsets.UTF_8))
             .toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
         String qr = "https://dgii-simulada.invalid/ConsultaTimbre?RncEmisor=" + encode(document.issuerTaxId())
-            + "&ENCF=" + invoice.getNcf() + "&MontoTotal=" + invoice.getTotal().toPlainString()
+            + "&ENCF=" + fiscal.getNcf() + "&MontoTotal=" + fiscal.getTotal().toPlainString()
             + "&CodigoSeguridad=" + code;
-        return new ElectronicInvoiceResult(status(result), message(result), "SIM-" + invoice.getNcf(), code, qr,
+        return new ElectronicInvoiceResult(status(result), message(result), "SIM-" + fiscal.getNcf(), code, qr,
             clock.instant());
     }
 
@@ -54,7 +54,7 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
     }
 
     private SimulatedResult resultFor(ElectronicInvoiceDocument document) {
-        var result = simulation.get(document.invoice().getCompanyId());
+        var result = simulation.get(document.document().getCompanyId());
         if (result == SimulatedResult.UNAVAILABLE) {
             throw new ElectronicProviderUnavailableException("DGII simulada sin respuesta");
         }

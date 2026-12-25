@@ -142,7 +142,7 @@ function toSummary(s: Stored, today: string): ReceivableSummary {
   const balance = balanceOf(s)
   return {
     invoiceId: s.invoiceId, invoiceNumber: s.invoiceNumber, ncf: s.ncf, customerId: s.customerId, customerName: s.customerName,
-    issueDate: s.issueDate, dueDate: s.dueDate, total: s.total, collected: collectedOf(s), balance, paymentStatus: statusOf(s),
+    issueDate: s.issueDate, dueDate: s.dueDate, total: s.total, credited: '0.00', collected: collectedOf(s), balance, paymentStatus: statusOf(s),
     daysOverdue: daysOverdue(s.dueDate, balance, today),
   }
 }

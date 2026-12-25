@@ -17,6 +17,7 @@ import { EditPurchaseRoute } from '@/features/purchases/EditPurchasePage'
 import { NewPurchaseRoute } from '@/features/purchases/NewPurchasePage'
 import { PurchaseDetailRoute } from '@/features/purchases/PurchaseDetailPage'
 import { PurchasesListRoute } from '@/features/purchases/PurchasesListPage'
+import { CreditNoteRoute } from '@/features/invoices/CreditNotePage'
 import { EditInvoiceRoute } from '@/features/invoices/EditInvoicePage'
 import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
 import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
@@ -115,6 +116,7 @@ export const routes: RouteObject[] = [
               { path: 'invoices/new', element: <NewInvoiceRoute /> },
               { path: 'invoices/:invoiceId', element: <InvoiceDetailRoute /> },
               { path: 'invoices/:invoiceId/edit', element: <EditInvoiceRoute /> },
+              { path: 'invoices/:invoiceId/credit-notes/:noteId', element: <CreditNoteRoute /> },
               // Detrás de VITE_FEATURE_RECEIVABLES: con el flag apagado responde "Página no encontrada".
               { path: 'receivables', element: <ReceivablesListRoute /> },
               { path: 'receivables/:invoiceId', element: <ReceivableDetailRoute /> },

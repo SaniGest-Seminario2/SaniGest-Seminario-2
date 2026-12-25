@@ -22,12 +22,14 @@ export type Sale = {
   issueDate: string
   paymentCondition: PaymentCondition
   total: string
+  /** Suma de sus notas de crédito. */
+  credited: string
   collected: string
   balance: string
   paymentStatus: PaymentStatus
 }
 
-/** Indicadores sobre **todo** el filtro (no solo la página). El cliente no los recalcula. */
+/** Indicadores sobre **todo** el filtro (no solo la página), netos de notas de crédito. El cliente no los recalcula. */
 export type SalesSummary = {
   total: string
   cash: string

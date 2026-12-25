@@ -180,7 +180,7 @@ async def sales_list(ctx: Context, a: SalesListArgs) -> Result:
         "moneda": "RD$", **_range(a.desde, a.hasta), "encontradas": r.page.total_elements,
         "total_de_todas": r.summary.total,
         "ventas": [_clean(factura=s.number, cliente=s.customer_name, fecha=s.issue_date, total=s.total,
-                          saldo=s.balance, condicion=_CONDITION.get(s.payment_condition),
+                          acreditado=_credited(s), saldo=s.balance, condicion=_CONDITION.get(s.payment_condition),
                           estado=_PAYMENT.get(s.payment_status)) for s in r.sales],
     }, [Link("Ver ventas", f"/sales?from={a.desde}&to={a.hasta}")], empty=not r.sales)
 
@@ -313,10 +313,16 @@ class InvoiceArgs(Args):
         return self
 
 
+def _credited(row) -> str | None:
+    """Notas de crédito de la factura, si tiene: sin ellas, un saldo 0 parecería cobrado."""
+    return row.credited if Decimal(row.credited or "0") else None
+
+
 def _invoice_row(i) -> dict[str, Any]:
     draft = i.status == invoice_pb2.INVOICE_STATUS_DRAFT
     return _clean(id=i.id, factura=i.number, cliente=i.customer_name, fecha=i.issue_date, vence=i.due_date,
-                  condicion=_CONDITION.get(i.payment_condition), total=i.total, saldo=None if draft else i.balance,
+                  condicion=_CONDITION.get(i.payment_condition), total=i.total, acreditado=_credited(i),
+                  saldo=None if draft else i.balance,
                   estado="borrador" if draft else _PAYMENT.get(i.payment_status))
 
 
@@ -413,7 +419,7 @@ async def receivable_detail(ctx: Context, a: ReceivableDetailArgs) -> Result:
     r = await ctx.call("get_receivable", receivable_pb2.GetReceivableRequest(invoice_id=a.factura_id))
     v = r.receivable
     data = {"moneda": "RD$", **_receivable_row(v), "total": v.total, "cobrado": v.collected,
-            "estado": _PAYMENT.get(v.payment_status)}
+            "estado": _PAYMENT.get(v.payment_status), **_clean(acreditado=_credited(v))}
     if ctx.access.allows({"PAYMENTS_READ"}):
         data["cobros"] = [_clean(recibo=p.number, fecha=p.payment_date, monto=p.amount, metodo=_METHOD.get(p.method))
                           for p in r.payments]

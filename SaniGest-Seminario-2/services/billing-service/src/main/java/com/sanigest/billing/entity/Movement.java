@@ -21,7 +21,8 @@ import org.hibernate.annotations.Synchronize;
 
 /**
  * Entrada o salida efectiva de dinero, de solo lectura. No tiene tabla: une los cobros de factura
- * ({@code invoice_payments}), las facturas emitidas de contado ({@code invoices}), los pagos a proveedores y las compras
+ * ({@code invoice_payments}), las facturas emitidas de contado ({@code invoices}), las devoluciones de
+ * notas de crédito ({@code credit_notes}), los pagos a proveedores y las compras
  * de contado recibidos por Kafka ({@code supplier_payment_movements}) y los movimientos manuales
  * ({@code manual_movements}), así que nada se guarda dos veces. Un cobro en caja
  * ({@code RCJ-}) ya está en sus {@code REC-} y no se incluye.
@@ -30,7 +31,7 @@ import org.hibernate.annotations.Synchronize;
  */
 @Entity
 @Immutable
-@Synchronize({"invoice_payments", "invoices", "supplier_payment_movements", "manual_movements", "money_accounts",
+@Synchronize({"invoice_payments", "invoices", "credit_notes", "supplier_payment_movements", "manual_movements", "money_accounts",
     "movement_supports"})
 @Subselect("""
     SELECT m.*, a.name AS account_name, d.name AS destination_account_name,
@@ -51,6 +52,12 @@ import org.hibernate.annotations.Synchronize;
                'CASH_SALE', v.payment_method, v.total, v.payment_account_id, NULL, v.customer_name,
                v.payment_reference, v.notes, v.id, NULL, v.created_at, NULL, NULL, NULL
         FROM invoices v WHERE v.status = 'ISSUED' AND v.payment_condition = 'CASH' AND v.total > 0
+        UNION ALL
+        SELECT n.id, n.company_id, n.number, n.issue_date, 'Devolución de ' || n.invoice_number,
+               'Devoluciones a clientes', 'EXPENSE', 'CREDIT_NOTE_REFUND', n.refund_method, n.refunded,
+               n.refund_account_id, NULL, n.customer_name, n.refund_reference, n.reason, n.invoice_id, n.created_by_name,
+               n.created_at, NULL, NULL, NULL
+        FROM credit_notes n WHERE n.refunded > 0
         UNION ALL
         SELECT s.payment_id, s.company_id, s.number, s.payment_date, s.concept, s.category, 'EXPENSE',
                CASE WHEN s.payment_id = s.purchase_id THEN 'CASH_PURCHASE' ELSE 'SUPPLIER_PAYMENT' END, s.method,

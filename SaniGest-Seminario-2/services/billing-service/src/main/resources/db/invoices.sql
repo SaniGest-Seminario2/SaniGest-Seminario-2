@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS invoice_sequences (
 -- vencimiento; NULL = sin limite cargado (solo los 8 digitos del formato).
 CREATE TABLE IF NOT EXISTS ncf_sequences (
     company_id BIGINT NOT NULL CHECK (company_id > 0),
-    series VARCHAR(3) NOT NULL CHECK (series IN ('B01', 'B02', 'E31', 'E32')),
+    series VARCHAR(3) NOT NULL CHECK (series IN ('B01', 'B02', 'B04', 'E31', 'E32', 'E34')),
     last_value BIGINT NOT NULL CHECK (last_value >= 0),
     range_end BIGINT CHECK (range_end IS NULL OR range_end BETWEEN 1 AND 9999999999),
     expires_on DATE,
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS ncf_sequences (
 
 -- Tablas creadas antes de las series electronicas y de la carga de rangos (last_value = 0: nada emitido aun).
 ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_series_check;
-ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_series_check CHECK (series IN ('B01', 'B02', 'E31', 'E32'));
+ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_series_check CHECK (series IN ('B01', 'B02', 'B04', 'E31', 'E32', 'E34'));
 ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_last_value_check;
 ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_last_value_check CHECK (last_value >= 0);
 ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_range_end_check;
@@ -34,9 +34,14 @@ CREATE TABLE IF NOT EXISTS electronic_simulations (
 );
 
 -- Envios a la DGII: comparten el id de la factura.
+-- El id es el de la factura o el de la nota de credito (document_type; NULL = factura): cada columna calculada lleva su FK.
 ALTER TABLE electronic_invoices DROP CONSTRAINT IF EXISTS fk_electronic_invoices_invoice;
-ALTER TABLE electronic_invoices ADD CONSTRAINT fk_electronic_invoices_invoice
-    FOREIGN KEY (invoice_id) REFERENCES invoices (id) ON DELETE CASCADE;
+ALTER TABLE electronic_invoices ADD COLUMN IF NOT EXISTS invoice_ref UUID
+    GENERATED ALWAYS AS (CASE WHEN document_type = 'CREDIT_NOTE' THEN NULL ELSE invoice_id END) STORED
+    REFERENCES invoices (id) ON DELETE CASCADE;
+ALTER TABLE electronic_invoices ADD COLUMN IF NOT EXISTS credit_note_ref UUID
+    GENERATED ALWAYS AS (CASE WHEN document_type = 'CREDIT_NOTE' THEN invoice_id END) STORED
+    REFERENCES credit_notes (id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS ix_electronic_invoices_due
     ON electronic_invoices (next_attempt_at) WHERE next_attempt_at IS NOT NULL;
 
@@ -73,7 +78,8 @@ ALTER TABLE invoices ADD CONSTRAINT ck_invoices_company_id_positive CHECK (compa
 
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_amounts;
 ALTER TABLE invoices ADD CONSTRAINT ck_invoices_amounts
-    CHECK (subtotal >= 0 AND discount >= 0 AND itbis >= 0 AND total >= 0 AND balance >= 0 AND balance <= total);
+    CHECK (subtotal >= 0 AND discount >= 0 AND itbis >= 0 AND total >= 0 AND balance >= 0
+        AND COALESCE(credited, 0) BETWEEN 0 AND total AND balance <= total - COALESCE(credited, 0));
 
 -- Vencimiento: obligatorio con CREDIT (no anterior a la emision); sin vencimiento con CASH (misma regla que
 -- InvoicePolicy).

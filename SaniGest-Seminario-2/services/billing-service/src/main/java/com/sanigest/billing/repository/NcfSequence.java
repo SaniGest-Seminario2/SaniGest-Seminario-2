@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Secuencia de NCF por empresa y serie ({@code B01}, {@code B02}) en {@code ncf_sequences} (db/invoices.sql): mismo
+ * Secuencia de NCF por empresa y serie ({@link #SERIES}) en {@code ncf_sequences} (db/invoices.sql): mismo
  * mecanismo atómico que {@link InvoiceNumberSequence}. Se consume solo al emitir; si la transacción se revierte, el NCF
  * no se gasta. El índice único {@code uk_invoices_company_ncf} es la garantía final.
  * <p>
@@ -28,10 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class NcfSequence {
 
     /** Tradicionales ({@code B}, 8 dígitos) y electrónicas ({@code E}, 10 dígitos). */
-    public static final List<String> SERIES = List.of("B01", "B02", "E31", "E32");
+    public static final List<String> SERIES = List.of("B01", "B02", "B04", "E31", "E32", "E34");
 
     static final String RANGE_REQUIRED = "receiptType: Carga el rango de e-NCF autorizado por la DGII en Empresa y "
-        + "equipo, Comprobantes, para emitir facturas electrónicas";
+        + "equipo, Comprobantes, para emitir comprobantes electrónicos";
     static final String ALREADY_USED = "from: Debe ser mayor que el último número emitido (%d)";
     static final String EXHAUSTED = "receiptType: La secuencia de NCF autorizada para este comprobante está agotada";
     static final String EXPIRED = "receiptType: La secuencia de NCF autorizada para este comprobante está vencida";
@@ -42,14 +42,25 @@ public class NcfSequence {
         this.entityManager = entityManager;
     }
 
+    /** El siguiente de una factura. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String next(long companyId, InvoiceReceiptType receiptType, boolean electronic, LocalDate issueDate) {
+        return next(companyId, receiptType.series(electronic), issueDate);
+    }
+
+    /** El siguiente de una nota de crédito. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String nextCreditNote(long companyId, boolean electronic, LocalDate issueDate) {
+        return next(companyId, electronic ? "E34" : "B04", issueDate);
+    }
+
     /**
      * Debe ejecutarse en la transacción de la emisión.
      *
      * @throws ServiceException INVALID_ARGUMENT si la serie está agotada o vencida para {@code issueDate}
      */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public String next(long companyId, InvoiceReceiptType receiptType, boolean electronic, LocalDate issueDate) {
-        String series = receiptType.series(electronic);
+    private String next(long companyId, String series, LocalDate issueDate) {
+        boolean electronic = series.startsWith("E");
         Object[] row = (Object[]) entityManager.createNativeQuery("""
                 INSERT INTO ncf_sequences (company_id, series, last_value) VALUES (:companyId, :series, 1)
                 ON CONFLICT (company_id, series) DO UPDATE SET last_value = ncf_sequences.last_value + 1
@@ -95,7 +106,10 @@ public class NcfSequence {
             .executeUpdate();
         // Todos los de una serie tienen el mismo largo: el mayor como texto es el mayor como número.
         var last = (String) entityManager.createNativeQuery(
-                "SELECT max(ncf) FROM invoices WHERE company_id = :companyId AND ncf LIKE :series || '%'")
+                """
+                SELECT max(ncf) FROM (SELECT company_id, ncf FROM invoices
+                                      UNION ALL SELECT company_id, ncf FROM credit_notes) issued
+                WHERE company_id = :companyId AND ncf LIKE :series || '%'""")
             .setParameter("companyId", companyId)
             .setParameter("series", series)
             .getSingleResult();

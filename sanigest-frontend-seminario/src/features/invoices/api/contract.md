@@ -42,6 +42,9 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 - **Importes**: la vista previa usa `shared/lib/decimal.ts` (HALF_UP por línea, como `InvoiceCalculator`). La ficha y
   un borrador sin cambios muestran los importes del servidor tal cual.
 
+- **Notas de crédito** (`model/creditNotes.ts`; docs/credit-note-api.md del backend): el formulario numera las líneas de la
+  factura y el servidor las enviadas; `CreditNoteModal` traduce los errores por campo. "Anulada" = `credited` igual al total.
+
 ## Diferencias encontradas entre la doc y el backend o el frontend
 
 - Las filas del listado (`InvoiceSummary`) no traen `ncf`: aunque se busca por NCF, no se puede mostrar la columna.

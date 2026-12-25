@@ -17,5 +17,6 @@ public record ReceivableBody(
     String paymentStatus,
     int daysOverdue,
     long invoiceVersion,
-    List<PaymentBody> payments
+    List<PaymentBody> payments,
+    String credited
 ) {}

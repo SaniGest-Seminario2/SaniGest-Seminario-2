@@ -1,5 +1,6 @@
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { toFormFieldErrors } from '@/shared/forms/fieldPaths'
+import type { CreateCreditNoteRequest, CreditNote } from '../model/creditNotes'
 import type {
   CreateInvoiceRequest, InvoiceDetail, InvoiceListParams, InvoicesPage, InvoiceUsage, UpdateInvoiceRequest,
 } from '../model/types'
@@ -58,10 +59,31 @@ export const invoicesApi = baseApi.injectEndpoints({
       query: (key) => ({ url: `${invoicePath(key)}/electronic/resend`, method: 'POST' }),
       invalidatesTags: ['Invoice', 'Receivable'],
     }),
+    /** Notas de crédito de una factura, de la primera a la última. */
+    getCreditNotes: build.query<CreditNote[], InvoiceKey>({
+      query: (key) => `${invoicePath(key)}/credit-notes`,
+      providesTags: ['Invoice'],
+    }),
+    /** Baja el saldo y, si lo supera, devuelve dinero; puede reponer existencias. 409 si la factura cambió. */
+    createCreditNote: build.mutation<CreditNote, InvoiceKey & { body: CreateCreditNoteRequest; idempotencyKey: string }>({
+      query: ({ body, idempotencyKey, ...key }) => ({
+        url: `${invoicePath(key)}/credit-notes`, method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
+      }),
+      transformErrorResponse: toFormFieldErrors,
+      invalidatesTags: (_result, error) =>
+        (error && !isUncertainWrite(error) ? [] : ['Invoice', 'Receivable', 'Customer', 'Product', 'Movement']),
+    }),
+    /** Solo rechazadas por la DGII (409 si no). Gasta otro e-NCF. */
+    resendCreditNote: build.mutation<CreditNote, InvoiceKey & { creditNoteId: string }>({
+      query: ({ companyId, creditNoteId }) => ({
+        url: companyPath(companyId, `/invoices/credit-notes/${encodeURIComponent(creditNoteId)}/electronic/resend`), method: 'POST',
+      }),
+      invalidatesTags: ['Invoice'],
+    }),
   }),
 })
 
 export const {
-  useCreateInvoiceMutation, useGetInvoiceQuery, useGetInvoicesQuery, useGetInvoiceUsageQuery, useLazyGetInvoiceQuery,
-  useResendElectronicInvoiceMutation, useUpdateInvoiceMutation,
+  useCreateCreditNoteMutation, useCreateInvoiceMutation, useGetCreditNotesQuery, useGetInvoiceQuery, useGetInvoicesQuery, useGetInvoiceUsageQuery, useLazyGetInvoiceQuery,
+  useResendCreditNoteMutation, useResendElectronicInvoiceMutation, useUpdateInvoiceMutation,
 } = invoicesApi

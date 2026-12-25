@@ -42,6 +42,7 @@ class InvoiceGatewayControllerTest {
     private final List<CreateInvoiceRequest> created = Collections.synchronizedList(new ArrayList<>());
     private final List<UpdateInvoiceRequest> updated = Collections.synchronizedList(new ArrayList<>());
     private final List<ListInvoicesRequest> listed = Collections.synchronizedList(new ArrayList<>());
+    private final List<CreateCreditNoteRequest> credited = Collections.synchronizedList(new ArrayList<>());
     private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
@@ -238,6 +239,66 @@ class InvoiceGatewayControllerTest {
         assertEquals(ID, updated.getFirst().getInvoiceId());
     }
 
+    private static Map<String, Object> creditNoteBody() {
+        var body = new HashMap<String, Object>();
+        body.put("invoiceVersion", 4);
+        body.put("reason", "Mercancía defectuosa");
+        body.put("restock", true);
+        body.put("lines", List.of(Map.of("line", 0, "quantity", "1")));
+        return body;
+    }
+
+    private WebTestClient.ResponseSpec postCreditNote(Map<String, Object> body, String key) {
+        var spec = web.post().uri("/companies/10/invoices/" + ID + "/credit-notes").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON);
+        if (key != null) spec = spec.header("Idempotency-Key", key);
+        return spec.bodyValue(body).exchange();
+    }
+
+    @Test
+    void createsACreditNoteWithItsRefund() {
+        var body = creditNoteBody();
+        body.put("refundMethod", "CASH");
+        body.put("refundAccount", PRODUCT);
+        postCreditNote(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.number").isEqualTo("NC-000001")
+            .jsonPath("$.data.ncf").isEqualTo("B0400000001")
+            .jsonPath("$.data.totals.total").isEqualTo("90.00")
+            .jsonPath("$.data.lines[0].line").isEqualTo(0)
+            .jsonPath("$.data.lines[0].productName").isEqualTo("Instalación")
+            .jsonPath("$.data.refundMethod").isEqualTo("CASH")
+            .jsonPath("$.data.electronic").isEmpty();
+        var sent = credited.getFirst();
+        assertEquals(10, sent.getCompanyId());
+        assertEquals(ID, sent.getInvoiceId());
+        assertEquals(4, sent.getInvoiceVersion());
+        assertEquals(KEY, sent.getIdempotencyKey());
+        assertTrue(sent.getRestock());
+        assertEquals("1", sent.getLines(0).getQuantity());
+        assertEquals(PaymentMethod.PAYMENT_METHOD_CASH, sent.getRefundMethod());
+    }
+
+    @Test
+    void rejectsACreditNoteWithoutKeyOrWithForeignFields() {
+        postCreditNote(creditNoteBody(), null).expectStatus().isBadRequest();
+        var body = creditNoteBody();
+        body.put("total", "90.00");
+        postCreditNote(body, KEY).expectStatus().isBadRequest();
+        body = creditNoteBody();
+        body.remove("restock");
+        postCreditNote(body, KEY).expectStatus().isBadRequest();
+        assertTrue(credited.isEmpty());
+    }
+
+    @Test
+    void listsAndResendsCreditNotes() {
+        web.get().uri("/companies/10/invoices/" + ID + "/credit-notes").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].id").isEqualTo(ID).jsonPath("$.data[0].refundMethod").isEmpty();
+        web.post().uri("/companies/10/invoices/credit-notes/" + ID + "/electronic/resend")
+            .header("Authorization", TOKEN).exchange().expectStatus().isOk();
+    }
+
     @Test
     void mapsServiceErrors() {
         var body = invoiceBody();
@@ -308,6 +369,42 @@ class InvoiceGatewayControllerTest {
                     .setOutstanding("0.00").setCount(1))
                 .build());
             observer.onCompleted();
+        }
+
+        @Override
+        public void createCreditNote(CreateCreditNoteRequest request, StreamObserver<CreditNote> observer) {
+            credited.add(request);
+            if (failed(observer)) return;
+            observer.onNext(note().setRefundMethod(request.getRefundMethod())
+                .setRefundAccountId(request.getRefundAccountId()).setRefunded("90.00").build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void listCreditNotes(ListCreditNotesRequest request, StreamObserver<ListCreditNotesResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(ListCreditNotesResponse.newBuilder().addCreditNotes(note()).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void resendCreditNote(ResendCreditNoteRequest request, StreamObserver<CreditNote> observer) {
+            if (failed(observer)) return;
+            observer.onNext(note().setId(request.getCreditNoteId()).build());
+            observer.onCompleted();
+        }
+
+        private CreditNote.Builder note() {
+            return CreditNote.newBuilder().setId(ID).setNumber("NC-000001").setNcf("B0400000001").setInvoiceId(ID)
+                .setInvoiceNumber("FAC-000001").setInvoiceNcf("B0100000001").setIssueDate("2026-12-25")
+                .setReason("Mercancía defectuosa").setRestocked(true).setSubtotal("100.00").setDiscount("10.00")
+                .setItbis("0.00").setTotal("90.00").setRefunded("0.00")
+                .addLines(CreditNoteLine.newBuilder().setLine(0).setCredited(
+                    com.sanigest.contract.billing.v1.InvoiceLine.newBuilder().setProductId(PRODUCT)
+                        .setProductName("Instalación").setProductType(InvoiceProductType.INVOICE_PRODUCT_TYPE_SERVICE)
+                        .setQuantity("1").setUnitPrice("100.00").setDiscountPercent("10.00").setItbisRate("0.00")
+                        .setItbisExempt(true).setSubtotal("100.00").setDiscount("10.00").setItbis("0.00")
+                        .setTotal("90.00")));
         }
 
         private InvoiceResponse response(InvoiceInput input, long version) {

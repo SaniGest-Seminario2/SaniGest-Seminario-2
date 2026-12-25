@@ -16,6 +16,7 @@ import type { FromList } from '@/shared/lib/recordNavigation'
 import { Badge, Button, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetReceivablesQuery } from './api/receivablesApi'
 import { AgingIndicators } from '@/features/shared-ledger/AgingIndicators'
+import { isAnnulled } from '@/features/invoices/model/creditNotes'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { useUuidParam } from '@/features/shared-ledger/useUuidParam'
 import { InvoiceLink } from './InvoiceLink'
@@ -84,7 +85,7 @@ function ReceivablesListPage() {
     },
     { key: 'total', header: 'Monto original', render: (r) => formatMoney(r.total) },
     { key: 'balance', header: 'Saldo', render: (r) => formatMoney(r.balance) },
-    { key: 'status', header: 'Estado', render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} /> },
+    { key: 'status', header: 'Estado', render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /> },
   ]
 
   return (

@@ -15,5 +15,6 @@ public record InvoiceListItemBody(
     String balance,
     String paymentStatus,
     String status,
-    String electronicStatus
+    String electronicStatus,
+    String credited
 ) {}

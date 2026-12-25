@@ -167,7 +167,7 @@ describe('listado de ventas', () => {
   it('los indicadores son el summary del servidor, sin recalcularlos', async () => {
     const row: Sale = {
       invoiceId: saleIdOf(1, 0), number: 'FAC-950001', ncf: 'B0200095001', receiptType: 'CONSUMIDOR_FINAL', customerId: 'c',
-      customerName: 'Sarai Rodríguez', issueDate: '2026-12-23', paymentCondition: 'CASH', total: '100.00', collected: '100.00',
+      customerName: 'Sarai Rodríguez', issueDate: '2026-12-23', paymentCondition: 'CASH', total: '100.00', credited: '0.00', collected: '100.00',
       balance: '0.00', paymentStatus: 'PAID',
     }
     const page: SalesPage = {
@@ -206,7 +206,7 @@ describe('detalle', () => {
       return ok({
         items: [{
           invoiceId, number: 'FAC-000001', ncf: 'B0200000001', receiptType: 'CONSUMIDOR_FINAL', customerId: 'c', customerName: 'Sarai',
-          issueDate: '2026-12-23', paymentCondition: url.searchParams.get('paymentCondition') ?? 'CASH', total: '1.00', collected: '1.00',
+          issueDate: '2026-12-23', paymentCondition: url.searchParams.get('paymentCondition') ?? 'CASH', total: '1.00', credited: '0.00', collected: '1.00',
           balance: '0.00', paymentStatus: 'PAID',
         }],
         page: 0, size: 20, totalElements: 1, totalPages: 1,
@@ -289,9 +289,9 @@ describe('exportar CSV', () => {
     expect(text.startsWith(BOM)).toBe(false) // TextDecoder quita el BOM al decodificar.
     const lines = text.split('\r\n')
     expect(lines.length).toBe(21)
-    expect(lines[0]).toBe('"Factura";"NCF";"Cliente";"Fecha";"Condición";"Total";"Cobrado";"Saldo";"Estado de pago"')
+    expect(lines[0]).toBe('"Factura";"NCF";"Cliente";"Fecha";"Condición";"Total";"Acreditado";"Cobrado";"Saldo";"Estado de pago"')
     expect(lines.slice(1).every((l) => l.includes('"Crédito"'))).toBe(true)
-    expect(lines[1]).toMatch(/^"FAC-950002";"B0100095002";"[^"]+";"2026-12-20";"Crédito";"4130\.00";"2065\.00";"2065\.00";"Parcial"$/)
+    expect(lines[1]).toMatch(/^"FAC-950002";"B0100095002";"[^"]+";"2026-12-20";"Crédito";"4130\.00";"0\.00";"2065\.00";"2065\.00";"Parcial"$/)
   })
 
   it('con más de 5.000 filas avisa y no descarga', async () => {

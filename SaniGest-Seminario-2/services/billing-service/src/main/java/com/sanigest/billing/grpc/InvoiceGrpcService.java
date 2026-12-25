@@ -1,15 +1,20 @@
 package com.sanigest.billing.grpc;
 
+import com.sanigest.contract.billing.v1.CreateCreditNoteRequest;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
+import com.sanigest.contract.billing.v1.CreditNote;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.GetFiscalSequencesRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
+import com.sanigest.contract.billing.v1.ListCreditNotesRequest;
+import com.sanigest.contract.billing.v1.ListCreditNotesResponse;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.InvoiceResponse;
 import com.sanigest.contract.billing.v1.InvoiceServiceGrpc;
 import com.sanigest.contract.billing.v1.InvoiceUsageResponse;
+import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
 import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
 import com.sanigest.contract.billing.v1.SetElectronicSimulationRequest;
 import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
@@ -17,9 +22,11 @@ import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.billing.mappers.CreditNoteGrpcMapper;
 import com.sanigest.billing.mappers.InvoiceGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.service.CreditNoteFacade;
 import com.sanigest.billing.service.ElectronicInvoiceService;
 import com.sanigest.billing.service.FiscalSequenceFacade;
 import com.sanigest.billing.service.InvoiceFacade;
@@ -53,6 +60,9 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     private static final String UPDATE = "UpdateInvoice";
     private static final String USAGE = "GetInvoiceUsage";
     private static final String RESEND = "ResendElectronicInvoice";
+    private static final String CREATE_NOTE = "CreateCreditNote";
+    private static final String LIST_NOTES = "ListCreditNotes";
+    private static final String RESEND_NOTE = "ResendCreditNote";
     private static final String SEQUENCES = "GetFiscalSequences";
     private static final String SET_SEQUENCE = "SetFiscalSequence";
     private static final String SIMULATE = "SetElectronicSimulation";
@@ -62,14 +72,19 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     private final BillingOperationMetrics metrics;
     private final ElectronicInvoiceService electronic;
     private final FiscalSequenceFacade sequences;
+    private final CreditNoteFacade creditNotes;
+    private final CreditNoteGrpcMapper creditNoteMapper;
 
     public InvoiceGrpcService(InvoiceGrpcMapper mapper, InvoiceFacade invoices,
-            BillingOperationMetrics metrics, ElectronicInvoiceService electronic, FiscalSequenceFacade sequences) {
+            BillingOperationMetrics metrics, ElectronicInvoiceService electronic, FiscalSequenceFacade sequences,
+            CreditNoteFacade creditNotes, CreditNoteGrpcMapper creditNoteMapper) {
         this.mapper = mapper;
         this.invoices = invoices;
         this.metrics = metrics;
         this.electronic = electronic;
         this.sequences = sequences;
+        this.creditNotes = creditNotes;
+        this.creditNoteMapper = creditNoteMapper;
     }
 
     /** La respuesta se emite después del commit (o es la factura ya creada con la misma clave). */
@@ -135,6 +150,33 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         }, listener(RESEND, true));
     }
 
+    /** Gasta un NCF: el cliente no la reintenta sola. La respuesta se emite después del commit. */
+    @Override
+    public void createCreditNote(CreateCreditNoteRequest request, StreamObserver<CreditNote> observer) {
+        GrpcUnaryHandler.unary(log, CREATE_NOTE, observer,
+            () -> response(creditNotes.create(creditNoteMapper.toCommand(request), bearer())), listener(CREATE_NOTE, true));
+    }
+
+    @Override
+    public void listCreditNotes(ListCreditNotesRequest request, StreamObserver<ListCreditNotesResponse> observer) {
+        GrpcUnaryHandler.unary(log, LIST_NOTES, observer, () -> {
+            requireCompany(request.getCompanyId());
+            var notes = creditNotes.list(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()), bearer());
+            var sent = electronic.find(notes.stream().map(com.sanigest.billing.entity.CreditNote::getId).toList());
+            return ListCreditNotesResponse.newBuilder().addAllCreditNotes(notes.stream()
+                .map(n -> creditNoteMapper.toResponse(n, sent.get(n.getId()))).toList()).build();
+        }, listener(LIST_NOTES, false));
+    }
+
+    @Override
+    public void resendCreditNote(ResendCreditNoteRequest request, StreamObserver<CreditNote> observer) {
+        GrpcUnaryHandler.unary(log, RESEND_NOTE, observer, () -> {
+            requireCompany(request.getCompanyId());
+            return response(creditNotes.resend(request.getCompanyId(),
+                creditNoteMapper.toCreditNoteId(request.getCreditNoteId()), bearer()));
+        }, listener(RESEND_NOTE, true));
+    }
+
     @Override
     public void getFiscalSequences(GetFiscalSequencesRequest request, StreamObserver<FiscalSequencesResponse> observer) {
         GrpcUnaryHandler.unary(log, SEQUENCES, observer, () -> {
@@ -166,6 +208,10 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         return mapper.toResponse(invoice, electronic.find(List.of(invoice.getId())).get(invoice.getId()));
     }
 
+    private CreditNote response(com.sanigest.billing.entity.CreditNote note) {
+        return creditNoteMapper.toResponse(note, electronic.find(List.of(note.getId())).get(note.getId()));
+    }
+
     private static void requireCompany(long companyId) {
         if (companyId <= 0) {
             throw CommonErrors.invalidCompanyId();
@@ -184,6 +230,8 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
                 if (write && response instanceof InvoiceResponse invoice) {
                     log.info("{}: companyId={}, invoiceId={}, status={}", operation,
                         invoice.getCompanyId(), invoice.getId(), invoice.getStatus());
+                } else if (write && response instanceof CreditNote note) {
+                    log.info("{}: creditNoteId={}, invoiceId={}", operation, note.getId(), note.getInvoiceId());
                 }
             }
 

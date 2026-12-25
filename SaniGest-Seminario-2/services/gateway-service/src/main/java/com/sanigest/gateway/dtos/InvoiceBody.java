@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Ficha de una factura. Dinero, cantidades y tasas son cadenas decimales; los opcionales sin valor son {@code null}.
- * {@code ncf} y {@code paymentStatus} son {@code null} en los borradores; {@code electronic}, si no es electrónica. {@code paymentMethod} y
+ * {@code ncf} y {@code paymentStatus} son {@code null} en los borradores; {@code credited} es la suma de sus notas de crédito; {@code electronic}, si no es electrónica. {@code paymentMethod} y
  * {@code paymentAccount} (id) solo están en las de contado que los registraron.
  */
 public record InvoiceBody(
@@ -34,7 +34,8 @@ public record InvoiceBody(
     Instant updatedAt,
     ElectronicInvoiceBody electronic,
     String issuerName,
-    String issuerTaxId
+    String issuerTaxId,
+    String credited
 ) {
 
     /** Sin NCF, documento, notas ni importes: un log accidental no debe registrar datos fiscales. */

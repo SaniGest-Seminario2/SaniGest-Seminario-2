@@ -1,13 +1,18 @@
 package com.sanigest.grpc.billing;
 
+import com.sanigest.contract.billing.v1.CreateCreditNoteRequest;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
+import com.sanigest.contract.billing.v1.CreditNote;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.GetFiscalSequencesRequest;
+import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
 import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
 import com.sanigest.contract.billing.v1.SetElectronicSimulationRequest;
 import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
+import com.sanigest.contract.billing.v1.ListCreditNotesRequest;
+import com.sanigest.contract.billing.v1.ListCreditNotesResponse;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.InvoiceResponse;
@@ -83,6 +88,24 @@ public class InvoiceServiceClient {
     public void resendElectronicInvoice(ResendElectronicInvoiceRequest request, String authorization,
             StreamObserver<InvoiceResponse> observer) {
         authenticatedStub(authorization).resendElectronicInvoice(request, observer);
+    }
+
+    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    public void createCreditNote(CreateCreditNoteRequest request, String authorization,
+            StreamObserver<CreditNote> observer) {
+        authenticatedStub(authorization).createCreditNote(request, observer);
+    }
+
+    /** Lectura de las notas de crédito de una factura. */
+    public void listCreditNotes(ListCreditNotesRequest request, String authorization,
+            StreamObserver<ListCreditNotesResponse> observer) {
+        authenticatedStub(authorization).listCreditNotes(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente (gastaría otro e-NCF). */
+    public void resendCreditNote(ResendCreditNoteRequest request, String authorization,
+            StreamObserver<CreditNote> observer) {
+        authenticatedStub(authorization).resendCreditNote(request, observer);
     }
 
     /** Lectura de los rangos de comprobantes. */

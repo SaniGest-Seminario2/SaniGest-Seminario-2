@@ -1,5 +1,5 @@
 /** Contrato: docs/electronic-invoicing.md del backend. */
-export type FiscalSeries = 'B01' | 'B02' | 'E31' | 'E32'
+export type FiscalSeries = 'B01' | 'B02' | 'B04' | 'E31' | 'E32' | 'E34'
 
 export type FiscalSequence = {
   series: FiscalSeries
@@ -22,7 +22,8 @@ export type FiscalSequences = {
 export type SequenceRange = { from: number; to: number; expiresOn?: string }
 
 export const SERIES_LABELS: Readonly<Record<FiscalSeries, string>> = {
-  B01: 'Crédito fiscal', B02: 'Consumidor final', E31: 'Crédito fiscal electrónico', E32: 'Consumo electrónico',
+  B01: 'Crédito fiscal', B02: 'Consumidor final', B04: 'Nota de crédito', E31: 'Crédito fiscal electrónico', E32: 'Consumo electrónico',
+  E34: 'Nota de crédito electrónica',
 }
 export const isElectronic = (series: FiscalSeries) => series.startsWith('E')
 

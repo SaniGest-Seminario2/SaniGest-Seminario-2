@@ -115,7 +115,8 @@ class FakeBackends:
     def list_invoices(self, _):
         def row(number, customer, id_):
             return invoice_pb2.InvoiceSummary(id=id_, number=number, customer_id=customer, customer_name="Ana Pérez",
-                                              issue_date="2026-12-01", total="500.00", balance="200.00",
+                                              issue_date="2026-12-01", total="500.00", credited="50.00",
+                                              balance="200.00",
                                               status="INVOICE_STATUS_ISSUED",
                                               payment_status="INVOICE_PAYMENT_STATUS_PARTIAL")
         summary = {"invoiced": "999999.00", "count": 2} if "SALES_READ" in self.permissions else None

@@ -26,6 +26,8 @@ export type ReceivableSummary = {
   issueDate: string
   dueDate: string
   total: string
+  /** Suma de las notas de crédito de la factura. */
+  credited: string
   collected: string
   balance: string
   paymentStatus: PaymentStatus

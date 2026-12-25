@@ -1,0 +1,277 @@
+package com.sanigest.billing.service;
+
+import static com.sanigest.billing.support.Invoices.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.billing.config.PostgreSqlTestConfig;
+import com.sanigest.billing.dtos.CashPayment;
+import com.sanigest.billing.dtos.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.CreateCreditNoteCommand.Line;
+import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceIssuer;
+import com.sanigest.billing.dtos.InvoiceLineCommand;
+import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.entity.CreditNote;
+import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.enums.ElectronicStatus;
+import com.sanigest.billing.enums.InvoiceReceiptType;
+import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.MovementOrigin;
+import com.sanigest.billing.enums.MovementType;
+import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.enums.PaymentStatus;
+import com.sanigest.billing.enums.SimulatedResult;
+import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.billing.repository.NcfSequence;
+import com.sanigest.billing.support.Invoices;
+import com.sanigest.contract.billing.event.SaleCreditedEvent;
+import com.sanigest.contract.inventory.event.StockMovementEvent;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** Notas de crédito con PostgreSQL real: importes, saldo, devolución, existencias, venta y envío a la DGII. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class CreditNoteServiceIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final LocalDate TODAY = LocalDate.parse("2026-12-25");
+    private static final InvoiceIssuer TRADITIONAL = new InvoiceIssuer("Ferretería Central", "131000009", false);
+    private static final InvoiceIssuer ELECTRONIC = new InvoiceIssuer("Ferretería Central", "131000009", true);
+    private static final List<Line> ALL = List.of(new Line(0, new BigDecimal("2")), new Line(1, BigDecimal.ONE));
+    private static final CashPayment CASH = paid(10);
+
+    @Autowired private CreditNoteService service;
+    @Autowired private InvoiceService invoices;
+    @Autowired private ReceivableService receivables;
+    @Autowired private MovementService movements;
+    @Autowired private NcfSequence sequences;
+    @Autowired private ElectronicInvoiceService electronic;
+    @Autowired private ElectronicInvoiceSender sender;
+    @Autowired private ElectronicSimulation simulation;
+    @Autowired private InvoiceRepository repository;
+    @Autowired private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void clean() {
+        Invoices.insertAccounts(jdbc);
+        for (var table : List.of("invoice_payments", "payment_sequences", "credit_note_lines", "credit_notes",
+                "credit_note_sequences", "electronic_simulations", "electronic_invoices")) {
+            jdbc.update("DELETE FROM " + table);
+        }
+        repository.deleteAll();
+        for (var table : List.of("invoice_sequences", "ncf_sequences", "invoice_usage", "outbox_events")) {
+            jdbc.update("DELETE FROM " + table);
+        }
+    }
+
+    /** Las demás clases borran las facturas: una nota las retendría. */
+    @AfterEach
+    void removeNotes() {
+        clean();
+    }
+
+    private Invoice issue(PaymentCondition condition, InvoiceIssuer issuer) {
+        return invoices.create(new CreateInvoiceCommand(
+            invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, condition), UUID.randomUUID(), 0, issuer),
+            WITH_TAX_ID, ITEMS, ACTOR);
+    }
+
+    private static CreateCreditNoteCommand command(Invoice i, List<Line> lines, CashPayment refund) {
+        return new CreateCreditNoteCommand(10, i.getId(), i.getVersion(), "Mercancía defectuosa", true, lines, refund,
+            UUID.randomUUID());
+    }
+
+    private CreditNote credit(Invoice i, List<Line> lines, CashPayment refund) {
+        return service.create(command(i, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", TODAY);
+    }
+
+    private String rejected(Invoice i, List<Line> lines, CashPayment refund) {
+        var e = assertThrows(ServiceException.class, () -> credit(i, lines, refund));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        return e.getMessage();
+    }
+
+    private Invoice reload(Invoice i) {
+        return invoices.get(10, i.getId());
+    }
+
+    private static void assertMoney(String expected, BigDecimal actual) {
+        assertEquals(new BigDecimal(expected), actual);
+    }
+
+    private <T> List<T> events(String type, Class<T> as) {
+        return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE event_type = ? ORDER BY created_at",
+            String.class, type).stream().map(json -> JsonMapper.builder().build().readValue(json, as)).toList();
+    }
+
+    @Test
+    void aPartialReturnOfACashSaleRefundsTheMoneyAndRestocksTheProduct() {
+        var invoice = issue(PaymentCondition.CASH, TRADITIONAL);
+        var note = credit(invoice, List.of(new Line(0, BigDecimal.ONE)), CASH);
+
+        assertEquals("NC-000001", note.getNumber());
+        assertEquals("B0400000001", note.getNcf());
+        assertEquals(invoice.getNcf(), note.getInvoiceNcf());
+        assertMoney("1000.00", note.getSubtotal());
+        assertMoney("100.00", note.getDiscount());
+        assertMoney("162.00", note.getItbis());
+        assertMoney("1062.00", note.getTotal());
+        assertMoney("1062.00", note.getRefunded());
+
+        var after = reload(invoice);
+        assertMoney("1062.00", after.getCredited());
+        assertMoney("1562.00", after.getCollected());
+        assertMoney("0.00", after.getBalance());
+        assertEquals(PaymentStatus.PAID, after.getPaymentStatus());
+
+        Movement refund = movements.get(10, note.getId());
+        assertEquals(MovementType.EXPENSE, refund.getType());
+        assertEquals(MovementOrigin.CREDIT_NOTE_REFUND, refund.getOrigin());
+        assertMoney("1062.00", refund.getAmount());
+        assertEquals(account(10), refund.getAccountId());
+        assertEquals(invoice.getId(), refund.getSourceId());
+
+        var stock = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class);
+        assertEquals(2, stock.size());
+        var in = stock.stream().filter(s -> s.direction() == StockMovementEvent.Direction.IN).findFirst().orElseThrow();
+        assertEquals(invoice.getId(), in.source().documentId());
+        assertEquals(PRODUCT, in.lines().getFirst().productId());
+        assertEquals(0, BigDecimal.ONE.compareTo(in.lines().getFirst().quantity()));
+
+        var sale = events(SaleCreditedEvent.EVENT_TYPE, SaleCreditedEvent.class).getFirst().data();
+        assertEquals(invoice.getId(), sale.saleId());
+        assertEquals("1062.00", sale.total());
+        assertEquals(new SaleCreditedEvent.Line(1, "1", "1000.00", "100.00", "162.00", "1062.00"), sale.lines().getFirst());
+        assertNull(electronic.find(List.of(note.getId())).get(note.getId()));
+    }
+
+    @Test
+    void anUnpaidInvoiceIsAnnulledWithoutMovingMoney() {
+        var invoice = issue(PaymentCondition.CREDIT, TRADITIONAL);
+        assertTrue(rejected(invoice, ALL, CASH).contains("refundMethod: " + CreditNoteService.NO_REFUND));
+        var note = credit(invoice, ALL, CashPayment.NONE);
+        assertEquals("NC-000001", note.getNumber(), "el intento rechazado no gastó número");
+        assertMoney("0.00", note.getRefunded());
+
+        var after = reload(invoice);
+        assertMoney("0.00", after.getBalance());
+        assertMoney("0.00", after.getCollected());
+        assertMoney("0.00", after.getNetTotal());
+        assertEquals("lines[0].quantity: " + CreditNoteService.ONLY_LEFT + "0",
+            rejected(after, List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE));
+        assertThrows(ServiceException.class, () -> movements.get(10, note.getId()));
+        assertEquals(List.of(note.getId()), service.list(10, invoice.getId()).stream().map(CreditNote::getId).toList());
+    }
+
+    @Test
+    void aPartiallyCollectedInvoiceLowersTheBalanceFirstAndRefundsTheRest() {
+        var invoice = issue(PaymentCondition.CREDIT, TRADITIONAL);
+        receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal("2000.00"), TODAY,
+            PaymentMethod.CASH, account(10), null, null, invoice.getVersion(), UUID.randomUUID()), ACTOR, "Ana", TODAY);
+        invoice = reload(invoice);
+
+        // 500 cabe en el saldo de 624: sigue debiendo 124.
+        credit(invoice, List.of(new Line(1, BigDecimal.ONE)), CashPayment.NONE);
+        invoice = reload(invoice);
+        assertMoney("124.00", invoice.getBalance());
+        assertMoney("2000.00", invoice.getCollected());
+        assertEquals(PaymentStatus.PARTIAL, invoice.getPaymentStatus());
+
+        var rest = List.of(new Line(0, new BigDecimal("2")));
+        String missing = rejected(invoice, rest, CashPayment.NONE);
+        assertTrue(missing.contains("refundMethod") && missing.contains("refundAccount"), missing);
+        assertMoney("2000.00", credit(invoice, rest, CASH).getRefunded());
+        invoice = reload(invoice);
+        assertMoney("0.00", invoice.getBalance());
+        assertMoney("0.00", invoice.getCollected());
+    }
+
+    @Test
+    void severalPartialNotesAddUpExactlyToTheLine() {
+        var line = new InvoiceLineCommand(PRODUCT, new BigDecimal("3"), new BigDecimal("33.35"), new BigDecimal("7.5"),
+            new BigDecimal("18"), false);
+        var base = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT);
+        var invoice = invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, base.customerId(), base.receiptType(),
+            base.paymentCondition(), base.issueDate(), base.dueDate(), null, base.status(), List.of(line), null),
+            UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
+        var itbis = BigDecimal.ZERO;
+        for (int i = 0; i < 6; i++) {
+            itbis = itbis.add(credit(reload(invoice), List.of(new Line(0, new BigDecimal("0.5"))), CashPayment.NONE).getItbis());
+        }
+        assertMoney("0.00", reload(invoice).getNetTotal());
+        assertEquals(invoice.getItbis(), itbis);
+    }
+
+    @Test
+    void repeatingTheKeyReturnsTheSameNoteAndAnOldVersionConflicts() {
+        var invoice = issue(PaymentCondition.CREDIT, TRADITIONAL);
+        var command = command(invoice, List.of(new Line(1, BigDecimal.ONE)), CashPayment.NONE);
+        var first = service.create(command, TRADITIONAL, ACTOR, "Ana", TODAY);
+        assertEquals(first.getId(), service.create(command, TRADITIONAL, ACTOR, "Ana", TODAY).getId());
+        assertMoney("500.00", reload(invoice).getCredited());
+
+        var stale = assertThrows(ServiceException.class, () -> credit(invoice, ALL, CashPayment.NONE));
+        assertEquals(ErrorCode.ALREADY_EXISTS, stale.getCode());
+        assertThrows(ServiceException.class, () -> service.list(11, invoice.getId()));
+    }
+
+    @Test
+    void aDraftOrAnUnknownLineIsRejected() {
+        var draft = invoices.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID()), WITH_TAX_ID,
+            ITEMS, ACTOR);
+        assertEquals(CreditNoteService.DRAFT, rejected(draft, ALL, CASH));
+        var invoice = issue(PaymentCondition.CASH, TRADITIONAL);
+        assertEquals("lines[0].line: " + CreditNoteService.UNKNOWN_LINE,
+            rejected(invoice, List.of(new Line(2, BigDecimal.ONE)), CASH));
+    }
+
+    @Test
+    void anElectronicInvoiceIsCreditedOnceAcceptedAndTheNoteIsSentToo() {
+        sequences.setRange(10, "E31", 1, 50, null);
+        var invoice = issue(PaymentCondition.CREDIT, ELECTRONIC);
+        assertEquals(CreditNoteService.NOT_ACCEPTED, rejected(invoice, ALL, CashPayment.NONE));
+        sender.sendDue();
+        assertTrue(rejected(invoice, ALL, CashPayment.NONE).startsWith("receiptType: Carga el rango"));
+
+        // Aunque la empresa haya vuelto a la modalidad tradicional, la nota de una electrónica también lo es.
+        sequences.setRange(10, "E34", 7, 50, null);
+        simulation.set(10, SimulatedResult.REJECTED);
+        var note = credit(invoice, ALL, CashPayment.NONE);
+        assertEquals("E340000000007", note.getNcf());
+        sender.sendDue();
+        assertEquals(ElectronicStatus.REJECTED, electronic.find(List.of(note.getId())).get(note.getId()).getStatus());
+
+        simulation.set(10, SimulatedResult.ACCEPTED);
+        assertEquals("E340000000008", service.resend(10, note.getId(), TODAY).getNcf());
+        sender.sendDue();
+        var sent = electronic.find(List.of(note.getId())).get(note.getId());
+        assertEquals(ElectronicStatus.ACCEPTED, sent.getStatus());
+        assertTrue(sent.getQrUrl().contains("ENCF=E340000000008"));
+        assertMoney("2624.00", reload(invoice).getCredited());
+        assertThrows(ServiceException.class, () -> service.resend(10, note.getId(), TODAY));
+        assertThrows(ServiceException.class, () -> sequences.setRange(10, "E34", 8, 50, null), "ya emitido");
+    }
+}

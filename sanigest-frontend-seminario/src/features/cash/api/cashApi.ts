@@ -93,7 +93,7 @@ export const cashApi = baseApi.injectEndpoints({
         }))
         const paid = invoice.paymentStatus === 'PAID'
         dispatch(receivablesApi.util.updateQueryData('getReceivable', { companyId, invoiceId }, (draft) => {
-          draft.collected = fromCents(toCents(draft.total) - toCents(invoice.balance))
+          draft.collected = fromCents(toCents(draft.total) - toCents(draft.credited) - toCents(invoice.balance))
           Object.assign(draft, { balance: invoice.balance, paymentStatus: invoice.paymentStatus, invoiceVersion: invoice.invoiceVersion })
           if (paid) draft.daysOverdue = 0
         }))
@@ -103,7 +103,7 @@ export const cashApi = baseApi.injectEndpoints({
           dispatch(receivablesApi.util.updateQueryData('getReceivables', args, (page) => {
             const row = page.items.find((r) => r.invoiceId === invoiceId)
             if (!row) return
-            row.collected = fromCents(toCents(row.total) - toCents(invoice.balance))
+            row.collected = fromCents(toCents(row.total) - toCents(row.credited) - toCents(invoice.balance))
             Object.assign(row, { balance: invoice.balance, paymentStatus: invoice.paymentStatus })
           }))
         }

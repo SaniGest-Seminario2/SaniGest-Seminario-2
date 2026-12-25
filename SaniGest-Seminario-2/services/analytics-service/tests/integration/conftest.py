@@ -41,6 +41,6 @@ async def pool(postgres_url):
 async def db(pool):
     async with pool.connection() as conn:
         await conn.execute(
-            "TRUNCATE processed_events, sale_lines, sales, purchase_lines, purchases"
+            "TRUNCATE processed_events, sale_credit_lines, sale_credits, sale_lines, sales, purchase_lines, purchases"
         )
     return pool

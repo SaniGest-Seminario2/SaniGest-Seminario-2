@@ -88,6 +88,8 @@ export type InvoiceDetail = CashPaymentDetail & {
   version: number
   createdAt: string
   updatedAt: string
+  /** Suma de sus notas de crédito. Lo cobrado es `totals.total − credited − balance`. */
+  credited: string
   /** Envío a la DGII; `null` si no es electrónica (o es un borrador). */
   electronic: ElectronicInvoice | null
 }
@@ -109,14 +111,18 @@ export type ElectronicInvoice = {
   simulated: boolean
 }
 
+/** La respuesta de la DGII llega en segundo plano: mientras falte, se consulta cada `POLL_MS`. */
+export const POLL_MS = 3000
+export const isWaiting = (e: ElectronicInvoice) => e.status === 'PENDING' || e.status === 'IN_PROCESS'
+
 /** Fila de `GET /companies/{companyId}/invoices`. */
 export type InvoiceSummary = Pick<InvoiceDetail,
-  'id' | 'number' | 'customerId' | 'customerName' | 'issueDate' | 'dueDate' | 'paymentCondition' | 'balance' | 'paymentStatus' | 'status'> & {
+  'id' | 'number' | 'customerId' | 'customerName' | 'issueDate' | 'dueDate' | 'paymentCondition' | 'balance' | 'paymentStatus' | 'status' | 'credited'> & {
   total: string
   electronicStatus: ElectronicStatus | null
 }
 
-/** Indicadores sobre **todas** las facturas del filtro (no solo la página), sin borradores ni anuladas. */
+/** Indicadores sobre **todas** las facturas del filtro (no solo la página), sin borradores y netos de notas de crédito. */
 export type InvoicesTotals = {
   invoiced: string
   collected: string
@@ -153,6 +159,8 @@ export const RECEIPT_TYPES = ['CONSUMIDOR_FINAL', 'CREDITO_FISCAL'] as const sat
 export const PAYMENT_CONDITIONS = ['CASH', 'CREDIT'] as const satisfies readonly PaymentCondition[]
 
 export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = { PAID: 'Pagada', PENDING: 'Pendiente', PARTIAL: 'Parcial' }
+/** Una factura acreditada entera. */
+export const ANNULLED_LABEL = 'Anulada'
 export const STATUS_FILTER_LABELS: Readonly<Record<InvoiceStatusFilter, string>> = { DRAFT: 'Borrador', ...PAYMENT_STATUS_LABELS }
 export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = { CONSUMIDOR_FINAL: 'Consumidor final', CREDITO_FISCAL: 'Crédito fiscal' }
 export const ELECTRONIC_STATUS_LABELS: Readonly<Record<ElectronicStatus, string>> = {

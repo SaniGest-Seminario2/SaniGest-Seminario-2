@@ -16,7 +16,7 @@ de los otros topics (7 días) porque no llevan datos personales y permite recons
 ## `billing.sale.recorded` v1 — `SaleRecordedEvent`
 
 Contrato: `libraries/billing-event-contract`. Se publica cuando una factura pasa a `ISSUED` (al crearla o desde un
-borrador). Una factura emitida es inmutable, así que una venta produce un solo evento; `eventId` se deriva de la factura
+borrador). Una factura emitida es inmutable, así que una venta produce un solo evento de este tipo; `eventId` se deriva de la factura
 y el consumidor deduplica por él.
 
 | Campo | Notas |
@@ -30,6 +30,19 @@ y el consumidor deduplica por él.
 | `lines[]` | `productId`, `productName`, `itemType` (`PRODUCT`/`SERVICE`), `quantity`, `unitPrice` e importes de la línea |
 
 Incluye productos **y** servicios (a diferencia de `inventory.stock-movements.v1`, que solo lleva productos).
+
+## `billing.sale.credited` v1 — `SaleCreditedEvent`
+
+Mismo topic que las ventas. Se publica al emitir una [nota de crédito](credit-note-api.md); `eventId` se deriva de ella.
+Analytics resta sus importes de la venta, en la fecha de la venta, y borra la que queda acreditada entera. Si la nota llega
+antes que la venta, la guarda y la resta después. Desplegar Analytics antes que Billing: una versión sin este evento lo
+descarta.
+
+| Campo | Notas |
+|---|---|
+| `creditNoteId`, `saleId`, `companyId`, `number`, `creditDate` | |
+| `subtotal`, `discount`, `itbis`, `total` | lo acreditado, en positivo |
+| `lines[]` | `saleLine` (posición en la venta, desde 1), `quantity` e importes |
 
 ## `purchasing.purchase.recorded` v1 — `PurchaseRecordedEvent`
 

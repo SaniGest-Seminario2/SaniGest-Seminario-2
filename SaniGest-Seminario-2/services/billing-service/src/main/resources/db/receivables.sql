@@ -37,5 +37,5 @@ ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_payment_status_balanc
 ALTER TABLE invoices ADD CONSTRAINT ck_invoices_payment_status_balance
     CHECK (payment_status IS NULL
         OR (payment_status = 'PAID' AND balance = 0)
-        OR (payment_status = 'PENDING' AND balance = total)
-        OR (payment_status = 'PARTIAL' AND balance > 0 AND balance < total));
+        OR (payment_status = 'PENDING' AND balance = total - COALESCE(credited, 0))
+        OR (payment_status = 'PARTIAL' AND balance > 0 AND balance < total - COALESCE(credited, 0)));

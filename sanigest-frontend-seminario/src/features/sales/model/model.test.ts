@@ -39,7 +39,7 @@ describe('selector rápido de período (America/Santo_Domingo)', () => {
 
 const sale = (changes: Partial<Sale> = {}): Sale => ({
   invoiceId: 'id', number: 'FAC-000001', ncf: 'B0200000001', receiptType: 'CONSUMIDOR_FINAL', customerId: 'c',
-  customerName: 'Ana', issueDate: '2026-12-01', paymentCondition: 'CREDIT', total: '1500.50', collected: '500.00',
+  customerName: 'Ana', issueDate: '2026-12-01', paymentCondition: 'CREDIT', total: '1500.50', credited: '0.00', collected: '500.00',
   balance: '1000.50', paymentStatus: 'PARTIAL', ...changes,
 })
 
@@ -48,8 +48,8 @@ describe('CSV', () => {
     const csv = salesCsv([sale()])
     expect(csv.startsWith(BOM)).toBe(true)
     const [header, row] = csv.slice(1).split('\r\n')
-    expect(header).toBe('"Factura";"NCF";"Cliente";"Fecha";"Condición";"Total";"Cobrado";"Saldo";"Estado de pago"')
-    expect(row).toBe('"FAC-000001";"B0200000001";"Ana";"2026-12-01";"Crédito";"1500.50";"500.00";"1000.50";"Parcial"')
+    expect(header).toBe('"Factura";"NCF";"Cliente";"Fecha";"Condición";"Total";"Acreditado";"Cobrado";"Saldo";"Estado de pago"')
+    expect(row).toBe('"FAC-000001";"B0200000001";"Ana";"2026-12-01";"Crédito";"1500.50";"0.00";"500.00";"1000.50";"Parcial"')
   })
 
   it('escapa comillas y neutraliza fórmulas (=, +, -, @ al inicio)', () => {

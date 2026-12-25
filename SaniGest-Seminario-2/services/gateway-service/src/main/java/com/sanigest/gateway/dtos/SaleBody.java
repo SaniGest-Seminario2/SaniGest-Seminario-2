@@ -13,5 +13,6 @@ public record SaleBody(
     String total,
     String collected,
     String balance,
-    String paymentStatus
+    String paymentStatus,
+    String credited
 ) {}

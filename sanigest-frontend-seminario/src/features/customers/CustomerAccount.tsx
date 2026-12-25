@@ -6,6 +6,7 @@ import type { ReceivableSummary } from '@/features/receivables/model/types'
 import { useGetSalesQuery } from '@/features/sales/api/salesApi'
 import { useSalesAccess } from '@/features/sales/model/salesAccess'
 import { PAYMENT_CONDITION_LABELS, type Sale } from '@/features/sales/model/types'
+import { isAnnulled } from '@/features/invoices/model/creditNotes'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import record from '@/shared/components/record.module.css'
 import { RecordField } from '@/shared/components/RecordTabs'
@@ -52,7 +53,7 @@ function Invoices({ companyId, customerId }: Customer) {
     { key: 'condition', header: 'Condición', render: (s) => PAYMENT_CONDITION_LABELS[s.paymentCondition] },
     { key: 'total', header: 'Total', render: (s) => formatMoney(s.total) },
     { key: 'balance', header: 'Saldo', render: (s) => formatMoney(s.balance) },
-    { key: 'status', header: 'Estado', render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} /> },
+    { key: 'status', header: 'Estado', render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} /> },
   ]
   return (
     <DataTable caption="Facturas del cliente" columns={columns} rows={data?.items} rowKey={(s) => s.invoiceId} loading={isFetching}
@@ -85,7 +86,7 @@ function Accounts({ companyId, customerId }: Customer) {
     { key: 'total', header: 'Total', render: (r) => formatMoney(r.total) },
     { key: 'collected', header: 'Cobrado', render: (r) => formatMoney(r.collected) },
     { key: 'balance', header: 'Saldo', render: (r) => formatMoney(r.balance) },
-    { key: 'status', header: 'Estado', render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} /> },
+    { key: 'status', header: 'Estado', render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /> },
   ]
   return (
     <DataTable caption="Facturas a crédito" columns={columns} rows={data?.items} rowKey={(r) => r.invoiceId} loading={isFetching}

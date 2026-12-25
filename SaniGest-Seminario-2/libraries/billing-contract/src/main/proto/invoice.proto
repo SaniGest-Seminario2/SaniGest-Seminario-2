@@ -32,6 +32,18 @@ service InvoiceService {
   // Vuelve a enviar una factura electrónica rechazada, con otro e-NCF y los datos actuales del cliente. Exige
   // INVOICES_CREATE. ALREADY_EXISTS si no está rechazada.
   rpc ResendElectronicInvoice(ResendElectronicInvoiceRequest) returns (InvoiceResponse);
+
+  // ---- Notas de crédito (docs/credit-note-api.md). ----
+
+  // Emite una nota de crédito sobre una factura emitida. Exige INVOICES_CANCEL. Idempotente por idempotency_key.
+  // ALREADY_EXISTS si invoice_version no es la vigente. No reintentar sola: gasta un NCF.
+  rpc CreateCreditNote(CreateCreditNoteRequest) returns (CreditNote);
+  // Las de una factura, de la primera a la última. Exige INVOICES_READ. Solo lectura.
+  rpc ListCreditNotes(ListCreditNotesRequest) returns (ListCreditNotesResponse);
+  // Vuelve a enviar una nota electrónica rechazada, con otro e-NCF. Exige INVOICES_RESEND. ALREADY_EXISTS si no está
+  // rechazada.
+  rpc ResendCreditNote(ResendCreditNoteRequest) returns (CreditNote);
+
   // Rangos de comprobantes autorizados por la DGII. Exige COMPANY_SETTINGS_READ.
   rpc GetFiscalSequences(GetFiscalSequencesRequest) returns (FiscalSequencesResponse);
   // Carga el rango autorizado de una serie. Exige COMPANY_SETTINGS_UPDATE. Nunca retrocede: from debe ser mayor que el
@@ -69,7 +81,7 @@ message GetFiscalSequencesRequest { int64 company_id = 1; }
 
 message SetFiscalSequenceRequest {
   int64 company_id = 1;
-  string series = 2;                          // B01, B02, E31 o E32
+  string series = 2;                          // B01, B02, B04, E31, E32 o E34
   int64 from = 3;
   int64 to = 4;
   string expires_on = 5;                      // AAAA-MM-DD; vacío = sin vencimiento
@@ -258,6 +270,72 @@ message InvoiceResponse {
   string payment_reference = 28;
   string issuer_name = 29;                    // Empresa al emitir; vacío en borradores y en las anteriores a guardarla
   string issuer_tax_id = 30;                  // Igual que issuer_name
+  string credited = 31;                       // Suma de sus notas de crédito; "0.00" sin ninguna
+}
+
+message CreditNoteLineInput {
+  int32 line = 1;                             // Posición de la línea en la factura, desde 0
+  string quantity = 2;                        // > 0 y no mayor que lo que queda por acreditar
+}
+
+message CreateCreditNoteRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+  int64 invoice_version = 3;                  // La de la última ficha leída
+  string reason = 4;                          // Obligatorio (máx. 500)
+  bool restock = 5;                           // Los productos vuelven al inventario
+  repeated CreditNoteLineInput lines = 6;
+  // Obligatorios si la nota supera el saldo pendiente (lo ya cobrado se devuelve); si no, no se admiten.
+  PaymentMethod refund_method = 7;
+  string refund_account_id = 8;               // Cuenta de dinero activa de la que sale
+  string refund_reference = 9;                // Obligatoria con TRANSFER y CHECK (máx. 50)
+  string idempotency_key = 10;                // UUID obligatorio, uno por intento de formulario
+}
+
+message ListCreditNotesRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+}
+
+message ListCreditNotesResponse { repeated CreditNote credit_notes = 1; }
+
+message ResendCreditNoteRequest {
+  int64 company_id = 1;
+  string credit_note_id = 2;
+}
+
+message CreditNoteLine {
+  int32 line = 1;                             // Posición de la línea en la factura, desde 0
+  InvoiceLine credited = 2;                   // La línea con la cantidad y los importes acreditados
+}
+
+// SENSIBLE: datos fiscales.
+message CreditNote {
+  string id = 1;
+  string number = 2;                          // NC-000001, correlativo por empresa
+  string ncf = 3;                             // B04 o E34
+  string invoice_id = 4;
+  string invoice_number = 5;
+  string invoice_ncf = 6;                     // NCF que modifica
+  string customer_name = 7;                   // Los de la factura
+  string customer_tax_id = 8;
+  string issuer_name = 9;                     // Empresa al emitir la nota
+  string issuer_tax_id = 10;
+  string issue_date = 11;
+  string reason = 12;
+  bool restocked = 13;
+  repeated CreditNoteLine lines = 14;
+  string subtotal = 15;
+  string discount = 16;
+  string itbis = 17;
+  string total = 18;
+  string refunded = 19;                       // Parte del total devuelta en dinero; el resto bajó el saldo
+  PaymentMethod refund_method = 20;           // UNSPECIFIED sin devolución
+  string refund_account_id = 21;
+  string refund_reference = 22;
+  string created_by = 23;                     // Nombre visible de quien la emitió
+  google.protobuf.Timestamp created_at = 24;
+  ElectronicInvoice electronic = 25;          // Ausente si no es electrónica
 }
 
 message InvoiceSummary {
@@ -273,11 +351,12 @@ message InvoiceSummary {
   InvoicePaymentStatus payment_status = 10;
   InvoiceStatus status = 11;
   ElectronicInvoiceStatus electronic_status = 12;
+  string credited = 13;                       // Suma de sus notas de crédito
 }
 
 // Sumas sobre todas las emitidas del filtro (no solo la página), sin borradores.
 message InvoiceTotals {
-  string invoiced = 1;
+  string invoiced = 1;                        // Menos las notas de crédito
   string collected = 2;                       // invoiced - outstanding
   string outstanding = 3;
   int64 count = 4;

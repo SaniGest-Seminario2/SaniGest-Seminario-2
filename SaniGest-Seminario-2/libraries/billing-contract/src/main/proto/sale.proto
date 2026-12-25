@@ -53,9 +53,10 @@ message SaleSummary {
   string issue_date = 7;
   InvoicePaymentCondition payment_condition = 8;
   string total = 9;
-  string collected = 10;                      // total − balance
+  string collected = 10;                      // total − credited − balance
   string balance = 11;
   InvoicePaymentStatus payment_status = 12;
+  string credited = 13;                       // Suma de sus notas de crédito
 }
 
 message SaleResponse {

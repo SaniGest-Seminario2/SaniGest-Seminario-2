@@ -21,6 +21,7 @@ Hacen falta las dos cosas; si falta alguna, se emite con B01/B02 como siempre:
 |---|---|---|
 | Crédito fiscal | `B01` + 8 dígitos | `E31` + 10 dígitos |
 | Consumidor final | `B02` + 8 dígitos | `E32` + 10 dígitos |
+| [Nota de crédito](credit-note-api.md) | `B04` + 8 dígitos | `E34` + 10 dígitos |
 
 - Las series E exigen un rango autorizado cargado (400 en `receiptType` si falta, se agotó o venció).
 - Desde RD$ 250,000 (total), el cliente debe tener RNC o cédula (400 en `customerId`).
@@ -64,7 +65,7 @@ la envía en segundo plano, así que facturar no espera a la DGII ni falla si es
 ## Probar en local
 
 1. **Empresa y equipo, Configuración, Fiscal**: modalidad de facturación electrónica.
-2. **Comprobantes**: cargar un rango para E31 y E32 (por ejemplo, 1 a 500).
+2. **Comprobantes**: cargar un rango para E31, E32 y E34 (por ejemplo, 1 a 500).
 3. En la misma pestaña, **DGII simulada** decide la respuesta para esa empresa: `ACCEPTED`, `ACCEPTED_CONDITIONAL`,
    `REJECTED`, `IN_PROCESS` (se queda así hasta elegir otra) o `UNAVAILABLE`.
 4. Emitir una factura. Su ficha se actualiza sola con el resultado y el QR.
@@ -78,6 +79,6 @@ idempotente por e-NCF: un envío se repite si se perdió la respuesta. Las crede
 
 ## Pendientes
 
-- Notas de crédito (E34), anulación y anulación de rangos sin usar.
+- Anulación de rangos sin usar.
 - Recibir los e-CF de los proveedores y su aprobación comercial.
 - Proveedor real, certificación ante la DGII y envío del XML al comprador.

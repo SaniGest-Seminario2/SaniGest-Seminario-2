@@ -54,7 +54,7 @@ function seed(companyId: number, today: string): Sale[] {
       invoiceId: saleIdOf(companyId, i), number: `FAC-95${pad(i + 1, 4)}`,
       ncf: `${receiptType === 'CREDITO_FISCAL' ? 'B01' : 'B02'}${pad(95_000 + i + 1, 8)}`, receiptType,
       customerId, customerName: findMockCustomer(companyId, customerId)?.fullName ?? 'Cliente',
-      issueDate: addDays(today, -row.daysAgo), paymentCondition: row.condition, total: row.total, collected, balance,
+      issueDate: addDays(today, -row.daysAgo), paymentCondition: row.condition, total: row.total, credited: '0.00', collected, balance,
       paymentStatus: toCents(balance) === 0n ? 'PAID' : collected === '0.00' ? 'PENDING' : 'PARTIAL',
     }
   })
@@ -124,7 +124,7 @@ export function createSalesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => n
       const all = extra > 0
         ? [...base, ...Array.from({ length: extra }, (_, k): Sale => ({
             ...base[0], invoiceId: saleIdOf(companyId, SALES_SEED + k), number: `FAC-96${pad(k + 1, 4)}`, issueDate: today,
-            paymentCondition: 'CASH', total: '100.00', collected: '100.00', balance: '0.00', paymentStatus: 'PAID',
+            paymentCondition: 'CASH', total: '100.00', credited: '0.00', collected: '100.00', balance: '0.00', paymentStatus: 'PAID',
           }))]
         : base
       const matching = all.filter((s) => (!search || matches(s, search))

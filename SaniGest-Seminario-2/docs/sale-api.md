@@ -58,7 +58,7 @@ CASHIER y PURCHASING_MANAGER no lo tienen (403). Abrir la ficha completa de la f
     "items": [{
       "invoiceId": "0b8f…", "number": "FAC-000123", "ncf": "B0100000123", "receiptType": "CREDITO_FISCAL",
       "customerId": "3f25…", "customerName": "Comercial Duarte SRL", "issueDate": "2026-12-20",
-      "paymentCondition": "CREDIT", "total": "2624.00", "collected": "1000.00", "balance": "1624.00",
+      "paymentCondition": "CREDIT", "total": "2624.00", "credited": "0.00", "collected": "1000.00", "balance": "1624.00",
       "paymentStatus": "PARTIAL"
     }],
     "page": 0, "size": 20, "totalElements": 3, "totalPages": 1,
@@ -73,7 +73,9 @@ CASHIER y PURCHASING_MANAGER no lo tienen (403). Abrir la ficha completa de la f
 - `summary` es sobre **todo** el filtro, no sobre la página: `total`, `cash` y `credit` suman `total`; `outstanding`
   suma `balance`; `averageTicket = total / count` con `HALF_UP` a 2 decimales (`"0.00"` si `count = 0`). Aritmética
   `BigDecimal`, nunca coma flotante.
-- `collected = total − balance`.
+- `summary` es neto de [notas de crédito](credit-note-api.md); una venta acreditada entera no suma en `count`. Las filas
+  conservan su `total` original y traen `credited`.
+- `collected = total − credited − balance`.
 
 ## `GET /companies/{companyId}/sales/{invoiceId}`
 

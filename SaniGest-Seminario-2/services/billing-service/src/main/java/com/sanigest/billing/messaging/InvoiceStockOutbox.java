@@ -1,5 +1,7 @@
 package com.sanigest.billing.messaging;
 
+import com.sanigest.billing.entity.CreditNote;
+import com.sanigest.billing.entity.CreditNoteLine;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.ProductType;
@@ -60,7 +62,28 @@ public class InvoiceStockOutbox {
         }
         var event = StockMovementEvent.of(clock.instant(), invoice.getCompanyId(),
             new Source(SourceType.SALES_INVOICE, invoice.getId(), invoice.getNumber()), Direction.OUT, lines);
+        append(event, invoice.getId());
+    }
+
+    /**
+     * Entrada de los productos que devuelve una nota de crédito. El documento es la factura, así el historial del producto
+     * enlaza con ella; el id del evento sale además de la nota: cada una produce su propio movimiento.
+     */
+    public void returned(CreditNote note) {
+        List<Line> lines = note.getLines().stream().map(CreditNoteLine::getCredited)
+            .filter(line -> line.getProductType() == ProductType.PRODUCT)
+            .map(line -> new Line(line.getProductId(), line.getQuantity()))
+            .toList();
+        if (!note.isRestocked() || lines.isEmpty()) {
+            return;
+        }
+        append(StockMovementEvent.ofPart(clock.instant(), note.getCompanyId(),
+            new Source(SourceType.SALES_INVOICE, note.getInvoiceId(), note.getInvoiceNumber()), note.getId(),
+            Direction.IN, lines), note.getInvoiceId());
+    }
+
+    private void append(StockMovementEvent event, UUID invoiceId) {
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(), AGGREGATE_TYPE,
-            invoice.getId().toString(), topic, event.partitionKey(), event));
+            invoiceId.toString(), topic, event.partitionKey(), event));
     }
 }

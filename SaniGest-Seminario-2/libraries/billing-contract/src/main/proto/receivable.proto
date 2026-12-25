@@ -100,10 +100,11 @@ message ReceivableSummary {
   string issue_date = 6;
   string due_date = 7;
   string total = 8;
-  string collected = 9;                       // total − balance
+  string collected = 9;                       // total − credited − balance
   string balance = 10;
   InvoicePaymentStatus payment_status = 11;
   int32 days_overdue = 12;                    // 0 si está al día o pagada
+  string credited = 13;                       // Suma de sus notas de crédito
 }
 
 // Cobros: inmutables. created_by es el nombre visible del usuario al registrarlo.

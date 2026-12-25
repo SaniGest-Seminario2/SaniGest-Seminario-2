@@ -536,6 +536,7 @@ describe('detalle', () => {
 
   it.each([
     ['CASH_SALE', 'INCOME', 'Ventas de contado', '/invoices', 'INVOICES_READ'],
+    ['CREDIT_NOTE_REFUND', 'EXPENSE', 'Notas de crédito', '/invoices', 'INVOICES_READ'],
     ['CASH_PURCHASE', 'EXPENSE', 'Compras de contado', '/purchases', 'PURCHASES_READ'],
   ] as const)('%s antigua: sin medio, cuenta ni autor, con enlace a su documento', async (origin, type, label, path, permission) => {
     vi.stubEnv('VITE_FEATURE_INVOICES', 'true')

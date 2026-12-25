@@ -3,6 +3,7 @@ package com.sanigest.billing.entity;
 import com.sanigest.billing.dtos.ElectronicInvoiceResult;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
+import com.sanigest.billing.enums.ElectronicDocumentType;
 import com.sanigest.billing.enums.ElectronicStatus;
 
 import jakarta.persistence.Column;
@@ -18,7 +19,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Envío a la DGII de una factura electrónica: comparte el id de la factura, que sigue siendo inmutable. Guarda el correo
+ * Envío a la DGII de una factura o nota de crédito electrónica: comparte su id. En una factura guarda el correo
  * pendiente del cliente, que sale cuando la DGII la acepta: una rechazada no tiene validez y cambia de e-NCF.
  */
 @Entity
@@ -30,6 +31,11 @@ public class ElectronicInvoice implements Persistable<UUID> {
     @Id
     @Column(name = "invoice_id")
     private UUID invoiceId;
+
+    /** {@code null} en los envíos anteriores a las notas de crédito: son facturas. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "document_type", updatable = false, length = 20)
+    private ElectronicDocumentType documentType;
 
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
@@ -92,9 +98,12 @@ public class ElectronicInvoice implements Persistable<UUID> {
     protected ElectronicInvoice() {}
 
     /** @param mailing correo para cuando se acepte; {@code null} si no se envía */
-    public ElectronicInvoice(Invoice invoice, String issuerTaxId, boolean simulated, InvoiceMailing mailing, Instant now) {
-        this.invoiceId = invoice.getId();
-        this.companyId = invoice.getCompanyId();
+    public ElectronicInvoice(FiscalDocument document, String issuerTaxId, boolean simulated, InvoiceMailing mailing,
+            Instant now) {
+        this.invoiceId = document.getId();
+        this.documentType = document instanceof CreditNote ? ElectronicDocumentType.CREDIT_NOTE
+            : ElectronicDocumentType.INVOICE;
+        this.companyId = document.getCompanyId();
         this.issuerTaxId = issuerTaxId;
         this.simulated = simulated;
         this.status = ElectronicStatus.PENDING;
@@ -175,6 +184,7 @@ public class ElectronicInvoice implements Persistable<UUID> {
     }
 
     public UUID getInvoiceId() { return invoiceId; }
+    public boolean isCreditNote() { return documentType == ElectronicDocumentType.CREDIT_NOTE; }
     public long getCompanyId() { return companyId; }
     public String getIssuerTaxId() { return issuerTaxId; }
     public ElectronicStatus getStatus() { return status; }

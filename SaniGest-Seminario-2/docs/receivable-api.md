@@ -59,7 +59,8 @@ Dinero como string con 2 decimales; fechas `AAAA-MM-DD`.
 | `page`, `size` | Base 0 |
 
 `data`: `{items[], page, size, totalElements, totalPages, summary}`. Cada fila: `invoiceId, invoiceNumber, ncf,
-customerId, customerName, issueDate, dueDate, total, collected, balance, paymentStatus, daysOverdue`. `summary`
+customerId, customerName, issueDate, dueDate, total, credited, collected, balance, paymentStatus, daysOverdue`. `credited` es la suma de sus
+[notas de crédito](credit-note-api.md), que también bajan el saldo. `summary`
 (sobre todo el filtro, no solo la página): `outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus,
 collectedInRange`.
 

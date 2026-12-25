@@ -456,7 +456,7 @@ describe('customers: pestañas de la ficha', () => {
       customerId = new URL(request.url).searchParams.get('customerId')
       return ok({ items: [{
         invoiceId: 'f1', number: 'FAC-000001', ncf: 'B0200000001', receiptType: 'CONSUMIDOR_FINAL', customerId: CUSTOMER_ID(0), customerName: 'Sarai Rodríguez',
-        issueDate: '2026-12-20', paymentCondition: 'CASH', total: '118.00', collected: '118.00', balance: '0.00', paymentStatus: 'PAID',
+        issueDate: '2026-12-20', paymentCondition: 'CASH', total: '118.00', credited: '0.00', collected: '118.00', balance: '0.00', paymentStatus: 'PAID',
       }], page: 0, size: 10, totalElements: 1, totalPages: 1, summary: {} })
     }))
     expect((await screen.findByRole('link', { name: 'FAC-000001' })).getAttribute('href')).toBe('/invoices/f1')

@@ -59,6 +59,7 @@ enum MovementOrigin {
   MOVEMENT_ORIGIN_MANUAL = 3;
   MOVEMENT_ORIGIN_CASH_SALE = 4;              // Factura emitida de contado
   MOVEMENT_ORIGIN_CASH_PURCHASE = 5;          // Compra, gasto o activo registrado de contado
+  MOVEMENT_ORIGIN_CREDIT_NOTE_REFUND = 6;     // Dinero devuelto por una nota de crédito
 }
 
 enum MoneyAccountType {

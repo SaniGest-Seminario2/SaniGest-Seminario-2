@@ -3,11 +3,13 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { RECEIPT_TYPE_LABELS } from '@/features/invoices/model/types'
+import { isAnnulled } from '@/features/invoices/model/creditNotes'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { Indicators } from '@/shared/components/Indicators'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { featureFlags } from '@/shared/config/env'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
+import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Badge, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
@@ -54,11 +56,12 @@ function SaleCard({ sale: s, listPath }: { sale: Sale; listPath: string }) {
         <LinkButton to={listPath}>{BACK_TO_SALES}</LinkButton>
       </div>
       <div className={ledger.status}>
-        <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} />
+        <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} />
         {featureFlags.mockSales && <Badge tone="info">{MOCK_BADGE}</Badge>}
       </div>
       <Indicators items={[
         { label: 'Total', value: formatMoney(s.total) },
+        ...(toCents(s.credited) > 0n ? [{ label: 'Acreditado', value: formatMoney(s.credited) }] : []),
         { label: 'Cobrado', value: formatMoney(s.collected) },
         { label: 'Saldo', value: formatMoney(s.balance) },
       ]} />

@@ -47,11 +47,12 @@ import java.util.stream.Stream;
  * <p>
  * Los importes los calcula {@link InvoiceCalculator} al asignar los valores. El nombre y el documento del cliente, y el
  * nombre y tipo de cada producto, se guardan al escribir. {@code searchText} es derivado para el listado.
- * {@code paymentStatus} y {@code balance} los mueven los cobros ({@link #applyPayment}).
+ * {@code paymentStatus} y {@code balance} los mueven los cobros ({@link #applyPayment}) y las notas de crédito
+ * ({@link #applyCredit}).
  */
 @Entity
 @Table(name = "invoices")
-public class Invoice implements Persistable<UUID> {
+public class Invoice implements Persistable<UUID>, FiscalDocument {
 
     @Id
     private UUID id;
@@ -135,6 +136,10 @@ public class Invoice implements Persistable<UUID> {
 
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal balance;
+
+    /** Suma de sus notas de crédito; {@code null} si no tiene. */
+    @Column(precision = 18, scale = 2)
+    private BigDecimal credited;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", length = 20)
@@ -301,6 +306,26 @@ public class Invoice implements Persistable<UUID> {
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
     }
 
+    /**
+     * Aplica una nota de crédito: primero baja el saldo pendiente; lo que lo supera ya estaba cobrado.
+     *
+     * @return lo que hay que devolver al cliente
+     */
+    public BigDecimal applyCredit(BigDecimal amount) {
+        if (status != InvoiceStatus.ISSUED) {
+            throw new IllegalStateException("Solo una factura emitida admite notas de crédito");
+        }
+        if (amount == null || amount.signum() <= 0 || amount.compareTo(getNetTotal()) > 0) {
+            throw new IllegalArgumentException("La nota debe ser mayor que 0 y no superar lo facturado");
+        }
+        BigDecimal applied = amount.min(balance);
+        credited = InvoiceCalculator.round2(getCredited().add(amount));
+        balance = InvoiceCalculator.round2(balance.subtract(applied));
+        paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID
+            : balance.compareTo(getNetTotal()) == 0 ? PaymentStatus.PENDING : PaymentStatus.PARTIAL;
+        return InvoiceCalculator.round2(amount.subtract(applied));
+    }
+
     /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -342,6 +367,13 @@ public class Invoice implements Persistable<UUID> {
     public BigDecimal getItbis() { return itbis; }
     public BigDecimal getTotal() { return total; }
     public BigDecimal getBalance() { return balance; }
+    public BigDecimal getCredited() { return credited == null ? InvoiceCalculator.ZERO : credited; }
+    /** Total menos sus notas de crédito. */
+    public BigDecimal getNetTotal() { return total.subtract(getCredited()); }
+    /** Lo cobrado que se conserva: sin lo devuelto por notas de crédito. */
+    public BigDecimal getCollected() {
+        return status == InvoiceStatus.ISSUED ? getNetTotal().subtract(balance) : InvoiceCalculator.ZERO;
+    }
     public PaymentStatus getPaymentStatus() { return paymentStatus; }
     public UUID getIdempotencyKey() { return idempotencyKey; }
     public UUID getCreatedBy() { return createdBy; }

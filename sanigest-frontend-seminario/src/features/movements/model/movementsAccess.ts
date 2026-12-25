@@ -34,7 +34,8 @@ export function useMovementsAccess(): MovementsAccess {
   const { canRead: purchases } = usePurchasesAccess()
   const { isLoading } = useActivePermissions()
   const readable: Readonly<Record<MovementOrigin, boolean>> = {
-    COLLECTION: receivables, CASH_SALE: invoices, SUPPLIER_PAYMENT: payables, CASH_PURCHASE: purchases, MANUAL: false,
+    COLLECTION: receivables, CASH_SALE: invoices, SUPPLIER_PAYMENT: payables, CASH_PURCHASE: purchases,
+    CREDIT_NOTE_REFUND: invoices, MANUAL: false,
   }
   const canRead = featureFlags.movements && read
   return {

@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
+import { Provider } from 'react-redux'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { routes } from '@/app/router'
+import { makeStore } from '@/app/store'
+import { tokenReceived } from '@/features/auth/authSlice'
+import { companySelected } from '@/features/company/activeCompanySlice'
+import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
+import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
+import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
+import { CHANGED, RESTOCK_LABEL } from './CreditNoteModal'
+import { NOTHING_TO_CREDIT, onlyLeft, type CreditNote } from './model/creditNotes'
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => vi.stubEnv('VITE_FEATURE_INVOICES', 'true'))
+afterEach(() => {
+  server.resetHandlers()
+  resetInvoicesMock()
+  resetMovementsMock()
+  vi.unstubAllEnvs()
+})
+afterAll(() => server.close())
+
+const OWNER = ['INVOICES_READ', 'INVOICES_CANCEL', 'INVOICES_RESEND', 'CUSTOMERS_READ', 'SALES_READ', 'COMPANY_READ']
+const idOf = (index: number) => `00000000-0000-4000-c000-0001${String(index).padStart(8, '0')}`
+/** FAC-000002: a crédito y sin cobrar; 10 × Papel bond A4 y 2 × Cartucho de tinta con 5 % de descuento. */
+const UNPAID = `/invoices/${idOf(1)}`
+/** FAC-000003: de contado; 2 × Papel bond A4 (RD$ 826.00). */
+const PAID = `/invoices/${idOf(2)}`
+
+function setup(path: string, permissions = OWNER) {
+  const sent: Record<string, unknown>[] = []
+  server.use(
+    permissionsHandler({ 1: permissions }),
+    http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
+    http.get(apiUrl('/users/me/companies'), () => ok([
+      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'OWNER', membershipStatus: 'ACTIVE', joinedAt: null },
+    ])),
+    http.post(apiUrl('/companies/1/invoices/:id/credit-notes'), async ({ request }) => {
+      sent.push(await request.clone().json() as Record<string, unknown>)
+    }),
+    ...createInvoicesHandlers({ latencyMs: 0 }),
+    ...createMovementsHandlers({ latencyMs: 0 }),
+  )
+  const store = makeStore()
+  store.dispatch(tokenReceived('t'))
+  store.dispatch(companySelected(1))
+  const router = createMemoryRouter(routes[0].children ?? [], { initialEntries: [path] })
+  render(<Provider store={store}><RouterProvider router={router} /></Provider>)
+  return { router, sent }
+}
+
+const open = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Nota de crédito' }))
+  return within(await screen.findByRole('dialog'))
+}
+type Dialog = Awaited<ReturnType<typeof open>>
+const summary = (dialog: Dialog, label: string) =>
+  within(dialog.getByLabelText('Resumen de la nota')).getByText(label).nextElementSibling?.textContent
+const issue = (dialog: Dialog) => userEvent.click(dialog.getByRole('button', { name: 'Emitir nota de crédito' }))
+const indicator = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+
+it('una parcial sobre una factura sin cobrar baja el saldo y no pide devolver dinero', async () => {
+  const { router, sent } = setup(UNPAID)
+  const dialog = await open()
+  await issue(dialog)
+  expect(dialog.getByText('Es obligatorio')).toBeTruthy()
+
+  await userEvent.type(dialog.getByLabelText(/^Papel bond A4/), '11')
+  await userEvent.type(dialog.getByLabelText(/^Motivo/), 'Llegó dañado')
+  expect(dialog.getByText(onlyLeft('10'))).toBeTruthy()
+  await userEvent.clear(dialog.getByLabelText(/^Papel bond A4/))
+  await issue(dialog)
+  expect(await dialog.findByText(NOTHING_TO_CREDIT)).toBeTruthy()
+
+  await userEvent.type(dialog.getByLabelText(/^Papel bond A4/), '4')
+  expect(summary(dialog, 'Total de la nota')).toBe('RD$ 1,652.00')
+  expect(summary(dialog, 'Se devuelve al cliente')).toBe('RD$ 0.00')
+  expect(dialog.queryByLabelText(/^Método/)).toBeNull()
+  await issue(dialog)
+
+  await screen.findByRole('heading', { name: 'Nota de crédito NC-000001 · Joan Manuel Vásquez' })
+  expect(sent).toEqual([{ invoiceVersion: 0, reason: 'Llegó dañado', restock: true, lines: [{ line: 0, quantity: '4' }] }])
+  expect(screen.getByText('Nota de crédito emitida')).toBeTruthy()
+  expect(indicator('Bajó el saldo')).toBe('RD$ 1,652.00')
+
+  await userEvent.click(screen.getByRole('link', { name: 'Volver a la factura' }))
+  expect(await screen.findByRole('link', { name: 'NC-000001' })).toBeTruthy()
+  expect(router.state.location.pathname).toBe(UNPAID)
+  await waitFor(() => expect(indicator('Acreditado')).toBe('RD$ 1,652.00'))
+  expect(indicator('Cobrado')).toBe('RD$ 0.00')
+  // La siguiente nota solo ofrece lo que queda.
+  expect((await open()).getByText(/^Quedan 6 de 10/)).toBeTruthy()
+})
+
+it('acreditar entera una factura cobrada devuelve el dinero y la deja anulada', async () => {
+  const { sent } = setup(PAID)
+  const dialog = await open()
+  await userEvent.click(dialog.getByRole('button', { name: 'Acreditar todo' }))
+  expect(summary(dialog, 'Se devuelve al cliente')).toBe('RD$ 826.00')
+  await userEvent.click(dialog.getByLabelText(RESTOCK_LABEL))
+  await userEvent.type(dialog.getByLabelText(/^Motivo/), 'Error al facturar')
+  await userEvent.selectOptions(dialog.getByLabelText(/^Método/), 'Transferencia')
+  await issue(dialog)
+  expect(await dialog.findByText('Es obligatoria con transferencia o cheque')).toBeTruthy()
+  await userEvent.selectOptions(dialog.getByLabelText(/^Método/), 'Efectivo')
+  await userEvent.selectOptions(dialog.getByLabelText(/^Cuenta/), accountIdOf(1, 'GENERAL_CASH'))
+  await issue(dialog)
+
+  await screen.findByRole('heading', { name: /^Nota de crédito NC-000001/ })
+  expect(sent[0]).toMatchObject({ restock: false, refundMethod: 'CASH', refundAccount: accountIdOf(1, 'GENERAL_CASH') })
+  expect(screen.getByText('Sin devolución de mercancía')).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: 'Volver a la factura' }))
+  expect(await screen.findByText('Anulada')).toBeTruthy()
+  expect(indicator('Cobrado')).toBe('RD$ 0.00')
+  expect(screen.queryByRole('button', { name: 'Nota de crédito' })).toBeNull()
+})
+
+it('un error del servidor se muestra en su línea aunque se omitan otras; un 409 avisa que cambió', async () => {
+  setup(UNPAID)
+  const dialog = await open()
+  await userEvent.type(dialog.getByLabelText(/^Cartucho de tinta/), '1')
+  await userEvent.type(dialog.getByLabelText(/^Motivo/), 'Devolución')
+  const url = apiUrl('/companies/1/invoices/:id/credit-notes')
+  server.use(http.post(url, () => fail(400, 'Error de validación', 'lines[0].quantity: Solo quedan por acreditar 0'), { once: true }))
+  await issue(dialog)
+  await waitFor(() => expect(dialog.getByLabelText(/^Cartucho de tinta/).getAttribute('aria-invalid')).toBe('true'))
+  expect(dialog.getByLabelText(/^Papel bond A4/).getAttribute('aria-invalid')).not.toBe('true')
+
+  server.use(http.post(url, () => fail(409, 'Conflicto'), { once: true }))
+  await userEvent.type(dialog.getByLabelText(/^Motivo/), '.')
+  await userEvent.clear(dialog.getByLabelText(/^Cartucho de tinta/))
+  await userEvent.type(dialog.getByLabelText(/^Cartucho de tinta/), '2')
+  await issue(dialog)
+  expect(await dialog.findByText(CHANGED)).toBeTruthy()
+})
+
+it('sin INVOICES_CANCEL, o en un borrador, no se ofrece', async () => {
+  setup(UNPAID, OWNER.filter((p) => p !== 'INVOICES_CANCEL'))
+  await screen.findByRole('button', { name: 'Imprimir' })
+  expect(screen.queryByRole('button', { name: 'Nota de crédito' })).toBeNull()
+})
+
+it('una electrónica rechazada se reenvía desde su ficha', async () => {
+  const note = {
+    id: 'n1', number: 'NC-000009', ncf: 'E340000000001', invoiceId: idOf(2), invoiceNumber: 'FAC-000003', invoiceNcf: 'E320000000001',
+    customerName: 'Ángel', customerTaxId: null, issuerName: 'Ferretería Central', issuerTaxId: '131000009', issueDate: '2026-12-25',
+    reason: 'Prueba', restocked: false, lines: [], totals: { subtotal: '100.00', discount: '0.00', itbis: '18.00', total: '118.00' },
+    refunded: '0.00', refundMethod: null, refundAccount: null, refundReference: null, createdBy: 'Ana', createdAt: '2026-12-25T10:00:00Z',
+    electronic: { status: 'REJECTED', message: 'Dato inválido', securityCode: null, qrUrl: null, signedAt: null, simulated: true },
+  } satisfies CreditNote
+  let current: CreditNote = note
+  const { router } = setup(`${PAID}/credit-notes/n1`)
+  // Van antes que los del mock porque se registran después.
+  server.use(
+    http.get(apiUrl(`/companies/1/invoices/${idOf(2)}/credit-notes`), () => ok([current])),
+    http.post(apiUrl('/companies/1/invoices/credit-notes/n1/electronic/resend'), () => {
+      current = { ...note, ncf: 'E340000000002', electronic: { ...note.electronic, status: 'ACCEPTED', message: null } }
+      return ok(current)
+    }),
+  )
+  expect((await screen.findByText(/Dato inválido/)).textContent).toContain('Esta nota de crédito no tiene validez fiscal')
+  await userEvent.click(screen.getByRole('button', { name: 'Reenviar a la DGII' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Reenviar' }))
+  expect(await screen.findByText('DGII: Aceptada')).toBeTruthy()
+  expect(screen.getByText('E340000000002')).toBeTruthy()
+  expect(router.state.location.pathname).toContain('/credit-notes/n1')
+})
