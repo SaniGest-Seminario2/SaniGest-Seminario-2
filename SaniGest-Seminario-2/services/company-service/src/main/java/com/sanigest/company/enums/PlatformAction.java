@@ -7,5 +7,8 @@ public enum PlatformAction {
     /** Abrió la ficha de una empresa: lleva siempre empresa y motivo. */
     COMPANY_OPENED,
     PAYMENTS_VIEWED,
-    ACCESSES_VIEWED
+    ACCESSES_VIEWED,
+    /** Dio o quitó el plan Pro sin costo: llevan empresa y motivo. */
+    COMPLIMENTARY_GRANTED,
+    COMPLIMENTARY_REVOKED
 }

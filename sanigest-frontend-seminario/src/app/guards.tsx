@@ -7,6 +7,7 @@ import { useAnyPermission, usePermission, useActivePermissions } from '@/feature
 import { useCashAccess } from '@/features/cash/model/cashAccess'
 import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { usePlatformAccess } from '@/features/platform/platformAccess'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { NoAccessPage } from '@/pages/pages'
 import { Spinner } from '@/shared/ui'
@@ -37,6 +38,11 @@ function HomeRedirect() {
 export function RequireCompany() {
   const companyId = useAppSelector(selectActiveCompanyId)
   return companyId !== null ? <Outlet /> : <Navigate to={NO_COMPANY_PATH} replace />
+}
+
+/** Las cuentas de SaniGest no registran empresas (el servidor también lo rechaza): se usa una cuenta normal. */
+export function CompanyAccountOnly({ children }: { children: ReactNode }) {
+  return usePlatformAccess() === 'none' ? children : <Navigate to={NO_COMPANY_PATH} replace />
 }
 
 /** Mientras cargan los permisos no se muestra "Sin acceso": sería un falso negativo momentáneo. */

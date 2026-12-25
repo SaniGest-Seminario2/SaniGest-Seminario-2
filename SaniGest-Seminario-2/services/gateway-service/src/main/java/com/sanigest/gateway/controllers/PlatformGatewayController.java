@@ -12,6 +12,7 @@ import com.sanigest.contract.company.v1.ListPlatformPaymentsRequest;
 import com.sanigest.contract.company.v1.OpenPlatformCompanyRequest;
 import com.sanigest.contract.company.v1.PlatformCompany;
 import com.sanigest.contract.company.v1.PlatformCompanyDetailResponse;
+import com.sanigest.contract.company.v1.SetComplimentaryPlanRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PlatformRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -32,6 +33,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -120,6 +122,32 @@ public class PlatformGatewayController {
             return withInvoices(GatewayGrpcCalls.<PlatformCompanyDetailResponse>unary("OpenPlatformCompany",
                     observer -> client.openPlatformCompany(request, authorization, observer), HttpStatus.OK,
                     "Empresa obtenida", r -> r),
+                PlatformCompanyDetailResponse.class, r -> List.of(id), authorization, PlatformRestMapper::detail);
+        });
+    }
+
+    /** Da o quita el plan Pro sin costo. Cuerpo: {@code {complimentary, reason}}. */
+    @PutMapping("/companies/{companyId}/complimentary")
+    public Mono<ResponseEntity<ApiResponse<?>>> complimentary(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, Set.of("complimentary", "reason"));
+            long id = shape.companyId(companyId);
+            boolean complimentary = shape.requiredBoolean(json, "complimentary");
+            String reason = shape.requiredText(json, "reason");
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            var request = SetComplimentaryPlanRequest.newBuilder().setCompanyId(id).setComplimentary(complimentary)
+                .setReason(reason).build();
+            return withInvoices(GatewayGrpcCalls.<PlatformCompanyDetailResponse>unary("SetComplimentaryPlan",
+                    observer -> client.setComplimentaryPlan(request, authorization, observer), HttpStatus.OK,
+                    "Plan actualizado", r -> r),
                 PlatformCompanyDetailResponse.class, r -> List.of(id), authorization, PlatformRestMapper::detail);
         });
     }

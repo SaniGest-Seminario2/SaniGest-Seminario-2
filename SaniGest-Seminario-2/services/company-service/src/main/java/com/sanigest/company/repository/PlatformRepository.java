@@ -37,15 +37,18 @@ public class PlatformRepository {
 
     /** Misma regla que {@code CompanySubscription.status}; una prueba comprueba que coinciden. */
     private static final String STATUS = """
-        CASE WHEN s.period_end > :now THEN CASE WHEN s.paid THEN 'ACTIVE' ELSE 'TRIAL' END
+        CASE WHEN s.complimentary THEN 'ACTIVE'
+             WHEN s.period_end > :now THEN CASE WHEN s.paid THEN 'ACTIVE' ELSE 'TRIAL' END
              WHEN s.paid AND NOT s.auto_renew THEN 'CANCELED'
              WHEN s.grace_until > :now THEN
                  CASE WHEN s.paid AND s.failed_renewals = 0 THEN 'ACTIVE' ELSE 'PAST_DUE' END
              ELSE 'READ_ONLY' END""";
 
-    private static final String TRIAL_ENDING = "(NOT s.paid AND s.period_end > :now AND s.period_end <= :soon)";
+    private static final String TRIAL_ENDING = "(NOT s.complimentary AND NOT s.paid AND s.period_end > :now AND s.period_end <= :soon)";
     private static final String RENEWAL_FAILED = "(s.paid AND s.auto_renew AND s.failed_renewals > 0)";
-    private static final String CANCELLATION = "(s.paid AND NOT s.auto_renew)";
+    private static final String CANCELLATION = "(NOT s.complimentary AND s.paid AND NOT s.auto_renew)";
+    /** Misma regla que {@code CompanySubscription.getPlan}. */
+    private static final String PLAN = "CASE WHEN s.complimentary THEN 'PRO' ELSE s.plan END";
 
     private static final String COMPANIES = " FROM companies c JOIN company_subscriptions s ON s.company_id = c.id ";
 
@@ -92,7 +95,7 @@ public class PlatformRepository {
 
     /**
      * {@code [terminadas, pagaron]}: pruebas ya decididas (vencieron o pagaron antes) y cuántas pagaron alguna vez. Las
-     * empresas sin prueba, porque ese RNC ya la usó, no cuentan.
+     * empresas sin prueba, porque ese RNC ya la usó, no cuentan; tampoco las que usan Pro sin costo.
      */
     public int[] trialOutcome(Instant now) {
         return jdbc.sql("""
@@ -100,7 +103,7 @@ public class PlatformRepository {
                 FROM (SELECT s.period_end, EXISTS (SELECT 1 FROM subscription_payments p
                           WHERE p.company_id = s.company_id AND p.approved) AS converted
                       FROM company_subscriptions s
-                      WHERE EXISTS (SELECT 1 FROM subscription_trials t WHERE t.company_id = s.company_id)) x""")
+                      WHERE NOT s.complimentary AND EXISTS (SELECT 1 FROM subscription_trials t WHERE t.company_id = s.company_id)) x""")
             .param("now", Timestamp.from(now))
             .query((rs, n) -> new int[] {rs.getInt(1), rs.getInt(2)}).single();
     }
@@ -154,7 +157,7 @@ public class PlatformRepository {
             params.put("status", filter.status().name());
         }
         if (filter.plan() != null) {
-            where.append(" AND s.plan = :plan");
+            where.append(" AND ").append(PLAN).append(" = :plan");
             params.put("plan", filter.plan().name());
         }
         if (filter.situation() != null) {
@@ -163,7 +166,8 @@ public class PlatformRepository {
         }
         long total = jdbc.sql("SELECT COUNT(*)" + COMPANIES + where).params(params).query(Long.class).single();
         // Lo que vence antes, primero; en el listado general, por nombre.
-        String order = filter.situation() == null ? "LOWER(c.name), c.id" : "s.period_end, c.id";
+        String order = filter.situation() == null || filter.situation() == PlatformSituation.COMPLIMENTARY
+            ? "LOWER(c.name), c.id" : "s.period_end, c.id";
         params.put("limit", filter.page().size());
         params.put("offset", (long) filter.page().page() * filter.page().size());
         return page(selectCompanies(where + " ORDER BY " + order + " LIMIT :limit OFFSET :offset", params, month),
@@ -180,9 +184,9 @@ public class PlatformRepository {
     private List<CompanyRow> selectCompanies(String tail, Map<String, Object> params, LocalDate month) {
         params.put("month", month);
         params.put("serverZone", ZoneId.systemDefault().getId());
-        return jdbc.sql("SELECT c.id, c.name, c.legal_name, c.tax_id, c.email, s.plan, " + STATUS + " AS status, "
+        return jdbc.sql("SELECT c.id, c.name, c.legal_name, c.tax_id, c.email, " + PLAN + " AS plan, " + STATUS + " AS status, "
                 + "s.period_end, CASE WHEN s.paid AND NOT s.auto_renew THEN s.period_end ELSE s.grace_until END AS blocked_at, "
-                + "s.auto_renew, s.failed_renewals, "
+                + "s.auto_renew, s.failed_renewals, s.complimentary, "
                 + "(SELECT COUNT(*) FROM company_memberships m WHERE m.company_id = c.id AND m.status = 'ACTIVE') AS users, "
                 + "(SELECT COALESCE(SUM(u.questions), 0) FROM assistant_usage u "
                 + "WHERE u.company_id = c.id AND u.month = :month) AS questions, "
@@ -193,7 +197,7 @@ public class PlatformRepository {
                 rs.getString("tax_id"), rs.getString("email"), SubscriptionPlan.valueOf(rs.getString("plan")),
                 SubscriptionStatus.valueOf(rs.getString("status")), instant(rs, "period_end"), instant(rs, "blocked_at"),
                 rs.getBoolean("auto_renew"), rs.getInt("failed_renewals"), rs.getInt("users"), rs.getInt("questions"),
-                instant(rs, "last_used_at"), instant(rs, "created_at")))
+                instant(rs, "last_used_at"), instant(rs, "created_at"), rs.getBoolean("complimentary")))
             .list();
     }
 
@@ -252,6 +256,7 @@ public class PlatformRepository {
             case TRIAL_ENDING -> TRIAL_ENDING;
             case RENEWAL_FAILED -> RENEWAL_FAILED;
             case CANCELLATION -> CANCELLATION;
+            case COMPLIMENTARY -> "s.complimentary";
         };
     }
 

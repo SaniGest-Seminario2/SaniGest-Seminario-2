@@ -12,6 +12,7 @@ import com.sanigest.company.dtos.PlatformViews.Payment;
 import com.sanigest.company.dtos.PlatformViews.Summary;
 import com.sanigest.company.enums.PlatformAction;
 import com.sanigest.company.enums.PlatformSituation;
+import com.sanigest.company.repository.CompanySubscriptionRepository;
 import com.sanigest.company.repository.PlatformRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -27,7 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Consultas de los dueños de SaniGest sobre las empresas (docs/platform-panel.md). Quien llama ya comprobó
+ * Consultas y acciones de los dueños de SaniGest sobre las empresas (docs/platform-panel.md). Quien llama ya comprobó
  * {@code PlatformAccess}. Cada consulta anota quién la hizo en la misma transacción que la lee: si no se puede anotar, no
  * se devuelve nada.
  */
@@ -44,11 +45,14 @@ public class PlatformPanel {
     static final Duration REPEATED_VIEW = Duration.ofHours(1);
 
     private final PlatformRepository repository;
+    private final CompanySubscriptionRepository subscriptions;
     private final SubscriptionProperties properties;
     private final Clock clock;
 
-    public PlatformPanel(PlatformRepository repository, SubscriptionProperties properties, Clock clock) {
+    public PlatformPanel(PlatformRepository repository, CompanySubscriptionRepository subscriptions,
+            SubscriptionProperties properties, Clock clock) {
         this.repository = repository;
+        this.subscriptions = subscriptions;
         this.properties = properties;
         this.clock = clock;
     }
@@ -77,15 +81,33 @@ public class PlatformPanel {
     /** Se anota siempre, con el motivo. */
     @Transactional
     public CompanyDetail open(CurrentUserIdentity actor, long companyId, String reason) {
-        String why = reason.strip();
-        if (why.length() < MIN_REASON || why.length() > MAX_REASON) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, REASON_LENGTH);
+        String why = requireReason(reason);
+        var detail = detail(companyId);
+        save(actor, PlatformAction.COMPANY_OPENED, companyId, detail.company().name(), why);
+        return detail;
+    }
+
+    /**
+     * Da o quita el plan Pro sin costo (p. ej. a las empresas de los propios dueños). Repetirlo no cambia ni anota nada.
+     */
+    @Transactional
+    public CompanyDetail setComplimentary(CurrentUserIdentity actor, long companyId, boolean complimentary, String reason) {
+        String why = requireReason(reason);
+        // Bloqueada: un pago o una renovación a la vez se aplica antes o después, no a medias.
+        var subscription = subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(PlatformPanel::notFound);
+        boolean changes = subscription.isComplimentary() != complimentary;
+        if (changes && complimentary) {
+            subscription.grantComplimentary();
+        } else if (changes) {
+            subscription.revokeComplimentary(clock.instant(), properties.grace());
         }
-        Instant now = clock.instant();
-        var company = repository.company(companyId, now, SubscriptionProperties.month(now))
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
-        save(actor, PlatformAction.COMPANY_OPENED, companyId, company.name(), why);
-        return new CompanyDetail(company, repository.lastPayments(companyId, LAST_PAYMENTS));
+        subscriptions.flush();
+        var detail = detail(companyId);
+        if (changes) {
+            save(actor, complimentary ? PlatformAction.COMPLIMENTARY_GRANTED : PlatformAction.COMPLIMENTARY_REVOKED,
+                companyId, detail.company().name(), why);
+        }
+        return detail;
     }
 
     @Transactional
@@ -98,6 +120,25 @@ public class PlatformPanel {
     public PageResult<Access> accesses(CurrentUserIdentity actor, PageQuery page) {
         viewed(actor, PlatformAction.ACCESSES_VIEWED);
         return repository.accesses(page);
+    }
+
+    private CompanyDetail detail(long companyId) {
+        Instant now = clock.instant();
+        var company = repository.company(companyId, now, SubscriptionProperties.month(now))
+            .orElseThrow(PlatformPanel::notFound);
+        return new CompanyDetail(company, repository.lastPayments(companyId, LAST_PAYMENTS));
+    }
+
+    private static String requireReason(String reason) {
+        String why = reason.strip();
+        if (why.length() < MIN_REASON || why.length() > MAX_REASON) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, REASON_LENGTH);
+        }
+        return why;
+    }
+
+    private static ServiceException notFound() {
+        return new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada");
     }
 
     private void viewed(CurrentUserIdentity actor, PlatformAction action) {

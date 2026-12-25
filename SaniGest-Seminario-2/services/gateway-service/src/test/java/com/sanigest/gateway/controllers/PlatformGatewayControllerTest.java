@@ -86,6 +86,27 @@ class PlatformGatewayControllerTest {
     }
 
     @Test
+    void complimentarySendsTheDecisionAndTheReason() {
+        complimentary(Map.of("complimentary", true, "reason", "Empresa propia")).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.company.complimentary").isEqualTo(true)
+            .jsonPath("$.data.company.invoices.used").isEqualTo(12);
+        assertEquals(SetComplimentaryPlanRequest.newBuilder().setCompanyId(2).setComplimentary(true)
+            .setReason("Empresa propia").build(), received.get(0));
+        received.clear();
+        complimentary(Map.of("reason", "Empresa propia")).expectStatus().isBadRequest();
+        complimentary(Map.of("complimentary", "true", "reason", "Empresa propia")).expectStatus().isBadRequest();
+        complimentary(Map.of("complimentary", true)).expectStatus().isBadRequest();
+        web.put().uri("/platform/companies/2/complimentary").bodyValue(Map.of("complimentary", true, "reason", "Propia"))
+            .exchange().expectStatus().isUnauthorized();
+        assertTrue(received.isEmpty());
+    }
+
+    private WebTestClient.ResponseSpec complimentary(Object body) {
+        return web.put().uri("/platform/companies/2/complimentary").header("Authorization", "Bearer t").bodyValue(body)
+            .exchange();
+    }
+
+    @Test
     void summaryPaymentsAndAccessesAreMapped() {
         get("/summary").expectStatus().isOk().expectBody()
             .jsonPath("$.data.statuses.TRIAL").isEqualTo(3)
@@ -168,6 +189,13 @@ class PlatformGatewayControllerTest {
                 StreamObserver<PlatformCompanyDetailResponse> observer) {
             reply(request, PlatformCompanyDetailResponse.newBuilder().setCompany(demo).setEmail("contacto@demo.test")
                 .addPayments(payment).build(), observer);
+        }
+
+        @Override
+        public void setComplimentaryPlan(SetComplimentaryPlanRequest request,
+                StreamObserver<PlatformCompanyDetailResponse> observer) {
+            reply(request, PlatformCompanyDetailResponse.newBuilder()
+                .setCompany(demo.toBuilder().setComplimentary(request.getComplimentary())).build(), observer);
         }
 
         @Override

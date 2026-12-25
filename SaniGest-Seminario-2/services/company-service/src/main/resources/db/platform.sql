@@ -17,10 +17,12 @@ CREATE TABLE IF NOT EXISTS platform_accesses (
 ALTER TABLE platform_accesses
     DROP CONSTRAINT IF EXISTS ck_platform_accesses_action,
     ADD CONSTRAINT ck_platform_accesses_action CHECK (action IN (
-        'SUMMARY_VIEWED', 'COMPANIES_VIEWED', 'COMPANY_OPENED', 'PAYMENTS_VIEWED', 'ACCESSES_VIEWED')),
+        'SUMMARY_VIEWED', 'COMPANIES_VIEWED', 'COMPANY_OPENED', 'PAYMENTS_VIEWED', 'ACCESSES_VIEWED',
+        'COMPLIMENTARY_GRANTED', 'COMPLIMENTARY_REVOKED')),
     DROP CONSTRAINT IF EXISTS ck_platform_accesses_reason,
     ADD CONSTRAINT ck_platform_accesses_reason CHECK (
-        action <> 'COMPANY_OPENED' OR (company_id IS NOT NULL AND company_name IS NOT NULL AND reason IS NOT NULL));
+        action NOT IN ('COMPANY_OPENED', 'COMPLIMENTARY_GRANTED', 'COMPLIMENTARY_REVOKED')
+        OR (company_id IS NOT NULL AND company_name IS NOT NULL AND reason IS NOT NULL));
 
 CREATE INDEX IF NOT EXISTS ix_platform_accesses_occurred ON platform_accesses (occurred_at DESC);
 CREATE INDEX IF NOT EXISTS ix_platform_accesses_actor ON platform_accesses (actor_user_id, action, occurred_at DESC);

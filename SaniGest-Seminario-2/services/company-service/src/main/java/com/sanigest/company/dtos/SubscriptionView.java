@@ -14,4 +14,5 @@ public record SubscriptionView(Long companyId, SubscriptionPlan plan, Subscripti
                                SubscriptionStatus status, Instant periodEnd, Instant graceUntil, boolean autoRenew,
                                String cardBrand, String cardLast4, boolean paymentsAvailable, String currency,
                                Map<SubscriptionPlan, BigDecimal> prices, List<SubscriptionPayment> payments,
-                               long activeUsers, int assistantQuestions, BigDecimal upgradePrice) {}
+                               long activeUsers, int assistantQuestions, BigDecimal upgradePrice,
+                               boolean complimentary) {}

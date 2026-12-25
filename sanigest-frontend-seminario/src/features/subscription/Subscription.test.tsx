@@ -20,7 +20,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 const TRIAL: SubscriptionBody = {
   companyId: 1, plan: 'PRO', nextPlan: 'PRO', status: 'TRIAL', periodEnd: inDays(20), graceUntil: inDays(25),
   autoRenew: false, card: null, paymentsAvailable: true, currency: 'DOP', payments: [],
-  activeUsers: 5, assistantQuestionsUsed: 12, upgradePrice: null,
+  activeUsers: 5, assistantQuestionsUsed: 12, upgradePrice: null, complimentary: false,
   plans: [
     { code: 'BASIC', price: '1500.00', maxUsers: 3, maxInvoicesPerMonth: 300, assistantQuestionsPerMonth: 30 },
     { code: 'PRO', price: '3500.00', maxUsers: 15, maxInvoicesPerMonth: 2000, assistantQuestionsPerMonth: 500 },
@@ -58,6 +58,16 @@ function mockSubscription(initial: SubscriptionBody) {
 const renderTab = () => renderAt('/team/subscription', '/team/subscription', <SubscriptionTab />)
 
 describe('SubscriptionTab', () => {
+  it('con Pro sin pagar no ofrece pagar, cancelar ni cambiar de plan', async () => {
+    mockActorBackend('OWNER', OWNER)
+    mockSubscription({ ...ACTIVE, autoRenew: false, card: null, complimentary: true })
+    renderTab()
+    expect(await screen.findByText(/No vence y no se te cobrará/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Pagar|renovación|Pasar a/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Planes' })).toBeNull()
+    expect(screen.queryByText('Fin del periodo')).toBeNull()
+  })
+
   it('un rechazo permite pagar con otra tarjeta, y el pago vuelve a pedir los permisos', async () => {
     const calls = mockActorBackend('OWNER', OWNER)
     mockSubscription(TRIAL)

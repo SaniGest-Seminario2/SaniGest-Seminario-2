@@ -13,10 +13,11 @@ const PATH = '/platform/subscriptions'
 const RESULTS = ['APPROVED', 'DECLINED'] as const
 type Result = (typeof RESULTS)[number]
 
-const TABS: Readonly<Record<Situation, { label: string; date: string; empty: string }>> = {
+const TABS: Readonly<Record<Situation, { label: string; date?: string; empty: string }>> = {
   TRIAL_ENDING: { label: 'Pruebas por vencer', date: 'Termina la prueba', empty: 'Ninguna prueba termina en los próximos 7 días.' },
   RENEWAL_FAILED: { label: 'Renovaciones fallidas', date: 'Queda en solo lectura', empty: 'No hay renovaciones rechazadas sin pagar.' },
   CANCELLATION: { label: 'Cancelaciones', date: 'Fin de lo pagado', empty: 'Ninguna empresa ha cancelado su renovación.' },
+  COMPLIMENTARY: { label: 'Pro sin costo', empty: 'Ninguna empresa usa Pro sin costo.' },
 }
 
 /** Los cobros y las suscripciones que conviene revisar. La pestaña va en `?view=`. */
@@ -77,7 +78,9 @@ function Companies({ situation }: { situation: Situation }) {
   const { label, date, empty } = TABS[situation]
   const columns: readonly Column<PlatformCompany>[] = [
     NAME, PLAN, STATUS,
-    { key: 'date', header: date, render: (c) => formatDate(situation === 'RENEWAL_FAILED' ? c.blockedAt : c.periodEnd) },
+    ...(date === undefined ? [] : [{
+      key: 'date', header: date, render: (c: PlatformCompany) => formatDate(situation === 'RENEWAL_FAILED' ? c.blockedAt : c.periodEnd),
+    }]),
     ACTIVITY,
   ]
   return (

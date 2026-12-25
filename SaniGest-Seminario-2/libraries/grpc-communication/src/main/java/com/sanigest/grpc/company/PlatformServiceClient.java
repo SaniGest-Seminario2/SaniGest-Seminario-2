@@ -11,6 +11,7 @@ import com.sanigest.contract.company.v1.OpenPlatformCompanyRequest;
 import com.sanigest.contract.company.v1.PlatformCompanyDetailResponse;
 import com.sanigest.contract.company.v1.PlatformServiceGrpc;
 import com.sanigest.contract.company.v1.PlatformSummaryResponse;
+import com.sanigest.contract.company.v1.SetComplimentaryPlanRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
@@ -55,6 +56,11 @@ public class PlatformServiceClient {
     public void openPlatformCompany(OpenPlatformCompanyRequest request, String authorization,
             StreamObserver<PlatformCompanyDetailResponse> observer) {
         authenticatedStub(authorization).openPlatformCompany(request, observer);
+    }
+
+    public void setComplimentaryPlan(SetComplimentaryPlanRequest request, String authorization,
+            StreamObserver<PlatformCompanyDetailResponse> observer) {
+        authenticatedStub(authorization).setComplimentaryPlan(request, observer);
     }
 
     public void listPlatformPayments(ListPlatformPaymentsRequest request, String authorization,

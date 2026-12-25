@@ -25,13 +25,13 @@ public final class PlatformBodies {
      */
     public record Company(long companyId, String name, String taxId, String plan, String status, String periodEnd,
                           String blockedAt, boolean autoRenew, int failedRenewals, Usage users, Usage invoices,
-                          Usage assistantQuestions, String lastActivity, String createdAt) {}
+                          Usage assistantQuestions, String lastActivity, String createdAt, boolean complimentary) {}
 
     public record CompanyDetail(Company company, String legalName, String email, List<Payment> payments) {}
 
     public record CompanyPayment(long companyId, String companyName, Payment payment) {}
 
-    /** {@code companyId}, {@code companyName} y {@code reason} son {@code null} salvo al abrir una empresa. */
+    /** {@code companyId}, {@code companyName} y {@code reason} son {@code null} en las pantallas generales. */
     public record Access(String id, String occurredAt, String actorEmail, String action, Long companyId, String companyName,
                          String reason) {}
 }

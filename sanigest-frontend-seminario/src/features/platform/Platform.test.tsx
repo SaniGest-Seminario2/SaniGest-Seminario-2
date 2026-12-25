@@ -26,7 +26,7 @@ const REGULAR = token({ realm_access: { roles: ['USER'] }, amr: ['otp'] })
 const COMPANY: PlatformCompany = {
   companyId: 2, name: 'Comercial Demo', taxId: '401007551', plan: 'BASIC', status: 'PAST_DUE', periodEnd: '2026-12-20T15:00:00Z',
   blockedAt: '2026-12-25T15:00:00Z', autoRenew: true, failedRenewals: 2, users: { used: 3, max: 3 }, invoices: { used: 1250, max: 2000 },
-  assistantQuestions: { used: 4, max: 30 }, lastActivity: '2026-12-24T15:00:00Z', createdAt: '2026-10-01T15:00:00Z',
+  assistantQuestions: { used: 4, max: 30 }, lastActivity: '2026-12-24T15:00:00Z', createdAt: '2026-10-01T15:00:00Z', complimentary: false,
 }
 const PAYMENT = {
   id: 'p1', plan: 'BASIC', amount: '1500.00', currency: 'DOP', approved: false, declineReason: 'Fondos insuficientes',
@@ -34,14 +34,16 @@ const PAYMENT = {
 }
 const page = (items: unknown[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })
 
-function renderApp(path: string, accessToken = GRANTED) {
+const MEMBER = { companyId: 7, companyName: 'Cliente Invitador', role: 'VIEWER', membershipStatus: 'ACTIVE' }
+
+function renderApp(path: string, accessToken = GRANTED, companies: unknown[] = []) {
   vi.mocked(initAuth).mockImplementation(async (store) => { store.dispatch(tokenReceived(accessToken)); return true })
   const user = { id: 'u1', firstName: 'Paula', lastName: 'Plataforma', email: 'paula@example.com' }
   const queries: string[] = []
   server.use(
     http.post(apiUrl('/users/me/bootstrap'), () => ok(user)),
     http.get(apiUrl('/users/me'), () => ok(user)),
-    http.get(apiUrl('/users/me/companies'), () => ok([])),
+    http.get(apiUrl('/users/me/companies'), () => ok(companies)),
     http.get(apiUrl('/users/me/invitations'), () => ok([])),
     http.get(apiUrl('/platform/companies'), ({ request }) => { queries.push(new URL(request.url).search); return ok(page([COMPANY])) }),
     http.get(apiUrl('/platform/payments'), ({ request }) => {
@@ -94,22 +96,37 @@ describe('acceso al panel de plataforma', () => {
     expect(sessionStorage.getItem('sanigest.platform')).toBe('1')
   })
 
-  it('se entra desde la bienvenida; al volver de Keycloak regresa al panel y al salir ya no', async () => {
+  it('una cuenta de SaniGest entra directo al panel y no puede registrar empresas', async () => {
     const { router } = renderApp('/')
-    await userEvent.click(await screen.findByRole('link', { name: /Panel de plataforma/ }))
     expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/platform/summary')
     expect(screen.queryByLabelText('Empresa')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Menú de usuario/ }))
+    expect(screen.queryByRole('link', { name: 'Mis empresas' })).toBeNull()
     cleanup()
-    // Una recarga no desmonta la pantalla: la marca de la pestaña sigue.
-    sessionStorage.setItem('sanigest.platform', '1')
 
-    const again = renderApp('/')
+    const direct = renderApp('/companies/new')
+    expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeTruthy()
+    expect(direct.router.state.location.pathname).toBe('/platform/summary')
+  })
+
+  it('si la invitaron a una empresa puede elegir, pero no registrar otra', async () => {
+    const { router } = renderApp('/', GRANTED, [MEMBER])
+    expect(await screen.findByText('Cliente Invitador')).toBeTruthy()
+    expect(screen.queryByText(/^Registrar/)).toBeNull()
+    await userEvent.click(screen.getByRole('link', { name: /Panel de plataforma/ }))
     expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: /Menú de usuario/ }))
     await userEvent.click(screen.getByRole('link', { name: 'Mis empresas' }))
-    await waitFor(() => expect(again.router.state.location.pathname).toBe('/welcome'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
     expect(sessionStorage.getItem('sanigest.platform')).toBeNull()
+  })
+
+  it('al volver de Keycloak regresa al panel aunque tenga empresas', async () => {
+    sessionStorage.setItem('sanigest.platform', '1')
+    const { router } = renderApp('/', GRANTED, [MEMBER])
+    expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/platform/summary')
   })
 })
 
@@ -169,6 +186,32 @@ describe('pantallas del panel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ver ficha' }))
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect((screen.getByLabelText(/^Motivo/) as HTMLTextAreaElement).value).toBe('Soporte')
+  })
+
+  it('da Pro sin costo con un motivo y lo muestra en la ficha', async () => {
+    const bodies: unknown[] = []
+    const detail = { company: COMPANY, legalName: 'Mi Empresa SRL', email: 'contacto@example.com', payments: [] }
+    renderApp('/platform/companies/2')
+    server.use(
+      http.post(apiUrl('/platform/companies/2/open'), () => ok(detail)),
+      http.put(apiUrl('/platform/companies/2/complimentary'), async ({ request }) => {
+        const body = await request.json() as { complimentary: boolean }
+        bodies.push(body)
+        return ok({ ...detail, company: { ...COMPANY, complimentary: body.complimentary, plan: 'PRO', status: 'ACTIVE' } })
+      }),
+    )
+    await userEvent.type(await screen.findByLabelText(/^Motivo/), 'Revisar mi empresa')
+    await userEvent.click(screen.getByRole('button', { name: 'Ver ficha' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Dar Pro sin costo' }))
+    const dialog = screen.getByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: 'Dar Pro sin costo' })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    await userEvent.type(within(dialog).getByLabelText(/^Motivo/), ' Empresa propia ')
+    await userEvent.click(confirm)
+    expect(await screen.findByText('Sin costo: no vence ni se cobra')).toBeTruthy()
+    expect(bodies).toEqual([{ complimentary: true, reason: 'Empresa propia' }])
+    expect(screen.queryByText('Fin del periodo')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Quitar Pro sin costo' })).toBeTruthy()
   })
 
   it('suscripciones: cobros con su motivo de rechazo y las empresas por revisar', async () => {

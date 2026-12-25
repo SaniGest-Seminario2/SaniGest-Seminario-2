@@ -10,6 +10,7 @@ import com.sanigest.contract.company.v1.CompanyResponse;
 import com.sanigest.contract.company.v1.CreateCompanyRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -17,11 +18,14 @@ import io.grpc.stub.StreamObserver;
 
 import jakarta.validation.Validation;
 
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.security.oauth2.jwt.Jwt;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 /** Errores de CreateCompany: códigos preservados y ninguna persistencia si falla la identidad. */
@@ -80,9 +84,25 @@ class CompanyGrpcServiceTest {
         assertFalse(error.getStatus().getDescription().contains("company_memberships"));
     }
 
+    @Test
+    void aSaniGestAccountCannotRegisterCompanies() {
+        var error = call(validRequest(), "USER", "PLATFORM_ADMIN");
+
+        assertEquals(Status.Code.PERMISSION_DENIED, error.getStatus().getCode());
+        verifyNoInteractions(resolver, service);
+    }
+
     private StatusRuntimeException call(CreateCompanyRequest request) {
+        return call(request, "USER");
+    }
+
+    private StatusRuntimeException call(CreateCompanyRequest request, String... roles) {
         var error = new AtomicReference<Throwable>();
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
+        var jwt = Jwt.withTokenValue("t").header("alg", "RS256").subject("s")
+            .claim("realm_access", Map.of("roles", List.of(roles))).build();
+        try (var factory = Validation.buildDefaultValidatorFactory();
+                var security = mockStatic(GrpcSecurityContext.class)) {
+            security.when(GrpcSecurityContext::getJwt).thenReturn(jwt);
             new CompanyGrpcService(service, factory.getValidator(), resolver,
                 mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper())
                 .createCompany(request,

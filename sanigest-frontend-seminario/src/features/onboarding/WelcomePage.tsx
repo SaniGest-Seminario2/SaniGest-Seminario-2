@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Navigate } from 'react-router'
 import { logout } from '@/features/auth/keycloak'
 import { InvitationItem, type InvitationNotice } from '@/features/invitations/InvitationItem'
 import { usePlatformAccess } from '@/features/platform/platformAccess'
@@ -23,9 +24,12 @@ export function WelcomePage() {
   const companies = (data ?? []).filter((c) => c.membershipStatus === 'ACTIVE')
   const hasCompanies = companies.length > 0
 
+  // Una cuenta de SaniGest no registra empresas: si no la han invitado a ninguna, aquí no hay nada que elegir.
+  if (platform && data && invitations && !hasCompanies && pending === 0 && !notice) return <Navigate to="/platform" replace />
+
   return (
     <OnboardingLayout title="¡Bienvenido a SaniGest!"
-      subtitle={hasCompanies ? 'Elige la empresa con la que deseas trabajar.' : 'Registra tu empresa para comenzar.'}>
+      subtitle={hasCompanies ? 'Elige la empresa con la que deseas trabajar.' : platform ? undefined : 'Registra tu empresa para comenzar.'}>
       {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
       {pending > 0 && (
         <Alert variant="info">
@@ -45,11 +49,10 @@ export function WelcomePage() {
       {hasCompanies && <CompanyList companies={companies} />}
       {!isLoading && (
         <nav aria-label="Opciones de inicio">
-          {platform && (
-            <ChoiceCard to="/platform" title="Panel de plataforma" description="Empresas, suscripciones y cobros de SaniGest." />
-          )}
-          <ChoiceCard to="/companies/new" title={hasCompanies ? 'Registrar otra empresa' : 'Registrar mi empresa'}
-            description="Crea un espacio para administrar tu negocio." />
+          {platform
+            ? <ChoiceCard to="/platform" title="Panel de plataforma" description="Empresas, suscripciones y cobros de SaniGest." />
+            : <ChoiceCard to="/companies/new" title={hasCompanies ? 'Registrar otra empresa' : 'Registrar mi empresa'}
+                description="Crea un espacio para administrar tu negocio." />}
         </nav>
       )}
       <Button variant="secondary" className={s.link} onClick={() => void logout()}>Cerrar sesión</Button>

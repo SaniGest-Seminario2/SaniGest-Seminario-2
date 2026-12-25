@@ -99,7 +99,7 @@ public final class PlatformGrpcMapper {
             .setBlockedAt(timestamp(c.blockedAt())).setAutoRenew(c.autoRenew()).setFailedRenewals(c.failedRenewals())
             .setActiveUsers(c.activeUsers()).setMaxUsers(c.plan().maxUsers()).setAssistantQuestions(c.assistantQuestions())
             .setMaxAssistantQuestions(c.plan().assistantQuestionsPerMonth()).setMaxInvoices(c.plan().maxInvoicesPerMonth())
-            .setCreatedAt(timestamp(c.createdAt()));
+            .setCreatedAt(timestamp(c.createdAt())).setComplimentary(c.complimentary());
         if (c.lastActivity() != null) {
             company.setLastActivity(timestamp(c.lastActivity()));
         }

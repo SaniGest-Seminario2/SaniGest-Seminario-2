@@ -6,7 +6,7 @@ option java_multiple_files = true;
 import "company.proto";
 import "google/protobuf/timestamp.proto";
 
-// Panel de plataforma: consultas de los dueños de SaniGest sobre las empresas registradas (docs/platform-panel.md).
+// Panel de plataforma: consultas y acciones de los dueños de SaniGest sobre las empresas (docs/platform-panel.md).
 // Exige en el JWT el rol PLATFORM_ADMIN de Keycloak y amr=otp; ninguna membresía de empresa lo concede. Todas las
 // llamadas quedan en el registro de accesos. Nunca devuelve ventas, clientes ni facturas de las empresas.
 //
@@ -16,6 +16,8 @@ service PlatformService {
   rpc ListPlatformCompanies(ListPlatformCompaniesRequest) returns (ListPlatformCompaniesResponse);
   // Ficha de una empresa. Exige un motivo, que queda registrado con quién la abrió.
   rpc OpenPlatformCompany(OpenPlatformCompanyRequest) returns (PlatformCompanyDetailResponse);
+  // Da o quita el plan Pro sin costo. Exige un motivo, que queda registrado. Repetirlo no cambia nada.
+  rpc SetComplimentaryPlan(SetComplimentaryPlanRequest) returns (PlatformCompanyDetailResponse);
   rpc ListPlatformPayments(ListPlatformPaymentsRequest) returns (ListPlatformPaymentsResponse);
   rpc ListPlatformAccesses(ListPlatformAccessesRequest) returns (ListPlatformAccessesResponse);
 }
@@ -51,7 +53,7 @@ message ListPlatformCompaniesRequest {
   string query = 3;                           // nombre, razón social, RNC o cédula
   string status = 4;                          // vacío = todos
   string plan = 5;                            // vacío = todos
-  string situation = 6;                       // vacío, TRIAL_ENDING, RENEWAL_FAILED o CANCELLATION
+  string situation = 6;                       // vacío, TRIAL_ENDING, RENEWAL_FAILED, CANCELLATION o COMPLIMENTARY
 }
 
 message PlatformCompany {
@@ -71,6 +73,7 @@ message PlatformCompany {
   int32 max_invoices = 14;                    // las emitidas las cuenta billing-service
   google.protobuf.Timestamp last_activity = 15;   // ausente si no hay
   google.protobuf.Timestamp created_at = 16;
+  bool complimentary = 17;                    // Pro sin costo: no vence ni se cobra
 }
 
 message ListPlatformCompaniesResponse {
@@ -81,6 +84,12 @@ message ListPlatformCompaniesResponse {
 message OpenPlatformCompanyRequest {
   int64 company_id = 1;
   string reason = 2;                          // de 5 a 200 caracteres
+}
+
+message SetComplimentaryPlanRequest {
+  int64 company_id = 1;
+  bool complimentary = 2;
+  string reason = 3;                          // de 5 a 200 caracteres
 }
 
 message PlatformCompanyDetailResponse {
@@ -116,7 +125,7 @@ message PlatformAccess {
   string id = 1;
   google.protobuf.Timestamp occurred_at = 2;
   string actor_email = 3;
-  string action = 4;                          // SUMMARY_VIEWED, COMPANIES_VIEWED, COMPANY_OPENED, PAYMENTS_VIEWED, ACCESSES_VIEWED
+  string action = 4;                          // SUMMARY_VIEWED, COMPANIES_VIEWED, COMPANY_OPENED, PAYMENTS_VIEWED, ACCESSES_VIEWED, COMPLIMENTARY_GRANTED, COMPLIMENTARY_REVOKED
   int64 company_id = 5;                       // 0 si no es de una empresa
   string company_name = 6;
   string reason = 7;
