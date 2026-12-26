@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { initialCompanySettings } from '../support/companySettingsBackend'
 import {
-  companySettingsFormSchema, companySettingsSchema, parseReceiptTypes, sectionOf, toFormValues,
+  companySettingsSchema, sectionOf, toFormValues,
   toValidationDetail, type CompanySettingsForm,
 } from './schema'
 import type { CompanySettingsSections } from './types'
@@ -15,7 +15,7 @@ function form(): CompanySettingsForm {
   return structuredClone(toFormValues({ ...initialCompanySettings(1, 'Ferretería Sol'), companyId: 1 }))
 }
 
-function errorsOf(schema: typeof companySettingsSchema | typeof companySettingsFormSchema, data: unknown) {
+function errorsOf(schema: typeof companySettingsSchema, data: unknown) {
   const result = schema.safeParse(data)
   if (result.success) return {}
   const errors: Record<string, string> = {}
@@ -96,51 +96,26 @@ describe('companySettingsSchema (contrato)', () => {
   })
 })
 
-describe('companySettingsFormSchema (pantalla)', () => {
+describe('valores de la pantalla', () => {
   it('muestra los datos del servidor como en la maqueta', () => {
     const values = form()
     expect(values.fiscal.itbisRate).toBe('18.00')
-    expect(values.fiscal.enabledReceiptTypes).toBe('')
+    expect(values.fiscal.enabledReceiptTypes).toEqual([])
     const withReceipts = toFormValues({ ...initialCompanySettings(1), fiscal: { itbisRate: '16.00', invoicingMode: 'UNSET', enabledReceiptTypes: ['B01', 'B15'] } })
-    expect(withReceipts.fiscal).toMatchObject({ itbisRate: '16.00', enabledReceiptTypes: 'B01, B15' })
-  })
-
-  it('convierte comprobantes e ITBIS al contrato', () => {
-    const values = form()
-    values.fiscal.enabledReceiptTypes = 'b01 b02,B01'
-    values.fiscal.itbisRate = '16.00'
-    const result = companySettingsFormSchema.safeParse(values)
-    expect(result.success).toBe(true)
-    if (result.success) {
-      expect(result.data.fiscal.enabledReceiptTypes).toEqual(['B01', 'B02'])
-      expect(result.data.fiscal.itbisRate).toBe('16.00')
-      expect(companySettingsSchema.safeParse(result.data).success).toBe(true)
-    }
-  })
-
-  it('comprobantes fuera de la lista: error en el campo de texto', () => {
-    const values = form()
-    values.fiscal.enabledReceiptTypes = 'B01, B03'
-    expect(errorsOf(companySettingsFormSchema, values)['fiscal.enabledReceiptTypes']).toBe('Valores permitidos: B01, B02, B04, B14, B15')
+    expect(withReceipts.fiscal).toMatchObject({ itbisRate: '16.00', enabledReceiptTypes: ['B01', 'B15'] })
   })
 
   it('un número vacío (NaN) es un error de rango', () => {
     const values = form() as unknown as { general: { quantityDecimals: number }; finance: { defaultCreditTermDays: number } }
     values.general.quantityDecimals = Number.NaN
     values.finance.defaultCreditTermDays = Number.NaN
-    const errors = errorsOf(companySettingsFormSchema, values)
+    const errors = errorsOf(companySettingsSchema, values)
     expect(errors['general.quantityDecimals']).toBe('Debe estar entre 0 y 4')
     expect(errors['finance.defaultCreditTermDays']).toBe('Debe ser un número entero entre 1 y 365')
   })
 })
 
 describe('utilidades', () => {
-  it('parseReceiptTypes', () => {
-    expect(parseReceiptTypes('b01 b02,B01')).toEqual(['B01', 'B02'])
-    expect(parseReceiptTypes('B15,, B01')).toEqual(['B01', 'B15'])
-    expect(parseReceiptTypes('')).toEqual([])
-    expect(parseReceiptTypes('B03')).toBeNull()
-  })
 
   it('sectionOf toma la sección del campo anidado', () => {
     expect(sectionOf('finance.openingCash')).toBe('finance')

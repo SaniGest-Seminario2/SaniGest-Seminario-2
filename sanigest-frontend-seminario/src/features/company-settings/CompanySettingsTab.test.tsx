@@ -82,7 +82,7 @@ describe('CompanySettingsTab', () => {
     expect(field('Zona horaria').readOnly).toBe(true)
     expect(field(/^Decimales/).value).toBe('2')
     expect(field(/^Tasa general ITBIS/).value).toBe('18.00')
-    expect(field('Comprobantes autorizados').value).toBe('')
+    expect(field('B01 · Crédito fiscal').checked).toBe(false)
     expect(field('Caja general (RD$)').value).toBe('0')
     expect(field(/^Plazo habitual de crédito/).value).toBe('30')
     expect(field('Almacén principal').value).toBe('Almacén general')
@@ -316,7 +316,7 @@ describe('CompanySettingsTab', () => {
     expect(await screen.findByText(MESSAGES.notAvailable)).toBeTruthy()
   })
 
-  it('comprobantes como texto: normaliza al guardar y rechaza valores fuera de la lista', async () => {
+  it('comprobantes: se marcan en una lista y viajan en su orden', async () => {
     setup()
     const puts: { fiscal: { enabledReceiptTypes: string[]; itbisRate: string } }[] = []
     server.events.on('request:start', ({ request }) => {
@@ -324,20 +324,15 @@ describe('CompanySettingsTab', () => {
     })
     renderSettings('/team/settings?section=fiscal')
     await loaded()
-    await userEvent.type(field('Comprobantes autorizados'), 'B03')
-    await save()
-    expect(await screen.findByText('Valores permitidos: B01, B02, B04, B14, B15')).toBeTruthy()
-    expect(screen.getByRole('tab', { name: /^Fiscal \(con errores\)/ })).toBeTruthy()
-
-    await userEvent.clear(field('Comprobantes autorizados'))
-    await userEvent.type(field('Comprobantes autorizados'), 'b01 b02,B01')
+    await userEvent.click(field('B02 · Consumo'))
+    await userEvent.click(field('B01 · Crédito fiscal'))
     await userEvent.selectOptions(field(/^Tasa general ITBIS/), '16%')
     await save()
     expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
     server.events.removeAllListeners()
     expect(puts[0].fiscal.enabledReceiptTypes).toEqual(['B01', 'B02'])
     expect(puts[0].fiscal.itbisRate).toBe('16.00')
-    expect(field('Comprobantes autorizados').value).toBe('B01, B02')
+    expect([field('B01 · Crédito fiscal').checked, field('B02 · Consumo').checked, field('B15 · Gubernamental').checked]).toEqual([true, true, false])
   })
 
   it('decimales y plazo se eligen de una lista y se envían como números', async () => {

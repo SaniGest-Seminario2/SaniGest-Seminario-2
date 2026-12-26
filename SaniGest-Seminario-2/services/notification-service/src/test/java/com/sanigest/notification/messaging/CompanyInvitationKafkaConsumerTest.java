@@ -35,7 +35,6 @@ import java.util.function.BooleanSupplier;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.MockConsumer;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
-import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -242,7 +241,7 @@ class CompanyInvitationKafkaConsumerTest {
         final List<Boolean> committedAfterTransaction = new CopyOnWriteArrayList<>();
 
         RecordingConsumer() {
-            super(OffsetResetStrategy.EARLIEST);
+            super("earliest");
         }
 
         @Override

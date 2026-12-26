@@ -24,8 +24,8 @@ import java.util.function.BooleanSupplier;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.MockConsumer;
-import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.clients.consumer.OffsetResetStrategy;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.header.internals.RecordHeaders;
@@ -273,15 +273,16 @@ class KafkaRecordSubscriptionTest {
 
     @Test
     void backoffGrowsExponentiallyWithJitterAndIsCapped() {
-        var s = new KafkaRecordSubscription(TOPIC, new ConsumerOptions(Duration.ofMillis(10), Duration.ofSeconds(1),
-            Duration.ofSeconds(30), 3, Duration.ofSeconds(1)), record -> {}, () -> consumer, () -> {});
-        for (int i = 0; i < 50; i++) {
-            long first = s.backoff(1).toMillis();
-            assertTrue(first >= 500 && first <= 1000, "intento 1: " + first);
-            long third = s.backoff(3).toMillis();
-            assertTrue(third >= 2000 && third <= 4000, "intento 3: " + third);
-            long capped = s.backoff(100).toMillis();
-            assertTrue(capped >= 15_000 && capped <= 30_000, "tope: " + capped);
+        try (var s = new KafkaRecordSubscription(TOPIC, new ConsumerOptions(Duration.ofMillis(10), Duration.ofSeconds(1),
+            Duration.ofSeconds(30), 3, Duration.ofSeconds(1)), record -> {}, () -> consumer, () -> {})) {
+            for (int i = 0; i < 50; i++) {
+                long first = s.backoff(1).toMillis();
+                assertTrue(first >= 500 && first <= 1000, "intento 1: " + first);
+                long third = s.backoff(3).toMillis();
+                assertTrue(third >= 2000 && third <= 4000, "intento 3: " + third);
+                long capped = s.backoff(100).toMillis();
+                assertTrue(capped >= 15_000 && capped <= 30_000, "tope: " + capped);
+            }
         }
     }
 
@@ -292,14 +293,15 @@ class KafkaRecordSubscriptionTest {
                 () -> messaging.publishSerialized("t", "k", "id", "{}").toCompletableFuture().get());
             assertInstanceOf(IllegalStateException.class, error.getCause());
         }
-        MessagingService other = new MessagingService() {
+        try (MessagingService other = new MessagingService() {
             public java.util.concurrent.CompletionStage<Void> publish(String t, com.sanigest.messaging.kafka.contract.DomainEvent e) { return null; }
             public java.util.concurrent.CompletionStage<Void> publish(String t, String k, com.sanigest.messaging.kafka.contract.DomainEvent e) { return null; }
             public java.util.concurrent.CompletionStage<Void> publishSerialized(String t, String k, String i, String j) { return null; }
             public <T extends com.sanigest.messaging.kafka.contract.DomainEvent> com.sanigest.messaging.kafka.contract.Subscription subscribe(String t, Class<T> c, com.sanigest.messaging.kafka.contract.EventHandler<T> h) { return null; }
             public void close() {}
-        };
-        assertThrows(UnsupportedOperationException.class, () -> other.subscribeRecords("t", FAST, r -> {}));
+        }) {
+            assertThrows(UnsupportedOperationException.class, () -> other.subscribeRecords("t", FAST, r -> {}));
+        }
     }
 
     @Test

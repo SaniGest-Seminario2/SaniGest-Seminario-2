@@ -11,6 +11,7 @@ import jakarta.persistence.EntityManager;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -124,7 +125,7 @@ public class NcfSequence {
         if (from <= issued) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ALREADY_USED.formatted(issued));
         }
-        var voided = (Object[]) entityManager.createNativeQuery("""
+        Stream<?> overlapping = entityManager.createNativeQuery("""
                 SELECT from_number, to_number FROM ncf_voids
                 WHERE company_id = :companyId AND series = :series AND from_number <= :to AND to_number >= :from
                 ORDER BY from_number LIMIT 1""")
@@ -132,7 +133,8 @@ public class NcfSequence {
             .setParameter("series", series)
             .setParameter("from", from)
             .setParameter("to", to)
-            .getResultStream().findFirst().orElse(null);
+            .getResultStream();
+        var voided = (Object[]) overlapping.findFirst().orElse(null);
         if (voided != null) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, VOIDED.formatted(voided[0], voided[1]));
         }
@@ -146,12 +148,13 @@ public class NcfSequence {
     @Transactional(propagation = Propagation.MANDATORY)
     public void removeFromRange(long companyId, String series, long from, long to) {
         // Bloqueada: una emisión simultánea espera y toma el número siguiente a los anulados.
-        var row = (Object[]) entityManager.createNativeQuery("""
+        Stream<?> locked = entityManager.createNativeQuery("""
                 SELECT last_value, range_end FROM ncf_sequences
                 WHERE company_id = :companyId AND series = :series FOR UPDATE""")
             .setParameter("companyId", companyId)
             .setParameter("series", series)
-            .getResultStream().findFirst().orElse(null);
+            .getResultStream();
+        var row = (Object[]) locked.findFirst().orElse(null);
         if (row == null || row[1] == null) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NO_RANGE);
         long next = ((Number) row[0]).longValue() + 1;
         long end = ((Number) row[1]).longValue();

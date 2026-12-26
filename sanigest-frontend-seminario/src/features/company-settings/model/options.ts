@@ -1,6 +1,6 @@
 import type { SelectOption } from '@/shared/ui'
 import { trimPercent } from '@/shared/lib/businessDate'
-import { ITBIS_RATES, type DATE_FORMATS, type FISCAL_YEAR_START_MONTHS, type INVOICING_MODES, type VALUATION_METHODS } from './types'
+import { ITBIS_RATES, type DATE_FORMATS, type FISCAL_YEAR_START_MONTHS, type INVOICING_MODES, type ReceiptType, type VALUATION_METHODS } from './types'
 
 /** Textos de las opciones: los de la maqueta (pages/empresas.html, data-panel="configuracion"). */
 
@@ -18,6 +18,10 @@ const INVOICING_LABELS: Record<(typeof INVOICING_MODES)[number], string> = {
   UNSET: 'Por configurar', ELECTRONIC: 'Electrónica', TRADITIONAL: 'Tradicional',
 }
 export const INVOICING_OPTIONS: SelectOption[] = Object.entries(INVOICING_LABELS).map(([value, label]) => ({ value, label }))
+
+export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
+  B01: 'Crédito fiscal', B02: 'Consumo', B04: 'Nota de crédito', B14: 'Regímenes especiales', B15: 'Gubernamental',
+}
 
 const VALUATION_LABELS: Record<(typeof VALUATION_METHODS)[number], string> = {
   UNSET: 'Por configurar', WEIGHTED_AVERAGE: 'Promedio ponderado', FIFO: 'PEPS',

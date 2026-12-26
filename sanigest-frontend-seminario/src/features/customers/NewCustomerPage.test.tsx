@@ -60,6 +60,24 @@ describe('NewCustomerPage', () => {
     expect(field(/País/).value).toBe('República Dominicana')
   })
 
+  it('el municipio sale de la provincia; en otro país se escriben', async () => {
+    renderPage()
+    const municipalities = () => [...(field(/^Municipio/) as HTMLSelectElement).options].map((o) => o.text)
+    expect(municipalities()).toEqual(['Elige antes la provincia'])
+    await userEvent.selectOptions(field(/^Provincia/), 'Peravia')
+    expect(municipalities()).toEqual(['Selecciona un municipio', 'Baní', 'Matanzas', 'Nizao'])
+    await userEvent.selectOptions(field(/^Municipio/), 'Baní')
+    await userEvent.selectOptions(field(/^Provincia/), 'Santiago')
+    expect(field(/^Municipio/).value).toBe('')
+
+    await userEvent.selectOptions(field(/País/), 'Estados Unidos')
+    expect(field(/^Provincia o estado/).value).toBe('')
+    await userEvent.type(field(/^Provincia o estado/), 'Florida')
+    await userEvent.type(field(/^Ciudad/), 'Miami')
+    await userEvent.selectOptions(field(/País/), 'República Dominicana')
+    expect([field(/^Provincia/).value, field(/^Municipio/).value]).toEqual(['', ''])
+  })
+
   it('el comprobante exige el documento y revalida', async () => {
     renderPage()
     await userEvent.type(field(/^Cédula o RNC/), '401007551')

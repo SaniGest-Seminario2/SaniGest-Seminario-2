@@ -37,12 +37,12 @@ public class SaleTotalsQuery {
         // Una venta anulada (acreditada entera) no cuenta: bajaría el ticket promedio.
         var annulled = cb.and(cb.equal(total, BigDecimal.ZERO), cb.gt(root.<BigDecimal>get("credited"), BigDecimal.ZERO));
         Path<PaymentCondition> condition = root.get("paymentCondition");
-        criteria.multiselect(
+        criteria.select(cb.tuple(
                 cb.sum(total),
                 sumWhen(cb, cb.equal(condition, PaymentCondition.CASH), total),
                 sumWhen(cb, cb.equal(condition, PaymentCondition.CREDIT), total),
                 cb.sum(cb.<Long>selectCase().when(annulled, 0L).otherwise(1L)),
-                cb.sum(root.<BigDecimal>get("balance")))
+                cb.sum(root.<BigDecimal>get("balance"))))
             .where(SaleSpecifications.matching(query).toPredicate(root, criteria, cb));
         var row = entityManager.createQuery(criteria).getSingleResult();
         Long count = row.get(3, Long.class);

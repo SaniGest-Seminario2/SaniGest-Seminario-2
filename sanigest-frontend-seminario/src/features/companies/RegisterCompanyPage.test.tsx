@@ -19,8 +19,8 @@ async function fillValid(taxId = '4-01-00755-1') {
   await user.type(screen.getByLabelText(/Nombre comercial/), 'Ferretería Ejemplo')
   await user.type(screen.getByLabelText(/RNC o cédula/), taxId)
   await user.type(screen.getByLabelText(/Correo de empresa/), 'info@ejemplo.do')
-  await user.type(screen.getByLabelText(/Provincia/), 'Santo Domingo')
-  await user.type(screen.getByLabelText(/Municipio/), 'Santo Domingo Este')
+  await user.selectOptions(screen.getByLabelText(/Provincia/), 'Santo Domingo')
+  await user.selectOptions(screen.getByLabelText(/Municipio/), 'Santo Domingo Este')
   return user
 }
 

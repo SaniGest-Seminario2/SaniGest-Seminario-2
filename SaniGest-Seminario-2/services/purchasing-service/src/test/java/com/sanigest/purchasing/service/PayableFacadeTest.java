@@ -180,7 +180,7 @@ class PayableFacadeTest {
     void aConcurrentDuplicateKeyReturnsThePaymentOfTheOtherRequest() {
         grant("PAYABLES_MANAGE", "PURCHASES_READ");
         var other = mock(com.sanigest.purchasing.dtos.SupplierPaymentResult.class);
-        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty(), Optional.of(other));
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty()).thenReturn(Optional.of(other));
         when(service.register(any(), any(), any(), any(), any()))
             .thenThrow(new DuplicateIdempotencyKeyException(new RuntimeException()));
 

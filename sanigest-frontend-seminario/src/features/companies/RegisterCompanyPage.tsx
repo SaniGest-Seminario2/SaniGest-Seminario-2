@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { useAppDispatch } from '@/app/hooks'
 import { selectCompany } from '@/features/company/lastCompany'
@@ -11,6 +11,7 @@ import { COMPANY_TYPE_LABELS, ECONOMIC_ACTIVITY_LABELS } from '@/shared/types/co
 import {
   Actions, Alert, Button, LinkButton, OnboardingLayout, onboardingStyles as s, Panel, SelectField, TextField,
 } from '@/shared/ui'
+import { municipalityOptions, provinceOptions } from '@/shared/lib/dominicanPlaces'
 import { formatTaxId, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import formStyles from './RegisterCompanyPage.module.css'
 import { useCreateCompanyMutation } from './companiesApi'
@@ -21,6 +22,7 @@ import {
 const FORBIDDEN = 'Tu correo debe estar verificado y tu cuenta activa para crear una empresa.'
 const UNCERTAIN = 'No pudimos confirmar si la empresa se creó. Revisa tus empresas antes de intentarlo otra vez.'
 
+const NO_PLACE = { province: '', municipality: '' }
 const companyTypeOptions = COMPANY_TYPES.map((value) => ({ value, label: COMPANY_TYPE_LABELS[value] }))
 const activityOptions = ECONOMIC_ACTIVITIES.map((value) => ({ value, label: ECONOMIC_ACTIVITY_LABELS[value] }))
 
@@ -32,7 +34,7 @@ export function RegisterCompanyPage() {
   // Candado síncrono contra el doble envío: `isLoading` solo cambia en el siguiente render, así que dos submits seguidos
   // (doble clic, Enter repetido) pasarían ambos. POST /companies no es idempotente: crearía dos empresas.
   const submitting = useRef(false)
-  const { register, handleSubmit, setError, setValue, getValues, trigger, formState: { errors } } = useForm<CompanyFormInput, unknown, CompanyFormOutput>({
+  const { control, register, handleSubmit, setError, setValue, getValues, trigger, formState: { errors } } = useForm<CompanyFormInput, unknown, CompanyFormOutput>({
     resolver: zodResolver(companySchema),
     defaultValues: {
       name: '', legalName: '', taxId: '', companyType: 'PERSONA_JURIDICA', economicActivity: 'COMERCIO',
@@ -73,6 +75,8 @@ export function RegisterCompanyPage() {
     },
   })
 
+  const province = useWatch({ control, name: 'province' })
+
   return (
     <OnboardingLayout title="Registra tu empresa" subtitle="Completa los datos básicos de tu negocio.">
       <Panel as="article">
@@ -85,8 +89,9 @@ export function RegisterCompanyPage() {
             <SelectField label="Tipo de empresa" required options={companyTypeOptions} {...companyTypeField} error={errors.companyType?.message} />
             <SelectField label="Actividad económica" required options={activityOptions} {...register('economicActivity')} error={errors.economicActivity?.message} />
             <TextField label="Correo de empresa" placeholder="info@tuempresa.com.do" required type="email" autoComplete="email" {...register('email')} error={errors.email?.message} />
-            <TextField label="Provincia" placeholder="Ej.: Santo Domingo" required {...register('province')} error={errors.province?.message} />
-            <TextField label="Municipio" placeholder="Ej.: Santo Domingo Este" required {...register('municipality')} error={errors.municipality?.message} />
+            <SelectField label="Provincia" required options={provinceOptions(NO_PLACE)} error={errors.province?.message}
+              {...register('province', { onChange: () => setValue('municipality', '') })} />
+            <SelectField label="Municipio" required options={municipalityOptions(province, NO_PLACE)} {...register('municipality')} error={errors.municipality?.message} />
           </div>
           <TextField label="Dirección" placeholder="Calle, número y sector" autoComplete="street-address" {...register('address')} error={errors.address?.message} />
           <p className={formStyles.note}>Moneda: DOP — Peso dominicano.</p>

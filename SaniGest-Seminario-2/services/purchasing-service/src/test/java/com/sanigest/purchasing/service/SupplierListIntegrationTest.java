@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
 import com.sanigest.purchasing.dtos.SupplierQuery;
-import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.SupplierCategory;
 import com.sanigest.purchasing.enums.SupplierPaymentTerm;
 import com.sanigest.purchasing.enums.SupplierSort;

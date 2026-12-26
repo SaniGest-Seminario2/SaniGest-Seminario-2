@@ -9,21 +9,21 @@ import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { featureFlags } from '@/shared/config/env'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import {
-  Actions, Alert, Button, ConfirmDialog, MoneyInput, Panel, SelectField, Spinner, Tabs, TextField, type TabItem,
+  Actions, Alert, Button, CheckboxField, ConfirmDialog, MoneyInput, Panel, SelectField, Spinner, Tabs, TextField, type TabItem,
 } from '@/shared/ui'
 import { InvoiceEmailPlanNote } from '@/features/subscription/InvoiceEmailPlanNote'
 import { useGetCompanySettingsQuery, useUpdateCompanySettingsMutation } from './api/companySettingsApi'
 import { MESSAGES } from './model/messages'
 import {
   creditTermOptions, DATE_FORMAT_OPTIONS, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, ITBIS_OPTIONS, LANGUAGE_OPTIONS,
-  QUANTITY_DECIMALS_OPTIONS, VALUATION_OPTIONS,
+  QUANTITY_DECIMALS_OPTIONS, RECEIPT_TYPE_LABELS, VALUATION_OPTIONS,
 } from './model/options'
 import {
-  companySettingsFormSchema, sectionOf, SETTINGS_FIELDS, toFormValues, type CompanySettingsForm,
+  companySettingsSchema, sectionOf, SETTINGS_FIELDS, toFormValues, type CompanySettingsForm,
   type CompanySettingsFormOutput, type SettingsField,
 } from './model/schema'
 import { useCompanySettingsAccess } from './model/settingsAccess'
-import { SECTION_LABELS, SETTINGS_SECTIONS, type CompanySettingsBody, type SettingsSection } from './model/types'
+import { RECEIPT_TYPES, SECTION_LABELS, SETTINGS_SECTIONS, type CompanySettingsBody, type SettingsSection } from './model/types'
 import styles from './CompanySettingsTab.module.css'
 
 const FINANCE_NOTE = 'Los saldos de apertura no son ingresos ni egresos del período. Registra inventario y deudas '
@@ -115,7 +115,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
 
   const { register, control, handleSubmit, reset, setError, setFocus, formState } =
     useForm<CompanySettingsForm, unknown, CompanySettingsFormOutput>({
-      resolver: zodResolver(companySettingsFormSchema),
+      resolver: zodResolver(companySettingsSchema),
       defaultValues: toFormValues(initial),
       // Las secciones ocultas siguen montadas, pero un campo oculto no se puede enfocar: el foco lo gestiona
       // `requestFocus` después de abrir su subpestaña.
@@ -309,8 +309,13 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
               <div className={styles.grid}>
                 <SelectField label="Tasa general ITBIS" required options={ITBIS_OPTIONS} error={err('fiscal.itbisRate')} {...register('fiscal.itbisRate')} />
                 <SelectField label="Modalidad de facturación" required options={INVOICING_OPTIONS} error={err('fiscal.invoicingMode')} {...register('fiscal.invoicingMode')} />
-                <TextField label="Comprobantes autorizados" placeholder="Ej.: B01, B02" spellCheck={false} autoCapitalize="characters"
-                  error={err('fiscal.enabledReceiptTypes')} {...register('fiscal.enabledReceiptTypes')} />
+                <fieldset className={styles.choices}>
+                  <legend>Comprobantes autorizados</legend>
+                  {RECEIPT_TYPES.map((type) => (
+                    <CheckboxField key={type} label={`${type} · ${RECEIPT_TYPE_LABELS[type]}`} value={type} {...register('fiscal.enabledReceiptTypes')} />
+                  ))}
+                  {err('fiscal.enabledReceiptTypes') && <p className={styles.choicesError} role="alert">{err('fiscal.enabledReceiptTypes')}</p>}
+                </fieldset>
               </div>
             </section>
 
