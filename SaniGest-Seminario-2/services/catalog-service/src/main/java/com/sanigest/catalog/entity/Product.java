@@ -74,6 +74,10 @@ public class Product {
     @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
     private BigDecimal taxRate;
 
+    /** Admite nulos solo para añadir la columna a una tabla con filas: db/products.sql las completa. */
+    @Column(name = "tax_exempt")
+    private Boolean taxExempt;
+
     @Column(name = "track_inventory", nullable = false)
     private boolean trackInventory;
 
@@ -150,6 +154,7 @@ public class Product {
         cost = Objects.requireNonNull(values.cost(), "cost");
         price = Objects.requireNonNull(values.price(), "price");
         taxRate = Objects.requireNonNull(values.taxRate(), "taxRate");
+        taxExempt = values.taxExempt();
         trackInventory = values.trackInventory();
         // Al activar el control parte de 0; al desactivarlo (solo sin existencias) deja de haberlas.
         if (!trackInventory) currentStock = null;
@@ -197,6 +202,7 @@ public class Product {
     public BigDecimal getCost() { return cost; }
     public BigDecimal getPrice() { return price; }
     public BigDecimal getTaxRate() { return taxRate; }
+    public boolean isTaxExempt() { return Boolean.TRUE.equals(taxExempt); }
     public boolean isTrackInventory() { return trackInventory; }
     public BigDecimal getCurrentStock() { return currentStock; }
     public BigDecimal getMinStock() { return minStock; }

@@ -188,7 +188,7 @@ message InvoiceLineInput {
   string quantity = 2;                        // > 0, hasta 4 decimales
   string unit_price = 3;                      // >= 0, hasta 2 decimales
   string discount_percent = 4;                // 0-100, hasta 2 decimales; vacío = 0
-  string itbis_rate = 5;                      // 0-100, hasta 2 decimales
+  string itbis_rate = 5;                      // "18.00", "16.00" o "0.00"
   bool itbis_exempt = 6;                      // Solo con itbis_rate 0
 }
 
@@ -266,6 +266,7 @@ message InvoiceLine {
   string discount = 10;
   string itbis = 11;
   string total = 12;
+  string unit = 13;                           // Unidad del catálogo al guardar (UNIT, HOUR...); vacía en las anteriores a guardarla
 }
 
 // SENSIBLE: datos fiscales (NCF, documento del cliente, importes).
@@ -301,6 +302,16 @@ message InvoiceResponse {
   string issuer_name = 29;                    // Empresa al emitir; vacío en borradores y en las anteriores a guardarla
   string issuer_tax_id = 30;                  // Igual que issuer_name
   string credited = 31;                       // Suma de sus notas de crédito; "0.00" sin ninguna
+  IssuerDetails issuer = 32;                  // Ausente como issuer_name
+  string ncf_expires_on = 33;                 // Vencimiento de la secuencia del NCF; vacío si no vence
+}
+
+// Datos de la empresa al emitir que exige la DGII en el documento impreso, además del nombre y el RNC. Vacíos sin valor.
+message IssuerDetails {
+  string legal_name = 1;
+  string address = 2;
+  string municipality = 3;
+  string province = 4;
 }
 
 message CreditNoteLineInput {
@@ -366,6 +377,8 @@ message CreditNote {
   string created_by = 23;                     // Nombre visible de quien la emitió
   google.protobuf.Timestamp created_at = 24;
   ElectronicInvoice electronic = 25;          // Ausente si no es electrónica
+  IssuerDetails issuer = 26;                  // Ausente en las anteriores a guardarlos
+  bool itbis_excluded = 27;                   // Emitida a más de 30 días de la factura: no devuelve el ITBIS
 }
 
 message InvoiceSummary {

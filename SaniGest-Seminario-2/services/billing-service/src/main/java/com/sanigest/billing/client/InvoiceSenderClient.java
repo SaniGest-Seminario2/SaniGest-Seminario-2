@@ -1,6 +1,7 @@
 package com.sanigest.billing.client;
 
 import com.sanigest.billing.dtos.InvoiceSender;
+import com.sanigest.billing.entity.IssuerDetails;
 import com.sanigest.contract.company.v1.GetInvoiceSenderRequest;
 import com.sanigest.grpc.company.CompanyServiceClient;
 
@@ -32,7 +33,9 @@ public class InvoiceSenderClient {
                 GetInvoiceSenderRequest.newBuilder().setCompanyId(companyId).build(), authorization);
             return new InvoiceSender(response.getDisplayName(), blankToNull(response.getEmail()),
                 response.getEmailInvoiceOnIssue(), blankToNull(response.getInvoiceFooter()),
-                blankToNull(response.getTaxId()), response.getElectronicInvoicing());
+                blankToNull(response.getTaxId()), response.getElectronicInvoicing(),
+                new IssuerDetails(blankToNull(response.getLegalName()), blankToNull(response.getAddress()),
+                    blankToNull(response.getMunicipality()), blankToNull(response.getProvince())));
         } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "empresas");
         }

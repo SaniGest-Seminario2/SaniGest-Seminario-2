@@ -113,6 +113,14 @@ class ProductGatewayControllerTest {
     }
 
     @Test
+    void forwardsTheExemptMark() {
+        var body = product();
+        body.putAll(Map.of("taxRate", "0.00", "taxExempt", true));
+        send("POST", COLLECTION, body).expectStatus().isCreated();
+        assertTrue(((CreateProductRequest) received.get(0)).getTaxExempt());
+    }
+
+    @Test
     void emptyOptionalsAreNull() {
         var response = send("POST", COLLECTION, product()).expectStatus().isCreated().expectBody();
         for (String field : List.of("category", "barcode", "description", "maxStock", "location", "mainSupplierId",

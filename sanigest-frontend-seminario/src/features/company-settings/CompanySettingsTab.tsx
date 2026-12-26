@@ -15,8 +15,8 @@ import { InvoiceEmailPlanNote } from '@/features/subscription/InvoiceEmailPlanNo
 import { useGetCompanySettingsQuery, useUpdateCompanySettingsMutation } from './api/companySettingsApi'
 import { MESSAGES } from './model/messages'
 import {
-  creditTermOptions, DATE_FORMAT_OPTIONS, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, LANGUAGE_OPTIONS, QUANTITY_DECIMALS_OPTIONS,
-  VALUATION_OPTIONS,
+  creditTermOptions, DATE_FORMAT_OPTIONS, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, ITBIS_OPTIONS, LANGUAGE_OPTIONS,
+  QUANTITY_DECIMALS_OPTIONS, VALUATION_OPTIONS,
 } from './model/options'
 import {
   companySettingsFormSchema, sectionOf, SETTINGS_FIELDS, toFormValues, type CompanySettingsForm,
@@ -307,8 +307,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
             <section {...sectionProps('fiscal')}>
               <h3 className={styles.sectionTitle}>Fiscal</h3>
               <div className={styles.grid}>
-                <TextField label="Tasa general ITBIS (%)" required placeholder="Ej.: 18" type="number" step="any" min={0} max={100} error={err('fiscal.itbisRate')}
-                  {...register('fiscal.itbisRate')} />
+                <SelectField label="Tasa general ITBIS" required options={ITBIS_OPTIONS} error={err('fiscal.itbisRate')} {...register('fiscal.itbisRate')} />
                 <SelectField label="Modalidad de facturación" required options={INVOICING_OPTIONS} error={err('fiscal.invoicingMode')} {...register('fiscal.invoicingMode')} />
                 <TextField label="Comprobantes autorizados" placeholder="Ej.: B01, B02" spellCheck={false} autoCapitalize="characters"
                   error={err('fiscal.enabledReceiptTypes')} {...register('fiscal.enabledReceiptTypes')} />

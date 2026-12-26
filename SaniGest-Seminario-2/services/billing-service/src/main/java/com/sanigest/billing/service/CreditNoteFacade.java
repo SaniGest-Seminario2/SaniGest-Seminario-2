@@ -6,7 +6,6 @@ import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.config.ElectronicInvoicing;
 import com.sanigest.billing.dtos.CreateCreditNoteCommand;
-import com.sanigest.billing.dtos.InvoiceIssuer;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.errors.ErrorCode;
@@ -54,8 +53,7 @@ public class CreditNoteFacade {
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         var sender = senders.get(command.companyId(), authorization);
-        var issuer = new InvoiceIssuer(sender.companyName(), sender.taxId(),
-            electronic.available() && sender.electronicInvoicing());
+        var issuer = sender.issuer(electronic.available());
         String author = actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName();
         try {
             return service.create(command, issuer, actor.userId(), author, calendar.today());

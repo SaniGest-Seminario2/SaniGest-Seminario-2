@@ -84,7 +84,9 @@ public class CreditNoteGrpcMapper {
             .setRefundAccountId(n.getRefundAccountId() == null ? "" : n.getRefundAccountId().toString())
             .setRefundReference(orEmpty(n.getRefundReference()))
             .setCreatedBy(n.getCreatedByName())
-            .setCreatedAt(timestamp(n.getCreatedAt()));
+            .setCreatedAt(timestamp(n.getCreatedAt()))
+            .setItbisExcluded(n.isItbisExcluded());
+        if (n.getIssuerDetails() != null) builder.setIssuer(InvoiceGrpcMapper.issuer(n.getIssuerDetails()));
         if (n.getRefundMethod() != null) {
             builder.setRefundMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, n.getRefundMethod()));
         }

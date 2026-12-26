@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { initialCompanySettings } from '../support/companySettingsBackend'
 import {
-  companySettingsFormSchema, companySettingsSchema, isValidRate, parseReceiptTypes, sectionOf, toFormValues,
+  companySettingsFormSchema, companySettingsSchema, parseReceiptTypes, sectionOf, toFormValues,
   toValidationDetail, type CompanySettingsForm,
 } from './schema'
 import type { CompanySettingsSections } from './types'
@@ -28,12 +28,12 @@ describe('companySettingsSchema (contrato)', () => {
     expect(errorsOf(companySettingsSchema, contract())).toEqual({})
   })
 
-  it('ITBIS: string decimal 0–100 con hasta 2 decimales', () => {
-    for (const ok of ['0', '18.00', '16', '100', '100.00', '7.5']) expect(isValidRate(ok)).toBe(true)
-    for (const bad of ['100.01', '101', '-1', '18.123', 'abc', '']) expect(isValidRate(bad)).toBe(false)
-    const data = contract()
-    data.fiscal.itbisRate = '120'
-    expect(errorsOf(companySettingsSchema, data)['fiscal.itbisRate']).toBe('Debe estar entre 0 y 100, con hasta 2 decimales')
+  it('ITBIS: solo las tasas de la DGII', () => {
+    for (const bad of ['17.00', '100.00', '18', '']) {
+      const data = contract()
+      data.fiscal.itbisRate = bad as '18.00'
+      expect(errorsOf(companySettingsSchema, data)['fiscal.itbisRate']).toBe('Debe ser 18, 16 o 0')
+    }
   })
 
   it('plazo de crédito: entero 1–365', () => {
@@ -99,16 +99,16 @@ describe('companySettingsSchema (contrato)', () => {
 describe('companySettingsFormSchema (pantalla)', () => {
   it('muestra los datos del servidor como en la maqueta', () => {
     const values = form()
-    expect(values.fiscal.itbisRate).toBe('18')
+    expect(values.fiscal.itbisRate).toBe('18.00')
     expect(values.fiscal.enabledReceiptTypes).toBe('')
-    const withReceipts = toFormValues({ ...initialCompanySettings(1), fiscal: { itbisRate: '18.50', invoicingMode: 'UNSET', enabledReceiptTypes: ['B01', 'B15'] } })
-    expect(withReceipts.fiscal).toMatchObject({ itbisRate: '18.5', enabledReceiptTypes: 'B01, B15' })
+    const withReceipts = toFormValues({ ...initialCompanySettings(1), fiscal: { itbisRate: '16.00', invoicingMode: 'UNSET', enabledReceiptTypes: ['B01', 'B15'] } })
+    expect(withReceipts.fiscal).toMatchObject({ itbisRate: '16.00', enabledReceiptTypes: 'B01, B15' })
   })
 
   it('convierte comprobantes e ITBIS al contrato', () => {
     const values = form()
     values.fiscal.enabledReceiptTypes = 'b01 b02,B01'
-    values.fiscal.itbisRate = '16'
+    values.fiscal.itbisRate = '16.00'
     const result = companySettingsFormSchema.safeParse(values)
     expect(result.success).toBe(true)
     if (result.success) {

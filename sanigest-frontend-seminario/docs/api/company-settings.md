@@ -46,7 +46,7 @@ type CompanySettingsBody = {
     quantityDecimals: 0 | 1 | 2 | 3 | 4; // el dinero siempre usa 2 decimales
   };
   fiscal: {
-    itbisRate: string;                   // % como string decimal 0–100, hasta 2 decimales ('18.00'); exentos en el catálogo
+    itbisRate: string;                   // '18.00' | '16.00' | '0.00'; exentos en el catálogo
     invoicingMode: 'UNSET' | 'ELECTRONIC' | 'TRADITIONAL';
     enabledReceiptTypes: Array<'B01' | 'B02' | 'B04' | 'B14' | 'B15'>; // puede estar vacía; sin repetidos
   };
@@ -87,7 +87,7 @@ type CompanySettingsBody = {
 | `version` | entero ≥ 0, obligatorio | `Es obligatorio` |
 | `general.fiscalYearStartMonth` | 1, 4, 7 o 10 | `Selecciona una opción válida` |
 | `general.quantityDecimals` | 0..4 | `Debe estar entre 0 y 4` |
-| `fiscal.itbisRate` | `^\d{1,3}(\.\d{1,2})?$` y ≤ 100 | `Debe estar entre 0 y 100, con hasta 2 decimales` |
+| `fiscal.itbisRate` | 18, 16 o 0 | `Debe ser 18, 16 o 0` |
 | `fiscal.enabledReceiptTypes` | solo B01, B02, B04, B14, B15; sin repetidos; vacía permitida | `Valores permitidos: B01, B02, B04, B14, B15` / `No repitas comprobantes` |
 | `finance.defaultCreditTermDays` | entero 1..365 | `Debe ser un número entero entre 1 y 365` |
 | `finance.openingDate` | fecha de calendario válida o `null` | `Debe ser una fecha válida` |
@@ -123,8 +123,7 @@ Los de la maqueta (`data/empresa.js`, objeto `configuracion`), que también usa 
 
 (Por defecto `invoiceDisplayName` es el nombre de la empresa, en el backend y en el mock.)
 
-**Cómo lo edita la pantalla** (no cambia el contrato): la tasa de ITBIS es un input numérico (`18` → `"18.00"` al
-enviar) y los comprobantes un texto libre (`"b01 b02,B01"` → `["B01","B02"]`; al cargar se muestran unidos con `", "`).
+**Cómo lo edita la pantalla** (no cambia el contrato): la tasa de ITBIS es una lista (18%, 16% y 0%) y los comprobantes un texto libre (`"b01 b02,B01"` → `["B01","B02"]`; al cargar se muestran unidos con `", "`).
 Si el backend rechaza un tipo, puede informarlo como `fiscal.enabledReceiptTypes` o `fiscal.enabledReceiptTypes.N`;
 el primero se asigna al campo de texto.
 

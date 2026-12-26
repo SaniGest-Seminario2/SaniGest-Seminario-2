@@ -46,7 +46,6 @@ public final class CompanySettingsGrpcMapper {
     private static final Pattern RATE = Pattern.compile("\\d{1,3}(\\.\\d{1,2})?");
     private static final String MONEY_MESSAGE = "Debe ser un monto válido con hasta 2 decimales";
     private static final String NEGATIVE_MESSAGE = "No puede ser negativo";
-    private static final String RATE_MESSAGE = "Debe estar entre 0 y 100, con hasta 2 decimales";
     private static final String REQUIRED = "Es obligatorio";
 
     private CompanySettingsGrpcMapper() {}
@@ -132,7 +131,7 @@ public final class CompanySettingsGrpcMapper {
         if (RATE.matcher(rawRate).matches()) {
             rate = new BigDecimal(rawRate);
         } else {
-            errors.put("fiscal.itbisRate", RATE_MESSAGE);
+            errors.put("fiscal.itbisRate", CompanySettingsValidator.ITBIS_RATE_MESSAGE);
         }
         var mode = parse(InvoicingMode.class, f.getInvoicingMode(), "fiscal.invoicingMode", errors);
         var receipts = new ArrayList<FiscalReceiptType>();

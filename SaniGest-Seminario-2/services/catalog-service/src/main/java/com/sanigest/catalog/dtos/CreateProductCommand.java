@@ -52,6 +52,9 @@ public record CreateProductCommand(
 
     BigDecimal taxRate,
 
+    /** Exento de ITBIS: no es lo mismo que gravado al 0 % (exportaciones). */
+    boolean taxExempt,
+
     boolean trackInventory,
 
     BigDecimal initialStock,

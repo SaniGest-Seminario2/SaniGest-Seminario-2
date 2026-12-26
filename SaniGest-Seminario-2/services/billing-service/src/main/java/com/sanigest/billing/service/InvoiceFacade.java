@@ -250,8 +250,7 @@ public class InvoiceFacade {
     }
 
     private InvoiceIssuer issuer(InvoiceSender sender) {
-        return sender == null ? null : new InvoiceIssuer(sender.companyName(), sender.taxId(),
-            electronic.available() && sender.electronicInvoicing());
+        return sender == null ? null : sender.issuer(electronic.available());
     }
 
     /** @param values los campos de la factura con el precio unitario del catálogo en cada línea */

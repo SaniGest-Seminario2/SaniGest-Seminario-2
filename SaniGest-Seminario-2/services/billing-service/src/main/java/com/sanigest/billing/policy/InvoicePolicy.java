@@ -30,6 +30,7 @@ public final class InvoicePolicy {
     static final String REQUIRED = "Es obligatorio";
     static final String DUE_DATE_CASH = "Solo aplica con pago a crédito";
     static final String ONLY_CASH = "Solo se admite con pago de contado";
+    static final String ITBIS_RATE = "Debe ser 18, 16 o 0";
     static final String EXEMPT_RATE = "Una línea exenta debe tener tasa 0";
 
     private InvoicePolicy() {}
@@ -91,7 +92,7 @@ public final class InvoicePolicy {
             boolean ok = positive(line.quantity(), path + "quantity", errors)
                 & money(line.unitPrice(), path + "unitPrice", errors)
                 & percent(line.discountPercent(), path + "discountPercent", errors)
-                & percent(line.itbisRate(), path + "itbisRate", errors);
+                & itbisRate(line.itbisRate(), path + "itbisRate", errors);
             if (ok && line.itbisExempt() && line.itbisRate().signum() != 0) {
                 errors.reject(path + "itbisRate", EXEMPT_RATE);
                 ok = false;
@@ -138,6 +139,11 @@ public final class InvoicePolicy {
         }
         if (value.stripTrailingZeros().scale() > 2) return reject(field, "Debe tener como máximo 2 decimales", errors);
         return true;
+    }
+
+    private static boolean itbisRate(BigDecimal value, String field, ValidationErrors errors) {
+        if (value == null) return required(null, field, errors);
+        return TaxRules.isItbisRate(value) || reject(field, ITBIS_RATE, errors);
     }
 
     private static boolean required(Object value, String field, ValidationErrors errors) {

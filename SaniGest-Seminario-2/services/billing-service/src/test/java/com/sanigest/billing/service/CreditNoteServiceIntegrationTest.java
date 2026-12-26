@@ -127,6 +127,44 @@ class CreditNoteServiceIntegrationTest {
             String.class, type).stream().map(json -> JsonMapper.builder().build().readValue(json, as)).toList();
     }
 
+    private CreditNote creditOn(LocalDate day, Invoice i, List<Line> lines, CashPayment refund) {
+        return service.create(command(i, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", day);
+    }
+
+    @Test
+    void theItbisIsReturnedUpToThirtyDaysAfterTheInvoice() {
+        var invoice = issue(PaymentCondition.CREDIT, TRADITIONAL);
+        var one = List.of(new Line(0, BigDecimal.ONE));
+
+        var onTime = creditOn(invoice.getIssueDate().plusDays(30), invoice, one, CashPayment.NONE);
+        assertFalse(onTime.isItbisExcluded());
+        assertMoney("162.00", onTime.getItbis());
+
+        var late = creditOn(invoice.getIssueDate().plusDays(31), reload(invoice), one, CashPayment.NONE);
+        assertTrue(late.isItbisExcluded());
+        assertMoney("1000.00", late.getSubtotal());
+        assertMoney("100.00", late.getDiscount());
+        assertMoney("0.00", late.getItbis());
+        assertMoney("900.00", late.getTotal());
+        assertMoney("0.00", late.getLines().getFirst().getCredited().getItbis());
+        assertMoney("900.00", late.getLines().getFirst().getCredited().getTotal());
+    }
+
+    @Test
+    void aLateNoteForTheWholeInvoiceLeavesOnlyTheItbis() {
+        var late = Invoices.ISSUE_DATE.plusDays(31);
+        // 2624.00: 2300.00 de precio y 324.00 de ITBIS.
+        var owed = issue(PaymentCondition.CREDIT, TRADITIONAL);
+        creditOn(late, owed, ALL, CashPayment.NONE);
+        assertMoney("324.00", reload(owed).getBalance());
+        assertEquals(PaymentStatus.PENDING, reload(owed).getPaymentStatus());
+
+        var paid = issue(PaymentCondition.CASH, TRADITIONAL);
+        assertMoney("2300.00", creditOn(late, paid, ALL, CASH).getRefunded());
+        assertMoney("324.00", reload(paid).getCollected());
+        assertMoney("0.00", reload(paid).getBalance());
+    }
+
     @Test
     void aPartialReturnOfACashSaleRefundsTheMoneyAndRestocksTheProduct() {
         var invoice = issue(PaymentCondition.CASH, TRADITIONAL);

@@ -21,6 +21,12 @@ ALTER TABLE products DROP CONSTRAINT IF EXISTS ck_products_amounts;
 ALTER TABLE products ADD CONSTRAINT ck_products_amounts
     CHECK (cost >= 0 AND price >= 0 AND tax_rate IN (0.00, 16.00, 18.00));
 
+-- Antes la tasa 0 significaba exento: los articulos creados sin tax_exempt conservan ese significado.
+UPDATE products SET tax_exempt = (tax_rate = 0) WHERE tax_exempt IS NULL;
+ALTER TABLE products ALTER COLUMN tax_exempt SET NOT NULL;
+ALTER TABLE products DROP CONSTRAINT IF EXISTS ck_products_tax_exempt;
+ALTER TABLE products ADD CONSTRAINT ck_products_tax_exempt CHECK (NOT tax_exempt OR tax_rate = 0);
+
 -- Un servicio no tiene codigo de barras ni inventario (misma regla que ProductPolicy).
 ALTER TABLE products DROP CONSTRAINT IF EXISTS ck_products_service;
 ALTER TABLE products ADD CONSTRAINT ck_products_service

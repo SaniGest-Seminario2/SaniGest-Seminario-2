@@ -130,6 +130,7 @@ public final class ProductRestMapper {
             emptyToNull(r.getCost()),
             r.getPrice(),
             r.getTaxRate(),
+            r.getTaxExempt(),
             r.getTrackInventory(),
             emptyToNull(r.getMinStock()),
             emptyToNull(r.getMaxStock()),

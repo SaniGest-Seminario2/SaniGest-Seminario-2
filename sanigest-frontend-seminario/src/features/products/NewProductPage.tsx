@@ -14,7 +14,7 @@ import { toCreateProductRequest } from './model/mappers'
 import { useProductsAccess } from './model/productsAccess'
 import { DUPLICATE_SKU, PRODUCT_FORM_FIELDS, type ProductFormInput, type ProductFormOutput } from './model/schemas'
 import {
-  PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, TAX_RATE_LABELS, type ProductDetail,
+  PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, taxOptionOf, type ProductDetail,
 } from './model/types'
 import { ProductForm } from './ProductForm'
 import { ProductsGuard } from './ProductsGuard'
@@ -60,7 +60,7 @@ function CreatedProduct({ product, onAnother }: { product: ProductDetail; onAnot
         { label: 'Unidad de medida', value: PRODUCT_UNIT_LABELS[product.unit] },
         ...(product.cost === null ? [] : [{ label: 'Costo', value: formatMoney(product.cost) }]),
         { label: 'Precio sin ITBIS', value: formatMoney(product.price) },
-        { label: 'ITBIS', value: TAX_RATE_LABELS[product.taxRate] },
+        { label: 'ITBIS', value: TAX_OPTION_LABELS[taxOptionOf(product)] },
         { label: 'Precio final', value: formatMoney(product.finalPrice) },
         ...(product.currentStock === null ? [] : [{ label: 'Existencias', value: formatQuantity(product.currentStock) }]),
         { label: 'Estado', value: PRODUCT_STATUS_LABELS[product.status] },

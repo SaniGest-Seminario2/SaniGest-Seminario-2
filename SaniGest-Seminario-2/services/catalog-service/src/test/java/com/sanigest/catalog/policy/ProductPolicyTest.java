@@ -30,7 +30,7 @@ class ProductPolicyTest {
     @Test
     void serviceRejectsEverythingThatOnlyAppliesToProducts() {
         var command = new CreateProductCommand(10, ProductType.SERVICE, "X", null, ProductCategory.TECHNOLOGY, "746",
-            ProductUnit.BOX, null, dec("1.00"), dec("1.00"), dec("18.00"), true, null, null, null, null, null,
+            ProductUnit.BOX, null, dec("1.00"), dec("1.00"), dec("18.00"), false, true, null, null, null, null, null,
             ProductStatus.ACTIVE, true, true);
         assertInvalid("barcode: Solo aplica a productos; category: No corresponde al tipo de artículo; "
             + "trackInventory: Solo aplica a productos; unit: No corresponde al tipo de artículo",
@@ -41,7 +41,7 @@ class ProductPolicyTest {
     void inventoryDataRequiresTrackingAndMaxMustNotBeBelowMin() {
         var base = untracked(10, "Caja", null);
         var withData = new CreateProductCommand(10, base.type(), "X", null, base.category(), null, base.unit(), null, base.cost(),
-            base.price(), base.taxRate(), false, dec("0"), dec("1"), dec("2"), "A1", null, base.status(), true, true);
+            base.price(), base.taxRate(), false, false, dec("0"), dec("1"), dec("2"), "A1", null, base.status(), true, true);
         assertInvalid("initialStock: Solo aplica si se controlan existencias; location: Solo aplica si se controlan "
             + "existencias; maxStock: Solo aplica si se controlan existencias; minStock: Solo aplica si se controlan "
             + "existencias", () -> ProductPolicy.check(withData));
@@ -53,7 +53,7 @@ class ProductPolicyTest {
     @Test
     void categoryPriceAndMinimumStockAreRequiredAndCodesHaveAFormat() {
         var command = new CreateProductCommand(10, ProductType.PRODUCT, "X", "SKU 1", null, "746 001", ProductUnit.UNIT,
-            null, dec("1.00"), dec("0.00"), dec("18.00"), true, null, null, null, null, null, ProductStatus.ACTIVE, true,
+            null, dec("1.00"), dec("0.00"), dec("18.00"), false, true, null, null, null, null, null, ProductStatus.ACTIVE, true,
             true);
         assertInvalid("barcode: Solo admite letras, números y guiones; category: Es obligatorio; "
             + "minStock: Es obligatorio; price: Debe ser mayor que 0; "
@@ -85,8 +85,22 @@ class ProductPolicyTest {
 
     private static CreateProductCommand limits(String min, String max) {
         return new CreateProductCommand(10, ProductType.PRODUCT, "X", null, ProductCategory.OTHER, null, ProductUnit.UNIT, null,
-            dec("1.00"), dec("1.00"), dec("18.00"), true, null, dec(min), dec(max), null, null, ProductStatus.ACTIVE,
+            dec("1.00"), dec("1.00"), dec("18.00"), false, true, null, dec(min), dec(max), null, null, ProductStatus.ACTIVE,
             true, true);
+    }
+
+    @Test
+    void onlyAZeroRateItemCanBeExempt() {
+        assertInvalid("taxRate: Un artículo exento debe tener tasa 0", () -> ProductPolicy.check(taxed("18.00", true)));
+        assertDoesNotThrow(() -> ProductPolicy.check(taxed("0.00", true)));
+        // Gravado al 0 % (exportaciones): no es exento.
+        assertDoesNotThrow(() -> ProductPolicy.check(taxed("0.00", false)));
+    }
+
+    private static CreateProductCommand taxed(String rate, boolean exempt) {
+        return new CreateProductCommand(10, ProductType.SERVICE, "X", null, ProductCategory.CONSULTING, null, ProductUnit.HOUR,
+            null, dec("1.00"), dec("1.00"), dec(rate), exempt, false, null, null, null, null, null, ProductStatus.ACTIVE, true,
+            true);
     }
 
     private static void assertInvalid(String message, Executable action) {

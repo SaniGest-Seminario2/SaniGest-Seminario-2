@@ -16,7 +16,7 @@ import { useGetProductQuery } from './api/productsApi'
 import { formatMargin } from './model/pricing'
 import { useProductsAccess } from './model/productsAccess'
 import {
-  PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, STOCK_STATUS_LABELS, TAX_RATE_LABELS,
+  PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, STOCK_STATUS_LABELS, TAX_OPTION_LABELS, taxOptionOf,
   type ProductDetail,
 } from './model/types'
 import { ProductsGuard } from './ProductsGuard'
@@ -115,7 +115,7 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
           <Field label="Tipo" value={PRODUCT_TYPE_LABELS[p.type]} />
           {canSeeCosts && <Field label="Costo" value={p.cost && formatMoney(p.cost)} />}
           <Field label="Precio sin ITBIS" value={formatMoney(p.price)} />
-          <Field label="ITBIS" value={TAX_RATE_LABELS[p.taxRate]} />
+          <Field label="ITBIS" value={TAX_OPTION_LABELS[taxOptionOf(p)]} />
           <Field label="Precio final" value={formatMoney(p.finalPrice)} />
           {canSeeCosts && <Field label="Beneficio bruto" value={p.grossProfit && formatMoney(p.grossProfit)} />}
           {canSeeCosts && <Field label="Margen bruto" value={formatMargin(p.grossMargin)} />}

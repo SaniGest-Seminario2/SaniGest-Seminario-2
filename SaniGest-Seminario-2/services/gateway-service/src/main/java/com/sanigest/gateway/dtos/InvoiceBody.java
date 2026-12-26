@@ -35,7 +35,9 @@ public record InvoiceBody(
     ElectronicInvoiceBody electronic,
     String issuerName,
     String issuerTaxId,
-    String credited
+    String credited,
+    IssuerDetailsBody issuer,
+    String ncfExpiresOn
 ) {
 
     /** Sin NCF, documento, notas ni importes: un log accidental no debe registrar datos fiscales. */

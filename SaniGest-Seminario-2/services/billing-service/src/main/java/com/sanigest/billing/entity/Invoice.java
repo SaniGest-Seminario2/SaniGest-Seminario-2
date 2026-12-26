@@ -16,6 +16,7 @@ import com.sanigest.billing.utils.SearchText;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -91,6 +92,14 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
 
     @Column(name = "issuer_tax_id", length = 11)
     private String issuerTaxId;
+
+    /** Como el nombre; {@code null} también en las anteriores a guardarlos. */
+    @Embedded
+    private IssuerDetails issuerDetails;
+
+    /** Vencimiento de la secuencia del NCF, que la factura impresa debe mostrar; {@code null} si no vence. */
+    @Column(name = "ncf_expires_on")
+    private LocalDate ncfExpiresOn;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_condition", nullable = false, length = 20)
@@ -232,7 +241,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
             var amounts = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(),
                 line.itbisRate());
             CatalogItem item = Objects.requireNonNull(products.get(line.productId()), "product");
-            newLines.add(new InvoiceLine(line.productId(), item.name(), item.type(), line.quantity(),
+            newLines.add(new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), line.quantity(),
                 InvoiceCalculator.round2(line.unitPrice()), InvoiceCalculator.round2(line.discountPercent()),
                 InvoiceCalculator.round2(line.itbisRate()), line.itbisExempt(), amounts.subtotal(),
                 amounts.discount(), amounts.itbis(), amounts.total()));
@@ -270,6 +279,11 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         }
         issuerName = issuer.name();
         issuerTaxId = issuer.taxId();
+        issuerDetails = issuer.details();
+    }
+
+    public void ncfExpiresOn(LocalDate date) {
+        ncfExpiresOn = date;
     }
 
     /**
@@ -354,6 +368,8 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public String getCustomerTaxId() { return customerTaxId; }
     public String getIssuerName() { return issuerName; }
     public String getIssuerTaxId() { return issuerTaxId; }
+    public IssuerDetails getIssuerDetails() { return issuerDetails; }
+    public LocalDate getNcfExpiresOn() { return ncfExpiresOn; }
     public PaymentCondition getPaymentCondition() { return paymentCondition; }
     public LocalDate getIssueDate() { return issueDate; }
     public LocalDate getDueDate() { return dueDate; }

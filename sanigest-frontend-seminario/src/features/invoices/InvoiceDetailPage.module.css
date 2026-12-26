@@ -117,9 +117,24 @@
   .issuer strong {
     font-size: 20px;
   }
+  .documentTitle {
+    margin: 12px 0 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
   .panel {
+    display: flex;
+    flex-direction: column;
     border: 0;
     box-shadow: none;
     padding: 0;
+  }
+  /* La DGII pide el QR abajo a la izquierda; el aviso de prueba sigue arriba. */
+  .electronic {
+    display: contents;
+  }
+  .seal {
+    order: 1;
+    break-inside: avoid;
   }
 }

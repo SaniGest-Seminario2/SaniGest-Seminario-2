@@ -1,3 +1,5 @@
+import { TAX_RATES, type TaxRate } from '@/features/products/model/types'
+
 /**
  * Contrato **propuesto** de la configuración de empresa (aún sin backend). Ver docs/api/company-settings.md: si el
  * backend lo cambia, se actualizan este archivo y ese documento juntos.
@@ -12,6 +14,8 @@ export const VALUATION_METHODS = ['UNSET', 'WEIGHTED_AVERAGE', 'FIFO'] as const
 
 export type ReceiptType = (typeof RECEIPT_TYPES)[number]
 
+export const ITBIS_RATES = TAX_RATES
+
 export type GeneralSettings = {
   language: 'es-DO'
   timezone: 'America/Santo_Domingo'
@@ -22,8 +26,8 @@ export type GeneralSettings = {
 }
 
 export type FiscalSettings = {
-  /** Tasa general en %, string decimal 0–100 con hasta 2 decimales (`"18.00"`); los exentos se marcan en el catálogo. */
-  itbisRate: string
+  /** Tasa general en %; los exentos se marcan en el catálogo. */
+  itbisRate: TaxRate
   invoicingMode: (typeof INVOICING_MODES)[number]
   enabledReceiptTypes: ReceiptType[]
 }

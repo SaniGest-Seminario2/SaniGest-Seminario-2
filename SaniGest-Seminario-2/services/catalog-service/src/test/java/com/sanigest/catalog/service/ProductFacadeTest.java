@@ -164,7 +164,7 @@ class ProductFacadeTest {
         var invalid = tracked(10, "X", null, "1", "1");
         var command = new com.sanigest.catalog.dtos.CreateProductCommand(10,
             com.sanigest.catalog.enums.ProductType.SERVICE, "X", null, null, null, invalid.unit(), null, invalid.cost(),
-            invalid.price(), invalid.taxRate(), false, null, null, null, null, null, invalid.status(), true, true);
+            invalid.price(), invalid.taxRate(), invalid.taxExempt(), false, null, null, null, null, null, invalid.status(), true, true);
         assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
         assertThrows(ServiceException.class, () -> facade.update(new UpdateProductCommand(ID, 0, command), TOKEN));
         verifyNoInteractions(users, permissions, suppliers, service);

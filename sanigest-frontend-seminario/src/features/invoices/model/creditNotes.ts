@@ -6,7 +6,8 @@ import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSc
 import { QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
 import { amountsOf, calculateLineAmounts, sumAmounts, toCents, fromCents, type Amounts } from '@/shared/lib/decimal'
 import { addQuantities, compareQuantities, formatQuantity, normalizeQuantity, subtractQuantities } from '@/shared/lib/quantity'
-import type { ElectronicInvoice, InvoiceDetail, InvoiceLine } from './types'
+import { addDays, todayIso } from '@/shared/lib/businessDate'
+import type { ElectronicInvoice, InvoiceDetail, InvoiceLine, IssuerDetails } from './types'
 
 /** Notas de crédito. Contrato: docs/credit-note-api.md del backend. */
 
@@ -29,6 +30,9 @@ export type CreditNote = {
   customerTaxId: string | null
   issuerName: string | null
   issuerTaxId: string | null
+  issuer: IssuerDetails | null
+  /** Emitida a más de 30 días de la factura: no devuelve el ITBIS. */
+  itbisExcluded: boolean
   issueDate: string
   reason: string
   /** Los productos volvieron al inventario. */
@@ -61,8 +65,11 @@ export const REASON_MAX = 500
 export const NOTHING_TO_CREDIT = 'Indica la cantidad a acreditar de al menos una línea'
 /** Mismo texto que el 400 del servidor. */
 export const onlyLeft = (quantity: string) => `Solo quedan por acreditar ${formatQuantity(quantity)}`
-/** Pasados estos días desde la factura se avisa: el ITBIS de la nota puede no ser deducible. */
+/** Pasados estos días calendario desde la factura, la nota restituye solo el precio (regla de la DGII; decide el servidor). */
 export const ITBIS_DAYS = 30
+export const excludesItbis = (invoice: Pick<InvoiceDetail, 'issueDate'>) => addDays(invoice.issueDate, ITBIS_DAYS) < todayIso()
+/** Si hay ITBIS que perder: una factura exenta o al 0 % no cambia. */
+export const hasItbis = (lines: readonly Pick<InvoiceLine, 'itbisRate'>[]) => lines.some((l) => toCents(l.itbisRate) > 0n)
 
 export const creditNotePath = (n: Pick<CreditNote, 'id' | 'invoiceId'>) => `/invoices/${n.invoiceId}/credit-notes/${n.id}`
 
@@ -87,12 +94,12 @@ export function quantitiesLeft(lines: readonly InvoiceLine[], notes: readonly Cr
  * Importes de acreditar `quantity` de una línea: la diferencia entre lo acreditado después y antes. Así varias notas
  * parciales suman exactamente lo facturado, sin arrastrar redondeos (misma regla que el servidor).
  */
-export function creditAmounts(line: InvoiceLine, left: string, quantity: string): Amounts {
+export function creditAmounts(line: InvoiceLine, left: string, quantity: string, withoutItbis = false): Amounts {
   const before = subtractQuantities(normalizeQuantity(line.quantity) ?? '0', left)
   const a = calculateLineAmounts({ ...line, quantity: before })
   const b = calculateLineAmounts({ ...line, quantity: addQuantities(before, quantity) })
   const minus = (key: keyof Amounts) => toCents(b[key]) - toCents(a[key])
-  return amountsOf(minus('subtotal'), minus('discount'), minus('itbis'))
+  return amountsOf(minus('subtotal'), minus('discount'), withoutItbis ? 0n : minus('itbis'))
 }
 
 const isQuantity = (value: string, left: string) => {
@@ -102,8 +109,9 @@ const isQuantity = (value: string, left: string) => {
 
 /** Lo que baja el saldo y lo que hay que devolver, con las cantidades escritas (las no válidas no cuentan). */
 export function creditPreview(invoice: InvoiceDetail, left: readonly string[], quantities: readonly string[]) {
+  const withoutItbis = excludesItbis(invoice)
   const totals = sumAmounts(invoice.lines.flatMap((line, i) =>
-    (isQuantity(quantities[i] ?? '', left[i]) ? [creditAmounts(line, left[i], normalizeQuantity(quantities[i]) as string)] : [])))
+    (isQuantity(quantities[i] ?? '', left[i]) ? [creditAmounts(line, left[i], normalizeQuantity(quantities[i]) as string, withoutItbis)] : [])))
   const over = toCents(totals.total) - toCents(invoice.balance)
   return { totals, refund: over > 0n ? fromCents(over) : '0.00', applied: over > 0n ? invoice.balance : totals.total }
 }

@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  */
 public final class ProductPolicy {
 
-    /** Tasas de ITBIS admitidas, en %. 0.00 es exento. */
+    /** Tasas de ITBIS admitidas, en %. Un exento lleva 0.00 y {@code taxExempt}. */
     public static final List<String> TAX_RATES = List.of("18.00", "16.00", "0.00");
 
     private static final Pattern SKU = Pattern.compile("[A-Za-z0-9._/-]+");
@@ -43,6 +43,7 @@ public final class ProductPolicy {
     static final String ONLY_PRODUCT = "Solo aplica a productos";
     static final String ONLY_TRACKED = "Solo aplica si se controlan existencias";
     static final String MAX_BELOW_MIN = "Debe ser mayor o igual que el stock mínimo";
+    static final String EXEMPT_RATE = "Un artículo exento debe tener tasa 0";
     static final String TYPE_LOCKED = "No se puede cambiar el tipo de artículo";
     static final String HAS_STOCK = "No se puede desactivar mientras haya existencias";
 
@@ -58,6 +59,9 @@ public final class ProductPolicy {
         }
         if (command.price() != null && command.price().signum() == 0) {
             errors.reject("price", POSITIVE);
+        }
+        if (command.taxExempt() && command.taxRate() != null && command.taxRate().signum() != 0) {
+            errors.reject("taxRate", EXEMPT_RATE);
         }
         if (command.sku() != null && !SKU.matcher(command.sku()).matches()) {
             errors.reject("sku", INVALID_SKU);

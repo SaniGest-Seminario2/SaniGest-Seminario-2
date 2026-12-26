@@ -9,6 +9,7 @@ import com.sanigest.billing.policy.InvoiceCalculator;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -76,6 +77,10 @@ public class CreditNote implements FiscalDocument {
     @Column(name = "issuer_tax_id", nullable = false, updatable = false, length = 11)
     private String issuerTaxId;
 
+    /** {@code null} en las anteriores a guardarlos. */
+    @Embedded
+    private IssuerDetails issuerDetails;
+
     @Column(name = "issue_date", nullable = false, updatable = false)
     private LocalDate issueDate;
 
@@ -99,6 +104,10 @@ public class CreditNote implements FiscalDocument {
 
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal itbis;
+
+    /** Emitida a más de 30 días de la factura: no devuelve el ITBIS. {@code null} en las anteriores a esta regla. */
+    @Column(name = "itbis_excluded", updatable = false)
+    private Boolean itbisExcluded;
 
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal total;
@@ -139,7 +148,7 @@ public class CreditNote implements FiscalDocument {
      * ({@link #number}).
      */
     public static CreditNote create(CreateCreditNoteCommand c, Invoice invoice, List<CreditNoteLine> lines,
-            InvoiceIssuer issuer, LocalDate issueDate, UUID createdBy, String createdByName) {
+            InvoiceIssuer issuer, LocalDate issueDate, boolean itbisExcluded, UUID createdBy, String createdByName) {
         var note = new CreditNote();
         note.id = UUID.randomUUID();
         note.companyId = invoice.getCompanyId();
@@ -151,6 +160,8 @@ public class CreditNote implements FiscalDocument {
         note.customerTaxId = invoice.getCustomerTaxId();
         note.issuerName = Objects.requireNonNull(issuer, "issuer").name();
         note.issuerTaxId = issuer.taxId();
+        note.issuerDetails = issuer.details();
+        note.itbisExcluded = itbisExcluded;
         note.issueDate = Objects.requireNonNull(issueDate, "issueDate");
         note.reason = Objects.requireNonNull(c.reason(), "reason");
         note.restocked = c.restock();
@@ -202,6 +213,8 @@ public class CreditNote implements FiscalDocument {
     public String getCustomerTaxId() { return customerTaxId; }
     public String getIssuerName() { return issuerName; }
     public String getIssuerTaxId() { return issuerTaxId; }
+    public IssuerDetails getIssuerDetails() { return issuerDetails; }
+    public boolean isItbisExcluded() { return Boolean.TRUE.equals(itbisExcluded); }
     public LocalDate getIssueDate() { return issueDate; }
     public String getReason() { return reason; }
     public boolean isRestocked() { return restocked; }

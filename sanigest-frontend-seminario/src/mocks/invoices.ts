@@ -1,17 +1,17 @@
 import { delay, http } from 'msw'
 import {
-  creditPreview, quantitiesLeft, onlyLeft, type CreateCreditNoteRequest, type CreditNote,
+  creditPreview, excludesItbis, quantitiesLeft, onlyLeft, type CreateCreditNoteRequest, type CreditNote,
 } from '@/features/invoices/model/creditNotes'
 import { toInvoiceRequest } from '@/features/invoices/model/mappers'
 import { EXEMPT, invoiceSchema, type InvoiceFormValues } from '@/features/invoices/model/schemas'
 import {
   NCF_SERIES, PAYMENT_CONDITIONS, STATUS_FILTERS, type CreateInvoiceRequest, type InvoiceDetail, type InvoiceLine,
-  type InvoiceStatus, type InvoiceSummary, type InvoicesTotals, type PaymentStatus, type ReceiptType,
+  type InvoiceStatus, type InvoiceSummary, type InvoicesTotals, type IssuerDetails, type PaymentStatus, type ReceiptType,
 } from '@/features/invoices/model/types'
 import {
   CASH_PAYMENT_FIELDS, cashPaymentIssues, ONLY_CASH, type CashPaymentValues,
 } from '@/features/shared-ledger/model/cashPayment'
-import type { ProductType } from '@/features/products/model/types'
+import type { ProductType, ProductUnit } from '@/features/products/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
 import { REQUIRED } from '@/shared/forms/fieldSchemas'
@@ -56,7 +56,7 @@ type Stored = {
   customerName: string
   customerTaxId: string | null
   /** Nombre y tipo de cada línea, guardados al escribir. */
-  products: { name: string; type: ProductType }[]
+  products: { name: string; type: ProductType; unit?: ProductUnit }[]
   ncf: string | null
   creditNotes?: CreditNote[]
   /** Solo en la factura de ejemplo con cobro parcial. */
@@ -194,6 +194,9 @@ const exhausted = () => invalid([`receiptType: ${NCF_EXHAUSTED}`])
 
 /** Quién emite las facturas de ejemplo. */
 export const MOCK_ISSUER = { name: 'Ferretería Central', taxId: '131000009' }
+export const MOCK_ISSUER_DETAILS: IssuerDetails = {
+  legalName: 'Ferretería Central SRL', address: 'Av. Duarte 10', municipality: 'Santiago de los Caballeros', province: 'Santiago',
+}
 
 function toDetail(companyId: number, s: Stored): InvoiceDetail {
   const r = s.request
@@ -201,6 +204,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     const line = { ...input, discountPercent: input.discountPercent ?? '0.00' }
     return {
       productId: line.productId, productName: s.products[i]?.name ?? UNKNOWN_PRODUCT, productType: s.products[i]?.type ?? 'PRODUCT',
+      unit: s.products[i]?.unit ?? null,
       quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
       itbisExempt: line.itbisExempt === true,
       ...calculateLineAmounts(line),
@@ -220,6 +224,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     id: s.id, companyId, number: s.number, status: r.status, receiptType: r.receiptType, ncf: s.ncf,
     customerId: r.customerId, customerName: s.customerName, customerTaxId: s.customerTaxId,
     issuerName: issued ? MOCK_ISSUER.name : null, issuerTaxId: issued ? MOCK_ISSUER.taxId : null,
+    issuer: issued ? MOCK_ISSUER_DETAILS : null, ncfExpiresOn: issued && r.receiptType === 'CREDITO_FISCAL' ? '2027-12-31' : null,
     paymentCondition: r.paymentCondition, issueDate: r.issueDate, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
@@ -332,7 +337,7 @@ const invalid = (errors: readonly string[]) => respond(400, false, 'Error de val
 /** Nombre y tipo de cada línea: del mock de productos si lo conoce; si no (catálogo real), genérico. */
 const productsOf = (companyId: number, request: CreateInvoiceRequest) => request.lines.map((line) => {
   const product = findMockProduct(companyId, line.productId)
-  return { name: product?.name ?? UNKNOWN_PRODUCT, type: product?.type ?? 'PRODUCT' as const }
+  return { name: product?.name ?? UNKNOWN_PRODUCT, type: product?.type ?? 'PRODUCT' as const, unit: product?.unit }
 })
 
 export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
@@ -435,7 +440,8 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         id: crypto.randomUUID(), number: `NC-${String(current.creditNotes).padStart(6, '0')}`,
         ncf: `B04${String(current.creditNotes).padStart(8, '0')}`, invoiceId: found.id, invoiceNumber: found.number,
         invoiceNcf: found.ncf ?? '', customerName: found.customerName, customerTaxId: found.customerTaxId,
-        issuerName: MOCK_ISSUER.name, issuerTaxId: MOCK_ISSUER.taxId, issueDate: todayIso(), reason: body.reason, restocked: body.restock,
+        issuerName: MOCK_ISSUER.name, issuerTaxId: MOCK_ISSUER.taxId, issuer: MOCK_ISSUER_DETAILS,
+        itbisExcluded: excludesItbis(invoice), issueDate: todayIso(), reason: body.reason, restocked: body.restock,
         lines: invoice.lines.flatMap((line, i) => (quantities[i] === '' ? [] : [{
           ...line, line: i, quantity: quantities[i], ...creditPreview(invoice, left, quantities.map((q, k) => (k === i ? q : ''))).totals,
         }])),

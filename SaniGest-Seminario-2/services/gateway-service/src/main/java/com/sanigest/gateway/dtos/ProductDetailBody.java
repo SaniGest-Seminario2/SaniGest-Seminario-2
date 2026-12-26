@@ -21,6 +21,7 @@ public record ProductDetailBody(
     String cost,
     String price,
     String taxRate,
+    boolean taxExempt,
     boolean trackInventory,
     String minStock,
     String maxStock,

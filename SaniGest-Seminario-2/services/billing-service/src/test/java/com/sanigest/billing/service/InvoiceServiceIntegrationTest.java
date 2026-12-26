@@ -22,6 +22,7 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.billing.support.Invoices;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +42,7 @@ class InvoiceServiceIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
 
+    @Autowired private com.sanigest.billing.repository.NcfSequence ncfRanges;
     @Autowired private InvoiceService service;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
@@ -74,15 +76,24 @@ class InvoiceServiceIntegrationTest {
 
     @Test
     void anIssuedInvoiceKeepsItsIssuerAndADraftHasNone() {
-        var issuer = new com.sanigest.billing.dtos.InvoiceIssuer("Ferretería Central", "131000009", false);
+        var issuer = new com.sanigest.billing.dtos.InvoiceIssuer("Ferretería Central", "131000009", false,
+            new com.sanigest.billing.entity.IssuerDetails("Ferretería Central SRL", "Av. Duarte 1", "Santiago", "Santiago"));
+        var items = java.util.Map.of(Invoices.PRODUCT, new com.sanigest.billing.dtos.CatalogItem("Resma", ProductType.PRODUCT,
+            true, null, new BigDecimal("1000.00"), "BOX"), Invoices.SERVICE, ITEMS.get(Invoices.SERVICE));
+        ncfRanges.setRange(10, "B02", 1, 100, LocalDate.parse("2027-12-31"));
         var draft = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID(), 0, null),
             WITH_TAX_ID, ITEMS, ACTOR);
         assertNull(draft.getIssuerName());
         service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED), 0,
-            issuer), WITH_TAX_ID, ITEMS);
+            issuer), WITH_TAX_ID, items);
         var issued = service.get(10, draft.getId());
         assertEquals("Ferretería Central", issued.getIssuerName());
         assertEquals("131000009", issued.getIssuerTaxId());
+        assertEquals(issuer.details(), issued.getIssuerDetails());
+        assertEquals(LocalDate.parse("2027-12-31"), issued.getNcfExpiresOn());
+        assertNull(draft.getNcfExpiresOn());
+        assertEquals("BOX", issued.getLines().getFirst().getUnit());
+        assertNull(issued.getLines().getLast().getUnit());
     }
 
     @Test

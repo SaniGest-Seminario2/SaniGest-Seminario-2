@@ -14,6 +14,7 @@ import com.sanigest.billing.dtos.InvoiceTotals;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.InvoiceLine;
+import com.sanigest.billing.entity.IssuerDetails;
 import com.sanigest.billing.enums.InvoiceListStatus;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceSort;
@@ -294,6 +295,8 @@ public class InvoiceGrpcMapper {
             .setPaymentStatus(paymentStatus(i))
             .setCreatedBy(i.getCreatedBy().toString())
             .setVersion(i.getVersion());
+        if (i.getIssuerDetails() != null) builder.setIssuer(issuer(i.getIssuerDetails()));
+        if (i.getNcfExpiresOn() != null) builder.setNcfExpiresOn(i.getNcfExpiresOn().toString());
         if (i.getPaymentMethod() != null) {
             builder.setPaymentMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD,
                 i.getPaymentMethod()));
@@ -304,6 +307,12 @@ public class InvoiceGrpcMapper {
         if (i.getCreatedAt() != null) builder.setCreatedAt(timestamp(i.getCreatedAt()));
         if (i.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(i.getUpdatedAt()));
         return builder.build();
+    }
+
+    static com.sanigest.contract.billing.v1.IssuerDetails issuer(IssuerDetails d) {
+        return com.sanigest.contract.billing.v1.IssuerDetails.newBuilder().setLegalName(orEmpty(d.legalName()))
+            .setAddress(orEmpty(d.address())).setMunicipality(orEmpty(d.municipality()))
+            .setProvince(orEmpty(d.province())).build();
     }
 
     static com.sanigest.contract.billing.v1.InvoiceLine line(InvoiceLine line) {
@@ -319,7 +328,8 @@ public class InvoiceGrpcMapper {
             .setSubtotal(money(line.getSubtotal()))
             .setDiscount(money(line.getDiscount()))
             .setItbis(money(line.getItbis()))
-            .setTotal(money(line.getTotal())).build();
+            .setTotal(money(line.getTotal()))
+            .setUnit(orEmpty(line.getUnit())).build();
     }
 
     public InvoiceSummary toSummary(Invoice i) {

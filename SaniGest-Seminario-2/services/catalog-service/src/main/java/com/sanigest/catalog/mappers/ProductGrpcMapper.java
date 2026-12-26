@@ -110,6 +110,7 @@ public class ProductGrpcMapper {
             money(request.getCost(), "cost", errors),
             money(request.getPrice(), "price", errors),
             taxRate(request.getTaxRate(), errors),
+            request.getTaxExempt(),
             request.getTrackInventory(),
             quantity(request.getInitialStock(), "initialStock", errors),
             quantity(request.getMinStock(), "minStock", errors),
@@ -269,6 +270,7 @@ public class ProductGrpcMapper {
             .setDescription(orEmpty(product.getDescription()))
             .setPrice(product.getPrice().toPlainString())
             .setTaxRate(product.getTaxRate().toPlainString())
+            .setTaxExempt(product.isTaxExempt())
             .setTrackInventory(product.isTrackInventory())
             .setMinStock(quantity(product.getMinStock()))
             .setMaxStock(quantity(product.getMaxStock()))
