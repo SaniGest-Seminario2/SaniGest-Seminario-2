@@ -838,7 +838,7 @@ describe('notas del proveedor', () => {
       goodsAmount: '750.00', itbis: '135.00', returned: [{ quantity: '3' }], paymentMethod: 'TRANSFER', paymentReference: 'TRX-9', purchaseVersion: 0,
     })
     await waitFor(() => expect(notes()[0].slice(-3)).toEqual(['3 × Papel bond A4', 'RD$ 885.00', 'RD$ 885.00 recibidos']))
-    expect(valueOf('Pagado')).toBe('RD$ 2,065.00')
+    await waitFor(() => expect(valueOf('Pagado')).toBe('RD$ 2,065.00'))
     await userEvent.click(button(NOTE_TITLE))
     expect(dialog().getByText('Recibido y sin devolver: 7')).toBeTruthy()
   })

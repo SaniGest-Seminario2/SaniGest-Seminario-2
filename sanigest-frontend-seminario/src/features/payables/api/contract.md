@@ -36,7 +36,7 @@ Parámetros (todos opcionales):
 Respuesta: `{ items, page, size, totalElements, totalPages, summary }`.
 
 - Fila: `purchaseId, purchaseNumber, type, concept, lineCount, supplierId, supplierName, supplierInvoiceNumber, ncf,
-  documentDate, dueDate, total, paid, balance, paymentStatus, daysOverdue`.
+  documentDate, dueDate, total, paid, balance, paymentStatus, daysOverdue, openingBalance`.
 - `summary` sobre todo el filtro: `outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus, paidInRange`.
   `paidInRange` suma los pagos con `paymentDate` entre `from` y `to` de las cuentas que cumplen la búsqueda, el tipo
   y el proveedor.
@@ -76,6 +76,8 @@ Cabecera `Idempotency-Key` (UUID, obligatoria). Cuerpo, solo:
 - **Acceso** (`model/payablesAccess.ts`): flag + `PAYABLES_READ` para la pantalla y el menú; `PAYABLES_MANAGE` para
   "Registrar pago", y solo con saldo > 0. El filtro Tipo solo ofrece los tipos legibles; un `type` no legible en la URL
   se ignora. "Ver compra" (`/purchases/:id`) exige el flag de compras y el permiso de lectura del tipo.
+- **Saldos iniciales** (`openingBalance`): se importan en `/payables/import` con `PAYABLES_MANAGE` (`model/importSpec.ts`, columnas y reglas
+  comunes en `shared-ledger/model/openingBalance.ts`). No enlazan a una compra y se eliminan desde la ficha mientras no tengan pagos.
 - **Listado**: búsqueda en la URL como `q` y al API como `search`; `status`, `aging`, `type`, `includePaid`,
   `supplierId`, `from` y `to` en la URL. `includePaid=true` solo se envía sin `status`. `sort` no se envía.
 - **Antigüedad por proveedor** (`/payables/by-supplier`, `shared-ledger/AgingReportView.tsx`): cada importe abre el listado con ese

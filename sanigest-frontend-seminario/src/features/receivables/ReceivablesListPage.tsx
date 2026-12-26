@@ -17,6 +17,7 @@ import { Badge, Button, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetReceivablesQuery } from './api/receivablesApi'
 import { AgingIndicators } from '@/features/shared-ledger/AgingIndicators'
 import { isAnnulled } from '@/features/invoices/model/creditNotes'
+import { IMPORT_OPENING, OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { useUuidParam } from '@/features/shared-ledger/useUuidParam'
 import { InvoiceLink } from './InvoiceLink'
@@ -55,7 +56,7 @@ export function ReceivablesListRoute() {
 /** `#cobrar` de la maqueta (pages/cobrar.html): listado paginado y filtrado en el servidor. */
 function ReceivablesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCollect } = useReceivablesAccess()
+  const { canCollect, canImport } = useReceivablesAccess()
   const canPickCustomer = usePermission('CUSTOMERS_READ')
   const location = useLocation()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
@@ -75,7 +76,10 @@ function ReceivablesListPage() {
     { key: 'customer', header: 'Cliente', render: (r) => r.customerName },
     {
       key: 'document', header: 'Documento', render: (r) => (
-        <><InvoiceLink invoiceId={r.invoiceId} state={fromList}>{r.invoiceNumber}</InvoiceLink><span className={styles.sub}>{r.ncf}</span></>
+        <>
+          {r.openingBalance ? r.invoiceNumber : <InvoiceLink invoiceId={r.invoiceId} state={fromList}>{r.invoiceNumber}</InvoiceLink>}
+          <span className={styles.sub}>{r.openingBalance ? OPENING_BALANCE : r.ncf}</span>
+        </>
       ),
     },
     {
@@ -91,7 +95,12 @@ function ReceivablesListPage() {
   return (
     <>
       <PageHeader title={RECEIVABLES_TITLE} description={RECEIVABLES_DESCRIPTION}
-        actions={<LinkButton to="/receivables/by-customer">Antigüedad por cliente</LinkButton>} />
+        actions={(
+          <>
+            {canImport && <LinkButton to="/receivables/import" state={fromList}>{IMPORT_OPENING}</LinkButton>}
+            <LinkButton to="/receivables/by-customer">Antigüedad por cliente</LinkButton>
+          </>
+        )} />
       <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel="Cobrado en el período"
         paidInRange={rangeError ? undefined : data?.summary.collectedInRange} aging={aging}
         onAging={(bucket) => list.setFilter('aging', bucket === aging ? undefined : bucket)} />

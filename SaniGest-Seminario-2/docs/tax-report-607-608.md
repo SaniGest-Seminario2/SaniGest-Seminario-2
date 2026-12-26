@@ -38,7 +38,8 @@ Un mes futuro, y un archivo sin RNC, sin registros válidos o con más de los qu
   modifica un e-CF).
 - `totals`: las notas restan y las filas `WITHHOLDING` solo cuentan en lo retenido. Incluyen las filas con `problems`, pero no
   `consumer`.
-- `withheld`: todo lo que retuvieron los clientes en el mes, también en e-CF y en facturas de consumo pequeñas.
+- `withheld`: todo lo que retuvieron los clientes en el mes, también en e-CF, en facturas de consumo pequeñas y en
+  [saldos iniciales](receivable-api.md#saldos-iniciales), que no van en el archivo.
 - `electronic`: e-CF del mes. `drafts`: borradores con fecha del mes.
 
 ## 608: qué registros lleva (`ranges`)

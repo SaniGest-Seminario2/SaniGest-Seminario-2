@@ -21,7 +21,11 @@ public record Report606(YearMonth month, String taxId, List<Row> rows, Totals to
     /** Lo que impide enviar la fila. */
     public enum Problem { TAX_ID, NCF, AMOUNT, DUPLICATED }
 
-    public enum Reason { WITHOUT_NCF, CONSUMER }
+    /**
+     * {@code OPENING_BALANCE}: se retuvo al pagar un saldo inicial. Su factura la declaró otro sistema y aquí faltan los
+     * datos para reenviarla.
+     */
+    public enum Reason { WITHOUT_NCF, CONSUMER, OPENING_BALANCE }
 
     /** Una fila del formato. Los códigos ({@code costType}, {@code isrType}, {@code paymentForm}) son los de la DGII. */
     public record Row(Kind kind, UUID purchaseId, String number, UUID supplierId, String supplierName, String taxId,

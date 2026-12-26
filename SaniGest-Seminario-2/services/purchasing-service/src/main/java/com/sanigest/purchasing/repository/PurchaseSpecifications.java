@@ -29,6 +29,7 @@ public final class PurchaseSpecifications {
         return (root, criteria, cb) -> {
             var predicates = new ArrayList<Predicate>();
             predicates.add(cb.equal(root.get("companyId"), query.companyId()));
+            predicates.add(cb.notEqual(root.get("status"), PurchaseStatus.OPENING_BALANCE));
             predicates.add(root.get("type").in(query.visibleTypes()));
             if (query.type() != null) {
                 predicates.add(cb.equal(root.get("type"), query.type()));

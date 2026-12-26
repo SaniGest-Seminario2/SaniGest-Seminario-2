@@ -108,7 +108,8 @@ public class PurchaseService {
 
     @Transactional(readOnly = true)
     public Purchase get(long companyId, UUID purchaseId) {
-        return loaded(repository.findByCompanyIdAndId(companyId, purchaseId).orElseThrow(PurchaseService::notFound));
+        return loaded(repository.findByCompanyIdAndId(companyId, purchaseId).filter(p -> !p.isOpeningBalance())
+            .orElseThrow(PurchaseService::notFound));
     }
 
     /**

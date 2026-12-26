@@ -35,6 +35,8 @@ class PayableGatewayControllerTest {
 
     private final List<ListPayablesRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterSupplierPaymentRequest> registered = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<ImportOpeningPayablesRequest> imported = new AtomicReference<>();
+    private final AtomicReference<DeleteOpeningPayableRequest> deleted = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -73,6 +75,50 @@ class PayableGatewayControllerTest {
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
+    }
+
+    private WebTestClient.ResponseSpec importOpenings(Object body) {
+        return web.post().uri("/companies/10/payables/opening-balances/import").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    @Test
+    void importsOpeningBalances() {
+        var rows = List.of(Map.of("supplierTaxId", "131000001", "number", "A-1", "documentDate", "2026-11-10", "dueDate", "2026-12-10",
+            "balance", "1180.00", "itbis", "180.00", "type", "EXPENSE"), Map.of("supplierName", "Ana"));
+        importOpenings(Map.of("rows", rows, "validateOnly", true)).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.data.newCount").isEqualTo(1)
+            .jsonPath("$.data.existingRows[0]").isEqualTo(1);
+        var request = imported.get();
+        assertTrue(request.getValidateOnly());
+        assertEquals(10, request.getCompanyId());
+        assertEquals(OpeningPayable.newBuilder().setSupplierTaxId("131000001").setNumber("A-1").setDocumentDate("2026-11-10")
+            .setDueDate("2026-12-10").setBalance("1180.00").setItbis("180.00").setType(PurchaseType.PURCHASE_TYPE_EXPENSE).build(), request.getRows(0));
+        assertEquals("Ana", request.getRows(1).getSupplierName());
+
+        importOpenings(Map.of("rows", rows)).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Importación completada");
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("rows[1].number: Es obligatorio"));
+        importOpenings(Map.of("rows", rows)).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("rows[1].number: Es obligatorio");
+        importOpenings(Map.of("rows", List.of(Map.of("paid", "1")))).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("rows[0].paid: campo no permitido");
+        importOpenings(Map.of("rows", List.of())).expectStatus().isBadRequest();
+        web.post().uri("/companies/10/payables/opening-balances/import").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void deletesAnOpeningBalance() {
+        String uri = "/companies/10/payables/opening-balances/" + PURCHASE;
+        web.delete().uri(uri).exchange().expectStatus().isUnauthorized();
+        assertNull(deleted.get());
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
+            .expectBody().jsonPath("$.message").isEqualTo("Saldo inicial eliminado");
+        assertEquals(PURCHASE, deleted.get().getPurchaseId());
+        failWith.set(Status.ALREADY_EXISTS.withDescription("ya tiene pagos"));
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
+        failWith.set(Status.NOT_FOUND);
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isNotFound();
     }
 
     @Test
@@ -271,6 +317,24 @@ class PayableGatewayControllerTest {
                 return true;
             }
             return false;
+        }
+
+        @Override
+        public void importOpeningPayables(ImportOpeningPayablesRequest request,
+                StreamObserver<ImportOpeningPayablesResponse> observer) {
+            imported.set(request);
+            if (failed(observer)) return;
+            observer.onNext(ImportOpeningPayablesResponse.newBuilder().setNewCount(1).addExistingRows(1).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void deleteOpeningPayable(DeleteOpeningPayableRequest request,
+                StreamObserver<DeleteOpeningPayableResponse> observer) {
+            deleted.set(request);
+            if (failed(observer)) return;
+            observer.onNext(DeleteOpeningPayableResponse.getDefaultInstance());
+            observer.onCompleted();
         }
 
         @Override

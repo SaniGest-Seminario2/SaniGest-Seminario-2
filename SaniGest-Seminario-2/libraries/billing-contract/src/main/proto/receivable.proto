@@ -6,8 +6,8 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 import "invoice.proto";
 
-// Cuentas por cobrar y cobros de una empresa. Una cuenta por cobrar es una factura EMITIDA a CRÉDITO; los cobros bajan
-// su saldo y mueven su estado de pago (PENDING → PARTIAL → PAID) en la misma transacción. Toda operación es delegada:
+// Cuentas por cobrar y cobros de una empresa. Una cuenta por cobrar es una factura EMITIDA a CRÉDITO o un saldo inicial
+// (lo que el cliente ya debía al empezar a usar SaniGest); los cobros bajan su saldo y mueven su estado de pago (PENDING → PARTIAL → PAID) en la misma transacción. Toda operación es delegada:
 // el actor sale del JWT reenviado y la autorización se evalúa en Company Service (CheckPermissions). Lectura:
 // RECEIVABLES_READ (el historial de cobros exige además PAYMENTS_READ); registrar un cobro: PAYMENTS_CREATE.
 // Ver docs/receivable-api.md.
@@ -27,6 +27,13 @@ service ReceivableService {
   // Registra un cobro. Exige PAYMENTS_CREATE. Idempotente por idempotency_key: repetirlo devuelve el cobro registrado
   // la primera vez. ALREADY_EXISTS si la factura ya está pagada o si invoice_version no es la vigente.
   rpc RegisterPayment(RegisterPaymentRequest) returns (RegisterPaymentResponse);
+  // Registra varios saldos iniciales (importación desde Excel). Exige RECEIVABLES_MANAGE, y CUSTOMERS_READ para encontrar
+  // a los clientes. Todo o nada: con alguna fila inválida no registra ninguna. Omite los que ya existen (mismo cliente y
+  // número), así que repetirla no duplica. No son ventas: sin NCF, existencias, reportes fiscales ni límite del plan.
+  rpc ImportOpeningReceivables(ImportOpeningReceivablesRequest) returns (ImportOpeningReceivablesResponse);
+  // Borra un saldo inicial sin cobros. Exige RECEIVABLES_MANAGE. NOT_FOUND si no es un saldo inicial; ALREADY_EXISTS si
+  // ya tiene cobros.
+  rpc DeleteOpeningReceivable(DeleteOpeningReceivableRequest) returns (DeleteOpeningReceivableResponse);
 }
 
 // Filtro de estado: los tres de pago, u OVERDUE (saldo > 0 y vencimiento anterior a hoy).
@@ -102,6 +109,35 @@ message RegisterPaymentRequest {
   string itbis_withheld = 12;                 // <= itbis_withholdable
 }
 
+// SENSIBLE: datos personales e importes.
+message OpeningReceivable {
+  string customer_tax_id = 1;                 // RNC o cédula; manda sobre el nombre
+  string customer_name = 2;                   // Obligatorio sin documento
+  string number = 3;                          // El de la factura en el sistema anterior (máx. 20)
+  string issue_date = 4;                      // <= hoy
+  string due_date = 5;                        // Vacío = issue_date
+  string balance = 6;                         // Lo que falta por cobrar, > 0
+  string itbis = 7;                           // Parte de balance que es ITBIS; vacío = 0. Lo más que puede retener el cliente
+}
+
+message ImportOpeningReceivablesRequest {
+  int64 company_id = 1;
+  repeated OpeningReceivable rows = 2;        // Entre 1 y 100
+  bool validate_only = 3;                     // Comprueba sin registrar nada
+}
+
+message ImportOpeningReceivablesResponse {
+  int32 new_count = 1;                        // Registrados; con validate_only, los que se registrarían
+  repeated int32 existing_rows = 2;           // Posición (base 0) de los omitidos porque ya existían
+}
+
+message DeleteOpeningReceivableRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+}
+
+message DeleteOpeningReceivableResponse {}
+
 // SENSIBLE: datos fiscales (NCF, importes).
 message ReceivableSummary {
   string invoice_id = 1;
@@ -119,6 +155,7 @@ message ReceivableSummary {
   string credited = 13;                       // Suma de sus notas de crédito
   string isr_withheld = 14;                   // Retenido por el cliente en sus cobros (incluido en collected)
   string itbis_withheld = 15;
+  bool opening_balance = 16;                  // Saldo inicial: sin NCF ni factura en SaniGest
 }
 
 // Cobros: inmutables. created_by es el nombre visible del usuario al registrarlo.

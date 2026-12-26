@@ -16,10 +16,11 @@ export {
 /** Filtro "Estado": el de pago, o `OVERDUE` (saldo > 0 y vencimiento anterior a hoy, calculado por el servidor). */
 export type ReceivableStatusFilter = LedgerStatusFilter
 export type ReceivablesSort = LedgerSort
-/** Una cuenta por cobrar es una factura emitida a crédito. Dinero: string con 2 decimales. */
+/** Una cuenta por cobrar es una factura emitida a crédito o un saldo inicial importado. Dinero: string con 2 decimales. */
 export type ReceivableSummary = {
   invoiceId: string
   invoiceNumber: string
+  /** `''` en un saldo inicial. */
   ncf: string
   customerId: string
   customerName: string
@@ -33,6 +34,19 @@ export type ReceivableSummary = {
   paymentStatus: PaymentStatus
   /** Días desde el vencimiento con saldo > 0; 0 si está al día o pagada. */
   daysOverdue: number
+  /** Ya se debía al empezar a usar SaniGest: no tiene factura que abrir y `invoiceNumber` es el que traía. */
+  openingBalance: boolean
+}
+
+/** Fila de `POST /receivables/opening-balances/import`. Basta con el documento o el nombre del cliente. */
+export type OpeningReceivable = {
+  customerTaxId: string | null
+  customerName: string | null
+  number: string
+  issueDate: string
+  dueDate: string | null
+  balance: string
+  itbis: string | null
 }
 
 /** Indicadores sobre **todo** el filtro (no solo la página). */

@@ -5,6 +5,7 @@ import com.sanigest.customer.entity.Customer;
 import jakarta.persistence.LockModeType;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -31,6 +32,13 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID>, JpaSp
     /** @param names en minúsculas, como los devuelve */
     @Query("SELECT LOWER(c.fullName) FROM Customer c WHERE c.companyId = :companyId AND LOWER(c.fullName) IN :names")
     Set<String> findExistingNames(@Param("companyId") long companyId, @Param("names") Collection<String> names);
+
+    /** @param names en minúsculas */
+    @Query("""
+        SELECT c FROM Customer c WHERE c.companyId = :companyId
+          AND (c.taxId IN :taxIds OR LOWER(c.fullName) IN :names)""")
+    List<Customer> findMatching(@Param("companyId") long companyId, @Param("taxIds") Collection<String> taxIds,
+        @Param("names") Collection<String> names);
 
     /** Hasta el final de la transacción: dos importaciones con la misma clave se ejecutan una detrás de otra. */
     @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended(:key, 0)) AS text)", nativeQuery = true)

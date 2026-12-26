@@ -1,6 +1,10 @@
 package com.sanigest.grpc.purchasing;
 
+import com.sanigest.contract.purchasing.v1.DeleteOpeningPayableRequest;
+import com.sanigest.contract.purchasing.v1.DeleteOpeningPayableResponse;
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
@@ -74,6 +78,18 @@ public class PayableServiceClient {
     public void registerSupplierPayment(RegisterSupplierPaymentRequest request, String authorization,
             StreamObserver<RegisterSupplierPaymentResponse> observer) {
         authenticatedStub(authorization).registerSupplierPayment(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. {@code request} es SENSIBLE y no se registra aquí. */
+    public void importOpeningPayables(ImportOpeningPayablesRequest request, String authorization,
+            StreamObserver<ImportOpeningPayablesResponse> observer) {
+        authenticatedStub(authorization).importOpeningPayables(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. */
+    public void deleteOpeningPayable(DeleteOpeningPayableRequest request, String authorization,
+            StreamObserver<DeleteOpeningPayableResponse> observer) {
+        authenticatedStub(authorization).deleteOpeningPayable(request, observer);
     }
 
     private PayableServiceGrpc.PayableServiceStub authenticatedStub(String authorization) {

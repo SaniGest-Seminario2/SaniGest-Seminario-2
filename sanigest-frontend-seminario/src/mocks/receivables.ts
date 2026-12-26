@@ -4,13 +4,14 @@ import { paymentSchema, toPaymentRequest, AMOUNT_OVER_BALANCE } from '@/features
 import { isOnlyWithheld } from '@/features/shared-ledger/model/schemas'
 import {
   AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type CreatePaymentRequest, type CreatePaymentResponse, type Payment, type PaymentMethod,
-  type PaymentStatus, type ReceivableDetail, type ReceivableSummary, type ReceivablesTotals,
+  type OpeningReceivable, type PaymentStatus, type ReceivableDetail, type ReceivableSummary, type ReceivablesTotals,
 } from '@/features/receivables/model/types'
 import { withholdingDefaults, type Bases } from '@/features/shared-ledger/model/withholding'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
-import { findMockCustomer } from './customers'
+import { findMockCustomer, mockCustomers } from './customers'
+import { openingBalanceHandlers, removeOpening } from './openingBalances'
 import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
@@ -41,6 +42,7 @@ type Stored = {
   total: string
   payments: Payment[]
   invoiceVersion: number
+  openingBalance?: boolean
 }
 
 type CompanyStore = {
@@ -146,7 +148,7 @@ function toSummary(s: Stored, today: string): ReceivableSummary {
   return {
     invoiceId: s.invoiceId, invoiceNumber: s.invoiceNumber, ncf: s.ncf, customerId: s.customerId, customerName: s.customerName,
     issueDate: s.issueDate, dueDate: s.dueDate, total: s.total, credited: '0.00', collected: collectedOf(s), balance, paymentStatus: statusOf(s),
-    daysOverdue: daysOverdue(s.dueDate, balance, today),
+    daysOverdue: daysOverdue(s.dueDate, balance, today), openingBalance: s.openingBalance ?? false,
   }
 }
 
@@ -217,7 +219,19 @@ type Options = { latencyMs?: number; now?: () => Date; user?: string }
 
 export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_USER }: Options = {}) {
   const base = `${apiBaseUrl}/companies/:companyId`
+  const rowsOf = (companyId: number) => companyStore(companyId, todayIso(now())).rows
   return [
+    ...openingBalanceHandlers<OpeningReceivable>('receivables', latencyMs, {
+      partyOf: (row) => ({ taxId: row.customerTaxId, name: row.customerName, taxIdField: 'customerTaxId', nameField: 'customerName' }),
+      parties: mockCustomers,
+      exists: (companyId, customerId, number) => rowsOf(companyId)
+        .some((s) => s.openingBalance && s.customerId === customerId && s.invoiceNumber.toLowerCase() === number.toLowerCase()),
+      add: (companyId, { id, name }, row) => rowsOf(companyId).push({
+        invoiceId: crypto.randomUUID(), invoiceNumber: row.number, ncf: '', customerId: id, customerName: name, issueDate: row.issueDate,
+        dueDate: row.dueDate ?? row.issueDate, total: row.balance, payments: [], invoiceVersion: 0, openingBalance: true,
+      }),
+      remove: (companyId, id) => removeOpening(rowsOf(companyId), (s) => s.invoiceId === id),
+    }),
     http.get(`${base}/receivables`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

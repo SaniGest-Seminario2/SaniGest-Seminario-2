@@ -52,7 +52,10 @@ public class SalesTaxReportService {
         var others = withheld.stream().map(Payment::getInvoiceId).collect(Collectors.toSet());
         others.removeAll(found.keySet());
         if (!others.isEmpty()) {
-            for (var invoice : invoices.findByCompanyIdAndIdIn(companyId, others)) found.put(invoice.getId(), invoice);
+            // La factura de un saldo inicial la declaró otro sistema: aquí faltan los datos para reenviarla.
+            for (var invoice : invoices.findByCompanyIdAndIdIn(companyId, others)) {
+                if (!invoice.isOpeningBalance()) found.put(invoice.getId(), invoice);
+            }
         }
         int electronic = invoices.countByCompanyIdAndStatusAndNcfStartingWithAndIssueDateBetween(companyId,
             InvoiceStatus.ISSUED, ELECTRONIC, from, to)

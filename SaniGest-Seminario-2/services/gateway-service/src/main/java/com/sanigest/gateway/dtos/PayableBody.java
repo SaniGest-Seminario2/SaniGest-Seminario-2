@@ -29,5 +29,6 @@ public record PayableBody(
     List<PaymentBody> payments,
     String isrWithheld,
     String itbisWithheld,
-    WithholdableBody withholdable
+    WithholdableBody withholdable,
+    boolean openingBalance
 ) {}

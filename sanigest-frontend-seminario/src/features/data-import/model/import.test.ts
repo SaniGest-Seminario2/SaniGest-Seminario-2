@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { customerImport, CUSTOMER_COLUMNS } from '@/features/customers/model/importSpec'
-import { AMBIGUOUS_AMOUNT, ONLY_PRODUCT, productImport, PRODUCT_COLUMNS } from '@/features/products/model/importSpec'
+import { ONLY_PRODUCT, productImport, PRODUCT_COLUMNS } from '@/features/products/model/importSpec'
+import { PAYABLE_COLUMNS, payableImport } from '@/features/payables/model/importSpec'
+import { CUSTOMER_REQUIRED, RECEIVABLE_COLUMNS, receivableImport } from '@/features/receivables/model/importSpec'
+import { DATE_IN_FUTURE, DUE_BEFORE_DATE, ITBIS_OVER_BALANCE, NOT_AN_AMOUNT, POSITIVE } from '@/features/shared-ledger/model/openingBalance'
+import { AMBIGUOUS_AMOUNT, dateOf, INVALID_DATE } from './values'
 import { importRows, type CheckedRow } from './importer'
 import { EMPTY_FILE, fold, missingColumns, readContent, templateSheets } from './columns'
 
@@ -34,11 +38,13 @@ describe('columnas', () => {
     expect(row.errors).toEqual({ paymentTerm: '«Fiado» no es válido. Usa: Contado, Crédito, Ambas' })
   })
 
-  it.each([['clientes', CUSTOMER_COLUMNS], ['artículos', PRODUCT_COLUMNS]] as const)('la plantilla de %s se puede leer y cabe en las listas de Excel', (_name, columns) => {
+  it.each([
+    ['clientes', CUSTOMER_COLUMNS], ['artículos', PRODUCT_COLUMNS], ['saldos por cobrar', RECEIVABLE_COLUMNS], ['saldos por pagar', PAYABLE_COLUMNS],
+  ] as const)('la plantilla de %s se puede leer y cabe en las listas de Excel', (_name, columns) => {
     const [first, help] = templateSheets('Hoja', columns)
     const headers = first.columns.map((c) => c.header)
     const example = help.rows?.map((row) => row[3]) ?? []
-    const content = readContent(sheet(headers, example), columns as typeof CUSTOMER_COLUMNS)
+    const content = readContent(sheet(headers, example), columns as unknown as typeof CUSTOMER_COLUMNS)
     expect(content.ignored).toEqual([])
     expect(content.rows[0].errors).toEqual({})
     for (const { options } of first.columns) {
@@ -65,6 +71,59 @@ describe('clientes', () => {
     expect(customer({ Nombre: 'Ana', 'Condición de pago': 'Crédito', Comprobante: 'B01', RNC: '' }))
       .toEqual({ errors: { primaryPhone: expect.any(String), taxId: expect.any(String) } })
     expect(customer({ Nombre: '', RNC: '123' })).toEqual({ errors: { fullName: 'Es obligatorio', taxId: expect.any(String) } })
+  })
+})
+
+describe('saldos iniciales', () => {
+  const receivable = (cells: Record<string, string>) => {
+    const { rows: [{ values }] } = readContent(sheet(Object.keys(cells), Object.values(cells)), RECEIVABLE_COLUMNS)
+    return receivableImport.parse(values)
+  }
+  const payable = (cells: Record<string, string>) => {
+    const { rows: [{ values }] } = readContent(sheet(Object.keys(cells), Object.values(cells)), PAYABLE_COLUMNS)
+    return payableImport.parse(values)
+  }
+  const base = { Cliente: 'Ana', Factura: 'A-1', Fecha: '05/03/2024', Vencimiento: '', Saldo: '100', ITBIS: '' }
+
+  it.each([
+    ['45356', '2024-03-05'], ['45356.75', '2024-03-05'], ['5/3/2024', '2024-03-05'], ['05-03-24', '2024-03-05'], ['5.3.2024', '2024-03-05'],
+    ['2024-03-05', '2024-03-05'], ['2024-03-05T00:00:00', '2024-03-05'], ['29/02/2024', '2024-02-29'],
+    ['29/02/2023', null], ['03/25/2024', null], ['100', null], ['99999', null], ['marzo', null], ['', null],
+  ])('la fecha %j se lee como %s', (text, expected) => {
+    expect(dateOf(text)).toBe(expected)
+  })
+
+  it('los ejemplos de las plantillas son válidos', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-26T16:00:00Z') })
+    expect(receivable(Object.fromEntries(RECEIVABLE_COLUMNS.map((c) => [c.header, c.example])))).toEqual({
+      request: {
+        customerTaxId: '401007551', customerName: 'Distribuidora La Económica SRL', number: '2026-0415', issueDate: '2026-11-15',
+        dueDate: '2026-12-15', balance: '11800.00', itbis: '1800.00',
+      },
+    })
+    expect(payable(Object.fromEntries(PAYABLE_COLUMNS.map((c) => [c.header, c.example])))).toMatchObject({
+      request: { supplierTaxId: '401007551', type: 'EXPENSE', documentDate: '2026-11-15' },
+    })
+    vi.useRealTimers()
+  })
+
+  it('basta el nombre o el documento; lo opcional va null', () => {
+    expect(receivable(base)).toEqual({
+      request: { customerTaxId: null, customerName: 'Ana', number: 'A-1', issueDate: '2024-03-05', dueDate: null, balance: '100.00', itbis: null },
+    })
+    expect(receivable({ ...base, Cliente: '', RNC: '113918205' })).toMatchObject({ request: { customerTaxId: '00113918205', customerName: null } })
+    expect(payable({ ...base, Cliente: '', Proveedor: 'Edesur' })).toMatchObject({ request: { type: 'PURCHASE', supplierName: 'Edesur' } })
+  })
+
+  it('explica cada problema en su columna', () => {
+    expect(receivable({ Cliente: '', Factura: '', Fecha: '', Vencimiento: 'pronto', Saldo: '' })).toEqual({
+      errors: { customerName: CUSTOMER_REQUIRED, number: 'Es obligatorio', issueDate: 'Es obligatorio', dueDate: INVALID_DATE, balance: 'Es obligatorio' },
+    })
+    expect(receivable({ ...base, Fecha: '01/01/2090' })).toEqual({ errors: { issueDate: DATE_IN_FUTURE } })
+    expect(receivable({ ...base, Vencimiento: '04/03/2024', ITBIS: '100.01' })).toEqual({ errors: { dueDate: DUE_BEFORE_DATE, itbis: ITBIS_OVER_BALANCE } })
+    expect(receivable({ ...base, Saldo: '0' })).toEqual({ errors: { balance: POSITIVE } })
+    expect(receivable({ ...base, Saldo: '-5' })).toEqual({ errors: { balance: NOT_AN_AMOUNT } })
+    expect(receivable({ ...base, Saldo: '1.250,50' })).toEqual({ errors: { balance: AMBIGUOUS_AMOUNT } })
   })
 })
 

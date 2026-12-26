@@ -8,6 +8,10 @@ export type ReceivablesAccess = {
   canReadPayments: boolean
   /** Puede registrar cobros (`PAYMENTS_CREATE`: OWNER, ADMIN y CASHIER). */
   canCollect: boolean
+  /** Puede eliminar saldos iniciales (`RECEIVABLES_MANAGE`: OWNER, ADMIN y ACCOUNTANT). */
+  canManage: boolean
+  /** Puede importarlos: además hay que leer los clientes (`CUSTOMERS_READ`). */
+  canImport: boolean
   /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
   isLoading: boolean
 }
@@ -15,14 +19,19 @@ export type ReceivablesAccess = {
 /**
  * Único lugar que decide el acceso a cuentas por cobrar (`CompanyRolePermissions` de company-service):
  * `RECEIVABLES_READ` (todos los roles con acceso a ventas), `PAYMENTS_READ` y `PAYMENTS_CREATE` (OWNER, ADMIN y
- * CASHIER; BILLER y ACCOUNTANT ven pero no cobran). `RECEIVABLES_MANAGE` aún no tiene pantalla. Solo oculta: el
- * servidor autoriza cada operación.
+ * CASHIER; BILLER y ACCOUNTANT ven pero no cobran) y `RECEIVABLES_MANAGE` (saldos iniciales). Solo oculta: el servidor
+ * autoriza cada operación.
  */
 export function useReceivablesAccess(): ReceivablesAccess {
   const read = usePermission('RECEIVABLES_READ')
   const payments = usePermission('PAYMENTS_READ')
   const collect = usePermission('PAYMENTS_CREATE')
+  const manage = usePermission('RECEIVABLES_MANAGE')
+  const customers = usePermission('CUSTOMERS_READ')
   const { isLoading } = useActivePermissions()
   const canRead = featureFlags.receivables && read
-  return { canRead, canReadPayments: canRead && payments, canCollect: canRead && collect, isLoading }
+  const canManage = canRead && manage
+  return {
+    canRead, canReadPayments: canRead && payments, canCollect: canRead && collect, canManage, canImport: canManage && customers, isLoading,
+  }
 }

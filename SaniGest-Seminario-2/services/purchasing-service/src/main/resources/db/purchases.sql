@@ -8,8 +8,18 @@ CREATE TABLE IF NOT EXISTS purchase_sequences (
     last_value BIGINT NOT NULL CHECK (last_value > 0)
 );
 
--- El numero es unico dentro de cada empresa: garantia final del correlativo.
-CREATE UNIQUE INDEX IF NOT EXISTS uk_purchases_company_number ON purchases (company_id, number);
+-- Valores del enum PurchaseStatus. Hibernate crea purchases_status_check al crear la tabla, pero con ddl-auto=update no la
+-- actualiza al anadir valores.
+ALTER TABLE purchases DROP CONSTRAINT IF EXISTS purchases_status_check;
+ALTER TABLE purchases ADD CONSTRAINT purchases_status_check CHECK (status IN ('DRAFT', 'REGISTERED', 'OPENING_BALANCE'));
+
+-- El numero es unico dentro de cada empresa: garantia final del correlativo. Un saldo inicial lleva el numero de la factura
+-- del proveedor: solo es unico por proveedor.
+DROP INDEX IF EXISTS uk_purchases_company_number;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_purchases_company_own_number ON purchases (company_id, number)
+    WHERE status <> 'OPENING_BALANCE';
+CREATE UNIQUE INDEX IF NOT EXISTS uk_purchases_opening_supplier_number ON purchases (company_id, supplier_id, lower(number))
+    WHERE status = 'OPENING_BALANCE';
 
 -- Alta idempotente: la misma clave en la empresa es el mismo registro (tambien ante dos envios simultaneos).
 CREATE UNIQUE INDEX IF NOT EXISTS uk_purchases_company_idempotency_key
@@ -54,10 +64,11 @@ ALTER TABLE purchases ADD CONSTRAINT ck_purchases_due_date
     CHECK ((payment_condition = 'CREDIT' AND due_date IS NOT NULL AND due_date >= document_date)
         OR (payment_condition = 'CASH' AND due_date IS NULL));
 
--- Un borrador no tiene estado de pago; un registro siempre.
+-- Un borrador no tiene estado de pago; un registro siempre. Un saldo inicial es una cuenta por pagar.
 ALTER TABLE purchases DROP CONSTRAINT IF EXISTS ck_purchases_payment_status;
 ALTER TABLE purchases ADD CONSTRAINT ck_purchases_payment_status
-    CHECK ((status = 'DRAFT' AND payment_status IS NULL) OR (status = 'REGISTERED' AND payment_status IS NOT NULL));
+    CHECK ((status = 'DRAFT' AND payment_status IS NULL) OR (status = 'REGISTERED' AND payment_status IS NOT NULL)
+        OR (status = 'OPENING_BALANCE' AND payment_status IS NOT NULL AND payment_condition = 'CREDIT'));
 
 ALTER TABLE purchase_lines DROP CONSTRAINT IF EXISTS ck_purchase_lines_values;
 ALTER TABLE purchase_lines ADD CONSTRAINT ck_purchase_lines_values

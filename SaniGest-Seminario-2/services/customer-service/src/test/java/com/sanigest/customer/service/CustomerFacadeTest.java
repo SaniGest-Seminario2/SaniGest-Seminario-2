@@ -88,6 +88,10 @@ class CustomerFacadeTest {
         verify(permissions).requirePermission(10, "CUSTOMERS_READ", TOKEN);
         verify(service).get(10, id);
         verifyNoInteractions(users);
+
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No")).when(permissions).requirePermission(20, "CUSTOMERS_READ", TOKEN);
+        assertThrows(ServiceException.class, () -> facade.find(20, List.of(CEDULA), List.of(), TOKEN));
+        verify(service, never()).find(anyLong(), any(), any());
     }
 
     @Test

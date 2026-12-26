@@ -11,6 +11,8 @@ import { SuppliersRoute } from '@/features/suppliers/NewSupplierPage'
 import { SupplierDetailRoute } from '@/features/suppliers/SupplierDetailPage'
 import { SuppliersListRoute } from '@/features/suppliers/SuppliersListPage'
 import { EditProductRoute } from '@/features/products/EditProductPage'
+import { ImportPayablesRoute } from '@/features/payables/ImportPayablesPage'
+import { ImportReceivablesRoute } from '@/features/receivables/ImportReceivablesPage'
 import { ImportProductsRoute } from '@/features/products/ImportProductsPage'
 import { NewProductRoute } from '@/features/products/NewProductPage'
 import { ProductDetailRoute } from '@/features/products/ProductDetailPage'
@@ -166,10 +168,12 @@ export const routes: RouteObject[] = [
               // Detrás de VITE_FEATURE_RECEIVABLES: con el flag apagado responde "Página no encontrada".
               { path: 'receivables', element: <ReceivablesListRoute /> },
               { path: 'receivables/by-customer', element: <ReceivablesAgingRoute /> },
+              { path: 'receivables/import', element: <ImportReceivablesRoute /> },
               { path: 'receivables/:invoiceId', element: <ReceivableDetailRoute /> },
               // Detrás de VITE_FEATURE_PAYABLES: con el flag apagado responde "Página no encontrada".
               { path: 'payables', element: <PayablesListRoute /> },
               { path: 'payables/by-supplier', element: <PayablesAgingRoute /> },
+              { path: 'payables/import', element: <ImportPayablesRoute /> },
               { path: 'payables/:purchaseId', element: <PayableDetailRoute /> },
               // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ: con el flag apagado responde "Página no encontrada".
               { path: 'movements', element: <MovementsRoute /> },

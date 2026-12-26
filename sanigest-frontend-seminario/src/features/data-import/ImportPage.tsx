@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { getErrorMessage } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
@@ -31,6 +31,8 @@ type ImportPageProps<F extends string, T> = {
   spec: ImportSpec<F, T>
   /** Columnas del archivo que se muestran al revisarlo, además del resultado. */
   preview: readonly F[]
+  /** Qué se registra y qué hace falta antes. */
+  note?: ReactNode
   send: SendRows<T>
 }
 
@@ -40,7 +42,7 @@ type State<F extends string, T> =
   | { step: 'review' | 'importing' | 'done'; fileName: string; file: CheckedFile<F, T> }
 
 /** Importación desde Excel: elegir el archivo, revisar qué se registrará y confirmar. Nada se guarda antes de confirmar. */
-export function ImportPage<F extends string, T>({ title, noun, listPath, spec, preview, send }: ImportPageProps<F, T>) {
+export function ImportPage<F extends string, T>({ title, noun, listPath, spec, preview, note, send }: ImportPageProps<F, T>) {
   const leave = useLeaveForm(listPath ?? '/')
   const [state, setState] = useState<State<F, T>>({ step: 'choose' })
   const [problem, setProblem] = useState<string | null>(null)
@@ -76,7 +78,7 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
     }
   }
 
-  const template = () => downloadFile(`plantilla-${noun.plural}.xlsx`,
+  const template = () => downloadFile(`plantilla-${noun.plural.replaceAll(' ', '-')}.xlsx`,
     new Blob([writeXlsx(templateSheets(capitalize(noun.plural), spec.columns))], { type: XLSX_TYPE }))
   const chooseButton = (variant: 'primary' | 'secondary', text: string) => (
     <Button variant={variant} disabled={state.step === 'importing'} loading={state.step === 'checking'} loadingText="Revisando el archivo…"
@@ -92,6 +94,7 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
         {(state.step === 'choose' || state.step === 'checking') && (
           <>
             <h2>Prepara tu archivo</h2>
+            {note && <p className={styles.note}>{note}</p>}
             <ol className={styles.steps}>
               <li>Descarga la plantilla y rellénala: su segunda hoja explica cada columna. También sirve tu propio listado si
                 tiene {requiredNames(spec)}.</li>
@@ -144,7 +147,7 @@ const news = <F extends string, T>(file: CheckedFile<F, T>) => total(file.rows, 
 
 function requiredNames<F extends string, T>({ columns }: ImportSpec<F, T>): string {
   const names = columns.filter((c) => c.required).map((c) => `«${c.header}»`)
-  return names.length === 1 ? `la columna ${names[0]}` : `las columnas ${names.join(' y ')}`
+  return names.length === 1 ? `la columna ${names[0]}` : `las columnas ${new Intl.ListFormat('es').format(names)}`
 }
 
 function checkError(error: unknown): string {
@@ -169,9 +172,9 @@ function Review<F extends string, T>({ fileName, file: { rows, ignored }, column
   const sorted = [...rows].sort((a, b) => ORDER[a.status] - ORDER[b.status]).slice(0, SHOWN_ROWS)
   const table: Column<CheckedRow<F, T>>[] = [
     { key: 'number', header: 'Fila', render: (row) => row.number },
-    ...columns.filter((c) => preview.includes(c.field)).map(({ field, header, options }) => ({
+    ...columns.filter((c) => preview.includes(c.field)).map(({ field, header, options, show }) => ({
       key: field, header,
-      render: ({ values }: CheckedRow<F, T>) => options?.find((o) => o.value === values[field])?.label ?? (values[field] || '—'),
+      render: ({ values }: CheckedRow<F, T>) => options?.find((o) => o.value === values[field])?.label ?? ((show ? show(values[field]) : values[field]) || '—'),
     })),
     { key: 'result', header: 'Resultado', render: (row) => <Result row={row} /> },
   ]

@@ -19,10 +19,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_purchase_payments_company_idempotency_key
 CREATE INDEX IF NOT EXISTS ix_purchase_payments_purchase ON purchase_payments (company_id, purchase_id, payment_date);
 CREATE INDEX IF NOT EXISTS ix_purchase_payments_date ON purchase_payments (company_id, payment_date);
 
--- Listado de cuentas por pagar: registros a credito por vencimiento.
-CREATE INDEX IF NOT EXISTS ix_purchases_company_payables
+-- Listado de cuentas por pagar: registros a credito y saldos iniciales, por vencimiento.
+DROP INDEX IF EXISTS ix_purchases_company_payables;
+CREATE INDEX IF NOT EXISTS ix_purchases_company_open_accounts
     ON purchases (company_id, due_date, number)
-    WHERE status = 'REGISTERED' AND payment_condition = 'CREDIT';
+    WHERE status IN ('REGISTERED', 'OPENING_BALANCE') AND payment_condition = 'CREDIT';
 
 ALTER TABLE purchase_payments DROP CONSTRAINT IF EXISTS fk_purchase_payments_purchase;
 ALTER TABLE purchase_payments ADD CONSTRAINT fk_purchase_payments_purchase

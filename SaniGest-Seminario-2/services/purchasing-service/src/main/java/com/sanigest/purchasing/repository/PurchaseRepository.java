@@ -38,18 +38,28 @@ public interface PurchaseRepository extends JpaRepository<Purchase, UUID>, JpaSp
     int countByCompanyIdAndStatusAndDocumentDateBetween(long companyId, PurchaseStatus status, LocalDate from, LocalDate to);
 
     /**
-     * Saldo por proveedor de sus cuentas por pagar (registradas a crédito) de los tipos visibles, con el mismo alcance
+     * Saldo por proveedor de sus cuentas por pagar (registradas a crédito y saldos iniciales) de los tipos visibles, con el mismo alcance
      * que {@link PayableSpecifications}. Un proveedor sin saldo no aparece.
      */
     @Query("""
         SELECT new com.sanigest.purchasing.dtos.SupplierBalance(p.supplierId, SUM(p.balance)) FROM Purchase p
         WHERE p.companyId = :companyId AND p.supplierId IN :supplierIds AND p.type IN :types
-          AND p.status = com.sanigest.purchasing.enums.PurchaseStatus.REGISTERED
+          AND p.status IN (com.sanigest.purchasing.enums.PurchaseStatus.REGISTERED,
+            com.sanigest.purchasing.enums.PurchaseStatus.OPENING_BALANCE)
           AND p.paymentCondition = com.sanigest.purchasing.enums.PaymentCondition.CREDIT
           AND p.balance > 0
         GROUP BY p.supplierId""")
     List<SupplierBalance> outstandingBySupplier(@Param("companyId") long companyId,
         @Param("supplierIds") Collection<UUID> supplierIds, @Param("types") Collection<PurchaseType> types);
+
+    /** @param numbers en minúsculas */
+    @Query("SELECT p FROM Purchase p WHERE p.companyId = :companyId AND p.status = :status AND LOWER(p.number) IN :numbers")
+    List<Purchase> findByStatusAndNumbers(@Param("companyId") long companyId, @Param("status") PurchaseStatus status,
+        @Param("numbers") Collection<String> numbers);
+
+    /** Hasta el final de la transacción: dos importaciones con la misma clave se ejecutan una detrás de otra. */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended(:key, 0)) AS text)", nativeQuery = true)
+    String lock(@Param("key") String key);
 
     /** {@code FOR UPDATE}: dos ediciones simultáneas se serializan y la segunda ve la versión nueva (409). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

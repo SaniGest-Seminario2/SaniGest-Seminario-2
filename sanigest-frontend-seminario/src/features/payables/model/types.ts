@@ -14,7 +14,7 @@ export type { AgingBucket, PaymentStatus, PurchaseType }
 export type PayableStatusFilter = LedgerStatusFilter
 export type PayablesSort = LedgerSort
 
-/** Una cuenta por pagar es una compra, un gasto o un activo registrado a crédito. Dinero: string con 2 decimales. */
+/** Una cuenta por pagar es una compra, un gasto o un activo registrado a crédito, o un saldo inicial importado. Dinero: string con 2 decimales. */
 export type PayableSummary = {
   purchaseId: string
   /** `CMP-000123`. */
@@ -40,6 +40,20 @@ export type PayableSummary = {
   paymentStatus: PaymentStatus
   /** Días desde el vencimiento con saldo > 0; 0 si está al día o pagada. */
   daysOverdue: number
+  /** Ya se debía al empezar a usar SaniGest: no tiene compra que abrir y `purchaseNumber` es el que traía. */
+  openingBalance: boolean
+}
+
+/** Fila de `POST /payables/opening-balances/import`. Basta con el documento o el nombre del proveedor. */
+export type OpeningPayable = {
+  supplierTaxId: string | null
+  supplierName: string | null
+  type: PurchaseType
+  number: string
+  documentDate: string
+  dueDate: string | null
+  balance: string
+  itbis: string | null
 }
 
 /** Indicadores sobre **todo** el filtro (no solo la página). */

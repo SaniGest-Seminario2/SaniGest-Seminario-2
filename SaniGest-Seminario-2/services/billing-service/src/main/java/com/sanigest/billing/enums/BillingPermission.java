@@ -10,8 +10,8 @@ package com.sanigest.billing.enums;
  * factura es acreditarla entera. Las cotizaciones usan los dos primeros: quien factura es quien cotiza.
  * <p>
  * Cuentas por cobrar: {@code RECEIVABLES_READ} (listado y ficha), {@code PAYMENTS_READ} (historial de cobros) y
- * {@code PAYMENTS_CREATE} (registrar un cobro). {@code RECEIVABLES_MANAGE} y {@code PAYMENTS_CANCEL} aún no tienen
- * operaciones.
+ * {@code PAYMENTS_CREATE} (registrar un cobro). {@code RECEIVABLES_MANAGE}: importar y eliminar saldos iniciales.
+ * {@code PAYMENTS_CANCEL} aún no tiene operaciones.
  * <p>
  * Ventas: {@code SALES_READ} (consulta de las facturas emitidas; docs/sale-api.md).
  * <p>
@@ -29,6 +29,7 @@ package com.sanigest.billing.enums;
  * Rangos de comprobantes: {@code COMPANY_SETTINGS_READ} y {@code COMPANY_SETTINGS_UPDATE}, como el resto de la configuración fiscal.
  */
 public enum BillingPermission {
-    INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, INVOICES_RESEND, SALES_READ, RECEIVABLES_READ, PAYMENTS_READ, PAYMENTS_CREATE, CASH_SESSIONS_READ,
+    INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, INVOICES_RESEND, SALES_READ, RECEIVABLES_READ, RECEIVABLES_MANAGE, PAYMENTS_READ, PAYMENTS_CREATE,
+    CASH_SESSIONS_READ,
     FINANCE_READ, FINANCE_MANAGE, PURCHASES_CREATE, EXPENSES_CREATE, PAYABLES_MANAGE, REPORTS_READ, REPORTS_EXPORT, COMPANY_SETTINGS_READ, COMPANY_SETTINGS_UPDATE
 }

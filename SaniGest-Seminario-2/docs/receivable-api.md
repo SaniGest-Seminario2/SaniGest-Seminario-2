@@ -2,12 +2,12 @@
 
 Pantallas del frontend: `/receivables` (listado con indicadores y antigüedad), `/receivables/by-customer` (antigüedad
 por cliente) y `/receivables/{invoiceId}` (ficha,
-historial y "Registrar cobro").
+historial y "Registrar cobro") y `/receivables/import` (saldos iniciales desde Excel).
 
 ## Modelo
 
 Una **cuenta por cobrar** es una factura **emitida a crédito** (`status=ISSUED`, `paymentCondition=CREDIT`). Las de
-contado nacen pagadas y los borradores no cuentan. Cada **cobro** (`invoice_payments`, inmutable, número `REC-000001`
+contado nacen pagadas y los borradores no cuentan. También lo es un [saldo inicial](#saldos-iniciales). Cada **cobro** (`invoice_payments`, inmutable, número `REC-000001`
 por empresa) baja el `balance` de la factura en la misma transacción; `paymentStatus` pasa de `PENDING` a `PARTIAL` y a
 `PAID`, y la `version` de la factura sube. Billing Service es el único dueño de `balance` y `paymentStatus`.
 
@@ -40,6 +40,7 @@ Ya existían en Company Service ([company-rbac.md](company-rbac.md)):
 | Listado, indicadores y ficha | `RECEIVABLES_READ` | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
 | Historial de cobros en la ficha | `PAYMENTS_READ` (sin él, `payments: []`) | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
 | Registrar un cobro | `PAYMENTS_CREATE` | OWNER, ADMIN, CASHIER |
+| Importar y eliminar saldos iniciales | `RECEIVABLES_MANAGE` (importar exige además `CUSTOMERS_READ`) | OWNER, ADMIN, ACCOUNTANT |
 
 ## Endpoints
 
@@ -60,7 +61,7 @@ Dinero como string con 2 decimales; fechas `AAAA-MM-DD`.
 | `page`, `size` | Base 0 |
 
 `data`: `{items[], page, size, totalElements, totalPages, summary}`. Cada fila: `invoiceId, invoiceNumber, ncf,
-customerId, customerName, issueDate, dueDate, total, credited, collected, balance, paymentStatus, daysOverdue`. `credited` es la suma de sus
+customerId, customerName, issueDate, dueDate, total, credited, collected, balance, paymentStatus, daysOverdue, openingBalance`. `credited` es la suma de sus
 [notas de crédito](credit-note-api.md), que también bajan el saldo. `summary`
 (sobre todo el filtro, no solo la página): `outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus,
 collectedInRange`.
@@ -76,7 +77,7 @@ overdue, current, d1_30, d31_60, d61_90, d90Plus`; `summary`, los mismos importe
 ### `GET /companies/{companyId}/receivables/customer-balances?customerIds=a,b`
 
 Exige `RECEIVABLES_READ`. Entre 1 y 100 UUID separados por comas. `data`: `[{customerId, outstandingBalance}]`, con la suma
-de los saldos de las facturas emitidas a crédito de cada cliente. Uno sin deuda, o que no existe en la empresa, llega con
+de los saldos de las facturas emitidas a crédito y los saldos iniciales de cada cliente. Uno sin deuda, o que no existe en la empresa, llega con
 `"0.00"`. Customer Service no conoce las facturas, por eso `outstandingBalance` es `null` en `GET /customers`.
 
 ### `GET /companies/{companyId}/receivables/{invoiceId}`
@@ -112,7 +113,34 @@ el mismo cobro sin duplicarlo.
 | Ya pagada o `invoiceVersion` no vigente | 409 (el frontend vuelve a pedir la ficha) |
 | Servicios dependientes caídos o lentos | 503 / 504 |
 
+## Saldos iniciales
+
+Lo que los clientes ya debían al empezar a usar SaniGest. Se guarda en la misma tabla con `status=OPENING_BALANCE`, así que aparece en el listado,
+la antigüedad y los saldos, y se cobra con el mismo endpoint, pero **no es una venta**: no está en sus listados ni en su ficha (404), no
+admite notas, no publica eventos y no entra en los reportes ni en el [607](tax-report-607-608.md). En la fila y la ficha lleva `openingBalance: true`,
+el número que traía el documento y `ncf` vacío.
+
+### `POST /companies/{companyId}/receivables/opening-balances/import`
+
+Exige `RECEIVABLES_MANAGE` y `CUSTOMERS_READ`. Funciona como la [importación de clientes](customer-api.md#importación-post-companiescompanyidcustomersimport): entre 1 y 100 filas,
+`validateOnly`, todo o nada, errores `rows[3].balance: …` y `{newCount, existingRows}`. Cada fila:
+
+```json
+{ "customerTaxId": "401007551", "customerName": null, "number": "2026-0415", "issueDate": "2026-11-15",
+  "dueDate": "2026-12-15", "balance": "11800.00", "itbis": "1800.00" }
+```
+
+- `customerTaxId` manda sobre `customerName`; basta uno. Debe estar registrado (también inactivo): si no existe, o el nombre es de
+  varios, la fila se rechaza.
+- `number` ≤ 20. Un saldo es el mismo si coinciden el cliente y el número, sin distinguir mayúsculas: repetir la importación no duplica.
+- `issueDate` no puede ser futura; sin `dueDate`, vence ese día. `balance` es lo que falta por saldar, con ITBIS.
+- `itbis` (opcional) es la parte del saldo que es ITBIS: fija lo máximo que se puede [retener](withholdings.md) al saldarlo.
+
+### `DELETE /companies/{companyId}/receivables/opening-balances/{invoiceId}`
+
+Para corregir una importación. Mismo permiso. 404 si no es un saldo inicial; 409 si ya tiene cobros.
+
 ## Pendientes
 
-- Anular un cobro (`PAYMENTS_CANCEL`) y gestión de cartera (`RECEIVABLES_MANAGE`: notas, promesas de pago).
+- Anular un cobro (`PAYMENTS_CANCEL`) y gestión de cartera (notas, promesas de pago).
 - Exportar el listado y el estado de cuenta.

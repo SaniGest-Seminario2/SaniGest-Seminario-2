@@ -1,5 +1,6 @@
 package com.sanigest.purchasing.entity;
 
+import com.sanigest.purchasing.dtos.OpeningPayable;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseLineCommand;
 import com.sanigest.purchasing.enums.AssetCategory;
@@ -55,6 +56,8 @@ import java.util.stream.Stream;
 @Entity
 @Table(name = "purchases")
 public class Purchase {
+
+    static final String OPENING_CONCEPT = "Saldo inicial";
 
     @Id
     private UUID id;
@@ -251,6 +254,36 @@ public class Purchase {
         assign(values, supplierName, productNames);
     }
 
+    /** Lo que ya se le debía a un proveedor ({@link PurchaseStatus#OPENING_BALANCE}), ya validado por {@code OpeningPayablePolicy}. */
+    public static Purchase openingBalance(long companyId, OpeningPayable values, Supplier supplier, UUID createdBy) {
+        var purchase = new Purchase();
+        purchase.id = UUID.randomUUID();
+        purchase.companyId = companyId;
+        purchase.number = values.number();
+        purchase.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        purchase.type = values.type();
+        purchase.status = PurchaseStatus.OPENING_BALANCE;
+        purchase.supplierId = supplier.getId();
+        purchase.supplierName = supplier.getName();
+        purchase.documentDate = values.documentDate();
+        purchase.supplierInvoiceNumber = values.number();
+        purchase.receiptType = ReceiptType.OTRO;
+        purchase.paymentCondition = PaymentCondition.CREDIT;
+        purchase.dueDate = values.dueDate();
+        purchase.concept = OPENING_CONCEPT;
+        purchase.subtotal = values.balance().subtract(values.itbis());
+        purchase.discount = PurchaseCalculator.ZERO;
+        purchase.itbis = values.itbis();
+        purchase.total = values.balance();
+        purchase.balance = values.balance();
+        purchase.paymentStatus = PaymentStatus.PENDING;
+        // Lo que decide si admite retener ISR al pagarlo, como en un registro.
+        purchase.costType = CostType.defaultFor(purchase.type, null);
+        purchase.servicesAmount = purchase.type == PurchaseType.EXPENSE ? purchase.subtotal : PurchaseCalculator.ZERO;
+        purchase.searchText = SearchText.join(Stream.of(purchase.number, purchase.supplierName, purchase.concept));
+        return purchase;
+    }
+
     private void assign(PurchaseCommand c, String supplierName, Map<UUID, String> productNames) {
         type = Objects.requireNonNull(c.type(), "type");
         status = Objects.requireNonNull(c.status(), "status");
@@ -329,9 +362,16 @@ public class Purchase {
             newLines.stream().map(PurchaseLine::label)));
     }
 
-    /** Cuenta por pagar: un registro a crédito. Los borradores no generan obligación y los de contado nacen pagados. */
+    /**
+     * Cuenta por pagar: un registro a crédito o un saldo inicial. Los borradores no generan obligación y los de contado
+     * nacen pagados.
+     */
     public boolean isPayable() {
-        return status == PurchaseStatus.REGISTERED && paymentCondition == PaymentCondition.CREDIT;
+        return isOpeningBalance() || status == PurchaseStatus.REGISTERED && paymentCondition == PaymentCondition.CREDIT;
+    }
+
+    public boolean isOpeningBalance() {
+        return status == PurchaseStatus.OPENING_BALANCE;
     }
 
     /**

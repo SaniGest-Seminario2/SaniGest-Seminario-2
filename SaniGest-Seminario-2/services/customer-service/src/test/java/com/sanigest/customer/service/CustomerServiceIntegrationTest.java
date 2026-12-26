@@ -121,6 +121,19 @@ class CustomerServiceIntegrationTest {
     }
 
     @Test
+    void findsByDocumentOrByNameWithinTheCompany() {
+        var withTaxId = service.create(individual(10, CEDULA), ACTOR);
+        var named = service.create(individual(10, null), ACTOR);
+        service.create(individual(20, CEDULA), ACTOR);
+
+        assertEquals(List.of(withTaxId.getId()), service.find(10, List.of(CEDULA, RNC), List.of()).stream().map(c -> c.getId()).toList());
+        var byName = service.find(10, List.of(), List.of(named.getFullName().toUpperCase(java.util.Locale.ROOT)));
+        assertEquals(java.util.Set.of(withTaxId.getId(), named.getId()),
+            byName.stream().map(c -> c.getId()).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(service.find(10, List.of(), List.of()).isEmpty());
+    }
+
+    @Test
     void simultaneousImportsOfTheSameFileDoNotDuplicate() throws Exception {
         var rows = List.of(individual(10, null), individual(10, CEDULA));
         try (var pool = Executors.newFixedThreadPool(2)) {

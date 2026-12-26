@@ -12,7 +12,10 @@ import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.toDomain;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.uuid;
 import static com.sanigest.purchasing.utils.Texts.blankToNull;
 
+import com.sanigest.contract.purchasing.v1.DeleteOpeningPayableRequest;
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesResponse;
 import com.sanigest.contract.purchasing.v1.AgingAmounts;
 import com.sanigest.contract.purchasing.v1.SupplierAgingRow;
 import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
@@ -27,9 +30,12 @@ import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentRequest;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentResponse;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.AgingBalances;
+import com.sanigest.purchasing.dtos.ImportResult;
+import com.sanigest.purchasing.dtos.OpeningPayable;
 import com.sanigest.purchasing.dtos.PayableDetail;
 import com.sanigest.purchasing.dtos.PayablePage;
 import com.sanigest.purchasing.dtos.PayableQuery;
@@ -129,6 +135,30 @@ public class PayableGrpcMapper {
         return command;
     }
 
+    /** @throws ServiceException INVALID_ARGUMENT con {@code rows[i].campo: mensaje; ...} */
+    public List<OpeningPayable> toOpeningPayables(ImportOpeningPayablesRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return ImportRows.map(request.getRowsList(), row -> {
+            var errors = new ValidationErrors();
+            var opening = new OpeningPayable(row.getSupplierTaxId(), row.getSupplierName(),
+                toDomain(PurchaseType.class, row.getType(), TYPE, null, "type", errors), row.getNumber(),
+                date(row.getDocumentDate(), "documentDate", errors), date(row.getDueDate(), "dueDate", errors),
+                decimal(row.getBalance(), "balance", errors), decimal(row.getItbis(), "itbis", errors));
+            throwIfInvalid(errors);
+            return opening;
+        });
+    }
+
+    public ImportOpeningPayablesResponse toResponse(ImportResult result) {
+        return ImportOpeningPayablesResponse.newBuilder().setNewCount(result.newCount())
+            .addAllExistingRows(result.existing()).build();
+    }
+
+    public UUID toPurchaseId(DeleteOpeningPayableRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return toPurchaseId(request.getPurchaseId());
+    }
+
     public UUID toPurchaseId(GetPayableRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         return toPurchaseId(request.getPurchaseId());
@@ -188,6 +218,7 @@ public class PayableGrpcMapper {
             .setPaid(money(p.getNetTotal().subtract(p.getBalance())))
             .setBalance(money(p.getBalance()))
             .setPaymentStatus(paymentStatus(p))
+            .setOpeningBalance(p.isOpeningBalance())
             .setDaysOverdue(p.getBalance().signum() > 0 ? BusinessCalendar.daysOverdue(p.getDueDate(), today) : 0)
             .build();
     }

@@ -34,6 +34,8 @@ class ReceivableGatewayControllerTest {
 
     private final List<ListReceivablesRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterPaymentRequest> registered = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<ImportOpeningReceivablesRequest> imported = new AtomicReference<>();
+    private final AtomicReference<DeleteOpeningReceivableRequest> deleted = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -72,6 +74,50 @@ class ReceivableGatewayControllerTest {
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
+    }
+
+    private WebTestClient.ResponseSpec importOpenings(Object body) {
+        return web.post().uri("/companies/10/receivables/opening-balances/import").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    @Test
+    void importsOpeningBalances() {
+        var rows = List.of(Map.of("customerTaxId", "131000001", "number", "A-1", "issueDate", "2026-11-10", "dueDate", "2026-12-10",
+            "balance", "1180.00", "itbis", "180.00"), Map.of("customerName", "Ana"));
+        importOpenings(Map.of("rows", rows, "validateOnly", true)).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.data.newCount").isEqualTo(1)
+            .jsonPath("$.data.existingRows[0]").isEqualTo(1);
+        var request = imported.get();
+        assertTrue(request.getValidateOnly());
+        assertEquals(10, request.getCompanyId());
+        assertEquals(OpeningReceivable.newBuilder().setCustomerTaxId("131000001").setNumber("A-1").setIssueDate("2026-11-10")
+            .setDueDate("2026-12-10").setBalance("1180.00").setItbis("180.00").build(), request.getRows(0));
+        assertEquals("Ana", request.getRows(1).getCustomerName());
+
+        importOpenings(Map.of("rows", rows)).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Importación completada");
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("rows[1].number: Es obligatorio"));
+        importOpenings(Map.of("rows", rows)).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("rows[1].number: Es obligatorio");
+        importOpenings(Map.of("rows", List.of(Map.of("paid", "1")))).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("rows[0].paid: campo no permitido");
+        importOpenings(Map.of("rows", List.of())).expectStatus().isBadRequest();
+        web.post().uri("/companies/10/receivables/opening-balances/import").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void deletesAnOpeningBalance() {
+        String uri = "/companies/10/receivables/opening-balances/" + INVOICE;
+        web.delete().uri(uri).exchange().expectStatus().isUnauthorized();
+        assertNull(deleted.get());
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
+            .expectBody().jsonPath("$.message").isEqualTo("Saldo inicial eliminado");
+        assertEquals(INVOICE, deleted.get().getInvoiceId());
+        failWith.set(Status.ALREADY_EXISTS.withDescription("ya tiene pagos"));
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
+        failWith.set(Status.NOT_FOUND);
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isNotFound();
     }
 
     @Test
@@ -247,6 +293,24 @@ class ReceivableGatewayControllerTest {
             request.getCustomerIdsList().forEach(id -> response.addBalances(
                 CustomerBalance.newBuilder().setCustomerId(id).setOutstanding("5.00")));
             observer.onNext(response.build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void importOpeningReceivables(ImportOpeningReceivablesRequest request,
+                StreamObserver<ImportOpeningReceivablesResponse> observer) {
+            imported.set(request);
+            if (failed(observer)) return;
+            observer.onNext(ImportOpeningReceivablesResponse.newBuilder().setNewCount(1).addExistingRows(1).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void deleteOpeningReceivable(DeleteOpeningReceivableRequest request,
+                StreamObserver<DeleteOpeningReceivableResponse> observer) {
+            deleted.set(request);
+            if (failed(observer)) return;
+            observer.onNext(DeleteOpeningReceivableResponse.getDefaultInstance());
             observer.onCompleted();
         }
 

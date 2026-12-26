@@ -9,6 +9,8 @@ import { featureFlags } from '@/shared/config/env'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { isAnnulled } from '@/features/invoices/model/creditNotes'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
+import { DeleteOpeningBalance } from '@/features/shared-ledger/DeleteOpeningBalance'
+import { OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
 import { PaymentHistory } from '@/features/shared-ledger/PaymentHistory'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
@@ -17,7 +19,7 @@ import { useGetInvoiceQuery } from '@/features/invoices/api/invoicesApi'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { isApiError } from '@/shared/api'
 import { Actions, Button, DetailList, EmptyState, LinkButton, PageHeader, Panel } from '@/shared/ui'
-import { useGetReceivableQuery } from './api/receivablesApi'
+import { useDeleteOpeningReceivableMutation, useGetReceivableQuery } from './api/receivablesApi'
 import { MOCK_LINK_HINT, NO_INVOICES_ACCESS } from './InvoiceLink'
 import { hasBalance } from './model/aging'
 import { useReceivablesAccess } from './model/receivablesAccess'
@@ -33,6 +35,7 @@ export const NO_PAYMENTS = 'Aún no hay cobros registrados'
 export const NO_PAYMENTS_ACCESS = 'No tienes acceso al historial de cobros.'
 /** 404 del backend: no existe, es borrador, de contado o de otra empresa. */
 export const NOT_A_RECEIVABLE = 'No es una cuenta por cobrar'
+export const HAS_COLLECTIONS = 'Ya tiene cobros registrados y no se puede eliminar.'
 
 export function ReceivableDetailRoute() {
   const { invoiceId = '' } = useParams()
@@ -75,10 +78,14 @@ function NotAReceivable({ invoiceId, listPath }: { invoiceId: string; listPath: 
 }
 
 function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDetail; listPath: string }) {
-  const { canCollect, canReadPayments } = useReceivablesAccess()
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { canCollect, canManage, canReadPayments } = useReceivablesAccess()
   const { canRead: canReadInvoices } = useInvoicesAccess()
   const [paying, setPaying] = useState(false)
   const [toast, showToast] = useToast()
+  const [remove] = useDeleteOpeningReceivableMutation()
+  const canCollectIt = canCollect && hasBalance(r.balance)
+  const canDelete = canManage && r.openingBalance && !hasBalance(r.collected)
   const from: FromList = { from: `/receivables/${r.invoiceId}` }
   return (
     <Panel as="article" className={styles.panel}>
@@ -95,21 +102,25 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
         { label: 'Saldo', value: formatMoney(r.balance) },
       ]} />
       <DetailList items={[
-        { label: 'NCF', value: r.ncf },
+        ...(r.openingBalance ? [{ label: 'Origen', value: OPENING_BALANCE }] : [{ label: 'NCF', value: r.ncf }]),
         { label: 'Fecha de emisión', value: formatBusinessDate(r.issueDate) },
         { label: 'Fecha de vencimiento', value: formatBusinessDate(r.dueDate) },
         { label: 'Días de atraso', value: String(r.daysOverdue) },
-        {
+        ...(r.openingBalance ? [] : [{
           label: 'Factura', value: featureFlags.mockReceivables || !canReadInvoices
             ? <Button variant="link" disabled title={featureFlags.mockReceivables ? MOCK_LINK_HINT : NO_INVOICES_ACCESS}>Ver factura</Button>
             : <LinkButton to={`/invoices/${r.invoiceId}`} state={from}>Ver factura</LinkButton>,
-        },
+        }]),
       ]} />
       <PaymentHistory title="Historial de cobros" numberHeader="Recibo" payments={r.payments} canRead={canReadPayments}
         emptyText={NO_PAYMENTS} noAccessText={NO_PAYMENTS_ACCESS} />
-      {canCollect && hasBalance(r.balance) && (
+      {(canCollectIt || canDelete) && (
         <div className={styles.actions}>
-          <Button onClick={() => setPaying(true)}>Registrar cobro</Button>
+          {canDelete && (
+            <DeleteOpeningBalance number={r.invoiceNumber} party={r.customerName} conflict={HAS_COLLECTIONS} listPath={listPath}
+              onDelete={() => remove({ companyId, invoiceId: r.invoiceId }).unwrap()} />
+          )}
+          {canCollectIt && <Button onClick={() => setPaying(true)}>Registrar cobro</Button>}
         </div>
       )}
       <RegisterPaymentModal invoiceId={paying ? r.invoiceId : null} onClose={() => setPaying(false)}

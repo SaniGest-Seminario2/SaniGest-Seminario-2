@@ -30,13 +30,14 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
     Optional<Invoice> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);
 
     /**
-     * Saldo por cliente de sus cuentas por cobrar (emitidas a crédito), con el mismo alcance que
+     * Saldo por cliente de sus cuentas por cobrar (emitidas a crédito y saldos iniciales), con el mismo alcance que
      * {@link ReceivableSpecifications}. Un cliente sin saldo no aparece.
      */
     @Query("""
         SELECT new com.sanigest.billing.dtos.CustomerBalance(i.customerId, SUM(i.balance)) FROM Invoice i
         WHERE i.companyId = :companyId AND i.customerId IN :customerIds
-          AND i.status = com.sanigest.billing.enums.InvoiceStatus.ISSUED
+          AND i.status IN (com.sanigest.billing.enums.InvoiceStatus.ISSUED,
+            com.sanigest.billing.enums.InvoiceStatus.OPENING_BALANCE)
           AND i.paymentCondition = com.sanigest.billing.enums.PaymentCondition.CREDIT
           AND i.balance > 0
         GROUP BY i.customerId""")
@@ -53,6 +54,15 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
     int countByCompanyIdAndStatusAndIssueDateBetween(long companyId, InvoiceStatus status, LocalDate from, LocalDate to);
 
     List<Invoice> findByCompanyIdAndIdIn(long companyId, Collection<UUID> ids);
+
+    /** @param numbers en minúsculas */
+    @Query("SELECT i FROM Invoice i WHERE i.companyId = :companyId AND i.status = :status AND LOWER(i.number) IN :numbers")
+    List<Invoice> findByStatusAndNumbers(@Param("companyId") long companyId, @Param("status") InvoiceStatus status,
+        @Param("numbers") Collection<String> numbers);
+
+    /** Hasta el final de la transacción: dos importaciones con la misma clave se ejecutan una detrás de otra. */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended(:key, 0)) AS text)", nativeQuery = true)
+    String lock(@Param("key") String key);
 
     /** {@code FOR UPDATE}: dos ediciones simultáneas se serializan y la segunda ve la versión nueva (409). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

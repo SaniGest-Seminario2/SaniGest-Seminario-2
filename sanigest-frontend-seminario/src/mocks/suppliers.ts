@@ -106,6 +106,9 @@ export function findMockSupplier(companyId: number, id: string): { name: string;
   return supplier ? { name: supplier.name, status: supplier.status ?? 'ACTIVE', taxId: supplier.taxId ?? null } : null
 }
 
+/** Para importar saldos: los proveedores con los que se comparan las filas. */
+export const mockSuppliers = (companyId: number) => suppliersOf(companyId).map(({ id, name, taxId }) => ({ id, name, taxId: taxId ?? null }))
+
 /** Vacía la memoria (entre tests). */
 export function resetSuppliersMock(): void {
   store.clear()

@@ -4,6 +4,7 @@ import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceIssuer;
+import com.sanigest.billing.dtos.OpeningReceivable;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
@@ -235,6 +236,34 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         assign(values, ncf, customer, products);
     }
 
+    /**
+     * Lo que un cliente ya debía ({@link InvoiceStatus#OPENING_BALANCE}), ya validado por {@code OpeningReceivablePolicy}.
+     * {@code number} es el que tenía la factura; {@code receiptType} no significa nada: la columna es obligatoria.
+     */
+    public static Invoice openingBalance(long companyId, OpeningReceivable values, InvoiceCustomer customer, UUID createdBy) {
+        var invoice = new Invoice();
+        invoice.id = UUID.randomUUID();
+        invoice.companyId = companyId;
+        invoice.number = values.number();
+        invoice.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        invoice.status = InvoiceStatus.OPENING_BALANCE;
+        invoice.receiptType = InvoiceReceiptType.CONSUMIDOR_FINAL;
+        invoice.customerId = customer.id();
+        invoice.customerName = customer.name();
+        invoice.customerTaxId = customer.taxId();
+        invoice.paymentCondition = PaymentCondition.CREDIT;
+        invoice.issueDate = values.issueDate();
+        invoice.dueDate = values.dueDate();
+        invoice.subtotal = values.balance().subtract(values.itbis());
+        invoice.discount = InvoiceCalculator.ZERO;
+        invoice.itbis = values.itbis();
+        invoice.total = values.balance();
+        invoice.balance = values.balance();
+        invoice.paymentStatus = PaymentStatus.PENDING;
+        invoice.searchText = SearchText.join(Stream.of(invoice.number, invoice.customerName));
+        return invoice;
+    }
+
     private void assign(InvoiceCommand c, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
         status = Objects.requireNonNull(c.status(), "status");
         if ((status == InvoiceStatus.ISSUED) != (ncf != null)) {
@@ -318,9 +347,16 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         searchText = SearchText.join(Stream.of(number, ncf, customerName));
     }
 
-    /** Cuenta por cobrar: factura emitida a crédito. Las de contado nacen pagadas y los borradores no generan cuenta. */
+    /**
+     * Cuenta por cobrar: factura emitida a crédito o saldo inicial. Las de contado nacen pagadas y los borradores no
+     * generan cuenta.
+     */
     public boolean isReceivable() {
-        return status == InvoiceStatus.ISSUED && paymentCondition == PaymentCondition.CREDIT;
+        return isOpeningBalance() || status == InvoiceStatus.ISSUED && paymentCondition == PaymentCondition.CREDIT;
+    }
+
+    public boolean isOpeningBalance() {
+        return status == InvoiceStatus.OPENING_BALANCE;
     }
 
     /**
@@ -421,7 +457,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public BigDecimal getNetTotal() { return total.subtract(getCredited()); }
     /** Lo cobrado que se conserva: sin lo devuelto por notas de crédito. */
     public BigDecimal getCollected() {
-        return status == InvoiceStatus.ISSUED ? getNetTotal().subtract(balance) : InvoiceCalculator.ZERO;
+        return status == InvoiceStatus.DRAFT ? InvoiceCalculator.ZERO : getNetTotal().subtract(balance);
     }
     public PaymentStatus getPaymentStatus() { return paymentStatus; }
     public UUID getIdempotencyKey() { return idempotencyKey; }

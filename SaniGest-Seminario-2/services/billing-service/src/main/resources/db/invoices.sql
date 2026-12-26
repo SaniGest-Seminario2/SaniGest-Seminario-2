@@ -60,8 +60,18 @@ CREATE TABLE IF NOT EXISTS invoice_usage (
     PRIMARY KEY (company_id, month)
 );
 
--- El numero interno es unico dentro de cada empresa: garantia final del correlativo.
-CREATE UNIQUE INDEX IF NOT EXISTS uk_invoices_company_number ON invoices (company_id, number);
+-- Valores del enum InvoiceStatus. Hibernate crea invoices_status_check al crear la tabla, pero con ddl-auto=update no la
+-- actualiza al anadir valores.
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_status_check;
+ALTER TABLE invoices ADD CONSTRAINT invoices_status_check CHECK (status IN ('DRAFT', 'ISSUED', 'OPENING_BALANCE'));
+
+-- El numero interno es unico dentro de cada empresa: garantia final del correlativo. Un saldo inicial lleva el numero que
+-- tenia en el sistema anterior, que puede coincidir con uno propio: solo es unico por cliente.
+DROP INDEX IF EXISTS uk_invoices_company_number;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_invoices_company_own_number ON invoices (company_id, number)
+    WHERE status <> 'OPENING_BALANCE';
+CREATE UNIQUE INDEX IF NOT EXISTS uk_invoices_opening_customer_number ON invoices (company_id, customer_id, lower(number))
+    WHERE status = 'OPENING_BALANCE';
 
 -- Un NCF no se repite en la empresa (los borradores no tienen).
 CREATE UNIQUE INDEX IF NOT EXISTS uk_invoices_company_ncf ON invoices (company_id, ncf) WHERE ncf IS NOT NULL;
@@ -95,11 +105,12 @@ ALTER TABLE invoices ADD CONSTRAINT ck_invoices_due_date
     CHECK ((payment_condition = 'CREDIT' AND due_date IS NOT NULL AND due_date >= issue_date)
         OR (payment_condition = 'CASH' AND due_date IS NULL));
 
--- Un borrador no tiene NCF ni estado de cobro; una emitida siempre.
+-- Un borrador no tiene NCF ni estado de cobro; una emitida siempre. Un saldo inicial es una cuenta por cobrar sin NCF.
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_issued_fields;
 ALTER TABLE invoices ADD CONSTRAINT ck_invoices_issued_fields
     CHECK ((status = 'DRAFT' AND ncf IS NULL AND payment_status IS NULL)
-        OR (status = 'ISSUED' AND ncf IS NOT NULL AND payment_status IS NOT NULL));
+        OR (status = 'ISSUED' AND ncf IS NOT NULL AND payment_status IS NOT NULL)
+        OR (status = 'OPENING_BALANCE' AND ncf IS NULL AND payment_status IS NOT NULL AND payment_condition = 'CREDIT'));
 
 -- NCF: serie segun el comprobante + 8 digitos; e-NCF: + 10 digitos.
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_ncf_series;

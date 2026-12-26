@@ -134,7 +134,7 @@ function Report({ companyId, report }: { companyId: number; report: Report607 })
       )}
       {(Number(withheld.itbis) > 0 || Number(withheld.isr) > 0) && (
         <p className={styles.note}>
-          En total, contando comprobantes electrónicos y facturas de consumo, tus clientes te retuvieron {formatMoney(withheld.itbis)} de ITBIS y{' '}
+          En total, contando comprobantes electrónicos, facturas de consumo y saldos iniciales, tus clientes te retuvieron {formatMoney(withheld.itbis)} de ITBIS y{' '}
           {formatMoney(withheld.isr)} de ISR este mes.
         </p>
       )}

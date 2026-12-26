@@ -2,16 +2,23 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.purchasing.v1.DeleteOpeningPayableRequest;
+import com.sanigest.contract.purchasing.v1.DeleteOpeningPayableResponse;
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
 import com.sanigest.contract.purchasing.v1.ListWithholdingRatesRequest;
+import com.sanigest.contract.purchasing.v1.OpeningPayable;
 import com.sanigest.contract.purchasing.v1.PayableAging;
 import com.sanigest.contract.purchasing.v1.PayableSort;
 import com.sanigest.contract.purchasing.v1.PayableStatusFilter;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentRequest;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
+import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.ImportResultBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PayableRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -24,6 +31,7 @@ import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -56,6 +64,11 @@ public class PayableGatewayController {
     static final String AGING_MESSAGE = "Antigüedad de saldos obtenida";
     static final String READ_MESSAGE = "Cuenta por pagar obtenida";
     static final String REGISTERED_MESSAGE = "Pago registrado correctamente";
+    static final String CHECKED_MESSAGE = "Archivo comprobado";
+    static final String IMPORTED_MESSAGE = "Importación completada";
+    static final String DELETED_MESSAGE = "Saldo inicial eliminado";
+    static final Set<String> OPENING_PROPERTIES = Set.of("supplierTaxId", "supplierName", "type", "number", "documentDate", "dueDate", "balance",
+        "itbis");
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
     static final String RATES_MESSAGE = "Tasas de retención obtenidas";
@@ -244,6 +257,70 @@ public class PayableGatewayController {
                 observer -> client.registerSupplierPayment(request, authorization, observer),
                 HttpStatus.CREATED, REGISTERED_MESSAGE, PayableRestMapper::registered);
         });
+    }
+
+    /**
+     * Importa un lote de saldos iniciales (Excel leído en el navegador): {@code rows}, entre 1 y 100. Todo o nada; omite
+     * los que ya existen (mismo proveedor y número), así que repetirla no duplica. Con {@code validateOnly} solo comprueba.
+     * Exige {@code PAYABLES_MANAGE}.
+     */
+    @PostMapping("/payables/opening-balances/import")
+    public Mono<ResponseEntity<ApiResponse<?>>> importOpeningBalances(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            var request = ImportOpeningPayablesRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
+                .addAllRows(shape.importRows(json, ImportRows.MAX, OPENING_PROPERTIES,
+                    PayableGatewayController::openingPayable))
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("ImportOpeningPayables", observer -> client.importOpeningPayables(request, authorization, observer),
+                HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
+                (ImportOpeningPayablesResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
+        });
+    }
+
+    /** La obligatoriedad la juzga el servicio: así un archivo recibe todos sus errores juntos. */
+    private static OpeningPayable openingPayable(Map<String, Object> row, RequestShape shape) {
+        return OpeningPayable.newBuilder()
+            .setSupplierTaxId(shape.optionalText(row, "supplierTaxId"))
+            .setSupplierName(shape.optionalText(row, "supplierName"))
+            .setType(shape.enumParam("type", shape.optionalText(row, "type"), PayableRestMapper::parseType,
+                PurchaseType.PURCHASE_TYPE_UNSPECIFIED, PayableRestMapper.TYPES))
+            .setNumber(shape.optionalText(row, "number"))
+            .setDocumentDate(shape.optionalText(row, "documentDate"))
+            .setDueDate(shape.optionalText(row, "dueDate"))
+            .setBalance(shape.optionalText(row, "balance"))
+            .setItbis(shape.optionalText(row, "itbis"))
+            .build();
+    }
+
+    /**
+     * Borra un saldo inicial sin pagos; exige {@code PAYABLES_MANAGE}. 404 si no es un saldo inicial; 409 si ya tiene pagos.
+     */
+    @DeleteMapping("/payables/opening-balances/{purchaseId}")
+    public Mono<ResponseEntity<ApiResponse<?>>> deleteOpeningBalance(@PathVariable("companyId") String companyId,
+            @PathVariable("purchaseId") String purchaseId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = DeleteOpeningPayableRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+            .setPurchaseId(purchaseId).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("DeleteOpeningPayable", observer -> client.deleteOpeningPayable(request, authorization, observer),
+            HttpStatus.OK, DELETED_MESSAGE, (DeleteOpeningPayableResponse r) -> null);
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
