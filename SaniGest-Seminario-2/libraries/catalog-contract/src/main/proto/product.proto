@@ -25,6 +25,10 @@ service ProductService {
   // Exige PRODUCTS_UPDATE. Reemplaza todos los campos editables. El tipo no cambia y las existencias no se editan aquí.
   // Concurrencia optimista: si `version` no es la vigente devuelve ALREADY_EXISTS, igual que un SKU de otro artículo.
   rpc UpdateProduct(UpdateProductRequest) returns (ProductResponse);
+  // Alta de varios artículos a la vez (importación desde Excel). Exige PRODUCTS_CREATE. Todo o nada: con alguna fila
+  // inválida no registra ninguna. Omite los que ya existen (mismo SKU o, sin SKU, mismo nombre), así que repetirla no
+  // duplica. No admite main_supplier_id.
+  rpc ImportProducts(ImportProductsRequest) returns (ImportProductsResponse);
   // Historial de existencias de un artículo, del más reciente al más antiguo. Exige INVENTORY_READ. Solo lectura.
   // NOT_FOUND como en la ficha. Vacío si no controla existencias.
   rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);
@@ -115,6 +119,17 @@ message CreateProductRequest {
   bool available_for_sale = 19;
   bool available_for_purchase = 20;
   bool tax_exempt = 21;                       // Exento, distinto de gravado al 0 %; solo con tax_rate 0
+}
+
+message ImportProductsRequest {
+  int64 company_id = 1;                       // Manda sobre el company_id de cada fila
+  repeated CreateProductRequest rows = 2;    // Entre 1 y 100
+  bool validate_only = 3;                     // Comprueba sin registrar nada
+}
+
+message ImportProductsResponse {
+  int32 new_count = 1;                        // Registradas; con validate_only, las que se registrarían
+  repeated int32 existing_rows = 2;           // Posición (base 0) de las omitidas porque ya existían
 }
 
 message UpdateProductRequest {

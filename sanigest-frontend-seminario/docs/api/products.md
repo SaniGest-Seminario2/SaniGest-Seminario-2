@@ -15,6 +15,7 @@ Sigue las convenciones de [proveedores](suppliers.md): ruta bajo `/companies/{co
 | `GET` | `/companies/{companyId}/products` | 200 → `Page<ProductListItem>` | `PRODUCTS_READ` |
 | `GET` | `/companies/{companyId}/products/summary` | 200 → `ProductSummary` | `PRODUCTS_READ` |
 | `POST` | `/companies/{companyId}/products` | 201 → `ProductDetail` | `PRODUCTS_CREATE` |
+| `POST` | `/companies/{companyId}/products/import` | 200 → `{newCount, existingRows}`; ver `docs/product-api.md` del backend | `PRODUCTS_CREATE` |
 | `GET` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_READ` |
 | `PUT` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_UPDATE` |
 

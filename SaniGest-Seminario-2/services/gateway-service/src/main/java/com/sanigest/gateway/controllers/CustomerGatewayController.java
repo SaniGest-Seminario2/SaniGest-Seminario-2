@@ -9,9 +9,13 @@ import com.sanigest.contract.customer.v1.CustomerStatus;
 import com.sanigest.contract.customer.v1.CustomerType;
 import com.sanigest.contract.customer.v1.FiscalReceiptType;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
+import com.sanigest.contract.customer.v1.ImportCustomersRequest;
+import com.sanigest.contract.customer.v1.ImportCustomersResponse;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.PaymentTerm;
 import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
+import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.ImportResultBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CustomerRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -57,6 +61,8 @@ public class CustomerGatewayController {
     static final String UPDATED_MESSAGE = "Cliente actualizado correctamente";
     static final String LISTED_MESSAGE = "Clientes obtenidos";
     static final String READ_MESSAGE = "Cliente obtenido";
+    static final String CHECKED_MESSAGE = "Archivo comprobado";
+    static final String IMPORTED_MESSAGE = "Importación completada";
     static final int MAX_QUERY_LENGTH = 100;
     static final Set<String> CREATE_PROPERTIES = Set.of("customerType", "fullName", "taxId", "primaryPhone", "email",
         "secondaryPhone", "address", "province", "municipality", "country", "fiscalReceiptType", "paymentTerm",
@@ -90,6 +96,36 @@ public class CustomerGatewayController {
             }
             return unary("CreateCustomer", observer -> client.createCustomer(request, authorization, observer),
                 HttpStatus.CREATED, CREATED_MESSAGE, CustomerRestMapper::customer);
+        });
+    }
+
+    /**
+     * Importa un lote (Excel leído en el navegador): {@code rows}, entre 1 y 100 con el cuerpo del alta. Todo o
+     * nada; omite las que ya existen, así que repetirla no duplica. Con {@code validateOnly} solo comprueba. Exige
+     * {@code CUSTOMERS_CREATE}.
+     */
+    @PostMapping("/import")
+    public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            long id = shape.companyId(companyId);
+            var request = ImportCustomersRequest.newBuilder()
+                .setCompanyId(id)
+                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
+                .addAllRows(shape.importRows(json, ImportRows.MAX, CREATE_PROPERTIES,
+                    (row, rowShape) -> customerRequest(id, row, rowShape)))
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("ImportCustomers", observer -> client.importCustomers(request, authorization, observer),
+                HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
+                (ImportCustomersResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
         });
     }
 

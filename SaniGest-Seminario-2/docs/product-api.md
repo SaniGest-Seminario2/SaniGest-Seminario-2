@@ -24,6 +24,7 @@ Frontend ─▶ Gateway (REST, solo forma) ─gRPC─▶ Catalog Service
 | `GET /products` | `PRODUCTS_READ` | 200 "Artículos obtenidos" |
 | `GET /products/summary` | `PRODUCTS_READ` | 200 "Resumen obtenido" |
 | `POST /products` | `PRODUCTS_CREATE` | 201 "Artículo registrado correctamente" |
+| `POST /products/import` | `PRODUCTS_CREATE` | 200 "Archivo comprobado" o "Importación completada" |
 | `GET /products/{productId}` | `PRODUCTS_READ` | 200 "Artículo obtenido" |
 | `GET /products/{productId}/stock-movements` | `INVENTORY_READ` | 200 "Movimientos obtenidos" |
 | `PUT /products/{productId}` | `PRODUCTS_UPDATE` | 200 "Artículo actualizado correctamente" |
@@ -67,6 +68,27 @@ Lo que no aplica se rechaza (400), no se descarta. Cualquier otra propiedad es 4
 ```
 
 La respuesta es la ficha. **No es idempotente**: sin `sku`, repetir el alta tras un 504 duplica el artículo.
+
+## Importación: `POST /products/import`
+
+Registra de una vez lo que la empresa ya tiene en una hoja de cálculo. El `.xlsx` se lee y se comprueba en el navegador:
+al servidor solo llegan filas, nunca el archivo.
+
+- Permiso: `PRODUCTS_CREATE`. Cuerpo: `{"validateOnly": true, "rows": [ … ]}`, con entre 1 y 100 filas; cada una es el
+  cuerpo del alta sin `mainSupplierId`.
+- Con `validateOnly: true` comprueba sin registrar nada: es la revisión previa. Sin valor es `false`.
+- **Todo o nada** por solicitud: con alguna fila inválida responde 400 y no registra ninguna. El detalle lleva la posición
+  (base 0): `rows[3].taxId: mensaje; …`. Si hay muchas filas inválidas, solo las primeras.
+- **Repetirla no duplica**: omite las filas que ya existen, sin modificarlas. Un artículo es el mismo si coincide el SKU o, cuando
+  la fila no lo trae, el nombre (sin distinguir mayúsculas).
+  Las importaciones de una empresa se ejecutan de una en una, así que reintentar tras un 504 es seguro.
+- Las filas con SKU se registran antes que las demás, para que uno generado no ocupe el de otra fila. La existencia
+  inicial queda en el historial, como en el alta.
+- 200 → `{"newCount": 98, "existingRows": [4, 17]}`: las registradas (con `validateOnly`, las que se registrarían) y la
+  posición de las omitidas.
+
+La pantalla acepta archivos de hasta 2000 filas y 5 MB y los envía en lotes; si uno falla, los anteriores quedan
+registrados y basta con volver a importar.
 
 ## Ficha: `GET /products/{productId}`
 

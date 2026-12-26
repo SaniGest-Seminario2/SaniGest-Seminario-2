@@ -5,11 +5,14 @@ import com.sanigest.contract.customer.v1.CreateCustomerRequest;
 import com.sanigest.contract.customer.v1.CustomerPageInfo;
 import com.sanigest.contract.customer.v1.CustomerResponse;
 import com.sanigest.contract.customer.v1.CustomerSummary;
+import com.sanigest.contract.customer.v1.ImportCustomersRequest;
+import com.sanigest.contract.customer.v1.ImportCustomersResponse;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
 import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
 import com.sanigest.customer.dtos.CustomerPage;
 import com.sanigest.customer.dtos.CustomerQuery;
+import com.sanigest.customer.dtos.ImportResult;
 import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.customer.enums.CustomerSort;
 import com.sanigest.customer.service.CustomerService;
@@ -23,12 +26,14 @@ import com.sanigest.customer.enums.FiscalReceiptType;
 import com.sanigest.customer.enums.PaymentTerm;
 import com.sanigest.customer.utils.EmailNormalizer;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 import jakarta.validation.Validator;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -86,6 +91,18 @@ public class CustomerGrpcMapper {
     public UpdateCustomerCommand toCommand(UpdateCustomerRequest request) {
         return new UpdateCustomerCommand(toCustomerId(request.getCustomerId()), request.getVersion(),
             toCommand(request.getCustomer()));
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT con {@code rows[i].campo: mensaje; ...} */
+    public List<CreateCustomerCommand> toCommands(ImportCustomersRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return ImportRows.map(request.getRowsList(),
+            row -> toCommand(row.toBuilder().setCompanyId(request.getCompanyId()).build()));
+    }
+
+    public ImportCustomersResponse toResponse(ImportResult result) {
+        return ImportCustomersResponse.newBuilder().setNewCount(result.newCount())
+            .addAllExistingRows(result.existing()).build();
     }
 
     public CustomerResponse toResponse(Customer customer) {

@@ -40,6 +40,7 @@ class CustomerGatewayControllerTest {
     private final List<CreateCustomerRequest> received = Collections.synchronizedList(new ArrayList<>());
     private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<UpdateCustomerRequest> updated = new AtomicReference<>();
+    private final AtomicReference<ImportCustomersRequest> imported = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -166,6 +167,38 @@ class CustomerGatewayControllerTest {
         put(Map.of("customerType", "INDIVIDUAL", "fullName", "Juan Pérez")).expectStatus().isBadRequest();
     }
 
+    @Test
+    void importsRowsForwardingTheCompanyAndTheMode() {
+        var rows = List.of(Map.of("customerType", "INDIVIDUAL", "fullName", "Juan"),
+            Map.of("customerType", "LEGAL_ENTITY", "fullName", "X SRL"));
+        post("/companies/10/customers/import", Map.of("rows", rows, "validateOnly", true))
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.data.newCount").isEqualTo(1)
+            .jsonPath("$.data.existingRows[0]").isEqualTo(1);
+        assertTrue(imported.get().getValidateOnly());
+        assertEquals(10, imported.get().getCompanyId());
+        assertEquals("X SRL", imported.get().getRows(1).getFullName());
+
+        post("/companies/10/customers/import", Map.of("rows", rows)).expectStatus().isOk()
+            .expectBody().jsonPath("$.message").isEqualTo("Importación completada");
+        assertFalse(imported.get().getValidateOnly());
+    }
+
+    @Test
+    void reportsImportProblemsWithTheRowPosition() {
+        post("/companies/10/customers/import", Map.of("rows", List.of(
+                Map.of("customerType", "INDIVIDUAL", "fullName", "Juan"), Map.of("customerType", "OTRO", "id", "x"), 5)))
+            .expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
+                "rows[2]: Debe ser un objeto; rows[1].customerType: Valor no permitido. Valores: INDIVIDUAL, LEGAL_ENTITY; "
+                + "rows[1].fullName: Es obligatorio; rows[1].id: campo no permitido");
+        post("/companies/10/customers/import", Map.of("rows", List.of())).expectStatus().isBadRequest();
+        post("/companies/10/customers/import", Map.of("rows", java.util.Collections.nCopies(101, Map.of())))
+            .expectStatus().isBadRequest();
+        web.post().uri("/companies/10/customers/import").exchange().expectStatus().isUnauthorized();
+        assertNull(imported.get());
+    }
+
     private WebTestClient.ResponseSpec put(Map<String, Object> body) {
         return web.put().uri("/companies/10/customers/" + CUSTOMER_ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
@@ -177,6 +210,13 @@ class CustomerGatewayControllerTest {
     }
 
     private final class Backend extends CustomerServiceGrpc.CustomerServiceImplBase {
+        @Override
+        public void importCustomers(ImportCustomersRequest request, StreamObserver<ImportCustomersResponse> observer) {
+            imported.set(request);
+            observer.onNext(ImportCustomersResponse.newBuilder().setNewCount(1).addExistingRows(1).build());
+            observer.onCompleted();
+        }
+
         @Override
         public void updateCustomer(UpdateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
             updated.set(request);

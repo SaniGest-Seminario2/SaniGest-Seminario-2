@@ -3,6 +3,8 @@ package com.sanigest.grpc.catalog;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
@@ -53,6 +55,12 @@ public class ProductServiceClient {
     public void createProduct(CreateProductRequest request, String authorization,
             StreamObserver<ProductResponse> observer) {
         authenticatedStub(authorization).createProduct(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. */
+    public void importProducts(ImportProductsRequest request, String authorization,
+            StreamObserver<ImportProductsResponse> observer) {
+        authenticatedStub(authorization).importProducts(request, observer);
     }
 
     /** Lectura. */

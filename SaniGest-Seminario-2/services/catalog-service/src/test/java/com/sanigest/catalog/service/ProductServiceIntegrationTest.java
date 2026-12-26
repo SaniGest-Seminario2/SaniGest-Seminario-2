@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
 import com.sanigest.catalog.dtos.CreateProductCommand;
+import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
@@ -64,6 +65,32 @@ class ProductServiceIntegrationTest {
         assertEquals(StockStatus.LOW, stored.getStockStatus());
         assertEquals(0, service.create(tracked(10, "Sin inicial", null, null, null), ACTOR).getCurrentStock().signum());
         assertNull(service.create(untracked(10, "Sin control", null), ACTOR).getCurrentStock());
+    }
+
+    @Test
+    void importSkipsExistingProductsSoRepeatingItNeverDuplicates() {
+        service.create(untracked(10, "Papel", "PAP-1"), ACTOR);
+        service.create(untracked(20, "Tinta", "TIN-1"), ACTOR);
+        var rows = List.of(tracked(10, "Tinta", "TIN-1", "3", "5"), untracked(10, "Otro nombre", "pap-1"),
+            untracked(10, "PAPEL", null), service(10, "Consultoría", null));
+
+        var check = service.importAll(10, rows, ACTOR, true);
+        assertEquals(new ImportResult(2, List.of(1, 2)), check);
+        assertEquals(1, service.summary(10).total());
+
+        assertEquals(check, service.importAll(10, rows, ACTOR, false));
+        assertEquals(new ImportResult(0, List.of(0, 1, 2, 3)), service.importAll(10, rows, ACTOR, false));
+        assertEquals(3, service.summary(10).total());
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM stock_movements m JOIN products p ON p.id = m.product_id "
+            + "WHERE p.company_id = 10 AND m.kind = 'INITIAL' AND m.quantity = 3", Integer.class));
+    }
+
+    @Test
+    void aGeneratedSkuNeverTakesTheOneOfALaterRow() {
+        var rows = List.of(untracked(10, "Sin código", null), untracked(10, "Con código", "PRO-001"));
+        assertEquals(new ImportResult(2, List.of()), service.importAll(10, rows, ACTOR, false));
+        assertEquals(List.of("PRO-001", "PRO-002"),
+            jdbc.queryForList("SELECT sku FROM products ORDER BY sku", String.class));
     }
 
     @Test

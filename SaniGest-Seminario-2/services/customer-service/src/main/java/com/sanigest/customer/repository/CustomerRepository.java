@@ -4,7 +4,9 @@ import com.sanigest.customer.entity.Customer;
 
 import jakarta.persistence.LockModeType;
 
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,6 +24,17 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID>, JpaSp
     boolean existsByCompanyIdAndTaxId(long companyId, String taxId);
 
     boolean existsByCompanyIdAndTaxIdAndIdNot(long companyId, String taxId, UUID id);
+
+    @Query("SELECT c.taxId FROM Customer c WHERE c.companyId = :companyId AND c.taxId IN :taxIds")
+    Set<String> findExistingTaxIds(@Param("companyId") long companyId, @Param("taxIds") Collection<String> taxIds);
+
+    /** @param names en minúsculas, como los devuelve */
+    @Query("SELECT LOWER(c.fullName) FROM Customer c WHERE c.companyId = :companyId AND LOWER(c.fullName) IN :names")
+    Set<String> findExistingNames(@Param("companyId") long companyId, @Param("names") Collection<String> names);
+
+    /** Hasta el final de la transacción: dos importaciones con la misma clave se ejecutan una detrás de otra. */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended(:key, 0)) AS text)", nativeQuery = true)
+    String lock(@Param("key") String key);
 
     Optional<Customer> findByCompanyIdAndId(long companyId, UUID id);
 

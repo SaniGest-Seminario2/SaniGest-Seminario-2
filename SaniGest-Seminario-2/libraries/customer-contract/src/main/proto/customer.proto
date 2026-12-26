@@ -18,6 +18,10 @@ service CustomerService {
   // Edición. Exige CUSTOMERS_UPDATE. Reemplaza todos los campos editables. ALREADY_EXISTS si version no es la vigente o
   // si el documento es de otro cliente de la empresa. El cliente no debe reintentarla automáticamente.
   rpc UpdateCustomer(UpdateCustomerRequest) returns (CustomerResponse);
+  // Alta de varios clientes a la vez (importación desde Excel). Exige CUSTOMERS_CREATE. Todo o nada: con alguna fila
+  // inválida no registra ninguna. Omite los que ya existen (mismo documento o, sin documento, mismo nombre), así que
+  // repetirla no duplica.
+  rpc ImportCustomers(ImportCustomersRequest) returns (ImportCustomersResponse);
 }
 
 enum CustomerType {
@@ -107,6 +111,18 @@ message UpdateCustomerRequest {
   string customer_id = 1;                     // UUID
   int64 version = 2;                          // La leída en CustomerResponse.version
   CreateCustomerRequest customer = 3;         // Mismos campos, valores por defecto y reglas que el alta
+}
+
+// SENSIBLE: datos personales.
+message ImportCustomersRequest {
+  int64 company_id = 1;                       // Manda sobre el company_id de cada fila
+  repeated CreateCustomerRequest rows = 2;    // Entre 1 y 100
+  bool validate_only = 3;                     // Comprueba sin registrar nada
+}
+
+message ImportCustomersResponse {
+  int32 new_count = 1;                        // Registradas; con validate_only, las que se registrarían
+  repeated int32 existing_rows = 2;           // Posición (base 0) de las omitidas porque ya existían
 }
 
 message GetCustomerRequest {

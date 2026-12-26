@@ -77,7 +77,12 @@ function ProductsListPage() {
   return (
     <>
       <PageHeader title="Productos y servicios" description="Administra el catálogo de tu empresa."
-        actions={canCreate && <LinkButton variant="primary" to="/products/new" state={from}>+ Nuevo artículo</LinkButton>} />
+        actions={canCreate && (
+          <>
+            <LinkButton to="/products/import" state={from}>Importar desde Excel</LinkButton>
+            <LinkButton variant="primary" to="/products/new" state={from}>+ Nuevo artículo</LinkButton>
+          </>
+        )} />
       <Summary companyId={companyId} />
       <ListPanel
         caption="Productos y servicios"

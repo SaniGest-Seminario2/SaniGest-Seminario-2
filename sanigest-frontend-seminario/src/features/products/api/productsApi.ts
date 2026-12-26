@@ -1,4 +1,5 @@
 import { baseApi, companyPath, isUncertainWrite, type Page } from '@/shared/api'
+import type { ImportResult } from '@/features/data-import/model/importer'
 import type {
   CreateProductRequest, ProductDetail, ProductListItem, ProductListParams, ProductSummary, StockMovement,
   UpdateProductRequest,
@@ -26,6 +27,11 @@ export const productsApi = baseApi.injectEndpoints({
     createProduct: build.mutation<ProductDetail, { companyId: number; body: CreateProductRequest }>({
       query: ({ companyId, body }) => ({ url: companyPath(companyId, '/products'), method: 'POST', body }),
       invalidatesTags: ['Product'],
+    }),
+    /** Repetirla no duplica: el servidor omite los que ya existen. Con `validateOnly` solo comprueba. */
+    importProducts: build.mutation<ImportResult, { companyId: number; rows: CreateProductRequest[]; validateOnly: boolean }>({
+      query: ({ companyId, ...body }) => ({ url: companyPath(companyId, '/products/import'), method: 'POST', body }),
+      invalidatesTags: (_result, _error, { validateOnly }) => (validateOnly ? [] : ['Product']),
     }),
     getProduct: build.query<ProductDetail, ProductKey>({
       query: productPath,
@@ -55,5 +61,5 @@ export const productsApi = baseApi.injectEndpoints({
 
 export const {
   useCreateProductMutation, useGetProductQuery, useGetProductsQuery, useGetProductsSummaryQuery, useGetStockMovementsQuery,
-  useLazyGetProductQuery, useUpdateProductMutation,
+  useImportProductsMutation, useLazyGetProductQuery, useUpdateProductMutation,
 } = productsApi

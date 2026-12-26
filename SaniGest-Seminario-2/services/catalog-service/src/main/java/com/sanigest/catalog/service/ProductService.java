@@ -1,6 +1,7 @@
 package com.sanigest.catalog.service;
 
 import com.sanigest.catalog.dtos.CreateProductCommand;
+import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
@@ -19,6 +20,12 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -73,6 +80,45 @@ public class ProductService {
                 product.getCreatedAt());
         }
         return product;
+    }
+
+    /**
+     * Alta de varios artículos en una transacción, omitiendo los que ya existen: el mismo SKU o, sin SKU, el mismo
+     * nombre. Uno repetido dentro de {@code rows} se registra una vez. Las importaciones de una empresa se serializan:
+     * repetir una que aún no terminó tampoco duplica.
+     *
+     * @param validateOnly comprueba sin registrar nada
+     */
+    @Transactional
+    public ImportResult importAll(long companyId, List<CreateProductCommand> rows, UUID actorId,
+            boolean validateOnly) {
+        if (!validateOnly) {
+            repository.lock("import-products-" + companyId);
+        }
+        var skus = new HashSet<>(repository.findExistingSkus(companyId,
+            rows.stream().map(CreateProductCommand::sku).filter(Objects::nonNull).map(ProductService::key).toList()));
+        var names = new HashSet<>(repository.findExistingNames(companyId,
+            rows.stream().filter(row -> row.sku() == null).map(row -> key(row.name())).toList()));
+        var existing = new ArrayList<Integer>();
+        var added = new ArrayList<CreateProductCommand>();
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.get(i);
+            if (row.sku() == null ? names.add(key(row.name())) : skus.add(key(row.sku()))) {
+                added.add(row);
+            } else {
+                existing.add(i);
+            }
+        }
+        if (!validateOnly) {
+            // Primero los que traen SKU: uno generado no puede quitarle el suyo a una fila posterior.
+            added.sort(Comparator.comparing(row -> row.sku() == null));
+            added.forEach(row -> create(row, actorId));
+        }
+        return new ImportResult(added.size(), existing);
+    }
+
+    private static String key(String value) {
+        return value.toLowerCase(Locale.ROOT);
     }
 
     @Transactional(readOnly = true)

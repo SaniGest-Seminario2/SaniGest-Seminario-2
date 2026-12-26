@@ -79,6 +79,22 @@ class ProductFacadeTest {
     }
 
     @Test
+    void importAppliesTheRulesOfTheCreationToEveryRow() {
+        var rows = List.of(service(10, "A", null), tracked(10, "B", "B", "1", "1"));
+        facade.importAll(10, rows, false, TOKEN);
+        verify(permissions).requirePermission(10, "PRODUCTS_CREATE", TOKEN);
+        verify(service).importAll(10, rows, ACTOR, false);
+
+        var invalid = List.of(rows.get(0), tracked(10, "C", null, "1", null));
+        var e = assertThrows(ServiceException.class, () -> facade.importAll(10, invalid, false, TOKEN));
+        assertEquals("rows[1].minStock: Es obligatorio", e.getMessage());
+        var withSupplier = List.of(withSupplier(rows.get(0), SUPPLIER));
+        assertThrows(ServiceException.class, () -> facade.importAll(10, withSupplier, false, TOKEN));
+        verifyNoMoreInteractions(service);
+        verifyNoInteractions(suppliers);
+    }
+
+    @Test
     void unknownSupplierNeverPersists() {
         when(suppliers.requireName(10, SUPPLIER, TOKEN))
             .thenThrow(new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: x"));

@@ -4,6 +4,8 @@ import com.sanigest.contract.customer.v1.CreateCustomerRequest;
 import com.sanigest.contract.customer.v1.CustomerResponse;
 import com.sanigest.contract.customer.v1.CustomerServiceGrpc;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
+import com.sanigest.contract.customer.v1.ImportCustomersRequest;
+import com.sanigest.contract.customer.v1.ImportCustomersResponse;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
 import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
@@ -35,6 +37,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     private static final Logger log = LoggerFactory.getLogger(CustomerGrpcService.class);
     private static final String CREATE = "CreateCustomer";
     private static final String UPDATE = "UpdateCustomer";
+    private static final String IMPORT = "ImportCustomers";
     private static final String GET = "GetCustomer";
     private static final String LIST = "ListCustomers";
 
@@ -62,6 +65,20 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     public void updateCustomer(UpdateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer,
             () -> mapper.toResponse(customers.update(mapper.toCommand(request), bearer())), writeListener(UPDATE));
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void importCustomers(ImportCustomersRequest request, StreamObserver<ImportCustomersResponse> observer) {
+        GrpcUnaryHandler.unary(log, IMPORT, observer, () -> {
+            var result = customers.importAll(request.getCompanyId(), mapper.toCommands(request),
+                request.getValidateOnly(), bearer());
+            if (!request.getValidateOnly()) {
+                log.info("{}: companyId={}, new={}, existing={}", IMPORT, request.getCompanyId(), result.newCount(),
+                    result.existing().size());
+            }
+            return mapper.toResponse(result);
+        }, readListener(IMPORT));
     }
 
     private GrpcUnaryHandler.Listener<CustomerResponse> writeListener(String operation) {
@@ -105,6 +122,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
+    /** Solo métricas. */
     private <T> GrpcUnaryHandler.Listener<T> readListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override

@@ -5,11 +5,14 @@ import com.sanigest.customer.client.CurrentUserResolver;
 import com.sanigest.customer.dtos.CreateCustomerCommand;
 import com.sanigest.customer.dtos.CustomerPage;
 import com.sanigest.customer.dtos.CustomerQuery;
+import com.sanigest.customer.dtos.ImportResult;
 import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.customer.entity.Customer;
 import com.sanigest.customer.enums.CustomerPermission;
 import com.sanigest.customer.policy.CustomerPolicy;
+import com.sanigest.errors.ImportRows;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -43,6 +46,15 @@ public class CustomerFacade {
         permissions.requirePermission(normalized.companyId(), CustomerPermission.CUSTOMERS_CREATE.name(),
             authorization);
         return service.create(normalized, actor.userId());
+    }
+
+    /** Importación: las mismas reglas y el mismo permiso que el alta, comprobados una vez para todas las filas. */
+    public ImportResult importAll(long companyId, List<CreateCustomerCommand> rows, boolean validateOnly,
+            String authorization) {
+        var normalized = ImportRows.map(rows, CustomerPolicy::apply);
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(companyId, CustomerPermission.CUSTOMERS_CREATE.name(), authorization);
+        return service.importAll(companyId, normalized, actor.userId(), validateOnly);
     }
 
     /** Edición: exige {@code CUSTOMERS_UPDATE}, también con la suscripción vencida (docs/subscriptions.md). */

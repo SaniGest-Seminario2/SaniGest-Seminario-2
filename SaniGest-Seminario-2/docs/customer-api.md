@@ -78,6 +78,25 @@ de una factura que la DGII rechazó ([electronic-invoicing.md](electronic-invoic
 - 404 si no existe en la empresa. 409 si otra persona lo modificó antes o si el documento es de otro cliente.
 - Las facturas ya emitidas conservan los datos con los que se emitieron.
 
+## Importación: `POST /companies/{companyId}/customers/import`
+
+Registra de una vez lo que la empresa ya tiene en una hoja de cálculo. El `.xlsx` se lee y se comprueba en el navegador:
+al servidor solo llegan filas, nunca el archivo.
+
+- Permiso: `CUSTOMERS_CREATE`. Cuerpo: `{"validateOnly": true, "rows": [ … ]}`, con entre 1 y 100 filas; cada una es el
+  cuerpo del alta.
+- Con `validateOnly: true` comprueba sin registrar nada: es la revisión previa. Sin valor es `false`.
+- **Todo o nada** por solicitud: con alguna fila inválida responde 400 y no registra ninguna. El detalle lleva la posición
+  (base 0): `rows[3].taxId: mensaje; …`. Si hay muchas filas inválidas, solo las primeras.
+- **Repetirla no duplica**: omite las filas que ya existen, sin modificarlas. Un cliente es el mismo si coincide el documento o,
+  cuando la fila no lo trae, el nombre (sin distinguir mayúsculas).
+  Las importaciones de una empresa se ejecutan de una en una, así que reintentar tras un 504 es seguro.
+- 200 → `{"newCount": 98, "existingRows": [4, 17]}`: las registradas (con `validateOnly`, las que se registrarían) y la
+  posición de las omitidas.
+
+La pantalla acepta archivos de hasta 2000 filas y 5 MB y los envía en lotes; si uno falla, los anteriores quedan
+registrados y basta con volver a importar.
+
 ## Datos y seguridad
 
 - Tabla `customers`; restricciones en `db/customers.sql`: índice único parcial `(company_id, tax_id)` cuando hay

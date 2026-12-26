@@ -3,6 +3,7 @@ package com.sanigest.customer.service;
 import com.sanigest.customer.dtos.CreateCustomerCommand;
 import com.sanigest.customer.dtos.CustomerPage;
 import com.sanigest.customer.dtos.CustomerQuery;
+import com.sanigest.customer.dtos.ImportResult;
 import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.customer.entity.Customer;
 import com.sanigest.customer.enums.CustomerSort;
@@ -11,6 +12,11 @@ import com.sanigest.customer.repository.CustomerSpecifications;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -53,6 +59,39 @@ public class CustomerService {
         } catch (DataIntegrityViolationException e) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
         }
+    }
+
+    /**
+     * Alta de varios clientes en una transacción, omitiendo los que ya existen: el mismo documento o, sin documento, el
+     * mismo nombre. Un cliente repetido dentro de {@code rows} se registra una vez. Las importaciones de una empresa se
+     * serializan: repetir una que aún no terminó tampoco duplica.
+     *
+     * @param validateOnly comprueba sin registrar nada
+     */
+    @Transactional
+    public ImportResult importAll(long companyId, List<CreateCustomerCommand> rows, UUID actorId,
+            boolean validateOnly) {
+        if (!validateOnly) {
+            repository.lock("import-customers-" + companyId);
+        }
+        var taxIds = new HashSet<>(repository.findExistingTaxIds(companyId,
+            rows.stream().map(CreateCustomerCommand::taxId).filter(Objects::nonNull).toList()));
+        var names = new HashSet<>(repository.findExistingNames(companyId,
+            rows.stream().filter(row -> row.taxId() == null).map(CustomerService::nameKey).toList()));
+        var existing = new ArrayList<Integer>();
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.get(i);
+            if (row.taxId() == null ? !names.add(nameKey(row)) : !taxIds.add(row.taxId())) {
+                existing.add(i);
+            } else if (!validateOnly) {
+                create(row, actorId);
+            }
+        }
+        return new ImportResult(rows.size() - existing.size(), existing);
+    }
+
+    private static String nameKey(CreateCustomerCommand row) {
+        return row.fullName().toLowerCase(Locale.ROOT);
     }
 
     /** Las facturas ya emitidas conservan los datos con los que se emitieron. */

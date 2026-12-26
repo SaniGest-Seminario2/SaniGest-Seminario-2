@@ -5,6 +5,8 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ProductCategory;
@@ -14,6 +16,8 @@ import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
+import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.ImportResultBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ProductRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -60,6 +64,8 @@ public class ProductGatewayController {
     static final String READ_MESSAGE = "Artículo obtenido";
     static final String MOVEMENTS_MESSAGE = "Movimientos obtenidos";
     static final String UPDATED_MESSAGE = "Artículo actualizado correctamente";
+    static final String CHECKED_MESSAGE = "Archivo comprobado";
+    static final String IMPORTED_MESSAGE = "Importación completada";
     static final int MAX_QUERY_LENGTH = 100;
     private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "category", "barcode", "unit",
         "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "minStock", "maxStock", "location",
@@ -67,6 +73,8 @@ public class ProductGatewayController {
     /** La existencia inicial solo se fija en el alta. */
     static final Set<String> CREATE_PROPERTIES = with(COMMON_PROPERTIES, "initialStock");
     static final Set<String> UPDATE_PROPERTIES = with(COMMON_PROPERTIES, "version");
+    static final Set<String> IMPORT_PROPERTIES = CREATE_PROPERTIES.stream()
+        .filter(name -> !name.equals("mainSupplierId")).collect(Collectors.toUnmodifiableSet());
 
     private final ProductServiceClient client;
 
@@ -147,15 +155,43 @@ public class ProductGatewayController {
         }
         return RequestShape.withJsonBody(body, json -> {
             var shape = new RequestShape();
-            var request = productRequest(shape.companyId(companyId), json, shape)
-                .setInitialStock(shape.optionalText(json, "initialStock"))
-                .build();
+            var request = createRequest(shape.companyId(companyId), json, shape);
             shape.onlyAllowed(json, CREATE_PROPERTIES);
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
             return unary("CreateProduct", observer -> client.createProduct(request, authorization, observer),
                 HttpStatus.CREATED, CREATED_MESSAGE, ProductRestMapper::detail);
+        });
+    }
+
+    /**
+     * Importa un lote (Excel leído en el navegador): {@code rows}, entre 1 y 100 con el cuerpo del alta sin {@code mainSupplierId}. Todo o
+     * nada; omite las que ya existen, así que repetirla no duplica. Con {@code validateOnly} solo comprueba. Exige
+     * {@code PRODUCTS_CREATE}.
+     */
+    @PostMapping("/import")
+    public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            long id = shape.companyId(companyId);
+            var request = ImportProductsRequest.newBuilder()
+                .setCompanyId(id)
+                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
+                .addAllRows(shape.importRows(json, ImportRows.MAX, IMPORT_PROPERTIES,
+                    (row, rowShape) -> createRequest(id, row, rowShape)))
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("ImportProducts", observer -> client.importProducts(request, authorization, observer),
+                HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
+                (ImportProductsResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
         });
     }
 
@@ -236,6 +272,12 @@ public class ProductGatewayController {
             return unary("UpdateProduct", observer -> client.updateProduct(request, authorization, observer),
                 HttpStatus.OK, UPDATED_MESSAGE, ProductRestMapper::detail);
         });
+    }
+
+    private static CreateProductRequest createRequest(long companyId, Map<String, Object> json, RequestShape shape) {
+        return productRequest(companyId, json, shape)
+            .setInitialStock(shape.optionalText(json, "initialStock"))
+            .build();
     }
 
     /** Campos comunes del alta y la edición; los problemas de forma se acumulan en {@code shape}. */

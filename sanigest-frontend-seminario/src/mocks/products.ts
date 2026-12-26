@@ -281,6 +281,34 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       store.set(companyId, [...products, created])
       return respond(201, true, 'Artículo registrado correctamente', toDetail(companyId, created))
     }),
+    http.post(`${collection}/import`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { rows, validateOnly } = await request.json() as { rows: unknown[]; validateOnly?: boolean }
+      const results = rows.map((row) => validateProduct(row))
+      const errors = results.flatMap((r, i) => ('errors' in r ? r.errors.map((error) => `rows[${i}].${error}`) : []))
+      if (errors.length > 0) return invalid(errors)
+      const products = [...productsOf(companyId)]
+      const existingRows: number[] = []
+      const now = new Date().toISOString()
+      results.forEach((result, i) => {
+        if (!('request' in result)) return
+        const { initialStock, ...input } = result.request
+        const { sku } = input
+        if (sku === undefined ? products.some((p) => p.name.toLowerCase() === input.name.toLowerCase()) : isTaken(products, sku)) {
+          existingRows.push(i)
+          return
+        }
+        products.push({
+          ...input, sku: sku ?? nextSku(products, input.type), id: crypto.randomUUID(),
+          currentStock: input.trackInventory ? initialStock ?? '0' : null, version: 0, createdAt: now, updatedAt: now,
+        })
+      })
+      if (!validateOnly) store.set(companyId, products)
+      return respond(200, true, validateOnly ? 'Archivo comprobado' : 'Importación completada',
+        { newCount: rows.length - existingRows.length, existingRows })
+    }),
     http.get(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
