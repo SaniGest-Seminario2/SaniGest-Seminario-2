@@ -61,4 +61,5 @@ las [notas del proveedor](supplier-note-api.md) y las [de cliente](credit-note-a
 - La retención de una compra de contado no se guarda en el borrador: se indica al registrar.
 - Una nota de débito del proveedor sobre un registro de contado no admite retención.
 - "Pagado" y "Cobrado en el período" (`paidInRange`, `collectedInRange`) incluyen lo retenido.
-- No están los conceptos de intereses ni de pagos del Estado, ni el resumen mensual para el IR-17.
+- No están los conceptos de intereses ni de pagos del Estado.
+- El resumen mensual de lo retenido está en el [606](tax-report-606.md).

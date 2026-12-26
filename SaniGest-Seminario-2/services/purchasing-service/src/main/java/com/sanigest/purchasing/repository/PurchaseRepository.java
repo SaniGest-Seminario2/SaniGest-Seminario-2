@@ -2,10 +2,12 @@ package com.sanigest.purchasing.repository;
 
 import com.sanigest.purchasing.dtos.SupplierBalance;
 import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 
 import jakarta.persistence.LockModeType;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +29,13 @@ public interface PurchaseRepository extends JpaRepository<Purchase, UUID>, JpaSp
     Optional<Purchase> findByCompanyIdAndId(long companyId, UUID id);
 
     Optional<Purchase> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);
+
+    List<Purchase> findByCompanyIdAndIdIn(long companyId, Collection<UUID> ids);
+
+    List<Purchase> findByCompanyIdAndStatusAndDocumentDateBetween(long companyId, PurchaseStatus status, LocalDate from,
+        LocalDate to);
+
+    int countByCompanyIdAndStatusAndDocumentDateBetween(long companyId, PurchaseStatus status, LocalDate from, LocalDate to);
 
     /**
      * Saldo por proveedor de sus cuentas por pagar (registradas a crédito) de los tipos visibles, con el mismo alcance

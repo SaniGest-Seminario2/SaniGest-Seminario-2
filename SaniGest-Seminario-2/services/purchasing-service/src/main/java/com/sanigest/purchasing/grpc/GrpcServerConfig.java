@@ -53,6 +53,7 @@ public class GrpcServerConfig {
         PurchaseGrpcService purchases,
         PayableGrpcService payables,
         ReceivedInvoiceGrpcService receivedInvoices,
+        TaxReportGrpcService taxReports,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -67,7 +68,8 @@ public class GrpcServerConfig {
             ServerInterceptors.intercept(suppliers, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(purchases, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(payables, auth, serviceAuth, CorrelationId.serverInterceptor()),
-            ServerInterceptors.intercept(receivedInvoices, auth, serviceAuth, CorrelationId.serverInterceptor())
+            ServerInterceptors.intercept(receivedInvoices, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(taxReports, auth, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {

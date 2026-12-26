@@ -36,7 +36,7 @@ sanigest:
       required-scope: sanigest.purchasing.delegated
       callers:
         - client-id: sanigest-gateway-service
-          methods: [sanigest.purchasing.v1.SupplierService/*, sanigest.purchasing.v1.PurchaseService/*, sanigest.purchasing.v1.PayableService/*, sanigest.purchasing.v1.ReceivedInvoiceService/*]
+          methods: [sanigest.purchasing.v1.SupplierService/*, sanigest.purchasing.v1.PurchaseService/*, sanigest.purchasing.v1.PayableService/*, sanigest.purchasing.v1.ReceivedInvoiceService/*, sanigest.purchasing.v1.PurchaseTaxReportService/*]
     service-client:
       client-id: sanigest-purchasing-service
       client-secret: test-only-not-a-secret

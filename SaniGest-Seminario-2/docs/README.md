@@ -58,6 +58,7 @@ Leer el documento del área antes de modificarla.
 - [assistant-api.md](assistant-api.md) — Asistente: preguntas sobre los datos de la empresa según el rol (assistant-service).
 - [payable-api.md](payable-api.md) — Cuentas por pagar y pagos a proveedores (purchasing-service).
 - [withholdings.md](withholdings.md) — Retenciones de ITBIS e ISR: a proveedores y de clientes, tasas y reglas (purchasing y billing).
+- [tax-report-606.md](tax-report-606.md) — Formato 606 de la DGII: qué registros lleva, archivo TXT y resumen de lo retenido (purchasing).
 
 ## Catálogo
 - [product-api.md](product-api.md) — API de productos y servicios (catalog-service).

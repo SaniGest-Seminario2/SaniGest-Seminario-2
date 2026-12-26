@@ -55,7 +55,7 @@ operación solo-servicio; los endpoints de usuario no son invocables con un toke
 | `sanigest-customer-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-gateway-service` | customer-service | `CustomerService/*` (todas) | `sanigest-customer-service` | `sanigest.customer.delegated` | Delegada |
 | `sanigest-purchasing-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
-| `sanigest-purchasing-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
+| `sanigest-purchasing-service` | company-service | `CompanyService/CheckPermissions`, `GetCompany` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-gateway-service` | purchasing-service | `SupplierService/*`, `PurchaseService/*` (todas) | `sanigest-purchasing-service` | `sanigest.purchasing.delegated` | Delegada |
 | `sanigest-catalog-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-catalog-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |

@@ -30,6 +30,8 @@ public interface SupplierRepository extends JpaRepository<Supplier, UUID>, JpaSp
 
     List<Supplier> findByCompanyIdAndTaxIdIn(long companyId, Collection<String> taxIds);
 
+    List<Supplier> findByCompanyIdAndIdIn(long companyId, Collection<UUID> ids);
+
     /** {@code FOR UPDATE}: dos ediciones simultáneas se serializan y la segunda ve la versión nueva (409). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Supplier s WHERE s.companyId = :companyId AND s.id = :id")

@@ -4,7 +4,9 @@ import { featureFlags } from '@/shared/config/env'
 export type ReportsAccess = {
   /** El flag está activo y la membresía tiene `REPORTS_READ` y `FINANCE_READ`. */
   canRead: boolean
-  /** "Exportar CSV": `REPORTS_EXPORT`. */
+  /** El 606: también `PURCHASES_READ` y `EXPENSES_READ`. */
+  canRead606: boolean
+  /** "Exportar CSV" y el TXT del 606: `REPORTS_EXPORT`. */
   canExport: boolean
   /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
   isLoading: boolean
@@ -17,8 +19,10 @@ export type ReportsAccess = {
 export function useReportsAccess(): ReportsAccess {
   const reports = usePermission('REPORTS_READ')
   const finance = usePermission('FINANCE_READ')
+  const purchases = usePermission('PURCHASES_READ')
+  const expenses = usePermission('EXPENSES_READ')
   const exportReports = usePermission('REPORTS_EXPORT')
   const { isLoading } = useActivePermissions()
   const canRead = featureFlags.reports && reports && finance
-  return { canRead, canExport: canRead && exportReports, isLoading }
+  return { canRead, canRead606: canRead && purchases && expenses, canExport: canRead && exportReports, isLoading }
 }

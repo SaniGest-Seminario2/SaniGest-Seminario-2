@@ -1,0 +1,83 @@
+package com.sanigest.purchasing.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.client.CompanyPermissionClient;
+import com.sanigest.purchasing.client.CompanyTaxIdClient;
+import com.sanigest.purchasing.config.BusinessCalendar;
+import com.sanigest.purchasing.dtos.Report606;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Quién ve y quién descarga el 606, y cuándo no hay archivo. */
+class Report606FacadeTest {
+
+    private static final String TOKEN = "Bearer t";
+    private static final YearMonth MONTH = YearMonth.parse("2026-12");
+
+    private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
+    private final CompanyTaxIdClient companies = mock(CompanyTaxIdClient.class);
+    private final Report606Service service = mock(Report606Service.class);
+    /** 31 de diciembre a las 22:00 en Santo Domingo: en UTC ya es enero. */
+    private final Report606Facade facade = new Report606Facade(permissions, companies, service,
+        new BusinessCalendar(Clock.fixed(Instant.parse("2027-01-01T02:00:00Z"), ZoneOffset.UTC)));
+
+    @BeforeEach
+    void company() {
+        when(companies.taxId(10, TOKEN)).thenReturn("401007551");
+        when(service.report(anyLong(), any(), any())).thenReturn(new Report606(MONTH, "401007551", List.of(), null,
+            List.of(), 0, List.of()));
+    }
+
+    private void grant(String... granted) {
+        when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
+    }
+
+    private static ServiceException rejects(org.junit.jupiter.api.function.Executable action) {
+        return assertThrows(ServiceException.class, action);
+    }
+
+    @Test
+    void aPartialReportIsNeverShown() {
+        grant("REPORTS_READ", "PURCHASES_READ");
+        assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.get(10, MONTH, TOKEN)).getCode());
+        verify(service, never()).report(anyLong(), any(), any());
+    }
+
+    @Test
+    void theFileAlsoRequiresExport() {
+        grant("REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ");
+        assertSame(MONTH, facade.get(10, MONTH, TOKEN).month());
+        assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.export(10, MONTH, TOKEN)).getCode());
+    }
+
+    @Test
+    void thereIsNoFileForAFutureMonthWithoutRowsOrWithoutTaxId() {
+        grant("REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ", "REPORTS_EXPORT");
+        assertEquals(Report606Facade.FUTURE_MONTH, rejects(() -> facade.get(10, MONTH.plusMonths(1), TOKEN)).getMessage());
+        assertEquals(Report606Facade.WITHOUT_ROWS, rejects(() -> facade.export(10, MONTH, TOKEN)).getMessage());
+        when(service.report(anyLong(), any(), any())).thenReturn(new Report606(MONTH, null, List.of(), null, List.of(), 0,
+            List.of()));
+        assertEquals(Report606Facade.WITHOUT_TAX_ID, rejects(() -> facade.export(10, MONTH, TOKEN)).getMessage());
+    }
+}
