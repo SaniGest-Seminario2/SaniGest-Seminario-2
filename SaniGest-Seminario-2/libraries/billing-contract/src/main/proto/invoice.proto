@@ -309,6 +309,8 @@ message InvoiceResponse {
   // Retenido por el cliente en sus cobros: salda la factura sin que entre dinero. Una nota de crédito no lo devuelve.
   string isr_withheld = 34;
   string itbis_withheld = 35;
+  string quote_id = 36;                       // Cotización de la que salió (sus precios se respetan); vacío si no
+  string quote_number = 37;
 }
 
 // Datos de la empresa al emitir que exige la DGII en el documento impreso, además del nombre y el RNC. Vacíos sin valor.

@@ -27,7 +27,9 @@ import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -375,24 +377,30 @@ public class InvoiceGatewayController {
             .setStatus(requiredEnum(shape, json, "status", InvoiceRestMapper::parseStatus,
                 InvoiceStatus.INVOICE_STATUS_UNSPECIFIED, InvoiceRestMapper.STATUSES));
 
+        return builder.addAllLines(lineInputs(json, shape)).build();
+    }
+
+    /** También las de una cotización. */
+    static List<InvoiceLineInput> lineInputs(Map<String, Object> json, RequestShape shape) {
+        var inputs = new ArrayList<InvoiceLineInput>();
         var lines = shape.objectList(json, "lines", MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             if (line == null) continue;
             var lineShape = shape.nested("lines[" + i + "]");
             lineShape.onlyAllowed(line, LINE_PROPERTIES);
-            builder.addLines(InvoiceLineInput.newBuilder()
+            inputs.add(InvoiceLineInput.newBuilder()
                 .setProductId(lineShape.optionalText(line, "productId"))
                 .setQuantity(lineShape.optionalText(line, "quantity"))
                 .setUnitPrice(lineShape.optionalText(line, "unitPrice"))
                 .setDiscountPercent(lineShape.optionalText(line, "discountPercent"))
                 .setItbisRate(lineShape.optionalText(line, "itbisRate"))
-                .setItbisExempt(lineShape.optionalBoolean(line, "itbisExempt")));
+                .setItbisExempt(lineShape.optionalBoolean(line, "itbisExempt")).build());
         }
-        return builder.build();
+        return inputs;
     }
 
-    private static <E> E requiredEnum(RequestShape shape, Map<String, Object> json, String field,
+    static <E> E requiredEnum(RequestShape shape, Map<String, Object> json, String field,
             Function<String, E> parser, E unspecified, String allowed) {
         String text = shape.requiredText(json, field);
         return text == null ? unspecified : shape.enumParam(field, text, parser, unspecified, allowed);

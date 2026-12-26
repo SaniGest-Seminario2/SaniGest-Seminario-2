@@ -434,6 +434,7 @@ message InvoiceSenderResponse {
   string address = 9;
   string municipality = 10;
   string province = 11;
+  string quote_prefix = 12;                   // documents.quote_prefix
 }
 
 message CompanySettingsResponse {

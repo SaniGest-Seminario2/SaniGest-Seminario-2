@@ -104,6 +104,8 @@ export type InvoiceDetail = CashPaymentDetail & {
   itbisWithheld: string
   /** Envío a la DGII; `null` si no es electrónica (o es un borrador). */
   electronic: ElectronicInvoice | null
+  /** Cotización de la que salió: sus precios se respetan al editar el borrador. */
+  quote: { id: string; number: string } | null
 }
 
 /**

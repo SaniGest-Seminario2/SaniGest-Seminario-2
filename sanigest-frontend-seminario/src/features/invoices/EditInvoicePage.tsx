@@ -1,6 +1,9 @@
+import { skipToken } from '@reduxjs/toolkit/query'
+import { useMemo } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useGetQuoteQuery } from '@/features/quotes/api/quotesApi'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
@@ -55,15 +58,27 @@ function EditInvoicePage({ id }: { id: string }) {
     from: { from: listPath },
   })
 
+  const quoteRef = editor.record?.status === 'DRAFT' ? editor.record.quote : null
+  const quote = useGetQuoteQuery(quoteRef ? { companyId, id: quoteRef.id } : skipToken)
+  const quoted = useMemo(() => quote.data && {
+    number: quote.data.number, prices: Object.fromEntries(quote.data.lines.map((l) => [l.productId, l.unitPrice])),
+  }, [quote.data])
+
   let content
   if (editor.isGone) {
     content = <RecordNotFound text={NOT_FOUND} listPath={listPath} />
   } else if (editor.record?.status === 'ISSUED') {
     content = <Panel as="article">{issued}</Panel>
+  } else if (quoteRef && !quote.data) {
+    // Sin sus precios, el formulario mostraría los del catálogo.
+    content = (
+      <RecordStatus error={quote.isFetching ? undefined : quote.error} notFoundText={NOT_FOUND} listPath={listPath}
+        onRetry={() => void quote.refetch()} />
+    )
   } else if (editor.record) {
     // La `key` remonta el formulario al cargar otra versión.
     content = (
-      <InvoiceForm key={editor.record.version} companyId={companyId} draft={editor.record}
+      <InvoiceForm key={editor.record.version} companyId={companyId} draft={editor.record} quoted={quoted}
         onSubmit={(submit, setError) => editor.submit(submit, setError)} onCancel={editor.cancel} notice={editor.notice} />
     )
   } else {

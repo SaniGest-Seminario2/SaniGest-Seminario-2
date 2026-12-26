@@ -1,24 +1,23 @@
 import { useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
-import { PRODUCT_UNIT_LABELS } from '@/features/products/model/types'
+import { quotePath } from '@/features/quotes/model/types'
 import { useCashPaymentItems } from '@/features/shared-ledger/useCashPaymentItems'
 import { useGetCompanyQuery } from '@/features/team/api/teamApi'
 import { Indicators } from '@/shared/components/Indicators'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
-import { formatBusinessDate, trimPercent } from '@/shared/lib/businessDate'
+import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { subtractMoney, toCents } from '@/shared/lib/decimal'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
-import { formatQuantity } from '@/shared/lib/quantity'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
+import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetInvoiceQuery } from './api/invoicesApi'
 import { CREDIT_NOTE_TITLE, CreditNoteModal } from './CreditNoteModal'
 import { CreditNotesSection } from './CreditNotesSection'
-import { DocumentHeader, DocumentTotals } from './DocumentParts'
+import { DocumentHeader, DocumentLines, DocumentTotals } from './DocumentParts'
 import { ElectronicSection } from './ElectronicSection'
 import { InvoicesGuard } from './InvoicesGuard'
 import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
@@ -26,8 +25,7 @@ import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import { canBeCredited, creditNotePath, isAnnulled } from './model/creditNotes'
 import { useInvoicesAccess } from './model/invoicesAccess'
-import { itbisLabel } from './model/taxBreakdown'
-import { DOCUMENT_TITLES, PAYMENT_CONDITION_LABELS, RECEIPT_TYPE_LABELS, type InvoiceDetail, type InvoiceLine } from './model/types'
+import { DOCUMENT_TITLES, PAYMENT_CONDITION_LABELS, RECEIPT_TYPE_LABELS, type InvoiceDetail } from './model/types'
 import styles from './InvoiceDetailPage.module.css'
 
 export const NCF_PENDING = 'Se asigna al emitir'
@@ -61,16 +59,6 @@ function InvoiceDetailPage({ id }: { id: string }) {
     </>
   )
 }
-
-const LINE_COLUMNS: readonly Column<InvoiceLine>[] = [
-  { key: 'item', header: 'Producto o servicio', render: (l) => l.productName },
-  { key: 'quantity', header: 'Cantidad', render: (l) => formatQuantity(l.quantity) },
-  { key: 'unit', header: 'Unidad', render: (l) => (l.unit ? PRODUCT_UNIT_LABELS[l.unit] : '—') },
-  { key: 'unitPrice', header: 'Precio unitario', render: (l) => formatMoney(l.unitPrice) },
-  { key: 'discount', header: 'Descuento', render: (l) => `${trimPercent(l.discountPercent)}%` },
-  { key: 'rate', header: 'ITBIS', render: (l) => `${itbisLabel(l)} · ${formatMoney(l.itbis)}` },
-  { key: 'total', header: 'Total', render: (l) => formatMoney(l.total) },
-]
 
 /**
  * Quién emite la factura, solo en la impresa. Las que no lo guardaron (borradores y emitidas antes de guardarlo)
@@ -124,11 +112,10 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
           ...paymentItems,
           { label: 'Fecha de emisión', value: formatBusinessDate(i.issueDate) },
           { label: 'Fecha de vencimiento', value: i.dueDate && formatBusinessDate(i.dueDate) },
+          ...(i.quote ? [{ label: 'Cotización', value: <Link to={quotePath(i.quote.id)}>{i.quote.number}</Link> }] : []),
           { label: 'Observaciones', value: i.notes },
         ]} />
-        <div className={styles.lines}>
-          <DataTable caption="Productos y servicios" columns={LINE_COLUMNS} rows={i.lines} rowKey={(l) => String(i.lines.indexOf(l))} />
-        </div>
+        <DocumentLines lines={i.lines} />
         <DocumentTotals lines={i.lines} totals={i.totals} totalLabel="Total de la factura" />
         {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={i} /></div>}
       </div>

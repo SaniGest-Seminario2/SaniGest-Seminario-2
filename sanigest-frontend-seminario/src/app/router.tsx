@@ -24,6 +24,10 @@ import { EditInvoiceRoute } from '@/features/invoices/EditInvoicePage'
 import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
 import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
 import { NewInvoiceRoute } from '@/features/invoices/NewInvoicePage'
+import { EditQuoteRoute } from '@/features/quotes/EditQuotePage'
+import { NewQuoteRoute } from '@/features/quotes/NewQuotePage'
+import { QuoteDetailRoute } from '@/features/quotes/QuoteDetailPage'
+import { QuotesListRoute } from '@/features/quotes/QuotesListPage'
 import { DashboardRoute } from '@/features/dashboard/DashboardPage'
 import { Report606Route, ReportsIndexRoute, ReportsRoute, SalesFormatRoute } from '@/features/reports/ReportsPage'
 import { SaleDetailRoute } from '@/features/sales/SaleDetailPage'
@@ -140,6 +144,10 @@ export const routes: RouteObject[] = [
               // Detrás de VITE_FEATURE_INVOICES: con el flag apagado responde "Página no encontrada".
               { path: 'invoices', element: <InvoicesListRoute /> },
               { path: 'invoices/new', element: <NewInvoiceRoute /> },
+              { path: 'invoices/quotes', element: <QuotesListRoute /> },
+              { path: 'invoices/quotes/new', element: <NewQuoteRoute /> },
+              { path: 'invoices/quotes/:quoteId', element: <QuoteDetailRoute /> },
+              { path: 'invoices/quotes/:quoteId/edit', element: <EditQuoteRoute /> },
               { path: 'invoices/:invoiceId', element: <InvoiceDetailRoute /> },
               { path: 'invoices/:invoiceId/edit', element: <EditInvoiceRoute /> },
               { path: 'invoices/:invoiceId/credit-notes/:noteId', element: <CreditNoteRoute /> },

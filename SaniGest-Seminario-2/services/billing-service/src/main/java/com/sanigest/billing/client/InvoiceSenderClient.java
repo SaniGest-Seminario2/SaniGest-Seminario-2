@@ -26,6 +26,17 @@ public class InvoiceSenderClient {
         this.client = Objects.requireNonNull(client, "client");
     }
 
+    /** Prefijo del número de las cotizaciones, de la configuración de la empresa. */
+    public String quotePrefix(long companyId, String authorization) {
+        try {
+            String prefix = blankToNull(client.getInvoiceSender(
+                GetInvoiceSenderRequest.newBuilder().setCompanyId(companyId).build(), authorization).getQuotePrefix());
+            return prefix == null ? "COT-" : prefix;
+        } catch (StatusRuntimeException e) {
+            throw RemoteErrors.translate(e.getStatus(), "empresas");
+        }
+    }
+
     /** @throws com.sanigest.errors.ServiceException si Company Service deniega, no responde o falla */
     public InvoiceSender get(long companyId, String authorization) {
         try {

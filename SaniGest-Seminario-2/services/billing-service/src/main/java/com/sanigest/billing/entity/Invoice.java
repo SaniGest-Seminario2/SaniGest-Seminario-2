@@ -4,7 +4,6 @@ import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceIssuer;
-import com.sanigest.billing.dtos.InvoiceLineCommand;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
@@ -126,6 +125,13 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(name = "payment_reference", length = 50)
     private String paymentReference;
 
+    /** Cotización de la que salió; {@code null} si se facturó directamente. */
+    @Column(name = "quote_id")
+    private UUID quoteId;
+
+    @Column(name = "quote_number", length = 30)
+    private String quoteNumber;
+
     @ElementCollection
     @CollectionTable(name = "invoice_lines", joinColumns = @JoinColumn(name = "invoice_id"))
     @OrderColumn(name = "line_index")
@@ -243,22 +249,12 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         paymentAccountId = c.cashPayment().accountId();
         paymentReference = c.cashPayment().reference();
 
-        var newLines = new ArrayList<InvoiceLine>();
-        for (InvoiceLineCommand line : c.lines()) {
-            var amounts = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(),
-                line.itbisRate());
-            CatalogItem item = Objects.requireNonNull(products.get(line.productId()), "product");
-            newLines.add(new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), line.quantity(),
-                InvoiceCalculator.round2(line.unitPrice()), InvoiceCalculator.round2(line.discountPercent()),
-                InvoiceCalculator.round2(line.itbisRate()), line.itbisExempt(), amounts.subtotal(),
-                amounts.discount(), amounts.itbis(), amounts.total()));
-        }
+        var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
         // Reemplazar el contenido (no la lista) para que Hibernate siga la colección.
         lines.clear();
         lines.addAll(newLines);
 
-        var amounts = InvoiceCalculator.sum(newLines.stream().map(l -> new InvoiceCalculator.Amounts(
-            l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal())).toList());
+        var amounts = InvoiceLine.sum(newLines);
         subtotal = amounts.subtotal();
         discount = amounts.discount();
         itbis = amounts.itbis();
@@ -277,6 +273,12 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         }
 
         searchText = SearchText.join(Stream.of(number, ncf, customerName));
+    }
+
+    /** Fija la cotización de la que sale: sus precios se respetan al editarla y emitirla. */
+    public void fromQuote(Quote quote) {
+        quoteId = quote.getId();
+        quoteNumber = quote.getNumber();
     }
 
     /** Fija quién la emite. Llamar en la transacción que la emite, antes de guardarla. */
@@ -394,6 +396,8 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public PaymentMethod getPaymentMethod() { return paymentMethod; }
     public UUID getPaymentAccountId() { return paymentAccountId; }
     public String getPaymentReference() { return paymentReference; }
+    public UUID getQuoteId() { return quoteId; }
+    public String getQuoteNumber() { return quoteNumber; }
     public List<InvoiceLine> getLines() { return Collections.unmodifiableList(lines); }
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }

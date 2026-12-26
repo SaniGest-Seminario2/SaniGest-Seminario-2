@@ -6,18 +6,22 @@ import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceIssuer;
+import com.sanigest.billing.dtos.InvoiceLineCommand;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoicePage;
 import com.sanigest.billing.dtos.InvoiceQuery;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.entity.Quote;
 import com.sanigest.billing.messaging.InvoiceMailOutbox;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.billing.messaging.SaleRecordedOutbox;
 import com.sanigest.billing.enums.ElectronicStatus;
+import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.repository.ElectronicInvoiceRepository;
 import com.sanigest.billing.repository.InvoiceNumberSequence;
 import com.sanigest.billing.repository.InvoiceQuota;
@@ -29,6 +33,8 @@ import com.sanigest.errors.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,6 +44,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -136,6 +143,27 @@ public class InvoiceService {
         }
         issued(saved, mailing, command.electronicIssuer());
         return loaded(saved);
+    }
+
+    /**
+     * Borrador con las líneas y precios de una cotización, en la transacción que la convierte. Comprobante según el
+     * documento del cliente y pago de contado: quien factura lo ajusta antes de emitir.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Invoice createDraft(Quote quote, LocalDate today, UUID actorId) {
+        var items = new HashMap<UUID, CatalogItem>();
+        quote.getLines().forEach(l -> items.put(l.getProductId(),
+            new CatalogItem(l.getProductName(), l.getProductType(), true, null, l.getUnitPrice(), l.getUnit())));
+        var lines = quote.getLines().stream().map(l -> new InvoiceLineCommand(l.getProductId(), l.getQuantity(),
+            l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.isItbisExempt())).toList();
+        var customer = new InvoiceCustomer(quote.getCustomerId(), quote.getCustomerName(), quote.getCustomerTaxId(), true);
+        var values = new InvoiceCommand(quote.getCompanyId(), customer.id(),
+            customer.taxId() == null ? InvoiceReceiptType.CONSUMIDOR_FINAL : InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CASH, today, null, quote.getNotes(), InvoiceStatus.DRAFT, lines, null);
+        var invoice = Invoice.create(UUID.randomUUID(), values, numbers.next(quote.getCompanyId()), null, customer, items,
+            null, actorId);
+        invoice.fromQuote(quote);
+        return repository.saveAndFlush(invoice);
     }
 
     @Transactional(readOnly = true)

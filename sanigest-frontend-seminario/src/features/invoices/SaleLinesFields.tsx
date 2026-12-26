@@ -1,0 +1,160 @@
+import { skipToken } from '@reduxjs/toolkit/query'
+import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react'
+import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
+import { Link } from 'react-router'
+import { useGetProductQuery, useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
+import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { ProductPicker } from '@/features/products/ProductPicker'
+import { trimPercent } from '@/shared/lib/businessDate'
+import { taxableOf, type Amounts } from '@/shared/lib/decimal'
+import { formatMoney } from '@/shared/lib/money'
+import { Button, MoneyInput, SelectField, TextField } from '@/shared/ui'
+import { InactiveProductNote } from './InactiveNotes'
+import { itbisOfProduct } from './model/mappers'
+import { emptyInvoiceLine, ITBIS_OPTIONS, MAX_LINES, type InvoiceLineFormValues } from './model/schemas'
+import { availableHint, insufficientStock, linesOverStock, type StockByProduct } from './model/stock'
+import type { InvoiceLine } from './model/types'
+import styles from './InvoiceForm.module.css'
+
+export const EMPTY_CATALOG = 'No hay productos o servicios activos.'
+const CATALOG_PRICE_HINT = 'Precio del catálogo. Para rebajarlo, usa el descuento.'
+
+/** Lee las existencias y el precio de un producto de las líneas (ficha en caché de RTK Query) y los comunica. */
+function StockReader({ companyId, id, onStock }: {
+  companyId: number; id: string; onStock: (id: string, stock: string | null, price: string) => void
+}) {
+  const { canRead } = useProductsAccess()
+  const { data } = useGetProductQuery(canRead ? { companyId, id } : skipToken)
+  useEffect(() => {
+    if (data) onStock(id, data.type === 'PRODUCT' ? data.currentStock : null, data.price)
+  }, [data, id, onStock])
+  return null
+}
+
+type Props = {
+  companyId: number
+  /** Tasa de ITBIS de la configuración, para las líneas nuevas. */
+  itbisRate: string
+  /** Líneas guardadas del documento que se edita. */
+  savedLines?: readonly InvoiceLine[]
+  /** Importes de cada línea. */
+  amounts: readonly (Amounts | undefined)[]
+  stocks: StockByProduct
+  onStocks: Dispatch<SetStateAction<StockByProduct>>
+  /** Precio de los productos que no usan el del catálogo, y por qué. */
+  fixedPrices?: Readonly<Record<string, string>>
+  fixedPriceHint?: string
+}
+
+/** Artículos de una factura o cotización. Va dentro de un `FormProvider` cuyo formulario tiene `lines`. */
+export function SaleLinesFields({ companyId, itbisRate, savedLines, amounts, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
+  const { control, register, setValue, getValues, formState: { errors } } = useFormContext<{ lines: InvoiceLineFormValues[] }>()
+  const lines = useFieldArray({ control, name: 'lines' })
+  const watchedLines = useWatch({ control, name: 'lines' })
+  const [fetchProduct] = useLazyGetProductQuery()
+  const products = useProductsAccess()
+  const catalog = useGetProductsQuery(products.canRead ? { companyId, status: 'ACTIVE', size: 1 } : skipToken)
+
+  const onStock = useCallback((id: string, stock: string | null, catalogPrice: string) => {
+    onStocks((current) => (current[id] === stock ? current : { ...current, [id]: stock }))
+    // El precio no lo decide el formulario (Billing lo vuelve a tomar al guardar): un documento antiguo se actualiza.
+    const price = fixedPrices?.[id] ?? catalogPrice
+    getValues('lines').forEach((line, index) => {
+      if (line.productId === id && line.unitPrice !== price) {
+        setValue(`lines.${index}.unitPrice`, price, { shouldDirty: false })
+      }
+    })
+  }, [fixedPrices, getValues, onStocks, setValue])
+  const productIds = [...new Set(watchedLines.map((l) => l.productId).filter(Boolean))]
+  const overStock = new Map(linesOverStock(watchedLines, stocks).map((o) => [o.index, o.available]))
+
+  // Tasas de la maqueta y, si el documento guardó otra, también esa.
+  const itbisOptions = [...ITBIS_OPTIONS, ...[...new Set((savedLines ?? []).filter((l) => !l.itbisExempt).map((l) => l.itbisRate))]
+    .filter((rate) => !ITBIS_OPTIONS.some((o) => o.value === rate))
+    .map((rate) => ({ value: rate, label: `${trimPercent(rate)}%` }))]
+
+  async function pickProduct(index: number, id: string, price: string | null) {
+    setValue(`lines.${index}.unitPrice`, fixedPrices?.[id] ?? price ?? '0.00', { shouldDirty: true })
+    setValue(`lines.${index}.itbis`, itbisRate, { shouldDirty: true })
+    if (!id) return
+    // La fila del listado no trae el ITBIS: se lee de la ficha del artículo. Sin ella, queda el de la configuración.
+    try {
+      const product = await fetchProduct({ companyId, id }, true).unwrap()
+      if (getValues(`lines.${index}.productId`) === id) {
+        setValue(`lines.${index}.itbis`, itbisOfProduct(product, itbisRate), { shouldDirty: true })
+      }
+    } catch {
+      // Se mantiene la tasa de la configuración.
+    }
+  }
+
+  /** Existencias del producto de la línea; si lo pedido no alcanza, el aviso (que bloqueará la emisión). */
+  function stockHint(index: number) {
+    const available = stocks[watchedLines[index]?.productId ?? '']
+    if (available == null) return undefined
+    const over = overStock.get(index)
+    return over === undefined ? availableHint(available) : insufficientStock(over)
+  }
+
+  const linesError = errors.lines?.root?.message ?? errors.lines?.message
+  return (
+    <>
+      <div className={styles.section}>
+        <h3>Productos y servicios</h3>
+        <Button variant="secondary" disabled={lines.fields.length >= MAX_LINES} onClick={() => lines.append(emptyInvoiceLine(itbisRate))}>
+          + Agregar artículo
+        </Button>
+      </div>
+      {catalog.data?.totalElements === 0 && (
+        <p id="catalogo-aviso" className={styles.note} role="status">
+          {EMPTY_CATALOG}{' '}
+          {products.canCreate && <Link to="/products/new">Crear un producto o servicio</Link>}
+        </p>
+      )}
+      {productIds.map((id) => <StockReader key={id} companyId={companyId} id={id} onStock={onStock} />)}
+      {lines.fields.map((item, index) => {
+        const lineErrors = errors.lines?.[index]
+        const lineAmounts = amounts[index]
+        const savedLine = savedLines?.[index]
+        const productId = watchedLines[index]?.productId ?? ''
+        return (
+          <div key={item.id} className={styles.line} role="group" aria-label={`Artículo ${index + 1}`}>
+            <div className={styles.lineRow}>
+              <strong>Artículo {index + 1}</strong>
+              <Button variant="secondary" onClick={() => lines.remove(index)}>Eliminar</Button>
+            </div>
+            <Controller control={control} name={`lines.${index}.productId`} render={({ field }) => (
+              <ProductPicker companyId={companyId} types={['PRODUCT', 'SERVICE']} label="Producto o servicio" markOutOfStock
+                emptyLabel="Seleccionar producto o servicio" currentName={savedLine?.productName ?? null} {...field}
+                error={lineErrors?.productId?.message}
+                onChange={(id, product) => {
+                  field.onChange(id)
+                  // Precio de venta (no editable) y su ITBIS.
+                  if (product) void pickProduct(index, id, product.price)
+                }} />
+            )} />
+            {savedLine && productId === savedLine.productId && (
+              <InactiveProductNote companyId={companyId} id={savedLine.productId} name={savedLine.productName} />
+            )}
+            <div className={styles.fields}>
+              <TextField label="Cantidad" placeholder="Ej.: 2" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
+                hint={stockHint(index)} error={lineErrors?.quantity?.message} />
+              <Controller control={control} name={`lines.${index}.unitPrice`} render={({ field }) => (
+                <MoneyInput label="Precio unitario (RD$)" showPrefix={false} {...field} disabled
+                  hint={fixedPrices?.[productId] ? fixedPriceHint : CATALOG_PRICE_HINT} error={lineErrors?.unitPrice?.message} />
+              )} />
+              <TextField label="Descuento (%)" placeholder="Ej.: 5" inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
+                error={lineErrors?.discountPercent?.message} />
+              <SelectField label="ITBIS" required options={itbisOptions} {...register(`lines.${index}.itbis`)} error={lineErrors?.itbis?.message} />
+            </div>
+            <div className={styles.lineRow}>
+              <span>Importe antes de impuestos</span>
+              <strong><output>{formatMoney(lineAmounts ? taxableOf(lineAmounts) : '0.00')}</output></strong>
+            </div>
+          </div>
+        )
+      })}
+      {linesError && <p className={styles.error} role="alert">{linesError}</p>}
+    </>
+  )
+}

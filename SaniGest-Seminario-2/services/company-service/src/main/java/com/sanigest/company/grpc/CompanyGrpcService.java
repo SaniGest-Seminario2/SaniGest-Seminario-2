@@ -298,7 +298,8 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 .setInvoiceFooter(sender.invoiceFooter() == null ? "" : sender.invoiceFooter())
                 .setTaxId(sender.taxId()).setElectronicInvoicing(sender.electronicInvoicing())
                 .setLegalName(orEmpty(sender.legalName())).setAddress(orEmpty(sender.address()))
-                .setMunicipality(orEmpty(sender.municipality())).setProvince(orEmpty(sender.province())).build();
+                .setMunicipality(orEmpty(sender.municipality())).setProvince(orEmpty(sender.province()))
+                .setQuotePrefix(orEmpty(sender.quotePrefix())).build();
         });
     }
 

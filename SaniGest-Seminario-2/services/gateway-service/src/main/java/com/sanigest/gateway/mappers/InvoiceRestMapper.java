@@ -19,6 +19,7 @@ import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.ListCreditNotesResponse;
 import com.sanigest.gateway.dtos.CreditNoteBody;
+import com.sanigest.gateway.dtos.DocumentRefBody;
 import com.sanigest.gateway.dtos.ElectronicInvoiceBody;
 import com.sanigest.gateway.dtos.FiscalSequencesBody;
 import com.sanigest.gateway.dtos.InvoiceAmountsBody;
@@ -146,7 +147,8 @@ public final class InvoiceRestMapper {
             r.hasIssuer() ? issuer(r.getIssuer()) : null,
             emptyToNull(r.getNcfExpiresOn()),
             r.getIsrWithheld(),
-            r.getItbisWithheld());
+            r.getItbisWithheld(),
+            reference(r.getQuoteId(), r.getQuoteNumber()));
     }
 
     public static List<CreditNoteBody> creditNotes(ListCreditNotesResponse r) {
@@ -197,7 +199,7 @@ public final class InvoiceRestMapper {
                 emptyToNull(v.getDgiiType()))).toList());
     }
 
-    private static InvoiceLineBody line(InvoiceLine l) {
+    static InvoiceLineBody line(InvoiceLine l) {
         return new InvoiceLineBody(l.getProductId(), l.getProductName(), domainName(l.getProductType(), PRODUCT_TYPE),
             l.getQuantity(), l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.getItbisExempt(),
             l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal(), emptyToNull(l.getUnit()));
@@ -209,7 +211,7 @@ public final class InvoiceRestMapper {
             : domainName(value, PAYMENT_STATUS);
     }
 
-    private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {
+    static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {
         if (value == null || value.isBlank() || !value.equals(value.toUpperCase(Locale.ROOT))) {
             return null;
         }
@@ -221,7 +223,7 @@ public final class InvoiceRestMapper {
         }
     }
 
-    private static String domainName(Enum<?> value, String prefix) {
+    static String domainName(Enum<?> value, String prefix) {
         String name = value.name();
         if (!name.startsWith(prefix) || name.equals(prefix + "UNSPECIFIED")) {
             throw unexpected();
@@ -229,11 +231,15 @@ public final class InvoiceRestMapper {
         return name.substring(prefix.length());
     }
 
-    private static String emptyToNull(String value) {
+    static String emptyToNull(String value) {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
+    static DocumentRefBody reference(String id, String number) {
+        return id.isEmpty() ? null : new DocumentRefBody(id, number);
+    }
+
+    static Instant instant(Timestamp t) {
         return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
     }
 

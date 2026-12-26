@@ -2,6 +2,7 @@ import { skipToken } from '@reduxjs/toolkit/query'
 import { useLocation } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { QUOTES_PATH } from '@/features/quotes/model/types'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel } from '@/shared/components/ListPanel'
@@ -77,7 +78,10 @@ function InvoicesListPage() {
   return (
     <>
       <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION}
-        actions={<CreateAction canCreate={canCreate} blockedReason={createBlockedReason} fromList={fromList} />} />
+        actions={<>
+          <LinkButton to={QUOTES_PATH}>Cotizaciones</LinkButton>
+          <CreateAction canCreate={canCreate} blockedReason={createBlockedReason} fromList={fromList} />
+        </>} />
       {canSeeTotals && <Summary summary={rangeError ? undefined : data?.summary ?? undefined} draftsOnly={list.filters.status === 'DRAFT'} />}
       <ListPanel
         caption="Facturas"

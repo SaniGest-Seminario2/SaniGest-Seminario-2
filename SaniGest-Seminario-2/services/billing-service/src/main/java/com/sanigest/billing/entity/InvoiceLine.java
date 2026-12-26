@@ -1,5 +1,7 @@
 package com.sanigest.billing.entity;
 
+import com.sanigest.billing.dtos.CatalogItem;
+import com.sanigest.billing.dtos.InvoiceLineCommand;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.billing.policy.InvoiceCalculator;
 
@@ -9,10 +11,12 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Línea de una factura: un producto o servicio del catálogo. {@code productName} y {@code productType} son los del
+ * Línea de una factura o cotización: un producto o servicio del catálogo. {@code productName} y {@code productType} son los del
  * catálogo al guardar: no cambian si luego se editan allí. {@code itbisExempt} distingue "exento" de "gravado a tasa 0"
  * (mismo importe; importa en los reportes fiscales 606/607). Los importes los calcula el servicio.
  */
@@ -78,6 +82,21 @@ public class InvoiceLine {
         this.discount = discount;
         this.itbis = itbis;
         this.total = total;
+    }
+
+    /** Línea ya validada de una factura o cotización, con los datos del artículo que se guardan. */
+    static InvoiceLine of(InvoiceLineCommand line, CatalogItem item) {
+        Objects.requireNonNull(item, "product");
+        var amounts = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(), line.itbisRate());
+        return new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), line.quantity(),
+            InvoiceCalculator.round2(line.unitPrice()), InvoiceCalculator.round2(line.discountPercent()),
+            InvoiceCalculator.round2(line.itbisRate()), line.itbisExempt(), amounts.subtotal(), amounts.discount(),
+            amounts.itbis(), amounts.total());
+    }
+
+    static InvoiceCalculator.Amounts sum(List<InvoiceLine> lines) {
+        return InvoiceCalculator.sum(lines.stream()
+            .map(l -> new InvoiceCalculator.Amounts(l.subtotal, l.discount, l.itbis, l.total)).toList());
     }
 
     /**

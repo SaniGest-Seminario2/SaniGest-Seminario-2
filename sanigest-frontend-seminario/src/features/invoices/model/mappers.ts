@@ -4,7 +4,7 @@ import { percentText, quantityText } from '@/shared/forms/decimalFields'
 import { addDays, trimPercent } from '@/shared/lib/businessDate'
 import { calculateLineAmounts, sumAmounts, type Amounts } from '@/shared/lib/decimal'
 import { emptyInvoiceLine, EXEMPT, rateOf, type InvoiceFormOutput, type InvoiceFormValues, type InvoiceLineFormValues } from './schemas'
-import type { CreateInvoiceRequest, InvoiceDetail, InvoiceLineInput, InvoiceStatus } from './types'
+import type { CreateInvoiceRequest, InvoiceDetail, InvoiceLine, InvoiceLineInput, InvoiceStatus } from './types'
 
 /** Formulario ya validado → cuerpo del `POST`/`PUT`. Nunca lleva `ncf`; no envía lo vacío ni lo que no aplica. */
 export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatus): CreateInvoiceRequest {
@@ -17,16 +17,25 @@ export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatu
     ...(values.paymentCondition === 'CREDIT' ? { dueDate: values.dueDate } : {}),
     ...toCashPayment(values),
     ...(values.notes ? { notes: values.notes } : {}),
-    lines: values.lines.map((line): InvoiceLineInput => ({
-      productId: line.productId,
-      quantity: quantityText(line.quantity),
-      unitPrice: line.unitPrice,
-      ...(line.discountPercent.trim() ? { discountPercent: percentText(line.discountPercent) } : {}),
-      itbisRate: percentText(rateOf(line.itbis)),
-      ...(line.itbis === EXEMPT ? { itbisExempt: true as const } : {}),
-    })),
+    lines: values.lines.map(toLineInput),
   }
 }
+
+/** Línea del formulario de una factura o cotización → línea del cuerpo. */
+export const toLineInput = (line: InvoiceLineFormValues): InvoiceLineInput => ({
+  productId: line.productId,
+  quantity: quantityText(line.quantity),
+  unitPrice: line.unitPrice,
+  ...(line.discountPercent.trim() ? { discountPercent: percentText(line.discountPercent) } : {}),
+  itbisRate: percentText(rateOf(line.itbis)),
+  ...(line.itbis === EXEMPT ? { itbisExempt: true as const } : {}),
+})
+
+/** Línea guardada → valores del formulario. */
+export const toLineFormValues = (line: InvoiceLine): InvoiceLineFormValues => ({
+  productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice,
+  discountPercent: trimPercent(line.discountPercent), itbis: line.itbisExempt ? EXEMPT : line.itbisRate,
+})
 
 /** Borrador guardado → valores del formulario. */
 export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): InvoiceFormValues {
@@ -39,10 +48,7 @@ export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): I
     dueDate: detail.dueDate ?? '',
     ...cashPaymentValues(detail),
     notes: detail.notes ?? '',
-    lines: detail.lines.length === 0 ? [emptyInvoiceLine(itbisRate)] : detail.lines.map((line) => ({
-      productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice,
-      discountPercent: trimPercent(line.discountPercent), itbis: line.itbisExempt ? EXEMPT : line.itbisRate,
-    })),
+    lines: detail.lines.length === 0 ? [emptyInvoiceLine(itbisRate)] : detail.lines.map(toLineFormValues),
   }
 }
 
