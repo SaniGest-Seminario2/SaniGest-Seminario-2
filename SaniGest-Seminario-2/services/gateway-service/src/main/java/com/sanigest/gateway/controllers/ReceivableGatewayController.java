@@ -16,6 +16,7 @@ import com.sanigest.contract.billing.v1.ReceivableAging;
 import com.sanigest.contract.billing.v1.ReceivableSort;
 import com.sanigest.contract.billing.v1.ReceivableStatusFilter;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
+import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.gateway.dtos.ImportResultBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
@@ -67,6 +68,7 @@ public class ReceivableGatewayController {
     static final String CHECKED_MESSAGE = "Archivo comprobado";
     static final String IMPORTED_MESSAGE = "Importación completada";
     static final String DELETED_MESSAGE = "Saldo inicial eliminado";
+    static final String REMINDED_MESSAGE = "Recordatorio enviado";
     static final Set<String> OPENING_PROPERTIES = Set.of("customerTaxId", "customerName", "number", "issueDate", "dueDate", "balance",
         "itbis");
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
@@ -323,6 +325,32 @@ public class ReceivableGatewayController {
         }
         return unary("DeleteOpeningReceivable", observer -> client.deleteOpeningReceivable(request, authorization, observer),
             HttpStatus.OK, DELETED_MESSAGE, (DeleteOpeningReceivableResponse r) -> null);
+    }
+
+    /**
+     * Envía al cliente un recordatorio de pago por correo; exige {@code RECEIVABLES_MANAGE} y el plan Pro. Cuerpo:
+     * {@code includeOverdue} (opcional) añade sus demás cuentas vencidas. Uno al día por cuenta: tras un 504, repetirlo no
+     * envía otro correo.
+     */
+    @PostMapping("/receivables/{invoiceId}/reminders")
+    public Mono<ResponseEntity<ApiResponse<?>>> remind(@PathVariable("companyId") String companyId,
+            @PathVariable("invoiceId") String invoiceId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, Set.of("includeOverdue"));
+            var request = SendCollectionReminderRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+                .setInvoiceId(invoiceId).setIncludeOverdue(shape.optionalBoolean(json, "includeOverdue")).build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("SendCollectionReminder", observer -> client.sendCollectionReminder(request, authorization, observer),
+                HttpStatus.OK, REMINDED_MESSAGE, ReceivableRestMapper::reminded);
+        });
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)

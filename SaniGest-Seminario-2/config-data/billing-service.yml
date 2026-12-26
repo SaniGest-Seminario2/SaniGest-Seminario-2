@@ -181,5 +181,7 @@ billing.events:
   stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
   # Correo de factura emitida (Notification Service). Solo si la empresa lo activo y el cliente tiene correo.
   invoice-notifications-topic: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:billing.invoice-notifications.v1}
+  # Recordatorios de cobro por correo (Notification Service).
+  collection-reminders-topic: ${BILLING_COLLECTION_REMINDERS_TOPIC:billing.collection-reminders.v1}
   # Ventas registradas (facturas emitidas) para analitica. Clave = companyId.
   sales-topic: ${BILLING_SALES_TOPIC:billing.sales.v1}

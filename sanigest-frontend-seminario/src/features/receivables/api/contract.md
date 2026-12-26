@@ -35,6 +35,8 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 - **Saldos iniciales** (`openingBalance`): se importan en `/receivables/import` con `RECEIVABLES_MANAGE` y `CUSTOMERS_READ` (`model/importSpec.ts`,
   columnas y reglas comunes en `shared-ledger/model/openingBalance.ts`). No enlazan a una factura y se eliminan desde la ficha mientras no
   tengan cobros.
+- **Recordatorio de cobro** (`SendReminder.tsx`): exige `RECEIVABLES_MANAGE` y `CUSTOMERS_READ`, y saldo > 0. Uno al día por cuenta: el botón se
+  deshabilita si `lastReminderOn` es hoy. El plan Pro y el correo del cliente los comprueba el servidor; su motivo (400) se muestra en el diálogo.
 - **404** del detalle (no existe, borrador, contado u otra empresa): "No es una cuenta por cobrar", con "Ver factura"
   si el id existe en facturación.
 - **Mock autónomo**: facturas propias `FAC-9xxxxx` (no existen en billing-service) y clientes del mock. Con el mock

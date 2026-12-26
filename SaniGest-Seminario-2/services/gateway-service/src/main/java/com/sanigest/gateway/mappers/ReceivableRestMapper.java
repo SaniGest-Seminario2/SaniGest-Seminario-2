@@ -14,6 +14,7 @@ import com.sanigest.contract.billing.v1.ReceivableSort;
 import com.sanigest.contract.billing.v1.ReceivableStatusFilter;
 import com.sanigest.contract.billing.v1.ReceivableSummary;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
+import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
 import com.sanigest.gateway.dtos.AgingPageBody;
 import com.sanigest.gateway.dtos.AgingTotalsBody;
 import com.sanigest.gateway.dtos.CustomerAgingBody;
@@ -24,6 +25,7 @@ import com.sanigest.gateway.dtos.ReceivableListItemBody;
 import com.sanigest.gateway.dtos.ReceivablePageBody;
 import com.sanigest.gateway.dtos.ReceivableTotalsBody;
 import com.sanigest.gateway.dtos.RegisteredPaymentBody;
+import com.sanigest.gateway.dtos.SentReminderBody;
 
 import io.grpc.Status;
 
@@ -116,7 +118,11 @@ public final class ReceivableRestMapper {
             paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), r.getInvoiceVersion(),
             r.getPaymentsList().stream().map(ReceivableRestMapper::payment).toList(), s.getCredited(),
             s.getIsrWithheld(), s.getItbisWithheld(), r.getIsrWithholdable(), r.getItbisWithholdable(),
-            s.getOpeningBalance());
+            s.getOpeningBalance(), r.getLastReminderOn().isEmpty() ? null : r.getLastReminderOn());
+    }
+
+    public static SentReminderBody reminded(SendCollectionReminderResponse r) {
+        return new SentReminderBody(r.getRecipientEmail(), r.getDocuments(), r.getTotal(), r.getSentOn());
     }
 
     public static RegisteredPaymentBody registered(RegisterPaymentResponse r) {

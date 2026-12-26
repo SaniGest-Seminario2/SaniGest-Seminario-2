@@ -461,6 +461,49 @@ describe('registrar cobro', () => {
   })
 })
 
+describe('recordatorio de cobro', () => {
+  const open = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Enviar recordatorio' }))
+    return within(screen.getByRole('dialog', { name: 'Enviar recordatorio de pago' }))
+  }
+
+  it('se envía al correo del cliente, avisa a cuál y no deja enviar otro hoy', async () => {
+    const { user } = setup(`/receivables/${FIRST}`, { permissions: ACCOUNTANT })
+    const bodies: unknown[] = []
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.endsWith('/reminders')) void request.clone().json().then((b) => bodies.push(b))
+    })
+    const box = await open(user)
+    expect(box.getByText(/FAC-900001 y su saldo de RD\$\s?18,500\.00/)).toBeTruthy()
+    await user.click(box.getByLabelText('Incluir todo lo que tiene vencido'))
+    await user.click(box.getByRole('button', { name: 'Enviar' }))
+    expect(await screen.findByText(/^Recordatorio enviado a .+@/)).toBeTruthy()
+    expect(bodies).toEqual([{ includeOverdue: true }])
+    server.events.removeAllListeners()
+    expect(await screen.findByText('Último recordatorio')).toBeTruthy()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Enviar recordatorio' }).disabled).toBe(true)
+  })
+
+  it('un rechazo se explica en el diálogo', async () => {
+    const { user } = setup(`/receivables/${FIRST}`, { permissions: ACCOUNTANT })
+    server.use(http.post(apiUrl(`/companies/1/receivables/${FIRST}/reminders`),
+      () => fail(400, 'Error de validación', 'customerId: El cliente no tiene correo. Agrégalo en su ficha')))
+    const box = await open(user)
+    await user.click(box.getByRole('button', { name: 'Enviar' }))
+    expect(await box.findByText('El cliente no tiene correo. Agrégalo en su ficha')).toBeTruthy()
+  })
+
+  it('no aparece sin permiso ni en una cuenta pagada', async () => {
+    setup(`/receivables/${FIRST}`)
+    await screen.findByRole('button', { name: 'Registrar cobro' })
+    expect(screen.queryByRole('button', { name: 'Enviar recordatorio' })).toBeNull()
+    cleanup()
+    setup(`/receivables/${idOf(13)}`, { permissions: ACCOUNTANT })
+    await screen.findByText('REC-000004')
+    expect(screen.queryByRole('button', { name: 'Enviar recordatorio' })).toBeNull()
+  })
+})
+
 describe('permisos', () => {
   it('CASHIER: ve y cobra', async () => {
     setup(`/receivables/${FIRST}`, { permissions: CASHIER })

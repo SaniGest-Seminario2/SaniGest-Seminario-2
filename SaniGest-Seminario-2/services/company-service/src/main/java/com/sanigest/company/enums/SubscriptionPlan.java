@@ -2,7 +2,7 @@ package com.sanigest.company.enums;
 
 /**
  * Planes de SaniGest (docs/subscriptions.md). Los dos operan el negocio completo; Pro añade volumen, análisis (proyección
- * y alertas) y el correo automático de facturas. Los límites son por empresa; los mensuales, por mes calendario.
+ * y alertas) y los correos a los clientes: facturas y recordatorios de cobro. Los límites son por empresa; los mensuales, por mes calendario.
  */
 public enum SubscriptionPlan {
     BASIC(3, 300, 30, false),
@@ -26,6 +26,9 @@ public enum SubscriptionPlan {
 
     /** Enviar la factura por correo al emitirla. */
     public boolean includesInvoiceEmail() { return advanced; }
+
+    /** Enviar por correo recordatorios de cobro a los clientes. */
+    public boolean includesCollectionReminders() { return advanced; }
 
     /** Permisos que dependen del plan además del rol. Todo lo demás está en ambos planes. */
     public boolean includes(CompanyPermission permission) {

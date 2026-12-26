@@ -56,6 +56,10 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        # Recordatorios de cobro que se envian por correo (Billing -> Notification). Clave = invoiceId.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${BILLING_COLLECTION_REMINDERS_TOPIC:-billing.collection-reminders.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
         # Avisos sobre la suscripcion que se envian por correo (Company -> Notification). Clave = companyId.
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:-company.subscription-notifications.v1} \
@@ -538,6 +542,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
+      BILLING_COLLECTION_REMINDERS_TOPIC: ${BILLING_COLLECTION_REMINDERS_TOPIC:-billing.collection-reminders.v1}
       BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
       # Pagos a proveedores que recibe de Purchasing (docs/movement-api.md).
       PURCHASING_SUPPLIER_PAYMENTS_TOPIC: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1}
@@ -731,6 +736,7 @@ services:
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
       COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:-company.subscription-notifications.v1}
       BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
+      BILLING_COLLECTION_REMINDERS_TOPIC: ${BILLING_COLLECTION_REMINDERS_TOPIC:-billing.collection-reminders.v1}
       NOTIFICATION_KAFKA_ENABLED: ${NOTIFICATION_KAFKA_ENABLED:-true}
       NOTIFICATION_KAFKA_GROUP_ID: ${NOTIFICATION_KAFKA_GROUP_ID:-sanigest-notification-service-v1}
       # Descifrado de tokens de invitacion (uso interno, sin endpoints). Solo company-service (cifra) y este servicio

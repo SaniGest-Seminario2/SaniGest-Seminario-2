@@ -34,6 +34,10 @@ service ReceivableService {
   // Borra un saldo inicial sin cobros. Exige RECEIVABLES_MANAGE. NOT_FOUND si no es un saldo inicial; ALREADY_EXISTS si
   // ya tiene cobros.
   rpc DeleteOpeningReceivable(DeleteOpeningReceivableRequest) returns (DeleteOpeningReceivableResponse);
+  // Envía al cliente un correo que le recuerda el pago. Exige RECEIVABLES_MANAGE, CUSTOMERS_READ (el correo está en su
+  // ficha) y un plan que lo incluya. Uno al día por cuenta. INVALID_ARGUMENT si ya se envió hoy, si no tiene saldo, si el
+  // cliente no tiene correo o si el plan no lo incluye.
+  rpc SendCollectionReminder(SendCollectionReminderRequest) returns (SendCollectionReminderResponse);
 }
 
 // Filtro de estado: los tres de pago, u OVERDUE (saldo > 0 y vencimiento anterior a hoy).
@@ -138,6 +142,20 @@ message DeleteOpeningReceivableRequest {
 
 message DeleteOpeningReceivableResponse {}
 
+message SendCollectionReminderRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+  bool include_overdue = 3;                   // Añade las demás cuentas vencidas del cliente
+}
+
+// SENSIBLE: correo del cliente.
+message SendCollectionReminderResponse {
+  string recipient_email = 1;
+  int32 documents = 2;                        // Cuentas que lleva el correo (máx. 25)
+  string total = 3;                           // Suma de sus saldos
+  string sent_on = 4;
+}
+
 // SENSIBLE: datos fiscales (NCF, importes).
 message ReceivableSummary {
   string invoice_id = 1;
@@ -180,6 +198,7 @@ message ReceivableResponse {
   repeated Payment payments = 3;              // Del más antiguo al más reciente; vacío sin PAYMENTS_READ
   string isr_withholdable = 4;                // Lo más que el cliente puede retener todavía
   string itbis_withholdable = 5;
+  string last_reminder_on = 6;                // Último recordatorio de cobro enviado; vacío si ninguno
 }
 
 message CustomerBalance {

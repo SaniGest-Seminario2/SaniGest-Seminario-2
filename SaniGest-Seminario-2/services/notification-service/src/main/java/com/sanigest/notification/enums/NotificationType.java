@@ -15,7 +15,10 @@ public enum NotificationType {
     INVOICE_ISSUED(true, true, false),
 
     /** Aviso sobre la suscripción de la empresa: companyId y referenceId (también la empresa) obligatorios; no vence. */
-    SUBSCRIPTION_NOTICE(true, true, false);
+    SUBSCRIPTION_NOTICE(true, true, false),
+
+    /** Recordatorio de cobro a un cliente: companyId y referenceId (id de la cuenta) obligatorios; no vence. */
+    COLLECTION_REMINDER(true, true, false);
 
     private final boolean requiresCompany;
     private final boolean requiresReference;

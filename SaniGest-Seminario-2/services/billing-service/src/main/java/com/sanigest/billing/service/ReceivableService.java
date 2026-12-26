@@ -14,6 +14,7 @@ import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
 import com.sanigest.billing.policy.InvoiceCalculator;
 import com.sanigest.billing.policy.PaymentPolicy;
+import com.sanigest.billing.repository.CollectionReminderRepository;
 import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentNumberSequence;
@@ -58,15 +59,18 @@ public class ReceivableService {
     private final ReceivableTotalsQuery totals;
     private final MoneyAccountService accounts;
     private final CreditNoteRepository creditNotes;
+    private final CollectionReminderRepository reminders;
 
     public ReceivableService(InvoiceRepository invoices, PaymentRepository payments, PaymentNumberSequence numbers,
-            ReceivableTotalsQuery totals, MoneyAccountService accounts, CreditNoteRepository creditNotes) {
+            ReceivableTotalsQuery totals, MoneyAccountService accounts, CreditNoteRepository creditNotes,
+            CollectionReminderRepository reminders) {
         this.invoices = invoices;
         this.payments = payments;
         this.numbers = numbers;
         this.totals = totals;
         this.accounts = accounts;
         this.creditNotes = creditNotes;
+        this.reminders = reminders;
     }
 
     /** Página ya convertida dentro de la transacción, más los totales del filtro completo. Orden estable. */
@@ -104,7 +108,8 @@ public class ReceivableService {
         List<Payment> history = withPayments
             ? payments.findByCompanyIdAndInvoiceIdOrderByPaymentDateAscNumberAsc(companyId, invoiceId)
             : List.of();
-        return new ReceivableDetail(invoice, history, today, withholdable(invoice));
+        return new ReceivableDetail(invoice, history, today, withholdable(invoice),
+            reminders.findLastSentOn(companyId, invoiceId).orElse(null));
     }
 
     @Transactional(readOnly = true)

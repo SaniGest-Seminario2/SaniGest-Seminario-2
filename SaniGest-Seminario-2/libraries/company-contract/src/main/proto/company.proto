@@ -435,6 +435,7 @@ message InvoiceSenderResponse {
   string municipality = 10;
   string province = 11;
   string quote_prefix = 12;                   // documents.quote_prefix
+  bool collection_reminders = 13;             // el plan incluye los recordatorios de cobro por correo
 }
 
 message CompanySettingsResponse {

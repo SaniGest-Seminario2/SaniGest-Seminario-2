@@ -43,6 +43,7 @@ type Stored = {
   payments: Payment[]
   invoiceVersion: number
   openingBalance?: boolean
+  lastReminderOn?: string
 }
 
 type CompanyStore = {
@@ -166,6 +167,7 @@ function toDetail(s: Stored, today: string): ReceivableDetail {
   const { isr, itbis } = withholdableOf(s)
   return {
     ...toSummary(s, today), invoiceVersion: s.invoiceVersion, payments: [...s.payments], ...withheldOf(s), isrWithholdable: isr, itbisWithholdable: itbis,
+    lastReminderOn: s.lastReminderOn ?? null,
   }
 }
 
@@ -322,6 +324,26 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
       const todayDate = todayIso(now())
       const found = companyStore(companyId, todayDate).rows.find((s) => s.invoiceId === params.invoiceId)
       return found ? respond(200, true, 'Cuenta por cobrar obtenida', toDetail(found, todayDate)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.post(`${base}/receivables/:invoiceId/reminders`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { includeOverdue } = await request.json() as { includeOverdue?: boolean }
+      const todayDate = todayIso(now())
+      const { rows } = companyStore(companyId, todayDate)
+      const found = rows.find((s) => s.invoiceId === params.invoiceId)
+      if (!found) return respond(404, false, NOT_FOUND, null)
+      const recipientEmail = findMockCustomer(companyId, found.customerId)?.email
+      if (!recipientEmail) return invalid(['customerId: El cliente no tiene correo. Agrégalo en su ficha'])
+      if (!hasBalance(balanceOf(found))) return invalid(['invoiceId: La cuenta ya no tiene saldo pendiente'])
+      if (found.lastReminderOn === todayDate) return invalid(['invoiceId: Ya se envió un recordatorio de esta cuenta hoy'])
+      const documents = rows.filter((s) => s === found
+        || (includeOverdue && s.customerId === found.customerId && isOverdue(s.dueDate, balanceOf(s), todayDate)))
+      for (const s of documents) s.lastReminderOn = todayDate
+      return respond(200, true, 'Recordatorio enviado', {
+        recipientEmail, documents: documents.length, total: addMoney(...documents.map(balanceOf)), sentOn: todayDate,
+      })
     }),
     http.post(`${base}/invoices/:invoiceId/payments`, async ({ params, request }) => {
       await delay(latencyMs)

@@ -1,0 +1,50 @@
+import { useState } from 'react'
+import { getErrorMessage, isApiError } from '@/shared/api'
+import { todayIso } from '@/shared/lib/businessDate'
+import { formatMoney } from '@/shared/lib/money'
+import { Button, CheckboxField, ConfirmDialog } from '@/shared/ui'
+import { useSendCollectionReminderMutation } from './api/receivablesApi'
+import type { ReceivableDetail, SentReminder } from './model/types'
+
+const SEND_REMINDER = 'Enviar recordatorio'
+const SENT_TODAY = 'Ya se envió un recordatorio de esta cuenta hoy'
+
+/** Correo al cliente que le recuerda el pago. Uno al día por cuenta: lo garantiza el servidor. */
+export function SendReminder({ receivable: r, companyId, onSent }: {
+  receivable: ReceivableDetail
+  companyId: number
+  onSent: (sent: SentReminder) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [includeOverdue, setIncludeOverdue] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [send, { isLoading }] = useSendCollectionReminderMutation()
+  const sentToday = r.lastReminderOn === todayIso()
+
+  async function confirm() {
+    setError(null)
+    try {
+      onSent(await send({ companyId, invoiceId: r.invoiceId, includeOverdue }).unwrap())
+      setOpen(false)
+    } catch (e) {
+      const [reason] = isApiError(e) ? Object.values(e.fieldErrors) : []
+      setError(reason ?? getErrorMessage(e))
+    }
+  }
+
+  return (
+    <>
+      <Button variant="secondary" disabled={sentToday} title={sentToday ? SENT_TODAY : undefined}
+        onClick={() => { setError(null); setIncludeOverdue(false); setOpen(true) }}>{SEND_REMINDER}</Button>
+      <ConfirmDialog open={open} title="Enviar recordatorio de pago" confirmLabel="Enviar" loading={isLoading} error={error}
+        description={<>
+          <p>{r.customerName} recibirá un correo con la cuenta {r.invoiceNumber} y su saldo de {formatMoney(r.balance)}.</p>
+          <div style={{ marginBottom: 16 }}>
+            <CheckboxField label="Incluir todo lo que tiene vencido" checked={includeOverdue} disabled={isLoading}
+              onChange={(e) => setIncludeOverdue(e.target.checked)} />
+          </div>
+        </>}
+        onConfirm={() => void confirm()} onCancel={() => setOpen(false)} />
+    </>
+  )
+}

@@ -299,7 +299,8 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 .setTaxId(sender.taxId()).setElectronicInvoicing(sender.electronicInvoicing())
                 .setLegalName(orEmpty(sender.legalName())).setAddress(orEmpty(sender.address()))
                 .setMunicipality(orEmpty(sender.municipality())).setProvince(orEmpty(sender.province()))
-                .setQuotePrefix(orEmpty(sender.quotePrefix())).build();
+                .setQuotePrefix(orEmpty(sender.quotePrefix()))
+                .setCollectionReminders(sender.collectionReminders()).build();
         });
     }
 

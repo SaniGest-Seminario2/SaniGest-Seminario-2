@@ -40,6 +40,7 @@ Ya existían en Company Service ([company-rbac.md](company-rbac.md)):
 | Listado, indicadores y ficha | `RECEIVABLES_READ` | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
 | Historial de cobros en la ficha | `PAYMENTS_READ` (sin él, `payments: []`) | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
 | Registrar un cobro | `PAYMENTS_CREATE` | OWNER, ADMIN, CASHIER |
+| Enviar un recordatorio de cobro | `RECEIVABLES_MANAGE` y `CUSTOMERS_READ` | OWNER, ADMIN, ACCOUNTANT |
 | Importar y eliminar saldos iniciales | `RECEIVABLES_MANAGE` (importar exige además `CUSTOMERS_READ`) | OWNER, ADMIN, ACCOUNTANT |
 
 ## Endpoints
@@ -82,7 +83,8 @@ de los saldos de las facturas emitidas a crédito y los saldos iniciales de cada
 
 ### `GET /companies/{companyId}/receivables/{invoiceId}`
 
-Los campos de la fila más `invoiceVersion`, `isrWithheld`, `itbisWithheld`, `isrWithholdable`, `itbisWithholdable` y `payments[]` (`id, number, amount, paymentDate, method, reference, notes,
+Los campos de la fila más `invoiceVersion`, `isrWithheld`, `itbisWithheld`, `isrWithholdable`, `itbisWithholdable`, `lastReminderOn` (fecha del último
+[recordatorio](#recordatorios-de-cobro), o `null`) y `payments[]` (`id, number, amount, paymentDate, method, reference, notes,
 createdBy` (nombre), `createdAt, isrWithheld, itbisWithheld, net, withholding`), en orden de fecha. `net` es el dinero que entró;
 `withholding` siempre es `null` (solo lo usan los pagos a proveedores) y `method` es `null` si todo el cobro fue retención.
 `isrWithholdable` e `itbisWithholdable` son lo que el cliente aún puede retener. 404 si no existe, es borrador, de contado o de otra empresa.
@@ -112,6 +114,20 @@ el mismo cobro sin duplicarlo.
 | Factura inexistente o que no es cuenta por cobrar | 404 |
 | Ya pagada o `invoiceVersion` no vigente | 409 (el frontend vuelve a pedir la ficha) |
 | Servicios dependientes caídos o lentos | 503 / 504 |
+
+## Recordatorios de cobro
+
+`POST /companies/{companyId}/receivables/{invoiceId}/reminders` envía al cliente un correo que le recuerda el pago
+([collection-reminder-email.md](collection-reminder-email.md)). Es manual: aún no hay envíos automáticos.
+
+Body: `{ "includeOverdue": true }` (opcional) añade sus demás cuentas vencidas, de la más antigua a la más reciente, hasta 25 en total.
+200 con `{recipientEmail, documents, total, sentOn}`: a qué correo, cuántas cuentas lleva y cuánto suman. Responde al registrarlo; el correo
+sale después.
+
+- **Uno al día por cuenta** (`collection_reminders`). Las que se incluyen con `includeOverdue` también cuentan como recordadas ese día. Por eso
+  repetirlo tras un 504 no envía otro correo.
+- 400 con el motivo si ya se envió hoy, si la cuenta no tiene saldo, si el cliente no tiene correo o si el plan no es Pro (la prueba lo incluye).
+- 403 sin permiso; 404 si no es una cuenta por cobrar.
 
 ## Saldos iniciales
 
@@ -143,4 +159,5 @@ Para corregir una importación. Mismo permiso. 404 si no es un saldo inicial; 40
 ## Pendientes
 
 - Anular un cobro (`PAYMENTS_CANCEL`) y gestión de cartera (notas, promesas de pago).
+- Recordatorios automáticos según los días de atraso, y por WhatsApp.
 - Exportar el listado y el estado de cuenta.
