@@ -9,7 +9,7 @@ import styles from '@/features/invoices/InvoiceForm.module.css'
 import { previewLine, previewTotals } from '@/features/invoices/model/mappers'
 import { NOTES_MAX } from '@/features/invoices/model/schemas'
 import type { StockByProduct } from '@/features/invoices/model/stock'
-import { PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS } from '@/features/invoices/model/types'
+import { INCOME_TYPE_HINT, INCOME_TYPE_OPTIONS, PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS } from '@/features/invoices/model/types'
 import { SaleLinesFields } from '@/features/invoices/SaleLinesFields'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
@@ -76,6 +76,8 @@ export function RecurringForm({ companyId, recurring, onSubmit, onCancel, notice
               <SelectField label="Días para pagar" required options={creditTermOptions(Number(initialValues.creditDays))} {...register('creditDays')}
                 error={errors.creditDays?.message} />
             )}
+            <SelectField label="Tipo de ingreso" required options={INCOME_TYPE_OPTIONS} hint={INCOME_TYPE_HINT} {...register('incomeType')}
+              error={errors.incomeType?.message} />
           </div>
 
           <SaleLinesFields companyId={companyId} itbisRate={itbisRate} savedLines={recurring?.lines} amounts={lines.map(previewLine)}

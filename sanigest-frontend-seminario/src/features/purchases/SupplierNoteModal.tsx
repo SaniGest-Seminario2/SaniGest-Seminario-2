@@ -19,7 +19,7 @@ import {
   NOTE_KIND_LABELS, NOTE_KINDS, notePreview, REASON_MAX, supplierNoteSchema, toSupplierNoteRequest,
   type CreateSupplierNoteRequest, type SupplierNoteFormValues, type SupplierNotes,
 } from './model/supplierNotes'
-import { addedTaxes } from './model/taxes'
+import { addedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { PurchaseDetail } from './model/types'
 import styles from './SupplierNotes.module.css'
 

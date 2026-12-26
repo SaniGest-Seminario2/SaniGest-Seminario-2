@@ -36,6 +36,12 @@ Lo decide el servidor con la fecha del día; la pantalla lo avisa antes de emiti
 Una factura con ITBIS acreditada entera fuera de plazo conserva ese ITBIS como total: no queda anulada y, si era a crédito,
 el cliente todavía lo debe.
 
+### Propina y otros impuestos
+
+La nota devuelve también la [propina y los otros impuestos](invoice-api.md#propina-y-otros-impuestos) de la factura, en proporción al
+importe sin ITBIS que acredita (`taxes`, dentro de `totals.total`). Varias notas parciales suman exactamente lo facturado. El plazo de 30 días no los
+afecta.
+
 ## API
 
 | Método | Ruta | Permiso | Éxito |
@@ -57,7 +63,7 @@ El alta exige `Idempotency-Key: <UUID>`; repetirla devuelve la misma nota.
 Respuesta: `id, number (NC-000001), ncf, invoiceId, invoiceNumber, invoiceNcf, customerName, customerTaxId, issuerName,
 issuerTaxId, issuer { legalName, address, municipality, province }, issueDate, reason, restocked, itbisExcluded,
 lines[] { line, productName, productType, unit, quantity, unitPrice, discountPercent,
-itbisRate, itbisExempt, subtotal, discount, itbis, total }, totals, refunded, refundMethod, refundAccount, refundReference,
+itbisRate, itbisExempt, subtotal, discount, itbis, total }, totals, taxes, refunded, refundMethod, refundAccount, refundReference,
 createdBy, createdAt, electronic`.
 
 | Situación | HTTP |

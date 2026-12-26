@@ -5,6 +5,7 @@ import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceIssuer;
 import com.sanigest.billing.dtos.OpeningReceivable;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
@@ -46,7 +47,7 @@ import java.util.stream.Stream;
  * Factura de venta de una empresa. Pertenece siempre a un único {@code companyId}: toda consulta debe filtrar por él.
  * Un borrador ({@code DRAFT}) se edita; una emitida ({@code ISSUED}) es inmutable y tiene NCF.
  * <p>
- * Los importes los calcula {@link InvoiceCalculator} al asignar los valores. El nombre y el documento del cliente, y el
+ * Los importes los calcula {@link InvoiceCalculator} al asignar los valores, y el total les suma {@link SaleTaxes}. El nombre y el documento del cliente, y el
  * nombre y tipo de cada producto, se guardan al escribir. {@code searchText} es derivado para el listado.
  * {@code paymentStatus} y {@code balance} los mueven los cobros ({@link #applyPayment}) y las notas de crédito
  * ({@link #applyCredit}).
@@ -153,6 +154,15 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
 
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal total;
+
+    /** Sumados en {@code total}. */
+    @Embedded
+    private SaleTaxes taxes;
+
+    /** {@code null} en las anteriores a pedirlo: por operaciones. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "income_type", length = 20)
+    private IncomeType incomeType;
 
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal balance;
@@ -291,7 +301,9 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         subtotal = amounts.subtotal();
         discount = amounts.discount();
         itbis = amounts.itbis();
-        total = amounts.total();
+        taxes = c.taxes();
+        incomeType = c.incomeType();
+        total = amounts.total().add(taxes.added());
 
         // Saldo inicial; lo mueven los cobros (applyPayment). Un borrador no genera cuenta por cobrar.
         if (status == InvoiceStatus.DRAFT) {
@@ -448,6 +460,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }
     public BigDecimal getItbis() { return itbis; }
+    public SaleTaxes getTaxes() { return taxes == null ? SaleTaxes.NONE : taxes; }
+    public IncomeType getIncomeType() { return incomeType == null ? IncomeType.OPERATIONS : incomeType; }
+    /** Importe sin ITBIS, propina ni otros impuestos. */
+    public BigDecimal getNet() { return subtotal.subtract(discount); }
     public BigDecimal getTotal() { return total; }
     public BigDecimal getBalance() { return balance; }
     public BigDecimal getCredited() { return credited == null ? InvoiceCalculator.ZERO : credited; }

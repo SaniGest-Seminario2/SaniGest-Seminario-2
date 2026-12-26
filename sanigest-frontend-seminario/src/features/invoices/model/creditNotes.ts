@@ -1,11 +1,14 @@
 import { z } from 'zod'
+import { ADDED_TAXES, NO_ADDED_TAXES, withTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { PaymentMethod } from '@/features/shared-ledger/model/types'
 import { METHODS_WITH_REFERENCE, PAYMENT_METHODS } from '@/features/shared-ledger/model/types'
 import { REFERENCE_MAX, REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
 import { refundable } from '@/features/shared-ledger/model/withholding'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
-import { amountsOf, calculateLineAmounts, sumAmounts, subtractMoney, toCents, fromCents, type Amounts } from '@/shared/lib/decimal'
+import {
+  addMoney, amountsOf, calculateLineAmounts, divideHalfUp, fromCents, subtractMoney, sumAmounts, taxableOf, toCents, type Amounts,
+} from '@/shared/lib/decimal'
 import { addQuantities, compareQuantities, formatQuantity, normalizeQuantity, subtractQuantities } from '@/shared/lib/quantity'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import type { ElectronicInvoice, InvoiceDetail, InvoiceLine, IssuerDetails } from './types'
@@ -40,6 +43,8 @@ export type CreditNote = {
   restocked: boolean
   lines: CreditNoteLine[]
   totals: Amounts
+  /** Los de la factura, en proporción a lo acreditado; dentro del total. */
+  taxes: AddedTaxes
   /** Parte del total que se devolvió en dinero; el resto bajó el saldo. */
   refunded: string
   refundMethod: PaymentMethod | null
@@ -108,15 +113,33 @@ const isQuantity = (value: string, left: string) => {
   return quantity !== null && compareQuantities(quantity, '0') > 0 && compareQuantities(quantity, left) <= 0
 }
 
+/**
+ * Parte de la propina y otros impuestos que se acredita, en proporción al importe sin ITBIS: también la diferencia entre
+ * después y antes. `before` es el importe sin ITBIS de las notas anteriores.
+ */
+export function creditedTaxes(taxes: AddedTaxes, before: string, credited: string, invoiced: string): AddedTaxes {
+  const net = toCents(invoiced)
+  if (net === 0n) return NO_ADDED_TAXES
+  const upTo = (tax: string, amount: string) => divideHalfUp(toCents(tax) * toCents(amount), net)
+  return Object.fromEntries(ADDED_TAXES.map(({ name }) =>
+    [name, fromCents(upTo(taxes[name], addMoney(before, credited)) - upTo(taxes[name], before))])) as AddedTaxes
+}
+
 /** Lo que baja el saldo y lo que hay que devolver, con las cantidades escritas (las no válidas no cuentan). */
 export function creditPreview(invoice: InvoiceDetail, left: readonly string[], quantities: readonly string[]) {
   const withoutItbis = excludesItbis(invoice)
-  const totals = sumAmounts(invoice.lines.flatMap((line, i) =>
-    (isQuantity(quantities[i] ?? '', left[i]) ? [creditAmounts(line, left[i], normalizeQuantity(quantities[i]) as string, withoutItbis)] : [])))
+  /** Por línea de la factura; `null` si no se acredita. */
+  const lines = invoice.lines.map((line, i) =>
+    (isQuantity(quantities[i] ?? '', left[i]) ? creditAmounts(line, left[i], normalizeQuantity(quantities[i]) as string, withoutItbis) : null))
+  const amounts = sumAmounts(lines.filter((line) => line !== null))
+  const before = addMoney(...invoice.lines.map((line, i) =>
+    taxableOf(calculateLineAmounts({ ...line, quantity: subtractQuantities(normalizeQuantity(line.quantity) ?? '0', left[i]) }))))
+  const taxes = creditedTaxes(invoice.taxes, before, taxableOf(amounts), taxableOf(invoice.totals))
+  const totals = withTaxes(amounts, taxes)
   const over = toCents(totals.total) - toCents(invoice.balance)
   const settled = subtractMoney(subtractMoney(invoice.totals.total, invoice.credited), invoice.balance)
   return {
-    totals, refund: over > 0n ? refundable(fromCents(over), settled, invoice) : '0.00', applied: over > 0n ? invoice.balance : totals.total,
+    lines, taxes, totals, refund: over > 0n ? refundable(fromCents(over), settled, invoice) : '0.00', applied: over > 0n ? invoice.balance : totals.total,
   }
 }
 

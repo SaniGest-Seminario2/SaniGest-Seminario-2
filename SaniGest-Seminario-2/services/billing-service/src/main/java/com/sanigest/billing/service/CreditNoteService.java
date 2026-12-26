@@ -113,10 +113,12 @@ public class CreditNoteService {
         if (sent.isPresent() && !sent.get().getStatus().isAccepted()) throw invalid(NOT_ACCEPTED);
 
         boolean withoutItbis = TaxRules.creditNoteExcludesItbis(invoice.getIssueDate(), today);
-        var lines = lines(command, invoice, withoutItbis);
+        var previous = repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(command.companyId(), invoice.getId());
+        var lines = lines(command, invoice, previous, withoutItbis);
         boolean products = lines.stream().anyMatch(l -> l.getCredited().getProductType() == ProductType.PRODUCT);
         var values = command.restock() && !products ? withoutRestock(command) : command;
-        var note = CreditNote.create(values, invoice, lines, issuer, today, withoutItbis, actorId, actorName);
+        var before = previous.stream().map(CreditNote::getNet).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var note = CreditNote.create(values, invoice, lines, issuer, today, withoutItbis, before, actorId, actorName);
         if (note.getTotal().signum() == 0) throw invalid(NO_AMOUNT);
 
         BigDecimal refund = invoice.applyCredit(note.getTotal());
@@ -155,11 +157,11 @@ public class CreditNoteService {
     }
 
     /** Las líneas pedidas, con lo que queda por acreditar de cada una comprobado. */
-    private List<CreditNoteLine> lines(CreateCreditNoteCommand command, Invoice invoice, boolean withoutItbis) {
+    private List<CreditNoteLine> lines(CreateCreditNoteCommand command, Invoice invoice, List<CreditNote> previous,
+            boolean withoutItbis) {
         Map<Integer, BigDecimal> before = new HashMap<>();
-        repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(command.companyId(), invoice.getId())
-            .forEach(n -> n.getLines().forEach(l ->
-                before.merge(l.getInvoiceLine(), l.getCredited().getQuantity(), BigDecimal::add)));
+        previous.forEach(n -> n.getLines().forEach(l ->
+            before.merge(l.getInvoiceLine(), l.getCredited().getQuantity(), BigDecimal::add)));
         var errors = new ValidationErrors();
         var lines = new ArrayList<CreditNoteLine>();
         for (int i = 0; i < command.lines().size(); i++) {

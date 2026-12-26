@@ -135,6 +135,31 @@ class InvoiceGatewayControllerTest {
     }
 
     @Test
+    void forwardsTheIncomeTypeAndOtherTaxes() {
+        var body = invoiceBody();
+        post(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.incomeType").isEqualTo("OPERATIONS");
+        assertFalse(created.getFirst().getInvoice().hasTaxes());
+
+        body.put("incomeType", "RENTAL");
+        body.put("taxes", Map.of("selectiveTax", "1.00", "otherTaxes", "2.00", "legalTip", "18.00"));
+        post(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.incomeType").isEqualTo("RENTAL")
+            .jsonPath("$.data.taxes.selectiveTax").isEqualTo("1.00")
+            .jsonPath("$.data.taxes.otherTaxes").isEqualTo("2.00")
+            .jsonPath("$.data.taxes.legalTip").isEqualTo("18.00");
+
+        body.put("incomeType", "SALARY");
+        body.put("taxes", Map.of("tip", "18.00"));
+        post(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").value(data -> {
+            String text = (String) data;
+            assertTrue(text.contains("incomeType: "), text);
+            assertTrue(text.contains("taxes.tip: campo no permitido"), text);
+        });
+        assertEquals(2, created.size());
+    }
+
+    @Test
     void forwardsHowACashInvoiceWasPaid() {
         var body = invoiceBody();
         body.put("paymentCondition", "CASH");
@@ -422,6 +447,9 @@ class InvoiceGatewayControllerTest {
                     : InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED)
                 .setCreatedBy("16e6b328-d953-4ebc-a277-c301a0ac182d")
                 .setVersion(version)
+                .setIncomeType(input.getIncomeType() == IncomeType.INCOME_TYPE_UNSPECIFIED
+                    ? IncomeType.INCOME_TYPE_OPERATIONS : input.getIncomeType())
+                .setTaxes(input.getTaxes())
                 .addLines(com.sanigest.contract.billing.v1.InvoiceLine.newBuilder().setProductId(PRODUCT)
                     .setProductName("Instalación").setProductType(InvoiceProductType.INVOICE_PRODUCT_TYPE_SERVICE)
                     .setQuantity("2").setUnitPrice("100.00").setDiscountPercent("10.00").setItbisRate("0.00")

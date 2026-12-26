@@ -155,6 +155,8 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         v.put("subtotal", money(text(t, "subtotal")));
         v.put("discount", money(text(t, "discount")));
         v.put("itbis", money(text(t, "itbis")));
+        String addedTaxes = optional(t, "addedTaxes");
+        if (addedTaxes != null) v.put("addedTaxes", money(addedTaxes));
         v.put("total", money(text(t, "total")));
         v.put("contact", companyEmail == null
             ? "Si tiene alguna consulta sobre esta factura, comuníquese con " + companyName + "."

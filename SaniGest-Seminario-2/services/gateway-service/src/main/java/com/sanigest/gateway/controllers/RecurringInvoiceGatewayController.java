@@ -46,7 +46,7 @@ import reactor.core.publisher.Mono;
 public class RecurringInvoiceGatewayController {
 
     private static final Set<String> PROPERTIES = Set.of("customerId", "frequency", "nextDate", "endDate",
-        "creditDays", "notes", "lines");
+        "creditDays", "notes", "lines", "incomeType");
     private static final String IDEMPOTENCY_KEY = InvoiceGatewayController.IDEMPOTENCY_KEY;
 
     private final RecurringInvoiceServiceClient client;
@@ -201,6 +201,7 @@ public class RecurringInvoiceGatewayController {
             .setEndDate(shape.optionalText(json, "endDate"))
             .setCreditDays(shape.optionalInt(json, "creditDays"))
             .setNotes(shape.optionalText(json, "notes"))
+            .setIncomeType(InvoiceGatewayController.incomeType(shape, json))
             .addAllLines(InvoiceGatewayController.lineInputs(json, shape))
             .build();
     }

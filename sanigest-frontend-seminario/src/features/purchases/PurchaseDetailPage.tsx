@@ -13,7 +13,8 @@ import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, Ta
 import { useGetPurchaseQuery } from './api/purchasesApi'
 import { formatBusinessDate, trimPercent } from './model/mappers'
 import { usePurchasesAccess } from './model/purchasesAccess'
-import { ADDED_TAXES, ITBIS_PARTS } from './model/taxes'
+import { ADDED_TAXES } from '@/features/shared-ledger/model/addedTaxes'
+import { ITBIS_PARTS } from './model/taxes'
 import { subtractMoney, toCents } from './model/totals'
 import { netTotal, noteIndicators } from './model/supplierNotes'
 import {

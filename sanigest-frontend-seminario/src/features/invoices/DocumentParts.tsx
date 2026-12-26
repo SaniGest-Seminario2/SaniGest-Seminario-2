@@ -1,4 +1,5 @@
 import { PRODUCT_UNIT_LABELS } from '@/features/products/model/types'
+import { usedTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { trimPercent } from '@/shared/lib/businessDate'
 import type { Amounts } from '@/shared/lib/decimal'
 import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
@@ -46,10 +47,13 @@ export function DocumentLines({ lines }: { lines: readonly InvoiceLine[] }) {
   )
 }
 
-export function DocumentTotals({ lines, totals, totalLabel }: { lines: readonly TaxedLine[]; totals: Amounts; totalLabel: string }) {
+type TotalsProps = { lines: readonly TaxedLine[]; totals: Amounts; taxes?: AddedTaxes; totalLabel: string }
+
+export function DocumentTotals({ lines, totals, taxes, totalLabel }: TotalsProps) {
   const rows = [
     { label: 'Subtotal bruto', amount: totals.subtotal }, { label: 'Descuento', amount: totals.discount },
     ...taxBreakdown(lines), { label: 'ITBIS', amount: totals.itbis },
+    ...(taxes ? usedTaxes(taxes).map(({ name, label }) => ({ label, amount: taxes[name] })) : []),
   ]
   return (
     <dl className={styles.totals} aria-label="Totales">

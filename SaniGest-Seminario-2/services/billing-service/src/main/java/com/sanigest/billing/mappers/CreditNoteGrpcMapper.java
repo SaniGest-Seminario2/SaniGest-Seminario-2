@@ -79,6 +79,7 @@ public class CreditNoteGrpcMapper {
             .setSubtotal(money(n.getSubtotal()))
             .setDiscount(money(n.getDiscount()))
             .setItbis(money(n.getItbis()))
+            .setTaxes(taxes(n.getTaxes()))
             .setTotal(money(n.getTotal()))
             .setRefunded(money(n.getRefunded()))
             .setRefundAccountId(n.getRefundAccountId() == null ? "" : n.getRefundAccountId().toString())

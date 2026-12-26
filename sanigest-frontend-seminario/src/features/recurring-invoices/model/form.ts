@@ -4,7 +4,7 @@ import { toLineFormValues, toLineInput } from '@/features/invoices/model/mappers
 import {
   CUSTOMER_REQUIRED, emptyInvoiceLine, LINE_FORM_FIELDS, NOTES_MAX, saleLinesField, type InvoiceLineFormValues,
 } from '@/features/invoices/model/schemas'
-import { PAYMENT_CONDITIONS, type PaymentCondition } from '@/features/invoices/model/types'
+import { INCOME_TYPES, PAYMENT_CONDITIONS, type IncomeType, type PaymentCondition } from '@/features/invoices/model/types'
 import { PAST_DATE } from '@/features/quotes/model/form'
 import { DATE_MESSAGE } from '@/shared/forms/decimalFields'
 import { optionalText } from '@/shared/forms/fieldSchemas'
@@ -24,6 +24,7 @@ export type RecurringFormValues = {
   paymentCondition: PaymentCondition
   creditDays: string
   notes: string
+  incomeType: IncomeType
   lines: InvoiceLineFormValues[]
 }
 
@@ -36,6 +37,7 @@ export const recurringSchema = (quantityDecimals: number) => z.object({
   paymentCondition: z.enum(PAYMENT_CONDITIONS),
   creditDays: z.string().trim(),
   notes: optionalText(NOTES_MAX),
+  incomeType: z.enum(INCOME_TYPES),
   lines: saleLinesField(quantityDecimals),
 }).superRefine((v, ctx) => {
   if (isIsoDate(v.endDate) && isIsoDate(v.nextDate) && v.endDate < v.nextDate) {
@@ -49,7 +51,7 @@ export const recurringSchema = (quantityDecimals: number) => z.object({
 export type RecurringFormOutput = z.output<ReturnType<typeof recurringSchema>>
 
 export const RECURRING_FORM_FIELDS = [
-  'customerId', 'frequency', 'nextDate', 'endDate', 'paymentCondition', 'creditDays', 'notes', ...LINE_FORM_FIELDS,
+  'customerId', 'frequency', 'nextDate', 'endDate', 'paymentCondition', 'creditDays', 'notes', 'incomeType', ...LINE_FORM_FIELDS,
 ] as Path<RecurringFormValues>[]
 
 /** Al editar una terminada, o una en pausa con la fecha pasada, la próxima factura queda por elegir. */
@@ -57,14 +59,14 @@ export function toRecurringFormValues(recurring: RecurringDetail | undefined, it
   if (!recurring) {
     return {
       customerId: '', frequency: 'MONTHLY', nextDate: todayIso(), endDate: '', paymentCondition: 'CREDIT', creditDays: String(creditTermDays),
-      notes: '', lines: [emptyInvoiceLine(itbisRate)],
+      notes: '', incomeType: 'OPERATIONS', lines: [emptyInvoiceLine(itbisRate)],
     }
   }
   const { nextDate, creditDays } = recurring
   return {
     customerId: recurring.customerId, frequency: recurring.frequency, nextDate: nextDate && nextDate >= todayIso() ? nextDate : '',
     endDate: recurring.endDate ?? '', paymentCondition: creditDays > 0 ? 'CREDIT' : 'CASH', creditDays: String(creditDays || creditTermDays),
-    notes: recurring.notes ?? '', lines: recurring.lines.map(toLineFormValues),
+    notes: recurring.notes ?? '', incomeType: recurring.incomeType, lines: recurring.lines.map(toLineFormValues),
   }
 }
 
@@ -73,5 +75,6 @@ export const toRecurringRequest = (values: RecurringFormOutput): CreateRecurring
   ...(values.endDate ? { endDate: values.endDate } : {}),
   creditDays: values.paymentCondition === 'CREDIT' ? Number(values.creditDays) : 0,
   ...(values.notes ? { notes: values.notes } : {}),
+  incomeType: values.incomeType,
   lines: values.lines.map(toLineInput),
 })

@@ -49,9 +49,11 @@ líneas se resumen en un importe. Si el total no coincide con el de la factura, 
 Implementar `ReceivedInvoiceProvider`, elegirlo en `ElectronicReceptionConfig` y entregar cada documento con
 `ReceivedInvoiceService.receive(companyId, document)`. `respond` debe ser idempotente por factura.
 
+Responder es opcional para la DGII y sus guías no fijan un plazo: sin respuesta, el e-CF se considera aceptado cuando se reporta en el
+606 (preguntas frecuentes, 2.1.6).
+
 ## Pendientes
 
-- Plazo de la DGII para responder: confirmarlo con un contador y avisar antes de que venza.
 - Leer la propina legal, el selectivo y los otros impuestos del e-CF: hoy se escriben a mano en el alta.
 - Notas de crédito y débito de proveedores (E33 y E34).
 - Aviso al llegar una factura, y conservar el XML original.

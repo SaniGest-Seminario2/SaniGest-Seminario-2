@@ -67,10 +67,15 @@ class InvoiceIssuedNotificationIntegrationTest {
 
     static InvoiceIssuedEvent event(UUID invoiceId, String ncf, String footer, String companyTaxId,
             InvoiceIssuedEvent.Electronic electronic) {
+        return event(invoiceId, ncf, footer, companyTaxId, electronic, "1180.00", null);
+    }
+
+    static InvoiceIssuedEvent event(UUID invoiceId, String ncf, String footer, String companyTaxId,
+            InvoiceIssuedEvent.Electronic electronic, String total, String addedTaxes) {
         return InvoiceIssuedEvent.of(Instant.parse("2026-12-23T14:00:00Z"), new InvoiceIssuedEvent.Data(invoiceId, 42,
             "FAC-000007", ncf, "2026-12-23", "2027-01-22", InvoiceIssuedEvent.PaymentCondition.CREDIT, "1000.00",
-            "0.00", "180.00", "1180.00", "Comercial Duarte SRL", "Compras@Duarte.example", "Ferretería <Central>",
-            "ventas@central.example", footer, companyTaxId, electronic));
+            "0.00", "180.00", total, "Comercial Duarte SRL", "Compras@Duarte.example", "Ferretería <Central>",
+            "ventas@central.example", footer, companyTaxId, electronic, addedTaxes));
     }
 
     private InboxProcessingResult deliver(String json) {
@@ -161,9 +166,21 @@ class InvoiceIssuedNotificationIntegrationTest {
     }
 
     @Test
+    void theTipAndOtherTaxesAreShownOnlyWhenTheInvoiceHasThem() {
+        var with = delivered(event(UUID.randomUUID(), null, null, null, null, "1280.00", "100.00"));
+        assertTrue(with.textBody().contains("ITBIS:     RD$ 180.00\nPropina y otros impuestos: RD$ 100.00\nTotal:     RD$ 1,280.00"),
+            with.textBody());
+        assertTrue(with.htmlBody().contains("Propina y otros impuestos"));
+        var without = delivered(event(UUID.randomUUID(), null, null));
+        assertTrue(without.textBody().contains("ITBIS:     RD$ 180.00\nTotal:     RD$ 1,180.00"), without.textBody());
+        assertFalse(without.htmlBody().contains("Propina"));
+    }
+
+    @Test
     void theNewFieldsDoNotChangeTheFingerprintOfOlderEvents() {
         String json = JSON.writeValueAsString(event(UUID.randomUUID(), null, null));
-        String older = json.replace(",\"companyTaxId\":null", "").replace(",\"electronic\":null", "");
+        String older = json.replace(",\"companyTaxId\":null", "").replace(",\"electronic\":null", "")
+            .replace(",\"addedTaxes\":null", "");
         assertNotEquals(json, older);
         assertEquals(validator.validate(json, null).fingerprint(), validator.validate(older, null).fingerprint());
     }

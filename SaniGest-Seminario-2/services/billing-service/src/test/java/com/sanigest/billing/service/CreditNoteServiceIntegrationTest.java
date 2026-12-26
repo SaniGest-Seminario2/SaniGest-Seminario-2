@@ -15,7 +15,9 @@ import com.sanigest.billing.dtos.RegisterPaymentCommand;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.entity.SaleTaxes;
 import com.sanigest.billing.enums.ElectronicStatus;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.MovementOrigin;
@@ -253,14 +255,36 @@ class CreditNoteServiceIntegrationTest {
             new BigDecimal("18"), false);
         var base = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT);
         var invoice = invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, base.customerId(), base.receiptType(),
-            base.paymentCondition(), base.issueDate(), base.dueDate(), null, base.status(), List.of(line), null),
+            base.paymentCondition(), base.issueDate(), base.dueDate(), null, base.status(), List.of(line), null, null,
+            taxes("0.10", "7.77", "9.26")),
             UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
         var itbis = BigDecimal.ZERO;
+        var taxes = SaleTaxes.NONE;
         for (int i = 0; i < 6; i++) {
-            itbis = itbis.add(credit(reload(invoice), List.of(new Line(0, new BigDecimal("0.5"))), CashPayment.NONE).getItbis());
+            var note = credit(reload(invoice), List.of(new Line(0, new BigDecimal("0.5"))), CashPayment.NONE);
+            itbis = itbis.add(note.getItbis());
+            taxes = taxes.plus(note.getTaxes());
+            assertEquals(note.getNet().add(note.getItbis()).add(note.getTaxes().added()), note.getTotal());
         }
         assertMoney("0.00", reload(invoice).getNetTotal());
         assertEquals(invoice.getItbis(), itbis);
+        assertEquals(invoice.getTaxes(), taxes);
+    }
+
+    @Test
+    void theTipAndOtherTaxesAreReturnedInProportionToTheAmount() {
+        var base = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT);
+        var invoice = invoices.create(new CreateInvoiceCommand(taxed(base, IncomeType.OTHER, taxes("23.00", "0", "230.00")),
+            UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
+        assertMoney("2877.00", invoice.getTotal());
+
+        // 900.00 de los 2300.00, y a más de 30 días solo se pierde el ITBIS.
+        var note = creditOn(invoice.getIssueDate().plusDays(31), invoice, List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE);
+        assertEquals(IncomeType.OTHER, note.getIncomeType());
+        assertEquals(taxes("9.00", "0.00", "90.00"), note.getTaxes());
+        assertMoney("0.00", note.getItbis());
+        assertMoney("999.00", note.getTotal());
+        assertMoney("1878.00", reload(invoice).getBalance());
     }
 
     @Test

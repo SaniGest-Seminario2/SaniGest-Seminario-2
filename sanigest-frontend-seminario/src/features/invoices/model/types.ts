@@ -1,3 +1,4 @@
+import type { AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import type { Amounts } from '@/shared/lib/decimal'
 import type { ProductType, ProductUnit } from '@/features/products/model/types'
@@ -12,6 +13,9 @@ export type InvoiceStatus = 'DRAFT' | 'ISSUED'
 export type PaymentStatus = 'PAID' | 'PENDING' | 'PARTIAL'
 export type ReceiptType = 'CONSUMIDOR_FINAL' | 'CREDITO_FISCAL'
 export type PaymentCondition = 'CASH' | 'CREDIT'
+/** Tipo de ingreso que se declara en el 607, en el orden de los códigos de la DGII. */
+export const INCOME_TYPES = ['OPERATIONS', 'FINANCIAL', 'EXTRAORDINARY', 'RENTAL', 'ASSET_SALE', 'OTHER'] as const
+export type IncomeType = (typeof INCOME_TYPES)[number]
 
 /** Filtro de estado del listado: el de pago de las emitidas, o los borradores. */
 export type InvoiceStatusFilter = 'DRAFT' | PaymentStatus
@@ -41,6 +45,10 @@ export type CreateInvoiceRequest = CashPaymentInput & {
   /** Obligatoria con `CREDIT` y ≥ `issueDate`; no se envía con `CASH`. */
   dueDate?: string
   notes?: string
+  /** Sin él, `OPERATIONS`. */
+  incomeType?: IncomeType
+  /** Se suman al total. */
+  taxes?: AddedTaxes
   /** El botón usado: "Guardar borrador" o "Emitir factura". */
   status: InvoiceStatus
   lines: InvoiceLineInput[]
@@ -89,6 +97,9 @@ export type InvoiceDetail = CashPaymentDetail & {
   dueDate: string | null
   notes: string | null
   lines: InvoiceLine[]
+  incomeType: IncomeType
+  /** Dentro de `totals.total`. */
+  taxes: AddedTaxes
   /** Importes que calcula el servidor (regla de redondeo en contract.md). */
   totals: Amounts
   /** Saldo pendiente y estado de cobro: los mueve Cuentas por cobrar. En un borrador, `"0.00"` y `null`. */
@@ -188,6 +199,12 @@ export const ELECTRONIC_STATUS_LABELS: Readonly<Record<ElectronicStatus, string>
   REJECTED: 'Rechazada',
 }
 export const PAYMENT_CONDITION_LABELS: Readonly<Record<PaymentCondition, string>> = { CASH: 'Contado', CREDIT: 'Crédito' }
+export const INCOME_TYPE_LABELS: Readonly<Record<IncomeType, string>> = {
+  OPERATIONS: 'Por operaciones (no financieros)', FINANCIAL: 'Ingresos financieros', EXTRAORDINARY: 'Ingresos extraordinarios',
+  RENTAL: 'Ingresos por arrendamientos', ASSET_SALE: 'Venta de activo depreciable', OTHER: 'Otros ingresos',
+}
+export const INCOME_TYPE_OPTIONS = INCOME_TYPES.map((value) => ({ value, label: INCOME_TYPE_LABELS[value] }))
+export const INCOME_TYPE_HINT = 'Va en el 607. Cámbialo si cobras un alquiler, vendes un activo o no es una venta normal del negocio.'
 /** Serie del NCF de cada comprobante (Norma General 06-2018 de la DGII). */
 export const NCF_SERIES: Readonly<Record<ReceiptType, string>> = { CREDITO_FISCAL: 'B01', CONSUMIDOR_FINAL: 'B02' }
 

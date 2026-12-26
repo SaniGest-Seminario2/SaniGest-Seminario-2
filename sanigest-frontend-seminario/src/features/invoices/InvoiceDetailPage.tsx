@@ -26,7 +26,7 @@ import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import { canBeCredited, creditNotePath, isAnnulled } from './model/creditNotes'
 import { useInvoicesAccess } from './model/invoicesAccess'
-import { DOCUMENT_TITLES, PAYMENT_CONDITION_LABELS, RECEIPT_TYPE_LABELS, type InvoiceDetail } from './model/types'
+import { DOCUMENT_TITLES, INCOME_TYPE_LABELS, PAYMENT_CONDITION_LABELS, RECEIPT_TYPE_LABELS, type InvoiceDetail } from './model/types'
 import styles from './InvoiceDetailPage.module.css'
 
 export const NCF_PENDING = 'Se asigna al emitir'
@@ -113,12 +113,13 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
           ...paymentItems,
           { label: 'Fecha de emisión', value: formatBusinessDate(i.issueDate) },
           { label: 'Fecha de vencimiento', value: i.dueDate && formatBusinessDate(i.dueDate) },
+          ...(i.incomeType === 'OPERATIONS' ? [] : [{ label: 'Tipo de ingreso', value: INCOME_TYPE_LABELS[i.incomeType] }]),
           ...(i.quote ? [{ label: 'Cotización', value: <Link to={quotePath(i.quote.id)}>{i.quote.number}</Link> }] : []),
           ...(i.recurringInvoiceId ? [{ label: 'Origen', value: <Link to={recurringPath(i.recurringInvoiceId)}>Factura recurrente</Link> }] : []),
           { label: 'Observaciones', value: i.notes },
         ]} />
         <DocumentLines lines={i.lines} />
-        <DocumentTotals lines={i.lines} totals={i.totals} totalLabel="Total de la factura" />
+        <DocumentTotals lines={i.lines} totals={i.totals} taxes={i.taxes} totalLabel="Total de la factura" />
         {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={i} /></div>}
       </div>
       <div className={`${styles.actions} ${styles.screenOnly}`}>

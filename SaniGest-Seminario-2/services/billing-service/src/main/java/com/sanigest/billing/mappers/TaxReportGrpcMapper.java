@@ -50,10 +50,11 @@ public class TaxReportGrpcMapper {
         var consumer = report.consumer();
         var response = Sales607Response.newBuilder()
             .setMonth(report.month().toString()).setTaxId(orEmpty(report.taxId()))
-            .setInvoiced(money(totals.invoiced())).setItbis(money(totals.itbis()))
+            .setInvoiced(money(totals.invoiced())).setItbis(money(totals.itbis())).setTaxes(InvoiceGrpcMapper.taxes(totals.taxes()))
             .setItbisWithheld(money(totals.withheld().itbis())).setIsrWithheld(money(totals.withheld().isr()))
             .setConsumer(ConsumerSummary607.newBuilder().setCount(consumer.count()).setAmount(money(consumer.amount()))
-                .setItbis(money(consumer.itbis())).setPaymentForms(toForms(consumer.paymentForms())))
+                .setItbis(money(consumer.itbis())).setTaxes(InvoiceGrpcMapper.taxes(consumer.taxes()))
+                .setPaymentForms(toForms(consumer.paymentForms())))
             .setElectronic(report.electronic()).setDrafts(report.drafts())
             .setAllItbisWithheld(money(report.withheld().itbis())).setAllIsrWithheld(money(report.withheld().isr()));
         report.rows().forEach(r -> response.addRows(toRow(r)));
@@ -81,7 +82,8 @@ public class TaxReportGrpcMapper {
             .setTaxId(orEmpty(r.taxId())).setNcf(r.ncf()).setModifiedNcf(orEmpty(r.modifiedNcf()))
             .setIssueDate(r.issueDate().toString()).setWithheldOn(r.withheldOn() == null ? "" : r.withheldOn().toString())
             .setAmount(money(r.amount())).setItbis(money(r.itbis())).setItbisWithheld(money(r.withheld().itbis()))
-            .setIsrWithheld(money(r.withheld().isr())).setPaymentForms(toForms(r.paymentForms()));
+            .setIsrWithheld(money(r.withheld().isr())).setPaymentForms(toForms(r.paymentForms()))
+            .setIncomeType(InvoiceGrpcMapper.incomeType(r.incomeType())).setTaxes(InvoiceGrpcMapper.taxes(r.taxes()));
         r.problems().forEach(p -> row.addProblems(proto(Problem607.class, "PROBLEM_607_", p)));
         return row.build();
     }

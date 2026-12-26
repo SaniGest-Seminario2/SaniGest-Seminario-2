@@ -31,6 +31,8 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
   formulario muestra el nombre guardado y avisa de que hay que cambiarlo antes de emitir.
 - **Contado** (`features/shared-ledger/model/cashPayment.ts`, común con compras): emitir exige medio de pago y cuenta, y
   referencia con transferencia o cheque. Un borrador puede dejarlos. Con crédito no se muestran ni se envían.
+- **Datos para el 607** (`features/shared-ledger/model/addedTaxes.ts`, común con compras): `incomeType` se envía siempre; `taxes`, solo si la
+  casilla está marcada y alguno tiene importe. La factura debe tener un importe sin ITBIS mayor que 0.
 - **Emitir**: la fecha de emisión no puede ser futura; un borrador sí la admite.
 - **Errores 400**: `shared/forms/fieldPaths.ts#toFormFieldErrors` traduce `lines[0].quantity` a `lines.0.quantity`;
   `lines.N.itbis` del formulario corresponde a `itbisRate`/`itbisExempt`. La secuencia de NCF agotada o vencida
@@ -44,6 +46,7 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 
 - **Notas de crédito** (`model/creditNotes.ts`; docs/credit-note-api.md del backend): el formulario numera las líneas de la
   factura y el servidor las enviadas; `CreditNoteModal` traduce los errores por campo. "Anulada" = `credited` igual al total.
+  La vista previa reparte `taxes` en proporción al importe, como el servidor (`creditedTaxes`).
 
 ## Diferencias encontradas entre la doc y el backend o el frontend
 

@@ -29,8 +29,10 @@ Un mes futuro, y un archivo sin RNC, sin registros válidos o con más de los qu
 | `WITHHOLDING` | Factura de otro mes en la que el cliente retuvo en este: se reenvía con su fecha original |
 
 - **`consumer`:** las B02 menores de RD$250 000 no van en el archivo. Se escriben como totales en el "Resumen General de Facturas de
-  Consumo" de la Oficina Virtual: cantidad, monto, ITBIS y formas de pago.
-- `amount` va sin ITBIS; `paymentForms`, con ITBIS. Lo vendido a crédito se declara a crédito aunque ya esté cobrado. En una nota,
+  Consumo" de la Oficina Virtual: cantidad, monto, ITBIS, `taxes` y formas de pago.
+- `incomeType` es el de la factura; en una nota, el de la factura que modifica. `taxes` (`selectiveTax`, `otherTaxes`, `legalTip`) son los que
+  se escribieron en la factura ([invoice-api.md](invoice-api.md#propina-y-otros-impuestos)).
+- `amount` va sin ITBIS ni `taxes`; `paymentForms`, con todo. Lo vendido a crédito se declara a crédito aunque ya esté cobrado. En una nota,
   lo devuelto lleva su medio y el resto es crédito.
 - Lo retenido suma los cobros **del mes**, y su fecha es la del último. Reglas: [withholdings.md](withholdings.md).
 - `problems` deja la fila **fuera del archivo**, porque la DGII la rechazaría: `TAX_ID` (cliente sin RNC o cédula; una nota no
@@ -63,10 +65,13 @@ Vencen el 15 del mes siguiente.
 
 ## Límites actuales
 
-- El tipo de ingreso es siempre 1, "Ingresos por operaciones". Alquileres, venta de activos y otros hay que cambiarlos a mano.
-- SaniGest no registra, y el archivo deja en blanco: propina legal, impuesto selectivo, otros impuestos o tasas, bonos y permutas.
+- SaniGest no registra, y el archivo deja en blanco, los cobros con bonos o certificados de regalo, permutas y otras formas de venta.
+- Las facturas anteriores a pedir el tipo de ingreso salen como 1, "Ingresos por operaciones".
 - Las facturas desde RD$250 000 exigen el RNC o la cédula del cliente al emitirlas. Las anteriores a esa regla que no lo tengan no
   pueden ir en el archivo.
 - Los archivos **no se han validado** con la herramienta de prevalidación de la DGII.
-- Por confirmar con un contable: si al reenviar una factura por su retención se repite el ITBIS facturado, y si los números de un
-  rango vencido se reportan en el 608 y con qué tipo.
+
+## Criterios que la DGII no detalla
+
+- Una factura que se reenvía por su retención repite el ITBIS facturado.
+- Los números sin usar de un rango vencido no van en el 608: ninguno de sus diez tipos de anulación los contempla.

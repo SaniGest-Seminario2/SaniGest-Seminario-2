@@ -32,6 +32,8 @@ public final class InvoicePolicy {
     static final String DUE_DATE_CASH = "Solo aplica con pago a crédito";
     static final String ONLY_CASH = "Solo se admite con pago de contado";
     static final String ITBIS_RATE = "Debe ser 18, 16 o 0";
+    static final String TAXES_WITHOUT_NET = "Solo se admiten si la factura tiene un importe mayor que 0";
+    static final String TOTAL_TOO_LARGE = "El total excede el máximo permitido";
     static final String EXEMPT_RATE = "Una línea exenta debe tener tasa 0";
 
     private InvoicePolicy() {}
@@ -54,7 +56,23 @@ public final class InvoicePolicy {
         }
         cashPayment(c, errors);
 
-        lines(c.lines(), errors);
+        var amounts = lines(c.lines(), errors);
+        if (amounts != null) taxes(c, amounts, errors);
+    }
+
+    /** Los escribe quien factura: SaniGest no calcula a qué artículos se aplican. */
+    private static void taxes(InvoiceCommand c, InvoiceCalculator.Amounts amounts, ValidationErrors errors) {
+        var t = c.taxes();
+        boolean ok = money(t.selectiveTax(), "taxes.selectiveTax", errors)
+            & money(t.otherTaxes(), "taxes.otherTaxes", errors)
+            & money(t.legalTip(), "taxes.legalTip", errors);
+        if (!ok || t.added().signum() == 0) return;
+        if (amounts.subtotal().compareTo(amounts.discount()) == 0) {
+            // Una nota de crédito los reparte según el importe: sin él no se podrían acreditar.
+            errors.reject("taxes", TAXES_WITHOUT_NET);
+        } else if (amounts.total().add(t.added()).compareTo(MAX_AMOUNT) >= 0) {
+            errors.reject("taxes", TOTAL_TOO_LARGE);
+        }
     }
 
     static void notes(String notes, ValidationErrors errors) {
@@ -84,10 +102,11 @@ public final class InvoicePolicy {
         }
     }
 
-    static void lines(List<InvoiceLineCommand> lines, ValidationErrors errors) {
+    /** @return la suma de las líneas; {@code null} si alguna no es válida */
+    static InvoiceCalculator.Amounts lines(List<InvoiceLineCommand> lines, ValidationErrors errors) {
         if (lines.isEmpty() || lines.size() > MAX_LINES) {
             errors.reject("lines", "Debe tener entre 1 y " + MAX_LINES + " líneas");
-            return;
+            return null;
         }
         var amounts = new ArrayList<InvoiceCalculator.Amounts>();
         for (int i = 0; i < lines.size(); i++) {
@@ -113,10 +132,13 @@ public final class InvoicePolicy {
                 }
             }
         }
-        if (amounts.size() == lines.size()
-                && InvoiceCalculator.sum(amounts).subtotal().compareTo(MAX_AMOUNT) >= 0) {
-            errors.reject("lines", "El total excede el máximo permitido");
+        if (amounts.size() < lines.size()) return null;
+        var sum = InvoiceCalculator.sum(amounts);
+        if (sum.subtotal().compareTo(MAX_AMOUNT) >= 0) {
+            errors.reject("lines", TOTAL_TOO_LARGE);
+            return null;
         }
+        return sum;
     }
 
     static boolean positive(BigDecimal value, String field, ValidationErrors errors) {

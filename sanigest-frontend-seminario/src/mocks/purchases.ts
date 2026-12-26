@@ -10,7 +10,8 @@ import {
 import {
   addMoney, calculateExpense, calculateLine, halfOf, subtractMoney, sumAmounts, toCents,
 } from '@/features/purchases/model/totals'
-import { NO_TAXES, taxesFormValues, withTaxes, type PurchaseTaxes } from '@/features/purchases/model/taxes'
+import { NO_TAXES, taxesFormValues, type PurchaseTaxes } from '@/features/purchases/model/taxes'
+import { withTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import {
   PURCHASE_TYPES, STATUS_FILTERS, type CreatePurchaseRequest, type ExpenseCategory, type PaymentStatus, type PurchaseDetail, type PurchaseLine,
   type PurchaseReceptions, type Reception, type ReceptionStatus,

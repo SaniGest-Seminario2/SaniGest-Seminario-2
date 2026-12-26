@@ -26,6 +26,11 @@ ALTER TABLE credit_notes ADD CONSTRAINT ck_credit_notes_values
     CHECK (company_id > 0 AND subtotal >= 0 AND discount >= 0 AND itbis >= 0 AND total > 0
         AND refunded BETWEEN 0 AND total AND ncf ~ '^(B04[0-9]{8}|E34[0-9]{10})$');
 
+-- Los de la factura, en proporcion a lo acreditado. Sin valor es cero.
+ALTER TABLE credit_notes DROP CONSTRAINT IF EXISTS ck_credit_notes_taxes;
+ALTER TABLE credit_notes ADD CONSTRAINT ck_credit_notes_taxes
+    CHECK (COALESCE(selective_tax, 0) >= 0 AND COALESCE(other_taxes, 0) >= 0 AND COALESCE(legal_tip, 0) >= 0);
+
 -- Una devolucion de dinero lleva medio y cuenta; sin devolucion, ninguno.
 ALTER TABLE credit_notes DROP CONSTRAINT IF EXISTS ck_credit_notes_refund;
 ALTER TABLE credit_notes ADD CONSTRAINT ck_credit_notes_refund

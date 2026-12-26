@@ -41,8 +41,9 @@ Notification (InvoiceIssuedEventValidator → Inbox → InvoiceIssuedEventHandle
   o reentregas.
 - Es un snapshot tomado al emitir: el correo no cambia si después cambian el cliente o la empresa.
 - Fechas en `yyyy-MM-dd`; importes como texto con dos decimales. El pie se envía en una sola línea.
-- Opcionales: `ncf`, `dueDate`, `companyEmail`, `invoiceFooter`, `companyTaxId` y `electronic`. Sin NCF, el correo dice "Sin comprobante
+- Opcionales: `ncf`, `dueDate`, `companyEmail`, `invoiceFooter`, `companyTaxId`, `addedTaxes` y `electronic`. Sin NCF, el correo dice "Sin comprobante
   fiscal"; sin pie, dice "Gracias por su preferencia.".
+- `addedTaxes` es la suma de la propina legal y los otros impuestos, ya dentro de `total`. Solo viene si la factura los tiene.
 - `electronic` (`securityCode`, `qrUrl`, `signedAt`, `simulated`) solo viene en una electrónica aceptada. La dirección
   del QR debe ser `https`. Los eventos anteriores a estos dos campos se siguen aceptando igual.
 

@@ -4,6 +4,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { DocumentLines, DocumentTotals } from '@/features/invoices/DocumentParts'
 import styles from '@/features/invoices/InvoiceDetailPage.module.css'
+import { INCOME_TYPE_LABELS } from '@/features/invoices/model/types'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { getErrorMessage } from '@/shared/api'
@@ -75,6 +76,7 @@ function RecurringCard({ recurring: r, listPath }: { recurring: RecurringDetail;
           { label: 'Próxima factura', value: r.status === 'ACTIVE' ? formatBusinessDate(r.nextDate) : '—' },
           { label: 'Fecha de fin', value: r.endDate ? formatBusinessDate(r.endDate) : 'Sin fin' },
           { label: 'Condición de pago', value: r.creditDays > 0 ? `Crédito a ${r.creditDays} ${r.creditDays === 1 ? 'día' : 'días'}` : 'Contado' },
+          { label: 'Tipo de ingreso', value: INCOME_TYPE_LABELS[r.incomeType] },
           { label: 'Última factura creada', value: r.lastInvoice && <Link to={`/invoices/${r.lastInvoice.id}`}>{r.lastInvoice.number}</Link> },
           { label: 'Observaciones', value: r.notes },
         ]} />

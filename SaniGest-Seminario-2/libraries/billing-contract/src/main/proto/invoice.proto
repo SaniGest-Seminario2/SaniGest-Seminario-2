@@ -202,6 +202,24 @@ enum PaymentMethod {
   PAYMENT_METHOD_CHECK = 4;                   // Exige referencia
 }
 
+// Tipo de ingreso de la DGII, para el 607 y el e-CF.
+enum IncomeType {
+  INCOME_TYPE_UNSPECIFIED = 0;                // En una escritura, OPERATIONS
+  INCOME_TYPE_OPERATIONS = 1;                 // Por operaciones (no financieros)
+  INCOME_TYPE_FINANCIAL = 2;
+  INCOME_TYPE_EXTRAORDINARY = 3;
+  INCOME_TYPE_RENTAL = 4;                     // Arrendamientos
+  INCOME_TYPE_ASSET_SALE = 5;                 // Venta de activo depreciable
+  INCOME_TYPE_OTHER = 6;
+}
+
+// Lo que se cobra además del importe y su ITBIS. Se suma al total. Vacío = 0; hasta 2 decimales.
+message SaleTaxes {
+  string selective_tax = 1;                   // Impuesto selectivo al consumo
+  string other_taxes = 2;                     // Otros impuestos o tasas
+  string legal_tip = 3;                       // Propina legal
+}
+
 // Campos editables, comunes al alta y la edición. El actor y el NCF nunca viajan en el mensaje.
 message InvoiceInput {
   int64 company_id = 1;
@@ -218,6 +236,8 @@ message InvoiceInput {
   PaymentMethod payment_method = 10;
   string payment_account_id = 11;             // UUID de una cuenta de dinero activa
   string payment_reference = 12;              // Obligatoria al emitir con TRANSFER y CHECK (máx. 50)
+  IncomeType income_type = 13;
+  SaleTaxes taxes = 14;
 }
 
 message CreateInvoiceRequest {
@@ -312,6 +332,8 @@ message InvoiceResponse {
   string quote_id = 36;                       // Cotización de la que salió (sus precios se respetan); vacío si no
   string quote_number = 37;
   string recurring_invoice_id = 38;           // Factura recurrente que la creó (sus precios se respetan); vacío si no
+  IncomeType income_type = 39;
+  SaleTaxes taxes = 40;                       // Dentro de total
 }
 
 // Datos de la empresa al emitir que exige la DGII en el documento impreso, además del nombre y el RNC. Vacíos sin valor.
@@ -387,6 +409,7 @@ message CreditNote {
   ElectronicInvoice electronic = 25;          // Ausente si no es electrónica
   IssuerDetails issuer = 26;                  // Ausente en las anteriores a guardarlos
   bool itbis_excluded = 27;                   // Emitida a más de 30 días de la factura: no devuelve el ITBIS
+  SaleTaxes taxes = 28;                       // Los de la factura en proporción a lo acreditado; dentro de total
 }
 
 message InvoiceSummary {

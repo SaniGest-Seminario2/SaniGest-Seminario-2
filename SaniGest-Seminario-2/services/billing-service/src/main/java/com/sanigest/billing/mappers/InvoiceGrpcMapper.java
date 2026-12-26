@@ -15,6 +15,8 @@ import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.entity.IssuerDetails;
+import com.sanigest.billing.entity.SaleTaxes;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceListStatus;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceSort;
@@ -78,6 +80,7 @@ public class InvoiceGrpcMapper {
     private static final String RECEIPT_TYPE = "INVOICE_RECEIPT_TYPE_";
     private static final String PAYMENT_CONDITION = "INVOICE_PAYMENT_CONDITION_";
     private static final String METHOD = "PAYMENT_METHOD_";
+    private static final String INCOME_TYPE = "INCOME_TYPE_";
     static final String PAYMENT_STATUS = "INVOICE_PAYMENT_STATUS_";
     private static final String PRODUCT_TYPE = "INVOICE_PRODUCT_TYPE_";
 
@@ -162,9 +165,31 @@ public class InvoiceGrpcMapper {
             new CashPayment(
                 toDomain(PaymentMethod.class, input.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
                 uuid(input.getPaymentAccountId(), "paymentAccount", errors),
-                blankToNull(input.getPaymentReference())));
+                blankToNull(input.getPaymentReference())),
+            incomeType(input.getIncomeType(), errors),
+            taxes(input.getTaxes(), errors));
         InvoicePolicy.validate(values, errors);
         return values;
+    }
+
+    /** Sin valor, {@code null}: por operaciones. */
+    static IncomeType incomeType(com.sanigest.contract.billing.v1.IncomeType value, ValidationErrors errors) {
+        return toDomain(IncomeType.class, value, INCOME_TYPE, null, "incomeType", errors);
+    }
+
+    static com.sanigest.contract.billing.v1.IncomeType incomeType(IncomeType value) {
+        return proto(com.sanigest.contract.billing.v1.IncomeType.class, INCOME_TYPE, value);
+    }
+
+    /** Lo ausente es cero. */
+    private static SaleTaxes taxes(com.sanigest.contract.billing.v1.SaleTaxes t, ValidationErrors errors) {
+        return new SaleTaxes(decimal(t.getSelectiveTax(), "taxes.selectiveTax", errors),
+            decimal(t.getOtherTaxes(), "taxes.otherTaxes", errors), decimal(t.getLegalTip(), "taxes.legalTip", errors));
+    }
+
+    static com.sanigest.contract.billing.v1.SaleTaxes taxes(SaleTaxes t) {
+        return com.sanigest.contract.billing.v1.SaleTaxes.newBuilder().setSelectiveTax(money(t.selectiveTax()))
+            .setOtherTaxes(money(t.otherTaxes())).setLegalTip(money(t.legalTip())).build();
     }
 
     static List<InvoiceLineCommand> lines(List<InvoiceLineInput> input, ValidationErrors errors) {
@@ -300,6 +325,8 @@ public class InvoiceGrpcMapper {
             .setCredited(money(i.getCredited()))
             .setIsrWithheld(money(i.getIsrWithheld()))
             .setItbisWithheld(money(i.getItbisWithheld()))
+            .setIncomeType(incomeType(i.getIncomeType()))
+            .setTaxes(taxes(i.getTaxes()))
             .setPaymentStatus(paymentStatus(i))
             .setCreatedBy(i.getCreatedBy().toString())
             .setVersion(i.getVersion());

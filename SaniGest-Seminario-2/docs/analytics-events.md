@@ -29,6 +29,9 @@ y el consumidor deduplica por él.
 | `subtotal`, `discount`, `itbis`, `total` | texto decimal con 2 decimales |
 | `lines[]` | `productId`, `productName`, `itemType` (`PRODUCT`/`SERVICE`), `quantity`, `unitPrice` e importes de la línea |
 
+`total` incluye la [propina y otros impuestos](invoice-api.md#propina-y-otros-impuestos) de la factura, que no van en ninguna línea ni son ingreso:
+puede superar `subtotal − discount + itbis`. Lo mismo vale para lo acreditado.
+
 Incluye productos **y** servicios (a diferencia de `inventory.stock-movements.v1`, que solo lleva productos).
 
 ## `billing.sale.credited` v1 — `SaleCreditedEvent`

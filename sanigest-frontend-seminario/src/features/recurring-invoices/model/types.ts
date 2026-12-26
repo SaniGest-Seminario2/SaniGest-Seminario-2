@@ -1,4 +1,4 @@
-import type { InvoiceLine, InvoiceLineInput } from '@/features/invoices/model/types'
+import type { IncomeType, InvoiceLine, InvoiceLineInput } from '@/features/invoices/model/types'
 import type { Amounts } from '@/shared/lib/decimal'
 
 /** Contrato de facturas recurrentes (docs/recurring-invoice-api.md del backend). */
@@ -31,6 +31,8 @@ export type CreateRecurringRequest = {
   /** Días para pagar; 0 si es de contado. */
   creditDays: number
   notes?: string
+  /** El de sus facturas. Sin él, `OPERATIONS`. */
+  incomeType?: IncomeType
   lines: InvoiceLineInput[]
 }
 export type UpdateRecurringRequest = CreateRecurringRequest & { version: number }
@@ -48,6 +50,7 @@ export type RecurringDetail = {
   endDate: string | null
   creditDays: number
   notes: string | null
+  incomeType: IncomeType
   lines: InvoiceLine[]
   totals: Amounts
   /** Último borrador creado. */

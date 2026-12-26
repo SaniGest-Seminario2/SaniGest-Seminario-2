@@ -20,6 +20,7 @@ import com.sanigest.billing.messaging.InvoiceMailOutbox;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.billing.messaging.SaleRecordedOutbox;
 import com.sanigest.billing.enums.ElectronicStatus;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
@@ -155,7 +156,8 @@ public class InvoiceService {
     @Transactional(propagation = Propagation.MANDATORY)
     public Invoice createDraft(Quote quote, LocalDate today, UUID actorId) {
         var customer = new InvoiceCustomer(quote.getCustomerId(), quote.getCustomerName(), quote.getCustomerTaxId(), true);
-        var invoice = draft(quote.getCompanyId(), customer, today, 0, quote.getNotes(), quote.getLines(), actorId);
+        var invoice = draft(quote.getCompanyId(), customer, today, 0, quote.getNotes(), quote.getLines(),
+            IncomeType.OPERATIONS, actorId);
         invoice.fromQuote(quote);
         return repository.saveAndFlush(invoice);
     }
@@ -166,14 +168,14 @@ public class InvoiceService {
         var customer = new InvoiceCustomer(recurring.getCustomerId(), recurring.getCustomerName(),
             recurring.getCustomerTaxId(), true);
         var invoice = draft(recurring.getCompanyId(), customer, recurring.getNextDate(), recurring.getCreditDays(),
-            recurring.getNotes(), recurring.getLines(), recurring.getCreatedBy());
+            recurring.getNotes(), recurring.getLines(), recurring.getIncomeType(), recurring.getCreatedBy());
         invoice.fromRecurring(recurring);
         return repository.saveAndFlush(invoice);
     }
 
     /** Sin guardar. Comprobante según el documento del cliente; {@code creditDays} 0 es de contado. */
     private Invoice draft(long companyId, InvoiceCustomer customer, LocalDate issueDate, int creditDays, String notes,
-            List<InvoiceLine> source, UUID actorId) {
+            List<InvoiceLine> source, IncomeType incomeType, UUID actorId) {
         var items = new HashMap<UUID, CatalogItem>();
         source.forEach(l -> items.put(l.getProductId(),
             new CatalogItem(l.getProductName(), l.getProductType(), true, null, l.getUnitPrice(), l.getUnit())));
@@ -182,7 +184,8 @@ public class InvoiceService {
         var values = new InvoiceCommand(companyId, customer.id(),
             customer.taxId() == null ? InvoiceReceiptType.CONSUMIDOR_FINAL : InvoiceReceiptType.CREDITO_FISCAL,
             creditDays == 0 ? PaymentCondition.CASH : PaymentCondition.CREDIT, issueDate,
-            creditDays == 0 ? null : issueDate.plusDays(creditDays), notes, InvoiceStatus.DRAFT, lines, null);
+            creditDays == 0 ? null : issueDate.plusDays(creditDays), notes, InvoiceStatus.DRAFT, lines, null,
+            incomeType, null);
         return Invoice.create(UUID.randomUUID(), values, numbers.next(companyId), null, customer, items, null, actorId);
     }
 

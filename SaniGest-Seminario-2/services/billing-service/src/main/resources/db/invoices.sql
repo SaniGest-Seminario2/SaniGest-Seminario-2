@@ -98,6 +98,11 @@ ALTER TABLE invoices ADD CONSTRAINT ck_invoices_amounts
     CHECK (subtotal >= 0 AND discount >= 0 AND itbis >= 0 AND total >= 0 AND balance >= 0
         AND COALESCE(credited, 0) BETWEEN 0 AND total AND balance <= total - COALESCE(credited, 0));
 
+-- Propina legal y otros impuestos, dentro del total (misma regla que InvoicePolicy). Sin valor es cero.
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_taxes;
+ALTER TABLE invoices ADD CONSTRAINT ck_invoices_taxes
+    CHECK (COALESCE(selective_tax, 0) >= 0 AND COALESCE(other_taxes, 0) >= 0 AND COALESCE(legal_tip, 0) >= 0);
+
 -- Vencimiento: obligatorio con CREDIT (no anterior a la emision); sin vencimiento con CASH (misma regla que
 -- InvoicePolicy).
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_due_date;

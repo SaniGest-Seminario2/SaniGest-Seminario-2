@@ -29,8 +29,8 @@ import tools.jackson.databind.JsonNode;
  * reutiliza el parser y los lectores.
  * <p>
  * Los opcionales ({@code ncf}, {@code dueDate}, {@code companyEmail}, {@code invoiceFooter}) pueden faltar o ser
- * {@code null}; en el fingerprint cuentan como texto vacío. {@code companyTaxId} y {@code electronic} se añadieron
- * después: entran en el fingerprint solo si vienen, así el de los eventos anteriores no cambia.
+ * {@code null}; en el fingerprint cuentan como texto vacío. {@code companyTaxId}, {@code electronic} y
+ * {@code addedTaxes} se añadieron después: entran en el fingerprint solo si vienen, así el de los eventos anteriores no cambia.
  */
 @Component
 public class InvoiceIssuedEventValidator implements IncomingEventValidator {
@@ -103,6 +103,7 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
 
         String companyTaxId = optional(data, "companyTaxId", 11, eventId);
         InvoiceIssuedEvent.Electronic electronic = electronic(data, eventId);
+        String addedTaxes = optional(data, "addedTaxes", 20, eventId);
 
         var canonical = new ArrayList<>(Arrays.asList(
             eventId.toString(), eventType, Integer.toString(eventVersion), EventValidator.iso(occurredAt), aggregateType,
@@ -116,6 +117,9 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
             canonical.addAll(List.of(empty(electronic.securityCode()), empty(electronic.qrUrl()),
                 electronic.signedAt() == null ? "" : EventValidator.iso(electronic.signedAt()),
                 Boolean.toString(electronic.simulated())));
+        }
+        if (addedTaxes != null) {
+            canonical.add("addedTaxes=" + addedTaxes);
         }
         String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, canonical);
         var identified = new InvalidEventException.Identified(eventId, eventType, eventVersion, occurredAt,
@@ -155,6 +159,9 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
                 throw new InvalidEventException("INVALID_AMOUNT", identified);
             }
         }
+        if (addedTaxes != null && !AMOUNT.matcher(addedTaxes).matches()) {
+            throw new InvalidEventException("INVALID_AMOUNT", identified);
+        }
         if (!name(customerName, NAME_MAX) || !name(companyName, NAME_MAX)) {
             throw new InvalidEventException("INVALID_NAME", identified);
         }
@@ -173,7 +180,7 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
         var event = new InvoiceIssuedEvent(eventId, eventType, eventVersion, occurredAt, aggregateType, aggregateId,
             new InvoiceIssuedEvent.Data(invoiceId, companyId, number, ncf, issueDate, dueDate, condition, subtotal,
                 discount, itbis, total, customerName, recipientEmail, companyName, companyEmail, invoiceFooter,
-                companyTaxId, electronic));
+                companyTaxId, electronic, addedTaxes));
         return new ValidatedEvent(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE, aggregateType,
             aggregateId, fingerprint, event);
     }

@@ -5,13 +5,16 @@ import {
 } from 'react-hook-form'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { CustomerPicker } from '@/features/customers/CustomerPicker'
+import { AddedTaxesFields } from '@/features/shared-ledger/AddedTaxesFields'
 import { CashPaymentFields } from '@/features/shared-ledger/CashPaymentFields'
+import { addedTaxesOf, usedTaxes, withTaxes, type AddedTaxesFormValues } from '@/features/shared-ledger/model/addedTaxes'
 import { cashPaymentIssues, type CashPaymentValues } from '@/features/shared-ledger/model/cashPayment'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { todayIso } from '@/shared/lib/businessDate'
+import { taxableOf } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import {
   Badge, Button, ConfirmDialog, Panel, SelectField, TextAreaField, TextField,
@@ -24,7 +27,7 @@ import {
   type InvoiceFormOutput, type InvoiceFormValues,
 } from './model/schemas'
 import {
-  PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, RECEIPT_TYPE_LABELS, RECEIPT_TYPES,
+  INCOME_TYPE_HINT, INCOME_TYPE_OPTIONS, PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, RECEIPT_TYPE_LABELS, RECEIPT_TYPES,
   type InvoiceDetail, type InvoiceStatus, type PaymentCondition,
 } from './model/types'
 import { insufficientStock, linesOverStock, type StockByProduct } from './model/stock'
@@ -35,6 +38,7 @@ import styles from './InvoiceForm.module.css'
 
 export const PRELIMINARY_NOTE = 'Cálculos preliminares; el servidor confirma los importes al guardar.'
 export const SERVER_TOTALS_NOTE = 'Importes calculados por el servidor al guardar el borrador.'
+export const ADDED_TAXES_LABEL = 'La factura cobra propina legal, selectivo u otros impuestos'
 export const NO_TAX_ID_HINT = 'Crédito fiscal no disponible: el cliente no tiene RNC ni cédula registrados.'
 export const ISSUE_WARNING = 'Se asignará un NCF y la factura no podrá editarse.'
 
@@ -74,6 +78,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
     control, name: ['customerId', 'customerTaxId', 'paymentCondition', 'issueDate'],
   })
   const watchedLines = useWatch({ control, name: 'lines' })
+  const watchedTaxes = useWatch({ control, name: 'taxes' })
   const [stocks, setStocks] = useState<StockByProduct>({})
 
   /**
@@ -102,7 +107,8 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
 
   // Un borrador sin tocar muestra los importes del servidor; al editarlo, la vista previa.
   const showServerTotals = draft !== undefined && !isDirty
-  const totals = showServerTotals ? draft.totals : previewTotals(watchedLines)
+  const taxes = showServerTotals ? draft.taxes : addedTaxesOf(watchedTaxes)
+  const totals = showServerTotals ? draft.totals : withTaxes(previewTotals(watchedLines), taxes)
   const lineAmounts = watchedLines.map((line, i) => (showServerTotals && draft.lines[i] ? draft.lines[i] : previewLine(line)))
 
   const receiptOptions = RECEIPT_TYPES.map((value) => ({
@@ -181,6 +187,14 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
         <SaleLinesFields companyId={companyId} itbisRate={itbisRate} savedLines={draft?.lines} amounts={lineAmounts}
           stocks={stocks} onStocks={setStocks} fixedPrices={agreed?.prices} fixedPriceHint={agreed?.hint} />
 
+        <div className={styles.section}><h3>Datos para el 607</h3></div>
+        <div className={styles.taxes}>
+          <SelectField label="Tipo de ingreso" required options={INCOME_TYPE_OPTIONS} hint={INCOME_TYPE_HINT} {...register('incomeType')}
+            error={errors.incomeType?.message} />
+          <AddedTaxesFields control={control as unknown as Control<{ taxes: AddedTaxesFormValues }>} label={ADDED_TAXES_LABEL} net={taxableOf(totals)}
+            className={styles.general} />
+        </div>
+
         <div className={styles.notes}>
           <TextAreaField label="Observaciones" placeholder="Condiciones, garantía o información adicional para el cliente..." rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
         </div>
@@ -189,6 +203,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
           <div><dt>Subtotal bruto</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
           <div><dt>Descuento</dt><dd>{formatMoney(totals.discount)}</dd></div>
           <div><dt>ITBIS</dt><dd>{formatMoney(totals.itbis)}</dd></div>
+          {usedTaxes(taxes).map(({ name, label }) => <div key={name}><dt>{label}</dt><dd>{formatMoney(taxes[name])}</dd></div>)}
           <div className={styles.total}><dt>Total de la factura</dt><dd>{formatMoney(totals.total)}</dd></div>
         </dl>
         <InvoiceQuotaNotice companyId={companyId} />

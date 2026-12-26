@@ -1,4 +1,6 @@
 import { Link } from 'react-router'
+import { INCOME_TYPE_LABELS } from '@/features/invoices/model/types'
+import { addedTaxes, usedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { Indicators } from '@/shared/components/Indicators'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney, formatMoneyAmount } from '@/shared/lib/money'
@@ -29,12 +31,24 @@ const ROWS: readonly Column<Row607>[] = [
   },
   { key: 'customer', header: 'Cliente', render: (r) => <>{r.customerName}<small className={styles.detail}>{r.taxId ?? 'Sin RNC ni cédula'}</small></> },
   { key: 'date', header: 'Fecha', render: (r) => formatBusinessDate(r.issueDate) },
-  { key: 'amount', header: 'Monto sin ITBIS', render: (r) => formatMoneyAmount(r.amount) },
+  {
+    key: 'amount', header: 'Monto sin ITBIS',
+    render: (r) => <>{formatMoneyAmount(r.amount)}{r.incomeType !== 'OPERATIONS' && <small className={styles.detail}>{INCOME_TYPE_LABELS[r.incomeType]}</small>}</>,
+  },
   { key: 'itbis', header: 'ITBIS', render: (r) => formatMoneyAmount(r.itbis) },
   { key: 'itbisWithheld', header: 'ITBIS retenido', render: (r) => formatMoneyAmount(r.itbisWithheld) },
   {
     key: 'isrWithheld', header: 'ISR retenido',
     render: (r) => <>{formatMoneyAmount(r.isrWithheld)}{r.withheldOn && <small className={styles.detail}>{formatBusinessDate(r.withheldOn)}</small>}</>,
+  },
+  {
+    key: 'taxes', header: 'Otros impuestos y propina',
+    render: (r) => (
+      <>
+        {formatMoneyAmount(addedTaxes(r.taxes))}
+        {usedTaxes(r.taxes).map((t) => <small key={t.name} className={styles.detail}>{t.short}: {formatMoneyAmount(r.taxes[t.name])}</small>)}
+      </>
+    ),
   },
   {
     key: 'payment', header: 'Forma de pago',
@@ -76,6 +90,7 @@ function Report({ companyId, report }: { companyId: number; report: Report607 })
     <>
       <Indicators items={[
         { label: 'Facturado sin ITBIS', value: formatMoney(totals.invoiced) }, { label: 'ITBIS facturado', value: formatMoney(totals.itbis) },
+        ...usedTaxes(totals.taxes).map(({ name, label }) => ({ label, value: formatMoney(totals.taxes[name]) })),
         { label: 'ITBIS que te retuvieron', value: formatMoney(totals.itbisWithheld) },
         { label: 'ISR que te retuvieron', value: formatMoney(totals.isrWithheld) },
       ]} />
@@ -124,8 +139,11 @@ function Report({ companyId, report }: { companyId: number; report: Report607 })
                 <tr><th scope="row">Cantidad de facturas</th><td>{consumer.count}</td></tr>
                 <tr><th scope="row">Monto facturado sin ITBIS</th><td>{formatMoney(consumer.amount)}</td></tr>
                 <tr><th scope="row">ITBIS facturado</th><td>{formatMoney(consumer.itbis)}</td></tr>
+                {usedTaxes(consumer.taxes).map(({ name, label }) => (
+                  <tr key={name}><th scope="row">{label}</th><td>{formatMoney(consumer.taxes[name])}</td></tr>
+                ))}
                 {usedPaymentForms(consumer.paymentForms).map((form) => (
-                  <tr key={form}><th scope="row">{PAYMENT_FORM_LABELS[form]}, con ITBIS</th><td>{formatMoney(consumer.paymentForms[form])}</td></tr>
+                  <tr key={form}><th scope="row">{PAYMENT_FORM_LABELS[form]}, con ITBIS y demás impuestos</th><td>{formatMoney(consumer.paymentForms[form])}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -139,9 +157,9 @@ function Report({ companyId, report }: { companyId: number; report: Report607 })
         </p>
       )}
       <p className={styles.note}>
-        Los totales incluyen lo que no va en el archivo por un problema. Las notas de crédito restan, y las facturas de otro mes solo cuentan en lo retenido. Todo se declara como
-        “Ingresos por operaciones”: si vendiste activos, cobraste alquileres u otro tipo de ingreso, cámbialo antes de enviar. El archivo deja en blanco lo
-        que SaniGest no registra: propina legal, impuesto selectivo, otros impuestos o tasas, bonos y permutas.
+        Los totales incluyen lo que no va en el archivo por un problema. Las notas de crédito restan, y las facturas de otro mes solo cuentan en lo retenido. El tipo de
+        ingreso, la propina legal y los demás impuestos son los que se escribieron en cada factura. El archivo deja en blanco lo que SaniGest no registra:
+        cobros con bonos y permutas.
       </p>
     </>
   )

@@ -35,7 +35,7 @@ function build(companyId: number, request: CreateRecurringRequest) {
   return {
     customerId: request.customerId, customerName: customer?.fullName ?? 'Cliente', customerTaxId: customer?.taxId ?? null,
     frequency: request.frequency, nextDate: request.nextDate, endDate: request.endDate ?? null, creditDays: request.creditDays,
-    notes: request.notes ?? null, lines, totals: sumAmounts(lines),
+    notes: request.notes ?? null, incomeType: request.incomeType ?? 'OPERATIONS', lines, totals: sumAmounts(lines),
   }
 }
 
@@ -77,6 +77,7 @@ function validate(companyId: number, raw: unknown): { errors: string[] } | { req
   const parsed = recurringSchema(QUANTITY_MAX_DECIMALS).safeParse({
     customerId: body.customerId ?? '', frequency: body.frequency, nextDate: body.nextDate ?? '', endDate: body.endDate ?? '',
     paymentCondition: body.creditDays ? 'CREDIT' : 'CASH', creditDays: String(body.creditDays ?? 0), notes: body.notes ?? '',
+    incomeType: body.incomeType ?? 'OPERATIONS',
     lines: toFormLines(body.lines),
   })
   const errors = saleErrors(companyId, body, parsed.error?.issues ?? [])

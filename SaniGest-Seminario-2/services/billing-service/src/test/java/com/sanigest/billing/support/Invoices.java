@@ -5,6 +5,8 @@ import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceLineCommand;
+import com.sanigest.billing.entity.SaleTaxes;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
@@ -49,7 +51,17 @@ public final class Invoices {
             PaymentCondition condition) {
         return new InvoiceCommand(companyId, CUSTOMER, receiptType, condition, ISSUE_DATE,
             condition == PaymentCondition.CREDIT ? ISSUE_DATE.plusDays(30) : null, "Entrega en tienda", status,
-            lines(), condition == PaymentCondition.CASH ? paid(companyId) : null);
+            lines(), condition == PaymentCondition.CASH ? paid(companyId) : null, null, null);
+    }
+
+    /** La misma factura con otro tipo de ingreso y lo que cobra además del importe. */
+    public static InvoiceCommand taxed(InvoiceCommand c, IncomeType incomeType, SaleTaxes taxes) {
+        return new InvoiceCommand(c.companyId(), c.customerId(), c.receiptType(), c.paymentCondition(), c.issueDate(),
+            c.dueDate(), c.notes(), c.status(), c.lines(), c.cashPayment(), incomeType, taxes);
+    }
+
+    public static SaleTaxes taxes(String selectiveTax, String otherTaxes, String legalTip) {
+        return new SaleTaxes(new BigDecimal(selectiveTax), new BigDecimal(otherTaxes), new BigDecimal(legalTip));
     }
 
     /** Cobrada en efectivo en {@link #account}. */

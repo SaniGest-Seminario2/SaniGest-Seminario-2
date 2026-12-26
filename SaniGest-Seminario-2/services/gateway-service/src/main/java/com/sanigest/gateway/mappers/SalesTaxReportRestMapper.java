@@ -20,9 +20,10 @@ public final class SalesTaxReportRestMapper {
         var consumer = r.getConsumer();
         return new Report607Body(r.getMonth(), emptyToNull(r.getTaxId()),
             r.getRowsList().stream().map(SalesTaxReportRestMapper::row).toList(),
-            new Report607Body.Totals(r.getInvoiced(), r.getItbis(), r.getItbisWithheld(), r.getIsrWithheld()),
+            new Report607Body.Totals(r.getInvoiced(), r.getItbis(), r.getItbisWithheld(), r.getIsrWithheld(),
+                InvoiceRestMapper.taxes(r.getTaxes())),
             new Report607Body.Consumer(consumer.getCount(), consumer.getAmount(), consumer.getItbis(),
-                paymentForms(consumer.getPaymentForms())),
+                paymentForms(consumer.getPaymentForms()), InvoiceRestMapper.taxes(consumer.getTaxes())),
             r.getElectronic(), r.getDrafts(), new Report607Body.Withheld(r.getAllItbisWithheld(), r.getAllIsrWithheld()));
     }
 
@@ -41,7 +42,8 @@ public final class SalesTaxReportRestMapper {
             r.getCustomerId(), r.getCustomerName(), emptyToNull(r.getTaxId()), r.getNcf(), emptyToNull(r.getModifiedNcf()),
             r.getIssueDate(), emptyToNull(r.getWithheldOn()), r.getAmount(), r.getItbis(), r.getItbisWithheld(),
             r.getIsrWithheld(), paymentForms(r.getPaymentForms()),
-            r.getProblemsList().stream().map(p -> domainName(p, "PROBLEM_607_")).toList());
+            r.getProblemsList().stream().map(p -> domainName(p, "PROBLEM_607_")).toList(),
+            InvoiceRestMapper.incomeType(r.getIncomeType()), InvoiceRestMapper.taxes(r.getTaxes()));
     }
 
     private static Report607Body.PaymentForms paymentForms(PaymentForms607 f) {

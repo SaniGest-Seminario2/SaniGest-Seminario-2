@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { calculateLine } from '@/features/purchases/model/totals'
-import { calculateLineAmounts } from '@/shared/lib/decimal'
+import { NO_ADDED_TAXES } from '@/features/shared-ledger/model/addedTaxes'
+import { addMoney, calculateLineAmounts } from '@/shared/lib/decimal'
+import { creditedTaxes } from './creditNotes'
 import { itbisOfProduct, previewLine, previewTotals, proposeDueDate, toInvoiceFormValues, toInvoiceRequest } from './mappers'
 import {
   DUE_BEFORE_ISSUE, DUE_DATE_REQUIRED, DUE_NOT_ALLOWED, emptyInvoiceLine, EXEMPT, invoiceFormDefaults, invoiceSchema, LINES_MIN,
-  TAX_ID_REQUIRED, type InvoiceFormValues,
+  TAX_ID_REQUIRED, TAXES_WITHOUT_NET, type InvoiceFormValues,
 } from './schemas'
 import type { InvoiceDetail } from './types'
 import { taxBreakdown } from './taxBreakdown'
@@ -105,8 +107,27 @@ describe('payload', () => {
     expect(body).not.toHaveProperty('dueDate')
     expect(body).toEqual({
       customerId: 'c1', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', issueDate: '2026-12-15', status: 'ISSUED', paymentMethod: 'CASH',
+      incomeType: 'OPERATIONS',
       lines: [{ productId: 'p1', quantity: '2', unitPrice: '100.00', discountPercent: '10.00', itbisRate: '18.00' }],
     })
+  })
+
+  it('propina y otros impuestos: solo si se marcan, y con un importe que facturar', () => {
+    const taxes = { added: true, selectiveTax: '0.00', otherTaxes: '2.00', legalTip: '18.00' }
+    expect(toInvoiceRequest(parse(valid({ taxes, incomeType: 'RENTAL' })), 'ISSUED')).toMatchObject({
+      incomeType: 'RENTAL', taxes: { selectiveTax: '0.00', otherTaxes: '2.00', legalTip: '18.00' },
+    })
+    expect(toInvoiceRequest(parse(valid({ taxes: { ...taxes, added: false } })), 'ISSUED')).not.toHaveProperty('taxes')
+    const free = [{ productId: 'p1', quantity: '2', unitPrice: '100.00', discountPercent: '100', itbis: '18.00' }]
+    expect(issuesOf(valid({ taxes, lines: free }))).toEqual([{ path: 'taxes.added', message: TAXES_WITHOUT_NET }])
+    expect(issuesOf(valid({ taxes: { ...taxes, added: false }, lines: free }))).toEqual([])
+  })
+
+  it('varias notas parciales acreditan exactamente los impuestos de la factura', () => {
+    const taxes = { selectiveTax: '0.10', otherTaxes: '7.77', legalTip: '9.26' }
+    const parts = ['0.00', '33.33', '66.66'].map((before) => creditedTaxes(taxes, before, before === '66.66' ? '33.34' : '33.33', '100.00'))
+    for (const name of ['selectiveTax', 'otherTaxes', 'legalTip'] as const) expect(addMoney(...parts.map((p) => p[name]))).toBe(taxes[name])
+    expect(creditedTaxes(taxes, '0.00', '0.00', '0.00')).toEqual(NO_ADDED_TAXES)
   })
 
   it('con crédito envía dueDate; exento como 0.00 + itbisExempt; cantidad y porcentajes normalizados', () => {
@@ -134,12 +155,14 @@ describe('payload', () => {
   it('un borrador vuelve al formulario: exento, porcentaje sin ceros y vencimiento', () => {
     const detail = {
       customerId: 'c1', customerTaxId: null, receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CREDIT', issueDate: '2026-12-01',
-      dueDate: '2026-12-31', notes: null,
+      dueDate: '2026-12-31', notes: null, incomeType: 'RENTAL', taxes: { ...NO_ADDED_TAXES, legalTip: '1.00' },
       lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10.00', itbisRate: '0.00', itbisExempt: true }],
     } as unknown as InvoiceDetail
     expect(toInvoiceFormValues(detail, '18.00')).toEqual({
       customerId: 'c1', customerTaxId: '', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CREDIT', issueDate: '2026-12-01',
-      dueDate: '2026-12-31', paymentMethod: 'CASH', paymentAccount: '', paymentReference: '', notes: '', lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10', itbis: EXEMPT }],
+      dueDate: '2026-12-31', paymentMethod: 'CASH', paymentAccount: '', paymentReference: '', notes: '',
+      incomeType: 'RENTAL', taxes: { ...NO_ADDED_TAXES, legalTip: '1.00', added: true },
+      lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10', itbis: EXEMPT }],
     })
   })
 })

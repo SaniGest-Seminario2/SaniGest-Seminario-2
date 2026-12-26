@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS withholding_rates (
 );
 
 -- ISR: Codigo Tributario art. 309 y, desde el 2026-07-01, Ley 30-26 (tecnicos: 15 % sobre el 20 % del pago = 3 %).
--- PROVISIONALES hasta que las confirme un contable. ITBIS: Reglamento 293-11 art. 25, Normas 02-05 y 07-09.
+-- Leidas en fuentes secundarias que citan a la DGII. ITBIS: Reglamento 293-11 art. 25, Normas 02-05 y 07-09.
 -- DO NOTHING: una tasa corregida a mano en la base no se pisa.
 INSERT INTO withholding_rates (concept, valid_from, rate) VALUES
     ('ISR_RENT', DATE '2012-01-01', 10), ('ISR_RENT', DATE '2026-07-01', 15),

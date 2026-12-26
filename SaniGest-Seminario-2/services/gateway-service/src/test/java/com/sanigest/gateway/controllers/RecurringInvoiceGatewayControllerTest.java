@@ -57,6 +57,7 @@ class RecurringInvoiceGatewayControllerTest {
         body.put("frequency", "QUARTERLY");
         body.put("nextDate", "2027-01-15");
         body.put("creditDays", 30);
+        body.put("incomeType", "RENTAL");
         body.put("lines", List.of(Map.of("productId", "7b0e5c47-2f43-4f0a-9d5e-0c6f2a1b3c4d", "quantity", "1",
             "unitPrice", "200.00", "itbisRate", "18.00")));
         return body;
@@ -81,12 +82,14 @@ class RecurringInvoiceGatewayControllerTest {
             .jsonPath("$.data.nextDate").isEqualTo("2027-01-15")
             .jsonPath("$.data.endDate").isEmpty()
             .jsonPath("$.data.creditDays").isEqualTo(30)
+            .jsonPath("$.data.incomeType").isEqualTo("RENTAL")
             .jsonPath("$.data.lastInvoice.number").isEqualTo("FAC-000007")
             .jsonPath("$.data.totals.total").isEqualTo("236.00");
         var request = (CreateRecurringInvoiceRequest) received.getFirst();
         assertEquals(KEY, request.getIdempotencyKey());
         assertEquals("", request.getRecurringInvoice().getEndDate());
         assertEquals(1, request.getRecurringInvoice().getLinesCount());
+        assertEquals(IncomeType.INCOME_TYPE_RENTAL, request.getRecurringInvoice().getIncomeType());
     }
 
     @Test
@@ -122,7 +125,8 @@ class RecurringInvoiceGatewayControllerTest {
             return RecurringInvoiceResponse.newBuilder().setId(ID).setCompanyId(10).setStatus(status)
                 .setCustomerName("Comercial Duarte").setFrequency(RecurrenceFrequency.RECURRENCE_FREQUENCY_QUARTERLY)
                 .setNextDate("2027-01-15").setCreditDays(30).setSubtotal("200.00").setDiscount("0.00").setItbis("36.00")
-                .setTotal("236.00").setLastInvoiceId(ID).setLastInvoiceNumber("FAC-000007").build();
+                .setTotal("236.00").setLastInvoiceId(ID).setLastInvoiceNumber("FAC-000007")
+                .setIncomeType(IncomeType.INCOME_TYPE_RENTAL).build();
         }
 
         private <T> void reply(Object request, T response, StreamObserver<T> observer) {

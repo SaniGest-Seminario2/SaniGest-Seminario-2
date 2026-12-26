@@ -48,6 +48,7 @@ message RecurringInvoiceInput {
   int32 credit_days = 6;                      // 0 = contado; hasta 365
   string notes = 7;                           // Opcional (máx. 1000)
   repeated InvoiceLineInput lines = 8;        // 1..200; el precio es siempre el del catálogo
+  IncomeType income_type = 9;                 // El de sus facturas
 }
 
 message CreateRecurringInvoiceRequest {
@@ -104,6 +105,7 @@ message RecurringInvoiceResponse {
   int64 version = 19;
   google.protobuf.Timestamp created_at = 20;
   google.protobuf.Timestamp updated_at = 21;
+  IncomeType income_type = 22;
 }
 
 message RecurringInvoiceSummary {

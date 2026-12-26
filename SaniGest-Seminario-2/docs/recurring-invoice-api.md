@@ -50,10 +50,11 @@ Base: `/companies/{companyId}/recurring-invoices`. Respuestas con el envoltorio 
 |---|---|---|---|
 | `GET` | `/?search=&status=&page=&size=` | | 200 + página, de la más reciente a la más antigua |
 | `GET` | `/{id}` | | 200 + ficha |
-| `POST` | `/` (cabecera `Idempotency-Key: <UUID>`) | `customerId`, `frequency`, `nextDate`, `endDate?`, `creditDays?`, `notes?`, `lines` | 201 + ficha |
+| `POST` | `/` (cabecera `Idempotency-Key: <UUID>`) | `customerId`, `frequency`, `nextDate`, `endDate?`, `creditDays?`, `notes?`, `incomeType?`, `lines` | 201 + ficha |
 | `PUT` | `/{id}` | El del alta + `version` | 200 + ficha |
 | `PUT` | `/{id}/status` | `status` (`PAUSED` o `ACTIVE`), `version` | 200 + ficha |
 
+- `incomeType` pasa a cada borrador: `RENTAL` para un alquiler, por ejemplo.
 - `lines` y los importes son los de [invoice-api.md](invoice-api.md#cuerpo-de-escritura). `nextDate` es hoy o después, y
   `endDate` no es anterior a `nextDate` (400 en su campo). `creditDays` va de 0 a 365.
 - 409 si `version` no es la vigente o el estado no admite la operación. Crear un borrador también cambia la versión.

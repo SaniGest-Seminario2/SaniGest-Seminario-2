@@ -1,8 +1,10 @@
+import type { IncomeType } from '@/features/invoices/model/types'
+import type { AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { FiscalSeries, VoidType } from '@/features/fiscal-sequences/types'
 
 /** Formatos 607 y 608 de un mes (docs/tax-report-607-608.md del backend). Solo comprobantes tradicionales. */
 
-/** Cómo se cobró, con ITBIS. */
+/** Cómo se cobró, con ITBIS, propina y otros impuestos. */
 export type PaymentForms = { cash: string; transfer: string; card: string; credit: string }
 export type Row607 = {
   /** Factura del mes, nota del mes, o factura de otro mes que se reenvía por lo que retuvo el cliente. */
@@ -17,11 +19,14 @@ export type Row607 = {
   modifiedNcf: string | null
   issueDate: string
   withheldOn: string | null
+  /** En una nota, el de su factura. */
+  incomeType: IncomeType
   /** Sin ITBIS. */
   amount: string
   itbis: string
   itbisWithheld: string
   isrWithheld: string
+  taxes: AddedTaxes
   paymentForms: PaymentForms
   problems: Problem607[]
 }
@@ -31,9 +36,9 @@ export type Report607 = {
   /** De la empresa; `null` si le falta o no es válido. */
   taxId: string | null
   rows: Row607[]
-  totals: { invoiced: string; itbis: string; itbisWithheld: string; isrWithheld: string }
+  totals: { invoiced: string; itbis: string; itbisWithheld: string; isrWithheld: string; taxes: AddedTaxes }
   /** Facturas de consumo menores de RD$250,000: no van en el archivo. */
-  consumer: { count: number; amount: string; itbis: string; paymentForms: PaymentForms }
+  consumer: { count: number; amount: string; itbis: string; taxes: AddedTaxes; paymentForms: PaymentForms }
   /** e-CF del mes: la DGII ya los tiene. */
   electronic: number
   drafts: number

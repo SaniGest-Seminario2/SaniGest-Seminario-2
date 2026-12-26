@@ -1,11 +1,15 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
+import {
+  addedTaxesFormValues, addedTaxesOf, addedTaxesShape, hasAddedTaxes, type AddedTaxesFormValues,
+} from '@/features/shared-ledger/model/addedTaxes'
 import { CASH_PAYMENT_FIELDS, cashPaymentShape, cashPaymentValues, type CashPaymentValues } from '@/features/shared-ledger/model/cashPayment'
 import { EXEMPT } from '@/features/products/model/types'
 import { DATE_MESSAGE, isPercent, moneyField, PERCENT_MESSAGE, quantityField } from '@/shared/forms/decimalFields'
 import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
-import { PAYMENT_CONDITIONS, RECEIPT_TYPES, type PaymentCondition, type ReceiptType } from './types'
+import { calculateLineAmounts, taxableOf, toCents } from '@/shared/lib/decimal'
+import { INCOME_TYPES, PAYMENT_CONDITIONS, RECEIPT_TYPES, type IncomeType, type PaymentCondition, type ReceiptType } from './types'
 
 export const MAX_LINES = 200
 export const NOTES_MAX = 1000
@@ -16,6 +20,8 @@ export const DUE_DATE_REQUIRED = 'Es obligatoria con pago a crédito'
 export const DUE_BEFORE_ISSUE = 'Debe ser igual o posterior a la fecha de emisión'
 export const DUE_NOT_ALLOWED = 'No aplica con pago al contado'
 export const TAX_ID_REQUIRED = 'El cliente no tiene RNC ni cédula: el crédito fiscal lo exige. Usa Consumidor final o completa su ficha.'
+/** Mismo texto que el 400 del servidor. */
+export const TAXES_WITHOUT_NET = 'Solo se admiten si la factura tiene un importe mayor que 0'
 export const LINES_MIN = 'Agrega al menos un artículo'
 export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
 
@@ -56,6 +62,8 @@ export type InvoiceFormValues = CashPaymentValues & {
   issueDate: string
   dueDate: string
   notes: string
+  incomeType: IncomeType
+  taxes: AddedTaxesFormValues
   lines: InvoiceLineFormValues[]
 }
 
@@ -82,6 +90,8 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
   dueDate: z.string().trim(),
   ...cashPaymentShape,
   notes: optionalText(NOTES_MAX),
+  incomeType: z.enum(INCOME_TYPES, { error: REQUIRED }),
+  taxes: z.object(addedTaxesShape),
   lines: saleLinesField(quantityDecimals),
 }).superRefine((v, ctx) => {
   const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
@@ -91,6 +101,10 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
     else if (isIsoDate(v.issueDate) && v.dueDate < v.issueDate) fail('dueDate', DUE_BEFORE_ISSUE)
   } else if (v.dueDate !== '') fail('dueDate', DUE_NOT_ALLOWED)
   if (v.receiptType === 'CREDITO_FISCAL' && v.customerId !== '' && v.customerTaxId.trim() === '') fail('receiptType', TAX_ID_REQUIRED)
+  const hasNet = v.lines.some((line) => toCents(taxableOf(calculateLineAmounts({
+    quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent || '0', itbisRate: '0',
+  }))) > 0n)
+  if (hasAddedTaxes(addedTaxesOf(v.taxes)) && !hasNet) ctx.addIssue({ code: 'custom', path: ['taxes', 'added'], message: TAXES_WITHOUT_NET })
 })
 
 export type InvoiceFormOutput = z.output<ReturnType<typeof invoiceSchema>>
@@ -107,6 +121,7 @@ export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: strin
   return {
     customerId: '', customerTaxId: '', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', issueDate, dueDate: '', notes: '',
     ...cashPaymentValues(),
+    incomeType: 'OPERATIONS', taxes: addedTaxesFormValues(),
     lines: [emptyInvoiceLine(itbisRate)],
   }
 }
@@ -119,5 +134,6 @@ export const LINE_FORM_FIELDS = [
 
 /** Campos que pueden recibir un error del servidor; el resto va al aviso general. */
 export const INVOICE_FORM_FIELDS = [
-  'customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', ...LINE_FORM_FIELDS,
+  'customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'incomeType',
+  'taxes.selectiveTax', 'taxes.otherTaxes', 'taxes.legalTip', ...LINE_FORM_FIELDS,
 ] as Path<InvoiceFormValues>[]

@@ -7,6 +7,7 @@ import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.CreditNoteLineInput;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
+import com.sanigest.contract.billing.v1.IncomeType;
 import com.sanigest.contract.billing.v1.InvoiceInput;
 import com.sanigest.contract.billing.v1.InvoiceLineInput;
 import com.sanigest.contract.billing.v1.InvoiceListStatus;
@@ -19,6 +20,7 @@ import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
 import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
+import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
@@ -76,7 +78,9 @@ public class InvoiceGatewayController {
     static final int MAX_LINES = 201;
 
     static final Set<String> PROPERTIES = Set.of("customerId", "receiptType", "paymentCondition", "issueDate",
-        "dueDate", "notes", "status", "lines", "paymentMethod", "paymentAccount", "paymentReference");
+        "dueDate", "notes", "status", "lines", "paymentMethod", "paymentAccount", "paymentReference",
+        "incomeType", "taxes");
+    static final Set<String> TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip");
     static final Set<String> LINE_PROPERTIES = Set.of("productId", "quantity", "unitPrice", "discountPercent",
         "itbisRate", "itbisExempt");
 
@@ -375,9 +379,24 @@ public class InvoiceGatewayController {
             .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
             .setPaymentReference(shape.optionalText(json, "paymentReference"))
             .setStatus(requiredEnum(shape, json, "status", InvoiceRestMapper::parseStatus,
-                InvoiceStatus.INVOICE_STATUS_UNSPECIFIED, InvoiceRestMapper.STATUSES));
-
+                InvoiceStatus.INVOICE_STATUS_UNSPECIFIED, InvoiceRestMapper.STATUSES))
+            .setIncomeType(incomeType(shape, json));
+        var taxes = shape.optionalObject(json, "taxes");
+        if (taxes != null) {
+            var taxesShape = shape.nested("taxes");
+            taxesShape.onlyAllowed(taxes, TAX_PROPERTIES);
+            builder.setTaxes(SaleTaxes.newBuilder()
+                .setSelectiveTax(taxesShape.optionalText(taxes, "selectiveTax"))
+                .setOtherTaxes(taxesShape.optionalText(taxes, "otherTaxes"))
+                .setLegalTip(taxesShape.optionalText(taxes, "legalTip")));
+        }
         return builder.addAllLines(lineInputs(json, shape)).build();
+    }
+
+    /** También el de una factura recurrente. Ausente, por operaciones. */
+    static IncomeType incomeType(RequestShape shape, Map<String, Object> json) {
+        return shape.enumParam("incomeType", shape.optionalText(json, "incomeType"), InvoiceRestMapper::parseIncomeType,
+            IncomeType.INCOME_TYPE_UNSPECIFIED, InvoiceRestMapper.INCOME_TYPES);
     }
 
     /** También las de una cotización. */

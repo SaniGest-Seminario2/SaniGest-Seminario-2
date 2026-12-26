@@ -13,6 +13,7 @@ import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.RecurringInvoiceCommand;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.billing.enums.RecurrenceFrequency;
 import com.sanigest.errors.ErrorCode;
@@ -56,7 +57,8 @@ class RecurringInvoiceFacadeTest {
     }
 
     private static RecurringInvoiceCommand values(LocalDate next) {
-        return new RecurringInvoiceCommand(10, CUSTOMER, RecurrenceFrequency.MONTHLY, next, null, 0, null, lines());
+        return new RecurringInvoiceCommand(10, CUSTOMER, RecurrenceFrequency.MONTHLY, next, null, 0, null, lines(),
+            IncomeType.RENTAL);
     }
 
     @Test
