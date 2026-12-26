@@ -183,6 +183,21 @@ public class CompanyServiceClient {
         authenticatedStub(authorization).updateCompanySettings(request, observer);
     }
 
+    public void getMonthClosing(GetMonthClosingRequest request, String authorization,
+            StreamObserver<MonthClosingResponse> observer) {
+        authenticatedStub(authorization).getMonthClosing(request, observer);
+    }
+
+    public void closeMonth(CloseMonthRequest request, String authorization,
+            StreamObserver<MonthClosingResponse> observer) {
+        authenticatedStub(authorization).closeMonth(request, observer);
+    }
+
+    public void reopenMonth(ReopenMonthRequest request, String authorization,
+            StreamObserver<MonthClosingResponse> observer) {
+        authenticatedStub(authorization).reopenMonth(request, observer);
+    }
+
     public void getSubscription(GetSubscriptionRequest request, String authorization,
             StreamObserver<SubscriptionResponse> observer) {
         authenticatedStub(authorization).getSubscription(request, observer);

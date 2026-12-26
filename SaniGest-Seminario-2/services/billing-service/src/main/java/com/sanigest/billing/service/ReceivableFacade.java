@@ -82,11 +82,12 @@ public class ReceivableFacade {
      */
     public PaymentResult register(RegisterPaymentCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
-        permissions.requirePermission(command.companyId(), PAYMENTS_CREATE, authorization);
+        var closedMonths = permissions.requirePermission(command.companyId(), PAYMENTS_CREATE, authorization);
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
             return existing.get();
         }
+        closedMonths.requireOpen("paymentDate", command.paymentDate());
         String author = actor.displayName() == null ? UNKNOWN_AUTHOR : actor.displayName();
         try {
             return service.register(command, actor.userId(), author, calendar.today());

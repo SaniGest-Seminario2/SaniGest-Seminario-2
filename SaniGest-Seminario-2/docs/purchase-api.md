@@ -96,7 +96,7 @@ Registrar (`status: REGISTERED`, en el alta o desde un borrador) exige además l
 
 - `ncf`, salvo con `receiptType: OTRO`.
 - `unitCost` de cada línea, o `expense.amount`, mayor que 0.
-- `documentDate` no posterior a hoy.
+- `documentDate` no posterior a hoy ni de un [mes cerrado](month-close.md).
 
 ### Importes (los calcula el servidor)
 
@@ -145,7 +145,7 @@ Cuerpo del `POST`; la respuesta es `{ reception, purchase }`, con `purchase` igu
 |---|---|
 | `lines`: 1–200, sin productos repetidos, de la compra y con cantidad > 0 | 400 en `lines[i].…` |
 | No se recibe más de lo pendiente | 400 `lines[i].quantity: Supera lo pendiente: N` |
-| `receptionDate` no posterior a hoy; `notes` ≤ 500 | 400 |
+| `receptionDate` no posterior a hoy ni de un [mes cerrado](month-close.md); `notes` ≤ 500 | 400 |
 | `purchaseVersion` no es la vigente, o la compra ya se recibió completa | 409 |
 | `Idempotency-Key` ya usada en la empresa | 201 con la recepción existente, sin sumar de nuevo |
 

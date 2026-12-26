@@ -11,6 +11,7 @@ import com.sanigest.company.dtos.MemberProfile;
 import com.sanigest.company.dtos.MemberQuery;
 import com.sanigest.company.dtos.MemberView;
 import com.sanigest.company.dtos.MembershipView;
+import com.sanigest.company.dtos.MonthClosing;
 import com.sanigest.company.dtos.MyCompanyView;
 import com.sanigest.company.dtos.MyInvitationView;
 import com.sanigest.company.dtos.OwnershipTransfer;
@@ -26,11 +27,13 @@ import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
@@ -114,6 +117,44 @@ public class CompanyManagementGrpcMapper {
         }
         errors.throwIfAny();
         return new PermissionsQuery(request.getCompanyId(), List.copyOf(permissions));
+    }
+
+    public MonthRequest close(CloseMonthRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        errors.throwIfAny();
+        return new MonthRequest(request.getCompanyId(), month, null);
+    }
+
+    public MonthRequest reopen(ReopenMonthRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        String reason = request.getReason().strip();
+        if (reason.isEmpty()) {
+            errors.put("reason", "Es obligatorio");
+        } else if (reason.length() < 5 || reason.length() > 300) {
+            errors.put("reason", "Debe tener entre 5 y 300 caracteres");
+        } else if (reason.chars().anyMatch(Character::isISOControl)) {
+            errors.put("reason", "Contiene caracteres no permitidos");
+        }
+        errors.throwIfAny();
+        return new MonthRequest(request.getCompanyId(), month, reason);
+    }
+
+    public MonthClosingResponse toResponse(MonthClosing closing) {
+        var builder = MonthClosingResponse.newBuilder().setCompanyId(closing.companyId())
+            .setLastClosableMonth(closing.lastClosableMonth().toString());
+        if (closing.closedThrough() != null) builder.setClosedThrough(closing.closedThrough().toString());
+        closing.events().forEach(e -> {
+            var event = MonthClosingEvent.newBuilder().setClosed(e.closed()).setMonth(e.month().toString())
+                .setOccurredAt(toTimestamp(e.occurredAt()));
+            if (e.reason() != null) event.setReason(e.reason());
+            if (e.actorName() != null) event.setActorName(e.actorName());
+            builder.addEvents(event);
+        });
+        return builder.build();
     }
 
     public InvitationQuery invitationQuery(ListInvitationsRequest request, Errors errors) {
@@ -219,6 +260,7 @@ public class CompanyManagementGrpcMapper {
         if (check.role() != null) {
             builder.setRole(toProto(check.role()));
         }
+        if (check.closedThrough() != null) builder.setClosedThrough(check.closedThrough().toString());
         check.decisions().forEach((permission, allowed) -> builder.addDecisions(
             PermissionDecision.newBuilder().setPermission(permission.name()).setAllowed(allowed)));
         return builder.build();
@@ -287,8 +329,13 @@ public class CompanyManagementGrpcMapper {
 
     public record PermissionsQuery(Long companyId, List<CompanyPermission> permissions) {}
 
+    /** {@code reason}: solo al reabrir. */
+    public record MonthRequest(Long companyId, YearMonth month, String reason) {}
+
     /** Acumula errores de forma, ordenados por campo, y los lanza juntos como INVALID_ARGUMENT. */
     public static final class Errors {
+        private static final Pattern MONTH = Pattern.compile("20\\d{2}-(0[1-9]|1[0-2])");
+
         private final Map<String, String> errors = new TreeMap<>();
 
         void put(String field, String message) {
@@ -311,6 +358,17 @@ public class CompanyManagementGrpcMapper {
                 put(field, "Debe ser un UUID válido");
             }
             return parsed;
+        }
+
+        YearMonth month(String value) {
+            if (value.isEmpty()) {
+                put("month", "Es obligatorio");
+            } else if (!MONTH.matcher(value).matches()) {
+                put("month", "Debe ser un mes AAAA-MM");
+            } else {
+                return YearMonth.parse(value);
+            }
+            return null;
         }
 
         CompanyRole requiredRole(com.sanigest.contract.company.v1.CompanyRole role) {

@@ -109,7 +109,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
-    CompanySettingsService.class
+    CompanySettingsService.class, com.sanigest.company.service.MonthClosingService.class,
+    com.sanigest.company.repository.MonthClosingRepository.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -125,6 +126,7 @@ class CompanyManagementGrpcIntegrationTest {
 
     @Autowired private CompanyQueryService queries;
     @Autowired private CompanySettingsService settingsService;
+    @Autowired private com.sanigest.company.service.MonthClosingService monthClosing;
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private MembershipManagementService members;
     @Autowired private CompanyInvitationService invitations;
@@ -153,7 +155,8 @@ class CompanyManagementGrpcIntegrationTest {
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
             new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
-            mock(com.sanigest.company.service.SubscriptionBilling.class), mock(com.sanigest.company.service.CompanyActivity.class));
+            mock(com.sanigest.company.service.SubscriptionBilling.class), mock(com.sanigest.company.service.CompanyActivity.class),
+            monthClosing);
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
@@ -465,6 +468,40 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(List.of("version=1", "version=2"), jdbc.queryForList(
             "SELECT details FROM audit_events WHERE company_id = ? AND action = 'COMPANY_SETTINGS_UPDATED' "
                 + "ORDER BY occurred_at", String.class, company.getId()));
+    }
+
+    @Test
+    void aMonthIsClosedAndReopenedOverGrpcAndTravelsWithThePermissions() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        var lastMonth = java.time.YearMonth.now(java.time.ZoneId.of("America/Santo_Domingo")).minusMonths(1);
+        var check = CheckPermissionsRequest.newBuilder().setCompanyId(company).addPermissions("INVOICES_CREATE").build();
+
+        var initial = call(owner, client::getMonthClosing, GetMonthClosingRequest.newBuilder().setCompanyId(company).build());
+        assertEquals("", initial.getClosedThrough());
+        assertEquals(lastMonth.toString(), initial.getLastClosableMonth());
+        assertEquals("", call(owner, checkPermissions(), check).getClosedThrough());
+
+        var closed = call(owner, client::closeMonth,
+            CloseMonthRequest.newBuilder().setCompanyId(company).setMonth(lastMonth.toString()).build());
+        assertEquals(lastMonth.atEndOfMonth().toString(), closed.getClosedThrough());
+        assertTrue(closed.getEvents(0).getClosed());
+        assertFalse(closed.getEvents(0).getActorName().isBlank());
+        assertEquals(closed.getClosedThrough(), call(owner, checkPermissions(), check).getClosedThrough());
+        // Quien no es miembro no se entera de nada.
+        assertEquals("", call(user("stranger"), checkPermissions(), check).getClosedThrough());
+
+        profilesUnavailable = true;
+        var reopened = call(owner, client::reopenMonth, ReopenMonthRequest.newBuilder().setCompanyId(company)
+            .setMonth(lastMonth.toString()).setReason(" Faltó una compra ").build());
+        assertEquals(lastMonth.atDay(1).minusDays(1).toString(), reopened.getClosedThrough());
+        assertEquals("Faltó una compra", reopened.getEvents(0).getReason());
+        assertEquals("", reopened.getEvents(0).getActorName(), "sin User Service, el cierre funciona sin nombres");
+
+        var shape = failure(owner, client::reopenMonth,
+            ReopenMonthRequest.newBuilder().setCompanyId(company).setMonth("2026-13").setReason("ya").build());
+        assertEquals(Status.Code.INVALID_ARGUMENT, shape.getCode());
+        assertEquals("month: Debe ser un mes AAAA-MM; reason: Debe tener entre 5 y 300 caracteres", shape.getDescription());
     }
 
     @Test

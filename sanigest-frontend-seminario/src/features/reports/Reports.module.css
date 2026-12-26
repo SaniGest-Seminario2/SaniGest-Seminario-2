@@ -1,4 +1,4 @@
-.page { display: grid; gap: var(--space-5); }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 .report { padding: 20px 22px; min-width: 0; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
 .head h2 { margin: 0; margin-right: auto; font-size: var(--font-size-subtitle); color: var(--color-text); }
@@ -11,4 +11,6 @@
 .heading th { padding-top: 18px; color: var(--color-text-muted); font-weight: 600; }
 .subtotal th, .subtotal td { font-weight: 600; }
 .total th, .total td { font-weight: 700; background: var(--color-bg-subtle); border-top: 2px solid var(--color-border); }
+.form { display: grid; gap: var(--space-4); }
+.form p { margin: 0; }
 .note { color: var(--color-text-muted); font-size: var(--font-size-xs); margin: 0; }

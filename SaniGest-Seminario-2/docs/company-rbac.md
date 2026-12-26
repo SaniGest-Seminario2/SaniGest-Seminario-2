@@ -101,6 +101,8 @@ Generada a partir de `CompanyRolePermissions`.
 | `INVENTORY_MANAGE` | ✔ | ✔ |  |  | ✔ |  |  |
 | `FINANCE_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
 | `FINANCE_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
+| `MONTHS_CLOSE` | ✔ | ✔ |  |  |  | ✔ |  |
+| `MONTHS_REOPEN` | ✔ | ✔ |  |  |  |  |  |
 | `RECEIVABLES_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
 | `RECEIVABLES_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
 | `PAYABLES_READ` | ✔ | ✔ |  |  | ✔ | ✔ | ✔ |
@@ -110,7 +112,7 @@ Generada a partir de `CompanyRolePermissions`.
 | `INSIGHTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
 | `REPORTS_EXPORT` | ✔ | ✔ |  |  |  | ✔ |  |
 
-Totales: OWNER 59, ADMIN 56, BILLER 13, CASHIER 8, PURCHASING_MANAGER 15, ACCOUNTANT 24, VIEWER 16.
+Totales: OWNER 62, ADMIN 59, BILLER 14, CASHIER 8, PURCHASING_MANAGER 15, ACCOUNTANT 25, VIEWER 16.
 
 `INSIGHTS_READ` (proyección y alertas) exige además el plan Pro ([subscriptions.md](subscriptions.md)).
 

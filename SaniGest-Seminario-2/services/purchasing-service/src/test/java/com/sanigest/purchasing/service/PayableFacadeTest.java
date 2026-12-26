@@ -55,8 +55,11 @@ class PayableFacadeTest {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Carla Contable"));
     }
 
+    private com.sanigest.grpc.company.ClosedMonths closed = com.sanigest.grpc.company.ClosedMonths.NONE;
+
     private void grant(String... granted) {
-        when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
+        when(permissions.grant(eq(10L), anyCollection(), eq(TOKEN)))
+            .thenReturn(new CompanyPermissionClient.Grant(Set.of(granted), closed));
     }
 
     private static PayableQuery query(PurchaseType type) {
@@ -79,6 +82,14 @@ class PayableFacadeTest {
     }
 
     @Test
+    void aPaymentIsNotRegisteredInAClosedMonth() {
+        closed = new com.sanigest.grpc.company.ClosedMonths(TODAY);
+        grant("PAYABLES_MANAGE", "PURCHASES_READ");
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> facade.register(pay(), TOKEN)));
+        verify(service, never()).register(any(), any(), any(), any(), any());
+    }
+
+    @Test
     void listIsLimitedToTheReadableTypes() {
         grant("PAYABLES_READ", "PURCHASES_READ");
 
@@ -86,7 +97,7 @@ class PayableFacadeTest {
 
         verify(service).list(argThat(q -> q.visibleTypes().equals(EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET))
             && q.today().equals(TODAY)), any());
-        verify(permissions, times(1)).grantedPermissions(eq(10L), argThat(c -> c.containsAll(
+        verify(permissions, times(1)).grant(eq(10L), argThat(c -> c.containsAll(
             Set.of("PAYABLES_READ", "PURCHASES_READ", "EXPENSES_READ"))), eq(TOKEN));
     }
 

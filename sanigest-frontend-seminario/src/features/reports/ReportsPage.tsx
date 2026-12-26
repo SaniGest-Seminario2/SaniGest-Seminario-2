@@ -12,6 +12,7 @@ import { downloadCsv } from '@/shared/lib/csv'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, PageHeader, Panel, Spinner, Tabs } from '@/shared/ui'
 import { useGetCashFlowQuery, useGetIncomeStatementQuery } from './api/reportsApi'
+import { MONTH_CLOSING, MonthClosingPanel } from './MonthClosingPanel'
 import { useReportsAccess } from './model/reportsAccess'
 import { balancesMatch, cashFlowRows, incomeRows, statementCsv, type StatementRow } from './model/statement'
 import type { ReportParams, ReportRange } from './model/types'
@@ -26,6 +27,7 @@ export const BALANCES_DIFFER = 'La variación no coincide con la diferencia entr
 export const NO_BALANCES = 'Para ver el saldo inicial y final, fija el saldo de partida de tus cuentas en Ingresos y egresos.'
 const INCOME_PATH = '/reports/income-statement'
 const CASH_FLOW_PATH = '/reports/cash-flow'
+const MONTH_CLOSING_PATH = '/reports/month-closing'
 const FRESH = { refetchOnMountOrArgChange: true } as const
 
 /** Detrás de VITE_FEATURE_REPORTS ("Página no encontrada") y de `REPORTS_READ` y `FINANCE_READ` ("Sin acceso"). */
@@ -111,7 +113,7 @@ function IncomeStatementReport(params: ReportParams) {
       )}
       <p className={styles.note}>
         Por fecha de factura y de compra, se hayan cobrado o pagado o no, y sin ITBIS. El costo de ventas usa el costo promedio de
-        compra de cada producto. Una nota de crédito resta en la fecha de su factura. Los activos no son gasto y no se calcula
+        compra de cada producto. Una nota de crédito resta en su propia fecha, no en la de su factura. Los activos no son gasto y no se calcula
         depreciación ni impuesto sobre la renta. La amortización de préstamos no se incluye: registra sus intereses aparte, en
         Otros egresos.
       </p>
@@ -143,18 +145,21 @@ function ReportsPage() {
   const { pathname, search } = useLocation()
   const params = useRangeParams('month')
   const isCashFlow = pathname === CASH_FLOW_PATH
+  const isClosing = pathname === MONTH_CLOSING_PATH
   const Report = isCashFlow ? CashFlowReport : IncomeStatementReport
   return (
     <div className={styles.page}>
       <PageHeader title={REPORTS_TITLE} description="Cuánto ganó la empresa y cómo se movió su efectivo." />
-      <RangeToolbar {...params} />
-      {/* Las dos pestañas conservan el período. */}
+      {!isClosing && <RangeToolbar {...params} />}
+      {/* Las pestañas conservan el período. */}
       <Tabs label={REPORTS_TITLE} items={[
-        { to: `${INCOME_PATH}${search}`, label: INCOME_STATEMENT, active: !isCashFlow },
+        { to: `${INCOME_PATH}${search}`, label: INCOME_STATEMENT, active: !isCashFlow && !isClosing },
         { to: `${CASH_FLOW_PATH}${search}`, label: CASH_FLOW, active: isCashFlow },
+        { to: `${MONTH_CLOSING_PATH}${search}`, label: MONTH_CLOSING, active: isClosing },
       ]}>
         <div className={styles.page}>
-          {params.range && companyId > 0 && <Report companyId={companyId} from={params.range.from} to={params.range.to} />}
+          {isClosing && companyId > 0 && <MonthClosingPanel companyId={companyId} />}
+          {!isClosing && params.range && companyId > 0 && <Report companyId={companyId} from={params.range.from} to={params.range.to} />}
         </div>
       </Tabs>
     </div>

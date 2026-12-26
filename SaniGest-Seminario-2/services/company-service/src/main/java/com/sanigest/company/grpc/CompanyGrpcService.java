@@ -350,6 +350,29 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     @Override
+    public void getMonthClosing(GetMonthClosingRequest request, StreamObserver<MonthClosingResponse> observer) {
+        unary("GetMonthClosing", observer, () -> managementMapper.toResponse(
+            management.getMonthClosing(managementMapper.companyId(request.getCompanyId()))));
+    }
+
+    @Override
+    public void closeMonth(CloseMonthRequest request, StreamObserver<MonthClosingResponse> observer) {
+        unary("CloseMonth", observer, () -> {
+            var month = managementMapper.close(request);
+            return managementMapper.toResponse(management.closeMonth(month.companyId(), month.month()));
+        });
+    }
+
+    @Override
+    public void reopenMonth(ReopenMonthRequest request, StreamObserver<MonthClosingResponse> observer) {
+        unary("ReopenMonth", observer, () -> {
+            var month = managementMapper.reopen(request);
+            return managementMapper.toResponse(
+                management.reopenMonth(month.companyId(), month.month(), month.reason()));
+        });
+    }
+
+    @Override
     public void contactSupport(ContactSupportRequest request, StreamObserver<ContactSupportResponse> observer) {
         unary("ContactSupport", observer, () -> {
             management.contactSupport(managementMapper.companyId(request.getCompanyId()), request.getMessage());

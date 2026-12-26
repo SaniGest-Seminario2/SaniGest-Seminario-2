@@ -3,6 +3,7 @@ package com.sanigest.company.service;
 import com.sanigest.company.dtos.CompanySettingsView;
 import com.sanigest.company.dtos.InvoiceSenderView;
 import com.sanigest.company.dtos.DeclinedInvitation;
+import com.sanigest.company.dtos.MonthClosing;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 
 import com.sanigest.company.client.CurrentUserResolver;
@@ -32,6 +33,7 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.time.Duration;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -70,13 +72,15 @@ public class CompanyManagementFacade {
     private final CompanySettingsService settings;
     private final SubscriptionBilling subscriptions;
     private final CompanyActivity activity;
+    private final MonthClosingService monthClosing;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
             CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings,
-            SubscriptionBilling subscriptions, CompanyActivity activity) {
+            SubscriptionBilling subscriptions, CompanyActivity activity, MonthClosingService monthClosing) {
         this.subscriptions = subscriptions;
         this.activity = activity;
+        this.monthClosing = monthClosing;
         this.profiles = profiles;
         this.settings = settings;
         this.currentUser = currentUser;
@@ -157,15 +161,18 @@ public class CompanyManagementFacade {
 
     private PageResult<MemberView> listMembersWithProfiles(Long companyId, UUID actorId, MemberQuery query) {
         PageResult<MembershipView> page = members.list(companyId, actorId, query);
-        Map<UUID, MemberProfile> found;
+        return withProfiles(page, optionalProfiles(page.items().stream().map(MembershipView::userId).toList()));
+    }
+
+    /** Vacío si User Service no está disponible: los nombres acompañan al dato, no lo condicionan. */
+    private Map<UUID, MemberProfile> optionalProfiles(List<UUID> userIds) {
         try {
-            found = profiles.find(page.items().stream().map(MembershipView::userId).toList(), null);
+            return profiles.find(userIds, null);
         } catch (ServiceException e) {
             if (e.getCode() != ErrorCode.UNAVAILABLE && e.getCode() != ErrorCode.DEADLINE_EXCEEDED) throw e;
-            log.warn("Listado de miembros sin perfiles: User Service respondió {}", e.getCode());
-            found = Map.of();
+            log.warn("Respuesta sin perfiles: User Service respondió {}", e.getCode());
+            return Map.of();
         }
-        return withProfiles(page, found);
     }
 
     private PageResult<MemberView> searchMembers(Long companyId, UUID actorId, MemberQuery query) {
@@ -214,6 +221,28 @@ public class CompanyManagementFacade {
 
     public CompanySettingsView updateSettings(Long companyId, UpdateCompanySettingsCommand command) {
         return run("update_company_settings", actor -> settings.update(companyId, actor.userId(), command));
+    }
+
+    public MonthClosing getMonthClosing(Long companyId) {
+        return run("get_month_closing", actor -> withActorNames(monthClosing.get(companyId, actor.userId())));
+    }
+
+    public MonthClosing closeMonth(Long companyId, YearMonth month) {
+        return run("close_month", actor -> withActorNames(monthClosing.close(companyId, actor.userId(), month)));
+    }
+
+    public MonthClosing reopenMonth(Long companyId, YearMonth month, String reason) {
+        return run("reopen_month",
+            actor -> withActorNames(monthClosing.reopen(companyId, actor.userId(), month, reason)));
+    }
+
+    /** Fuera de la transacción del cierre, que ya se confirmó. */
+    private MonthClosing withActorNames(MonthClosing closing) {
+        var found = optionalProfiles(closing.events().stream().map(MonthClosing.Event::actorId).distinct().toList());
+        return closing.withEvents(closing.events().stream().map(e -> {
+            var profile = found.get(e.actorId());
+            return profile == null ? e : e.withActorName((profile.firstName() + " " + profile.lastName()).strip());
+        }).toList());
     }
 
     public SubscriptionView getSubscription(Long companyId) {

@@ -82,7 +82,11 @@ public class MovementFacade {
     }
 
     public AccountBalance startWith(StartingBalanceCommand command, String authorization) {
-        permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        var closedMonths = permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        // Desde esa fecha se calculan los saldos: ni la nueva ni la que reemplaza pueden caer en un mes cerrado.
+        closedMonths.requireOpen("date", command.date());
+        accounts.startingDate(command.companyId(), command.accountId())
+            .ifPresent(current -> closedMonths.requireOpen("date", current));
         return accounts.startWith(command, calendar.today());
     }
 
@@ -107,9 +111,10 @@ public class MovementFacade {
      */
     public Movement register(RegisterMovementCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
-        permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        var closedMonths = permissions.requirePermission(command.companyId(), MANAGE, authorization);
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
+        closedMonths.requireOpen("date", command.date());
         try {
             return service.register(command, actor.userId(), author(actor), calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {
@@ -120,7 +125,9 @@ public class MovementFacade {
 
     public Movement voidMovement(VoidMovementCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
-        permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        var closedMonths = permissions.requirePermission(command.companyId(), MANAGE, authorization);
+        // La fecha de un movimiento no cambia: puede leerse antes de bloquearlo.
+        closedMonths.requireOpen("date", service.get(command.companyId(), command.movementId()).getDate());
         return service.voidMovement(command, actor.userId(), author(actor));
     }
 

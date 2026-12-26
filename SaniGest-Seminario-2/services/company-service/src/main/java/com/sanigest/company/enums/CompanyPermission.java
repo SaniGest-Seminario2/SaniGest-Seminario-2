@@ -97,6 +97,10 @@ public enum CompanyPermission {
     // Finanzas
     FINANCE_READ,
     FINANCE_MANAGE,
+    /** Cerrar un mes: nadie registra, edita ni anula nada con fecha en él (docs/month-close.md). */
+    MONTHS_CLOSE,
+    /** Reabrir un mes cerrado, con motivo. */
+    MONTHS_REOPEN,
 
     // Cuentas por cobrar
     RECEIVABLES_READ,

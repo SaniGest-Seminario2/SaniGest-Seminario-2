@@ -87,11 +87,13 @@ public class PayableFacade {
      */
     public SupplierPaymentResult register(RegisterSupplierPaymentCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
-        var visible = readableTypes(command.companyId(), MANAGE, authorization);
+        var grant = grant(command.companyId(), MANAGE, authorization);
+        var visible = readableTypes(grant);
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
             return existing.get();
         }
+        grant.closedMonths().requireOpen("paymentDate", command.paymentDate());
         String author = actor.displayName() == null ? UNKNOWN_AUTHOR : actor.displayName();
         try {
             return service.register(command, visible, actor.userId(), author, calendar.today());
@@ -106,15 +108,23 @@ public class PayableFacade {
      * legible no hay nada que mostrar ni pagar: PERMISSION_DENIED.
      */
     private Set<PurchaseType> readableTypes(long companyId, String required, String authorization) {
+        return readableTypes(grant(companyId, required, authorization));
+    }
+
+    private CompanyPermissionClient.Grant grant(long companyId, String required, String authorization) {
         var asked = new HashSet<>(TYPE_PERMISSIONS);
         asked.add(required);
-        var granted = permissions.grantedPermissions(companyId, asked, authorization);
-        if (!granted.contains(required)) {
+        var grant = permissions.grant(companyId, asked, authorization);
+        if (!grant.permissions().contains(required)) {
             throw denied();
         }
+        return grant;
+    }
+
+    private static Set<PurchaseType> readableTypes(CompanyPermissionClient.Grant grant) {
         var visible = EnumSet.noneOf(PurchaseType.class);
         for (PurchaseType type : PurchaseType.values()) {
-            if (granted.contains(type.readPermission().name())) visible.add(type);
+            if (grant.permissions().contains(type.readPermission().name())) visible.add(type);
         }
         if (visible.isEmpty()) {
             throw denied();

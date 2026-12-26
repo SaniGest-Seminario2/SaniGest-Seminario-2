@@ -68,7 +68,22 @@ async def subtract_credits(conn: AsyncConnection, sale_id: UUID) -> None:
         """,
         {"sale": sale_id},
     )
-    await conn.execute("UPDATE sale_credits SET applied = TRUE WHERE sale_id = %s", (sale_id,))
+    # Antes de borrar lo devuelto entero: de aquí sale el mes de la factura en el estado de resultados.
+    await conn.execute(
+        """
+        UPDATE sale_credit_lines cl SET product_id = l.product_id, item_type = l.item_type
+        FROM sale_credits c JOIN sale_lines l ON l.sale_id = c.sale_id
+        WHERE c.sale_id = %s AND NOT c.applied AND cl.credit_note_id = c.credit_note_id AND l.line_no = cl.sale_line
+        """,
+        (sale_id,),
+    )
+    await conn.execute(
+        """
+        UPDATE sale_credits c SET applied = TRUE, sale_date = s.issue_date
+        FROM sales s WHERE s.sale_id = c.sale_id AND c.sale_id = %s AND NOT c.applied
+        """,
+        (sale_id,),
+    )
     await conn.execute("DELETE FROM sale_lines WHERE sale_id = %s AND quantity <= 0", (sale_id,))
     await conn.execute(
         """

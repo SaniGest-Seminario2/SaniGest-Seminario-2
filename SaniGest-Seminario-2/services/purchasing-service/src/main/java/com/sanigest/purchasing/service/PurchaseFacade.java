@@ -2,6 +2,7 @@ package com.sanigest.purchasing.service;
 
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.grpc.company.ClosedMonths;
 import com.sanigest.purchasing.client.CatalogProductClient;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
@@ -70,12 +71,12 @@ public class PurchaseFacade {
     public Purchase create(CreatePurchaseCommand command, String authorization) {
         var values = command.values();
         var actor = currentUser.resolve(authorization);
-        permissions.requirePermission(values.companyId(), values.type().createPermission().name(), authorization);
+        var closedMonths = permissions.requirePermission(values.companyId(), values.type().createPermission().name(), authorization);
         var existing = service.findByIdempotencyKey(values.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
             return existing.get();
         }
-        rejectFutureDate(values);
+        validateDate(values, closedMonths);
         var names = productNames(values, authorization);
         try {
             return service.create(command, names, actor.userId());
@@ -115,8 +116,9 @@ public class PurchaseFacade {
      */
     public Purchase update(UpdatePurchaseCommand command, String authorization) {
         var values = command.values();
-        var granted = permissions.grantedPermissions(values.companyId(),
+        var grant = permissions.grant(values.companyId(),
             names(PurchasingPermission.PURCHASES_UPDATE, PurchasingPermission.EXPENSES_UPDATE), authorization);
+        var granted = grant.permissions();
         if (granted.isEmpty()) {
             throw denied();
         }
@@ -128,15 +130,17 @@ public class PurchaseFacade {
         if (current.getStatus() != PurchaseStatus.DRAFT) {
             throw PurchaseService.alreadyRegistered();
         }
-        rejectFutureDate(values);
+        validateDate(values, grant.closedMonths());
         return service.update(command, productNames(values, authorization));
     }
 
-    /** Un registro lleva la fecha de un comprobante ya emitido; un borrador puede guardarse con otra. */
-    private void rejectFutureDate(PurchaseCommand values) {
-        if (values.status() == PurchaseStatus.REGISTERED && values.documentDate().isAfter(calendar.today())) {
+    /** Un registro lleva la fecha de un comprobante ya emitido, de un mes abierto; un borrador puede guardarse con otra. */
+    private void validateDate(PurchaseCommand values, ClosedMonths closedMonths) {
+        if (values.status() != PurchaseStatus.REGISTERED) return;
+        if (values.documentDate().isAfter(calendar.today())) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, FUTURE_DATE);
         }
+        closedMonths.requireOpen("documentDate", values.documentDate());
     }
 
     private Set<PurchaseType> readableTypes(long companyId, String authorization) {

@@ -51,10 +51,15 @@ class PurchaseFacadeTest {
     void actor() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
         when(calendar.today()).thenReturn(DATE);
+        when(permissions.requirePermission(anyLong(), any(), any())).thenAnswer(call -> closed);
     }
+
+    private com.sanigest.grpc.company.ClosedMonths closed = com.sanigest.grpc.company.ClosedMonths.NONE;
 
     private void grant(String... granted) {
         when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
+        when(permissions.grant(eq(10L), anyCollection(), eq(TOKEN)))
+            .thenReturn(new CompanyPermissionClient.Grant(Set.of(granted), closed));
     }
 
     private static PurchaseQuery query(PurchaseType type) {
@@ -87,6 +92,25 @@ class PurchaseFacadeTest {
         var e = assertThrows(ServiceException.class, () -> facade.create(
             new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.REGISTERED), KEY), TOKEN));
         assertEquals("documentDate: No puede ser posterior a hoy", e.getMessage());
+
+        facade.create(new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.DRAFT), KEY), TOKEN);
+        verify(service).create(any(), any(), any());
+    }
+
+    @Test
+    void nothingIsRegisteredInAClosedMonthButADraftIsSaved() {
+        closed = new com.sanigest.grpc.company.ClosedMonths(DATE);
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
+        var e = assertThrows(ServiceException.class, () -> facade.create(
+            new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.REGISTERED), KEY), TOKEN));
+        assertTrue(e.getMessage().startsWith("documentDate: El mes está cerrado"), e.getMessage());
+
+        var draft = stored(PurchaseType.EXPENSE, PurchaseStatus.DRAFT);
+        when(service.get(10, ID)).thenReturn(draft);
+        grant("EXPENSES_UPDATE");
+        assertThrows(ServiceException.class, () -> facade.update(
+            new UpdatePurchaseCommand(ID, 0, expense(10, SUPPLIER, PurchaseStatus.REGISTERED)), TOKEN));
+        verify(service, never()).update(any(), any());
 
         facade.create(new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.DRAFT), KEY), TOKEN);
         verify(service).create(any(), any(), any());

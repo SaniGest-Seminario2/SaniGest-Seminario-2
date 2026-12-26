@@ -101,7 +101,7 @@ el mismo cobro sin duplicarlo.
 
 | Caso | Respuesta |
 |---|---|
-| Forma inválida, `amount` ≤ 0 o mayor que el saldo, fecha anterior a la emisión o futura | 400 con `campo: mensaje` |
+| Forma inválida, `amount` ≤ 0 o mayor que el saldo, fecha anterior a la emisión, futura o de un [mes cerrado](month-close.md) | 400 con `campo: mensaje` |
 | Sin permiso | 403 |
 | Factura inexistente o que no es cuenta por cobrar | 404 |
 | Ya pagada o `invoiceVersion` no vigente | 409 (el frontend vuelve a pedir la ficha) |

@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -67,6 +68,12 @@ public class MoneyAccountService {
     }
 
     /** Fija o corrige el saldo de partida y devuelve la cuenta con su saldo actual. */
+    /** Vacío si la cuenta no tiene saldo de partida o no existe. */
+    @Transactional(readOnly = true)
+    public Optional<LocalDate> startingDate(long companyId, UUID accountId) {
+        return accounts.findByCompanyIdAndId(companyId, accountId).map(MoneyAccount::getStartingDate);
+    }
+
     @Transactional
     public AccountBalance startWith(StartingBalanceCommand command, LocalDate today) {
         if (command.date().isAfter(today)) throw invalid("date", PaymentPolicy.DATE_IN_FUTURE);

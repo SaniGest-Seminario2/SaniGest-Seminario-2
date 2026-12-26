@@ -1,0 +1,53 @@
+package com.sanigest.company.repository;
+
+import com.sanigest.company.dtos.MonthClosing;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** {@code month_closings}: solo se insertan filas y la última de la empresa es la vigente. */
+@Repository
+public class MonthClosingRepository {
+
+    private final JdbcClient jdbc;
+
+    public MonthClosingRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Optional<LocalDate> closedThrough(Long companyId) {
+        return jdbc.sql("SELECT closed_through FROM month_closings WHERE company_id = :company ORDER BY id DESC LIMIT 1")
+            .param("company", companyId).query(LocalDate.class).optional();
+    }
+
+    /** Los más recientes primero, sin el nombre de quien lo hizo. */
+    public List<MonthClosing.Event> latest(Long companyId, int limit) {
+        return jdbc.sql("""
+                SELECT closed, month, reason, actor_user_id, occurred_at FROM month_closings
+                WHERE company_id = :company ORDER BY id DESC LIMIT :limit""")
+            .param("company", companyId).param("limit", limit)
+            .query((rs, n) -> new MonthClosing.Event(rs.getBoolean("closed"),
+                YearMonth.from(rs.getObject("month", LocalDate.class)), rs.getString("reason"),
+                rs.getObject("actor_user_id", UUID.class), null,
+                rs.getObject("occurred_at", OffsetDateTime.class).toInstant()))
+            .list();
+    }
+
+    public void add(Long companyId, MonthClosing.Event event, LocalDate closedThrough) {
+        jdbc.sql("""
+                INSERT INTO month_closings (company_id, closed, month, closed_through, reason, actor_user_id, occurred_at)
+                VALUES (:company, :closed, :month, :through, :reason, :actor, :at)""")
+            .param("company", companyId).param("closed", event.closed()).param("month", event.month().atDay(1))
+            .param("through", closedThrough).param("reason", event.reason()).param("actor", event.actorId())
+            .param("at", event.occurredAt().atOffset(ZoneOffset.UTC))
+            .update();
+    }
+}

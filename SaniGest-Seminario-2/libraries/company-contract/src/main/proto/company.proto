@@ -75,6 +75,15 @@ service CompanyService {
   // ACTIVE: un facturador o cajero no puede leer la configuración completa, pero sí lo que necesita su factura.
   rpc GetInvoiceSender(GetInvoiceSenderRequest) returns (InvoiceSenderResponse);
 
+  // ---- Cierre de mes (docs/month-close.md). ----
+
+  // Hasta dónde están cerrados los libros y los últimos cierres y reaperturas. Exige FINANCE_READ.
+  rpc GetMonthClosing(GetMonthClosingRequest) returns (MonthClosingResponse);
+  // Cierra un mes ya terminado y todos los anteriores. Exige MONTHS_CLOSE. ALREADY_EXISTS si ya estaba cerrado.
+  rpc CloseMonth(CloseMonthRequest) returns (MonthClosingResponse);
+  // Reabre un mes y todos los posteriores. Exige MONTHS_REOPEN y un motivo. ALREADY_EXISTS si no estaba cerrado.
+  rpc ReopenMonth(ReopenMonthRequest) returns (MonthClosingResponse);
+
   // ---- Suscripción de la empresa a SaniGest (docs/subscriptions.md). ----
 
   // Exige SUBSCRIPTION_READ (OWNER, ADMIN). Incluye los planes disponibles y los últimos cobros.
@@ -259,6 +268,7 @@ message CheckPermissionsResponse {
   repeated PermissionDecision decisions = 2;
   CompanyRole role = 3;                       // UNSPECIFIED si no hay membresía ACTIVE
   int32 max_invoices_per_month = 4;           // facturas que incluye el plan; 0 = sin límite
+  string closed_through = 5;                  // último día cerrado, AAAA-MM-DD; vacío si nada lo está o sin membresía
 }
 
 message PageInfo {
@@ -509,6 +519,31 @@ message ContactSupportRequest {
   string message = 2;                         // de 10 a 1000 caracteres; admite saltos de línea
 }
 message ContactSupportResponse {}
+
+message GetMonthClosingRequest { int64 company_id = 1; }
+message CloseMonthRequest {
+  int64 company_id = 1;
+  string month = 2;                           // AAAA-MM
+}
+message ReopenMonthRequest {
+  int64 company_id = 1;
+  string month = 2;                           // AAAA-MM
+  string reason = 3;                          // de 5 a 300 caracteres
+}
+
+message MonthClosingEvent {
+  bool closed = 1;                            // false = reapertura
+  string month = 2;                           // AAAA-MM
+  string reason = 3;                          // solo en una reapertura
+  string actor_name = 4;                      // vacío si no se pudo obtener de User Service
+  google.protobuf.Timestamp occurred_at = 5;
+}
+message MonthClosingResponse {
+  int64 company_id = 1;
+  string closed_through = 2;                  // último día cerrado, AAAA-MM-DD; vacío si nada está cerrado
+  string last_closable_month = 3;             // AAAA-MM: el último mes terminado
+  repeated MonthClosingEvent events = 4;      // los más recientes primero
+}
 
 message UseAssistantQuestionRequest { int64 company_id = 1; }
 message ReturnAssistantQuestionRequest { int64 company_id = 1; }

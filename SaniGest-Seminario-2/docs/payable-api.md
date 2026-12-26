@@ -104,7 +104,7 @@ el mismo pago sin duplicarlo.
 
 | Caso | Respuesta |
 |---|---|
-| Forma inválida, `amount` ≤ 0 o mayor que el saldo, fecha anterior al documento o futura | 400 con `campo: mensaje` |
+| Forma inválida, `amount` ≤ 0 o mayor que el saldo, fecha anterior al documento, futura o de un [mes cerrado](month-close.md) | 400 con `campo: mensaje` |
 | Sin permiso (`PAYABLES_MANAGE` o lectura del tipo) | 403 |
 | Compra inexistente o que no es cuenta por pagar | 404 |
 | Ya pagada o `purchaseVersion` no vigente | 409 (el frontend vuelve a pedir la ficha) |

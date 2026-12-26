@@ -86,6 +86,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
+    MonthClosingService.class, com.sanigest.company.repository.MonthClosingRepository.class,
     CompanyManagementIntegrationTest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -113,6 +114,7 @@ class CompanyManagementIntegrationTest {
     @Autowired private MembershipManagementService members;
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private CompanyQueryService queries;
+    @Autowired private MonthClosingService months;
     @Autowired private CompanyInvitationService invitations;
     @Autowired private AcceptInvitationService acceptance;
     @Autowired private CompanyRepository companies;
@@ -125,6 +127,49 @@ class CompanyManagementIntegrationTest {
     @BeforeEach
     void realTime() {
         clock.set(Instant.now().truncatedTo(ChronoUnit.MICROS));
+    }
+
+    // --- Cierre de mes -------------------------------------------------------------------------------------------
+
+    @Test
+    void closingAMonthClosesTheEarlierOnesAndReopeningOneReopensTheLaterOnes() {
+        // 1 de diciembre a las 03:00 UTC: en Santo Domingo aún es 30 de noviembre.
+        clock.set(Instant.parse("2026-12-01T03:00:00Z"));
+        var f = fixture();
+        var october = java.time.YearMonth.of(2026, 10);
+        var november = october.plusMonths(1);
+        assertEquals(october, months.get(f.id(), f.owner).lastClosableMonth());
+        assertCode(ErrorCode.INVALID_ARGUMENT, () -> months.close(f.id(), f.owner, november));
+
+        clock.set(Instant.parse("2026-12-01T05:00:00Z"));
+        assertEquals("2026-11-30", months.close(f.id(), f.owner, november).closedThrough().toString());
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.close(f.id(), f.owner, november));
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.close(f.id(), f.owner, october));
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.reopen(f.id(), f.owner, november.plusMonths(1), "Un motivo"));
+
+        var reopened = months.reopen(f.id(), f.owner, october, "Un motivo");
+        assertEquals("2026-09-30", reopened.closedThrough().toString());
+        assertEquals(List.of(false, true), reopened.events().stream().map(e -> e.closed()).toList());
+        assertEquals("Un motivo", reopened.events().getFirst().reason());
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.reopen(f.id(), f.owner, november, "Un motivo"));
+        assertEquals(List.of("MONTH_CLOSED closedThrough=2026-11-30", "MONTH_REOPENED closedThrough=2026-09-30"),
+            jdbc.queryForList("SELECT action || ' ' || details FROM audit_events WHERE company_id = ? "
+                + "AND target_type = 'MONTH' ORDER BY action", String.class, f.id()));
+    }
+
+    @Test
+    void theAccountantClosesButDoesNotReopenAndTheViewerOnlyLooks() {
+        var f = fixture();
+        var month = java.time.YearMonth.of(2026, 1);
+        UUID accountant = member(f.company, CompanyRole.ACCOUNTANT);
+        UUID viewer = member(f.company, CompanyRole.VIEWER);
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> months.close(f.id(), viewer, month));
+        months.close(f.id(), accountant, month);
+        assertEquals("2026-01-31", months.get(f.id(), viewer).closedThrough().toString());
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> months.reopen(f.id(), accountant, month, "Un motivo"));
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> months.get(f.id(), member(f.company, CompanyRole.CASHIER)));
+        months.reopen(f.id(), member(f.company, CompanyRole.ADMIN), month, "Un motivo");
     }
 
     // --- Miembros ------------------------------------------------------------------------------------------------
