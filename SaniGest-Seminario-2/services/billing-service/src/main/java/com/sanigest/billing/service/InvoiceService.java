@@ -62,7 +62,7 @@ public class InvoiceService {
     static final String NOT_REJECTED = "Solo se reenvía una factura electrónica rechazada por la DGII";
     private static final BigDecimal BUYER_REQUIRED_FROM = new BigDecimal("250000");
     static final String BUYER_REQUIRED =
-        "customerId: Una factura electrónica de RD$ 250,000 o más exige el RNC o la cédula del cliente";
+        "customerId: Una factura de RD$ 250,000 o más exige el RNC o la cédula del cliente";
 
     private final InvoiceRepository repository;
     private final InvoiceNumberSequence numbers;
@@ -127,7 +127,7 @@ public class InvoiceService {
             command.idempotencyKey(), actorId);
         invoice.ncfExpiresOn(ncf.expiresOn());
         setIssuerIfIssued(invoice, command.issuer());
-        requireBuyerIfLarge(invoice, command.electronicIssuer());
+        requireBuyerIfLarge(invoice);
         Invoice saved;
         try {
             saved = repository.saveAndFlush(invoice);
@@ -175,7 +175,7 @@ public class InvoiceService {
         invoice.update(values, ncf.value(), customer, products);
         invoice.ncfExpiresOn(ncf.expiresOn());
         setIssuerIfIssued(invoice, command.issuer());
-        requireBuyerIfLarge(invoice, command.electronicIssuer());
+        requireBuyerIfLarge(invoice);
         var saved = repository.saveAndFlush(invoice);
         issued(saved, mailing, command.electronicIssuer());
         return loaded(saved);
@@ -195,7 +195,7 @@ public class InvoiceService {
         var ncf = ncfs.next(companyId, invoice.getReceiptType(), true, invoice.getIssueDate());
         invoice.replaceRejectedNcf(ncf.value(), customer);
         invoice.ncfExpiresOn(ncf.expiresOn());
-        requireBuyerIfLarge(invoice, electronic.getIssuerTaxId());
+        requireBuyerIfLarge(invoice);
         electronic.resend(rejected, clock.instant());
         return loaded(repository.saveAndFlush(invoice));
     }
@@ -255,9 +255,9 @@ public class InvoiceService {
         if (issuer != null && invoice.getStatus() == InvoiceStatus.ISSUED) invoice.issuedBy(issuer);
     }
 
-    /** Regla de la DGII para la factura de consumo electrónica: desde este monto identifica al comprador. */
-    private static void requireBuyerIfLarge(Invoice invoice, String electronicIssuer) {
-        if (electronicIssuer != null && invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getCustomerTaxId() == null
+    /** Regla de la DGII: desde este monto la factura de consumo identifica al comprador, en el e-CF o en el 607. */
+    private static void requireBuyerIfLarge(Invoice invoice) {
+        if (invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getCustomerTaxId() == null
                 && invoice.getTotal().compareTo(BUYER_REQUIRED_FROM) >= 0) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, BUYER_REQUIRED);
         }

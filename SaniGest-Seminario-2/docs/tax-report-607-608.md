@@ -64,7 +64,8 @@ Vencen el 15 del mes siguiente.
 
 - El tipo de ingreso es siempre 1, "Ingresos por operaciones". Alquileres, venta de activos y otros hay que cambiarlos a mano.
 - SaniGest no registra, y el archivo deja en blanco: propina legal, impuesto selectivo, otros impuestos o tasas, bonos y permutas.
-- Una factura tradicional desde RD$250 000 se puede emitir sin el RNC o la cédula del cliente, y entonces no puede ir en el archivo.
+- Las facturas desde RD$250 000 exigen el RNC o la cédula del cliente al emitirlas. Las anteriores a esa regla que no lo tengan no
+  pueden ir en el archivo.
 - Los archivos **no se han validado** con la herramienta de prevalidación de la DGII.
 - Por confirmar con un contable: si al reenviar una factura por su retención se repite el ITBIS facturado, y si los números de un
   rango vencido se reportan en el 608 y con qué tipo.
