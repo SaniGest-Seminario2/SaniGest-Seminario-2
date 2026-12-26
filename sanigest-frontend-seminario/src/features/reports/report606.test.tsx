@@ -13,8 +13,10 @@ import { createReport606Handlers, mockReport606 } from '@/mocks/report606'
 import { respond } from '@/mocks/support'
 import { downloadFile } from '@/shared/lib/download'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
-import { costTypeLabel, defaultMonth, dueDate606, offeredMonths } from './model/report606'
-import { DOWNLOAD_606, NO_ROWS } from './Report606Panel'
+import { costTypeLabel } from './model/report606'
+import { defaultMonth, dueDate, offeredMonths } from './model/taxReport'
+import { NO_ROWS } from './Report606Panel'
+import { DOWNLOAD_TXT } from './TaxReport'
 
 vi.mock('@/shared/lib/download', () => ({ downloadFile: vi.fn() }))
 
@@ -71,7 +73,7 @@ describe('606', () => {
     expect(withheld.getByText('IR-17')).toBeTruthy()
     expect(withheld.getByText('IT-1')).toBeTruthy()
 
-    await user.click(screen.getByRole('button', { name: DOWNLOAD_606 }))
+    await user.click(screen.getByRole('button', { name: DOWNLOAD_TXT }))
     await waitFor(() => expect(downloadFile).toHaveBeenCalledOnce())
     const [name, content] = vi.mocked(downloadFile).mock.calls[0]
     expect(name).toBe('DGII_F_606_130862346_202611.TXT')
@@ -83,7 +85,7 @@ describe('606', () => {
     await user.selectOptions(await screen.findByLabelText('Mes'), '2026-09')
     expect(await screen.findByText(new RegExp(`${NO_ROWS}.*en cero.*15/10/2026`))).toBeTruthy()
     expect(router.state.location.search).toBe('?month=2026-09')
-    expect(screen.queryByRole('button', { name: DOWNLOAD_606 })).toBeNull()
+    expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
   it('un mes futuro o inválido en la URL abre el anterior', async () => {
@@ -95,22 +97,22 @@ describe('606', () => {
     setup()
     respondWith({ taxId: null })
     expect(await screen.findByText('Falta el RNC de la empresa')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: DOWNLOAD_606 })).toBeNull()
+    expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
   it('si la descarga falla lo dice y no guarda nada', async () => {
     const { user } = setup()
     server.use(http.get(apiUrl('/companies/1/reports/606/file'), () => respond(503, false, 'Servicio no disponible', null)))
-    await user.click(await screen.findByRole('button', { name: DOWNLOAD_606 }))
+    await user.click(await screen.findByRole('button', { name: DOWNLOAD_TXT }))
     expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
-    await waitFor(() => expect(screen.getByRole('button', { name: DOWNLOAD_606 }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(screen.getByRole('button', { name: DOWNLOAD_TXT }).hasAttribute('disabled')).toBe(false))
     expect(downloadFile).not.toHaveBeenCalled()
   })
 
   it('sin REPORTS_EXPORT no se descarga', async () => {
     setup(READ)
     await screen.findByRole('heading', { name: '606 de noviembre de 2026' })
-    expect(screen.queryByRole('button', { name: DOWNLOAD_606 })).toBeNull()
+    expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
   it('sin ver gastos no hay 606', async () => {
@@ -124,7 +126,7 @@ describe('meses y códigos del 606', () => {
   it('ofrece del mes en curso hacia atrás y vence el 15 del siguiente', () => {
     expect(offeredMonths('2026-01-10').slice(0, 2)).toEqual(['2026-01', '2025-12'])
     expect(defaultMonth('2026-01-10')).toBe('2025-12')
-    expect(dueDate606('2026-12')).toBe('2027-01-15')
+    expect(dueDate('2026-12')).toBe('2027-01-15')
   })
 
   it('los once tipos de gasto tienen nombre', () => {

@@ -65,7 +65,8 @@ class FiscalSequenceGatewayControllerTest {
             observer.onNext(FiscalSequencesResponse.newBuilder()
                 .addVoids(VoidedFiscalRange.newBuilder().setId("v1").setSeries("E31").setFrom(41).setTo(50)
                     .setStatus(ElectronicInvoiceStatus.ELECTRONIC_INVOICE_STATUS_PENDING))
-                .addVoids(VoidedFiscalRange.newBuilder().setId("v2").setSeries("B01")).build());
+                .addVoids(VoidedFiscalRange.newBuilder().setId("v2").setSeries("B01")
+                    .setDgiiType("01")).build());
             observer.onCompleted();
             return null;
         }).when(client).voidFiscalRange(any(), eq(TOKEN), any());
@@ -75,9 +76,18 @@ class FiscalSequenceGatewayControllerTest {
             .bodyValue(Map.of("from", 41, "to", 50, "reason", "No se usarán")).exchange()
             .expectStatus().isCreated().expectBody()
             .jsonPath("$.data.voids[0].status").isEqualTo("PENDING")
+            .jsonPath("$.data.voids[0].dgiiType").isEmpty()
+            .jsonPath("$.data.voids[1].dgiiType").isEqualTo("01")
             .jsonPath("$.data.voids[1].status").isEmpty();
         assertEquals(41, sent.get().getFrom());
         assertEquals("No se usarán", sent.get().getReason());
+        assertEquals("", sent.get().getDgiiType());
+
+        web.post().uri("/companies/10/fiscal-sequences/B01/voids").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(Map.of("from", 41, "to", 50, "reason", "Talonario perdido", "dgiiType", "10")).exchange()
+            .expectStatus().isCreated();
+        assertEquals("10", sent.get().getDgiiType());
 
         web.post().uri("/companies/10/fiscal-sequences/E31/voids").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("from", 41, "to", 50)).exchange()

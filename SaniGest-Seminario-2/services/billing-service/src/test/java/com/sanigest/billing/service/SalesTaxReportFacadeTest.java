@@ -1,0 +1,114 @@
+package com.sanigest.billing.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.InvoiceSenderClient;
+import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.InvoiceSender;
+import com.sanigest.billing.dtos.Report607;
+import com.sanigest.billing.dtos.Report608;
+import com.sanigest.billing.enums.VoidType;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+/** Quién ve y quién descarga el 607 y el 608, y cuándo no hay archivo. */
+class SalesTaxReportFacadeTest {
+
+    private static final String TOKEN = "Bearer t";
+    private static final YearMonth MONTH = YearMonth.parse("2026-12");
+
+    private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
+    private final InvoiceSenderClient companies = mock(InvoiceSenderClient.class);
+    private final SalesTaxReportService service = mock(SalesTaxReportService.class);
+    /** 31 de diciembre a las 22:00 en Santo Domingo: en UTC ya es enero. */
+    private final SalesTaxReportFacade facade = new SalesTaxReportFacade(permissions, companies, service,
+        new BusinessCalendar(Clock.fixed(Instant.parse("2027-01-01T02:00:00Z"), ZoneOffset.UTC)));
+
+    @BeforeEach
+    void company() {
+        company("4-01-00755-1");
+        grant("REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ", "REPORTS_EXPORT");
+        when(service.sales(anyLong(), any(), any())).thenAnswer(call -> new Report607(MONTH, call.getArgument(2),
+            List.of(), null, null, 0, 0, null));
+        voids(1, 3);
+    }
+
+    private void company(String taxId) {
+        when(companies.get(10, TOKEN)).thenReturn(new InvoiceSender("Ferretería", null, false, null, taxId, false));
+    }
+
+    private void voids(long from, long to) {
+        when(service.voided(anyLong(), any(), any())).thenAnswer(call -> new Report608(MONTH, call.getArgument(2),
+            List.of(new Report608.Range(UUID.randomUUID(), "B02", from, to, LocalDate.parse("2026-12-05"),
+                VoidType.LOST_OR_STOLEN, "Robo"))));
+    }
+
+    private void grant(String... granted) {
+        when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
+    }
+
+    private static void rejects(String message, Executable action) {
+        assertEquals(message, assertThrows(ServiceException.class, action).getMessage());
+    }
+
+    private static void denies(Executable action) {
+        assertEquals(ErrorCode.PERMISSION_DENIED, assertThrows(ServiceException.class, action).getCode());
+    }
+
+    @Test
+    void aPartialReportIsNeverShown() {
+        grant("REPORTS_READ", "INVOICES_READ");
+        denies(() -> facade.sales(10, MONTH, TOKEN));
+        denies(() -> facade.voided(10, MONTH, TOKEN));
+        verifyNoInteractions(service, companies);
+    }
+
+    @Test
+    void theFilesAlsoRequireExport() {
+        grant("REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ");
+        assertEquals("401007551", facade.sales(10, MONTH, TOKEN).taxId());
+        assertEquals("401007551", facade.voided(10, MONTH, TOKEN).taxId());
+        denies(() -> facade.exportSales(10, MONTH, TOKEN));
+        denies(() -> facade.exportVoided(10, MONTH, TOKEN));
+    }
+
+    @Test
+    void thereIsNoFileForAFutureMonthWithoutRowsOrWithoutTaxId() {
+        rejects(SalesTaxReportFacade.FUTURE_MONTH, () -> facade.sales(10, MONTH.plusMonths(1), TOKEN));
+        rejects(SalesTaxReportFacade.FUTURE_MONTH, () -> facade.voided(10, MONTH.plusMonths(1), TOKEN));
+        rejects(SalesTaxReportFacade.WITHOUT_ROWS, () -> facade.exportSales(10, MONTH, TOKEN));
+        company("12345");
+        rejects(SalesTaxReportFacade.WITHOUT_TAX_ID, () -> facade.exportSales(10, MONTH, TOKEN));
+        rejects(SalesTaxReportFacade.WITHOUT_TAX_ID, () -> facade.exportVoided(10, MONTH, TOKEN));
+    }
+
+    @Test
+    void the608AdmitsUpTo4999Numbers() {
+        voids(1, 4_999);
+        assertEquals(4_999, facade.exportVoided(10, MONTH, TOKEN).records());
+        voids(1, 99_999_999);
+        rejects("month: La DGII admite hasta 4999 registros por envío", () -> facade.exportVoided(10, MONTH, TOKEN));
+    }
+}

@@ -20,6 +20,10 @@ public interface VoidedRangeRepository extends JpaRepository<VoidedRange, UUID> 
     /** De la más reciente a la más antigua. */
     List<VoidedRange> findByCompanyIdOrderByCreatedAtDesc(long companyId, Limit limit);
 
+    /** Las de una serie ({@code B} o {@code E}) desde {@code from}, inclusive, hasta {@code to}, exclusive. */
+    List<VoidedRange> findByCompanyIdAndSeriesStartingWithAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAt(
+        long companyId, String series, Instant from, Instant to);
+
     /** De todas las empresas: solo para el envío en segundo plano. */
     @Query("SELECT v.id FROM VoidedRange v WHERE v.nextAttemptAt <= :now ORDER BY v.nextAttemptAt")
     List<UUID> findDue(@Param("now") Instant now, Limit limit);

@@ -1,0 +1,245 @@
+package com.sanigest.billing.service;
+
+import static com.sanigest.billing.support.Invoices.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.billing.config.PostgreSqlTestConfig;
+import com.sanigest.billing.dtos.CashPayment;
+import com.sanigest.billing.dtos.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoiceIssuer;
+import com.sanigest.billing.dtos.InvoiceLineCommand;
+import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.Report607;
+import com.sanigest.billing.dtos.Report607.Kind;
+import com.sanigest.billing.dtos.Report607.Problem;
+import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.enums.InvoiceReceiptType;
+import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.enums.VoidType;
+import com.sanigest.billing.policy.TaxReportFile;
+import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.billing.repository.NcfSequence;
+import com.sanigest.billing.support.Invoices;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** El 607 y el 608 con PostgreSQL real, hasta las líneas del archivo. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class SalesTaxReportIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final YearMonth NOVEMBER = YearMonth.parse("2026-11");
+    private static final YearMonth DECEMBER = YearMonth.parse("2026-12");
+    private static final LocalDate TODAY = LocalDate.parse("2026-12-25");
+    private static final String RNC = "401007551";
+    private static final InvoiceIssuer TRADITIONAL = new InvoiceIssuer("Ferretería Central", RNC, false);
+    private static final InvoiceIssuer ELECTRONIC = new InvoiceIssuer("Ferretería Central", RNC, true);
+
+    @Autowired private SalesTaxReportService reports;
+    @Autowired private InvoiceService invoices;
+    @Autowired private CreditNoteService notes;
+    @Autowired private ReceivableService receivables;
+    @Autowired private VoidedRangeService voids;
+    @Autowired private NcfSequence sequences;
+    @Autowired private InvoiceRepository repository;
+    @Autowired private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void clean() {
+        Invoices.insertAccounts(jdbc);
+        for (var table : List.of("invoice_payments", "payment_sequences", "credit_note_lines", "credit_notes",
+                "credit_note_sequences", "electronic_simulations", "electronic_invoices")) {
+            jdbc.update("DELETE FROM " + table);
+        }
+        repository.deleteAll();
+        for (var table : List.of("invoice_sequences", "ncf_sequences", "ncf_voids", "invoice_usage", "outbox_events")) {
+            jdbc.update("DELETE FROM " + table);
+        }
+    }
+
+    /** Las demás clases borran las facturas: una nota las retendría. */
+    @AfterEach
+    void removeNotes() {
+        clean();
+    }
+
+    /** Un producto a {@code price} con 18 % de ITBIS. Pagada con {@code method}, o a crédito si es {@code null}. */
+    private Invoice issue(InvoiceReceiptType type, InvoiceCustomer customer, String date, String price, PaymentMethod method,
+            InvoiceIssuer issuer) {
+        var issueDate = LocalDate.parse(date);
+        var condition = method == null ? PaymentCondition.CREDIT : PaymentCondition.CASH;
+        return invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, CUSTOMER, type, condition, issueDate,
+            method == null ? issueDate.plusDays(30) : null, null, InvoiceStatus.ISSUED,
+            List.of(new InvoiceLineCommand(PRODUCT, BigDecimal.ONE, new BigDecimal(price), BigDecimal.ZERO, new BigDecimal("18"),
+                false)),
+            method == null ? null : new CashPayment(method, account(10), null)), UUID.randomUUID(), 0, issuer), customer,
+            ITEMS, ACTOR);
+    }
+
+    private Invoice business(String date, String price, PaymentMethod method) {
+        return issue(InvoiceReceiptType.CREDITO_FISCAL, WITH_TAX_ID, date, price, method, TRADITIONAL);
+    }
+
+    private Invoice consumer(String date, String price, PaymentMethod method) {
+        return issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITHOUT_TAX_ID, date, price, method, TRADITIONAL);
+    }
+
+    /** Acredita la factura entera. */
+    private void credit(Invoice invoice, CashPayment refund) {
+        notes.create(new CreateCreditNoteCommand(10, invoice.getId(), invoice.getVersion(), "Devolución", false,
+            List.of(new CreateCreditNoteCommand.Line(0, BigDecimal.ONE)), refund, UUID.randomUUID()), TRADITIONAL, ACTOR,
+            "Ana", TODAY);
+    }
+
+    private void collect(Invoice invoice, String amount, String date, String isr, String itbis) {
+        receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal(amount), LocalDate.parse(date),
+            PaymentMethod.TRANSFER, account(10), "TRX-1", null, repository.findById(invoice.getId()).orElseThrow().getVersion(),
+            UUID.randomUUID(), new BigDecimal(isr), new BigDecimal(itbis)), ACTOR, "Ana", TODAY);
+    }
+
+    private static List<String> lines(Report607 report) {
+        return List.of(TaxReportFile.of(report).content().split("\r\n"));
+    }
+
+    private static void assertMoney(String expected, BigDecimal actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual), () -> expected + " ≠ " + actual);
+    }
+
+    @Test
+    void theInvoicesOfTheMonthAreWrittenWithTheirPaymentForm() {
+        business("2026-11-30", "900", PaymentMethod.CASH);
+        business("2026-12-01", "1000", PaymentMethod.CARD);
+        business("2026-12-02", "2000", null);
+        business("2026-12-31", "3000", PaymentMethod.CHECK);
+
+        var report = reports.sales(10, DECEMBER, RNC);
+
+        assertEquals(List.of("607|401007551|202612|3",
+            "131000001|1|B0100000002||1|20261201||1000.00|180.00||||||||||1180.00||||",
+            "131000001|1|B0100000003||1|20261202||2000.00|360.00|||||||||||2360.00|||",
+            "131000001|1|B0100000004||1|20261231||3000.00|540.00|||||||||3540.00|||||"), lines(report));
+        assertEquals("DGII_F_607_401007551_202612.TXT", TaxReportFile.of(report).name());
+        assertFalse(TaxReportFile.of(report).content().endsWith("\n"));
+        assertMoney("6000", report.totals().invoiced());
+        assertMoney("1080", report.totals().itbis());
+        assertTrue(reports.sales(11, DECEMBER, RNC).rows().isEmpty());
+    }
+
+    @Test
+    void smallConsumerInvoicesAreOnlySummedAndLargeOnesNeedTheCustomer() {
+        consumer("2026-12-05", "1000", PaymentMethod.CASH);
+        consumer("2026-12-06", "500", PaymentMethod.CARD);
+        // 211,864.41 + 18 % = 250,000.00
+        consumer("2026-12-07", "211864.41", PaymentMethod.TRANSFER);
+
+        var report = reports.sales(10, DECEMBER, RNC);
+
+        assertEquals(1, report.rows().size());
+        assertEquals("B0200000003", report.rows().getFirst().ncf());
+        assertEquals(List.of(Problem.TAX_ID), report.rows().getFirst().problems());
+        assertEquals(List.of("607|401007551|202612|0"), lines(report), "la fila con problema no va en el archivo");
+        assertEquals(2, report.consumer().count());
+        assertMoney("1500", report.consumer().amount());
+        assertMoney("270", report.consumer().itbis());
+        assertMoney("1180", report.consumer().paymentForms().cash());
+        assertMoney("590", report.consumer().paymentForms().card());
+    }
+
+    @Test
+    void creditNotesSubtractAndOnlyNeedTheCustomerWhenTheInvoiceDid() {
+        credit(business("2026-12-01", "1000", null), CashPayment.NONE);
+        credit(consumer("2026-12-02", "500", PaymentMethod.CASH), paid(10));
+
+        var report = reports.sales(10, DECEMBER, RNC);
+
+        assertEquals(List.of("607|401007551|202612|3",
+            "131000001|1|B0100000001||1|20261201||1000.00|180.00|||||||||||1180.00|||",
+            "131000001|1|B0400000001|B0100000001|1|20261225||1000.00|180.00|||||||||||1180.00|||",
+            "||B0400000002|B0200000001|1|20261225||500.00|90.00||||||||590.00||||||"), lines(report));
+        assertMoney("-500", report.totals().invoiced());
+        assertMoney("-90", report.totals().itbis());
+    }
+
+    @Test
+    void anInvoiceIsSentAgainInTheMonthItsCustomerWithheld() {
+        var november = business("2026-11-10", "1000", null);
+        var small = consumer("2026-11-11", "1000", null);
+        var december = business("2026-12-03", "2000", null);
+        collect(november, "100", "2026-12-10", "20", "0");
+        collect(november, "200", "2026-12-20", "0", "54");
+        collect(small, "100", "2026-12-12", "10", "0");
+        collect(december, "100", "2026-12-04", "0", "0");
+
+        var report = reports.sales(10, DECEMBER, RNC);
+
+        assertEquals(List.of(Kind.WITHHOLDING, Kind.INVOICE), report.rows().stream().map(Report607.Row::kind).toList());
+        assertEquals("131000001|1|B0100000001||1|20261110|20261220|1000.00|180.00|54.00||20.00||||||||1180.00|||",
+            lines(report).get(1));
+        assertMoney("2000", report.totals().invoiced());
+        assertMoney("20", report.totals().withheld().isr());
+        assertMoney("54", report.totals().withheld().itbis());
+        assertMoney("30", report.withheld().isr());
+        assertNull(report.rows().getLast().withheldOn());
+        assertEquals(0, report.consumer().count());
+        assertEquals("", lines(reports.sales(10, NOVEMBER, RNC)).get(1).split("\\|")[6], "en noviembre aún no se retuvo");
+    }
+
+    @Test
+    void electronicReceiptsAndDraftsAreOnlyCounted() {
+        sequences.setRange(10, "E31", 1, 100, null);
+        var electronic = issue(InvoiceReceiptType.CREDITO_FISCAL, WITH_TAX_ID, "2026-12-01", "1000", null, ELECTRONIC);
+        collect(electronic, "100", "2026-12-10", "20", "0");
+        invoices.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+
+        var report = reports.sales(10, DECEMBER, RNC);
+
+        assertTrue(report.rows().isEmpty());
+        assertEquals(1, report.electronic());
+        assertEquals(1, report.drafts());
+        assertMoney("0", report.totals().withheld().isr());
+        assertMoney("20", report.withheld().isr());
+    }
+
+    @Test
+    void the608ListsEachVoidedNumberOfTheMonth() {
+        sequences.setRange(10, "B02", 1, 100, null);
+        sequences.setRange(10, "E31", 1, 100, null);
+        voids.create(10, "B02", 1, 2, "Talonario perdido", VoidType.LOST_OR_STOLEN, null, ACTOR, "Ana");
+        voids.create(10, "B02", 3, 9, "Sin tipo", null, null, ACTOR, "Ana");
+        voids.create(10, "B02", 10, 10, "Del mes siguiente", VoidType.SEQUENCE_ERROR, null, ACTOR, "Ana");
+        voids.create(10, "E31", 91, 100, "Electrónicos", null, RNC, ACTOR, "Ana");
+        // 30 de noviembre a las 23:30 en Santo Domingo; el tercero, 1 de diciembre a las 00:00.
+        jdbc.update("UPDATE ncf_voids SET created_at = '2026-12-01T03:30:00Z'");
+        jdbc.update("UPDATE ncf_voids SET created_at = '2026-12-01T04:00:00Z' WHERE from_number = 10");
+
+        var report = reports.voided(10, NOVEMBER, RNC);
+
+        assertEquals(2, report.ranges().size());
+        assertEquals(2, report.records());
+        var file = TaxReportFile.of(report);
+        assertEquals("DGII_F_608_401007551_202611.TXT", file.name());
+        assertEquals("608|401007551|202611|2\r\nB0200000001|20261130|10\r\nB0200000002|20261130|10", file.content());
+        assertEquals(LocalDate.parse("2026-12-01"), reports.voided(10, DECEMBER, RNC).ranges().getFirst().voidedOn());
+    }
+}

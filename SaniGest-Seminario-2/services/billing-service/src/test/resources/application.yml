@@ -39,7 +39,7 @@ sanigest:
       required-scope: sanigest.billing.delegated
       callers:
         - client-id: sanigest-gateway-service
-          methods: [sanigest.billing.v1.InvoiceService/*, sanigest.billing.v1.ReceivableService/*, sanigest.billing.v1.SaleService/*, sanigest.billing.v1.CashSessionService/*, sanigest.billing.v1.MovementService/*]
+          methods: [sanigest.billing.v1.InvoiceService/*, sanigest.billing.v1.ReceivableService/*, sanigest.billing.v1.SaleService/*, sanigest.billing.v1.CashSessionService/*, sanigest.billing.v1.MovementService/*, sanigest.billing.v1.SalesTaxReportService/*]
     service-client:
       client-id: sanigest-billing-service
       client-secret: test-only-not-a-secret

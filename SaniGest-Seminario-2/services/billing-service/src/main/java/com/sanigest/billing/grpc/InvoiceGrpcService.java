@@ -203,7 +203,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         GrpcUnaryHandler.unary(log, VOID_RANGE, observer, () -> {
             requireCompany(request.getCompanyId());
             return mapper.toResponse(sequences.voidRange(request.getCompanyId(), request.getSeries(), request.getFrom(),
-                request.getTo(), request.getReason(), bearer()));
+                request.getTo(), request.getReason(), request.getDgiiType(), bearer()));
         }, listener(VOID_RANGE, false));
     }
 

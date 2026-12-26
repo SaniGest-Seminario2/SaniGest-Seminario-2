@@ -6,7 +6,9 @@ export type ReportsAccess = {
   canRead: boolean
   /** El 606: también `PURCHASES_READ` y `EXPENSES_READ`. */
   canRead606: boolean
-  /** "Exportar CSV" y el TXT del 606: `REPORTS_EXPORT`. */
+  /** El 607 y el 608: también `INVOICES_READ` y `PAYMENTS_READ`. */
+  canReadSalesFormats: boolean
+  /** "Exportar CSV" y los TXT de la DGII: `REPORTS_EXPORT`. */
   canExport: boolean
   /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
   isLoading: boolean
@@ -21,8 +23,13 @@ export function useReportsAccess(): ReportsAccess {
   const finance = usePermission('FINANCE_READ')
   const purchases = usePermission('PURCHASES_READ')
   const expenses = usePermission('EXPENSES_READ')
+  const invoices = usePermission('INVOICES_READ')
+  const payments = usePermission('PAYMENTS_READ')
   const exportReports = usePermission('REPORTS_EXPORT')
   const { isLoading } = useActivePermissions()
   const canRead = featureFlags.reports && reports && finance
-  return { canRead, canRead606: canRead && purchases && expenses, canExport: canRead && exportReports, isLoading }
+  return {
+    canRead, canRead606: canRead && purchases && expenses, canReadSalesFormats: canRead && invoices && payments,
+    canExport: canRead && exportReports, isLoading,
+  }
 }

@@ -60,7 +60,7 @@ public class InvoiceService {
     static final String ALREADY_ISSUED = "La factura ya fue emitida y no se puede editar";
 
     static final String NOT_REJECTED = "Solo se reenvía una factura electrónica rechazada por la DGII";
-    static final BigDecimal BUYER_REQUIRED_FROM = new BigDecimal("250000");
+    private static final BigDecimal BUYER_REQUIRED_FROM = new BigDecimal("250000");
     static final String BUYER_REQUIRED =
         "customerId: Una factura electrónica de RD$ 250,000 o más exige el RNC o la cédula del cliente";
 

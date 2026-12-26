@@ -7,6 +7,7 @@ import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.grpc.billing.PlatformUsageServiceClient;
 import com.sanigest.grpc.billing.ReceivableServiceClient;
 import com.sanigest.grpc.billing.SaleServiceClient;
+import com.sanigest.grpc.billing.SalesTaxReportServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
 import com.sanigest.security.service.ServiceCredentialsInterceptor;
@@ -76,6 +77,14 @@ public class BillingGrpcClientConfig {
         @Value("${billing.grpc.timeout:10s}") Duration timeout
     ) {
         return new MovementServiceClient(client, timeout);
+    }
+
+    @Bean
+    SalesTaxReportServiceClient salesTaxReportServiceClient(
+        @Qualifier("billingGrpcClient") GrpcClient client,
+        @Value("${billing.grpc.timeout:10s}") Duration timeout
+    ) {
+        return new SalesTaxReportServiceClient(client, timeout);
     }
 
     @Bean

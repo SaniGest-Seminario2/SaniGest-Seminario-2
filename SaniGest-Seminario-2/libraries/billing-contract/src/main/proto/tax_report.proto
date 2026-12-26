@@ -1,0 +1,112 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+// Formatos 607 (ventas) y 608 (comprobantes anulados) de la DGII de un mes. Solo comprobantes tradicionales (serie B): los
+// electrónicos ya los tiene la DGII. Solo lecturas, delegadas: el actor sale del JWT reenviado. Exige REPORTS_READ,
+// INVOICES_READ y PAYMENTS_READ (lo que retuvieron los clientes), y COMPANY_READ por el RNC de la empresa; los archivos,
+// además, REPORTS_EXPORT. Ver docs/tax-report-607-608.md.
+//
+// Dinero como cadena decimal con 2 decimales; fechas AAAA-MM-DD; el mes, AAAA-MM.
+service SalesTaxReportService {
+  rpc GetSales607(SalesTaxReportRequest) returns (Sales607Response);
+  // El TXT para la Oficina Virtual, con las filas sin problemas. INVALID_ARGUMENT si no queda ninguna.
+  rpc ExportSales607(SalesTaxReportRequest) returns (SalesTaxReportFileResponse);
+  rpc GetVoided608(SalesTaxReportRequest) returns (Voided608Response);
+  rpc ExportVoided608(SalesTaxReportRequest) returns (SalesTaxReportFileResponse);
+}
+
+message SalesTaxReportRequest {
+  int64 company_id = 1;
+  string month = 2;
+}
+
+message SalesTaxReportFileResponse {
+  string file_name = 1;                       // DGII_F_607_<RNC>_<AAAAMM>.TXT
+  string content = 2;
+  int32 records = 3;
+}
+
+enum Row607Kind {
+  ROW_607_KIND_UNSPECIFIED = 0;
+  ROW_607_KIND_INVOICE = 1;                   // Factura del mes
+  ROW_607_KIND_CREDIT_NOTE = 2;               // Nota de crédito del mes
+  ROW_607_KIND_WITHHOLDING = 3;               // Factura de otro mes que se reenvía por lo que retuvo el cliente en este
+}
+
+// Lo que impide que la fila vaya en el archivo: la DGII la rechazaría.
+enum Problem607 {
+  PROBLEM_607_UNSPECIFIED = 0;
+  PROBLEM_607_TAX_ID = 1;                     // El cliente no tiene RNC o cédula
+  PROBLEM_607_AMOUNT = 2;                     // Importe en cero
+  PROBLEM_607_MODIFIED_NCF = 3;               // La nota modifica un e-CF
+}
+
+message PaymentForms607 {
+  string cash = 1;
+  string transfer = 2;                        // También cheques y depósitos
+  string card = 3;
+  string credit = 4;
+}
+
+message Row607 {
+  Row607Kind kind = 1;
+  string invoice_id = 2;                      // En una nota, el de su factura
+  string number = 3;                          // De la factura o de la nota
+  string customer_id = 4;
+  string customer_name = 5;
+  string tax_id = 6;                          // Vacío si falta
+  string ncf = 7;
+  string modified_ncf = 8;                    // Solo en una nota
+  string issue_date = 9;
+  string withheld_on = 10;                    // Vacío si no retuvo
+  string amount = 11;                         // Sin ITBIS
+  string itbis = 12;
+  string itbis_withheld = 13;
+  string isr_withheld = 14;
+  PaymentForms607 payment_forms = 15;         // Con ITBIS
+  repeated Problem607 problems = 16;
+}
+
+// Facturas de consumo de menos de RD$ 250,000: no van en el archivo, se escriben como totales al enviarlo.
+message ConsumerSummary607 {
+  int32 count = 1;
+  string amount = 2;
+  string itbis = 3;
+  PaymentForms607 payment_forms = 4;
+}
+
+message Sales607Response {
+  string month = 1;
+  string tax_id = 2;                          // De la empresa; vacío si falta o no es válido
+  repeated Row607 rows = 3;
+  // De las filas: las notas de crédito restan, y las WITHHOLDING solo cuentan en lo retenido.
+  string invoiced = 4;
+  string itbis = 5;
+  string itbis_withheld = 6;
+  string isr_withheld = 7;
+  ConsumerSummary607 consumer = 8;
+  int32 electronic = 9;                       // e-CF del mes, que no se reportan
+  int32 drafts = 10;
+  // Todo lo que retuvieron los clientes en el mes, también en e-CF.
+  string all_itbis_withheld = 11;
+  string all_isr_withheld = 12;
+}
+
+message VoidedRange608 {
+  string id = 1;
+  string series = 2;
+  int64 from = 3;
+  int64 to = 4;
+  string voided_on = 5;
+  string dgii_type = 6;                       // 01 a 10; vacío en las anteriores a pedirlo, que no van en el archivo
+  string reason = 7;
+}
+
+message Voided608Response {
+  string month = 1;
+  string tax_id = 2;
+  repeated VoidedRange608 ranges = 3;
+  int64 records = 4;                          // Comprobantes que van en el archivo, uno por número
+}

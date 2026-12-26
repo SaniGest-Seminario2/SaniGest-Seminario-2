@@ -1,6 +1,7 @@
 import { delay, http } from 'msw'
-import { defaultMonth, type Report606, type Row606 } from '@/features/reports/model/report606'
+import type { Report606, Row606 } from '@/features/reports/model/report606'
 import { addMonths } from '@/features/reports/model/monthClosing'
+import { defaultMonth } from '@/features/reports/model/taxReport'
 import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
 import { companyOf, MOCK_LATENCY_MS, respond } from './support'
@@ -56,9 +57,11 @@ const empty = (month: string): Report606 => ({
   excluded: [], drafts: 0, withheld: [],
 })
 
-export function createReport606Handlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
-  const url = `${apiBaseUrl}/companies/:companyId/reports/606`
-  const answer = (build: (report: Report606) => unknown) =>
+/** Un formato de la DGII y su archivo. `lines`: lo que distingue cada fila; el formato completo lo escribe y lo prueba el servidor. */
+export function taxReportHandler<T extends { month: string; taxId: string | null }>(format: string, report: (month: string) => T,
+  empty: (month: string) => T, lines: (report: T) => string[], { latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number }) {
+  const url = `${apiBaseUrl}/companies/:companyId/reports/${format}`
+  const answer = (build: (report: T) => unknown) =>
     async ({ params, request }: { params: Record<string, unknown>; request: Request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -67,18 +70,22 @@ export function createReport606Handlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return respond(400, false, 'Error de validación', 'month: Debe ser un mes AAAA-MM')
       const today = todayIso()
       if (month > today.slice(0, 7)) return respond(400, false, 'Error de validación', 'month: No puede ser un mes futuro')
-      return respond(200, true, 'OK', build(month < defaultMonth(today) ? empty(month) : mockReport606(month)))
+      return respond(200, true, 'OK', build(month < defaultMonth(today) ? empty(month) : report(month)))
     }
   return [
-    http.get(url, answer((report) => report)),
-    http.get(`${url}/file`, answer(({ month, taxId, rows }) => {
-      const valid = rows.filter((r) => r.problems.length === 0)
-      const period = month.replace('-', '')
-      // Solo el encabezado y el NCF de cada fila: el formato completo lo escribe y lo prueba el servidor.
+    http.get(url, answer((data) => data)),
+    http.get(`${url}/file`, answer((data) => {
+      const period = data.month.replace('-', '')
+      const written = lines(data)
       return {
-        fileName: `DGII_F_606_${taxId}_${period}.TXT`, records: valid.length,
-        content: [`606|${taxId}|${period}|${valid.length}`, ...valid.map((r) => `${r.taxId}|${r.ncf}`)].join('\r\n'),
+        fileName: `DGII_F_${format}_${data.taxId}_${period}.TXT`, records: written.length,
+        content: [`${format}|${data.taxId}|${period}|${written.length}`, ...written].join('\r\n'),
       }
     })),
   ]
+}
+
+export function createReport606Handlers(options: { latencyMs?: number } = {}) {
+  return taxReportHandler('606', mockReport606, empty,
+    ({ rows }) => rows.filter((r) => r.problems.length === 0).map((r) => `${r.taxId}|${r.ncf}`), options)
 }

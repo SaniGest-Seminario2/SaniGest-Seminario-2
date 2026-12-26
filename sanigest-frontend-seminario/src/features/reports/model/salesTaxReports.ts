@@ -1,0 +1,72 @@
+import type { FiscalSeries, VoidType } from '@/features/fiscal-sequences/types'
+
+/** Formatos 607 y 608 de un mes (docs/tax-report-607-608.md del backend). Solo comprobantes tradicionales. */
+
+/** Cómo se cobró, con ITBIS. */
+export type PaymentForms = { cash: string; transfer: string; card: string; credit: string }
+export type Row607 = {
+  /** Factura del mes, nota del mes, o factura de otro mes que se reenvía por lo que retuvo el cliente. */
+  kind: 'INVOICE' | 'CREDIT_NOTE' | 'WITHHOLDING'
+  invoiceId: string
+  /** De la factura o de la nota. */
+  number: string
+  customerId: string
+  customerName: string
+  taxId: string | null
+  ncf: string
+  modifiedNcf: string | null
+  issueDate: string
+  withheldOn: string | null
+  /** Sin ITBIS. */
+  amount: string
+  itbis: string
+  itbisWithheld: string
+  isrWithheld: string
+  paymentForms: PaymentForms
+  problems: Problem607[]
+}
+export type Problem607 = 'TAX_ID' | 'AMOUNT' | 'MODIFIED_NCF'
+export type Report607 = {
+  month: string
+  /** De la empresa; `null` si le falta o no es válido. */
+  taxId: string | null
+  rows: Row607[]
+  totals: { invoiced: string; itbis: string; itbisWithheld: string; isrWithheld: string }
+  /** Facturas de consumo menores de RD$250,000: no van en el archivo. */
+  consumer: { count: number; amount: string; itbis: string; paymentForms: PaymentForms }
+  /** e-CF del mes: la DGII ya los tiene. */
+  electronic: number
+  drafts: number
+  /** Todo lo que retuvieron los clientes en el mes, también en e-CF. */
+  withheld: { itbis: string; isr: string }
+}
+
+export type Range608 = {
+  id: string
+  series: FiscalSeries
+  from: number
+  to: number
+  voidedOn: string
+  /** `null` en las anulaciones anteriores a pedirlo: no van en el archivo. */
+  dgiiType: VoidType | null
+  reason: string
+}
+export type Report608 = {
+  month: string
+  taxId: string | null
+  ranges: Range608[]
+  /** Líneas del archivo: una por número. */
+  records: number
+}
+
+export const PROBLEM_607_LABELS: Readonly<Record<Problem607, string>> = {
+  TAX_ID: 'El cliente no tenía RNC o cédula al facturarle', AMOUNT: 'El importe es cero',
+  MODIFIED_NCF: 'Modifica un comprobante electrónico, que el 607 no admite',
+}
+
+/** Las que tienen importe: `Efectivo 1,180.00 · Tarjeta 500.00`. */
+export const PAYMENT_FORM_LABELS: Readonly<Record<keyof PaymentForms, string>> = {
+  cash: 'Efectivo', transfer: 'Cheque, transferencia o depósito', card: 'Tarjeta débito/crédito', credit: 'Venta a crédito',
+}
+export const usedPaymentForms = (forms: PaymentForms) =>
+  (Object.keys(PAYMENT_FORM_LABELS) as (keyof PaymentForms)[]).filter((form) => Number(forms[form]) !== 0)

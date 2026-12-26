@@ -59,7 +59,7 @@ describe('FiscalSequencesTab', () => {
     mockActorBackend('OWNER', ['COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE'])
     let current: FiscalSequences = { ...EMPTY, sequences: EMPTY.sequences.map((s) => (s.series === 'E31' ? { ...s, next: 4, rangeEnd: 50 } : s)) }
     const bodies: unknown[] = []
-    const range = { id: 'v1', series: 'E31', from: 41, to: 50, reason: 'No se usarán', createdBy: 'Ana', createdAt: '2026-12-25T15:00:00Z' } as const
+    const range = { id: 'v1', series: 'E31', from: 41, to: 50, reason: 'No se usarán', createdBy: 'Ana', createdAt: '2026-12-25T15:00:00Z', dgiiType: null } as const
     server.use(
       http.get(URL, () => ok(current)),
       http.post(`${URL}/E31/voids`, async ({ request }) => {
@@ -91,6 +91,27 @@ describe('FiscalSequencesTab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reenviar' }))
     expect(await screen.findByText('Aceptada')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Reenviar' })).toBeNull()
+  })
+
+  it('en una serie tradicional pide el tipo de anulación de la DGII', async () => {
+    mockActorBackend('OWNER', ['COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE'])
+    const bodies: unknown[] = []
+    const sequences = EMPTY.sequences.map((s) => (s.series === 'B01' ? { ...s, next: 4, rangeEnd: 50 } : s))
+    server.use(
+      http.get(URL, () => ok({ ...EMPTY, sequences })),
+      http.post(`${URL}/B01/voids`, async ({ request }) => {
+        bodies.push(await request.json())
+        return ok({ ...EMPTY, sequences })
+      }),
+    )
+    renderTab()
+    await screen.findByText(/B01/)
+    await userEvent.click(within(row(/B01/)).getByRole('button', { name: 'Anular sin usar' }))
+    const dialog = within(screen.getByRole('dialog', { name: /Anular números B01/ }))
+    await userEvent.type(dialog.getByLabelText(/Motivo/), 'Robo')
+    await userEvent.selectOptions(dialog.getByLabelText(/Tipo de anulación/), '10')
+    await userEvent.click(dialog.getByRole('button', { name: 'Anular números' }))
+    await waitFor(() => expect(bodies).toEqual([{ from: 4, to: 50, reason: 'Robo', dgiiType: '10' }]))
   })
 
   it('sin proveedor electrónico solo muestra las series tradicionales, y sin permiso no edita', async () => {

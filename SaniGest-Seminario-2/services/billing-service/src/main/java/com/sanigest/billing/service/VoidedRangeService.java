@@ -3,6 +3,7 @@ package com.sanigest.billing.service;
 import com.sanigest.billing.client.ElectronicVoidResult;
 import com.sanigest.billing.entity.VoidedRange;
 import com.sanigest.billing.enums.ElectronicStatus;
+import com.sanigest.billing.enums.VoidType;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.billing.repository.VoidedRangeRepository;
 import com.sanigest.errors.ErrorCode;
@@ -42,12 +43,13 @@ public class VoidedRangeService {
         this.clock = clock;
     }
 
-    /** @param issuerTaxId {@code null} en una serie tradicional */
+    /** @param type {@code null} en una serie electrónica, e {@code issuerTaxId} en una tradicional */
     @Transactional
-    public VoidedRange create(long companyId, String series, long from, long to, String reason, String issuerTaxId,
-            UUID actorId, String actorName) {
+    public VoidedRange create(long companyId, String series, long from, long to, String reason, VoidType type,
+            String issuerTaxId, UUID actorId, String actorName) {
         sequences.removeFromRange(companyId, series, from, to);
-        return repository.save(new VoidedRange(companyId, series, from, to, reason, issuerTaxId, actorId, actorName, now()));
+        return repository.save(new VoidedRange(companyId, series, from, to, reason, type, issuerTaxId, actorId, actorName,
+            now()));
     }
 
     @Transactional(readOnly = true)

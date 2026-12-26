@@ -2,9 +2,11 @@ package com.sanigest.billing.repository;
 
 import com.sanigest.billing.dtos.CustomerBalance;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.enums.InvoiceStatus;
 
 import jakarta.persistence.LockModeType;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -40,6 +42,17 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
         GROUP BY i.customerId""")
     List<CustomerBalance> outstandingByCustomer(@Param("companyId") long companyId,
         @Param("customerIds") Collection<UUID> customerIds);
+
+    /** Las emitidas de una serie ({@code B} o {@code E}) en un rango de fechas, inclusivo. */
+    List<Invoice> findByCompanyIdAndStatusAndNcfStartingWithAndIssueDateBetween(long companyId, InvoiceStatus status, String series,
+        LocalDate from, LocalDate to);
+
+    int countByCompanyIdAndStatusAndNcfStartingWithAndIssueDateBetween(long companyId, InvoiceStatus status, String series,
+        LocalDate from, LocalDate to);
+
+    int countByCompanyIdAndStatusAndIssueDateBetween(long companyId, InvoiceStatus status, LocalDate from, LocalDate to);
+
+    List<Invoice> findByCompanyIdAndIdIn(long companyId, Collection<UUID> ids);
 
     /** {@code FOR UPDATE}: dos ediciones simultáneas se serializan y la segunda ve la versión nueva (409). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

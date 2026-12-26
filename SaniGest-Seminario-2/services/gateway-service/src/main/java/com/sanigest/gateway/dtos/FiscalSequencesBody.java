@@ -12,7 +12,7 @@ public record FiscalSequencesBody(List<Sequence> sequences, boolean electronicAv
 
     public record Sequence(String series, long next, Long rangeEnd, String expiresOn) {}
 
-    /** Números anulados; {@code status} es {@code null} en las series tradicionales. */
+    /** Números anulados; {@code status} es {@code null} en las series tradicionales, y {@code dgiiType}, en las electrónicas. */
     public record Voided(String id, String series, long from, long to, String reason, String createdBy, Instant createdAt,
-            String status, String message) {}
+            String status, String message, String dgiiType) {}
 }

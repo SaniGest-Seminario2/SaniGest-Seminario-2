@@ -97,6 +97,7 @@ message VoidFiscalRangeRequest {
   int64 from = 3;
   int64 to = 4;
   string reason = 5;                          // Obligatorio (máx. 500)
+  string dgii_type = 6;                       // Tipo de anulación del 608 (01, 02, 03, 08, 09 o 10); obligatorio en la serie B
 }
 
 message ResendFiscalVoidRequest {
@@ -114,6 +115,7 @@ message VoidedFiscalRange {
   google.protobuf.Timestamp created_at = 7;
   ElectronicInvoiceStatus status = 8;         // UNSPECIFIED en las series tradicionales
   string message = 9;
+  string dgii_type = 10;                      // Vacío en una serie electrónica y en las anteriores a pedirlo
 }
 
 message SetElectronicSimulationRequest {

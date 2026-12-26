@@ -12,7 +12,7 @@ import { useGetFiscalSequencesQuery, useResendFiscalVoidMutation, useSetSimulate
 import { SequenceRangeDialog } from './SequenceRangeDialog'
 import { VoidRangeDialog } from './VoidRangeDialog'
 import {
-  canVoid, isElectronic, SERIES_LABELS, SIMULATED_RESULT_LABELS, type FiscalSequence, type SimulatedResult, type VoidedRange,
+  canVoid, isElectronic, SERIES_LABELS, SIMULATED_RESULT_LABELS, VOID_TYPE_LABELS, type FiscalSequence, type SimulatedResult, type VoidedRange,
 } from './types'
 import styles from './FiscalSequencesTab.module.css'
 
@@ -39,7 +39,7 @@ const VOID_COLUMNS: readonly Column<VoidedRange>[] = [
   { key: 'by', header: 'Anulado por', render: (v) => `${v.createdBy} · ${formatDateTime(v.createdAt)}` },
   {
     key: 'status', header: 'DGII',
-    render: (v) => (v.status === null ? 'Reportar en el 608' : [ELECTRONIC_STATUS_LABELS[v.status], v.message].filter(Boolean).join(': ')),
+    render: (v) => (v.status === null ? (v.dgiiType ? VOID_TYPE_LABELS[v.dgiiType] : 'Reportar en el 608') : [ELECTRONIC_STATUS_LABELS[v.status], v.message].filter(Boolean).join(': ')),
   },
 ]
 const isWaiting = (v: VoidedRange) => v.status === 'PENDING' || v.status === 'IN_PROCESS'

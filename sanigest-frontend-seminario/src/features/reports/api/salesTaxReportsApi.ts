@@ -1,0 +1,23 @@
+import { baseApi, companyPath } from '@/shared/api'
+import type { Report607, Report608 } from '../model/salesTaxReports'
+import type { TaxReportFile, TaxReportParams } from '../model/taxReport'
+
+const get = (path: string) => ({ companyId, month }: TaxReportParams) => ({ url: companyPath(companyId, path), params: { month } })
+
+export const salesTaxReportsApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    getReport607: build.query<Report607, TaxReportParams>({
+      query: get('/reports/607'),
+      providesTags: ['Invoice', 'Receivable'],
+    }),
+    getReport608: build.query<Report608, TaxReportParams>({
+      query: get('/reports/608'),
+      providesTags: ['FiscalSequence'],
+    }),
+    /** Los TXT los escribe el servidor con lo que hay en ese momento: no se guardan en caché. */
+    getFile607: build.query<TaxReportFile, TaxReportParams>({ query: get('/reports/607/file'), keepUnusedDataFor: 0 }),
+    getFile608: build.query<TaxReportFile, TaxReportParams>({ query: get('/reports/608/file'), keepUnusedDataFor: 0 }),
+  }),
+})
+
+export const { useGetReport607Query, useGetReport608Query, useLazyGetFile607Query, useLazyGetFile608Query } = salesTaxReportsApi

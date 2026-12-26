@@ -9,6 +9,7 @@ import com.sanigest.billing.dtos.FiscalSequences;
 import com.sanigest.billing.entity.VoidedRange;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.billing.enums.SimulatedResult;
+import com.sanigest.billing.enums.VoidType;
 import com.sanigest.billing.repository.ElectronicSimulation;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.errors.ErrorCode;
@@ -73,9 +74,13 @@ public class FiscalSequenceFacade {
         return view(companyId);
     }
 
-    /** Anula números sin usar. No se deshace; los de una serie electrónica se comunican a la DGII en segundo plano. */
+    /**
+     * Anula números sin usar. No se deshace; los de una serie electrónica se comunican a la DGII en segundo plano.
+     *
+     * @param type código de {@link VoidType}, solo en una serie tradicional: la empresa los reporta en el 608
+     */
     public FiscalSequences voidRange(long companyId, String series, long from, long to, String reason,
-            String authorization) {
+            String type, String authorization) {
         var actor = currentUser.resolve(authorization);
         permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
         var errors = new ValidationErrors();
@@ -90,6 +95,12 @@ public class FiscalSequenceFacade {
             errors.reject("reason", "Debe tener como máximo " + VoidedRange.MAX_REASON + " caracteres");
         }
         boolean electronicSeries = series.startsWith("E");
+        var voidType = VoidType.of(type).orElse(null);
+        if (electronicSeries && !type.isEmpty()) {
+            errors.reject("dgiiType", "Solo se indica en una serie tradicional");
+        } else if (!electronicSeries && voidType == null) {
+            errors.reject("dgiiType", type.isEmpty() ? "Es obligatorio" : "Valor no permitido. Valores: " + VoidType.codes());
+        }
         if (electronicSeries && !electronic.available()) {
             errors.reject("series", "La facturación electrónica no está disponible");
         }
@@ -97,7 +108,7 @@ public class FiscalSequenceFacade {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
         String issuer = electronicSeries ? senders.get(companyId, authorization).taxId() : null;
-        voids.create(companyId, series, from, to, text, issuer, actor.userId(),
+        voids.create(companyId, series, from, to, text, voidType, issuer, actor.userId(),
             actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName());
         return view(companyId);
     }

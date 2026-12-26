@@ -4,6 +4,7 @@ import com.sanigest.billing.entity.CreditNote;
 
 import jakarta.persistence.LockModeType;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,6 +22,11 @@ public interface CreditNoteRepository extends JpaRepository<CreditNote, UUID> {
 
     /** Las de una factura, de la primera a la última. */
     List<CreditNote> findByCompanyIdAndInvoiceIdOrderByNumberAsc(long companyId, UUID invoiceId);
+
+    /** Las de una serie ({@code B} o {@code E}) en un rango de fechas, inclusivo. */
+    List<CreditNote> findByCompanyIdAndNcfStartingWithAndIssueDateBetween(long companyId, String series, LocalDate from, LocalDate to);
+
+    int countByCompanyIdAndNcfStartingWithAndIssueDateBetween(long companyId, String series, LocalDate from, LocalDate to);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT n FROM CreditNote n WHERE n.companyId = :companyId AND n.id = :id")

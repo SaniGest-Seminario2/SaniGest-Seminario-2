@@ -1,25 +1,19 @@
-import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { CONCEPT_LABELS } from '@/features/shared-ledger/model/withholding'
-import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
-import { featureFlags } from '@/shared/config/env'
-import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
-import { formatBusinessDate, todayIso, trimPercent } from '@/shared/lib/businessDate'
-import { downloadFile } from '@/shared/lib/download'
+import { formatBusinessDate, trimPercent } from '@/shared/lib/businessDate'
 import { formatMoney, formatMoneyAmount } from '@/shared/lib/money'
-import { Alert, Badge, Button, DataTable, Panel, SelectField, Spinner, type Column } from '@/shared/ui'
+import { Alert, Badge, DataTable, type Column } from '@/shared/ui'
 import { useGetReport606Query, useLazyGetFile606Query } from './api/report606Api'
-import { monthLabel } from './model/monthClosing'
 import {
-  costTypeLabel, defaultMonth, dueDate606, offeredMonths, paymentFormLabel, PROBLEM_LABELS, REASON_LABELS, type Excluded606,
+  costTypeLabel, paymentFormLabel, PROBLEM_LABELS, REASON_LABELS, type Excluded606,
   type Report606, type Row606, type Withheld606,
 } from './model/report606'
-import { useReportsAccess } from './model/reportsAccess'
+import { useReportMonth } from './model/useReportMonth'
 import styles from './Reports.module.css'
+import { MissingTaxId, MonthPicker, TaxReportFilePanel, TaxReportResult } from './TaxReport'
 
 export const REPORT_606 = '606'
-export const DOWNLOAD_606 = 'Descargar TXT'
 export const NO_ROWS = 'No hay comprobantes que enviar este mes'
 
 const KIND_LABELS = { NOTE: 'Nota del proveedor', WITHHOLDING: 'De otro mes: se reenvía por la retención' } as const
@@ -64,48 +58,23 @@ const WITHHELD: readonly Column<Withheld606>[] = [
   { key: 'amount', header: 'Retenido', render: (w) => formatMoney(w.amount) },
 ]
 
-/** Requiere también `PURCHASES_READ` y `EXPENSES_READ`; descargar, `REPORTS_EXPORT`. El mes va en la URL: se vuelve a él tras corregir. */
+/** Requiere también `PURCHASES_READ` y `EXPENSES_READ`. */
 export function Report606Panel({ companyId }: { companyId: number }) {
-  const [search, setSearch] = useSearchParams()
-  const today = todayIso()
-  const months = offeredMonths(today)
-  const requested = search.get('month')
-  const month = requested && months.includes(requested) ? requested : defaultMonth(today)
-  const { currentData, error, isFetching, refetch } = useGetReport606Query({ companyId, month }, { refetchOnMountOrArgChange: true })
-
-  const select = (value: string) => setSearch((params) => {
-    params.set('month', value)
-    return params
-  }, { replace: true })
+  const [month, selectMonth] = useReportMonth()
+  const query = useGetReport606Query({ companyId, month }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <div className={styles.month}>
-        <SelectField label="Mes" options={months.map((value) => ({ value, label: monthLabel(value) }))} value={month}
-          onChange={(e) => select(e.target.value)} />
-      </div>
-      {error && !isFetching
-        ? (
-          <Alert variant="error" title="No se pudo cargar el 606">
-            <p>{getErrorMessage(error)}</p>
-            <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
-          </Alert>
-        )
-        : !currentData || isFetching ? <Spinner /> : <Report key={month} companyId={companyId} report={currentData} />}
+      <MonthPicker month={month} onChange={selectMonth} />
+      <TaxReportResult format={REPORT_606} query={query}>
+        {(report) => <Report key={month} companyId={companyId} report={report} />}
+      </TaxReportResult>
     </>
   )
 }
 
 function Report({ companyId, report }: { companyId: number; report: Report606 }) {
-  const { canExport } = useReportsAccess()
   const [fetchFile] = useLazyGetFile606Query()
-  const [failure, setFailure] = useState<string | null>(null)
   const { month, rows, totals, excluded, drafts, withheld } = report
-  const [download, downloading] = useSingleSubmit(async (month: string) => {
-    setFailure(null)
-    const { data, error } = await fetchFile({ companyId, month })
-    if (data) downloadFile(data.fileName, new Blob([data.content], { type: 'text/plain' }))
-    else setFailure(getErrorMessage(error))
-  })
   const problems = rows.filter((r) => r.problems.length > 0)
   const ready = rows.length - problems.length
   return (
@@ -114,11 +83,7 @@ function Report({ companyId, report }: { companyId: number; report: Report606 })
         { label: 'Facturado sin ITBIS', value: formatMoney(totals.invoiced) }, { label: 'ITBIS facturado', value: formatMoney(totals.itbis) },
         { label: 'ITBIS retenido', value: formatMoney(totals.itbisWithheld) }, { label: 'ISR retenido', value: formatMoney(totals.isrWithheld) },
       ]} />
-      {report.taxId === null && (
-        <Alert variant="error" title="Falta el RNC de la empresa">
-          El archivo lleva el RNC o la cédula de quien declara. <Link to="/team/company">Complétalo en los datos de la empresa</Link>.
-        </Alert>
-      )}
+      <MissingTaxId taxId={report.taxId} />
       {drafts > 0 && (
         <Alert>
           {drafts === 1 ? 'Hay un borrador con fecha de este mes que no se incluye' : `Hay ${drafts} borradores con fecha de este mes que no se incluyen`}
@@ -140,22 +105,11 @@ function Report({ companyId, report }: { companyId: number; report: Report606 })
           </ul>
         </Alert>
       )}
-      <Panel className={styles.report}>
-        <div className={styles.head}>
-          <h2>606 de {monthLabel(month)}</h2>
-          {featureFlags.mockReports && <Badge tone="info">Datos de prueba</Badge>}
-          {canExport && ready > 0 && report.taxId !== null && (
-            <Button onClick={() => void download(month)} loading={downloading} loadingText="Preparando…">{DOWNLOAD_606}</Button>
-          )}
-        </div>
-        {failure && <Alert variant="error">{failure}</Alert>}
-        <p className={styles.note}>
-          {rows.length === 0
-            ? `${NO_ROWS}. Si no hubo compras ni gastos, decláralo en cero en la Oficina Virtual`
-            : `${ready} de ${rows.length} registros van en el archivo, que se sube en la Oficina Virtual`}
-          {' '}a más tardar el {formatBusinessDate(dueDate606(month))}.
-        </p>
-      </Panel>
+      <TaxReportFilePanel companyId={companyId} month={month} format={REPORT_606} taxId={report.taxId} ready={ready} fetchFile={fetchFile}>
+        {rows.length === 0
+          ? `${NO_ROWS}. Si no hubo compras ni gastos, decláralo en cero en la Oficina Virtual`
+          : `${ready} de ${rows.length} registros van en el archivo, que se sube en la Oficina Virtual`}
+      </TaxReportFilePanel>
       {rows.length > 0 && <DataTable caption="Comprobantes del 606" columns={ROWS} rows={rows} rowKey={(r) => `${r.kind}${r.purchaseId}${r.number}`} />}
       {excluded.length > 0 && (
         <section className={styles.page}>
