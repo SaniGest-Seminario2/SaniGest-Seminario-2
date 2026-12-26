@@ -9,7 +9,8 @@ export { PAYMENT_METHODS, type PaymentMethod }
 
 export const MOVEMENT_TYPES = ['INCOME', 'EXPENSE', 'INTERNAL_TRANSFER'] as const
 export type MovementType = (typeof MOVEMENT_TYPES)[number]
-export const MOVEMENT_ORIGINS = ['COLLECTION', 'CASH_SALE', 'SUPPLIER_PAYMENT', 'CASH_PURCHASE', 'CREDIT_NOTE_REFUND', 'MANUAL'] as const
+export const MOVEMENT_ORIGINS = ['COLLECTION', 'CASH_SALE', 'SUPPLIER_PAYMENT', 'CASH_PURCHASE', 'CREDIT_NOTE_REFUND', 'SUPPLIER_NOTE',
+  'MANUAL'] as const
 export type MovementOrigin = (typeof MOVEMENT_ORIGINS)[number]
 export const MONEY_ACCOUNT_TYPES = ['CASH', 'BANK', 'CARD'] as const
 export type MoneyAccountType = (typeof MONEY_ACCOUNT_TYPES)[number]
@@ -19,7 +20,8 @@ export const TYPE_LABELS: Readonly<Record<MovementType, string>> = {
 }
 export const ORIGIN_LABELS: Readonly<Record<MovementOrigin, string>> = {
   COLLECTION: 'Caja y cobros', CASH_SALE: 'Ventas de contado', SUPPLIER_PAYMENT: 'Cuentas por pagar',
-  CASH_PURCHASE: 'Compras de contado', CREDIT_NOTE_REFUND: 'Notas de crédito', MANUAL: 'Manual',
+  CASH_PURCHASE: 'Compras de contado', CREDIT_NOTE_REFUND: 'Notas de crédito', SUPPLIER_NOTE: 'Notas de proveedores',
+  MANUAL: 'Manual',
 }
 /** Como la maqueta: "Transferencia bancaria", para no confundirla con el tipo "Transferencia interna". */
 export const METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {

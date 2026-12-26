@@ -1,5 +1,6 @@
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { toFormFieldErrors } from '@/shared/forms/fieldPaths'
+import type { CreateSupplierNoteRequest, SupplierNote, SupplierNotes } from '../model/supplierNotes'
 import type {
   CreatePurchaseRequest, CreateReceptionRequest, CreateReceptionResponse, PurchaseDetail, PurchaseListParams, PurchaseReceptions, PurchasesPage, UpdatePurchaseRequest,
 } from '../model/types'
@@ -51,6 +52,21 @@ export const purchasesApi = baseApi.injectEndpoints({
       transformErrorResponse: toFormFieldErrors,
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : CHANGED_BY_PURCHASE),
     }),
+    /** Notas de crédito y débito del proveedor y lo que aún se le puede devolver. */
+    getSupplierNotes: build.query<SupplierNotes, { companyId: number; purchaseId: string }>({
+      query: ({ companyId, purchaseId }) => `${purchasePath({ companyId, id: purchaseId })}/supplier-notes`,
+      providesTags: ['Purchase'],
+    }),
+    /** Cambia el saldo; según el caso, mueve dinero y saca de existencias lo devuelto. */
+    createSupplierNote: build.mutation<
+      SupplierNote, { companyId: number; purchaseId: string; body: CreateSupplierNoteRequest; idempotencyKey: string }
+    >({
+      query: ({ companyId, purchaseId, body, idempotencyKey }) => ({
+        url: `${purchasePath({ companyId, id: purchaseId })}/supplier-notes`, method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
+      }),
+      transformErrorResponse: toFormFieldErrors,
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : CHANGED_BY_PURCHASE),
+    }),
     /** Solo borradores: un registro `REGISTERED` responde 409. */
     updatePurchase: build.mutation<PurchaseDetail, PurchaseKey & { body: UpdatePurchaseRequest }>({
       query: ({ body, ...key }) => ({ url: purchasePath(key), method: 'PUT', body }),
@@ -70,5 +86,6 @@ export const purchasesApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreatePurchaseMutation, useCreateReceptionMutation, useGetPurchaseQuery, useGetPurchasesQuery, useGetReceptionsQuery, useLazyGetPurchaseQuery, useUpdatePurchaseMutation,
+  useCreatePurchaseMutation, useCreateReceptionMutation, useCreateSupplierNoteMutation, useGetPurchaseQuery, useGetPurchasesQuery, useGetReceptionsQuery, useGetSupplierNotesQuery,
+  useLazyGetPurchaseQuery, useUpdatePurchaseMutation,
 } = purchasesApi

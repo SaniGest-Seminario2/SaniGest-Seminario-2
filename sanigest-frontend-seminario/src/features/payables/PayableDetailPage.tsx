@@ -4,6 +4,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useGetPurchaseQuery } from '@/features/purchases/api/purchasesApi'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
+import { noteIndicators } from '@/features/purchases/model/supplierNotes'
 import { PURCHASE_TYPE_LABELS } from '@/features/purchases/model/types'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { hasBalance } from '@/features/shared-ledger/model/aging'
@@ -90,6 +91,7 @@ function PayableCard({ payable: p, listPath }: { payable: PayableDetail; listPat
       <div className={styles.status}><LedgerStatusBadge paymentStatus={p.paymentStatus} daysOverdue={p.daysOverdue} /></div>
       <Indicators items={[
         { label: 'Total', value: formatMoney(p.total) },
+        ...noteIndicators(p),
         { label: 'Pagado', value: formatMoney(p.paid) },
         { label: 'Saldo', value: formatMoney(p.balance) },
       ]} />

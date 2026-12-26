@@ -25,7 +25,27 @@ ALTER TABLE purchases ADD CONSTRAINT ck_purchases_company_id_positive CHECK (com
 
 ALTER TABLE purchases DROP CONSTRAINT IF EXISTS ck_purchases_amounts;
 ALTER TABLE purchases ADD CONSTRAINT ck_purchases_amounts
-    CHECK (subtotal >= 0 AND discount >= 0 AND itbis >= 0 AND total >= 0 AND balance >= 0 AND balance <= total);
+    CHECK (subtotal >= 0 AND discount >= 0 AND itbis >= 0 AND total >= 0 AND balance >= 0
+        AND COALESCE(debited, 0) >= 0 AND COALESCE(credited, 0) BETWEEN 0 AND total + COALESCE(debited, 0)
+        AND balance <= total + COALESCE(debited, 0) - COALESCE(credited, 0));
+
+-- Datos del 606. Los registros anteriores toman el tipo de gasto habitual y la separacion por defecto (la misma regla
+-- que CostType.defaultFor y Purchase): los gastos son servicios; las compras y los activos, bienes.
+UPDATE purchases SET cost_type = CASE
+        WHEN type = 'PURCHASE' THEN 'COST_OF_SALES'
+        WHEN type = 'ASSET' THEN 'ASSET_ACQUISITION'
+        WHEN expense_category = 'RENT' THEN 'LEASES'
+        ELSE 'WORK_SUPPLIES_SERVICES' END
+    WHERE cost_type IS NULL;
+
+UPDATE purchases SET services_amount = CASE WHEN type = 'EXPENSE' THEN subtotal - discount ELSE 0 END
+    WHERE services_amount IS NULL;
+
+ALTER TABLE purchases DROP CONSTRAINT IF EXISTS ck_purchases_dgii;
+ALTER TABLE purchases ADD CONSTRAINT ck_purchases_dgii
+    CHECK (cost_type IS NOT NULL AND services_amount IS NOT NULL
+        AND services_amount >= 0 AND services_amount <= subtotal - discount
+        AND (type <> 'PURCHASE' OR services_amount = 0));
 
 -- Vencimiento: obligatorio con CREDIT (no anterior al documento); sin vencimiento con CASH (misma regla que
 -- PurchasePolicy).

@@ -3,6 +3,7 @@ package com.sanigest.purchasing.entity;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseLineCommand;
 import com.sanigest.purchasing.enums.AssetCategory;
+import com.sanigest.purchasing.enums.CostType;
 import com.sanigest.purchasing.enums.ExpenseCategory;
 import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.PaymentStatus;
@@ -10,6 +11,7 @@ import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceiptType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.purchasing.policy.PurchaseCalculator;
 import com.sanigest.purchasing.utils.SearchText;
@@ -47,7 +49,7 @@ import java.util.stream.Stream;
  * Los importes los calcula {@link PurchaseCalculator} al asignar los valores. {@code supplierName} y el nombre de cada
  * producto se guardan al escribir. {@code concept}, {@code lineCount} y {@code searchText} son derivados para el
  * listado (evitan leer las líneas de cada fila). {@code paymentStatus} y {@code balance} los mueven los pagos de Cuentas
- * por pagar ({@link #applyPayment}).
+ * por pagar ({@link #applyPayment}) y las notas de proveedores ({@link #applyNote}).
  */
 @Entity
 @Table(name = "purchases")
@@ -141,6 +143,15 @@ public class Purchase {
     @Column(name = "expense_itbis_rate", precision = 5, scale = 2)
     private BigDecimal expenseItbisRate;
 
+    /** Tipo de gasto del 606; los registros anteriores toman el habitual en db/purchases.sql. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cost_type", length = 30)
+    private CostType costType;
+
+    /** Parte del importe sin ITBIS que son servicios; el resto son bienes ({@link #getGoodsAmount}). */
+    @Column(name = "services_amount", precision = 18, scale = 2)
+    private BigDecimal servicesAmount;
+
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal subtotal;
 
@@ -155,6 +166,13 @@ public class Purchase {
 
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal balance;
+
+    /** Suma de sus notas de crédito y de débito ({@link #applyNote}); {@code null} en los registros anteriores. */
+    @Column(precision = 18, scale = 2)
+    private BigDecimal credited;
+
+    @Column(precision = 18, scale = 2)
+    private BigDecimal debited;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", length = 20)
@@ -278,6 +296,9 @@ public class Purchase {
         discount = amounts.discount();
         itbis = amounts.itbis();
         total = amounts.total();
+        costType = c.costType() != null ? c.costType() : CostType.defaultFor(type, expenseCategory);
+        servicesAmount = c.servicesAmount() != null ? PurchaseCalculator.round2(c.servicesAmount())
+            : type == PurchaseType.EXPENSE ? getNetAmount() : PurchaseCalculator.ZERO;
 
         // Saldo inicial; lo mueven los pagos (applyPayment). Un borrador no genera obligación.
         if (status == PurchaseStatus.DRAFT) {
@@ -314,6 +335,35 @@ public class Purchase {
         }
         balance = PurchaseCalculator.round2(balance.subtract(amount));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
+    }
+
+    /**
+     * Aplica una nota de proveedor ya validada. Una de crédito baja primero el saldo; una de débito lo sube si el registro
+     * es a crédito. El importe de la factura no cambia: el neto es {@link #getNetTotal}.
+     *
+     * @return el dinero que se mueve: lo que el proveedor devuelve porque ya se le había pagado, o lo que se le paga por una
+     *         nota de débito de un registro de contado
+     */
+    public BigDecimal applyNote(SupplierNoteKind kind, BigDecimal amount) {
+        if (status != PurchaseStatus.REGISTERED) {
+            throw new IllegalStateException("Solo un registro admite notas");
+        }
+        if (amount.signum() <= 0 || (kind == SupplierNoteKind.CREDIT && amount.compareTo(getNetTotal()) > 0)) {
+            throw new IllegalArgumentException("La nota debe ser mayor que 0 y no superar lo que queda del registro");
+        }
+        BigDecimal toBalance;
+        if (kind == SupplierNoteKind.CREDIT) {
+            toBalance = amount.min(balance);
+            credited = PurchaseCalculator.round2(getCredited().add(amount));
+            balance = PurchaseCalculator.round2(balance.subtract(toBalance));
+        } else {
+            toBalance = isPayable() ? amount : BigDecimal.ZERO;
+            debited = PurchaseCalculator.round2(getDebited().add(amount));
+            balance = PurchaseCalculator.round2(balance.add(toBalance));
+        }
+        paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID
+            : balance.compareTo(getNetTotal()) == 0 ? PaymentStatus.PENDING : PaymentStatus.PARTIAL;
+        return amount.subtract(toBalance);
     }
 
     /** Registro de contado con importe: su salida de dinero es el propio registro, sin pago aparte. */
@@ -382,10 +432,19 @@ public class Purchase {
     public String getExpenseConcept() { return expenseConcept; }
     public BigDecimal getExpenseAmount() { return expenseAmount; }
     public BigDecimal getExpenseItbisRate() { return expenseItbisRate; }
+    public CostType getCostType() { return costType; }
+    public BigDecimal getServicesAmount() { return servicesAmount; }
+    public BigDecimal getGoodsAmount() { return getNetAmount().subtract(servicesAmount); }
+    /** Importe sin ITBIS, ya con el descuento. */
+    public BigDecimal getNetAmount() { return subtotal.subtract(discount); }
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }
     public BigDecimal getItbis() { return itbis; }
     public BigDecimal getTotal() { return total; }
+    public BigDecimal getCredited() { return credited == null ? PurchaseCalculator.ZERO : credited; }
+    public BigDecimal getDebited() { return debited == null ? PurchaseCalculator.ZERO : debited; }
+    /** Total con sus notas de proveedor. */
+    public BigDecimal getNetTotal() { return total.add(getDebited()).subtract(getCredited()); }
     public BigDecimal getBalance() { return balance; }
     public PaymentStatus getPaymentStatus() { return paymentStatus; }
     public String getConcept() { return concept; }

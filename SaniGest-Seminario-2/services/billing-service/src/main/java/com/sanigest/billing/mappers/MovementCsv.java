@@ -25,7 +25,8 @@ public final class MovementCsv {
     private static final Map<MovementOrigin, String> ORIGINS = Map.of(MovementOrigin.COLLECTION, "Caja y cobros",
         MovementOrigin.CASH_SALE, "Ventas de contado", MovementOrigin.SUPPLIER_PAYMENT, "Cuentas por pagar",
         MovementOrigin.CASH_PURCHASE, "Compras de contado",
-        MovementOrigin.CREDIT_NOTE_REFUND, "Notas de crédito", MovementOrigin.MANUAL, "Manual");
+        MovementOrigin.CREDIT_NOTE_REFUND, "Notas de crédito",
+        MovementOrigin.SUPPLIER_NOTE, "Notas de proveedores", MovementOrigin.MANUAL, "Manual");
     private static final Map<PaymentMethod, String> METHODS = Map.of(PaymentMethod.CASH, "Efectivo",
         PaymentMethod.TRANSFER, "Transferencia bancaria", PaymentMethod.CARD, "Tarjeta", PaymentMethod.CHECK, "Cheque");
 

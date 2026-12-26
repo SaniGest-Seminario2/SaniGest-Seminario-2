@@ -73,7 +73,7 @@ class ReceivedInvoiceIntegrationTest {
         var e = PurchaseCommands.expense(10, supplierId, status);
         return purchases.create(new CreatePurchaseCommand(new PurchaseCommand(10, e.type(), supplierId, e.documentDate(),
             null, e.receiptType(), ncf, e.paymentCondition(), null, null, status, List.of(), null, null, null, e.expense(),
-            e.cashPayment()), UUID.randomUUID()), Map.of(), ACTOR).getNumber();
+            e.cashPayment(), null, null), UUID.randomUUID()), Map.of(), ACTOR).getNumber();
     }
 
     @Test

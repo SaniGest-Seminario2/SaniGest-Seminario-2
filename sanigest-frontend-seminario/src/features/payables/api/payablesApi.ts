@@ -1,6 +1,7 @@
 import type { AgingReport, AgingReportParams, AgingRow } from '@/features/shared-ledger/model/agingReport'
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
-import { fromCents, toCents } from '@/shared/lib/decimal'
+import { netTotal } from '@/features/purchases/model/supplierNotes'
+import { subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
   CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, PayableDetail, PayableListParams, PayablesPage,
 } from '../model/types'
@@ -11,7 +12,7 @@ type PayablesByParty = Omit<AgingReport, 'items'> & {
 
 /** La cuenta tras el pago: saldo, estado y versión del servidor; el pago se suma al historial. */
 export function applySupplierPayment(draft: PayableDetail, { payment, balance, paymentStatus, purchaseVersion }: CreateSupplierPaymentResponse): void {
-  draft.paid = fromCents(toCents(draft.total) - toCents(balance))
+  draft.paid = subtractMoney(netTotal(draft), balance)
   draft.balance = balance
   draft.paymentStatus = paymentStatus
   draft.purchaseVersion = purchaseVersion

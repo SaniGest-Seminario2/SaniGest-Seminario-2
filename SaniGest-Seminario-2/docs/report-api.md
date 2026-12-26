@@ -43,7 +43,7 @@ Es **devengado** y **sin ITBIS**: cuenta la factura y la compra en su fecha, se 
 |---|---|
 | Ventas y descuentos | Facturas emitidas por `issueDate`, menos las notas de crédito por **su propia** fecha |
 | Costo de ventas | Cantidad vendida × costo promedio de compra (abajo) |
-| Gastos operativos | Compras de tipo `EXPENSE` por fecha del documento; `category` es el código de compras |
+| Gastos operativos | Compras de tipo `EXPENSE` por fecha del documento, con las [notas del proveedor](supplier-note-api.md) por **su propia** fecha; `category` es el código de compras |
 | Otros ingresos y egresos | Movimientos manuales de operación (tabla del flujo), por su fecha |
 
 - **Costo de un producto vendido:** promedio ponderado, sin ITBIS y con descuento, de todo lo comprado **hasta el día de la
@@ -58,6 +58,8 @@ Criterios por confirmar con un contador:
 
 - El ITBIS de compras y gastos se trata como recuperable: no es costo ni gasto.
 - Una nota de crédito resta en su propia fecha, no en la de su factura.
+- La nota de un proveedor cambia el gasto en su propia fecha, no en la de su factura. La de una compra de mercancía no cambia
+  el costo de los productos.
 - Los activos no son gasto y no se calcula depreciación.
 - La amortización de préstamos no es gasto. Sus intereses solo aparecen si se registran aparte, en "Otros egresos".
 - No se calcula el impuesto sobre la renta: el resultado es antes de impuestos.
@@ -84,7 +86,7 @@ Método directo: los movimientos de [movement-api.md](movement-api.md), con ITBI
 | Sección | Categorías |
 |---|---|
 | `operating` | Todas las demás: cobros, ventas de contado, mercancía, gastos, devoluciones, "Intereses bancarios", "Otros ingresos", "Comisiones bancarias", "Otros egresos" |
-| `investing` | Compras de activos: "Equipos informáticos", "Mobiliario", "Maquinaria", "Vehículos", "Otros activos" |
+| `investing` | Compras de activos: "Equipos informáticos", "Mobiliario", "Maquinaria", "Vehículos", "Otros activos"; y lo que devuelve su proveedor: "Devoluciones de activos" |
 | `financing` | "Aportación de socios", "Préstamo recibido", "Retiro de socios", "Amortización de préstamo" |
 
 - La clasificación está en `CashFlowPolicy` (billing-service). Una categoría nueva hay que agregarla ahí.

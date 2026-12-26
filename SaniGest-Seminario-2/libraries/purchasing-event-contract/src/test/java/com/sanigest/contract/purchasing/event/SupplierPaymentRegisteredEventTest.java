@@ -17,7 +17,7 @@ class SupplierPaymentRegisteredEventTest {
             payment, 7, "PAG-000001", UUID.randomUUID(), "CMP-000001", PurchaseRecordedEvent.Type.EXPENSE, "Luz",
             "ELECTRICITY", null, "Edesur", "2026-12-23", SupplierPaymentRegisteredEvent.Method.TRANSFER, "1180.00",
             "TRX-SECRETA", null, "Ana Pérez", Instant.parse("2026-12-23T10:00:00Z"),
-            UUID.randomUUID()));
+            UUID.randomUUID(), null));
     }
 
     @Test
@@ -41,7 +41,7 @@ class SupplierPaymentRegisteredEventTest {
     private static SupplierPaymentRegisteredEvent.Data withoutMethod(UUID payment, UUID purchase) {
         return new SupplierPaymentRegisteredEvent.Data(payment, 7, "CMP-000001", purchase, "CMP-000001",
             PurchaseRecordedEvent.Type.EXPENSE, "Luz", "ELECTRICITY", null, "Edesur", "2026-12-23", null, "1180.00",
-            null, null, null, Instant.parse("2026-12-23T10:00:00Z"), null);
+            null, null, null, Instant.parse("2026-12-23T10:00:00Z"), null, null);
     }
 
     @Test
@@ -50,5 +50,20 @@ class SupplierPaymentRegisteredEventTest {
         var cash = SupplierPaymentRegisteredEvent.of(Instant.parse("2026-12-23T10:00:00Z"), withoutMethod(id, id));
         assertEquals(SupplierPaymentRegisteredEvent.CASH_PURCHASE_AGGREGATE_TYPE, cash.aggregateType());
         assertThrows(NullPointerException.class, () -> withoutMethod(id, UUID.randomUUID()));
+    }
+
+    /** Con otro tipo de evento: un consumidor que no conoce las notas no cuenta la devolución como un pago. */
+    @Test
+    void theMoneyOfASupplierNoteTravelsWithItsOwnType() {
+        UUID note = UUID.randomUUID();
+        var event = SupplierPaymentRegisteredEvent.of(Instant.parse("2026-12-23T10:00:00Z"),
+            new SupplierPaymentRegisteredEvent.Data(note, 7, "NPR-000001", UUID.randomUUID(), "CMP-000001",
+                PurchaseRecordedEvent.Type.PURCHASE, "Papel", null, null, "Papelera", "2026-12-23",
+                SupplierPaymentRegisteredEvent.Method.CASH, "118.00", null, "Dañada", "Ana Pérez",
+                Instant.parse("2026-12-23T10:00:00Z"), UUID.randomUUID(),
+                SupplierPaymentRegisteredEvent.NoteKind.CREDIT));
+        assertEquals("purchasing.supplier-note.settled", event.eventType());
+        assertEquals("SUPPLIER_NOTE", event.aggregateType());
+        assertEquals(SupplierPaymentRegisteredEvent.EVENT_TYPE, event(note, "2026-12-23T10:00:00Z").eventType());
     }
 }

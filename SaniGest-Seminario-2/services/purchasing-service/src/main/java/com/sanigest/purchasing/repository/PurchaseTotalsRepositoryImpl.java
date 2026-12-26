@@ -9,11 +9,14 @@ import com.sanigest.purchasing.policy.PurchaseCalculator;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Root;
 
 import java.math.BigDecimal;
 import java.util.EnumMap;
 
-/** Implementación del fragmento: {@code SELECT type, SUM(total), SUM(balance) ... GROUP BY type}. */
+/** Implementación del fragmento: {@code SELECT type, SUM(total neto), SUM(balance) ... GROUP BY type}. */
 class PurchaseTotalsRepositoryImpl implements PurchaseTotalsRepository {
 
     private final EntityManager entityManager;
@@ -30,7 +33,7 @@ class PurchaseTotalsRepositoryImpl implements PurchaseTotalsRepository {
         var predicate = cb.and(
             PurchaseSpecifications.matching(query).toPredicate(root, criteria, cb),
             cb.equal(root.get("status"), PurchaseStatus.REGISTERED));
-        criteria.multiselect(root.get("type"), cb.sum(root.<BigDecimal>get("total")),
+        criteria.multiselect(root.get("type"), cb.sum(netTotal(root, cb)),
                 cb.sum(root.<BigDecimal>get("balance")))
             .where(predicate)
             .groupBy(root.get("type"));
@@ -49,6 +52,13 @@ class PurchaseTotalsRepositoryImpl implements PurchaseTotalsRepository {
             money(outstanding),
             money(total.subtract(outstanding)),
             money(total));
+    }
+
+    /** {@code total + debited − credited}: las notas de proveedores cambian lo que costó el registro. */
+    private static Expression<BigDecimal> netTotal(Root<Purchase> root, CriteriaBuilder cb) {
+        var debited = cb.coalesce(root.<BigDecimal>get("debited"), BigDecimal.ZERO);
+        var credited = cb.coalesce(root.<BigDecimal>get("credited"), BigDecimal.ZERO);
+        return cb.diff(cb.sum(root.<BigDecimal>get("total"), debited), credited);
     }
 
     private static BigDecimal orZero(BigDecimal value) {

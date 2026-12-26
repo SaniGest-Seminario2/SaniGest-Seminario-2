@@ -1,10 +1,12 @@
 package com.sanigest.purchasing.messaging;
 
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
+import com.sanigest.contract.purchasing.event.SupplierNoteRecordedEvent;
 import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseLine;
+import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 
 import java.math.BigDecimal;
@@ -52,6 +54,18 @@ public class PurchaseRecordedOutbox {
         var event = PurchaseRecordedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             PurchaseRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
+    }
+
+    /** Llamar dentro de la transacción que registra {@code note}. */
+    public void noted(SupplierNote note, Purchase purchase) {
+        var event = SupplierNoteRecordedEvent.of(clock.instant(), new SupplierNoteRecordedEvent.Data(note.getId(),
+            purchase.getId(), note.getCompanyId(), note.getNumber(),
+            SupplierNoteRecordedEvent.Kind.valueOf(note.getKind().name()), date(note.getNoteDate()),
+            PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), name(purchase.getExpenseCategory()),
+            amount(note.getGoodsAmount().add(note.getServicesAmount())), amount(note.getItbis()),
+            amount(note.getTotal())));
+        outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
+            event.aggregateType(), event.aggregateId(), topic, event.partitionKey(), event));
     }
 
     private static PurchaseRecordedEvent.Line line(PurchaseLine line) {

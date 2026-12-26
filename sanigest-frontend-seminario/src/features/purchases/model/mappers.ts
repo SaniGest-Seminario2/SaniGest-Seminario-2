@@ -2,6 +2,8 @@ import { cashPaymentValues, toCashPayment } from '@/features/shared-ledger/model
 import { trimPercent } from '@/shared/lib/businessDate'
 import { percentText, quantityText } from '@/shared/forms/decimalFields'
 import { typeDefaults, type PurchaseFormOutput, type PurchaseFormValues } from './schemas'
+import { natureOf } from './costType'
+import { netAmount } from './totals'
 import type { CreatePurchaseRequest, PurchaseDetail, PurchaseStatus } from './types'
 
 export { toApiPath } from '@/shared/forms/fieldPaths'
@@ -20,11 +22,14 @@ export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseSt
     ...(values.paymentCondition === 'CREDIT' ? { dueDate: values.dueDate } : {}),
     ...toCashPayment(values),
     ...(values.notes ? { notes: values.notes } : {}),
+    costType: values.costType,
   }
   const amounts = (line: { quantity: string; unitCost: string; discountPercent: string; itbisRate: string }) => ({
     quantity: quantityText(line.quantity), unitCost: line.unitCost,
     ...(line.discountPercent.trim() ? { discountPercent: percentText(line.discountPercent) } : {}), itbisRate: percentText(line.itbisRate),
   })
+  const services = (v: Exclude<PurchaseFormOutput, { type: 'PURCHASE' }>) =>
+    ({ servicesAmount: v.nature === 'BOTH' ? v.servicesAmount : v.nature === 'SERVICES' ? netAmount(v) : '0.00' })
   switch (values.type) {
     case 'PURCHASE':
       return {
@@ -34,17 +39,17 @@ export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseSt
       }
     case 'ASSET':
       return {
-        ...common, type: 'ASSET', assetCategory: values.assetCategory,
+        ...common, type: 'ASSET', assetCategory: values.assetCategory, ...services(values),
         lines: values.lines.map((line) => ({ description: line.description, ...amounts(line) })),
       }
     case 'EXPENSE':
-      return { ...common, type: 'EXPENSE', expense: { ...values.expense, itbisRate: percentText(values.expense.itbisRate) } }
+      return { ...common, type: 'EXPENSE', expense: { ...values.expense, itbisRate: percentText(values.expense.itbisRate) }, ...services(values) }
   }
 }
 
 /** Borrador guardado → valores del formulario. Lo que no aplica al tipo queda con sus valores iniciales. */
 export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string): PurchaseFormValues {
-  const defaults = typeDefaults(itbisRate)
+  const defaults = typeDefaults(itbisRate, detail.type)
   return {
     type: detail.type,
     supplierId: detail.supplierId,
@@ -67,5 +72,8 @@ export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string):
     expense: detail.expense
       ? { category: detail.expense.category, concept: detail.expense.concept, amount: detail.expense.amount, itbisRate: detail.expense.itbisRate }
       : defaults.expense,
+    costType: detail.costType,
+    nature: natureOf(detail.type, detail.goodsAmount, detail.servicesAmount),
+    servicesAmount: detail.servicesAmount,
   }
 }

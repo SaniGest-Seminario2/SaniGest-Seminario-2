@@ -4,6 +4,7 @@ import {
   DUE_BEFORE_DOCUMENT, DUE_DATE_REQUIRED, emptyLine, LINES_MAX, LINES_MIN, MAX_LINES, NCF_MESSAGE, NCF_REQUIRED, purchaseFormDefaults,
   purchaseSchema, QUANTITY_MESSAGE, registrationIssues, type PurchaseFormValues,
 } from './schemas'
+import { natureOf } from './costType'
 import { calculateExpense, calculateLine, sumAmounts } from './totals'
 import type { PurchaseDetail } from './types'
 
@@ -129,6 +130,22 @@ describe('esquema', () => {
     expect(ok.data).not.toHaveProperty('lines')
   })
 
+  it('servicios: parte del importe sin ITBIS, y mayor que 0 al registrar', () => {
+    const expense = { category: 'OTHER', concept: 'Reparación', amount: '1000.00', itbisRate: '18.00' } as const
+    const both = (servicesAmount: string) => base({ type: 'EXPENSE', expense, nature: 'BOTH', servicesAmount, ncf: 'B0100000001', paymentAccount: 'c1' })
+    expect(errorsOf(both('1000.01')).servicesAmount).toBe('No puede superar el importe sin ITBIS')
+    expect(errorsOf(both('1000.00'))).toEqual({})
+    expect(registrationIssues(purchaseSchema(2).parse(both('0.00')), '2026-12-01')).toEqual([{ path: 'servicesAmount', message: 'Debe ser mayor que 0' }])
+    // Lo que se escribió y ya no aplica no estorba.
+    expect(errorsOf({ ...both('5000.00'), nature: 'GOODS' })).toEqual({})
+  })
+
+  it('ITBIS: hasta 18, con cualquier tasa efectiva', () => {
+    const rate = (itbisRate: string) => errorsOf(base({ lines: [{ ...emptyLine(itbisRate), productId: 'p' }] }))['lines.0.itbisRate']
+    expect(rate('1.80')).toBeUndefined()
+    expect(rate('18.01')).toBe('Debe estar entre 0 y 18, con hasta 2 decimales')
+  })
+
   it('vencimiento obligatorio con crédito y no anterior a la fecha del documento', () => {
     expect(errorsOf(base({ paymentCondition: 'CREDIT' })).dueDate).toBe(DUE_DATE_REQUIRED)
     expect(errorsOf(base({ paymentCondition: 'CREDIT', dueDate: '2026-11-30' })).dueDate).toBe(DUE_BEFORE_DOCUMENT)
@@ -156,7 +173,7 @@ describe('mappers', () => {
     })
     expect(toPurchaseRequest(parsed, 'DRAFT')).toEqual({
       type: 'PURCHASE', supplierId: 's1', documentDate: '2026-12-01', receiptType: 'OTRO', paymentCondition: 'CASH', status: 'DRAFT', paymentMethod: 'CASH',
-      receptionStatus: 'PENDING',
+      receptionStatus: 'PENDING', costType: 'COST_OF_SALES',
       lines: [{ productId: 'p1', quantity: '2.5', unitCost: '0.00', discountPercent: '10.00', itbisRate: '18.00' }],
     })
   })
@@ -176,10 +193,32 @@ describe('mappers', () => {
       type: 'EXPENSE', supplierId: 's', documentDate: '2026-12-01', supplierInvoiceNumber: null, receiptType: 'CONSUMO', ncf: null,
       paymentCondition: 'CASH', dueDate: null, notes: null, lines: [], receptionStatus: null, warehouse: null, assetCategory: null,
       expense: { category: 'RENT', concept: 'Local', amount: '100.00', itbisRate: '0.00', itbis: '0.00', total: '100.00' },
+      costType: 'LEASES', goodsAmount: '40.00', servicesAmount: '60.00',
     } as unknown as PurchaseDetail
     const values = toPurchaseFormValues(detail, '18.00')
     expect(values.expense).toEqual({ category: 'RENT', concept: 'Local', amount: '100.00', itbisRate: '0.00' })
     expect(values.lines).toEqual([emptyLine('18.00')])
+    expect(values).toMatchObject({ costType: 'LEASES', nature: 'BOTH', servicesAmount: '60.00' })
+  })
+
+  it('bienes y servicios: se envía el importe que son servicios', () => {
+    const expense = { category: 'MAINTENANCE', concept: 'Reparación con piezas', amount: '1000.00', itbisRate: '18.00' } as const
+    const send = (changes: Partial<PurchaseFormValues>) => toPurchaseRequest(purchaseSchema(2).parse({
+      ...purchaseFormDefaults({ documentDate: '2026-12-01', itbisRate: '18.00', type: 'EXPENSE' }), supplierId: 's1', expense, ...changes,
+    }), 'DRAFT')
+    expect(send({})).toMatchObject({ servicesAmount: '1000.00', costType: 'WORK_SUPPLIES_SERVICES' })
+    expect(send({ nature: 'GOODS' })).toMatchObject({ servicesAmount: '0.00' })
+    expect(send({ nature: 'BOTH', servicesAmount: '700.00' })).toMatchObject({ servicesAmount: '700.00' })
+    expect(send({ type: 'ASSET', nature: 'SERVICES', lines: [{ ...emptyLine('18.00'), description: 'Instalación', unitCost: '100.00', discountPercent: '10' }] }))
+      .toMatchObject({ servicesAmount: '90.00' })
+  })
+
+  it('lo guardado vuelve como bienes, servicios o ambos', () => {
+    expect(natureOf('EXPENSE', '0.00', '10.00')).toBe('SERVICES')
+    expect(natureOf('EXPENSE', '10.00', '0.00')).toBe('GOODS')
+    expect(natureOf('ASSET', '5.00', '5.00')).toBe('BOTH')
+    expect(natureOf('EXPENSE', '0.00', '0.00')).toBe('SERVICES')
+    expect(natureOf('ASSET', '0.00', '0.00')).toBe('GOODS')
   })
 
   it('fechas de negocio en Santo Domingo', () => {

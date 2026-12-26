@@ -44,6 +44,7 @@ Leer el documento del área antes de modificarla.
 ## Compras
 - [supplier-api.md](supplier-api.md) — API de proveedores (purchasing-service).
 - [purchase-api.md](purchase-api.md) — API de compras, gastos y activos (purchasing-service).
+- [supplier-note-api.md](supplier-note-api.md) — Notas de crédito y débito que envían los proveedores (purchasing-service).
 - [invoice-api.md](invoice-api.md) — API de facturas (billing-service) y listado/ficha de clientes.
 - [credit-note-api.md](credit-note-api.md) — Notas de crédito: corregir o anular una factura emitida (billing-service).
 - [electronic-invoicing.md](electronic-invoicing.md) — Facturación electrónica: e-NCF, rangos, envío a la DGII y simulador.

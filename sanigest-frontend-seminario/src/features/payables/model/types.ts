@@ -29,6 +29,10 @@ export type PayableSummary = {
   documentDate: string
   dueDate: string
   total: string
+  /** Suma de sus notas de crédito y de débito del proveedor: cambian la deuda, no son pagos. */
+  credited: string
+  debited: string
+  /** `total + debited − credited − balance`. */
   paid: string
   balance: string
   paymentStatus: PaymentStatus

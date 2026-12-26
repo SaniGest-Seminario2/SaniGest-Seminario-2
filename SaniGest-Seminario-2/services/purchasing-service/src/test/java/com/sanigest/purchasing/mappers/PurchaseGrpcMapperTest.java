@@ -3,6 +3,7 @@ package com.sanigest.purchasing.mappers;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.purchasing.v1.AssetCategory;
+import com.sanigest.contract.purchasing.v1.CostType;
 import com.sanigest.contract.purchasing.v1.CreatePurchaseRequest;
 import com.sanigest.contract.purchasing.v1.ExpenseCategory;
 import com.sanigest.contract.purchasing.v1.ExpenseInput;
@@ -86,12 +87,12 @@ class PurchaseGrpcMapperTest {
     void reportsEveryProblemWithLinePaths() {
         var e = invalid(purchase().clearLines()
             .addLines(productLine().setQuantity("0").setUnitCost("1.234"))
-            .addLines(productLine().setProductId("").setItbisRate("101").setDiscountPercent("x")));
+            .addLines(productLine().setProductId("").setItbisRate("18.01").setDiscountPercent("x")));
         String details = e.getMessage();
         assertTrue(details.contains("lines[0].quantity: Debe ser mayor que 0"), details);
         assertTrue(details.contains("lines[0].unitCost: Debe tener como máximo 2 decimales"), details);
         assertTrue(details.contains("lines[1].productId: Es obligatorio"), details);
-        assertTrue(details.contains("lines[1].itbisRate: Debe estar entre 0 y 100"), details);
+        assertTrue(details.contains("lines[1].itbisRate: Debe estar entre 0 y 18"), details);
         assertTrue(details.contains("lines[1].discountPercent: Debe ser un número decimal"), details);
     }
 
@@ -180,6 +181,23 @@ class PurchaseGrpcMapperTest {
         var command = mapper.toCommand(CreatePurchaseRequest.newBuilder().setPurchase(ok).setIdempotencyKey(KEY)
             .build());
         assertEquals("Alquiler", command.values().expense().concept());
+        assertNull(command.values().costType());
+        assertNull(command.values().servicesAmount());
+
+        // La tasa efectiva puede ser otra que 18, 16 o 0: construcción lleva el ITBIS sobre el 10 % del importe.
+        ok.getExpenseBuilder().setItbisRate("1.8");
+        var services = mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
+            .setPurchase(ok.setCostType(CostType.COST_TYPE_INSURANCE).setServicesAmount("25000")).build()).values();
+        assertEquals(com.sanigest.purchasing.enums.CostType.INSURANCE, services.costType());
+        assertEquals(new BigDecimal("25000"), services.servicesAmount());
+        assertTrue(invalid(ok.setServicesAmount("25000.01")).getMessage()
+            .contains("servicesAmount: No puede superar el importe sin ITBIS"));
+    }
+
+    @Test
+    void aPurchaseOfProductsHasNoServices() {
+        assertTrue(invalid(purchase().setServicesAmount("10")).getMessage()
+            .contains("servicesAmount: campo no permitido"));
     }
 
     @Test

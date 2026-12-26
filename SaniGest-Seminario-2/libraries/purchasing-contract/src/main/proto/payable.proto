@@ -109,10 +109,12 @@ message PayableSummary {
   string document_date = 10;
   string due_date = 11;
   string total = 12;
-  string paid = 13;                           // total − balance
+  string paid = 13;                           // total + debited − credited − balance
   string balance = 14;
   PurchasePaymentStatus payment_status = 15;
   int32 days_overdue = 16;                    // 0 si está al día o pagada
+  string credited = 17;                       // Suma de sus notas de crédito del proveedor
+  string debited = 18;                        // Suma de sus notas de débito
 }
 
 // Pagos: inmutables. created_by es el nombre visible del usuario al registrarlo.

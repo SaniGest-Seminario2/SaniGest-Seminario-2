@@ -60,7 +60,8 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
 
     # Costo unitario: promedio ponderado de lo comprado hasta el día de la venta. Así el costo de un día no depende del
     # rango pedido ni de las compras posteriores. Si se vendió antes de la primera compra, el de esa primera compra.
-    # Lo devuelto sale con el mismo costo con que se vendió.
+    # Lo devuelto sale con el mismo costo con que se vendió. Las notas de proveedores no cambian el costo unitario:
+    # traen un importe, no los productos a los que corresponde.
     cur = await conn.execute(
         """
         WITH credited AS (
@@ -102,12 +103,18 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
     )
     cost, uncosted_sales, uncosted_products = await cur.fetchone()
 
+    # La nota de un proveedor cambia el gasto en su propia fecha, como una nota de crédito a un cliente.
     cur = await conn.execute(
         """
-        SELECT coalesce(expense_category, 'OTHER') AS category, sum(subtotal - discount) AS total
-        FROM purchases
-        WHERE company_id = %(company)s AND document_date BETWEEN %(start)s AND %(end)s AND type = 'EXPENSE'
-        GROUP BY 1 ORDER BY total DESC, category
+        SELECT category, sum(net) AS total
+        FROM (
+            SELECT coalesce(expense_category, 'OTHER') AS category, subtotal - discount AS net FROM purchases
+            WHERE company_id = %(company)s AND document_date BETWEEN %(start)s AND %(end)s AND type = 'EXPENSE'
+            UNION ALL
+            SELECT coalesce(expense_category, 'OTHER'), net FROM purchase_notes
+            WHERE company_id = %(company)s AND note_date BETWEEN %(start)s AND %(end)s AND purchase_type = 'EXPENSE'
+        ) parts
+        GROUP BY category HAVING sum(net) <> 0 ORDER BY total DESC, category
         """,
         params,
     )

@@ -33,10 +33,11 @@ ALTER TABLE purchase_payments ADD CONSTRAINT ck_purchase_payments_values
     CHECK (company_id > 0 AND amount > 0 AND method IN ('CASH', 'TRANSFER', 'CARD', 'CHECK')
         AND (method NOT IN ('TRANSFER', 'CHECK') OR reference IS NOT NULL));
 
--- Estado de pago coherente con el saldo en los registros.
+-- Estado de pago coherente con el saldo en los registros, contando sus notas de proveedor.
 ALTER TABLE purchases DROP CONSTRAINT IF EXISTS ck_purchases_payment_status_balance;
 ALTER TABLE purchases ADD CONSTRAINT ck_purchases_payment_status_balance
     CHECK (payment_status IS NULL
         OR (payment_status = 'PAID' AND balance = 0)
-        OR (payment_status = 'PENDING' AND balance = total)
-        OR (payment_status = 'PARTIAL' AND balance > 0 AND balance < total));
+        OR (payment_status = 'PENDING' AND balance = total + COALESCE(debited, 0) - COALESCE(credited, 0))
+        OR (payment_status = 'PARTIAL' AND balance > 0
+            AND balance < total + COALESCE(debited, 0) - COALESCE(credited, 0)));

@@ -3,12 +3,14 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.purchasing.v1.AssetCategory;
+import com.sanigest.contract.purchasing.v1.CostType;
 import com.sanigest.contract.purchasing.v1.CreatePurchaseRequest;
 import com.sanigest.contract.purchasing.v1.ExpenseCategory;
 import com.sanigest.contract.purchasing.v1.ExpenseInput;
 import com.sanigest.contract.purchasing.v1.GetPurchaseRequest;
 import com.sanigest.contract.purchasing.v1.ListPurchasesRequest;
 import com.sanigest.contract.purchasing.v1.ListReceptionsRequest;
+import com.sanigest.contract.purchasing.v1.ListSupplierNotesRequest;
 import com.sanigest.contract.purchasing.v1.PaymentCondition;
 import com.sanigest.contract.purchasing.v1.PurchaseInput;
 import com.sanigest.contract.purchasing.v1.PurchaseLineInput;
@@ -20,6 +22,8 @@ import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.ReceptionLineInput;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
+import com.sanigest.contract.purchasing.v1.RegisterSupplierNoteRequest;
+import com.sanigest.contract.purchasing.v1.SupplierNoteKind;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
@@ -29,7 +33,9 @@ import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.purchasing.PurchaseServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -70,6 +76,8 @@ public class PurchaseGatewayController {
     static final String UPDATED_MESSAGE = "Operación actualizada correctamente";
     static final String RECEPTIONS_MESSAGE = "Recepciones obtenidas";
     static final String RECEIVED_MESSAGE = "Recepción registrada correctamente";
+    static final String NOTES_MESSAGE = "Notas del proveedor obtenidas";
+    static final String NOTED_MESSAGE = "Nota registrada correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
     /** Una más que el máximo del servicio (200): el servicio informa el límite con su mensaje de negocio. */
@@ -77,14 +85,16 @@ public class PurchaseGatewayController {
 
     static final Set<String> COMMON_PROPERTIES = Set.of("type", "supplierId", "documentDate", "supplierInvoiceNumber",
         "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "status", "paymentMethod", "paymentAccount",
-        "paymentReference");
+        "paymentReference", "costType");
     static final Map<PurchaseType, Set<String>> TYPE_PROPERTIES = Map.of(
         PurchaseType.PURCHASE_TYPE_PURCHASE, Set.of("lines", "receptionStatus", "warehouse"),
-        PurchaseType.PURCHASE_TYPE_ASSET, Set.of("lines", "assetCategory"),
-        PurchaseType.PURCHASE_TYPE_EXPENSE, Set.of("expense"));
+        PurchaseType.PURCHASE_TYPE_ASSET, Set.of("lines", "assetCategory", "servicesAmount"),
+        PurchaseType.PURCHASE_TYPE_EXPENSE, Set.of("expense", "servicesAmount"));
     static final Set<String> LINE_AMOUNTS = Set.of("quantity", "unitCost", "discountPercent", "itbisRate");
     static final Set<String> RECEPTION_PROPERTIES = Set.of("receptionDate", "notes", "lines", "purchaseVersion");
     static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity");
+    static final Set<String> NOTE_PROPERTIES = Set.of("kind", "ncf", "noteDate", "reason", "goodsAmount",
+        "servicesAmount", "itbis", "returned", "paymentMethod", "paymentAccount", "paymentReference", "purchaseVersion");
     static final Set<String> EXPENSE_PROPERTIES = Set.of("category", "concept", "amount", "itbisRate");
 
     private final PurchaseServiceClient client;
@@ -266,16 +276,7 @@ public class PurchaseGatewayController {
                 .setNotes(shape.optionalText(json, "notes"))
                 .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
                 .setIdempotencyKey(key);
-            var lines = shape.objectList(json, "lines", MAX_LINES);
-            for (int i = 0; i < lines.size(); i++) {
-                var line = lines.get(i);
-                if (line == null) continue;
-                var lineShape = shape.nested("lines[" + i + "]");
-                lineShape.onlyAllowed(line, RECEPTION_LINE_PROPERTIES);
-                builder.addLines(ReceptionLineInput.newBuilder()
-                    .setProductId(lineShape.optionalText(line, "productId"))
-                    .setQuantity(lineShape.optionalText(line, "quantity")));
-            }
+            builder.addAllLines(quantities(json, "lines", shape));
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
@@ -283,6 +284,95 @@ public class PurchaseGatewayController {
             return unary("RegisterReception", observer -> client.registerReception(request, authorization, observer),
                 HttpStatus.CREATED, RECEIVED_MESSAGE, PurchaseRestMapper::registeredReception);
         });
+    }
+
+    /**
+     * Notas de crédito y débito del proveedor y lo que aún se le puede devolver; exige el permiso de lectura del tipo. 404
+     * como la ficha. Segura de reintentar.
+     */
+    @GetMapping("/{purchaseId}/supplier-notes")
+    public Mono<ResponseEntity<ApiResponse<?>>> supplierNotes(@PathVariable("companyId") String companyId,
+            @PathVariable("purchaseId") String purchaseId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListSupplierNotesRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPurchaseId(purchaseId)
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListSupplierNotes", observer -> client.listSupplierNotes(request, authorization, observer),
+            HttpStatus.OK, NOTES_MESSAGE, PurchaseRestMapper::notes);
+    }
+
+    /**
+     * Registra una nota del proveedor: cambia el saldo y, si aplica, mueve dinero y saca de existencias lo devuelto. Exige el
+     * permiso de edición del tipo. Responde 201 también cuando la clave ya se había usado (es la misma nota). 409 si
+     * {@code purchaseVersion} no es la vigente.
+     */
+    @PostMapping("/{purchaseId}/supplier-notes")
+    public Mono<ResponseEntity<ApiResponse<?>>> registerSupplierNote(@PathVariable("companyId") String companyId,
+            @PathVariable("purchaseId") String purchaseId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            String key = idempotencyKey(idempotencyKey, shape);
+            shape.onlyAllowed(json, NOTE_PROPERTIES);
+            String ncf = shape.requiredText(json, "ncf");
+            String noteDate = shape.requiredText(json, "noteDate");
+            String reason = shape.requiredText(json, "reason");
+            var request = RegisterSupplierNoteRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setPurchaseId(purchaseId)
+                .setKind(requiredEnum(shape, json, "kind", PurchaseRestMapper::parseNoteKind,
+                    SupplierNoteKind.SUPPLIER_NOTE_KIND_UNSPECIFIED, PurchaseRestMapper.NOTE_KINDS))
+                .setNcf(ncf == null ? "" : ncf)
+                .setNoteDate(noteDate == null ? "" : noteDate)
+                .setReason(reason == null ? "" : reason)
+                .setGoodsAmount(shape.optionalText(json, "goodsAmount"))
+                .setServicesAmount(shape.optionalText(json, "servicesAmount"))
+                .setItbis(shape.optionalText(json, "itbis"))
+                .addAllReturned(quantities(json, "returned", shape))
+                .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
+                    PayableRestMapper::parseMethod, SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED,
+                    PayableRestMapper.METHODS))
+                .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
+                .setPaymentReference(shape.optionalText(json, "paymentReference"))
+                .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
+                .setIdempotencyKey(key)
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("RegisterSupplierNote", observer -> client.registerSupplierNote(request, authorization, observer),
+                HttpStatus.CREATED, NOTED_MESSAGE, PurchaseRestMapper::note);
+        });
+    }
+
+    /** Productos con su cantidad: lo recibido en una recepción o lo devuelto con una nota. */
+    private static List<ReceptionLineInput> quantities(Map<String, Object> json, String field, RequestShape shape) {
+        var result = new ArrayList<ReceptionLineInput>();
+        var lines = shape.objectList(json, field, MAX_LINES);
+        for (int i = 0; i < lines.size(); i++) {
+            var line = lines.get(i);
+            if (line == null) continue;
+            var lineShape = shape.nested(field + "[" + i + "]");
+            lineShape.onlyAllowed(line, RECEPTION_LINE_PROPERTIES);
+            result.add(ReceptionLineInput.newBuilder()
+                .setProductId(lineShape.optionalText(line, "productId"))
+                .setQuantity(lineShape.optionalText(line, "quantity"))
+                .build());
+        }
+        return result;
     }
 
     private static String idempotencyKey(String header, RequestShape shape) {
@@ -341,7 +431,10 @@ public class PurchaseGatewayController {
             .setWarehouse(shape.optionalText(json, "warehouse"))
             .setAssetCategory(shape.enumParam("assetCategory", shape.optionalText(json, "assetCategory"),
                 PurchaseRestMapper::parseAssetCategory, AssetCategory.ASSET_CATEGORY_UNSPECIFIED,
-                PurchaseRestMapper.ASSET_CATEGORIES));
+                PurchaseRestMapper.ASSET_CATEGORIES))
+            .setCostType(shape.enumParam("costType", shape.optionalText(json, "costType"),
+                PurchaseRestMapper::parseCostType, CostType.COST_TYPE_UNSPECIFIED, PurchaseRestMapper.COST_TYPES))
+            .setServicesAmount(shape.optionalText(json, "servicesAmount"));
 
         var lineProperties = new HashSet<>(LINE_AMOUNTS);
         if (type != PurchaseType.PURCHASE_TYPE_ASSET) lineProperties.add("productId");

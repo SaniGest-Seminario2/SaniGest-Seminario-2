@@ -1,0 +1,208 @@
+package com.sanigest.purchasing.service;
+
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.dtos.PurchaseReceptions;
+import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.dtos.SupplierNotes;
+import com.sanigest.purchasing.dtos.SupplierNotes.Returnable;
+import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.entity.PurchaseReceptionLine;
+import com.sanigest.purchasing.entity.SupplierNote;
+import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.SupplierNoteKind;
+import com.sanigest.purchasing.messaging.PurchaseRecordedOutbox;
+import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
+import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
+import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
+import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
+import com.sanigest.purchasing.repository.PurchaseRepository;
+import com.sanigest.purchasing.repository.SupplierNoteNumberSequence;
+import com.sanigest.purchasing.repository.SupplierNoteRepository;
+import com.sanigest.validation.ValidationErrors;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Notas de crédito y débito de proveedores. No autoriza: lo hace {@link SupplierNoteFacade}. La nota, el saldo de la compra,
+ * el dinero que se mueve, la mercancía devuelta y lo que cambia en los reportes (outbox) se guardan juntos o no se guarda
+ * nada.
+ */
+@Service
+public class SupplierNoteService {
+
+    static final String VERSION_CONFLICT = "La operación cambió; revísala antes de registrar la nota";
+    static final String DRAFT = "purchaseId: Un borrador no admite notas";
+    static final String WITHOUT_NCF = "purchaseId: La operación no tiene NCF: no hay comprobante que modificar";
+    static final String DUPLICATE_NCF = "Ya está registrado en la nota ";
+    static final String OVER_TOTAL = "La nota supera lo que queda de la operación: ";
+    static final String OVER_ITBIS = "Supera el ITBIS que queda de la operación: ";
+    static final String MONEY_REQUIRED = "Es obligatorio: la nota mueve dinero";
+    static final String NO_MONEY = "No aplica: la nota solo cambia el saldo pendiente";
+    static final String NOT_RECEIVED = "El producto no se ha recibido en esta compra";
+    static final String OVER_RECEIVED = "Solo se pueden devolver ";
+
+    private final SupplierNoteRepository repository;
+    private final PurchaseRepository purchases;
+    private final PurchaseReceptionRepository receptions;
+    private final SupplierNoteNumberSequence numbers;
+    private final PurchaseStockOutbox stockOutbox;
+    private final PurchaseRecordedOutbox recordedOutbox;
+    private final SupplierPaymentOutbox paymentOutbox;
+
+    public SupplierNoteService(SupplierNoteRepository repository, PurchaseRepository purchases,
+            PurchaseReceptionRepository receptions, SupplierNoteNumberSequence numbers, PurchaseStockOutbox stockOutbox,
+            PurchaseRecordedOutbox recordedOutbox, SupplierPaymentOutbox paymentOutbox) {
+        this.repository = repository;
+        this.purchases = purchases;
+        this.receptions = receptions;
+        this.numbers = numbers;
+        this.stockOutbox = stockOutbox;
+        this.recordedOutbox = recordedOutbox;
+        this.paymentOutbox = paymentOutbox;
+    }
+
+    @Transactional(readOnly = true)
+    public SupplierNotes list(long companyId, UUID purchaseId) {
+        var purchase = purchases.findByCompanyIdAndId(companyId, purchaseId).orElseThrow(SupplierNoteService::notFound);
+        var notes = notesOf(purchase);
+        return new SupplierNotes(purchase.getId(), purchase.getVersion(), notes, returnable(purchase, notes));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<SupplierNote> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
+        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey);
+    }
+
+    /**
+     * Registra la nota con la compra bloqueada ({@code FOR UPDATE}): dos notas, o una nota y un pago, simultáneos se
+     * serializan y el segundo ve el saldo y la versión nuevos.
+     */
+    @Transactional
+    public SupplierNote register(RegisterSupplierNoteCommand command, UUID actorId, String actorName, LocalDate today) {
+        var existing = findByIdempotencyKey(command.companyId(), command.idempotencyKey());
+        if (existing.isPresent()) return existing.get();
+        var purchase = purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId())
+            .orElseThrow(SupplierNoteService::notFound);
+        if (purchase.getStatus() != PurchaseStatus.REGISTERED) throw invalid(DRAFT);
+        if (purchase.getNcf() == null) throw invalid(WITHOUT_NCF);
+        if (purchase.getVersion() != command.purchaseVersion()) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+        }
+        var previous = notesOf(purchase);
+        var errors = new ValidationErrors();
+        checkDocument(command, purchase, previous, today, errors);
+        var returned = returned(command, returnable(purchase, previous), errors);
+        if (errors.hasErrors()) throw invalid(errors.details());
+
+        BigDecimal settled = purchase.applyNote(command.kind(), command.net().add(command.itbis()));
+        checkSettlement(command, settled, errors);
+        if (errors.hasErrors()) throw invalid(errors.details());
+
+        var note = SupplierNote.create(command, purchase, numbers.next(command.companyId()), settled, returned, actorId,
+            actorName);
+        SupplierNote saved;
+        try {
+            saved = repository.saveAndFlush(note);
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateIdempotencyKeyException(e);
+        }
+        purchases.saveAndFlush(purchase);
+        if (!returned.isEmpty()) stockOutbox.returned(purchase, saved);
+        if (settled.signum() > 0) paymentOutbox.settled(saved, purchase);
+        recordedOutbox.noted(saved, purchase);
+        return saved;
+    }
+
+    private void checkDocument(RegisterSupplierNoteCommand command, Purchase purchase, List<SupplierNote> previous,
+            LocalDate today, ValidationErrors errors) {
+        if (command.noteDate().isBefore(purchase.getDocumentDate())) {
+            errors.reject("noteDate", SupplierPaymentPolicy.DATE_BEFORE_DOCUMENT);
+        } else if (command.noteDate().isAfter(today)) {
+            errors.reject("noteDate", SupplierPaymentPolicy.DATE_IN_FUTURE);
+        }
+        repository.findByCompanyIdAndSupplierIdAndNcf(command.companyId(), purchase.getSupplierId(), command.ncf())
+            .ifPresent(other -> errors.reject("ncf", DUPLICATE_NCF + other.getNumber()));
+        if (command.kind() == SupplierNoteKind.DEBIT) return;
+        BigDecimal itbisLeft = previous.stream()
+            .map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getItbis() : n.getItbis().negate())
+            .reduce(purchase.getItbis(), BigDecimal::add);
+        if (command.net().add(command.itbis()).compareTo(purchase.getNetTotal()) > 0) {
+            errors.reject(command.goodsAmount().signum() > 0 ? "goodsAmount" : "servicesAmount",
+                OVER_TOTAL + purchase.getNetTotal().toPlainString());
+        } else if (command.itbis().compareTo(itbisLeft) > 0) {
+            errors.reject("itbis", OVER_ITBIS + itbisLeft.toPlainString());
+        }
+    }
+
+    /** Con dinero de por medio hay que decir cómo se movió; sin él, no se admite. */
+    private static void checkSettlement(RegisterSupplierNoteCommand command, BigDecimal settled, ValidationErrors errors) {
+        var payment = command.settlement();
+        if (settled.signum() > 0) {
+            if (payment.method() == null) errors.reject("paymentMethod", MONEY_REQUIRED);
+            if (payment.accountId() == null) errors.reject("paymentAccount", MONEY_REQUIRED);
+        } else {
+            if (payment.method() != null) errors.reject("paymentMethod", NO_MONEY);
+            if (payment.accountId() != null) errors.reject("paymentAccount", NO_MONEY);
+            if (payment.reference() != null) errors.reject("paymentReference", NO_MONEY);
+        }
+    }
+
+    private static List<PurchaseReceptionLine> returned(RegisterSupplierNoteCommand command, List<Returnable> returnable,
+            ValidationErrors errors) {
+        var products = returnable.stream().collect(Collectors.toMap(Returnable::productId, Function.identity()));
+        var lines = new ArrayList<PurchaseReceptionLine>();
+        for (int i = 0; i < command.returned().size(); i++) {
+            var line = command.returned().get(i);
+            var product = products.get(line.productId());
+            if (product == null) {
+                errors.reject("returned[" + i + "].productId", NOT_RECEIVED);
+            } else if (line.quantity().compareTo(product.quantity()) > 0) {
+                errors.reject("returned[" + i + "].quantity",
+                    OVER_RECEIVED + product.quantity().stripTrailingZeros().toPlainString());
+            } else {
+                lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity()));
+            }
+        }
+        return lines;
+    }
+
+    /** Lo recibido de cada producto menos lo ya devuelto. Un gasto o un activo no tiene productos. */
+    private List<Returnable> returnable(Purchase purchase, List<SupplierNote> notes) {
+        if (!purchase.isReceivable()) return List.of();
+        Map<UUID, BigDecimal> returned = new HashMap<>();
+        notes.forEach(n -> n.getReturned().forEach(l ->
+            returned.merge(l.getProductId(), l.getQuantity(), BigDecimal::add)));
+        var received = receptions.findByCompanyIdAndPurchaseIdOrderByNumberAsc(purchase.getCompanyId(), purchase.getId());
+        return PurchaseReceptions.of(purchase, received).products().stream()
+            .map(p -> new Returnable(p.productId(), p.productName(),
+                p.received().subtract(returned.getOrDefault(p.productId(), BigDecimal.ZERO))))
+            .filter(p -> p.quantity().signum() > 0)
+            .toList();
+    }
+
+    private List<SupplierNote> notesOf(Purchase purchase) {
+        return repository.findByCompanyIdAndPurchaseIdOrderByNumberAsc(purchase.getCompanyId(), purchase.getId());
+    }
+
+    private static ServiceException invalid(String details) {
+        return new ServiceException(ErrorCode.INVALID_ARGUMENT, details);
+    }
+
+    private static ServiceException notFound() {
+        return new ServiceException(ErrorCode.NOT_FOUND, PurchaseService.NOT_FOUND);
+    }
+}
