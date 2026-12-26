@@ -319,6 +319,53 @@ describe('registrar pago', () => {
     expect(screen.getByText('PAG-000007')).toBeTruthy()
   })
 
+  it('retiene ISR e ITBIS: base proporcional al monto, lo que recibe el proveedor y el historial', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const { user } = setup(`/payables/${EXPENSE}`)
+    server.use(http.post(apiUrl(`/companies/1/purchases/${EXPENSE}/payments`), async ({ request }) => { bodies.push(await request.clone().json() as Record<string, unknown>) }))
+    await screen.findByRole('heading', { name: /CMP-900002/ })
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }))
+    await formReady(user)
+    await user.click(within(dialog()).getByLabelText('Retener impuestos al proveedor'))
+    const isr = await within(dialog()).findByLabelText(/^Retención de ISR/) as HTMLSelectElement
+    expect(optionsOf(isr)).toContain('Honorarios · 15 %')
+    await user.click(submit())
+    expect(await within(dialog()).findByText('Elige qué impuesto se retiene')).toBeTruthy()
+    expect(bodies).toHaveLength(0)
+
+    await user.selectOptions(isr, 'Honorarios · 15 %')
+    await user.selectOptions(within(dialog()).getByLabelText(/^Retención de ITBIS/), 'Servicios profesionales o alquiler de equipos · 30 %')
+    const base = () => within(dialog()).getByLabelText(/^Servicios sin ITBIS/) as HTMLInputElement
+    expect(base().value).toBe('7,000.00')
+    await user.clear(amount())
+    await user.type(amount(), '4130')
+    await waitFor(() => expect(base().value).toBe('3,500.00'))
+    expect(within(dialog()).getByText(/El proveedor recibe/).textContent)
+      .toBe('ISR retenido: RD$ 525.00 · ITBIS retenido: RD$ 189.00El proveedor recibe: RD$ 3,416.00')
+    await user.click(submit())
+    expect(await screen.findByText('Pago PAG-000007 registrado')).toBeTruthy()
+    expect(bodies[0].amount).toBe('4130.00')
+    expect(bodies[0].withholding).toEqual({ isrConcept: 'ISR_FEES', isrBase: '3500.00', itbisConcept: 'ITBIS_PROFESSIONAL', itbisBase: '630.00' })
+    await waitFor(() => expect(indicator('ISR retenido')).toBe('RD$ 525.00'))
+    expect(indicator('ITBIS retenido')).toBe('RD$ 189.00')
+    expect(indicator('Pagado')).toBe('RD$ 4,130.00')
+    expect(within(screen.getByRole('region', { name: 'Historial de pagos' })).getByText('RD$ 3,416.00')).toBeTruthy()
+
+    // El segundo pago no puede cambiar de concepto.
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }))
+    await formReady(user)
+    await user.click(within(dialog()).getByLabelText('Retener impuestos al proveedor'))
+    expect(optionsOf(await within(dialog()).findByLabelText(/^Retención de ISR/) as HTMLSelectElement)).toEqual(['No retener', 'Honorarios · 15 %'])
+  })
+
+  it('en una compra de bienes solo se ofrece retener ITBIS', async () => {
+    const { user } = setup(`/payables/${FIRST}`)
+    await openFromDetail(user)
+    await user.click(within(dialog()).getByLabelText('Retener impuestos al proveedor'))
+    expect((await within(dialog()).findByLabelText(/^Retención de ISR/) as HTMLSelectElement).disabled).toBe(true)
+    expect((within(dialog()).getByLabelText(/^Retención de ITBIS/) as HTMLSelectElement).disabled).toBe(false)
+  })
+
   it('la respuesta actualiza el detalle sin esperar la relectura e invalida la compra y el proveedor', async () => {
     let purchaseReads = 0
     let supplierReads = 0

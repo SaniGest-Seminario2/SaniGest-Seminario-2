@@ -27,6 +27,8 @@ import org.hibernate.annotations.Synchronize;
  * ({@code manual_movements}), así que nada se guarda dos veces. Un cobro en caja
  * ({@code RCJ-}) ya está en sus {@code REC-} y no se incluye.
  * <p>
+ * De un cobro solo cuenta el dinero que entró, sin lo que retuvo el cliente.
+ * <p>
  * {@code searchText} replica {@code SearchText.key} en SQL para las letras acentuadas del español.
  */
 @Entity
@@ -41,12 +43,14 @@ import org.hibernate.annotations.Synchronize;
                                 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')) AS search_text
     FROM (
         SELECT p.id, p.company_id, p.number, p.payment_date AS movement_date, 'Cobro de ' || i.number AS concept,
-               'Cobros de clientes' AS category, 'INCOME' AS type, 'COLLECTION' AS origin, p.method, p.amount,
+               'Cobros de clientes' AS category, 'INCOME' AS type, 'COLLECTION' AS origin, p.method,
+               p.amount - COALESCE(p.isr_withheld, 0) - COALESCE(p.itbis_withheld, 0) AS amount,
                p.account_id, CAST(NULL AS uuid) AS destination_account_id,
                i.customer_name AS party, p.reference, p.notes, p.invoice_id AS source_id, p.created_by_name,
                p.created_at, CAST(NULL AS timestamptz) AS voided_at, CAST(NULL AS varchar) AS voided_by_name,
                CAST(NULL AS varchar) AS void_reason
         FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
+        WHERE p.amount > COALESCE(p.isr_withheld, 0) + COALESCE(p.itbis_withheld, 0)
         UNION ALL
         SELECT v.id, v.company_id, v.number, v.issue_date, 'Venta de contado', 'Ventas de contado', 'INCOME',
                'CASH_SALE', v.payment_method, v.total, v.payment_account_id, NULL, v.customer_name,

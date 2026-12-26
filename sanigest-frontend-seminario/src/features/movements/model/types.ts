@@ -49,7 +49,7 @@ export type MoneyAccountRef = Pick<MoneyAccount, 'id' | 'name'>
 /** Categorías de un movimiento manual. Una transferencia interna no lleva. */
 export const MANUAL_CATEGORIES: Readonly<Record<MovementType, readonly string[]>> = {
   INCOME: ['Aportación de socios', 'Préstamo recibido', 'Intereses bancarios', 'Otros ingresos'],
-  EXPENSE: ['Retiro de socios', 'Amortización de préstamo', 'Comisiones bancarias', 'Otros egresos'],
+  EXPENSE: ['Retiro de socios', 'Amortización de préstamo', 'Comisiones bancarias', 'Pago de impuestos', 'Otros egresos'],
   INTERNAL_TRANSFER: [],
 }
 

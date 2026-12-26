@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Registra en el outbox, dentro de la transacción que guarda el pago o la compra de contado, el egreso para "Ingresos y egresos"
- * ({@link SupplierPaymentRegisteredEvent}). Billing Service lo consume de forma asíncrona: el pago no depende de él.
+ * ({@link SupplierPaymentRegisteredEvent}), sin lo retenido: ese dinero no salió. Billing Service lo consume de forma asíncrona: el pago no depende de él.
  */
 @Component
 public class SupplierPaymentOutbox {
@@ -44,7 +44,7 @@ public class SupplierPaymentOutbox {
             payment.getNumber(), purchase.getId(), purchase.getNumber(),
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), purchase.getConcept(),
             name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()), purchase.getSupplierName(),
-            payment.getPaymentDate().toString(), method(payment.getMethod()), money(payment.getAmount()),
+            payment.getPaymentDate().toString(), method(payment.getMethod()), money(payment.getPaidOut()),
             payment.getReference(), payment.getNotes(), payment.getCreatedByName(), payment.getCreatedAt(),
             payment.getAccountId(), null));
     }
@@ -59,7 +59,8 @@ public class SupplierPaymentOutbox {
             purchase.getNumber(), purchase.getId(), purchase.getNumber(),
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), purchase.getConcept(),
             name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()), purchase.getSupplierName(),
-            purchase.getDocumentDate().toString(), method(purchase.getPaymentMethod()), money(purchase.getTotal()),
+            purchase.getDocumentDate().toString(), method(purchase.getPaymentMethod()),
+            money(purchase.getTotal().subtract(purchase.getCashWithholding().getTotal())),
             purchase.getPaymentReference(), null, null, purchase.getCreatedAt(), purchase.getPaymentAccountId(), null));
     }
 

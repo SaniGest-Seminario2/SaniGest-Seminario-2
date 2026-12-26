@@ -114,12 +114,13 @@ public final class ReceivableRestMapper {
         return new ReceivableBody(s.getInvoiceId(), s.getInvoiceNumber(), s.getNcf(), s.getCustomerId(),
             s.getCustomerName(), s.getIssueDate(), s.getDueDate(), s.getTotal(), s.getCollected(), s.getBalance(),
             paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), r.getInvoiceVersion(),
-            r.getPaymentsList().stream().map(ReceivableRestMapper::payment).toList(), s.getCredited());
+            r.getPaymentsList().stream().map(ReceivableRestMapper::payment).toList(), s.getCredited(),
+            s.getIsrWithheld(), s.getItbisWithheld(), r.getIsrWithholdable(), r.getItbisWithholdable());
     }
 
     public static RegisteredPaymentBody registered(RegisterPaymentResponse r) {
         return new RegisteredPaymentBody(payment(r.getPayment()), r.getBalance(), paymentStatus(r.getPaymentStatus()),
-            r.getInvoiceVersion());
+            r.getInvoiceVersion(), r.getIsrWithheld(), r.getItbisWithheld());
     }
 
     private static ReceivableListItemBody listItem(ReceivableSummary s) {
@@ -128,10 +129,13 @@ public final class ReceivableRestMapper {
             paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), s.getCredited());
     }
 
+    /** Sin método, el cliente entregó solo la constancia de retención: no entró dinero. */
     private static PaymentBody payment(Payment p) {
         return new PaymentBody(p.getId(), p.getNumber(), p.getAmount(), p.getPaymentDate(),
-            domainName(p.getMethod(), METHOD), emptyToNull(p.getReference()), emptyToNull(p.getNotes()),
-            p.getCreatedBy(), p.hasCreatedAt() ? instant(p.getCreatedAt()) : null);
+            p.getMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null : domainName(p.getMethod(), METHOD),
+            emptyToNull(p.getReference()), emptyToNull(p.getNotes()), p.getCreatedBy(),
+            p.hasCreatedAt() ? instant(p.getCreatedAt()) : null, p.getIsrWithheld(), p.getItbisWithheld(),
+            p.getReceived(), null);
     }
 
     /** Una cuenta por cobrar siempre está emitida: tiene estado de pago. */

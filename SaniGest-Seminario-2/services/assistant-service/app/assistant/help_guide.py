@@ -26,8 +26,9 @@ ARTICLES: tuple[Article, ...] = (
     _article("registrar_cobro", "¿Cómo registro un cobro?", {"PAYMENTS_CREATE", "RECEIVABLES_READ"},
              "/receivables", "Cuentas por cobrar", """
         En "Cuentas por cobrar" busca la factura por número o cliente y pulsa "Registrar cobro". Indica el monto, que
-        no puede superar el saldo, la fecha y el método. Transferencia y cheque exigen una referencia. Para cobrar
-        dentro de un turno de caja se usa "Caja y cobros"."""),
+        no puede superar el saldo, la fecha y el método. Transferencia y cheque exigen una referencia. Si el
+        cliente retuvo ITBIS o ISR, indícalo ahí: el monto incluye lo retenido y a la cuenta entra el
+        resto. Para cobrar dentro de un turno de caja se usa "Caja y cobros"."""),
     _article("abrir_caja", "¿Cómo abro la caja y cobro?", {"PAYMENTS_CREATE", "RECEIVABLES_READ"},
              "/cash", "Caja y cobros", """
         En "Caja y cobros" pulsa "Abrir caja" e introduce el fondo inicial del turno. Con la caja abierta, busca la

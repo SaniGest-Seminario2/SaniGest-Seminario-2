@@ -1,4 +1,5 @@
 import { cashPaymentValues, toCashPayment } from '@/features/shared-ledger/model/cashPayment'
+import { toWithholding, withholdingDefaults } from '@/features/shared-ledger/model/withholding'
 import { trimPercent } from '@/shared/lib/businessDate'
 import { percentText, quantityText } from '@/shared/forms/decimalFields'
 import { typeDefaults, type PurchaseFormOutput, type PurchaseFormValues } from './schemas'
@@ -11,6 +12,8 @@ export { addDays, formatBusinessDate, todayIso, trimPercent } from '@/shared/lib
 
 /** Formulario ya validado → cuerpo del `POST`/`PUT`. No se envía lo vacío ni lo que no aplica. */
 export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseStatus): CreatePurchaseRequest {
+  // Un borrador no la guarda y a crédito se retiene en cada pago.
+  const withholding = status === 'REGISTERED' && values.paymentCondition === 'CASH' ? toWithholding(values) : undefined
   const common = {
     supplierId: values.supplierId,
     documentDate: values.documentDate,
@@ -21,6 +24,7 @@ export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseSt
     ...(values.receiptType !== 'OTRO' && values.ncf ? { ncf: values.ncf } : {}),
     ...(values.paymentCondition === 'CREDIT' ? { dueDate: values.dueDate } : {}),
     ...toCashPayment(values),
+    ...(withholding ? { withholding } : {}),
     ...(values.notes ? { notes: values.notes } : {}),
     costType: values.costType,
   }
@@ -60,6 +64,7 @@ export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string):
     paymentCondition: detail.paymentCondition,
     dueDate: detail.dueDate ?? '',
     ...cashPaymentValues(detail),
+    ...withholdingDefaults(),
     notes: detail.notes ?? '',
     lines: detail.lines.length === 0 ? defaults.lines : detail.lines.map((line) => ({
       productId: line.productId ?? '', description: line.description ?? '', quantity: line.quantity, unitCost: line.unitCost,

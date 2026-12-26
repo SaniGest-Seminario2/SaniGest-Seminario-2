@@ -85,6 +85,7 @@ notas de crédito, en la fecha de la factura.
 `id, companyId, number, status (DRAFT | ISSUED), receiptType, ncf, customerId, customerName, customerTaxId, issuerName, issuerTaxId,
 issuer { legalName, address, municipality, province }, ncfExpiresOn, paymentCondition, issueDate, dueDate, notes, paymentMethod, paymentAccount, paymentReference, lines[], totals { subtotal, discount, itbis, total }, balance,
 credited, paymentStatus, version, createdAt, updatedAt`. `credited` es la suma de sus notas de crédito.
+`isrWithheld` e `itbisWithheld`, lo que retuvo el cliente al pagar ([withholdings.md](withholdings.md)).
 
 `issuer` y `ncfExpiresOn` (vencimiento de la secuencia, si la tiene) se guardan al emitir para la factura impresa. Son `null`
 en los borradores y en las facturas emitidas antes de guardarlos.

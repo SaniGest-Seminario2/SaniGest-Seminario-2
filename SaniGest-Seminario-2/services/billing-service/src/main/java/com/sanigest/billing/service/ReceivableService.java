@@ -8,10 +8,13 @@ import com.sanigest.billing.dtos.ReceivableDetail;
 import com.sanigest.billing.dtos.ReceivablePage;
 import com.sanigest.billing.dtos.ReceivableQuery;
 import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.Withholdable;
+import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
 import com.sanigest.billing.policy.InvoiceCalculator;
 import com.sanigest.billing.policy.PaymentPolicy;
+import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentNumberSequence;
 import com.sanigest.billing.repository.PaymentRepository;
@@ -19,6 +22,7 @@ import com.sanigest.billing.repository.ReceivableSpecifications;
 import com.sanigest.billing.repository.ReceivableTotalsQuery;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -53,14 +57,16 @@ public class ReceivableService {
     private final PaymentNumberSequence numbers;
     private final ReceivableTotalsQuery totals;
     private final MoneyAccountService accounts;
+    private final CreditNoteRepository creditNotes;
 
     public ReceivableService(InvoiceRepository invoices, PaymentRepository payments, PaymentNumberSequence numbers,
-            ReceivableTotalsQuery totals, MoneyAccountService accounts) {
+            ReceivableTotalsQuery totals, MoneyAccountService accounts, CreditNoteRepository creditNotes) {
         this.invoices = invoices;
         this.payments = payments;
         this.numbers = numbers;
         this.totals = totals;
         this.accounts = accounts;
+        this.creditNotes = creditNotes;
     }
 
     /** Página ya convertida dentro de la transacción, más los totales del filtro completo. Orden estable. */
@@ -98,7 +104,7 @@ public class ReceivableService {
         List<Payment> history = withPayments
             ? payments.findByCompanyIdAndInvoiceIdOrderByPaymentDateAscNumberAsc(companyId, invoiceId)
             : List.of();
-        return new ReceivableDetail(invoice, history, today);
+        return new ReceivableDetail(invoice, history, today, withholdable(invoice));
     }
 
     @Transactional(readOnly = true)
@@ -126,25 +132,32 @@ public class ReceivableService {
         if (invoice.getVersion() != command.invoiceVersion()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
         }
-        var errors = new StringBuilder();
+        var errors = new ValidationErrors();
         if (command.amount().compareTo(invoice.getBalance()) > 0) {
-            append(errors, "amount", PaymentPolicy.AMOUNT_OVER_BALANCE);
+            errors.reject("amount", PaymentPolicy.AMOUNT_OVER_BALANCE);
         }
         if (command.paymentDate().isBefore(invoice.getIssueDate())) {
-            append(errors, "paymentDate", PaymentPolicy.DATE_BEFORE_ISSUE);
+            errors.reject("paymentDate", PaymentPolicy.DATE_BEFORE_ISSUE);
         } else if (command.paymentDate().isAfter(today)) {
-            append(errors, "paymentDate", PaymentPolicy.DATE_IN_FUTURE);
+            errors.reject("paymentDate", PaymentPolicy.DATE_IN_FUTURE);
         }
-        if (!errors.isEmpty()) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.toString());
+        if (command.withheld().signum() > 0) {
+            var left = withholdable(invoice);
+            if (command.isrWithheld().compareTo(left.isr()) > 0) {
+                errors.reject("isrWithheld", PaymentPolicy.ISR_OVER_NET + left.isr().toPlainString());
+            }
+            if (command.itbisWithheld().compareTo(left.itbis()) > 0) {
+                errors.reject("itbisWithheld", PaymentPolicy.ITBIS_OVER_BILLED + left.itbis().toPlainString());
+            }
+        }
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
 
-        accounts.requireActive(command.companyId(), command.accountId(), "account");
+        if (!command.onlyWithheld()) accounts.requireActive(command.companyId(), command.accountId(), "account");
 
-        var payment = Payment.create(invoice, numbers.next(command.companyId()), command.amount(),
-            command.paymentDate(), command.method(), command.accountId(), command.reference(), command.notes(),
-            command.idempotencyKey(), actorId, actorName);
-        invoice.applyPayment(command.amount());
+        var payment = Payment.create(invoice, numbers.next(command.companyId()), command, actorId, actorName);
+        invoice.applyPayment(payment);
         try {
             payments.saveAndFlush(payment);
             return new PaymentResult(payment, invoices.saveAndFlush(invoice));
@@ -153,9 +166,13 @@ public class ReceivableService {
         }
     }
 
-    private static void append(StringBuilder errors, String field, String message) {
-        if (!errors.isEmpty()) errors.append("; ");
-        errors.append(field).append(": ").append(message);
+    /** Lo facturado menos sus notas de crédito y lo que ya retuvo el cliente. */
+    private Withholdable withholdable(Invoice invoice) {
+        BigDecimal itbis = creditNotes.findByCompanyIdAndInvoiceIdOrderByNumberAsc(invoice.getCompanyId(), invoice.getId())
+            .stream().map(CreditNote::getItbis).reduce(invoice.getItbis(), BigDecimal::subtract);
+        BigDecimal net = invoice.getNetTotal().subtract(itbis);
+        return new Withholdable(net.subtract(invoice.getIsrWithheld()).max(InvoiceCalculator.ZERO),
+            itbis.subtract(invoice.getItbisWithheld()).max(InvoiceCalculator.ZERO));
     }
 
     /** Solo una factura emitida a crédito es una cuenta por cobrar; cualquier otra responde como inexistente. */

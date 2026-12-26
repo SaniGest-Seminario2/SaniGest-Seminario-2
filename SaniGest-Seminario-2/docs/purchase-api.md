@@ -80,6 +80,9 @@ De contado, registrar exige `paymentMethod` (`CASH`, `TRANSFER`, `CARD`, `CHECK`
 un borrador son opcionales; con `CREDIT` no se admiten. Aquí solo se comprueba la forma de la cuenta: el catálogo es de
 Billing Service. La ficha los devuelve, y son `null` en lo registrado antes de pedirlos.
 
+`withholding?`: lo que se le retiene al proveedor, con la forma y las reglas de [withholdings.md](withholdings.md). Solo al registrar de
+contado; a crédito se retiene en cada pago. La ficha devuelve `isrWithheld` e `itbisWithheld`, la suma de lo retenido.
+
 **Para el 606 de la DGII**, todo registro guarda su tipo de gasto y separa bienes de servicios:
 
 - `costType`: `PERSONNEL` (01), `WORK_SUPPLIES_SERVICES` (02), `LEASES` (03), `FIXED_ASSETS` (04), `REPRESENTATION` (05),

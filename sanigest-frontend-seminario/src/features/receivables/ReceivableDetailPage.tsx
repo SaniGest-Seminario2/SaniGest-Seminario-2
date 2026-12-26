@@ -26,6 +26,7 @@ import { registeredToast } from './model/texts'
 import { RECEIVABLES_DESCRIPTION, RECEIVABLES_TITLE } from './ReceivablesListPage'
 import { ReceivablesGuard } from './ReceivablesGuard'
 import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
+import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import styles from '@/features/shared-ledger/Ledger.module.css'
 
 export const NO_PAYMENTS = 'Aún no hay cobros registrados'
@@ -90,6 +91,7 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
         { label: 'Total', value: formatMoney(r.total) },
         ...(toCents(r.credited) > 0n ? [{ label: 'Acreditado', value: formatMoney(r.credited) }] : []),
         { label: 'Cobrado', value: formatMoney(r.collected) },
+        ...withheldIndicators(r),
         { label: 'Saldo', value: formatMoney(r.balance) },
       ]} />
       <DetailList items={[

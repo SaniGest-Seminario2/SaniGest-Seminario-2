@@ -3,6 +3,9 @@ import { z } from 'zod'
 import {
   CASH_PAYMENT_FIELDS, cashPaymentIssues, cashPaymentShape, cashPaymentValues, type CashPaymentValues,
 } from '@/features/shared-ledger/model/cashPayment'
+import {
+  withholdingDefaults, WITHHOLDING_FIELDS, withholdingIssues, withholdingShape, type Bases, type WithholdingValues,
+} from '@/features/shared-ledger/model/withholding'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { toCents } from '@/shared/lib/decimal'
@@ -14,7 +17,7 @@ import {
   type AssetCategory, type CostType, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type RegistrableReception,
 } from './types'
 import { defaultCostType, defaultNature, NATURES, type Nature } from './costType'
-import { netAmount } from './totals'
+import { calculateExpense, calculateLine, netAmount, sumAmounts } from './totals'
 
 export const MAX_LINES = 200
 export const INVOICE_MAX = 50
@@ -56,6 +59,7 @@ const common = {
   paymentCondition: z.enum(PAYMENT_CONDITIONS, { error: REQUIRED }),
   dueDate: z.string().trim(),
   ...cashPaymentShape,
+  ...withholdingShape,
   notes: optionalText(NOTES_MAX),
   costType: z.enum(COST_TYPES, { error: REQUIRED }),
 }
@@ -109,6 +113,15 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
 
 export type PurchaseFormOutput = z.output<ReturnType<typeof purchaseSchema>>
 
+type WithAmounts = Pick<PurchaseFormValues, 'type' | 'nature' | 'servicesAmount' | 'lines' | 'expense'>
+
+/** Lo que se puede retener al pagar de contado: ISR sobre los servicios (una compra es de bienes) e ITBIS sobre el facturado. */
+export function withholdableOf({ type, nature, servicesAmount, lines, expense }: WithAmounts): Bases {
+  const { itbis } = type === 'EXPENSE' ? calculateExpense(expense) : sumAmounts(lines.map(calculateLine))
+  if (type === 'PURCHASE' || nature === 'GOODS') return { isr: '0.00', itbis }
+  return { isr: nature === 'BOTH' ? servicesAmount : netAmount(type === 'EXPENSE' ? { type, expense } : { type, lines }), itbis }
+}
+
 /**
  * Lo que un borrador puede dejar pendiente y un registro no (`PurchasePolicy` y `PurchaseFacade`): el NCF, los costos, el
  * medio de pago y la cuenta si es de contado, y una fecha que no sea futura. `today`, en `AAAA-MM-DD`.
@@ -118,6 +131,7 @@ export function registrationIssues(values: PurchaseFormOutput, today: string): {
   if (values.documentDate > today) issues.push({ path: 'documentDate', message: DATE_IN_FUTURE })
   if (values.receiptType !== 'OTRO' && values.ncf === '') issues.push({ path: 'ncf', message: NCF_REQUIRED })
   issues.push(...cashPaymentIssues(values))
+  if (values.paymentCondition === 'CASH') issues.push(...withholdingIssues(values, withholdableOf(values as unknown as WithAmounts)))
   if (values.type !== 'PURCHASE' && values.nature === 'BOTH' && toCents(values.servicesAmount) === 0n) {
     issues.push({ path: 'servicesAmount', message: AMOUNT_POSITIVE })
   }
@@ -145,7 +159,7 @@ export type LineFormValues = {
  * Valores del formulario: todos los campos de los tres tipos, para que react-hook-form los registre sin cambiar de
  * forma. Al cambiar de tipo se reinician los del tipo anterior (`typeChanges`).
  */
-export type PurchaseFormValues = CashPaymentValues & {
+export type PurchaseFormValues = CashPaymentValues & WithholdingValues & {
   type: PurchaseType
   supplierId: string
   documentDate: string
@@ -193,6 +207,7 @@ export function purchaseFormDefaults(
     type, supplierId: '', documentDate, supplierInvoiceNumber: '', receiptType: 'CREDITO_FISCAL', ncf: '',
     paymentCondition: 'CASH', dueDate: '', notes: '',
     ...cashPaymentValues(),
+    ...withholdingDefaults(),
     ...typeDefaults(itbisRate, type),
   }
 }
@@ -205,7 +220,7 @@ const LINE_KEYS = ['productId', 'description', 'quantity', 'unitCost', 'discount
 
 /** Campos que pueden recibir un error del servidor; el resto va al aviso general. */
 export const PURCHASE_FORM_FIELDS = [
-  'type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes',
+  'type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition', 'dueDate', ...CASH_PAYMENT_FIELDS, ...WITHHOLDING_FIELDS, 'notes',
   'lines', 'receptionStatus', 'warehouse', 'assetCategory', 'costType', 'servicesAmount',
   'expense.category', 'expense.concept', 'expense.amount', 'expense.itbisRate',
   ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),

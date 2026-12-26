@@ -213,7 +213,10 @@ desconocidas (400).
 Categorías:
 
 - `INCOME`: Aportación de socios, Préstamo recibido, Intereses bancarios, Otros ingresos.
-- `EXPENSE`: Retiro de socios, Amortización de préstamo, Comisiones bancarias, Otros egresos.
+- `EXPENSE`: Retiro de socios, Amortización de préstamo, Comisiones bancarias, Pago de impuestos, Otros egresos.
+
+Un cobro o un pago con [retenciones](withholdings.md) aparece por el dinero que se movió, sin lo retenido. "Pago de impuestos"
+es para lo que se le entrega a la DGII.
 
 ### Anular
 

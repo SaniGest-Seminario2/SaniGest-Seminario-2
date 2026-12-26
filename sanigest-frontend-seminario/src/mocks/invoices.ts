@@ -228,7 +228,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     paymentCondition: r.paymentCondition, issueDate: r.issueDate, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
-    credited, electronic: null,
+    credited, isrWithheld: '0.00', itbisWithheld: '0.00', electronic: null,
   }
 }
 

@@ -99,6 +99,9 @@ export type InvoiceDetail = CashPaymentDetail & {
   updatedAt: string
   /** Suma de sus notas de crédito. Lo cobrado es `totals.total − credited − balance`. */
   credited: string
+  /** Lo que retuvo el cliente en sus cobros: salda la factura sin que entre dinero. */
+  isrWithheld: string
+  itbisWithheld: string
   /** Envío a la DGII; `null` si no es electrónica (o es un borrador). */
   electronic: ElectronicInvoice | null
 }

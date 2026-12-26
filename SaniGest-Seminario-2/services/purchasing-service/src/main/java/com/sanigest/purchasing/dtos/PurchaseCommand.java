@@ -16,7 +16,8 @@ import java.util.UUID;
 /**
  * Campos editables de una compra, gasto o activo, comunes al alta y la edición. Lo construye el mapper gRPC y lo
  * valida {@code PurchasePolicy}; los importes no viajan: los calcula el servicio.
- * {@code costType} y {@code servicesAmount} sin valor toman el habitual del tipo.
+ * {@code costType} y {@code servicesAmount} sin valor toman el habitual del tipo. {@code withholding} solo
+ * se admite al registrar de contado: a crédito se retiene en cada pago.
  */
 public record PurchaseCommand(
     long companyId,
@@ -37,12 +38,25 @@ public record PurchaseCommand(
     ExpenseCommand expense,
     CashPayment cashPayment,
     CostType costType,
-    BigDecimal servicesAmount
+    BigDecimal servicesAmount,
+    WithholdingCommand withholding
 ) {
+
+    /** Sin retenciones. */
+    public PurchaseCommand(long companyId, PurchaseType type, UUID supplierId, LocalDate documentDate,
+            String supplierInvoiceNumber, ReceiptType receiptType, String ncf, PaymentCondition paymentCondition,
+            LocalDate dueDate, String notes, PurchaseStatus status, List<PurchaseLineCommand> lines,
+            ReceptionStatus receptionStatus, String warehouse, AssetCategory assetCategory, ExpenseCommand expense,
+            CashPayment cashPayment, CostType costType, BigDecimal servicesAmount) {
+        this(companyId, type, supplierId, documentDate, supplierInvoiceNumber, receiptType, ncf, paymentCondition,
+            dueDate, notes, status, lines, receptionStatus, warehouse, assetCategory, expense, cashPayment, costType,
+            servicesAmount, WithholdingCommand.NONE);
+    }
 
     public PurchaseCommand {
         lines = lines == null ? List.of() : List.copyOf(lines);
         cashPayment = cashPayment == null ? CashPayment.NONE : cashPayment;
+        withholding = withholding == null ? WithholdingCommand.NONE : withholding;
     }
 
     /** Sin notas ni NCF: un log accidental no debe registrar datos fiscales. */

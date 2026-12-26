@@ -195,6 +195,37 @@ class MovementServiceIntegrationTest {
             .toList();
     }
 
+    /** Un cobro con ISR retenido y otro que es solo la constancia del ITBIS. */
+    @Test
+    void whatTheCustomerWithholdsSettlesTheInvoiceButIsNotMoney() {
+        var invoice = invoices.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.ISSUED,
+            InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+        var itbis = invoice.getItbis();
+        var date = LocalDate.parse("2027-01-05");
+        var first = receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal("1000.00"), date,
+            PaymentMethod.CASH, accountId("Caja general"), null, null, invoice.getVersion(), UUID.randomUUID(),
+            new BigDecimal("100.00"), null), ACTOR, "Ana", TODAY);
+        assertEquals(new BigDecimal("900.00"), first.payment().getReceived());
+        assertEquals(invoice.getTotal().subtract(new BigDecimal("1000.00")), first.invoice().getBalance());
+        assertEquals(itbis, receivables.get(10, invoice.getId(), true, TODAY).withholdable().itbis());
+
+        // Más tarde llega la constancia del ITBIS retenido: salda esa parte sin que entre dinero.
+        var second = receivables.register(new RegisterPaymentCommand(10, invoice.getId(), itbis, date, null, null, null,
+            null, first.invoice().getVersion(), UUID.randomUUID(), null, itbis), ACTOR, "Ana", TODAY);
+        assertEquals(itbis, second.invoice().getItbisWithheld());
+        assertEquals(0, second.payment().getReceived().signum());
+
+        var page = list(all());
+        assertEquals(List.of("REC-000001"), page.page().items());
+        assertEquals(new BigDecimal("900.00"), page.summary().income());
+
+        var error = org.junit.jupiter.api.Assertions.assertThrows(ServiceException.class,
+            () -> receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal("50.00"), date,
+                PaymentMethod.CASH, accountId("Caja general"), null, null, second.invoice().getVersion(),
+                UUID.randomUUID(), null, new BigDecimal("0.01")), ACTOR, "Ana", TODAY));
+        assertEquals("itbisWithheld: Supera el ITBIS de la factura que falta por retener: 0.00", error.getMessage());
+    }
+
     @Test
     void cashFlowGroupsTheSameMoneyByActivity() {
         startWith("Caja general", "1000.00", "2027-01-01");

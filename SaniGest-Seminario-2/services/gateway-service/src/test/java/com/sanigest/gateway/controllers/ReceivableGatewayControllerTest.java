@@ -178,6 +178,25 @@ class ReceivableGatewayControllerTest {
     }
 
     @Test
+    void aCollectionThatIsAllWithholdingHasNoMethodNorAccount() {
+        var body = paymentBody();
+        body.remove("method");
+        body.remove("account");
+        body.put("isrWithheld", "400.00");
+        body.put("itbisWithheld", "100.00");
+        pay(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.payment.method").doesNotExist()
+            .jsonPath("$.data.payment.isrWithheld").isEqualTo("400.00")
+            .jsonPath("$.data.payment.itbisWithheld").isEqualTo("100.00")
+            .jsonPath("$.data.payment.withholding").doesNotExist();
+        var request = registered.getFirst();
+        assertEquals(PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, request.getMethod());
+        assertEquals("", request.getAccountId());
+        assertEquals("400.00", request.getIsrWithheld());
+        assertEquals("100.00", request.getItbisWithheld());
+    }
+
+    @Test
     void thePaymentNeedsAKeyKnownFieldsAndAVersion() {
         pay(paymentBody(), null).expectStatus().isBadRequest();
         var extra = paymentBody();
@@ -274,7 +293,8 @@ class ReceivableGatewayControllerTest {
             observer.onNext(RegisterPaymentResponse.newBuilder()
                 .setPayment(Payment.newBuilder().setId(KEY).setNumber("REC-000001").setAmount(request.getAmount())
                     .setPaymentDate(request.getPaymentDate()).setMethod(request.getMethod())
-                    .setReference(request.getReference()).setCreatedBy("Ana Cajera"))
+                    .setReference(request.getReference()).setCreatedBy("Ana Cajera")
+                    .setIsrWithheld(request.getIsrWithheld()).setItbisWithheld(request.getItbisWithheld()))
                 .setBalance("2124.00").setPaymentStatus(InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_PARTIAL)
                 .setInvoiceVersion(request.getInvoiceVersion() + 1).build());
             observer.onCompleted();

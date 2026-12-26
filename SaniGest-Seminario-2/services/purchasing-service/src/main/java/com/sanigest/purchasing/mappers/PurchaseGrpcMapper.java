@@ -13,6 +13,7 @@ import com.sanigest.contract.purchasing.v1.PurchasePaymentStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseResponse;
 import com.sanigest.contract.purchasing.v1.PurchaseSummary;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
+import com.sanigest.contract.purchasing.v1.WithholdingInput;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -33,6 +34,7 @@ import com.sanigest.purchasing.dtos.ReceptionResult;
 import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.dtos.SupplierNotes;
+import com.sanigest.purchasing.dtos.WithholdingCommand;
 import com.sanigest.purchasing.entity.PurchaseReception;
 import com.sanigest.purchasing.entity.PurchaseReceptionLine;
 import com.sanigest.purchasing.entity.SupplierNote;
@@ -58,6 +60,7 @@ import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceiptType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.enums.WithholdingConcept;
 import com.sanigest.purchasing.policy.PurchasePolicy;
 import com.sanigest.purchasing.service.PurchaseService;
 import com.sanigest.validation.ValidationErrors;
@@ -84,6 +87,7 @@ import static com.sanigest.purchasing.utils.Texts.blankToNull;
 @Component
 public class PurchaseGrpcMapper {
 
+    static final String CONCEPT = "WITHHOLDING_CONCEPT_";
     static final String METHOD = "SUPPLIER_PAYMENT_METHOD_";
     private static final String COST_TYPE = "COST_TYPE_";
     private static final String NOTE_KIND = "SUPPLIER_NOTE_KIND_";
@@ -189,9 +193,19 @@ public class PurchaseGrpcMapper {
                 uuid(p.getPaymentAccountId(), "paymentAccount", errors),
                 blankToNull(p.getPaymentReference())),
             toDomain(CostType.class, p.getCostType(), COST_TYPE, null, "costType", errors),
-            decimal(p.getServicesAmount(), "servicesAmount", errors));
+            decimal(p.getServicesAmount(), "servicesAmount", errors),
+            withholding(p.getWithholding(), errors));
         PurchasePolicy.validate(values, errors);
         return values;
+    }
+
+    /** Ausente: {@link WithholdingCommand#NONE}. */
+    static WithholdingCommand withholding(WithholdingInput w, ValidationErrors errors) {
+        return new WithholdingCommand(
+            toDomain(WithholdingConcept.class, w.getIsrConcept(), CONCEPT, null, "withholding.isrConcept", errors),
+            decimal(w.getIsrBase(), "withholding.isrBase", errors),
+            toDomain(WithholdingConcept.class, w.getItbisConcept(), CONCEPT, null, "withholding.itbisConcept", errors),
+            decimal(w.getItbisBase(), "withholding.itbisBase", errors));
     }
 
     private static PurchaseLineCommand line(PurchaseLineInput line, String path, ValidationErrors errors) {
@@ -246,6 +260,8 @@ public class PurchaseGrpcMapper {
             .setTotal(money(p.getTotal()))
             .setCredited(money(p.getCredited()))
             .setDebited(money(p.getDebited()))
+            .setIsrWithheld(money(p.getIsrWithheld()))
+            .setItbisWithheld(money(p.getItbisWithheld()))
             .setBalance(money(p.getBalance()))
             .setPaymentStatus(paymentStatus(p))
             .setCreatedBy(p.getCreatedBy().toString())

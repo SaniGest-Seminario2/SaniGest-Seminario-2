@@ -34,7 +34,8 @@ class CashFlowCategoriesTest {
             .flatMap(type -> MovementPolicy.CATEGORIES.get(type).stream()).toList();
         assertEquals(List.of("Amortización de préstamo", "Aportación de socios", "Préstamo recibido",
             "Retiro de socios"), of(CashFlowActivity.FINANCING, manual.stream()));
-        assertEquals(List.of("Comisiones bancarias", "Intereses bancarios", "Otros egresos", "Otros ingresos"),
+        assertEquals(List.of("Comisiones bancarias", "Intereses bancarios", "Otros egresos", "Otros ingresos",
+            "Pago de impuestos"),
             of(CashFlowActivity.OPERATING, manual.stream()));
     }
 }

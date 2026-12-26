@@ -4,6 +4,7 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.PageResult;
+import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchasePage;
 import com.sanigest.purchasing.dtos.PurchaseQuery;
 import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
@@ -18,6 +19,7 @@ import com.sanigest.purchasing.repository.PurchaseNumberSequence;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.PurchaseSpecifications;
 import com.sanigest.purchasing.repository.SupplierRepository;
+import com.sanigest.validation.ValidationErrors;
 
 import java.util.Map;
 import java.util.Optional;
@@ -57,16 +59,19 @@ public class PurchaseService {
     private final PurchaseStockOutbox stockOutbox;
     private final PurchaseRecordedOutbox recordedOutbox;
     private final SupplierPaymentOutbox paymentOutbox;
+    private final WithholdingService withholdings;
 
     public PurchaseService(PurchaseRepository repository, SupplierRepository suppliers,
             PurchaseNumberSequence numbers, PurchaseStockOutbox stockOutbox,
-            PurchaseRecordedOutbox recordedOutbox, SupplierPaymentOutbox paymentOutbox) {
+            PurchaseRecordedOutbox recordedOutbox, SupplierPaymentOutbox paymentOutbox,
+            WithholdingService withholdings) {
         this.repository = repository;
         this.suppliers = suppliers;
         this.numbers = numbers;
         this.stockOutbox = stockOutbox;
         this.recordedOutbox = recordedOutbox;
         this.paymentOutbox = paymentOutbox;
+        this.withholdings = withholdings;
     }
 
     /**
@@ -85,6 +90,7 @@ public class PurchaseService {
         String supplierName = activeSupplierName(values.companyId(), values.supplierId());
         var purchase = Purchase.create(values, numbers.next(values.companyId()), supplierName, productNames,
             command.idempotencyKey(), actorId);
+        withhold(values, purchase);
         Purchase saved;
         try {
             saved = repository.saveAndFlush(purchase);
@@ -121,6 +127,7 @@ public class PurchaseService {
         }
         var values = command.values();
         purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), productNames);
+        withhold(values, purchase);
         var saved = repository.saveAndFlush(purchase);
         registered(saved);
         return loaded(saved);
@@ -145,6 +152,15 @@ public class PurchaseService {
         stockOutbox.registered(saved);
         recordedOutbox.registered(saved);
         if (saved.isPaidInCash()) paymentOutbox.paidInCash(saved);
+    }
+
+    /** Al registrar de contado, la fecha del pago es la del documento. */
+    private void withhold(PurchaseCommand values, Purchase purchase) {
+        if (values.withholding().isEmpty()) return;
+        var errors = new ValidationErrors();
+        var withholding = withholdings.withhold(values.withholding(), purchase, purchase.getDocumentDate(), errors);
+        if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        purchase.withholdInCash(withholding);
     }
 
     static ServiceException alreadyRegistered() {

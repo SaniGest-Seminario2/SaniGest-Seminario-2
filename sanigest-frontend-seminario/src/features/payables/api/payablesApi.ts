@@ -11,11 +11,10 @@ type PayablesByParty = Omit<AgingReport, 'items'> & {
 }
 
 /** La cuenta tras el pago: saldo, estado y versión del servidor; el pago se suma al historial. */
-export function applySupplierPayment(draft: PayableDetail, { payment, balance, paymentStatus, purchaseVersion }: CreateSupplierPaymentResponse): void {
+export function applySupplierPayment(draft: PayableDetail, { payment, balance, ...rest }: CreateSupplierPaymentResponse): void {
   draft.paid = subtractMoney(netTotal(draft), balance)
   draft.balance = balance
-  draft.paymentStatus = paymentStatus
-  draft.purchaseVersion = purchaseVersion
+  Object.assign(draft, rest)
   if (toCents(balance) === 0n) draft.daysOverdue = 0
   if (!draft.payments.some((p) => p.id === payment.id)) draft.payments.push(payment)
 }

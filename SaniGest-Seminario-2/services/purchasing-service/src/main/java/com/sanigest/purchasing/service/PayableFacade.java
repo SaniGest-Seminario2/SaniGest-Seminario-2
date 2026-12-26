@@ -11,12 +11,14 @@ import com.sanigest.purchasing.dtos.PayableQuery;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
 import com.sanigest.purchasing.dtos.SupplierAgingPage;
 import com.sanigest.purchasing.dtos.SupplierPaymentResult;
+import com.sanigest.purchasing.dtos.WithholdingRate;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.PurchasingPermission;
 
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -48,13 +50,15 @@ public class PayableFacade {
     private final CompanyPermissionClient permissions;
     private final PayableService service;
     private final BusinessCalendar calendar;
+    private final WithholdingService withholdings;
 
     public PayableFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions, PayableService service,
-            BusinessCalendar calendar) {
+            BusinessCalendar calendar, WithholdingService withholdings) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.service = service;
         this.calendar = calendar;
+        this.withholdings = withholdings;
     }
 
     /** Listado de los tipos que puede leer. Filtrar por un tipo que no puede leer es PERMISSION_DENIED. */
@@ -69,6 +73,12 @@ public class PayableFacade {
     /** Antigüedad de saldos por proveedor, solo con los tipos que puede leer. */
     public SupplierAgingPage bySupplier(PayableQuery query, String authorization) {
         return service.bySupplier(query.withVisibleTypes(readableTypes(query.companyId(), READ, authorization)));
+    }
+
+    /** Tasas de retención, iguales para todas las empresas: las ve quien ve sus cuentas por pagar. */
+    public List<WithholdingRate> withholdingRates(long companyId, String authorization) {
+        grant(companyId, READ, authorization);
+        return withholdings.rates();
     }
 
     /** Ficha con su historial: exige además el permiso de lectura de su tipo. */

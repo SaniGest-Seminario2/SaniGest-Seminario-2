@@ -2,9 +2,10 @@ import { z } from 'zod'
 import type { PaymentMethod } from '@/features/shared-ledger/model/types'
 import { METHODS_WITH_REFERENCE, PAYMENT_METHODS } from '@/features/shared-ledger/model/types'
 import { REFERENCE_MAX, REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
+import { refundable } from '@/features/shared-ledger/model/withholding'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
-import { amountsOf, calculateLineAmounts, sumAmounts, toCents, fromCents, type Amounts } from '@/shared/lib/decimal'
+import { amountsOf, calculateLineAmounts, sumAmounts, subtractMoney, toCents, fromCents, type Amounts } from '@/shared/lib/decimal'
 import { addQuantities, compareQuantities, formatQuantity, normalizeQuantity, subtractQuantities } from '@/shared/lib/quantity'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import type { ElectronicInvoice, InvoiceDetail, InvoiceLine, IssuerDetails } from './types'
@@ -113,7 +114,10 @@ export function creditPreview(invoice: InvoiceDetail, left: readonly string[], q
   const totals = sumAmounts(invoice.lines.flatMap((line, i) =>
     (isQuantity(quantities[i] ?? '', left[i]) ? [creditAmounts(line, left[i], normalizeQuantity(quantities[i]) as string, withoutItbis)] : [])))
   const over = toCents(totals.total) - toCents(invoice.balance)
-  return { totals, refund: over > 0n ? fromCents(over) : '0.00', applied: over > 0n ? invoice.balance : totals.total }
+  const settled = subtractMoney(subtractMoney(invoice.totals.total, invoice.credited), invoice.balance)
+  return {
+    totals, refund: over > 0n ? refundable(fromCents(over), settled, invoice) : '0.00', applied: over > 0n ? invoice.balance : totals.total,
+  }
 }
 
 export type CreditNoteFormValues = {

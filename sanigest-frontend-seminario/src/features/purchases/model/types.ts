@@ -1,6 +1,8 @@
 import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import type { Amounts } from '@/shared/lib/decimal'
 
+import type { WithholdingInput } from '@/features/shared-ledger/model/withholding'
+
 /**
  * Contrato **propuesto** de compras y gastos (aún sin backend). Ver ../api/contract.md: si cambia algo, se actualizan
  * este archivo y ese documento en el mismo PR.
@@ -52,6 +54,8 @@ type CommonInput = CashPaymentInput & {
   costType?: CostType
   /** El botón usado: "Guardar borrador" o "Registrar operación". */
   status: PurchaseStatus
+  /** Lo que se retiene al pagar; solo al registrar de contado (a crédito se retiene en cada pago). */
+  withholding?: WithholdingInput
 }
 
 export type PurchaseVariantInput =
@@ -107,6 +111,9 @@ export type PurchaseDetail = Amounts & CashPaymentDetail & {
   /** Suma de sus notas de crédito y de débito del proveedor. `total` es siempre el de la factura. */
   credited: string
   debited: string
+  /** Retenido al proveedor en sus pagos: está dentro de lo pagado. */
+  isrWithheld: string
+  itbisWithheld: string
   /** Saldo pendiente y estado de pago: los mueve Cuentas por pagar. En un borrador, `"0.00"` y `null`. */
   balance: string
   paymentStatus: PaymentStatus | null

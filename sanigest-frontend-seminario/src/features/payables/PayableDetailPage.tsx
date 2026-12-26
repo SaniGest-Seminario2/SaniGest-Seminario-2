@@ -9,6 +9,7 @@ import { PURCHASE_TYPE_LABELS } from '@/features/purchases/model/types'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { hasBalance } from '@/features/shared-ledger/model/aging'
 import { PaymentHistory } from '@/features/shared-ledger/PaymentHistory'
+import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import styles from '@/features/shared-ledger/Ledger.module.css'
 import { isApiError } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
@@ -93,6 +94,7 @@ function PayableCard({ payable: p, listPath }: { payable: PayableDetail; listPat
         { label: 'Total', value: formatMoney(p.total) },
         ...noteIndicators(p),
         { label: 'Pagado', value: formatMoney(p.paid) },
+        ...withheldIndicators(p),
         { label: 'Saldo', value: formatMoney(p.balance) },
       ]} />
       <DetailList items={[

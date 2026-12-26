@@ -292,6 +292,8 @@ public class InvoiceGrpcMapper {
             .setTotal(money(i.getTotal()))
             .setBalance(money(i.getBalance()))
             .setCredited(money(i.getCredited()))
+            .setIsrWithheld(money(i.getIsrWithheld()))
+            .setItbisWithheld(money(i.getItbisWithheld()))
             .setPaymentStatus(paymentStatus(i))
             .setCreatedBy(i.getCreatedBy().toString())
             .setVersion(i.getVersion());

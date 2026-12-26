@@ -48,8 +48,12 @@ public final class ReportRestMapper {
             emptyToNull(flow.getOpeningBalance()), emptyToNull(flow.getClosingBalance()));
     }
 
+    /** Pagarle a la DGII no es un gasto: el ITBIS y lo retenido son de ella, y el resultado es antes de impuestos. */
+    private static final String TAX_PAYMENT = "Pago de impuestos";
+
     private static boolean isOther(CashFlowLine line) {
-        return line.getManual() && line.getActivity() == CashFlowActivity.CASH_FLOW_ACTIVITY_OPERATING;
+        return line.getManual() && !TAX_PAYMENT.equals(line.getCategory())
+            && line.getActivity() == CashFlowActivity.CASH_FLOW_ACTIVITY_OPERATING;
     }
 
     private static ReportBodies.Activity activity(CashFlowResponse flow, CashFlowActivity activity) {

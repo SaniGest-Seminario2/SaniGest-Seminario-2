@@ -69,7 +69,13 @@ export type ReceivableListParams = {
 /** Cobro: `REC-000001`, correlativo de la empresa. */
 export type Payment = LedgerPayment
 
-export type ReceivableDetail = ReceivableSummary & {
+/** Lo que retuvo el cliente en sus cobros; está dentro de `collected`. */
+type Withheld = { isrWithheld: string; itbisWithheld: string }
+
+export type ReceivableDetail = ReceivableSummary & Withheld & {
+  /** Lo más que el cliente puede retener todavía. */
+  isrWithholdable: string
+  itbisWithholdable: string
   /** Versión de la factura: el cobro la envía para detectar cambios entre la lectura y el registro. */
   invoiceVersion: number
   /** Vacío si no tiene `PAYMENTS_READ` (el servidor no los envía). */
@@ -81,7 +87,7 @@ export type CustomerBalance = { customerId: string; outstandingBalance: string }
 
 export type CreatePaymentRequest = LedgerPaymentFields & { invoiceVersion: number }
 
-export type CreatePaymentResponse = {
+export type CreatePaymentResponse = Withheld & {
   payment: Payment
   balance: string
   paymentStatus: PaymentStatus

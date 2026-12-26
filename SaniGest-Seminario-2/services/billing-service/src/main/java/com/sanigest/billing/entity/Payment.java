@@ -1,6 +1,8 @@
 package com.sanigest.billing.entity;
 
+import com.sanigest.billing.dtos.RegisterPaymentCommand;
 import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.policy.InvoiceCalculator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -45,11 +47,19 @@ public class Payment {
     @Column(name = "payment_date", nullable = false, updatable = false)
     private LocalDate paymentDate;
 
+    /** {@code null} solo si no entró dinero: todo el importe es retención. */
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false, length = 20)
+    @Column(updatable = false, length = 20)
     private PaymentMethod method;
 
-    /** Cuenta de dinero que lo recibió; {@code null} en los registrados antes de pedirla. */
+    /** Lo que retuvo el cliente, incluido en {@code amount}; {@code null} si no retuvo. */
+    @Column(name = "isr_withheld", updatable = false, precision = 18, scale = 2)
+    private BigDecimal isrWithheld;
+
+    @Column(name = "itbis_withheld", updatable = false, precision = 18, scale = 2)
+    private BigDecimal itbisWithheld;
+
+    /** Cuenta de dinero que lo recibió; {@code null} en los registrados antes de pedirla y si no entró dinero. */
     @Column(name = "account_id", updatable = false)
     private UUID accountId;
 
@@ -79,20 +89,44 @@ public class Payment {
             PaymentMethod method, UUID accountId, String reference, String notes, UUID idempotencyKey,
             UUID createdBy, String createdByName) {
         var payment = new Payment();
-        payment.id = UUID.randomUUID();
-        payment.companyId = invoice.getCompanyId();
-        payment.invoiceId = invoice.getId();
-        payment.number = Objects.requireNonNull(number, "number");
-        payment.amount = Objects.requireNonNull(amount, "amount");
-        payment.paymentDate = Objects.requireNonNull(paymentDate, "paymentDate");
+        payment.fill(invoice, number, amount, paymentDate, reference, notes, idempotencyKey, createdBy, createdByName);
         payment.method = Objects.requireNonNull(method, "method");
         payment.accountId = Objects.requireNonNull(accountId, "accountId");
-        payment.reference = reference;
-        payment.notes = notes;
-        payment.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
-        payment.createdBy = Objects.requireNonNull(createdBy, "createdBy");
-        payment.createdByName = Objects.requireNonNull(createdByName, "createdByName");
         return payment;
+    }
+
+    /** El de {@code command}, con lo que retuvo el cliente. */
+    public static Payment create(Invoice invoice, String number, RegisterPaymentCommand command, UUID createdBy,
+            String createdByName) {
+        var payment = new Payment();
+        payment.fill(invoice, number, command.amount(), command.paymentDate(), command.reference(), command.notes(),
+            command.idempotencyKey(), createdBy, createdByName);
+        if (!command.onlyWithheld()) {
+            payment.method = Objects.requireNonNull(command.method(), "method");
+            payment.accountId = Objects.requireNonNull(command.accountId(), "accountId");
+        }
+        payment.isrWithheld = positive(command.isrWithheld());
+        payment.itbisWithheld = positive(command.itbisWithheld());
+        return payment;
+    }
+
+    private void fill(Invoice invoice, String number, BigDecimal amount, LocalDate paymentDate, String reference,
+            String notes, UUID idempotencyKey, UUID createdBy, String createdByName) {
+        id = UUID.randomUUID();
+        companyId = invoice.getCompanyId();
+        invoiceId = invoice.getId();
+        this.number = Objects.requireNonNull(number, "number");
+        this.amount = Objects.requireNonNull(amount, "amount");
+        this.paymentDate = Objects.requireNonNull(paymentDate, "paymentDate");
+        this.reference = reference;
+        this.notes = notes;
+        this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
+        this.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        this.createdByName = Objects.requireNonNull(createdByName, "createdByName");
+    }
+
+    private static BigDecimal positive(BigDecimal value) {
+        return value.signum() > 0 ? InvoiceCalculator.round2(value) : null;
     }
 
     @PrePersist
@@ -106,6 +140,10 @@ public class Payment {
     public UUID getInvoiceId() { return invoiceId; }
     public String getNumber() { return number; }
     public BigDecimal getAmount() { return amount; }
+    public BigDecimal getIsrWithheld() { return isrWithheld == null ? InvoiceCalculator.ZERO : isrWithheld; }
+    public BigDecimal getItbisWithheld() { return itbisWithheld == null ? InvoiceCalculator.ZERO : itbisWithheld; }
+    /** El dinero que entró. */
+    public BigDecimal getReceived() { return amount.subtract(getIsrWithheld()).subtract(getItbisWithheld()); }
     public LocalDate getPaymentDate() { return paymentDate; }
     public PaymentMethod getMethod() { return method; }
     public UUID getAccountId() { return accountId; }

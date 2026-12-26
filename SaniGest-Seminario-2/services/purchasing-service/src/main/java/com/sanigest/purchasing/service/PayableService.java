@@ -19,6 +19,7 @@ import com.sanigest.purchasing.repository.PayableTotalsQuery;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentNumberSequence;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
+import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -52,14 +53,17 @@ public class PayableService {
     private final SupplierPaymentNumberSequence numbers;
     private final PayableTotalsQuery totals;
     private final SupplierPaymentOutbox outbox;
+    private final WithholdingService withholdings;
 
     public PayableService(PurchaseRepository purchases, SupplierPaymentRepository payments,
-            SupplierPaymentNumberSequence numbers, PayableTotalsQuery totals, SupplierPaymentOutbox outbox) {
+            SupplierPaymentNumberSequence numbers, PayableTotalsQuery totals, SupplierPaymentOutbox outbox,
+            WithholdingService withholdings) {
         this.purchases = purchases;
         this.payments = payments;
         this.numbers = numbers;
         this.totals = totals;
         this.outbox = outbox;
+        this.withholdings = withholdings;
     }
 
     /** Página ya convertida dentro de la transacción, más los totales del filtro completo. Orden estable. */
@@ -85,13 +89,14 @@ public class PayableService {
     public PayableDetail get(long companyId, UUID purchaseId, LocalDate today) {
         var purchase = payable(purchases.findByCompanyIdAndId(companyId, purchaseId));
         return new PayableDetail(purchase,
-            payments.findByCompanyIdAndPurchaseIdOrderByPaymentDateAscNumberAsc(companyId, purchaseId), today);
+            payments.findByCompanyIdAndPurchaseIdOrderByPaymentDateAscNumberAsc(companyId, purchaseId), today,
+            withholdings.withholdable(purchase));
     }
 
     @Transactional(readOnly = true)
     public Optional<SupplierPaymentResult> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
         return payments.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
-            .map(p -> new SupplierPaymentResult(p,
+            .map(p -> result(p,
                 purchases.findByCompanyIdAndId(companyId, p.getPurchaseId()).orElseThrow()));
     }
 
@@ -106,7 +111,7 @@ public class PayableService {
             UUID actorId, String actorName, LocalDate today) {
         var existing = payments.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
-            return new SupplierPaymentResult(existing.get(),
+            return result(existing.get(),
                 purchases.findByCompanyIdAndId(command.companyId(), existing.get().getPurchaseId()).orElseThrow());
         }
         var purchase = payable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId()));
@@ -119,27 +124,31 @@ public class PayableService {
         if (purchase.getVersion() != command.purchaseVersion()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
         }
-        var errors = new StringBuilder();
+        var errors = new ValidationErrors();
         if (command.amount().compareTo(purchase.getBalance()) > 0) {
-            append(errors, "amount", SupplierPaymentPolicy.AMOUNT_OVER_BALANCE);
+            errors.reject("amount", SupplierPaymentPolicy.AMOUNT_OVER_BALANCE);
         }
         if (command.paymentDate().isBefore(purchase.getDocumentDate())) {
-            append(errors, "paymentDate", SupplierPaymentPolicy.DATE_BEFORE_DOCUMENT);
+            errors.reject("paymentDate", SupplierPaymentPolicy.DATE_BEFORE_DOCUMENT);
         } else if (command.paymentDate().isAfter(today)) {
-            append(errors, "paymentDate", SupplierPaymentPolicy.DATE_IN_FUTURE);
+            errors.reject("paymentDate", SupplierPaymentPolicy.DATE_IN_FUTURE);
         }
-        if (!errors.isEmpty()) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.toString());
+        var withholding = withholdings.withhold(command.withholding(), purchase, command.paymentDate(), errors);
+        if (withholding.getTotal().compareTo(command.amount()) >= 0) {
+            errors.reject("amount", SupplierPaymentPolicy.WITHHELD_OVER_AMOUNT);
+        }
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
 
         var payment = SupplierPayment.create(purchase, numbers.next(command.companyId()), command.amount(),
             command.paymentDate(), command.method(), command.accountId(), command.reference(), command.notes(),
-            command.idempotencyKey(), actorId, actorName);
-        purchase.applyPayment(command.amount());
+            command.idempotencyKey(), actorId, actorName, withholding);
+        purchase.applyPayment(command.amount(), withholding);
         SupplierPaymentResult result;
         try {
             // La instancia guardada es la que lleva createdAt.
-            result = new SupplierPaymentResult(payments.saveAndFlush(payment), purchases.saveAndFlush(purchase));
+            result = result(payments.saveAndFlush(payment), purchases.saveAndFlush(purchase));
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
         }
@@ -147,9 +156,8 @@ public class PayableService {
         return result;
     }
 
-    private static void append(StringBuilder errors, String field, String message) {
-        if (!errors.isEmpty()) errors.append("; ");
-        errors.append(field).append(": ").append(message);
+    private SupplierPaymentResult result(SupplierPayment payment, Purchase purchase) {
+        return new SupplierPaymentResult(payment, purchase, withholdings.withholdable(purchase));
     }
 
     /** Solo un registro a crédito es una cuenta por pagar; cualquier otro responde como inexistente. */

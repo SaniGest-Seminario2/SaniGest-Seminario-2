@@ -59,7 +59,7 @@ public class ReceivableGatewayController {
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
     static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "account", "reference", "notes",
-        "invoiceVersion");
+        "invoiceVersion", "isrWithheld", "itbisWithheld");
 
     private final ReceivableServiceClient client;
 
@@ -198,7 +198,8 @@ public class ReceivableGatewayController {
     /**
      * Registra un cobro de la factura; exige {@code PAYMENTS_CREATE}. Responde 201 con el recibo y el nuevo saldo,
      * también cuando la clave ya se había usado (es el mismo cobro). 409 si la factura ya está pagada o si
-     * {@code invoiceVersion} no es la vigente.
+     * {@code invoiceVersion} no es la vigente. {@code isrWithheld} e {@code itbisWithheld} son lo que retuvo el cliente,
+     * dentro de {@code amount}; si es todo el importe, van sin {@code method} ni {@code account}.
      */
     @PostMapping("/invoices/{invoiceId}/payments")
     public Mono<ResponseEntity<ApiResponse<?>>> registerPayment(@PathVariable("companyId") String companyId,
@@ -220,7 +221,11 @@ public class ReceivableGatewayController {
             shape.onlyAllowed(json, PAYMENT_PROPERTIES);
             String amount = shape.requiredText(json, "amount");
             String paymentDate = shape.requiredText(json, "paymentDate");
-            String method = shape.requiredText(json, "method");
+            String isrWithheld = shape.optionalText(json, "isrWithheld");
+            String itbisWithheld = shape.optionalText(json, "itbisWithheld");
+            // Con retención el cobro puede ser solo la constancia, sin dinero: que falten método y cuenta lo juzga Billing
+            boolean withheld = !isrWithheld.isEmpty() || !itbisWithheld.isEmpty();
+            String method = withheld ? shape.optionalText(json, "method") : shape.requiredText(json, "method");
             var request = RegisterPaymentRequest.newBuilder()
                 .setCompanyId(shape.companyId(companyId))
                 .setInvoiceId(invoiceId)
@@ -229,11 +234,13 @@ public class ReceivableGatewayController {
                 .setMethod(method == null ? PaymentMethod.PAYMENT_METHOD_UNSPECIFIED
                     : shape.enumParam("method", method, ReceivableRestMapper::parseMethod,
                         PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, ReceivableRestMapper.METHODS))
-                .setAccountId(shape.requiredUuid(json, "account"))
+                .setAccountId(withheld ? shape.optionalUuid(json, "account") : shape.requiredUuid(json, "account"))
                 .setReference(shape.optionalText(json, "reference"))
                 .setNotes(shape.optionalText(json, "notes"))
                 .setInvoiceVersion(shape.requiredLong(json, "invoiceVersion"))
                 .setIdempotencyKey(key)
+                .setIsrWithheld(isrWithheld)
+                .setItbisWithheld(itbisWithheld)
                 .build();
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());

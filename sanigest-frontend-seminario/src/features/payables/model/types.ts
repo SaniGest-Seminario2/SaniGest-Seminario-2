@@ -3,6 +3,8 @@ import type {
   AgingBucket, AgingTotals, LedgerPayment, LedgerPaymentFields, LedgerSort, LedgerStatusFilter, PaymentStatus,
 } from '@/features/shared-ledger/model/types'
 
+import type { IsrConcept } from '@/features/shared-ledger/model/withholding'
+
 /**
  * Contrato de cuentas por pagar y pagos a proveedores (../api/contract.md, oficial en docs/payable-api.md). Si cambia
  * algo, se actualizan este archivo, el mock (src/mocks/payables.ts) y ese documento en el mismo PR.
@@ -75,17 +77,31 @@ export type PayableListParams = {
 /** Pago a proveedor: `PAG-000001`, correlativo de la empresa. */
 export type SupplierPayment = LedgerPayment
 
-export type PayableDetail = PayableSummary & {
+/** Lo que falta por retener: servicios sin ITBIS e ITBIS facturado, con sus notas. */
+export type Withholdable = {
+  isrBase: string
+  itbisBase: string
+  /** El que ya usó un pago: los siguientes no pueden usar otro. */
+  isrConcept: IsrConcept | null
+  /** RNC (9 dígitos, empresa) o cédula (11, persona física). */
+  supplierTaxId: string | null
+}
+/** Retenido en sus pagos; está dentro de `paid`. */
+type Withheld = { isrWithheld: string; itbisWithheld: string }
+
+export type PayableDetail = PayableSummary & Withheld & {
   /** Versión de la compra: el pago la envía para detectar cambios entre la lectura y el registro. */
   purchaseVersion: number
   payments: SupplierPayment[]
+  withholdable: Withholdable
 }
 
 export type CreateSupplierPaymentRequest = LedgerPaymentFields & { purchaseVersion: number }
 
-export type CreateSupplierPaymentResponse = {
+export type CreateSupplierPaymentResponse = Withheld & {
   payment: SupplierPayment
   balance: string
   paymentStatus: PaymentStatus
   purchaseVersion: number
+  withholdable: Withholdable
 }

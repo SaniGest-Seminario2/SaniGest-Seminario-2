@@ -96,6 +96,10 @@ message RegisterPaymentRequest {
   int64 invoice_version = 8;                  // La de la última ficha leída
   string idempotency_key = 9;                 // UUID obligatorio, uno por intento
   string account_id = 10;                     // Obligatoria: cuenta de dinero activa que recibe el cobro
+  // Lo que retuvo el cliente, dentro de amount; vacío o "0.00" si nada. Si es todo el importe (entregó solo la constancia)
+  // no entra dinero y no se admiten method ni account_id.
+  string isr_withheld = 11;                   // <= isr_withholdable
+  string itbis_withheld = 12;                 // <= itbis_withholdable
 }
 
 // SENSIBLE: datos fiscales (NCF, importes).
@@ -113,6 +117,8 @@ message ReceivableSummary {
   InvoicePaymentStatus payment_status = 11;
   int32 days_overdue = 12;                    // 0 si está al día o pagada
   string credited = 13;                       // Suma de sus notas de crédito
+  string isr_withheld = 14;                   // Retenido por el cliente en sus cobros (incluido en collected)
+  string itbis_withheld = 15;
 }
 
 // Cobros: inmutables. created_by es el nombre visible del usuario al registrarlo.
@@ -121,17 +127,22 @@ message Payment {
   string number = 2;                          // REC-000001, correlativo por empresa
   string amount = 3;
   string payment_date = 4;
-  PaymentMethod method = 5;
+  PaymentMethod method = 5;                   // UNSPECIFIED: todo el importe es retención
   string reference = 6;                       // Vacío si no tiene
   string notes = 7;
   string created_by = 8;
   google.protobuf.Timestamp created_at = 9;
+  string isr_withheld = 10;                   // "0.00" si el cliente no retuvo
+  string itbis_withheld = 11;
+  string received = 12;                       // amount − lo retenido: el dinero que entró
 }
 
 message ReceivableResponse {
   ReceivableSummary receivable = 1;
   int64 invoice_version = 2;
   repeated Payment payments = 3;              // Del más antiguo al más reciente; vacío sin PAYMENTS_READ
+  string isr_withholdable = 4;                // Lo más que el cliente puede retener todavía
+  string itbis_withholdable = 5;
 }
 
 message CustomerBalance {
@@ -148,6 +159,8 @@ message RegisterPaymentResponse {
   string balance = 2;
   InvoicePaymentStatus payment_status = 3;
   int64 invoice_version = 4;
+  string isr_withheld = 5;                    // De la factura, con este cobro
+  string itbis_withheld = 6;
 }
 
 // Sumas sobre todas las cuentas del filtro (no solo la página).

@@ -1,10 +1,12 @@
 import { delay, http } from 'msw'
 import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/features/receivables/model/aging'
 import { paymentSchema, toPaymentRequest, AMOUNT_OVER_BALANCE } from '@/features/receivables/model/schemas'
+import { isOnlyWithheld } from '@/features/shared-ledger/model/schemas'
 import {
   AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type CreatePaymentRequest, type CreatePaymentResponse, type Payment, type PaymentMethod,
   type PaymentStatus, type ReceivableDetail, type ReceivableSummary, type ReceivablesTotals,
 } from '@/features/receivables/model/types'
+import { withholdingDefaults, type Bases } from '@/features/shared-ledger/model/withholding'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
@@ -25,7 +27,7 @@ import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS,
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes', 'invoiceVersion']
+const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes', 'invoiceVersion', 'isrWithheld', 'itbisWithheld']
 export const MOCK_USER = 'Usuario de prueba'
 
 type Stored = {
@@ -104,6 +106,7 @@ function seed(companyId: number, today: string): CompanyStore {
         amount: toCents(amount) > toCents(balance) ? balance : amount, paymentDate, method: p.method,
         reference: p.method === 'TRANSFER' || p.method === 'CHECK' ? `REF-${pad(current.nextPayment, 4)}` : null,
         notes: null, createdBy: MOCK_USER, createdAt: `${paymentDate}T14:00:00.000Z`,
+        isrWithheld: '0.00', itbisWithheld: '0.00', net: toCents(amount) > toCents(balance) ? balance : amount, withholding: null,
       })
       stored.invoiceVersion += 1
       current.nextPayment += 1
@@ -147,7 +150,22 @@ function toSummary(s: Stored, today: string): ReceivableSummary {
   }
 }
 
-const toDetail = (s: Stored, today: string): ReceivableDetail => ({ ...toSummary(s, today), invoiceVersion: s.invoiceVersion, payments: [...s.payments] })
+const withheldOf = (s: Stored) => ({
+  isrWithheld: addMoney(...s.payments.map((p) => p.isrWithheld)), itbisWithheld: addMoney(...s.payments.map((p) => p.itbisWithheld)),
+})
+/** Los importes de ejemplo llevan ITBIS del 18 %. */
+function withholdableOf(s: Stored): Bases {
+  const net = fromCents((toCents(s.total) * 100n) / 118n)
+  const { isrWithheld, itbisWithheld } = withheldOf(s)
+  return { isr: subtractMoney(net, isrWithheld), itbis: subtractMoney(subtractMoney(s.total, net), itbisWithheld) }
+}
+
+function toDetail(s: Stored, today: string): ReceivableDetail {
+  const { isr, itbis } = withholdableOf(s)
+  return {
+    ...toSummary(s, today), invoiceVersion: s.invoiceVersion, payments: [...s.payments], ...withheldOf(s), isrWithholdable: isr, itbisWithholdable: itbis,
+  }
+}
 
 function totalsOf(rows: readonly ReceivableSummary[], payments: readonly Payment[], todayDate: string): ReceivablesTotals {
   const sum = (filter: (r: ReceivableSummary) => boolean) => addMoney(...rows.filter(filter).map((r) => r.balance))
@@ -173,17 +191,22 @@ function validatePayment(raw: unknown, s: Stored, todayDate: string): { errors: 
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
   const text = (v: unknown) => (typeof v === 'string' ? v : '')
   for (const key of Object.keys(body)) if (!PAYMENT_FIELDS.includes(key)) add(key, 'campo no permitido')
-  for (const key of ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes']) {
+  for (const key of ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes', 'isrWithheld', 'itbisWithheld']) {
     if (body[key] !== undefined && body[key] !== null && typeof body[key] !== 'string') add(key, 'Debe ser texto')
   }
-  if (!PAYMENT_METHODS.includes(body.method as PaymentMethod)) add('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
+  const withheld = { withholds: body.isrWithheld !== undefined || body.itbisWithheld !== undefined, isrWithheld: text(body.isrWithheld), itbisWithheld: text(body.itbisWithheld) }
+  // Todo el monto es retención: no lleva método ni cuenta.
+  const noMoney = isOnlyWithheld({ ...withheld, amount: text(body.amount) })
+  if (noMoney) for (const key of ['method', 'account']) if (body[key] !== undefined) add(key, 'No aplica: todo el monto es retención')
+  if (!noMoney && !PAYMENT_METHODS.includes(body.method as PaymentMethod)) add('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
   if (text(body.account) !== '' && !UUID.test(text(body.account))) add('account', 'Debe ser un UUID')
   const version = body.invoiceVersion
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) add('invoiceVersion', 'Es obligatorio y debe ser un entero')
   // El saldo se valida después del 409: con la factura ya pagada, el motivo es el conflicto, no el monto.
-  const parsed = paymentSchema({ balance: '9999999999999.99', issueDate: s.issueDate, today: todayDate }).safeParse({
-    amount: text(body.amount), paymentDate: text(body.paymentDate), method: body.method,
+  const parsed = paymentSchema({ balance: '9999999999999.99', issueDate: s.issueDate, today: todayDate, withholdable: withholdableOf(s) }).safeParse({
+    amount: text(body.amount), paymentDate: text(body.paymentDate), method: noMoney ? 'CASH' : body.method,
     account: text(body.account), reference: text(body.reference), notes: text(body.notes),
+    ...withholdingDefaults(), ...withheld,
   })
   for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0] ?? 'body'), issue.message)
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
@@ -306,17 +329,19 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
       const balance = balanceOf(found)
       if (!hasBalance(balance) || result.request.invoiceVersion !== found.invoiceVersion) return maskedConflict()
       if (toCents(result.request.amount) > toCents(balance)) return invalid([`amount: ${AMOUNT_OVER_BALANCE}`])
+      const { isrWithheld = '0.00', itbisWithheld = '0.00' } = result.request
       const n = current.nextPayment
       const payment: Payment = {
         id: crypto.randomUUID(), number: receiptNumber(n), amount: result.request.amount, paymentDate: result.request.paymentDate,
-        method: result.request.method, reference: result.request.reference ?? null, notes: result.request.notes ?? null,
-        createdBy: user, createdAt: now().toISOString(),
+        method: result.request.method ?? null, reference: result.request.reference ?? null, notes: result.request.notes ?? null,
+        createdBy: user, createdAt: now().toISOString(), isrWithheld, itbisWithheld,
+        net: subtractMoney(subtractMoney(result.request.amount, isrWithheld), itbisWithheld), withholding: null,
       }
       current.nextPayment += 1
       found.payments.push(payment)
       found.invoiceVersion += 1
       const response: CreatePaymentResponse = {
-        payment, balance: balanceOf(found), paymentStatus: statusOf(found), invoiceVersion: found.invoiceVersion,
+        payment, balance: balanceOf(found), paymentStatus: statusOf(found), invoiceVersion: found.invoiceVersion, ...withheldOf(found),
       }
       current.idempotency.set(key, response)
       return respond(201, true, 'Cobro registrado correctamente', response)

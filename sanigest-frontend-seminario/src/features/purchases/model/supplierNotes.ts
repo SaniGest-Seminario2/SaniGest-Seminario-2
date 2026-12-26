@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
 import { cashPaymentShape, type CashPaymentDetail, type CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import { METHODS_WITH_REFERENCE, type PaymentMethod } from '@/features/shared-ledger/model/types'
+import { refundable } from '@/features/shared-ledger/model/withholding'
 import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage, moneyField, QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
@@ -95,7 +96,7 @@ export const noteIndicators = (p: Pick<PurchaseDetail, 'credited' | 'debited'>) 
   { label: 'Notas de crédito', amount: p.credited, sign: '−' }, { label: 'Notas de débito', amount: p.debited, sign: '+' },
 ].filter((n) => toCents(n.amount) > 0n).map(({ label, amount, sign }) => ({ label, value: `${sign}${formatMoney(amount)}` }))
 
-type Balance = Pick<PurchaseDetail, 'balance' | 'paymentCondition'>
+type Balance = Pick<PurchaseDetail, 'balance' | 'paymentCondition' | 'total' | 'credited' | 'debited' | 'isrWithheld' | 'itbisWithheld'>
 type NoteAmounts = Pick<SupplierNoteFormValues, 'kind' | 'goodsAmount' | 'servicesAmount' | 'itbis'>
 
 /** Lo que haría la nota, como `Purchase.applyNote`: el servidor lo calcula igual. */
@@ -104,11 +105,13 @@ export function notePreview(p: Balance, v: NoteAmounts) {
   const toBalance = v.kind === 'CREDIT' ? (toCents(total) < toCents(p.balance) ? total : p.balance)
     : p.paymentCondition === 'CREDIT' ? total : '0.00'
   const balance = v.kind === 'CREDIT' ? subtractMoney(p.balance, toBalance) : addMoney(p.balance, toBalance)
-  return { total, balance, settled: subtractMoney(total, toBalance) }
+  const over = subtractMoney(total, toBalance)
+  // El proveedor devuelve como mucho lo que recibió: lo retenido no le llegó.
+  return { total, balance, settled: v.kind === 'CREDIT' ? refundable(over, subtractMoney(netTotal(p), p.balance), p) : over }
 }
 
 export type NoteContext = {
-  purchase: Balance & Pick<PurchaseDetail, 'total' | 'credited' | 'debited' | 'itbis' | 'documentDate'>
+  purchase: Balance & Pick<PurchaseDetail, 'itbis' | 'documentDate'>
   data: Pick<SupplierNotes, 'notes' | 'returnable'>
   quantityDecimals: number
   today: string

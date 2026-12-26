@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { withholdingDefaults } from '@/features/shared-ledger/model/withholding'
+import { WITHHELD_OVER_AMOUNT, WITHHELD_REQUIRED } from '@/features/shared-ledger/model/schemas'
 import {
   AMOUNT_OVER_BALANCE, AMOUNT_POSITIVE, AMOUNT_REQUIRED, balanceAfter, DATE_BEFORE_ISSUE, DATE_IN_FUTURE, paymentSchema,
   REFERENCE_REQUIRED, toPaymentRequest, type PaymentFormValues,
@@ -7,9 +9,10 @@ import {
 const TODAY = '2026-12-23'
 
 describe('esquema del cobro', () => {
-  const context = { balance: '1500.50', issueDate: '2026-12-01', today: TODAY }
+  const context = { balance: '1500.50', issueDate: '2026-12-01', today: TODAY, withholdable: { isr: '1271.61', itbis: '228.89' } }
   const valid = (changes: Partial<PaymentFormValues> = {}): PaymentFormValues => ({
-    amount: '1500.50', paymentDate: TODAY, method: 'CASH', account: 'c1', reference: '', notes: '', ...changes,
+    amount: '1500.50', paymentDate: TODAY, method: 'CASH', account: 'c1', reference: '', notes: '',
+    isrWithheld: '0.00', itbisWithheld: '0.00', ...withholdingDefaults(), ...changes,
   })
   const issues = (values: PaymentFormValues) =>
     (paymentSchema(context).safeParse(values).error?.issues ?? []).map((i) => ({ path: i.path.join('.'), message: i.message }))
@@ -43,6 +46,26 @@ describe('esquema del cobro', () => {
 
   it('la cuenta es obligatoria', () => {
     expect(issues(valid({ account: '' }))).toEqual([{ path: 'account', message: 'Es obligatorio' }])
+  })
+
+  it('lo que retuvo el cliente: con la marca, > 0, dentro del monto y de lo que falta por retener', () => {
+    const withheld = (isrWithheld: string, itbisWithheld: string, amount = '1500.50') => issues(valid({ withholds: true, isrWithheld, itbisWithheld, amount }))
+    expect(withheld('100.00', '50.00')).toEqual([])
+    expect(withheld('0.00', '0.00')).toEqual([{ path: 'isrWithheld', message: WITHHELD_REQUIRED }])
+    expect(withheld('100.00', '50.00', '149.99')).toEqual([{ path: 'isrWithheld', message: WITHHELD_OVER_AMOUNT }])
+    expect(withheld('1271.62', '0.00')[0].path).toBe('isrWithheld')
+    expect(withheld('0.00', '228.90')[0].path).toBe('itbisWithheld')
+    // Sin la marca, lo escrito no cuenta ni se envía.
+    const unmarked = valid({ isrWithheld: '9999.00' })
+    expect(issues(unmarked)).toEqual([])
+    expect(toPaymentRequest(paymentSchema(context).parse(unmarked), 3)).not.toHaveProperty('isrWithheld')
+  })
+
+  it('solo la constancia: ni método ni cuenta', () => {
+    const parsed = paymentSchema(context).parse(valid({ amount: '150.00', account: '', method: 'TRANSFER', withholds: true, isrWithheld: '100.00', itbisWithheld: '50.00' }))
+    expect(toPaymentRequest(parsed, 3)).toEqual({
+      amount: '150.00', paymentDate: TODAY, reference: null, notes: null, isrWithheld: '100.00', itbisWithheld: '50.00', invoiceVersion: 3,
+    })
   })
 
   it('payload: solo las propiedades del contrato; referencia y notas vacías van null', () => {

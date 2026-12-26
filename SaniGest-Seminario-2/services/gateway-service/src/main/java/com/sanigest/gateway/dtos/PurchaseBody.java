@@ -7,7 +7,7 @@ import java.util.List;
  * Ficha de una compra, gasto o activo. Dinero, cantidades y tasas son cadenas decimales; los opcionales sin valor son
  * {@code null}. {@code paymentStatus} es {@code null} en los borradores. {@code paymentMethod} y {@code paymentAccount} (id)
  * solo están en los de contado que los registraron. {@code credited} y {@code debited} suman sus notas de proveedor;
- * {@code total} es el de la factura.
+ * {@code total} es el de la factura. {@code isrWithheld} e {@code itbisWithheld} es lo retenido en sus pagos.
  */
 public record PurchaseBody(
     String id,
@@ -46,7 +46,9 @@ public record PurchaseBody(
     long version,
     String createdBy,
     Instant createdAt,
-    Instant updatedAt
+    Instant updatedAt,
+    String isrWithheld,
+    String itbisWithheld
 ) {
 
     /** Sin NCF, notas ni importes: un log accidental no debe registrar datos fiscales. */

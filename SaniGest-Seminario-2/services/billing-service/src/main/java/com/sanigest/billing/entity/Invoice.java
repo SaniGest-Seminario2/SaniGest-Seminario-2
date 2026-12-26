@@ -150,6 +150,13 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(precision = 18, scale = 2)
     private BigDecimal credited;
 
+    /** Suma de lo que retuvo el cliente en sus cobros; {@code null} si no retuvo. */
+    @Column(name = "isr_withheld", precision = 18, scale = 2)
+    private BigDecimal isrWithheld;
+
+    @Column(name = "itbis_withheld", precision = 18, scale = 2)
+    private BigDecimal itbisWithheld;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", length = 20)
     private PaymentStatus paymentStatus;
@@ -320,6 +327,13 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
     }
 
+    /** Un cobro con lo que retuvo el cliente, que salda la factura aunque ese dinero no entre. */
+    public void applyPayment(Payment payment) {
+        applyPayment(payment.getAmount());
+        isrWithheld = getIsrWithheld().add(payment.getIsrWithheld());
+        itbisWithheld = getItbisWithheld().add(payment.getItbisWithheld());
+    }
+
     /**
      * Aplica una nota de crédito: primero baja el saldo pendiente; lo que lo supera ya estaba cobrado.
      *
@@ -332,12 +346,15 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         if (amount == null || amount.signum() <= 0 || amount.compareTo(getNetTotal()) > 0) {
             throw new IllegalArgumentException("La nota debe ser mayor que 0 y no superar lo facturado");
         }
+        BigDecimal received = getCollected().subtract(getIsrWithheld()).subtract(getItbisWithheld())
+            .max(InvoiceCalculator.ZERO);
         BigDecimal applied = amount.min(balance);
         credited = InvoiceCalculator.round2(getCredited().add(amount));
         balance = InvoiceCalculator.round2(balance.subtract(applied));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID
             : balance.compareTo(getNetTotal()) == 0 ? PaymentStatus.PENDING : PaymentStatus.PARTIAL;
-        return InvoiceCalculator.round2(amount.subtract(applied));
+        // Lo que retuvo el cliente nunca entró: no se le devuelve.
+        return InvoiceCalculator.round2(amount.subtract(applied).min(received));
     }
 
     /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
@@ -384,6 +401,8 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public BigDecimal getTotal() { return total; }
     public BigDecimal getBalance() { return balance; }
     public BigDecimal getCredited() { return credited == null ? InvoiceCalculator.ZERO : credited; }
+    public BigDecimal getIsrWithheld() { return isrWithheld == null ? InvoiceCalculator.ZERO : isrWithheld; }
+    public BigDecimal getItbisWithheld() { return itbisWithheld == null ? InvoiceCalculator.ZERO : itbisWithheld; }
     /** Total menos sus notas de crédito. */
     public BigDecimal getNetTotal() { return total.subtract(getCredited()); }
     /** Lo cobrado que se conserva: sin lo devuelto por notas de crédito. */

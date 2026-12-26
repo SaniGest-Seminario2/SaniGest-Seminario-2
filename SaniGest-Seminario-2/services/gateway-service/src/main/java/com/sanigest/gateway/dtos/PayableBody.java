@@ -2,7 +2,10 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
-/** Ficha: los campos de la fila, la versión de la compra y el historial de pagos (del más antiguo al más reciente). */
+/**
+ * Ficha: los campos de la fila, la versión de la compra y el historial de pagos (del más antiguo al más reciente).
+ * {@code isrWithheld} e {@code itbisWithheld} están incluidos en {@code paid}.
+ */
 public record PayableBody(
     String purchaseId,
     String purchaseNumber,
@@ -23,5 +26,8 @@ public record PayableBody(
     String paymentStatus,
     int daysOverdue,
     long purchaseVersion,
-    List<PaymentBody> payments
+    List<PaymentBody> payments,
+    String isrWithheld,
+    String itbisWithheld,
+    WithholdableBody withholdable
 ) {}

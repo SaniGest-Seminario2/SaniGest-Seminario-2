@@ -1,6 +1,7 @@
 import { useLocation, useParams, useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import { useCashPaymentItems } from '@/features/shared-ledger/useCashPaymentItems'
 import { Indicators } from '@/shared/components/Indicators'
 import { RecordStatus } from '@/shared/components/RecordStatus'
@@ -85,6 +86,7 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
         { label: 'Total', value: formatMoney(p.total) },
         ...noteIndicators(p),
         { label: 'Pagado', value: formatMoney(subtractMoney(netTotal(p), p.balance)) },
+        ...withheldIndicators(p),
         { label: 'Pendiente', value: formatMoney(p.balance) },
       ]} />
       <div className={styles.screenOnly}>

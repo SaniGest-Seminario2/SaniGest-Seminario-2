@@ -1,4 +1,5 @@
 import type { PaymentStatus } from '@/features/invoices/model/types'
+import type { Withholding, WithholdingInput } from './withholding'
 
 /**
  * Piezas comunes de Cuentas por cobrar y Cuentas por pagar: un documento a crédito con saldo, sus pagos (cobros o
@@ -29,26 +30,40 @@ export type AgingTotals = {
 export type LedgerPayment = {
   id: string
   number: string
+  /** Lo que bajó el saldo, con lo retenido. */
   amount: string
   paymentDate: string
-  method: PaymentMethod
+  /** `null` si el cliente entregó solo la constancia de retención: no entró dinero. */
+  method: PaymentMethod | null
   reference: string | null
   notes: string | null
   /** Nombre visible de quien lo registró. */
   createdBy: string
   createdAt: string
+  isrWithheld: string
+  itbisWithheld: string
+  /** El dinero que se movió: `amount` menos lo retenido. */
+  net: string
+  /** Concepto, tasa y base; solo en los pagos a proveedores que retuvieron. */
+  withholding: Withholding | null
 }
 
 /** Cuerpo del pago sin la versión del documento (cada módulo agrega la suya). */
 export type LedgerPaymentFields = {
   amount: string
   paymentDate: string
-  method: PaymentMethod
+  /** Sin él ni `account` cuando todo el monto lo retuvo el cliente. */
+  method?: PaymentMethod
   /** Id de la cuenta donde entra o de la que sale el dinero. */
-  account: string
+  account?: string
   /** `null` si está vacía. */
   reference: string | null
   notes: string | null
+  /** Lo que retuvo el cliente, dentro de `amount`. Solo en cobros. */
+  isrWithheld?: string
+  itbisWithheld?: string
+  /** Lo que se le retiene al proveedor. Solo en pagos. */
+  withholding?: WithholdingInput
 }
 
 export const STATUS_FILTERS = ['PENDING', 'PARTIAL', 'OVERDUE', 'PAID'] as const satisfies readonly LedgerStatusFilter[]

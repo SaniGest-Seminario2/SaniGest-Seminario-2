@@ -23,7 +23,8 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 - **Antigüedad por cliente** (`/receivables/by-customer`, `shared-ledger/AgingReportView.tsx`): cada importe abre el listado con ese
   cliente y ese tramo. "Exportar CSV" exige `REPORTS_EXPORT`, recorre las páginas y lleva la fecha `asOf` en el nombre.
 - **Cuerpo del POST** (`model/schemas.ts#toPaymentRequest`): solo `amount, paymentDate, method, account, reference, notes,
-  invoiceVersion`; `reference` y `notes` vacías van `null`.
+  invoiceVersion` y, si el cliente retuvo, `isrWithheld` e `itbisWithheld` ([reglas](../../../../../SaniGest-Seminario-2/docs/withholdings.md)); `reference` y
+  `notes` vacías van `null`. Si todo el monto es retención, no se piden ni se envían método y cuenta.
 - **Respuesta del POST** `{ payment, balance, paymentStatus, invoiceVersion }`: actualiza el detalle en caché
   (`api/receivablesApi.ts#applyPayment`) y se invalidan `Receivable` (listado y `summary`), `Invoice` (ficha y listado
   de facturas) y `Customer`.

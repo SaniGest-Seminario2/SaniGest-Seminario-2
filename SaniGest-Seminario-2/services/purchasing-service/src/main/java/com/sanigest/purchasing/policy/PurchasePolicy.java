@@ -40,6 +40,7 @@ public final class PurchasePolicy {
     static final String NCF_REQUIRED = "Es obligatorio con este tipo de comprobante";
     static final String PARTIAL_RECEPTION = "Regístrala pendiente y anota lo recibido en Recepciones";
     static final String ONLY_CASH = "Solo se admite con pago de contado";
+    static final String WITHHOLD_ON_PAYMENT = "Solo al registrar de contado; a crédito se retiene en cada pago";
     static final String NOT_ALLOWED = "campo no permitido";
     static final String SERVICES_OVER_NET = "No puede superar el importe sin ITBIS";
 
@@ -74,6 +75,11 @@ public final class PurchasePolicy {
             errors.reject("dueDate", "No se admite con pago de contado");
         }
         cashPayment(c, errors);
+        if (c.withholding().isEmpty() || (registered(c) && c.paymentCondition() == PaymentCondition.CASH)) {
+            WithholdingPolicy.validate(c.withholding(), errors);
+        } else {
+            errors.reject("withholding", WITHHOLD_ON_PAYMENT);
+        }
 
         if (c.type() == null) return;
         switch (c.type()) {

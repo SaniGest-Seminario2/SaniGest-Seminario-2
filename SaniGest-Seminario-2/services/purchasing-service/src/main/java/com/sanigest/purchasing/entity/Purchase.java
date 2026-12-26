@@ -19,6 +19,7 @@ import com.sanigest.purchasing.utils.SearchText;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -114,6 +115,10 @@ public class Purchase {
     @Column(name = "payment_reference", length = 50)
     private String paymentReference;
 
+    /** Lo retenido al pagar de contado; a crédito lo lleva cada pago ({@link SupplierPayment#getWithholding}). */
+    @Embedded
+    private Withholding cashWithholding;
+
     @ElementCollection
     @CollectionTable(name = "purchase_lines", joinColumns = @JoinColumn(name = "purchase_id"))
     @OrderColumn(name = "line_index")
@@ -173,6 +178,13 @@ public class Purchase {
 
     @Column(precision = 18, scale = 2)
     private BigDecimal debited;
+
+    /** Suma de lo retenido al proveedor en sus pagos; {@code null} en los registros anteriores. */
+    @Column(name = "isr_withheld", precision = 18, scale = 2)
+    private BigDecimal isrWithheld;
+
+    @Column(name = "itbis_withheld", precision = 18, scale = 2)
+    private BigDecimal itbisWithheld;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", length = 20)
@@ -325,8 +337,10 @@ public class Purchase {
     /**
      * Baja el saldo con un pago ya validado ({@code 0 < amount <= balance}) y actualiza el estado de pago: PARTIAL si
      * queda saldo, PAID si llega a cero. Hibernate sube la versión: una lectura previa queda desactualizada.
+     *
+     * @param amount importe con lo retenido: al proveedor se le salda todo, aunque reciba menos dinero
      */
-    public void applyPayment(BigDecimal amount) {
+    public void applyPayment(BigDecimal amount, Withholding withholding) {
         if (!isPayable()) {
             throw new IllegalStateException("Solo un registro a crédito recibe pagos");
         }
@@ -335,6 +349,21 @@ public class Purchase {
         }
         balance = PurchaseCalculator.round2(balance.subtract(amount));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
+        addWithheld(withholding);
+    }
+
+    /** Retención del pago de un registro de contado, que es el propio registro. */
+    public void withholdInCash(Withholding withholding) {
+        if (!isPaidInCash()) {
+            throw new IllegalStateException("Solo un registro de contado retiene al registrarse");
+        }
+        cashWithholding = withholding;
+        addWithheld(withholding);
+    }
+
+    private void addWithheld(Withholding withholding) {
+        isrWithheld = getIsrWithheld().add(withholding.getIsrAmount());
+        itbisWithheld = getItbisWithheld().add(withholding.getItbisAmount());
     }
 
     /**
@@ -342,7 +371,7 @@ public class Purchase {
      * es a crédito. El importe de la factura no cambia: el neto es {@link #getNetTotal}.
      *
      * @return el dinero que se mueve: lo que el proveedor devuelve porque ya se le había pagado, o lo que se le paga por una
-     *         nota de débito de un registro de contado
+     *         nota de débito de un registro de contado. Nunca devuelve más de lo que recibió: lo retenido no le llegó
      */
     public BigDecimal applyNote(SupplierNoteKind kind, BigDecimal amount) {
         if (status != PurchaseStatus.REGISTERED) {
@@ -351,6 +380,8 @@ public class Purchase {
         if (amount.signum() <= 0 || (kind == SupplierNoteKind.CREDIT && amount.compareTo(getNetTotal()) > 0)) {
             throw new IllegalArgumentException("La nota debe ser mayor que 0 y no superar lo que queda del registro");
         }
+        BigDecimal received = getNetTotal().subtract(balance).subtract(getIsrWithheld()).subtract(getItbisWithheld())
+            .max(PurchaseCalculator.ZERO);
         BigDecimal toBalance;
         if (kind == SupplierNoteKind.CREDIT) {
             toBalance = amount.min(balance);
@@ -363,7 +394,8 @@ public class Purchase {
         }
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID
             : balance.compareTo(getNetTotal()) == 0 ? PaymentStatus.PENDING : PaymentStatus.PARTIAL;
-        return amount.subtract(toBalance);
+        BigDecimal moved = amount.subtract(toBalance);
+        return kind == SupplierNoteKind.CREDIT ? moved.min(received) : moved;
     }
 
     /** Registro de contado con importe: su salida de dinero es el propio registro, sin pago aparte. */
@@ -443,6 +475,10 @@ public class Purchase {
     public BigDecimal getTotal() { return total; }
     public BigDecimal getCredited() { return credited == null ? PurchaseCalculator.ZERO : credited; }
     public BigDecimal getDebited() { return debited == null ? PurchaseCalculator.ZERO : debited; }
+    public BigDecimal getIsrWithheld() { return isrWithheld == null ? PurchaseCalculator.ZERO : isrWithheld; }
+    public BigDecimal getItbisWithheld() { return itbisWithheld == null ? PurchaseCalculator.ZERO : itbisWithheld; }
+    /** Vacía si no se retuvo nada; nunca {@code null}. */
+    public Withholding getCashWithholding() { return cashWithholding == null ? new Withholding() : cashWithholding; }
     /** Total con sus notas de proveedor. */
     public BigDecimal getNetTotal() { return total.add(getDebited()).subtract(getCredited()); }
     public BigDecimal getBalance() { return balance; }

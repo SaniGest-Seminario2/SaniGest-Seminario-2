@@ -304,6 +304,9 @@ message InvoiceResponse {
   string credited = 31;                       // Suma de sus notas de crédito; "0.00" sin ninguna
   IssuerDetails issuer = 32;                  // Ausente como issuer_name
   string ncf_expires_on = 33;                 // Vencimiento de la secuencia del NCF; vacío si no vence
+  // Retenido por el cliente en sus cobros: salda la factura sin que entre dinero. Una nota de crédito no lo devuelve.
+  string isr_withheld = 34;
+  string itbis_withheld = 35;
 }
 
 // Datos de la empresa al emitir que exige la DGII en el documento impreso, además del nombre y el RNC. Vacíos sin valor.
