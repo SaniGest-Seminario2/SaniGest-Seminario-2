@@ -24,7 +24,8 @@ Hacen falta las dos cosas; si falta alguna, se emite con B01/B02 como siempre:
 | [Nota de crédito](credit-note-api.md) | `B04` + 8 dígitos | `E34` + 10 dígitos |
 
 - Las series E exigen un rango autorizado cargado (400 en `receiptType` si falta, se agotó o venció).
-- Desde RD$ 250,000 (total), el cliente debe tener RNC o cédula (400 en `customerId`).
+- Desde RD$ 250,000 (total), el cliente debe tener RNC o cédula (400 en `customerId`). También en las tradicionales: sin él no
+  pueden ir en el 607.
 
 ## Envío
 

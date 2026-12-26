@@ -25,6 +25,7 @@ import com.sanigest.billing.policy.TaxReportFile;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.errors.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -151,7 +152,13 @@ class SalesTaxReportIntegrationTest {
         consumer("2026-12-05", "1000", PaymentMethod.CASH);
         consumer("2026-12-06", "500", PaymentMethod.CARD);
         // 211,864.41 + 18 % = 250,000.00
-        consumer("2026-12-07", "211864.41", PaymentMethod.TRANSFER);
+        var rejected = assertThrows(ServiceException.class, () -> consumer("2026-12-07", "211864.41", PaymentMethod.TRANSFER));
+        assertEquals(InvoiceService.BUYER_REQUIRED, rejected.getMessage());
+        var large = issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITH_TAX_ID, "2026-12-07", "211864.41", PaymentMethod.TRANSFER,
+            TRADITIONAL);
+        assertTrue(reports.sales(10, DECEMBER, RNC).rows().getFirst().problems().isEmpty());
+        // Emitida antes de exigirlo.
+        jdbc.update("UPDATE invoices SET customer_tax_id = NULL WHERE id = ?", large.getId());
 
         var report = reports.sales(10, DECEMBER, RNC);
 
