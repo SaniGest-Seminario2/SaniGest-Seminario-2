@@ -10,9 +10,11 @@ import {
   AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, moneyField, PERCENT_MESSAGE, percentField, QUANTITY_MESSAGE, quantityField,
 } from '@/shared/forms/decimalFields'
 import {
-  ASSET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_CONDITIONS, RECEIPT_TYPES, REGISTRABLE_RECEPTIONS,
-  type AssetCategory, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type RegistrableReception,
+  ASSET_CATEGORIES, COST_TYPES, EXPENSE_CATEGORIES, PAYMENT_CONDITIONS, RECEIPT_TYPES, REGISTRABLE_RECEPTIONS,
+  type AssetCategory, type CostType, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type RegistrableReception,
 } from './types'
+import { defaultCostType, defaultNature, NATURES, type Nature } from './costType'
+import { netAmount } from './totals'
 
 export const MAX_LINES = 200
 export const INVOICE_MAX = 50
@@ -29,15 +31,19 @@ export const NCF_REQUIRED = 'Es obligatorio con este tipo de comprobante'
 export const RECEPTION_INVALID = 'Regístrala pendiente y anota lo recibido en Recepciones'
 export const LINES_MIN = 'Agrega al menos un artículo'
 export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
+export const ITBIS_MESSAGE = 'Debe estar entre 0 y 18, con hasta 2 decimales'
+export const SERVICES_OVER_NET = 'No puede superar el importe sin ITBIS'
 export const PRODUCT_REQUIRED = 'Selecciona un producto'
 
 /** NCF tradicional (`B01` + 8) o electrónico (`E31` + 10). */
 export const NCF_PATTERN = /^(?:B\d{2}\d{8}|E\d{2}\d{10})$/
 const money = moneyField()
 const percent = percentField()
+/** Ninguna factura cobra más que la tasa general; menos sí, si el ITBIS va sobre una parte del importe. */
+const itbis = percent.refine((v) => !isPercent(v) || toCents(v) <= 1_800n, ITBIS_MESSAGE)
 const quantity = quantityField
 const lineAmounts = (decimals: number) => ({
-  quantity: quantity(decimals), unitCost: money, discountPercent: percent, itbisRate: percent,
+  quantity: quantity(decimals), unitCost: money, discountPercent: percent, itbisRate: itbis,
 })
 const lines = <T extends z.ZodType>(line: T) => z.array(line, { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX)
 
@@ -51,7 +57,10 @@ const common = {
   dueDate: z.string().trim(),
   ...cashPaymentShape,
   notes: optionalText(NOTES_MAX),
+  costType: z.enum(COST_TYPES, { error: REQUIRED }),
 }
+/** Solo en gastos y activos: una compra es de productos, siempre bienes. */
+const nature = { nature: z.enum(NATURES, { error: REQUIRED }), servicesAmount: money }
 
 /**
  * Reglas del contrato, compartidas por el formulario y el mock. Una variante por tipo (`discriminatedUnion`): el
@@ -74,6 +83,7 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
       ...lineAmounts(quantityDecimals),
     })),
     assetCategory: z.enum(ASSET_CATEGORIES, { error: REQUIRED }),
+    ...nature,
   }),
   z.object({
     ...common,
@@ -82,8 +92,9 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
       category: z.enum(EXPENSE_CATEGORIES, { error: REQUIRED }),
       concept: z.string().trim().min(1, REQUIRED).max(CONCEPT_MAX, maxLengthMessage(CONCEPT_MAX)),
       amount: money,
-      itbisRate: percent,
+      itbisRate: itbis,
     }),
+    ...nature,
   }),
 ], { error: 'Tipo de operación no válido' }).superRefine((v, ctx) => {
   const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
@@ -92,6 +103,7 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
     else if (!isIsoDate(v.dueDate)) fail('dueDate', DATE_MESSAGE)
     else if (isIsoDate(v.documentDate) && v.dueDate < v.documentDate) fail('dueDate', DUE_BEFORE_DOCUMENT)
   }
+  if (v.type !== 'PURCHASE' && v.nature === 'BOTH' && toCents(v.servicesAmount) > toCents(netAmount(v))) fail('servicesAmount', SERVICES_OVER_NET)
   if (v.receiptType !== 'OTRO' && v.ncf !== '' && !NCF_PATTERN.test(v.ncf)) fail('ncf', NCF_MESSAGE)
 })
 
@@ -106,6 +118,9 @@ export function registrationIssues(values: PurchaseFormOutput, today: string): {
   if (values.documentDate > today) issues.push({ path: 'documentDate', message: DATE_IN_FUTURE })
   if (values.receiptType !== 'OTRO' && values.ncf === '') issues.push({ path: 'ncf', message: NCF_REQUIRED })
   issues.push(...cashPaymentIssues(values))
+  if (values.type !== 'PURCHASE' && values.nature === 'BOTH' && toCents(values.servicesAmount) === 0n) {
+    issues.push({ path: 'servicesAmount', message: AMOUNT_POSITIVE })
+  }
   if (values.type === 'EXPENSE') {
     if (toCents(values.expense.amount) === 0n) issues.push({ path: 'expense.amount', message: AMOUNT_POSITIVE })
   } else {
@@ -145,20 +160,29 @@ export type PurchaseFormValues = CashPaymentValues & {
   warehouse: string
   assetCategory: AssetCategory
   expense: { category: ExpenseCategory; concept: string; amount: string; itbisRate: string }
+  costType: CostType
+  nature: Nature
+  /** Solo cuenta con `nature: BOTH`. */
+  servicesAmount: string
 }
 
 export const emptyLine = (itbisRate: string): LineFormValues => ({
   productId: '', description: '', quantity: '1', unitCost: '0.00', discountPercent: '0', itbisRate,
 })
 
+export const TYPE_FIELDS = ['lines', 'receptionStatus', 'warehouse', 'assetCategory', 'expense', 'costType', 'nature', 'servicesAmount'] as const
+
 /** Lo propio de cada tipo, vacío: lo que queda al elegir otro tipo. */
-export function typeDefaults(itbisRate: string): Pick<PurchaseFormValues, 'lines' | 'receptionStatus' | 'warehouse' | 'assetCategory' | 'expense'> {
+export function typeDefaults(itbisRate: string, type: PurchaseType): Pick<PurchaseFormValues, (typeof TYPE_FIELDS)[number]> {
   return {
     lines: [emptyLine(itbisRate)],
     receptionStatus: 'PENDING',
     warehouse: '',
     assetCategory: 'IT_EQUIPMENT',
     expense: { category: 'ELECTRICITY', concept: '', amount: '0.00', itbisRate },
+    costType: defaultCostType(type, 'ELECTRICITY'),
+    nature: defaultNature(type),
+    servicesAmount: '0.00',
   }
 }
 
@@ -169,7 +193,7 @@ export function purchaseFormDefaults(
     type, supplierId: '', documentDate, supplierInvoiceNumber: '', receiptType: 'CREDITO_FISCAL', ncf: '',
     paymentCondition: 'CASH', dueDate: '', notes: '',
     ...cashPaymentValues(),
-    ...typeDefaults(itbisRate),
+    ...typeDefaults(itbisRate, type),
   }
 }
 
@@ -182,7 +206,7 @@ const LINE_KEYS = ['productId', 'description', 'quantity', 'unitCost', 'discount
 /** Campos que pueden recibir un error del servidor; el resto va al aviso general. */
 export const PURCHASE_FORM_FIELDS = [
   'type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes',
-  'lines', 'receptionStatus', 'warehouse', 'assetCategory',
+  'lines', 'receptionStatus', 'warehouse', 'assetCategory', 'costType', 'servicesAmount',
   'expense.category', 'expense.concept', 'expense.amount', 'expense.itbisRate',
   ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),
 ] as Path<PurchaseFormValues>[]

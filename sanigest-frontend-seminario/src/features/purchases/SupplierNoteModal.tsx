@@ -1,0 +1,171 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
+import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
+import { AccountField } from '@/features/shared-ledger/AccountField'
+import { REFERENCE_MAX } from '@/features/shared-ledger/model/schemas'
+import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from '@/features/shared-ledger/model/types'
+import { isApiError, isUncertainWrite } from '@/shared/api'
+import { applyServerErrors } from '@/shared/forms/applyServerErrors'
+import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
+import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { todayIso } from '@/shared/lib/businessDate'
+import { toCents } from '@/shared/lib/decimal'
+import { formatMoney } from '@/shared/lib/money'
+import { formatQuantity } from '@/shared/lib/quantity'
+import { Actions, Alert, Button, Modal, MoneyInput, SelectField, TextAreaField, TextField } from '@/shared/ui'
+import { useCreateSupplierNoteMutation, useGetPurchaseQuery, useGetSupplierNotesQuery } from './api/purchasesApi'
+import {
+  NOTE_KIND_LABELS, NOTE_KINDS, notePreview, REASON_MAX, supplierNoteSchema, toSupplierNoteRequest,
+  type CreateSupplierNoteRequest, type SupplierNoteFormValues, type SupplierNotes,
+} from './model/supplierNotes'
+import type { PurchaseDetail } from './model/types'
+import styles from './SupplierNotes.module.css'
+
+export const NOTE_TITLE = 'Registrar nota del proveedor'
+export const NOTE_CHANGED = 'La operación cambió mientras registrabas la nota. Revisa los importes y vuelve a intentarlo.'
+export const NOTE_UNCERTAIN = 'No sabemos si la nota se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
+
+const KIND_OPTIONS = NOTE_KINDS.map((value) => ({ value, label: NOTE_KIND_LABELS[value] }))
+const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
+const FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis', 'paymentMethod', 'paymentAccount', 'paymentReference'] as const
+const AMOUNTS = [
+  { name: 'goodsAmount', label: 'Bienes sin ITBIS (RD$)' }, { name: 'servicesAmount', label: 'Servicios sin ITBIS (RD$)' }, { name: 'itbis', label: 'ITBIS (RD$)' },
+] as const
+
+type Props = { purchase: PurchaseDetail; data: SupplierNotes; onClose: () => void; onRegistered: (number: string) => void }
+
+/** Registra la nota de crédito o débito que envió el proveedor, con sus importes tal como vienen en el documento. */
+export function SupplierNoteModal({ open, ...props }: Props & { open: boolean }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Modal open={open} title={NOTE_TITLE} onClose={props.onClose} busy={busy} wide>
+      {open && <Form {...props} onBusy={setBusy} />}
+    </Modal>
+  )
+}
+
+function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { onBusy: (busy: boolean) => void }) {
+  const [today] = useState(() => todayIso())
+  const quantityDecimals = useQuantityDecimals(p.companyId)
+  const { refetch: refetchPurchase } = useGetPurchaseQuery({ companyId: p.companyId, id: p.id })
+  const { refetch: refetchNotes } = useGetSupplierNotesQuery({ companyId: p.companyId, purchaseId: p.id })
+  const [create] = useCreateSupplierNoteMutation()
+  const idempotency = useIdempotencyKey()
+  const [notice, setNotice] = useState<{ text: string; retry?: CreateSupplierNoteRequest } | null>(null)
+  const { control, register, handleSubmit, setError, setValue, formState: { errors } } = useForm<SupplierNoteFormValues>({
+    resolver: zodResolver(supplierNoteSchema({ purchase: p, data, quantityDecimals, today })),
+    defaultValues: {
+      kind: 'CREDIT', ncf: '', noteDate: today, reason: '', goodsAmount: '0.00', servicesAmount: '0.00', itbis: '0.00', returned: {},
+      paymentMethod: 'CASH', paymentAccount: '', paymentReference: '',
+    },
+    mode: 'onTouched',
+  })
+  const [kind, goodsAmount, servicesAmount, itbis, method] = useWatch({
+    control, name: ['kind', 'goodsAmount', 'servicesAmount', 'itbis', 'paymentMethod'],
+  })
+  const credit = kind === 'CREDIT'
+  const { total, balance, settled } = notePreview(p, { kind, goodsAmount, servicesAmount, itbis })
+  const needsReference = METHODS_WITH_REFERENCE.includes(method)
+
+  async function send(body: CreateSupplierNoteRequest) {
+    onBusy(true)
+    try {
+      const result = await create({ companyId: p.companyId, purchaseId: p.id, body, idempotencyKey: idempotency.keyFor(body) })
+      if (result.data) {
+        onRegistered(result.data.number)
+        onClose()
+        return
+      }
+      const failure = result.error
+      if (isUncertainWrite(failure)) setNotice({ text: NOTE_UNCERTAIN, retry: body })
+      else if (isApiError(failure) && failure.status === 409) {
+        idempotency.renew()
+        // Lo escrito se conserva: es el documento del proveedor. Cambian el saldo y lo que queda por acreditar.
+        await Promise.all([refetchPurchase(), refetchNotes()])
+        setNotice({ text: NOTE_CHANGED })
+      } else {
+        if (isApiError(failure) && failure.status === 400) idempotency.rejected()
+        // El servidor numera los productos enviados; el formulario los guarda por id.
+        const mapped = isApiError(failure) ? {
+          ...failure,
+          fieldErrors: Object.fromEntries(Object.entries(failure.fieldErrors).map(([field, message]) => [
+            field.replace(/^returned\.(\d+)\.\w+$/, (all, n: string) => (body.returned?.[Number(n)] ? `returned.${body.returned[Number(n)].productId}` : all)), message])),
+        } : failure
+        const other = applyServerErrors(mapped, setError, [...FIELDS, ...data.returnable.map((r) => `returned.${r.productId}` as const)])
+        setNotice(other ? { text: other } : null)
+      }
+    } finally {
+      onBusy(false)
+    }
+  }
+  const [submit, saving] = useSingleSubmit(send)
+  // La más antigua de las dos lecturas: si una quedó atrás, el servidor responde 409 en vez de aceptar datos viejos.
+  const version = Math.min(p.version, data.purchaseVersion)
+  const onSubmit = handleSubmit((values) => {
+    setNotice(null)
+    return submit(toSupplierNoteRequest(values, p, data.returnable, version))
+  })
+
+  return (
+    <form onSubmit={(event) => void onSubmit(event)} noValidate className={styles.form}>
+      {notice && (
+        <Alert variant={notice.text === NOTE_CHANGED ? 'info' : 'error'}>
+          <p>{notice.text}</p>
+          {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateSupplierNoteRequest)}>Reintentar</Button>}
+        </Alert>
+      )}
+      <p>Escribe los importes tal como vienen en la nota del proveedor.</p>
+      <div className={styles.grid}>
+        <SelectField label="Tipo de nota" required options={KIND_OPTIONS} error={errors.kind?.message} {...register('kind')} />
+        <TextField label="NCF o e-NCF de la nota" required autoComplete="off" placeholder={credit ? 'Ej.: B0400000001' : 'Ej.: B0300000001'}
+          error={errors.ncf?.message} {...register('ncf')} />
+        <TextField label="Fecha de la nota" type="date" required min={p.documentDate} max={today} error={errors.noteDate?.message} {...register('noteDate')} />
+        {AMOUNTS.map(({ name, label }) => (
+          <Controller key={name} control={control} name={name} render={({ field }) => (
+            <MoneyInput label={label} showPrefix={false} {...field} error={errors[name]?.message} />
+          )} />
+        ))}
+      </div>
+      <TextAreaField label="Motivo" required maxLength={REASON_MAX} rows={2} placeholder={credit ? 'Ej.: mercancía defectuosa' : 'Ej.: diferencia de precio'}
+        error={errors.reason?.message} {...register('reason')} />
+      {credit && data.returnable.length > 0 && (
+        <fieldset className={styles.group}>
+          <legend>Mercancía devuelta al proveedor</legend>
+          <p>Lo que indiques sale de las existencias. Si solo es un descuento, déjalo vacío.</p>
+          <div className={styles.grid}>
+            {data.returnable.map((r) => (
+              <TextField key={r.productId} label={r.productName} inputMode="decimal" autoComplete="off" placeholder="0"
+                hint={`Recibido y sin devolver: ${formatQuantity(r.quantity)}`} error={errors.returned?.[r.productId]?.message}
+                {...register(`returned.${r.productId}`)} />
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <dl className={styles.preview} aria-label="Resumen de la nota" aria-live="polite">
+        <div className={styles.total}><dt>Total de la nota</dt><dd>{formatMoney(total)}</dd></div>
+        <div><dt>Saldo pendiente después de la nota</dt><dd>{formatMoney(balance)}</dd></div>
+        <div><dt>{credit ? 'El proveedor devuelve' : 'Se paga al proveedor ahora'}</dt><dd>{formatMoney(settled)}</dd></div>
+      </dl>
+      {toCents(settled) > 0n && (
+        <fieldset className={styles.group}>
+          <legend>{credit ? 'Dinero que devuelve el proveedor' : 'Pago de la nota'}</legend>
+          <div className={styles.grid}>
+            <SelectField label="Método" required options={METHOD_OPTIONS} error={errors.paymentMethod?.message} {...register('paymentMethod')} />
+            <Controller control={control} name="paymentAccount" render={({ field, fieldState }) => (
+              <AccountField method={method} {...field} error={fieldState.error?.message}
+                onSuggest={(id) => setValue('paymentAccount', id, { shouldValidate: id !== '' })} />
+            )} />
+            <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
+              hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.paymentReference?.message}
+              {...register('paymentReference')} />
+          </div>
+        </fieldset>
+      )}
+      <Actions>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
+        <Button type="submit" loading={saving} loadingText="Registrando…">Registrar nota</Button>
+      </Actions>
+    </form>
+  )
+}

@@ -5,6 +5,7 @@ import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
 import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
 import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.entity.SupplierPayment;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 
@@ -45,7 +46,7 @@ public class SupplierPaymentOutbox {
             name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()), purchase.getSupplierName(),
             payment.getPaymentDate().toString(), method(payment.getMethod()), money(payment.getAmount()),
             payment.getReference(), payment.getNotes(), payment.getCreatedByName(), payment.getCreatedAt(),
-            payment.getAccountId()));
+            payment.getAccountId(), null));
     }
 
     /** Igual, para un registro de contado ({@link Purchase#isPaidInCash()}): su fecha es la del documento. */
@@ -59,7 +60,18 @@ public class SupplierPaymentOutbox {
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), purchase.getConcept(),
             name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()), purchase.getSupplierName(),
             purchase.getDocumentDate().toString(), method(purchase.getPaymentMethod()), money(purchase.getTotal()),
-            purchase.getPaymentReference(), null, null, purchase.getCreatedAt(), purchase.getPaymentAccountId()));
+            purchase.getPaymentReference(), null, null, purchase.getCreatedAt(), purchase.getPaymentAccountId(), null));
+    }
+
+    /** Dinero que movió una nota de proveedor. Llamar dentro de la transacción que la registra. */
+    public void settled(SupplierNote note, Purchase purchase) {
+        append(new SupplierPaymentRegisteredEvent.Data(note.getId(), note.getCompanyId(), note.getNumber(),
+            purchase.getId(), purchase.getNumber(), PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()),
+            purchase.getConcept(), name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()),
+            purchase.getSupplierName(), note.getNoteDate().toString(), method(note.getPaymentMethod()),
+            money(note.getSettled()), note.getPaymentReference(), note.getReason(), note.getCreatedByName(),
+            note.getCreatedAt(), note.getPaymentAccountId(),
+            SupplierPaymentRegisteredEvent.NoteKind.valueOf(note.getKind().name())));
     }
 
     private void append(SupplierPaymentRegisteredEvent.Data data) {

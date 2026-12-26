@@ -13,8 +13,9 @@ import { useGetPurchaseQuery } from './api/purchasesApi'
 import { formatBusinessDate, trimPercent } from './model/mappers'
 import { usePurchasesAccess } from './model/purchasesAccess'
 import { subtractMoney } from './model/totals'
+import { netTotal, noteIndicators } from './model/supplierNotes'
 import {
-  ASSET_CATEGORY_LABELS, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS, PURCHASE_TYPE_LABELS, RECEIPT_TYPE_LABELS,
+  ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS, PURCHASE_TYPE_LABELS, RECEIPT_TYPE_LABELS,
   RECEPTION_STATUS_LABELS, type PurchaseDetail, type PurchaseLine,
 } from './model/types'
 import { Receptions } from './PurchaseReceptions'
@@ -22,6 +23,7 @@ import { PurchasesGuard } from './PurchasesGuard'
 import { PURCHASES_DESCRIPTION, PURCHASES_TITLE } from './PurchasesListPage'
 import { PurchaseStatusBadge } from './PurchaseStatusBadge'
 import { DOCUMENTS_TEXT, Payments } from './PurchaseTabs'
+import { PurchaseNotes } from './SupplierNotesTab'
 import styles from './PurchaseDetailPage.module.css'
 
 /** Valores de `?tab=`; el primero es el que se abre por defecto y no aparece en la URL. */
@@ -29,6 +31,7 @@ const TABS = [
   { id: 'detail', label: 'Detalle' },
   { id: 'receptions', label: 'Recepciones' },
   { id: 'payments', label: 'Pagos' },
+  { id: 'notes', label: 'Notas del proveedor' },
   { id: 'documents', label: 'Documentos' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
@@ -80,7 +83,8 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
       </div>
       <Indicators items={[
         { label: 'Total', value: formatMoney(p.total) },
-        { label: 'Pagado', value: formatMoney(subtractMoney(p.total, p.balance)) },
+        ...noteIndicators(p),
+        { label: 'Pagado', value: formatMoney(subtractMoney(netTotal(p), p.balance)) },
         { label: 'Pendiente', value: formatMoney(p.balance) },
       ]} />
       <div className={styles.screenOnly}>
@@ -105,6 +109,7 @@ function TabContent({ tab, purchase }: { tab: TabId; purchase: PurchaseDetail })
     case 'detail': return <Detail purchase={purchase} />
     case 'receptions': return <Receptions purchase={purchase} />
     case 'payments': return <Payments purchase={purchase} />
+    case 'notes': return <PurchaseNotes purchase={purchase} />
     case 'documents': return <p>{DOCUMENTS_TEXT}</p>
   }
 }
@@ -129,6 +134,7 @@ function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
         { label: 'Factura del proveedor', value: p.supplierInvoiceNumber },
         { label: 'Tipo de comprobante', value: RECEIPT_TYPE_LABELS[p.receiptType] },
         { label: 'NCF o e-NCF', value: p.ncf },
+        { label: 'Tipo de gasto (DGII)', value: COST_TYPE_LABELS[p.costType] },
         { label: 'Condición de pago', value: PAYMENT_CONDITION_LABELS[p.paymentCondition] },
         ...paymentItems,
         ...(p.dueDate ? [{ label: 'Vencimiento', value: formatBusinessDate(p.dueDate) }] : []),
@@ -151,6 +157,13 @@ function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
       <dl className={styles.totals} aria-label="Totales">
         <div><dt>Subtotal</dt><dd>{formatMoney(p.subtotal)}</dd></div>
         <div><dt>Descuentos</dt><dd>{formatMoney(p.discount)}</dd></div>
+        {/* Una compra de productos son siempre bienes: separarlos no diría nada nuevo. */}
+        {p.type !== 'PURCHASE' && (
+          <>
+            <div><dt>Bienes sin ITBIS</dt><dd>{formatMoney(p.goodsAmount)}</dd></div>
+            <div><dt>Servicios sin ITBIS</dt><dd>{formatMoney(p.servicesAmount)}</dd></div>
+          </>
+        )}
         <div><dt>ITBIS</dt><dd>{formatMoney(p.itbis)}</dd></div>
         <div className={styles.total}><dt>Total</dt><dd>{formatMoney(p.total)}</dd></div>
       </dl>

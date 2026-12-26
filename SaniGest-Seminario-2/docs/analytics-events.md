@@ -58,6 +58,20 @@ cualquier estado de recepción, gastos y activos.
 | `expenseCategory`, `assetCategory` | nombre de la categoría, solo en gastos o activos |
 | totales y `lines[]` | un gasto no tiene líneas; en activos `productId` puede ser `null` (línea descriptiva) |
 
+## `purchasing.supplier-note.recorded` v1 — `SupplierNoteRecordedEvent`
+
+Mismo topic que las compras. Se publica al registrar una [nota de un proveedor](supplier-note-api.md); `eventId` se deriva de
+ella. Analytics la guarda aparte (`purchase_notes`): el tablero la suma o resta en la fecha de la compra, y el estado de
+resultados, en la de la nota. Puede llegar antes que su compra. Desplegar Analytics antes que Purchasing: una versión sin este
+evento lo descarta.
+
+| Campo | Notas |
+|---|---|
+| `noteId`, `purchaseId`, `companyId`, `number`, `noteDate` | |
+| `kind` | `CREDIT` baja el costo; `DEBIT` lo sube |
+| `purchaseType`, `expenseCategory` | los de la compra |
+| `net`, `itbis`, `total` | en positivo; `net` es sin ITBIS |
+
 ## Variables
 
 | Variable | Usada por | Valor por defecto |

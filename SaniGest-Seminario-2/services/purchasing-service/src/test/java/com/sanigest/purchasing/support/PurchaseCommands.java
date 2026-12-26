@@ -44,7 +44,7 @@ public final class PurchaseCommands {
             condition == PaymentCondition.CREDIT ? DATE.plusDays(30) : null, null, status,
             List.of(new PurchaseLineCommand(PRODUCT, null, new BigDecimal("2"), new BigDecimal("100.00"),
                 new BigDecimal("10"), new BigDecimal("18"))),
-            reception, "Principal", null, null, condition == PaymentCondition.CASH ? PAID : null);
+            reception, "Principal", null, null, condition == PaymentCondition.CASH ? PAID : null, null, null);
     }
 
     /** 1000.00 + 18 % = 1180.00. */
@@ -52,7 +52,7 @@ public final class PurchaseCommands {
         return new PurchaseCommand(companyId, PurchaseType.EXPENSE, supplierId, DATE, null, ReceiptType.CONSUMO,
             null, PaymentCondition.CASH, null, null, status, List.of(), null, null, null,
             new ExpenseCommand(ExpenseCategory.ELECTRICITY, "Electricidad de marzo", new BigDecimal("1000.00"),
-                new BigDecimal("18")), PAID);
+                new BigDecimal("18")), PAID, null, null);
     }
 
     /** 1 × 500.00 sin ITBIS = 500.00. */
@@ -61,6 +61,6 @@ public final class PurchaseCommands {
             PaymentCondition.CASH, null, null, status,
             List.of(new PurchaseLineCommand(null, "Escritorio de oficina", BigDecimal.ONE, new BigDecimal("500"),
                 BigDecimal.ZERO, BigDecimal.ZERO)),
-            null, null, AssetCategory.FURNITURE, null, PAID);
+            null, null, AssetCategory.FURNITURE, null, PAID, null, null);
     }
 }

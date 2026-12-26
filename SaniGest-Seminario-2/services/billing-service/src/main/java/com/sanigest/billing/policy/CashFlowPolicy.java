@@ -10,9 +10,9 @@ import java.util.Set;
  */
 public final class CashFlowPolicy {
 
-    /** Las de {@code SupplierPaymentMovementService} para las compras de activos. */
+    /** Las de {@code SupplierPaymentMovementService} para las compras de activos y sus devoluciones. */
     static final Set<String> INVESTING = Set.of("Equipos informáticos", "Mobiliario", "Maquinaria", "Vehículos",
-        "Otros activos");
+        "Otros activos", "Devoluciones de activos");
     /** Las de {@link MovementPolicy#CATEGORIES} que cambian la deuda o el capital. */
     static final Set<String> FINANCING = Set.of("Aportación de socios", "Préstamo recibido", "Retiro de socios",
         "Amortización de préstamo");

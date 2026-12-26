@@ -24,13 +24,21 @@ import com.sanigest.contract.purchasing.v1.ReceptionLine;
 import com.sanigest.contract.purchasing.v1.ReceptionProduct;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionResponse;
+import com.sanigest.contract.purchasing.v1.RegisterSupplierNoteRequest;
+import com.sanigest.contract.purchasing.v1.ReturnableProduct;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseReceptions;
 import com.sanigest.purchasing.dtos.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.ReceptionResult;
 import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
+import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.dtos.SupplierNotes;
 import com.sanigest.purchasing.entity.PurchaseReception;
+import com.sanigest.purchasing.entity.PurchaseReceptionLine;
+import com.sanigest.purchasing.entity.SupplierNote;
+import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.policy.ReceptionPolicy;
+import com.sanigest.purchasing.policy.SupplierNotePolicy;
 import com.sanigest.purchasing.service.ReceptionService;
 import com.sanigest.purchasing.dtos.PurchaseLineCommand;
 import com.sanigest.purchasing.dtos.PurchasePage;
@@ -40,6 +48,7 @@ import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseLine;
 import com.sanigest.purchasing.enums.AssetCategory;
+import com.sanigest.purchasing.enums.CostType;
 import com.sanigest.purchasing.enums.ExpenseCategory;
 import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.PurchaseListStatus;
@@ -76,6 +85,8 @@ import static com.sanigest.purchasing.utils.Texts.blankToNull;
 public class PurchaseGrpcMapper {
 
     static final String METHOD = "SUPPLIER_PAYMENT_METHOD_";
+    private static final String COST_TYPE = "COST_TYPE_";
+    private static final String NOTE_KIND = "SUPPLIER_NOTE_KIND_";
     /** Sin signo ni exponente; el número de decimales y los rangos los valida {@link PurchasePolicy}. */
     private static final Pattern DECIMAL = Pattern.compile("^\\d{1,18}(\\.\\d{1,10})?$");
     static final String INVALID_UUID = "Debe ser un UUID válido";
@@ -176,7 +187,9 @@ public class PurchaseGrpcMapper {
             new CashPayment(
                 toDomain(SupplierPaymentMethod.class, p.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
                 uuid(p.getPaymentAccountId(), "paymentAccount", errors),
-                blankToNull(p.getPaymentReference())));
+                blankToNull(p.getPaymentReference())),
+            toDomain(CostType.class, p.getCostType(), COST_TYPE, null, "costType", errors),
+            decimal(p.getServicesAmount(), "servicesAmount", errors));
         PurchasePolicy.validate(values, errors);
         return values;
     }
@@ -224,10 +237,15 @@ public class PurchaseGrpcMapper {
             .setPaymentAccountId(p.getPaymentAccountId() == null ? "" : p.getPaymentAccountId().toString())
             .setPaymentReference(orEmpty(p.getPaymentReference()))
             .setWarehouse(orEmpty(p.getWarehouse()))
+            .setCostType(proto(com.sanigest.contract.purchasing.v1.CostType.class, COST_TYPE, p.getCostType()))
+            .setGoodsAmount(money(p.getGoodsAmount()))
+            .setServicesAmount(money(p.getServicesAmount()))
             .setSubtotal(money(p.getSubtotal()))
             .setDiscount(money(p.getDiscount()))
             .setItbis(money(p.getItbis()))
             .setTotal(money(p.getTotal()))
+            .setCredited(money(p.getCredited()))
+            .setDebited(money(p.getDebited()))
             .setBalance(money(p.getBalance()))
             .setPaymentStatus(paymentStatus(p))
             .setCreatedBy(p.getCreatedBy().toString())
@@ -284,6 +302,8 @@ public class PurchaseGrpcMapper {
             .setDocumentDate(p.getDocumentDate().toString())
             .setType(proto(com.sanigest.contract.purchasing.v1.PurchaseType.class, "PURCHASE_TYPE_", p.getType()))
             .setTotal(money(p.getTotal()))
+            .setCredited(money(p.getCredited()))
+            .setDebited(money(p.getDebited()))
             .setBalance(money(p.getBalance()))
             .setPaymentStatus(paymentStatus(p))
             .setStatus(proto(com.sanigest.contract.purchasing.v1.PurchaseStatus.class, "PURCHASE_STATUS_",
@@ -355,6 +375,13 @@ public class PurchaseGrpcMapper {
         return builder.build();
     }
 
+    private static ReceptionLine.Builder line(PurchaseReceptionLine line) {
+        return ReceptionLine.newBuilder()
+            .setProductId(line.getProductId().toString())
+            .setProductName(line.getProductName())
+            .setQuantity(quantity(line.getQuantity()));
+    }
+
     private static Reception reception(PurchaseReception r) {
         var builder = Reception.newBuilder()
             .setId(r.getId().toString())
@@ -362,11 +389,81 @@ public class PurchaseGrpcMapper {
             .setReceptionDate(r.getReceptionDate().toString())
             .setNotes(orEmpty(r.getNotes()))
             .setCreatedBy(r.getCreatedByName());
-        r.getLines().forEach(line -> builder.addLines(ReceptionLine.newBuilder()
-            .setProductId(line.getProductId().toString())
-            .setProductName(line.getProductName())
-            .setQuantity(quantity(line.getQuantity()))));
+        r.getLines().forEach(line -> builder.addLines(line(line)));
         if (r.getCreatedAt() != null) builder.setCreatedAt(timestamp(r.getCreatedAt()));
+        return builder.build();
+    }
+
+    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public RegisterSupplierNoteCommand toCommand(RegisterSupplierNoteRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        UUID purchaseId = toPurchaseId(request.getPurchaseId());
+        var errors = new ValidationErrors();
+        var returned = new ArrayList<ReceptionLineCommand>();
+        for (int i = 0; i < request.getReturnedCount(); i++) {
+            var line = request.getReturned(i);
+            String path = "returned[" + i + "].";
+            returned.add(new ReceptionLineCommand(uuid(line.getProductId(), path + "productId", errors),
+                decimal(line.getQuantity(), path + "quantity", errors)));
+        }
+        String ncf = blankToNull(request.getNcf());
+        var command = new RegisterSupplierNoteCommand(request.getCompanyId(), purchaseId, request.getPurchaseVersion(),
+            toDomain(SupplierNoteKind.class, request.getKind(), NOTE_KIND, null, "kind", errors),
+            ncf == null ? null : ncf.toUpperCase(Locale.ROOT),
+            date(request.getNoteDate(), "noteDate", errors),
+            blankToNull(request.getReason()),
+            zeroIfBlank(request.getGoodsAmount(), "goodsAmount", errors),
+            zeroIfBlank(request.getServicesAmount(), "servicesAmount", errors),
+            zeroIfBlank(request.getItbis(), "itbis", errors),
+            returned,
+            new CashPayment(
+                toDomain(SupplierPaymentMethod.class, request.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
+                uuid(request.getPaymentAccountId(), "paymentAccount", errors),
+                blankToNull(request.getPaymentReference())),
+            uuid(request.getIdempotencyKey(), "idempotencyKey", errors));
+        SupplierNotePolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    private static BigDecimal zeroIfBlank(String value, String field, ValidationErrors errors) {
+        return value.isBlank() ? BigDecimal.ZERO : decimal(value, field, errors);
+    }
+
+    public com.sanigest.contract.purchasing.v1.SupplierNotes toResponse(SupplierNotes detail) {
+        var builder = com.sanigest.contract.purchasing.v1.SupplierNotes.newBuilder()
+            .setPurchaseId(detail.purchaseId().toString())
+            .setPurchaseVersion(detail.purchaseVersion());
+        detail.notes().forEach(n -> builder.addNotes(toResponse(n)));
+        detail.returnable().forEach(p -> builder.addReturnable(ReturnableProduct.newBuilder()
+            .setProductId(p.productId().toString())
+            .setProductName(p.productName())
+            .setQuantity(quantity(p.quantity()))));
+        return builder.build();
+    }
+
+    public com.sanigest.contract.purchasing.v1.SupplierNote toResponse(SupplierNote n) {
+        var builder = com.sanigest.contract.purchasing.v1.SupplierNote.newBuilder()
+            .setId(n.getId().toString())
+            .setNumber(n.getNumber())
+            .setKind(proto(com.sanigest.contract.purchasing.v1.SupplierNoteKind.class, NOTE_KIND, n.getKind()))
+            .setNcf(n.getNcf())
+            .setNoteDate(n.getNoteDate().toString())
+            .setReason(n.getReason())
+            .setGoodsAmount(money(n.getGoodsAmount()))
+            .setServicesAmount(money(n.getServicesAmount()))
+            .setItbis(money(n.getItbis()))
+            .setTotal(money(n.getTotal()))
+            .setSettled(money(n.getSettled()))
+            .setPaymentAccountId(n.getPaymentAccountId() == null ? "" : n.getPaymentAccountId().toString())
+            .setPaymentReference(orEmpty(n.getPaymentReference()))
+            .setCreatedBy(n.getCreatedByName())
+            .setCreatedAt(timestamp(n.getCreatedAt()));
+        if (n.getPaymentMethod() != null) {
+            builder.setPaymentMethod(proto(com.sanigest.contract.purchasing.v1.SupplierPaymentMethod.class, METHOD,
+                n.getPaymentMethod()));
+        }
+        n.getReturned().forEach(line -> builder.addReturned(line(line)));
         return builder.build();
     }
 

@@ -24,9 +24,12 @@ from app.contracts.purchase_recorded import parse_purchase
 from app.contracts.sale_credited import EVENT_TYPE as CREDITED
 from app.contracts.sale_credited import parse_credit
 from app.contracts.sale_recorded import parse_sale
+from app.contracts.supplier_note import EVENT_TYPE as SUPPLIER_NOTE
+from app.contracts.supplier_note import parse_supplier_note
 from app.projections.credits import apply_credit
 from app.projections.purchases import apply_purchase
 from app.projections.sales import apply_sale
+from app.projections.supplier_notes import apply_supplier_note
 
 log = logging.getLogger(__name__)
 
@@ -34,7 +37,7 @@ Handler = Callable[[AsyncConnection, bytes], Awaitable[bool]]
 
 
 def _event_type(payload: bytes) -> str | None:
-    """Ventas y notas de crédito comparten topic. Un JSON roto lo informa después la validación."""
+    """Cada documento comparte topic con sus notas. Un JSON roto lo informa después la validación."""
     try:
         body = json.loads(payload)
     except ValueError:
@@ -49,6 +52,8 @@ async def _handle_sale(conn: AsyncConnection, payload: bytes) -> bool:
 
 
 async def _handle_purchase(conn: AsyncConnection, payload: bytes) -> bool:
+    if _event_type(payload) == SUPPLIER_NOTE:
+        return await apply_supplier_note(conn, parse_supplier_note(payload))
     return await apply_purchase(conn, parse_purchase(payload))
 
 

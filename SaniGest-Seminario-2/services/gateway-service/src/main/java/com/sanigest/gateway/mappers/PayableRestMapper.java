@@ -112,7 +112,7 @@ public final class PayableRestMapper {
         return new PayableBody(s.getPurchaseId(), s.getPurchaseNumber(), domainName(s.getType(), TYPE),
             s.getConcept(), s.getLineCount(), s.getSupplierId(), s.getSupplierName(),
             emptyToNull(s.getSupplierInvoiceNumber()), emptyToNull(s.getNcf()), s.getDocumentDate(), s.getDueDate(),
-            s.getTotal(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(),
+            s.getTotal(), s.getCredited(), s.getDebited(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(),
             r.getPurchaseVersion(), r.getPaymentsList().stream().map(PayableRestMapper::payment).toList());
     }
 
@@ -125,7 +125,7 @@ public final class PayableRestMapper {
         return new PayableListItemBody(s.getPurchaseId(), s.getPurchaseNumber(), domainName(s.getType(), TYPE),
             s.getConcept(), s.getLineCount(), s.getSupplierId(), s.getSupplierName(),
             emptyToNull(s.getSupplierInvoiceNumber()), emptyToNull(s.getNcf()), s.getDocumentDate(), s.getDueDate(),
-            s.getTotal(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue());
+            s.getTotal(), s.getCredited(), s.getDebited(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue());
     }
 
     private static PaymentBody payment(SupplierPayment p) {

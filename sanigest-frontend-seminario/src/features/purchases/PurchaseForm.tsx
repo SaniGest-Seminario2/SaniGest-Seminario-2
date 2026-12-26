@@ -15,16 +15,17 @@ import { formatMoney } from '@/shared/lib/money'
 import {
   Alert, Button, ConfirmDialog, MoneyInput, Panel, SelectField, TextAreaField, TextField,
 } from '@/shared/ui'
+import { defaultCostType, NATURE_LABELS, NATURES } from './model/costType'
 import { addDays, todayIso, toPurchaseFormValues, trimPercent } from './model/mappers'
 import {
-  CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, registrationIssues, typeDefaults,
+  CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, registrationIssues, typeDefaults, TYPE_FIELDS,
   WAREHOUSE_MAX, type PurchaseFormOutput, type PurchaseFormValues,
 } from './model/schemas'
 import { calculateExpense, calculateLine, sumAmounts } from './model/totals'
 import {
-  ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS,
+  ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, COST_TYPES, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS,
   PAYMENT_CONDITIONS, PURCHASE_TYPE_OPTION_LABELS, PURCHASE_TYPES, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, RECEPTION_STATUS_LABELS,
-  REGISTRABLE_RECEPTIONS, type PurchaseDetail, type PurchaseStatus, type PurchaseType,
+  REGISTRABLE_RECEPTIONS, type ExpenseCategory, type PurchaseDetail, type PurchaseStatus, type PurchaseType,
 } from './model/types'
 import styles from './PurchaseForm.module.css'
 import { receivedToForm } from './received/toPurchaseForm'
@@ -37,6 +38,7 @@ export const CREDIT_NOTICE = 'La obligación pendiente se gestionará en Cuentas
 export const CASH_NOTICE = 'Al registrarla, el desembolso queda anotado en Ingresos y egresos.'
 
 export const NCF_HINT = 'Obligatorio para registrar; un borrador puede guardarse sin él.'
+export const COST_TYPE_HINT = 'El que se declara en el 606. Proponemos el habitual; confirma con tu contador si dudas.'
 export const RECEPTION_HINT = 'Si llega por partes, elige pendiente y anota cada entrega en la pestaña Recepciones.'
 const PENDING_NOTICE = 'La mercancía queda pendiente: sus existencias se suman al anotar cada entrega en Recepciones.'
 
@@ -79,7 +81,7 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
   const [pendingType, setPendingType] = useState<PurchaseType | null>(null)
   const [savingAs, setSavingAs] = useState<PurchaseStatus | null>(null)
 
-  const [type, paymentCondition, receiptType] = useWatch({ control, name: ['type', 'paymentCondition', 'receiptType'] })
+  const [type, paymentCondition, receiptType, nature] = useWatch({ control, name: ['type', 'paymentCondition', 'receiptType', 'nature'] })
   const watchedLines = useWatch({ control, name: 'lines' })
   const expense = useWatch({ control, name: 'expense' })
   const isExpense = type === 'EXPENSE'
@@ -94,13 +96,19 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
   const rateOptions = rates.map((rate) => ({ value: rate, label: /^0+(?:\.0+)?$/.test(rate) ? 'Sin ITBIS' : `${trimPercent(rate)}%` }))
 
   function applyType(next: PurchaseType) {
-    const reset = received ? receivedToForm(received, next, itbisRate) : typeDefaults(itbisRate)
+    const reset = received ? receivedToForm(received, next, itbisRate) : typeDefaults(itbisRate, next)
     setValue('type', next, { shouldDirty: true })
     lines.replace(reset.lines)
-    for (const field of ['receptionStatus', 'warehouse', 'assetCategory', 'expense'] as const) {
-      setValue(field, reset[field], { shouldDirty: true })
+    for (const field of TYPE_FIELDS) {
+      if (field !== 'lines') setValue(field, reset[field], { shouldDirty: true })
     }
-    clearErrors(['lines', 'receptionStatus', 'warehouse', 'assetCategory', 'expense'])
+    clearErrors(TYPE_FIELDS)
+  }
+
+  /** El tipo de gasto sigue a la categoría mientras sea uno de los que se proponen; uno elegido a mano no se toca. */
+  function changeExpenseCategory(next: ExpenseCategory) {
+    const proposed = EXPENSE_CATEGORIES.map((category) => defaultCostType('EXPENSE', category))
+    if (proposed.includes(getValues('costType'))) setValue('costType', defaultCostType('EXPENSE', next), { shouldDirty: true })
   }
 
   /** Cambiar de tipo descarta lo del tipo anterior; si ya había artículos, se pide confirmación. */
@@ -138,6 +146,18 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
     if (issues.length === 0) setToRegister(values)
   }
 
+  // Un gasto o un activo puede llevar bienes, servicios o ambos: el 606 los pide por separado.
+  const natureFields = (
+    <>
+      <SelectField label="Qué se compró" required options={options(NATURES, NATURE_LABELS)} {...register('nature')} error={errors.nature?.message} />
+      {nature === 'BOTH' && (
+        <Controller control={control} name="servicesAmount" render={({ field }) => (
+          <MoneyInput label="Parte de servicios sin ITBIS (RD$)" required showPrefix={false} {...field}
+            hint="El resto del importe cuenta como bienes." error={errors.servicesAmount?.message} />
+        )} />
+      )}
+    </>
+  )
   const linesError = errors.lines?.root?.message ?? errors.lines?.message
   return (
     <Panel className={styles.panel}>
@@ -161,6 +181,8 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
             error={errors.receiptType?.message} />
           <TextField label="NCF o e-NCF" autoComplete="off" disabled={receiptType === 'OTRO'} required={receiptType !== 'OTRO'}
             readOnly={received !== undefined} placeholder="B0100000001" hint={receiptType === 'OTRO' || received ? undefined : NCF_HINT} {...register('ncf')} error={receiptType === 'OTRO' ? undefined : errors.ncf?.message} />
+          <SelectField label="Tipo de gasto (DGII)" required hint={COST_TYPE_HINT} options={options(COST_TYPES, COST_TYPE_LABELS)} {...register('costType')}
+            error={errors.costType?.message} />
           <SelectField label="Condición de pago" required options={options(PAYMENT_CONDITIONS, PAYMENT_CONDITION_LABELS)}
             {...register('paymentCondition', { onChange: (event: { target: { value: string } }) => changePaymentCondition(event.target.value) })}
             error={errors.paymentCondition?.message} />
@@ -177,7 +199,8 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
           <section>
             <h3 className={styles.section}>Detalle del gasto</h3>
             <div className={styles.grid}>
-              <SelectField label="Categoría" required options={options(EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS)} {...register('expense.category')}
+              <SelectField label="Categoría" required options={options(EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS)}
+                {...register('expense.category', { onChange: (event: { target: { value: string } }) => changeExpenseCategory(event.target.value as ExpenseCategory) })}
                 error={errors.expense?.category?.message} />
               <TextField label="Concepto" placeholder="Ej.: Factura de electricidad de noviembre" required autoComplete="off" maxLength={CONCEPT_MAX} {...register('expense.concept')}
                 error={errors.expense?.concept?.message} />
@@ -185,6 +208,7 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
                 <MoneyInput label="Importe sin ITBIS (RD$)" required showPrefix={false} {...field} error={errors.expense?.amount?.message} />
               )} />
               <SelectField label="ITBIS" required options={rateOptions} {...register('expense.itbisRate')} error={errors.expense?.itbisRate?.message} />
+              {natureFields}
             </div>
           </section>
         ) : (
@@ -239,6 +263,7 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
               <div className={styles.grid}>
                 <SelectField label="Categoría del activo" required options={options(ASSET_CATEGORIES, ASSET_CATEGORY_LABELS)}
                   {...register('assetCategory')} error={errors.assetCategory?.message} />
+                {natureFields}
               </div>
             ) : (
               <div className={styles.grid}>

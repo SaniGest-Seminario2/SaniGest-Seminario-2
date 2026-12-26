@@ -48,6 +48,8 @@ public class PurchaseFacade {
     static final String DUPLICATE_SUBMISSION = "La operación ya se está registrando; recargue el listado";
     static final String FUTURE_DATE = "documentDate: No puede ser posterior a hoy";
     static final String DENIED = "No tiene permisos para realizar esta operación";
+    static final Set<String> UPDATE_PERMISSIONS =
+        names(PurchasingPermission.PURCHASES_UPDATE, PurchasingPermission.EXPENSES_UPDATE);
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -116,8 +118,7 @@ public class PurchaseFacade {
      */
     public Purchase update(UpdatePurchaseCommand command, String authorization) {
         var values = command.values();
-        var grant = permissions.grant(values.companyId(),
-            names(PurchasingPermission.PURCHASES_UPDATE, PurchasingPermission.EXPENSES_UPDATE), authorization);
+        var grant = permissions.grant(values.companyId(), UPDATE_PERMISSIONS, authorization);
         var granted = grant.permissions();
         if (granted.isEmpty()) {
             throw denied();
@@ -192,7 +193,7 @@ public class PurchaseFacade {
         return Arrays.stream(permissions).map(Enum::name).collect(Collectors.toUnmodifiableSet());
     }
 
-    private static ServiceException denied() {
+    static ServiceException denied() {
         return new ServiceException(ErrorCode.PERMISSION_DENIED, DENIED);
     }
 }

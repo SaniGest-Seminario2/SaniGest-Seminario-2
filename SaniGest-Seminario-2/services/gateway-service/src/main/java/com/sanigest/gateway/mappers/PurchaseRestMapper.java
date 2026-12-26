@@ -2,6 +2,7 @@ package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.purchasing.v1.AssetCategory;
+import com.sanigest.contract.purchasing.v1.CostType;
 import com.sanigest.contract.purchasing.v1.ExpenseCategory;
 import com.sanigest.contract.purchasing.v1.ListPurchasesResponse;
 import com.sanigest.contract.purchasing.v1.PaymentCondition;
@@ -18,6 +19,9 @@ import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.Reception;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionResponse;
+import com.sanigest.contract.purchasing.v1.SupplierNote;
+import com.sanigest.contract.purchasing.v1.SupplierNoteKind;
+import com.sanigest.contract.purchasing.v1.SupplierNotes;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
 import com.sanigest.gateway.dtos.PurchaseBody;
 import com.sanigest.gateway.dtos.PurchaseExpenseBody;
@@ -28,6 +32,8 @@ import com.sanigest.gateway.dtos.PurchaseReceptionsBody;
 import com.sanigest.gateway.dtos.PurchaseTotalsBody;
 import com.sanigest.gateway.dtos.ReceptionBody;
 import com.sanigest.gateway.dtos.RegisteredReceptionBody;
+import com.sanigest.gateway.dtos.SupplierNoteBody;
+import com.sanigest.gateway.dtos.SupplierNotesBody;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -50,6 +56,9 @@ public final class PurchaseRestMapper {
     public static final String EXPENSE_CATEGORIES = "ELECTRICITY, RENT, TELECOM, TRANSPORT, MAINTENANCE, ADVERTISING, "
         + "PROFESSIONAL_SERVICES, OTHER";
     public static final String ASSET_CATEGORIES = "IT_EQUIPMENT, FURNITURE, MACHINERY, VEHICLES, OTHER";
+    public static final String COST_TYPES = "PERSONNEL, WORK_SUPPLIES_SERVICES, LEASES, FIXED_ASSETS, REPRESENTATION, "
+        + "OTHER_DEDUCTIONS, FINANCIAL, EXTRAORDINARY, COST_OF_SALES, ASSET_ACQUISITION, INSURANCE";
+    public static final String NOTE_KINDS = "CREDIT, DEBIT";
     public static final String SORTS = "-documentDate, documentDate";
 
     private static final String TYPE = "PURCHASE_TYPE_";
@@ -61,6 +70,9 @@ public final class PurchaseRestMapper {
     private static final String RECEPTION_STATUS = "RECEPTION_STATUS_";
     private static final String EXPENSE_CATEGORY = "EXPENSE_CATEGORY_";
     private static final String ASSET_CATEGORY = "ASSET_CATEGORY_";
+    private static final String COST_TYPE = "COST_TYPE_";
+    private static final String NOTE_KIND = "SUPPLIER_NOTE_KIND_";
+    private static final String PAYMENT_METHOD = "SUPPLIER_PAYMENT_METHOD_";
 
     private PurchaseRestMapper() {}
 
@@ -96,6 +108,14 @@ public final class PurchaseRestMapper {
         return parse(value, ASSET_CATEGORY, AssetCategory.class, AssetCategory.ASSET_CATEGORY_UNSPECIFIED);
     }
 
+    public static CostType parseCostType(String value) {
+        return parse(value, COST_TYPE, CostType.class, CostType.COST_TYPE_UNSPECIFIED);
+    }
+
+    public static SupplierNoteKind parseNoteKind(String value) {
+        return parse(value, NOTE_KIND, SupplierNoteKind.class, SupplierNoteKind.SUPPLIER_NOTE_KIND_UNSPECIFIED);
+    }
+
     /** {@code -documentDate} (más recientes primero, por defecto) o {@code documentDate}. */
     public static PurchaseSort parseSort(String value) {
         return switch (value) {
@@ -125,6 +145,8 @@ public final class PurchaseRestMapper {
             s.getDocumentDate(),
             domainName(s.getType(), TYPE),
             s.getTotal(),
+            s.getCredited(),
+            s.getDebited(),
             s.getBalance(),
             paymentStatus(s.getPaymentStatus()),
             domainName(s.getStatus(), STATUS));
@@ -146,8 +168,7 @@ public final class PurchaseRestMapper {
             domainName(r.getPaymentCondition(), PAYMENT_CONDITION),
             emptyToNull(r.getDueDate()),
             emptyToNull(r.getNotes()),
-            r.getPaymentMethod() == SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED ? null
-                : domainName(r.getPaymentMethod(), "SUPPLIER_PAYMENT_METHOD_"),
+            paymentMethod(r.getPaymentMethod()),
             emptyToNull(r.getPaymentAccountId()),
             emptyToNull(r.getPaymentReference()),
             r.getLinesList().stream().map(PurchaseRestMapper::line).toList(),
@@ -164,10 +185,15 @@ public final class PurchaseRestMapper {
                 r.getExpense().getItbisRate(),
                 r.getExpense().getItbis(),
                 r.getExpense().getTotal()) : null,
+            domainName(r.getCostType(), COST_TYPE),
+            r.getGoodsAmount(),
+            r.getServicesAmount(),
             r.getSubtotal(),
             r.getDiscount(),
             r.getItbis(),
             r.getTotal(),
+            r.getCredited(),
+            r.getDebited(),
             r.getBalance(),
             paymentStatus(r.getPaymentStatus()),
             r.getVersion(),
@@ -193,6 +219,29 @@ public final class PurchaseRestMapper {
             r.getLinesList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
                 l.getQuantity())).toList(),
             r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
+    }
+
+    public static SupplierNotesBody notes(SupplierNotes r) {
+        return new SupplierNotesBody(r.getPurchaseId(), r.getPurchaseVersion(),
+            r.getNotesList().stream().map(PurchaseRestMapper::note).toList(),
+            r.getReturnableList().stream().map(p -> new ReceptionBody.Line(p.getProductId(), p.getProductName(),
+                p.getQuantity())).toList());
+    }
+
+    public static SupplierNoteBody note(SupplierNote n) {
+        return new SupplierNoteBody(n.getId(), n.getNumber(), domainName(n.getKind(), NOTE_KIND), n.getNcf(),
+            n.getNoteDate(), n.getReason(), n.getGoodsAmount(), n.getServicesAmount(), n.getItbis(), n.getTotal(),
+            n.getSettled(), paymentMethod(n.getPaymentMethod()), emptyToNull(n.getPaymentAccountId()),
+            emptyToNull(n.getPaymentReference()),
+            n.getReturnedList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
+                l.getQuantity())).toList(),
+            n.getCreatedBy(), n.hasCreatedAt() ? instant(n.getCreatedAt()) : null);
+    }
+
+    /** Sin medio: a crédito, o una nota que no movió dinero. */
+    private static String paymentMethod(SupplierPaymentMethod value) {
+        return value == SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED ? null
+            : domainName(value, PAYMENT_METHOD);
     }
 
     private static PurchaseLineBody line(PurchaseLine l) {

@@ -3,7 +3,7 @@ from decimal import Decimal
 from app.config.settings import Settings
 from app.db.pool import migrate
 from app.messaging.consumer import handlers, process
-from tests.fixtures import PRODUCT, credit, encode, purchase, sale
+from tests.fixtures import PRODUCT, credit, encode, purchase, sale, supplier_note
 
 SETTINGS = Settings()
 SALES = SETTINGS.sales_topic
@@ -104,6 +104,23 @@ async def test_purchases_expenses_and_assets(db):
     assert await _one(db, "SELECT expense_category FROM purchases WHERE type = 'EXPENSE'") == ("ELECTRICITY",)
     assert await _one(db, "SELECT document_count, total FROM daily_purchases WHERE type = 'ASSET'") == (
         1, Decimal("1180.00"))
+
+
+async def test_supplier_notes_change_the_purchase_once_and_in_any_order(db):
+    event = purchase("EXPENSE")
+    purchase_id = event["data"]["purchaseId"]
+    note = supplier_note(purchase_id)
+    await _send(db, PURCHASES, note)
+    assert await _one(db, "SELECT count(*) FROM daily_purchases") == (0,)
+
+    await _send(db, PURCHASES, event)
+    await _send(db, PURCHASES, note)
+    await _send(db, PURCHASES, supplier_note(purchase_id, "DEBIT"))
+    await _send(db, PURCHASES, supplier_note(purchase_id))
+    # En la fecha de la compra; la factura se conserva.
+    assert await _one(db, "SELECT day::text, document_count, net, itbis, total FROM daily_purchases") == (
+        "2026-12-20", 1, Decimal("900.00"), Decimal("162.00"), Decimal("1062.00"))
+    assert await _one(db, "SELECT total FROM purchases") == (Decimal("1180.00"),)
 
 
 async def test_migrations_are_applied_only_once(db):

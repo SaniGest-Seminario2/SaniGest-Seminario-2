@@ -14,6 +14,9 @@ import java.util.UUID;
  * <p>Una compra registrada de contado ({@code CMP-000001}) también se publica aquí: es un egreso sin pago aparte. En ese
  * caso {@code paymentId} es el id de la compra ({@link Data#ofCashPurchase()}).
  *
+ * <p>El dinero que mueve una nota de proveedor ({@code NPR-000001}) va igual, con {@link #NOTE_EVENT_TYPE} y
+ * {@link Data#noteKind}: {@code paymentId} es el id de la nota.
+ *
  * <p>Se publica en {@value #DEFAULT_TOPIC} con la empresa como clave de partición. El {@code eventId} se deriva del
  * pago ({@link #eventIdFor}) y el consumidor deduplica por {@code paymentId}.
  *
@@ -37,7 +40,16 @@ public record SupplierPaymentRegisteredEvent(
     public static final String CASH_PURCHASE_AGGREGATE_TYPE = "CASH_PURCHASE";
     public static final String DEFAULT_TOPIC = "purchasing.supplier-payments.v1";
 
+    /**
+     * Dinero movido por una nota de proveedor: mismo sobre y topic, otro tipo. Así un consumidor que no la conoce la aparta
+     * en lugar de contar una devolución como un pago.
+     */
+    public static final String NOTE_EVENT_TYPE = "purchasing.supplier-note.settled";
+    public static final String NOTE_AGGREGATE_TYPE = "SUPPLIER_NOTE";
+
     public enum Method { CASH, TRANSFER, CARD, CHECK }
+
+    public enum NoteKind { CREDIT, DEBIT }
 
     /**
      * @param purchaseType    tipo del documento pagado
@@ -50,6 +62,8 @@ public record SupplierPaymentRegisteredEvent(
      * @param accountId       cuenta de dinero de Billing Service de la que salió, sin comprobar; {@code null} si no se
      *                        registró
      * @param createdAt       instante del registro (no el de publicación)
+     * @param noteKind        nota de proveedor que movió el dinero; {@code null} en los pagos y las compras de contado. Con
+     *                        {@code CREDIT} el dinero <b>entra</b>
      */
     public record Data(
         UUID paymentId,
@@ -69,7 +83,8 @@ public record SupplierPaymentRegisteredEvent(
         String notes,
         String createdByName,
         Instant createdAt,
-        UUID accountId
+        UUID accountId,
+        NoteKind noteKind
     ) {
         public Data {
             Objects.requireNonNull(paymentId, "paymentId");
@@ -111,8 +126,10 @@ public record SupplierPaymentRegisteredEvent(
     }
 
     public static SupplierPaymentRegisteredEvent of(Instant occurredAt, Data data) {
-        return new SupplierPaymentRegisteredEvent(eventIdFor(data.paymentId()), EVENT_TYPE, EVENT_VERSION, occurredAt,
-            data.ofCashPurchase() ? CASH_PURCHASE_AGGREGATE_TYPE : AGGREGATE_TYPE, data.paymentId().toString(), data);
+        boolean note = data.noteKind() != null;
+        return new SupplierPaymentRegisteredEvent(eventIdFor(data.paymentId()), note ? NOTE_EVENT_TYPE : EVENT_TYPE,
+            EVENT_VERSION, occurredAt, note ? NOTE_AGGREGATE_TYPE
+                : data.ofCashPurchase() ? CASH_PURCHASE_AGGREGATE_TYPE : AGGREGATE_TYPE, data.paymentId().toString(), data);
     }
 
     /** Identificador estable: el mismo pago siempre produce el mismo id. */

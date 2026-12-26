@@ -11,6 +11,8 @@ import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseQuery;
 import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
 import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.enums.CostType;
+import com.sanigest.purchasing.enums.ExpenseCategory;
 import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.PaymentStatus;
 import com.sanigest.purchasing.enums.PurchaseListStatus;
@@ -88,6 +90,29 @@ class PurchaseServiceIntegrationTest {
         assertEquals(new BigDecimal("1180.00"), second.getTotal());
         assertEquals(PaymentStatus.PAID, second.getPaymentStatus());
         assertEquals(new BigDecimal("0.00"), second.getBalance());
+    }
+
+    @Test
+    void theCostTypeAndTheServicesTakeTheUsualValuesOfEachType() {
+        var purchase = create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT));
+        assertEquals(CostType.COST_OF_SALES, purchase.getCostType());
+        assertEquals(new BigDecimal("180.00"), purchase.getGoodsAmount());
+        assertEquals(new BigDecimal("0.00"), purchase.getServicesAmount());
+
+        var expense = create(expense(10, supplier, PurchaseStatus.REGISTERED));
+        assertEquals(CostType.WORK_SUPPLIES_SERVICES, expense.getCostType());
+        assertEquals(new BigDecimal("0.00"), expense.getGoodsAmount());
+        assertEquals(new BigDecimal("1000.00"), expense.getServicesAmount());
+        assertEquals(CostType.LEASES, CostType.defaultFor(PurchaseType.EXPENSE, ExpenseCategory.RENT));
+
+        var e = asset(10, supplier, PurchaseStatus.REGISTERED);
+        assertEquals(CostType.ASSET_ACQUISITION, create(e).getCostType());
+        var asset = create(new PurchaseCommand(10, e.type(), supplier, e.documentDate(), null, e.receiptType(), null,
+            e.paymentCondition(), null, null, e.status(), e.lines(), null, null, e.assetCategory(), null,
+            e.cashPayment(), CostType.FIXED_ASSETS, new BigDecimal("120")));
+        assertEquals(CostType.FIXED_ASSETS, asset.getCostType());
+        assertEquals(new BigDecimal("380.00"), asset.getGoodsAmount());
+        assertEquals(new BigDecimal("120.00"), asset.getServicesAmount());
     }
 
     @Test

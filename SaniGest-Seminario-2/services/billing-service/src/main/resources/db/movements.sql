@@ -120,6 +120,9 @@ CREATE TABLE IF NOT EXISTS supplier_payment_movements (
 
 -- La cuenta falta en los pagos anteriores; el medio y el autor, en las compras de contado que no los guardaron.
 ALTER TABLE supplier_payment_movements ADD COLUMN IF NOT EXISTS account_id UUID REFERENCES money_accounts (id);
+-- CREDIT: dinero que devolvio el proveedor (entra). DEBIT: lo pagado por una nota de debito.
+ALTER TABLE supplier_payment_movements ADD COLUMN IF NOT EXISTS note_kind VARCHAR(10)
+    CHECK (note_kind IN ('CREDIT', 'DEBIT'));
 ALTER TABLE supplier_payment_movements ALTER COLUMN method DROP NOT NULL;
 ALTER TABLE supplier_payment_movements ALTER COLUMN created_by_name DROP NOT NULL;
 

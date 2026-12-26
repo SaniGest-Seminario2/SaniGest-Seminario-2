@@ -21,7 +21,10 @@ import { RANGE_ERROR } from './PurchasesListPage'
 import { CASH_PAYMENTS, DRAFT_PAYMENTS, NO_PAYABLES_ACCESS } from './PurchaseTabs'
 import { COMPLETE_RECEPTION, DRAFT_RECEPTION, NO_RECEPTIONS } from './PurchaseReceptions'
 import { RECEPTION_CHANGED, RECEPTION_UNCERTAIN } from './ReceptionModal'
+import { NOTE_CHANGED, NOTE_TITLE } from './SupplierNoteModal'
+import { DRAFT_NOTES, NO_NOTES, NOTES_WITHOUT_NCF } from './SupplierNotesTab'
 import { NCF_REQUIRED } from './model/schemas'
+import { ITBIS_OVER_RATE, NCF_MESSAGES } from './model/supplierNotes'
 import { NOTHING_RECEIVED } from './model/receptionSchema'
 
 /** Pantallas de compras y gastos sobre las rutas reales, con el menú y los mocks de proveedores y productos. */
@@ -347,6 +350,36 @@ describe('formulario', () => {
     expect(writes).toHaveLength(0)
   })
 
+  it('gasto: el tipo de gasto sigue a la categoría y se separan bienes y servicios', async () => {
+    const { writes } = await openNew()
+    expect(select(/^Tipo de gasto/).value).toBe('COST_OF_SALES')
+    expect(screen.queryByLabelText(/^Qué se compró/)).toBeNull()
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
+    expect(select(/^Tipo de gasto/).value).toBe('WORK_SUPPLIES_SERVICES')
+    await userEvent.selectOptions(select(/^Categoría\*?$/), 'Alquiler')
+    expect(select(/^Tipo de gasto/).value).toBe('LEASES')
+    // Uno elegido a mano se respeta.
+    await userEvent.selectOptions(select(/^Tipo de gasto/), '11 · Gastos de seguros')
+    await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
+    expect(select(/^Tipo de gasto/).value).toBe('INSURANCE')
+
+    await userEvent.selectOptions(select(/^Proveedor/), 'OfiCentro Dominicana')
+    await userEvent.type(field(/^Concepto/), 'Seguro y extintores')
+    await userEvent.type(field(/^Importe sin ITBIS \(RD\$\)/), '1000')
+    await userEvent.selectOptions(select(/^Qué se compró/), 'Bienes y servicios')
+    await userEvent.type(field(/^Parte de servicios/), '1200')
+    await userEvent.click(button('Guardar borrador'))
+    expect(await screen.findByText('No puede superar el importe sin ITBIS')).toBeTruthy()
+    await userEvent.clear(field(/^Parte de servicios/))
+    await userEvent.type(field(/^Parte de servicios/), '700')
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Operación guardada')
+    expect(writes.at(-1)?.body).toMatchObject({ costType: 'INSURANCE', servicesAmount: '700.00' })
+    expect(await screen.findByText('11 · Gastos de seguros', { selector: 'dd' })).toBeTruthy()
+    expect(totalOf('Bienes sin ITBIS')).toBe('RD$ 300.00')
+    expect(totalOf('Servicios sin ITBIS')).toBe('RD$ 700.00')
+  })
+
   it('crédito: vencimiento propuesto con el plazo de la configuración y el aviso de Cuentas por pagar', async () => {
     await openNew()
     await userEvent.clear(field(/^Fecha del documento/))
@@ -535,7 +568,7 @@ describe('ficha', () => {
     expect(valueOf('Pagado')).toBe('RD$ 2,950.00')
     expect(valueOf('Pendiente')).toBe('RD$ 0.00')
     expect(screen.getByRole('link', { name: 'Volver al listado' }).getAttribute('href')).toBe('/purchases?type=PURCHASE')
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Detalle', 'Recepciones', 'Pagos', 'Documentos'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Detalle', 'Recepciones', 'Pagos', 'Notas del proveedor', 'Documentos'])
     expect(screen.getByRole('tab', { name: 'Detalle' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByText('Crédito fiscal')).toBeTruthy()
     expect(screen.getByRole('cell', { name: 'Papel bond A4' })).toBeTruthy()
@@ -695,5 +728,126 @@ describe('recepciones', () => {
     expect(await screen.findByText(/^Recepción RCP-000001 registrada\./)).toBeTruthy()
     expect(keys).toHaveLength(2)
     expect(keys[1]).toBe(keys[0])
+  })
+})
+
+describe('notas del proveedor', () => {
+  /** CMP-000002: a crédito, sin recibir, 10,507.90 por pagar. */
+  const CREDIT = purchasePath(1)
+  const dialog = () => within(screen.getByRole('dialog', { name: NOTE_TITLE }))
+  const input = (label: RegExp) => dialog().getByLabelText(label) as HTMLInputElement
+  const type = async (label: RegExp, text: string) => {
+    await userEvent.clear(input(label))
+    await userEvent.type(input(label), text)
+  }
+  const fill = async ({ ncf = 'B0400000001', goods = '1000', itbis = '180', reason = 'Mercancía dañada' } = {}) => {
+    await type(/^NCF/, ncf)
+    await type(/^Bienes/, goods)
+    await type(/^ITBIS/, itbis)
+    await type(/^Motivo/, reason)
+  }
+  const confirm = () => userEvent.click(dialog().getByRole('button', { name: 'Registrar nota' }))
+  const preview = () => [...within(screen.getByLabelText('Resumen de la nota')).getAllByRole('definition')].map((d) => d.textContent)
+  const notes = () => within(screen.getByRole('table', { name: 'Notas del proveedor' })).getAllByRole('row').slice(1)
+    .map((row) => within(row).getAllByRole('cell').map((td) => td.textContent))
+
+  async function open(path: string, options?: Parameters<typeof setup>[1]) {
+    const view = setup(`${path}?tab=notes`, options)
+    await screen.findByText(NO_NOTES)
+    return view
+  }
+
+  it('una de crédito baja el saldo sin mover dinero; una de débito lo sube', async () => {
+    await open(CREDIT)
+    await userEvent.click(button(NOTE_TITLE))
+    // Sin mercancía recibida no hay nada que devolver.
+    expect(dialog().queryByText('Mercancía devuelta al proveedor')).toBeNull()
+    await fill()
+    expect(preview()).toEqual(['RD$ 1,180.00', 'RD$ 9,327.90', 'RD$ 0.00'])
+    expect(dialog().queryByLabelText(/^Método/)).toBeNull()
+    await confirm()
+    expect(await screen.findByText('Nota NPR-000001 registrada.')).toBeTruthy()
+    await waitFor(() => expect(notes()[0].slice(0, 3)).toEqual(['NPR-000001', 'Nota de crédito', 'B0400000001']))
+    expect(notes()[0].slice(-2)).toEqual(['RD$ 1,180.00', '—'])
+    await waitFor(() => expect(valueOf('Pendiente')).toBe('RD$ 9,327.90'))
+    expect([valueOf('Total'), valueOf('Notas de crédito'), valueOf('Pagado')]).toEqual(['RD$ 10,507.90', '−RD$ 1,180.00', 'RD$ 0.00'])
+
+    await userEvent.click(button(NOTE_TITLE))
+    await userEvent.selectOptions(input(/^Tipo de nota/) as unknown as HTMLSelectElement, 'DEBIT')
+    await fill({ ncf: 'B0300000001', goods: '100', itbis: '18', reason: 'Diferencia de precio' })
+    await confirm()
+    expect(await screen.findByText('Nota NPR-000002 registrada.')).toBeTruthy()
+    await waitFor(() => expect(valueOf('Pendiente')).toBe('RD$ 9,445.90'))
+    expect(valueOf('Notas de débito')).toBe('+RD$ 118.00')
+  })
+
+  it('en una de contado el proveedor devuelve el dinero, y lo devuelto sale de existencias', async () => {
+    let sent: Json = {}
+    await open(FIRST)
+    server.use(http.post(apiUrl(`/companies/1${FIRST}/supplier-notes`), async ({ request }) => { sent = await request.clone().json() as Json }))
+    await userEvent.click(button(NOTE_TITLE))
+    await fill({ goods: '750', itbis: '135' })
+    await type(/^Papel bond A4/, '11')
+    expect(preview()).toEqual(['RD$ 885.00', 'RD$ 0.00', 'RD$ 885.00'])
+    await userEvent.selectOptions(input(/^Método/) as unknown as HTMLSelectElement, 'TRANSFER')
+    await confirm()
+    expect(await screen.findByText('Solo se pueden devolver 10')).toBeTruthy()
+    expect(screen.getByText('Es obligatoria con transferencia o cheque')).toBeTruthy()
+    await type(/^Papel bond A4/, '3')
+    await userEvent.selectOptions(input(/^Cuenta/) as unknown as HTMLSelectElement, accountIdOf(1, 'BANCO_POPULAR'))
+    await type(/^Referencia/, 'TRX-9')
+    await confirm()
+    expect(await screen.findByText('Nota NPR-000001 registrada.')).toBeTruthy()
+    expect(sent).toMatchObject({
+      goodsAmount: '750.00', itbis: '135.00', returned: [{ quantity: '3' }], paymentMethod: 'TRANSFER', paymentReference: 'TRX-9', purchaseVersion: 0,
+    })
+    await waitFor(() => expect(notes()[0].slice(-3)).toEqual(['3 × Papel bond A4', 'RD$ 885.00', 'RD$ 885.00 recibidos']))
+    expect(valueOf('Pagado')).toBe('RD$ 2,065.00')
+    await userEvent.click(button(NOTE_TITLE))
+    expect(dialog().getByText('Recibido y sin devolver: 7')).toBeTruthy()
+  })
+
+  it('valida el NCF, el ITBIS y que no supere la operación', async () => {
+    await open(CREDIT)
+    await userEvent.click(button(NOTE_TITLE))
+    await fill({ ncf: 'B0100000001', itbis: '200' })
+    await confirm()
+    expect(await screen.findByText(NCF_MESSAGES.CREDIT)).toBeTruthy()
+    expect(screen.getByText(ITBIS_OVER_RATE)).toBeTruthy()
+    await fill({ goods: '10000', itbis: '1800' })
+    await confirm()
+    expect(await screen.findByText('La nota supera lo que queda de la operación: RD$ 10,507.90')).toBeTruthy()
+  })
+
+  it('409: conserva lo escrito y usa el saldo nuevo', async () => {
+    await open(CREDIT)
+    await userEvent.click(button(NOTE_TITLE))
+    await fill()
+    const response = await fetch(apiUrl(`/companies/1${CREDIT}/supplier-notes`), {
+      method: 'POST', headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({
+        kind: 'CREDIT', ncf: 'B0400000009', noteDate: '2026-12-10', reason: 'Otra', goodsAmount: '100.00', purchaseVersion: 0,
+      }),
+    })
+    expect(response.status).toBe(201)
+    await confirm()
+    expect(await screen.findByText(NOTE_CHANGED)).toBeTruthy()
+    expect(input(/^NCF/).value).toBe('B0400000001')
+    await waitFor(() => expect(preview()[1]).toBe('RD$ 9,227.90'))
+    await confirm()
+    expect(await screen.findByText('Nota NPR-000002 registrada.')).toBeTruthy()
+  })
+
+  it('ni un borrador, ni sin NCF, ni sin permiso de edición', async () => {
+    setup(`${DRAFT}?tab=notes`)
+    expect(await screen.findByText(DRAFT_NOTES)).toBeTruthy()
+    cleanup()
+    const stored = await callApiWithHandlers(FIRST)
+    setup(`${FIRST}?tab=notes`)
+    server.use(http.get(apiUrl(`/companies/1${FIRST}`), () => ok({ ...stored, ncf: null })))
+    expect(await screen.findByText(NOTES_WITHOUT_NCF)).toBeTruthy()
+    cleanup()
+    await open(CREDIT, { permissions: ALL.filter((p) => p !== 'PURCHASES_UPDATE') })
+    expect(screen.queryByRole('button', { name: NOTE_TITLE })).toBeNull()
   })
 })

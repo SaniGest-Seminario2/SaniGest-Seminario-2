@@ -5,10 +5,14 @@ import com.sanigest.contract.purchasing.v1.GetPurchaseRequest;
 import com.sanigest.contract.purchasing.v1.ListPurchasesRequest;
 import com.sanigest.contract.purchasing.v1.ListPurchasesResponse;
 import com.sanigest.contract.purchasing.v1.ListReceptionsRequest;
+import com.sanigest.contract.purchasing.v1.ListSupplierNotesRequest;
 import com.sanigest.contract.purchasing.v1.PurchaseReceptions;
 import com.sanigest.contract.purchasing.v1.PurchaseResponse;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionResponse;
+import com.sanigest.contract.purchasing.v1.RegisterSupplierNoteRequest;
+import com.sanigest.contract.purchasing.v1.SupplierNote;
+import com.sanigest.contract.purchasing.v1.SupplierNotes;
 import com.sanigest.contract.purchasing.v1.PurchaseServiceGrpc;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
 import com.sanigest.errors.CommonErrors;
@@ -18,6 +22,7 @@ import com.sanigest.purchasing.mappers.PurchaseGrpcMapper;
 import com.sanigest.purchasing.metrics.PurchasingOperationMetrics;
 import com.sanigest.purchasing.service.PurchaseFacade;
 import com.sanigest.purchasing.service.ReceptionFacade;
+import com.sanigest.purchasing.service.SupplierNoteFacade;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;
@@ -47,17 +52,21 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
 
     private static final String LIST_RECEPTIONS = "ListReceptions";
     private static final String REGISTER_RECEPTION = "RegisterReception";
+    private static final String LIST_NOTES = "ListSupplierNotes";
+    private static final String REGISTER_NOTE = "RegisterSupplierNote";
 
     private final PurchaseGrpcMapper mapper;
     private final PurchaseFacade purchases;
     private final ReceptionFacade receptions;
+    private final SupplierNoteFacade notes;
     private final PurchasingOperationMetrics metrics;
 
     public PurchaseGrpcService(PurchaseGrpcMapper mapper, PurchaseFacade purchases, ReceptionFacade receptions,
-            PurchasingOperationMetrics metrics) {
+            SupplierNoteFacade notes, PurchasingOperationMetrics metrics) {
         this.mapper = mapper;
         this.purchases = purchases;
         this.receptions = receptions;
+        this.notes = notes;
         this.metrics = metrics;
     }
 
@@ -121,6 +130,26 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
         }, listener(REGISTER_RECEPTION, true));
     }
 
+    @Override
+    public void listSupplierNotes(ListSupplierNotesRequest request, StreamObserver<SupplierNotes> observer) {
+        GrpcUnaryHandler.unary(log, LIST_NOTES, observer, () -> {
+            if (request.getCompanyId() <= 0) {
+                throw CommonErrors.invalidCompanyId();
+            }
+            return mapper.toResponse(notes.list(request.getCompanyId(), mapper.toPurchaseId(request.getPurchaseId()),
+                bearer()));
+        }, listener(LIST_NOTES, false));
+    }
+
+    /** La respuesta se emite después del commit (o es la nota ya registrada con la misma clave). */
+    @Override
+    public void registerSupplierNote(RegisterSupplierNoteRequest request, StreamObserver<SupplierNote> observer) {
+        GrpcUnaryHandler.unary(log, REGISTER_NOTE, observer, () -> {
+            var command = mapper.toCommand(request);
+            return mapper.toResponse(notes.register(command, bearer()));
+        }, listener(REGISTER_NOTE, true));
+    }
+
     private static String bearer() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
@@ -137,6 +166,8 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
                     log.info("{}: purchaseId={}, receptionId={}, status={}", operation,
                         registered.getDetail().getPurchaseId(), registered.getReception().getId(),
                         registered.getDetail().getReceptionStatus());
+                } else if (write && response instanceof SupplierNote note) {
+                    log.info("{}: noteId={}, kind={}", operation, note.getId(), note.getKind());
                 }
             }
 

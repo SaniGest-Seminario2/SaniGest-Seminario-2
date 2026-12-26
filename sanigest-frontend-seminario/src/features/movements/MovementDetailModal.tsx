@@ -216,7 +216,7 @@ function detailItems(m: MovementDetail) {
 
 const ORIGIN_PATHS: Readonly<Record<Exclude<MovementOrigin, 'MANUAL'>, string>> = {
   COLLECTION: '/receivables', CASH_SALE: '/invoices', SUPPLIER_PAYMENT: '/payables', CASH_PURCHASE: '/purchases',
-  CREDIT_NOTE_REFUND: '/invoices',
+  CREDIT_NOTE_REFUND: '/invoices', SUPPLIER_NOTE: '/purchases',
 }
 
 /** La cuenta por cobrar o por pagar del movimiento, o su factura o compra de contado. Oculto en los manuales y sin acceso a ese módulo. */

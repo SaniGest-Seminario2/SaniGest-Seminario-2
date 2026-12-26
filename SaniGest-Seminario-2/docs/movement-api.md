@@ -14,6 +14,7 @@ se corrigen en su módulo.
 | `SUPPLIER_PAYMENT` | `EXPENSE` | `PAG-…` | compra | Purchasing Service, por Kafka ([payable-api.md](payable-api.md)) |
 | `CASH_PURCHASE` | `EXPENSE` | `CMP-…` | compra | Purchasing Service, por el mismo topic ([purchase-api.md](purchase-api.md)) |
 | `CREDIT_NOTE_REFUND` | `EXPENSE` | `NC-…` | factura | `credit_notes` con dinero devuelto ([credit-note-api.md](credit-note-api.md)) |
+| `SUPPLIER_NOTE` | `INCOME` si es de crédito, `EXPENSE` si es de débito | `NPR-…` | compra | Purchasing Service, por el mismo topic, solo si movió dinero ([supplier-note-api.md](supplier-note-api.md)) |
 | `MANUAL` | cualquiera | `MOV-…`, correlativo por empresa | `null` | `manual_movements`, registrado por esta API |
 
 - Un cobro en caja (`RCJ-…`, [cash-api.md](cash-api.md)) ya crea sus `REC-…`: solo se listan estos, o se contaría dos
@@ -27,7 +28,8 @@ se corrigen en su módulo.
 - Categoría de un cobro: "Cobros de clientes"; de una venta de contado: "Ventas de contado"; de una
   nota de crédito: "Devoluciones a clientes". La de un pago o una compra
   de contado sale de la compra: "Compras de mercancía", o la categoría
-  del gasto o del activo ("Alquiler", "Mobiliario"…).
+  del gasto o del activo ("Alquiler", "Mobiliario"…). Lo que devuelve un proveedor va en "Devoluciones de proveedores" o, si es
+  de un activo, en "Devoluciones de activos".
 
 ### Anulación
 
@@ -146,7 +148,7 @@ Del más reciente al más antiguo; no hay parámetro de orden. Parámetros, todo
 | `search` | número, concepto o referencia (≤ 100), sin distinguir mayúsculas ni acentos |
 | `from`, `to` | `AAAA-MM-DD`, sobre `date`, ambos incluidos |
 | `type` | `INCOME`, `EXPENSE`, `INTERNAL_TRANSFER` |
-| `origin` | `COLLECTION`, `CASH_SALE`, `SUPPLIER_PAYMENT`, `CASH_PURCHASE`, `MANUAL` |
+| `origin` | `COLLECTION`, `CASH_SALE`, `SUPPLIER_PAYMENT`, `CASH_PURCHASE`, `CREDIT_NOTE_REFUND`, `SUPPLIER_NOTE`, `MANUAL` |
 | `method` | `CASH`, `TRANSFER`, `CARD`, `CHECK` |
 | `category` | texto exacto (≤ 100), de `summary.categories` |
 | `page`, `size` | base 0; 1–100 (20 por defecto) |

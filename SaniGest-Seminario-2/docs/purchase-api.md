@@ -50,6 +50,7 @@ Base: `/companies/{companyId}/purchases`. Respuestas con el envoltorio `{ succes
 | `PUT` | `/{purchaseId}` (cuerpo + `version`) | 200 + ficha |
 | `GET` | `/{purchaseId}/receptions` | 200 + lo recibido y lo pendiente |
 | `POST` | `/{purchaseId}/receptions` (cabecera `Idempotency-Key: <UUID>` obligatoria) | 201 + recepción y compra |
+| `GET`, `POST` | `/{purchaseId}/supplier-notes` | ver [supplier-note-api.md](supplier-note-api.md) |
 
 ### Listado
 
@@ -63,21 +64,30 @@ Base: `/companies/{companyId}/purchases`. Respuestas con el envoltorio `{ succes
 | `sort` | `-documentDate` (defecto) o `documentDate`; desempata por número |
 
 `summary` (`purchases`, `expenses`, `assets`, `outstanding`, `paid`, `total`) suma **todos** los registros del filtro
-(no solo la página) y **nunca** los borradores. Filas: `id, number, concept, lineCount, supplierId, supplierName,
-documentDate, type, total, balance, paymentStatus, status`.
+(no solo la página), netos de [notas de proveedores](supplier-note-api.md), y **nunca** los borradores. Filas: `id, number, concept, lineCount, supplierId, supplierName,
+documentDate, type, total, credited, debited, balance, paymentStatus, status`.
 
 ### Cuerpo de escritura
 
 Comunes: `type`, `supplierId` (proveedor **ACTIVE** de la empresa; su nombre se guarda), `documentDate`,
 `supplierInvoiceNumber?` (≤ 50), `receiptType` (`CREDITO_FISCAL`, `CONSUMO`, `COMPRAS`, `GASTOS_MENORES`, `OTRO`),
 `ncf?` (`B`+10 dígitos o `E`+12; no se admite con `OTRO`), `paymentCondition` (`CASH`, `CREDIT`), `dueDate`
-(obligatoria con `CREDIT` y ≥ `documentDate`; no se admite con `CASH`), `paymentMethod`, `paymentAccount` y `paymentReference?` (ver abajo), `notes?` (≤ 1000), `status` (`DRAFT` o
+(obligatoria con `CREDIT` y ≥ `documentDate`; no se admite con `CASH`), `paymentMethod`, `paymentAccount` y `paymentReference?` (ver abajo), `notes?` (≤ 1000), `costType?` (ver abajo), `status` (`DRAFT` o
 `REGISTERED`).
 
 De contado, registrar exige `paymentMethod` (`CASH`, `TRANSFER`, `CARD`, `CHECK`) y `paymentAccount` (id de una
 [cuenta de dinero](movement-api.md#cuentas-de-dinero)); con `TRANSFER` o `CHECK`, también `paymentReference` (≤ 50). En
 un borrador son opcionales; con `CREDIT` no se admiten. Aquí solo se comprueba la forma de la cuenta: el catálogo es de
 Billing Service. La ficha los devuelve, y son `null` en lo registrado antes de pedirlos.
+
+**Para el 606 de la DGII**, todo registro guarda su tipo de gasto y separa bienes de servicios:
+
+- `costType`: `PERSONNEL` (01), `WORK_SUPPLIES_SERVICES` (02), `LEASES` (03), `FIXED_ASSETS` (04), `REPRESENTATION` (05),
+  `OTHER_DEDUCTIONS` (06), `FINANCIAL` (07), `EXTRAORDINARY` (08), `COST_OF_SALES` (09), `ASSET_ACQUISITION` (10) o
+  `INSURANCE` (11). Sin él: 09 en compras, 10 en activos, 03 en alquileres y 02 en los demás gastos.
+- `servicesAmount?` (gastos y activos): la parte del importe sin ITBIS que son servicios, sin superarlo; el resto son bienes.
+  Sin él, un gasto es todo servicios y un activo, todo bienes. Una compra es de productos: siempre bienes, y no lo admite.
+- La ficha devuelve `costType`, `goodsAmount` y `servicesAmount`. Lo registrado antes tomó los valores por defecto.
 
 Por tipo (las propiedades de otro tipo son `campo no permitido`):
 
@@ -89,7 +99,8 @@ Por tipo (las propiedades de otro tipo son `campo no permitido`):
 - `EXPENSE`: `expense: { category, concept (≤ 200), amount, itbisRate }`.
 
 Números como **cadenas decimales** sin signo: `quantity` > 0 (≤ 4 decimales), `unitCost`/`amount` ≥ 0 (≤ 2),
-`discountPercent`/`itbisRate` 0–100 (≤ 2). Errores: 400 con `data: "campo: mensaje; ..."` y rutas como
+`discountPercent` 0–100 (≤ 2), `itbisRate` 0–18 (≤ 2): ninguna factura cobra más que la tasa general, pero sí menos cuando el
+ITBIS va sobre una parte del importe. Errores: 400 con `data: "campo: mensaje; ..."` y rutas como
 `lines[0].quantity` o `expense.amount`.
 
 Registrar (`status: REGISTERED`, en el alta o desde un borrador) exige además lo que un borrador puede dejar pendiente:
@@ -116,8 +127,8 @@ Al registrar: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `bala
 
 ### Edición
 
-Solo borradores. 409 si `version` no es la vigente o si el registro ya está `REGISTERED` (inmutable: las correcciones
-serán notas de crédito o anulaciones). 404 si no existe en la empresa o el id no es un UUID.
+Solo borradores. 409 si `version` no es la vigente o si el registro ya está `REGISTERED` (inmutable: se corrige con
+las [notas del proveedor](supplier-note-api.md)). 404 si no existe en la empresa o el id no es un UUID.
 
 ### Recepciones
 
@@ -170,7 +181,7 @@ El alta puede partir de una factura que envió el proveedor: [received-invoice-a
 ## Fuera de alcance (sin backend todavía)
 
 La pestaña **Documentos** de la ficha no tiene API: depende de almacenamiento de archivos (documento de soporte).
-Tampoco hay anulaciones, notas de crédito ni anulación de una recepción. **Pagos** usa [payable-api.md](payable-api.md).
+Tampoco se puede anular un registro ni una recepción. **Pagos** usa [payable-api.md](payable-api.md).
 
 ## Datos
 

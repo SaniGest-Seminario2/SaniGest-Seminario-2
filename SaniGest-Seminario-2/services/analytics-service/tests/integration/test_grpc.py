@@ -14,7 +14,7 @@ from app.grpc.servicer import AnalyticsServicer
 from app.messaging.consumer import handlers, process
 from app.security.interceptor import AuthenticationInterceptor
 from app.security.tokens import TokenValidator
-from tests.fixtures import PRODUCT, SERVICE, credit, encode, purchase, sale
+from tests.fixtures import PRODUCT, SERVICE, credit, encode, purchase, sale, supplier_note
 from tests.tokens import SETTINGS, FakeJwks, service_token, user_token
 
 
@@ -258,6 +258,27 @@ async def test_a_credit_note_counts_on_its_own_date(rpc):
     await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(late))
     assert (await month(*november))[0] == "7500.00"
     assert (await month(*december))[0] == "-6000.00"
+
+
+async def test_a_supplier_note_changes_the_expense_on_its_own_date(rpc):
+    stub, _, db = rpc
+    h = handlers(SETTINGS)
+    bill, stock = purchase("EXPENSE", document_date="2026-11-10"), purchase(document_date="2026-12-01")
+    for event in (bill, stock, supplier_note(bill["data"]["purchaseId"]),
+                  supplier_note(stock["data"]["purchaseId"], purchase_type="PURCHASE")):
+        await process(db, h[SETTINGS.purchases_topic], SETTINGS.purchases_topic, encode(event))
+
+    november = await stub.GetIncomeStatement(
+        pb.AnalyticsRangeRequest(company_id=10, **{"from": "2026-11-01", "to": "2026-11-30"}), metadata=auth())
+    december = await stub.GetIncomeStatement(req(), metadata=auth())
+    assert [(e.category, e.total) for e in november.expenses] == [("ELECTRICITY", "1000.00")]
+    # La de mercancía no es un gasto.
+    assert [(e.category, e.total) for e in december.expenses] == [("ELECTRICITY", "-100.00")]
+    assert december.operating_profit == "100.00"
+
+    # El tablero la resta de su compra.
+    summary = await stub.GetSummary(req(), metadata=auth())
+    assert (summary.purchases.count, summary.purchases.total) == (1, "1062.00")
 
 
 async def test_income_statement(rpc):

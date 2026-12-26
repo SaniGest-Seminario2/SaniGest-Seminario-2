@@ -22,8 +22,8 @@ import org.hibernate.annotations.Synchronize;
 /**
  * Entrada o salida efectiva de dinero, de solo lectura. No tiene tabla: une los cobros de factura
  * ({@code invoice_payments}), las facturas emitidas de contado ({@code invoices}), las devoluciones de
- * notas de crédito ({@code credit_notes}), los pagos a proveedores y las compras
- * de contado recibidos por Kafka ({@code supplier_payment_movements}) y los movimientos manuales
+ * notas de crédito ({@code credit_notes}), los pagos a proveedores, las compras de
+ * contado y el dinero de las notas de proveedores recibidos por Kafka ({@code supplier_payment_movements}) y los movimientos manuales
  * ({@code manual_movements}), así que nada se guarda dos veces. Un cobro en caja
  * ({@code RCJ-}) ya está en sus {@code REC-} y no se incluye.
  * <p>
@@ -59,8 +59,9 @@ import org.hibernate.annotations.Synchronize;
                n.created_at, NULL, NULL, NULL
         FROM credit_notes n WHERE n.refunded > 0
         UNION ALL
-        SELECT s.payment_id, s.company_id, s.number, s.payment_date, s.concept, s.category, 'EXPENSE',
-               CASE WHEN s.payment_id = s.purchase_id THEN 'CASH_PURCHASE' ELSE 'SUPPLIER_PAYMENT' END, s.method,
+        SELECT s.payment_id, s.company_id, s.number, s.payment_date, s.concept, s.category,
+               CASE WHEN s.note_kind = 'CREDIT' THEN 'INCOME' ELSE 'EXPENSE' END,
+               CASE WHEN s.note_kind IS NOT NULL THEN 'SUPPLIER_NOTE' WHEN s.payment_id = s.purchase_id THEN 'CASH_PURCHASE' ELSE 'SUPPLIER_PAYMENT' END, s.method,
                s.amount, s.account_id, NULL, s.supplier_name, s.reference, s.notes, s.purchase_id, s.created_by_name,
                s.created_at, NULL, NULL, NULL
         FROM supplier_payment_movements s

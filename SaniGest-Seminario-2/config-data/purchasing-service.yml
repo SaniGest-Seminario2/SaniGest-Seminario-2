@@ -18,7 +18,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/suppliers.sql,classpath:db/purchases.sql,classpath:db/payables.sql,classpath:db/received-invoices.sql,classpath:db/sanigest-outbox.sql
+      schema-locations: classpath:db/suppliers.sql,classpath:db/purchases.sql,classpath:db/payables.sql,classpath:db/supplier-notes.sql,classpath:db/received-invoices.sql,classpath:db/sanigest-outbox.sql
 
   security:
     oauth2:

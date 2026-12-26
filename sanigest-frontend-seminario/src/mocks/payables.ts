@@ -172,7 +172,7 @@ function toSummary(s: Stored, today: string): PayableSummary {
   return {
     purchaseId: s.purchaseId, purchaseNumber: s.purchaseNumber, type: s.type, concept: s.concept, lineCount: s.lineCount,
     supplierId: s.supplierId, supplierName: s.supplierName, supplierInvoiceNumber: s.supplierInvoiceNumber, ncf: s.ncf,
-    documentDate: s.documentDate, dueDate: s.dueDate, total: s.total, paid: paidOf(s), balance, paymentStatus: statusOf(s),
+    documentDate: s.documentDate, dueDate: s.dueDate, total: s.total, credited: '0.00', debited: '0.00', paid: paidOf(s), balance, paymentStatus: statusOf(s),
     daysOverdue: daysOverdue(s.dueDate, balance, today),
   }
 }

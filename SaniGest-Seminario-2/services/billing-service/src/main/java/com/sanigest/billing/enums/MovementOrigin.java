@@ -5,5 +5,5 @@ package com.sanigest.billing.enums;
  * contado (FAC-), compra de contado (CMP-) o devolución de una nota de crédito (NC-).
  */
 public enum MovementOrigin {
-    COLLECTION, SUPPLIER_PAYMENT, MANUAL, CASH_SALE, CASH_PURCHASE, CREDIT_NOTE_REFUND
+    COLLECTION, SUPPLIER_PAYMENT, MANUAL, CASH_SALE, CASH_PURCHASE, CREDIT_NOTE_REFUND, SUPPLIER_NOTE
 }

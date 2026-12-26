@@ -29,6 +29,11 @@ public final class PurchasePolicy {
     /** NCF de la DGII: serie B + tipo (2) + secuencia (8), o e-CF: E + tipo (2) + secuencia (10). */
     static final Pattern NCF = Pattern.compile("^(?:B\\d{2}\\d{8}|E\\d{2}\\d{10})$");
     static final BigDecimal HUNDRED = new BigDecimal("100");
+    /**
+     * Tasa general del ITBIS: ninguna factura cobra más. No se limita a 18, 16 y 0 como en las ventas: la factura de un
+     * proveedor puede traer el ITBIS sobre una parte del importe (construcción, por ejemplo) y la tasa efectiva es otra.
+     */
+    static final BigDecimal MAX_ITBIS_RATE = new BigDecimal("18");
 
     static final String REQUIRED = "Es obligatorio";
     static final String POSITIVE = "Debe ser mayor que 0";
@@ -36,6 +41,7 @@ public final class PurchasePolicy {
     static final String PARTIAL_RECEPTION = "Regístrala pendiente y anota lo recibido en Recepciones";
     static final String ONLY_CASH = "Solo se admite con pago de contado";
     static final String NOT_ALLOWED = "campo no permitido";
+    static final String SERVICES_OVER_NET = "No puede superar el importe sin ITBIS";
 
     private PurchasePolicy() {}
 
@@ -79,6 +85,7 @@ public final class PurchasePolicy {
                 maxLength(c.warehouse(), 100, "warehouse", errors);
                 notAllowed(c.assetCategory(), "assetCategory", errors);
                 notAllowed(c.expense(), "expense", errors);
+                notAllowed(c.servicesAmount(), "servicesAmount", errors);
                 lines(c, errors);
             }
             case ASSET -> {
@@ -136,8 +143,8 @@ public final class PurchasePolicy {
             }
             boolean ok = positive(line.quantity(), MAX_QUANTITY_DECIMALS, path + "quantity", errors)
                 & cost(c, line.unitCost(), path + "unitCost", errors)
-                & percent(line.discountPercent(), path + "discountPercent", errors)
-                & percent(line.itbisRate(), path + "itbisRate", errors);
+                & percent(line.discountPercent(), HUNDRED, path + "discountPercent", errors)
+                & percent(line.itbisRate(), MAX_ITBIS_RATE, path + "itbisRate", errors);
             if (ok) {
                 var lineAmounts = PurchaseCalculator.line(line.quantity(), line.unitCost(), line.discountPercent(),
                     line.itbisRate());
@@ -148,9 +155,12 @@ public final class PurchasePolicy {
                 }
             }
         }
-        if (amounts.size() == c.lines().size()
-                && PurchaseCalculator.sum(amounts).subtotal().compareTo(MAX_AMOUNT) >= 0) {
+        if (amounts.size() < c.lines().size()) return;
+        var sum = PurchaseCalculator.sum(amounts);
+        if (sum.subtotal().compareTo(MAX_AMOUNT) >= 0) {
             errors.reject("lines", "El total excede el máximo permitido");
+        } else if (c.type() == PurchaseType.ASSET) {
+            services(c, sum, errors);
         }
     }
 
@@ -164,9 +174,21 @@ public final class PurchasePolicy {
         required(expense.concept(), "expense.concept", errors);
         maxLength(expense.concept(), 200, "expense.concept", errors);
         boolean ok = cost(c, expense.amount(), "expense.amount", errors)
-            & percent(expense.itbisRate(), "expense.itbisRate", errors);
-        if (ok && PurchaseCalculator.expense(expense.amount(), expense.itbisRate()).total().compareTo(MAX_AMOUNT) >= 0) {
+            & percent(expense.itbisRate(), MAX_ITBIS_RATE, "expense.itbisRate", errors);
+        if (!ok) return;
+        var amounts = PurchaseCalculator.expense(expense.amount(), expense.itbisRate());
+        if (amounts.total().compareTo(MAX_AMOUNT) >= 0) {
             errors.reject("expense.amount", "El importe excede el máximo permitido");
+        } else {
+            services(c, amounts, errors);
+        }
+    }
+
+    /** Lo que son servicios es parte del importe sin ITBIS. */
+    private static void services(PurchaseCommand c, PurchaseCalculator.Amounts amounts, ValidationErrors errors) {
+        if (c.servicesAmount() == null || !money(c.servicesAmount(), "servicesAmount", errors)) return;
+        if (c.servicesAmount().compareTo(amounts.subtotal().subtract(amounts.discount())) > 0) {
+            errors.reject("servicesAmount", SERVICES_OVER_NET);
         }
     }
 
@@ -190,7 +212,7 @@ public final class PurchasePolicy {
         return money(value, field, errors);
     }
 
-    private static boolean money(BigDecimal value, String field, ValidationErrors errors) {
+    static boolean money(BigDecimal value, String field, ValidationErrors errors) {
         if (value == null) return required(null, field, errors);
         if (value.signum() < 0) return reject(field, "No puede ser negativo", errors);
         if (value.stripTrailingZeros().scale() > 2) return reject(field, "Debe tener como máximo 2 decimales", errors);
@@ -198,10 +220,10 @@ public final class PurchasePolicy {
         return true;
     }
 
-    private static boolean percent(BigDecimal value, String field, ValidationErrors errors) {
+    private static boolean percent(BigDecimal value, BigDecimal max, String field, ValidationErrors errors) {
         if (value == null) return required(null, field, errors);
-        if (value.signum() < 0 || value.compareTo(HUNDRED) > 0) {
-            return reject(field, "Debe estar entre 0 y 100", errors);
+        if (value.signum() < 0 || value.compareTo(max) > 0) {
+            return reject(field, "Debe estar entre 0 y " + max, errors);
         }
         if (value.stripTrailingZeros().scale() > 2) return reject(field, "Debe tener como máximo 2 decimales", errors);
         return true;

@@ -78,7 +78,7 @@ async def purchase_totals(conn: AsyncConnection, company_id: int, r: DateRange) 
                coalesce(sum(total) FILTER (WHERE type = 'PURCHASE'), 0),
                coalesce(sum(total) FILTER (WHERE type = 'EXPENSE'), 0),
                coalesce(sum(total) FILTER (WHERE type = 'ASSET'), 0)
-        FROM purchases WHERE company_id = %s AND document_date BETWEEN %s AND %s
+        FROM net_purchases WHERE company_id = %s AND document_date BETWEEN %s AND %s
         """,
         (company_id, r.start, r.end),
     )

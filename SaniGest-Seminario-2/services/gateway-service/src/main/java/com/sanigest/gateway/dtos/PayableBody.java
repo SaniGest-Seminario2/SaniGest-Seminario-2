@@ -16,6 +16,8 @@ public record PayableBody(
     String documentDate,
     String dueDate,
     String total,
+    String credited,
+    String debited,
     String paid,
     String balance,
     String paymentStatus,

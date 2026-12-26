@@ -15,6 +15,9 @@ export type PaymentCondition = 'CASH' | 'CREDIT'
 export type ReceptionStatus = 'PENDING' | 'COMPLETE' | 'PARTIAL'
 export type ExpenseCategory = 'ELECTRICITY' | 'RENT' | 'TELECOM' | 'TRANSPORT' | 'MAINTENANCE' | 'ADVERTISING'
   | 'PROFESSIONAL_SERVICES' | 'OTHER'
+/** Tipo de bienes y servicios comprados del formato 606 de la DGII. */
+export type CostType = 'PERSONNEL' | 'WORK_SUPPLIES_SERVICES' | 'LEASES' | 'FIXED_ASSETS' | 'REPRESENTATION' | 'OTHER_DEDUCTIONS'
+  | 'FINANCIAL' | 'EXTRAORDINARY' | 'COST_OF_SALES' | 'ASSET_ACQUISITION' | 'INSURANCE'
 export type AssetCategory = 'IT_EQUIPMENT' | 'FURNITURE' | 'MACHINERY' | 'VEHICLES' | 'OTHER'
 
 /** Filtro de estado del listado: el de pago de los registrados, o los borradores. */
@@ -45,14 +48,17 @@ type CommonInput = CashPaymentInput & {
   /** Obligatorio con `CREDIT` y ≥ `documentDate`; no se envía con `CASH`. */
   dueDate?: string
   notes?: string
+  /** Sin él, el habitual del tipo (`defaultCostType`). */
+  costType?: CostType
   /** El botón usado: "Guardar borrador" o "Registrar operación". */
   status: PurchaseStatus
 }
 
 export type PurchaseVariantInput =
   | { type: 'PURCHASE'; lines: PurchaseLineInput[]; receptionStatus: ReceptionStatus; warehouse?: string }
-  | { type: 'ASSET'; lines: AssetLineInput[]; assetCategory: AssetCategory }
-  | { type: 'EXPENSE'; expense: ExpenseInput }
+  | { type: 'ASSET'; lines: AssetLineInput[]; assetCategory: AssetCategory; servicesAmount?: string }
+  /** `servicesAmount`: parte del importe sin ITBIS que son servicios. Sin él, todo en un gasto y nada en un activo. */
+  | { type: 'EXPENSE'; expense: ExpenseInput; servicesAmount?: string }
 
 export type CreatePurchaseRequest = CommonInput & PurchaseVariantInput
 export type UpdatePurchaseRequest = CreatePurchaseRequest & { version: number }
@@ -94,6 +100,13 @@ export type PurchaseDetail = Amounts & CashPaymentDetail & {
   warehouse: string | null
   assetCategory: AssetCategory | null
   expense: (ExpenseInput & { itbis: string; total: string }) | null
+  costType: CostType
+  /** Sin ITBIS; suman el subtotal menos el descuento. */
+  goodsAmount: string
+  servicesAmount: string
+  /** Suma de sus notas de crédito y de débito del proveedor. `total` es siempre el de la factura. */
+  credited: string
+  debited: string
   /** Saldo pendiente y estado de pago: los mueve Cuentas por pagar. En un borrador, `"0.00"` y `null`. */
   balance: string
   paymentStatus: PaymentStatus | null
@@ -139,14 +152,14 @@ export type CreateReceptionResponse = { reception: Reception; purchase: Purchase
 
 /** Fila de `GET /companies/{companyId}/purchases`. */
 export type PurchaseSummary = Pick<PurchaseDetail,
-  'id' | 'number' | 'supplierId' | 'supplierName' | 'documentDate' | 'type' | 'total' | 'balance' | 'paymentStatus' | 'status'> & {
+  'id' | 'number' | 'supplierId' | 'supplierName' | 'documentDate' | 'type' | 'total' | 'credited' | 'debited' | 'balance' | 'paymentStatus' | 'status'> & {
   /** Concepto del gasto, o la primera línea de una compra o un activo. */
   concept: string
   /** Líneas de la compra o el activo (0 en los gastos): el listado muestra "+N" con las demás. */
   lineCount: number
 }
 
-/** Indicadores sobre **todos** los registros del filtro (no solo la página), sin los borradores. */
+/** Indicadores sobre **todos** los registros del filtro (no solo la página), sin los borradores y netos de notas de proveedores. */
 export type PurchasesTotals = {
   purchases: string
   expenses: string
@@ -188,6 +201,9 @@ export type RegistrableReception = (typeof REGISTRABLE_RECEPTIONS)[number]
 export const EXPENSE_CATEGORIES = ['ELECTRICITY', 'RENT', 'TELECOM', 'TRANSPORT', 'MAINTENANCE', 'ADVERTISING',
   'PROFESSIONAL_SERVICES', 'OTHER'] as const satisfies readonly ExpenseCategory[]
 export const ASSET_CATEGORIES = ['IT_EQUIPMENT', 'FURNITURE', 'MACHINERY', 'VEHICLES', 'OTHER'] as const satisfies readonly AssetCategory[]
+/** En el orden de sus códigos en el 606. */
+export const COST_TYPES = ['PERSONNEL', 'WORK_SUPPLIES_SERVICES', 'LEASES', 'FIXED_ASSETS', 'REPRESENTATION', 'OTHER_DEDUCTIONS',
+  'FINANCIAL', 'EXTRAORDINARY', 'COST_OF_SALES', 'ASSET_ACQUISITION', 'INSURANCE'] as const satisfies readonly CostType[]
 
 /** Etiqueta corta (listado, filtro). */
 export const PURCHASE_TYPE_LABELS: Readonly<Record<PurchaseType, string>> = { PURCHASE: 'Compra', EXPENSE: 'Gasto', ASSET: 'Activo' }
@@ -207,6 +223,13 @@ export const RECEPTION_STATUS_LABELS: Readonly<Record<ReceptionStatus, string>> 
 export const EXPENSE_CATEGORY_LABELS: Readonly<Record<ExpenseCategory, string>> = {
   ELECTRICITY: 'Electricidad', RENT: 'Alquiler', TELECOM: 'Internet y telefonía', TRANSPORT: 'Transporte',
   MAINTENANCE: 'Mantenimiento', ADVERTISING: 'Publicidad', PROFESSIONAL_SERVICES: 'Servicios profesionales', OTHER: 'Otros',
+}
+/** Con el código que lleva el 606. */
+export const COST_TYPE_LABELS: Readonly<Record<CostType, string>> = {
+  PERSONNEL: '01 · Gastos de personal', WORK_SUPPLIES_SERVICES: '02 · Trabajos, suministros y servicios', LEASES: '03 · Arrendamientos',
+  FIXED_ASSETS: '04 · Gastos de activos fijos', REPRESENTATION: '05 · Gastos de representación', OTHER_DEDUCTIONS: '06 · Otras deducciones admitidas',
+  FINANCIAL: '07 · Gastos financieros', EXTRAORDINARY: '08 · Gastos extraordinarios', COST_OF_SALES: '09 · Compras y gastos del costo de venta',
+  ASSET_ACQUISITION: '10 · Adquisiciones de activos', INSURANCE: '11 · Gastos de seguros',
 }
 export const ASSET_CATEGORY_LABELS: Readonly<Record<AssetCategory, string>> = {
   IT_EQUIPMENT: 'Equipos informáticos', FURNITURE: 'Mobiliario', MACHINERY: 'Maquinaria', VEHICLES: 'Vehículos', OTHER: 'Otros activos',

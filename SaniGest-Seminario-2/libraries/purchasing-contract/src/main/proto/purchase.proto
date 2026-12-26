@@ -30,6 +30,12 @@ service PurchaseService {
   // Registra lo recibido y suma esas cantidades a las existencias. Exige PURCHASES_UPDATE. Idempotente por
   // idempotency_key. ALREADY_EXISTS si ya se recibió completa o si purchase_version no es la vigente.
   rpc RegisterReception(RegisterReceptionRequest) returns (RegisterReceptionResponse);
+  // Notas de crédito y débito del proveedor sobre un registro, y lo que aún se le puede devolver. Exige el permiso de
+  // lectura de su tipo. NOT_FOUND si no existe en la empresa.
+  rpc ListSupplierNotes(ListSupplierNotesRequest) returns (SupplierNotes);
+  // Registra una nota: cambia el saldo y, si aplica, mueve dinero y devuelve mercancía. Exige el permiso de edición del
+  // tipo. Idempotente por idempotency_key. ALREADY_EXISTS si purchase_version no es la vigente.
+  rpc RegisterSupplierNote(RegisterSupplierNoteRequest) returns (SupplierNote);
 }
 
 enum PurchaseType {
@@ -105,6 +111,22 @@ enum AssetCategory {
   ASSET_CATEGORY_OTHER = 5;
 }
 
+// Tipo de bienes y servicios comprados del formato 606 de la DGII (el comentario es su código).
+enum CostType {
+  COST_TYPE_UNSPECIFIED = 0;                  // En escrituras, el habitual del registro (ver PurchaseInput.cost_type)
+  COST_TYPE_PERSONNEL = 1;                    // 01 Gastos de personal
+  COST_TYPE_WORK_SUPPLIES_SERVICES = 2;       // 02 Gastos por trabajos, suministros y servicios
+  COST_TYPE_LEASES = 3;                       // 03 Arrendamientos
+  COST_TYPE_FIXED_ASSETS = 4;                 // 04 Gastos de activos fijos
+  COST_TYPE_REPRESENTATION = 5;               // 05 Gastos de representación
+  COST_TYPE_OTHER_DEDUCTIONS = 6;             // 06 Otras deducciones admitidas
+  COST_TYPE_FINANCIAL = 7;                    // 07 Gastos financieros
+  COST_TYPE_EXTRAORDINARY = 8;                // 08 Gastos extraordinarios
+  COST_TYPE_COST_OF_SALES = 9;                // 09 Compras y gastos que formarán parte del costo de venta
+  COST_TYPE_ASSET_ACQUISITION = 10;           // 10 Adquisiciones de activos
+  COST_TYPE_INSURANCE = 11;                   // 11 Gastos de seguros
+}
+
 enum PurchaseSort {
   PURCHASE_SORT_UNSPECIFIED = 0;              // El servicio asume DOCUMENT_DATE_DESC
   PURCHASE_SORT_DOCUMENT_DATE_DESC = 1;
@@ -118,14 +140,14 @@ message PurchaseLineInput {
   string quantity = 3;                        // > 0, hasta 4 decimales
   string unit_cost = 4;                       // Hasta 2 decimales; > 0 al registrar
   string discount_percent = 5;                // 0-100, hasta 2 decimales; vacío = 0
-  string itbis_rate = 6;                      // 0-100, hasta 2 decimales
+  string itbis_rate = 6;                      // 0-18, hasta 2 decimales
 }
 
 message ExpenseInput {
   ExpenseCategory category = 1;
   string concept = 2;                         // Obligatorio (máx. 200)
   string amount = 3;                          // Importe sin ITBIS, hasta 2 decimales; > 0 al registrar
-  string itbis_rate = 4;                      // 0-100, hasta 2 decimales
+  string itbis_rate = 4;                      // 0-18, hasta 2 decimales
 }
 
 enum SupplierPaymentMethod {
@@ -159,6 +181,12 @@ message PurchaseInput {
   SupplierPaymentMethod payment_method = 17;
   string payment_account_id = 18;             // UUID; no se comprueba (ver RegisterSupplierPaymentRequest)
   string payment_reference = 19;              // Obligatoria al registrar con TRANSFER y CHECK (máx. 50)
+  // Sin valor: COST_OF_SALES en compras, ASSET_ACQUISITION en activos, LEASES en alquileres y WORK_SUPPLIES_SERVICES en
+  // los demás gastos.
+  CostType cost_type = 20;
+  // Parte del importe sin ITBIS que son servicios; el resto son bienes. Vacío: todo en gastos, nada en activos. No se
+  // admite en compras (son productos del catálogo).
+  string services_amount = 21;
 }
 
 message CreatePurchaseRequest {
@@ -245,6 +273,13 @@ message PurchaseResponse {
   SupplierPaymentMethod payment_method = 30;          // UNSPECIFIED a crédito y en las de contado que no lo registraron
   string payment_account_id = 31;             // Igual que payment_method
   string payment_reference = 32;
+  CostType cost_type = 33;
+  string goods_amount = 34;                   // Bienes, sin ITBIS; goods + services = subtotal - discount
+  string services_amount = 35;                // Servicios, sin ITBIS
+  // Suma de sus notas de crédito y de débito. El total neto es total + debited - credited; lo pagado, ese neto menos el
+  // saldo. Los demás importes son los de la factura y no cambian.
+  string credited = 36;
+  string debited = 37;
 }
 
 message PurchaseSummary {
@@ -260,9 +295,11 @@ message PurchaseSummary {
   string balance = 10;
   PurchasePaymentStatus payment_status = 11;
   PurchaseStatus status = 12;
+  string credited = 13;
+  string debited = 14;
 }
 
-// Sumas sobre todos los registros del filtro (no solo la página), sin borradores.
+// Sumas sobre todos los registros del filtro (no solo la página), sin borradores y netas de notas de proveedores.
 message PurchaseTotals {
   string purchases = 1;
   string expenses = 2;
@@ -334,4 +371,71 @@ message PurchaseReceptions {
 message RegisterReceptionResponse {
   Reception reception = 1;
   PurchaseReceptions detail = 2;
+}
+
+enum SupplierNoteKind {
+  SUPPLIER_NOTE_KIND_UNSPECIFIED = 0;         // Inválido
+  SUPPLIER_NOTE_KIND_CREDIT = 1;              // B04 o E34
+  SUPPLIER_NOTE_KIND_DEBIT = 2;               // B03 o E33
+}
+
+message ListSupplierNotesRequest {
+  int64 company_id = 1;
+  string purchase_id = 2;
+}
+
+// Los importes son los que trae el documento del proveedor.
+message RegisterSupplierNoteRequest {
+  int64 company_id = 1;
+  string purchase_id = 2;                     // Un registro con NCF
+  SupplierNoteKind kind = 3;
+  string ncf = 4;                             // De la serie de su tipo; no se repite por proveedor
+  string note_date = 5;                       // >= document_date y <= hoy
+  string reason = 6;                          // Obligatorio (máx. 500)
+  string goods_amount = 7;                    // Sin ITBIS; vacío = 0. goods + services > 0
+  string services_amount = 8;
+  string itbis = 9;                           // Vacío = 0
+  // Mercancía devuelta: solo en una nota de crédito de una compra, sin superar lo recibido. Sale de las existencias.
+  repeated ReceptionLineInput returned = 10;
+  // Obligatorios si la nota mueve dinero; si no, no se admiten. Una de crédito devuelve lo que supere el saldo; una de
+  // débito se paga en el momento si el registro es de contado.
+  SupplierPaymentMethod payment_method = 11;
+  string payment_account_id = 12;
+  string payment_reference = 13;              // Obligatoria con TRANSFER y CHECK (máx. 50)
+  int64 purchase_version = 14;                // La de la última lectura
+  string idempotency_key = 15;                // UUID obligatorio, uno por intento de formulario
+}
+
+// Inmutable.
+message SupplierNote {
+  string id = 1;
+  string number = 2;                          // NPR-000123, correlativo por empresa
+  SupplierNoteKind kind = 3;
+  string ncf = 4;
+  string note_date = 5;
+  string reason = 6;
+  string goods_amount = 7;
+  string services_amount = 8;
+  string itbis = 9;
+  string total = 10;
+  string settled = 11;                        // Dinero que movió; "0.00" si solo cambió el saldo
+  SupplierPaymentMethod payment_method = 12;  // UNSPECIFIED sin dinero de por medio
+  string payment_account_id = 13;
+  string payment_reference = 14;
+  repeated ReceptionLine returned = 15;
+  string created_by = 16;                     // Nombre visible del autor
+  google.protobuf.Timestamp created_at = 17;
+}
+
+message ReturnableProduct {
+  string product_id = 1;
+  string product_name = 2;
+  string quantity = 3;                        // Recibido menos devuelto
+}
+
+message SupplierNotes {
+  string purchase_id = 1;
+  int64 purchase_version = 2;
+  repeated SupplierNote notes = 3;            // De la primera a la última
+  repeated ReturnableProduct returnable = 4;  // Solo compras con mercancía recibida
 }

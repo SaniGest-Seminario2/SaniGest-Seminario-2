@@ -14,6 +14,9 @@ Este archivo solo recoge las notas propias del frontend.
 - **Recepciones** (`PurchaseReceptions.tsx`, `ReceptionModal.tsx`): se propone todo lo pendiente y se envían solo los
   productos con cantidad. Tras un 409 se relee la compra y el formulario se rehace con lo que queda; tras un 504,
   "Reintentar" usa la misma `Idempotency-Key`.
+- **Notas del proveedor** (`SupplierNotesTab.tsx`, `SupplierNoteModal.tsx`; [`supplier-note-api.md`](../../../../../SaniGest-Seminario-2/docs/supplier-note-api.md)):
+  `model/supplierNotes.ts#notePreview` calcula el saldo y el dinero que se mueve como `Purchase.applyNote`, y solo pide medio y
+  cuenta si hay dinero. Tras un 409 se relee la compra y se conserva lo escrito.
 - **Errores 400**: `shared/forms/fieldPaths.ts#toFormFieldErrors` traduce `lines[0].quantity` a `lines.0.quantity`
   (`useFieldArray`). Lo que no corresponde a un campo va al aviso general.
 - **409**: se vuelve a leer el registro. Si ahora es `REGISTERED`, se avisa de que no puede editarse y se enlaza a la

@@ -1,18 +1,24 @@
 import { delay, http } from 'msw'
 import { toApiPath, toPurchaseRequest } from '@/features/purchases/model/mappers'
+import { defaultCostType, defaultNature } from '@/features/purchases/model/costType'
 import { receptionSchema } from '@/features/purchases/model/receptionSchema'
 import { purchaseSchema, registrationIssues, type PurchaseFormValues } from '@/features/purchases/model/schemas'
 import {
-  addMoney, calculateExpense, calculateLine, halfOf, subtractMoney, sumAmounts,
+  netTotal, notePreview, supplierNoteSchema,
+  type CreateSupplierNoteRequest, type SupplierNote, type SupplierNoteKind, type SupplierNotes,
+} from '@/features/purchases/model/supplierNotes'
+import {
+  addMoney, calculateExpense, calculateLine, halfOf, subtractMoney, sumAmounts, toCents,
 } from '@/features/purchases/model/totals'
 import {
-  PURCHASE_TYPES, STATUS_FILTERS, type CreatePurchaseRequest, type PaymentStatus, type PurchaseDetail, type PurchaseLine,
+  PURCHASE_TYPES, STATUS_FILTERS, type CreatePurchaseRequest, type ExpenseCategory, type PaymentStatus, type PurchaseDetail, type PurchaseLine,
   type PurchaseReceptions, type Reception, type ReceptionStatus,
-  type CreateReceptionRequest, type PurchaseStatus, type PurchaseSummary, type PurchasesTotals,
+  type CreateReceptionRequest, type PurchaseStatus, type PurchaseSummary, type PurchaseType, type PurchasesTotals,
 } from '@/features/purchases/model/types'
 import {
   CASH_PAYMENT_FIELDS, ONLY_CASH, type CashPaymentValues,
 } from '@/features/shared-ledger/model/cashPayment'
+import type { PaymentMethod } from '@/features/shared-ledger/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
@@ -40,7 +46,7 @@ const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const COMMON_FIELDS = ['type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition',
-  'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status']
+  'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'costType', 'servicesAmount']
 const FIELDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   PURCHASE: ['lines', 'receptionStatus', 'warehouse'],
   ASSET: ['lines', 'assetCategory'],
@@ -50,6 +56,7 @@ const LINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   PURCHASE: ['productId', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'],
   ASSET: ['description', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'],
 }
+const NOTE_FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis', 'returned', 'purchaseVersion', ...CASH_PAYMENT_FIELDS]
 const EXPENSE_FIELDS = ['category', 'concept', 'amount', 'itbisRate']
 
 type Stored = {
@@ -59,11 +66,12 @@ type Stored = {
   supplierName: string
   /** Nombre de cada línea de compra, guardado al escribir. */
   productNames: (string | null)[]
-  /** Solo en los datos de ejemplo con pago parcial. */
+  /** En los datos de ejemplo con pago parcial y tras una nota del proveedor. */
   balanceOverride?: string
   /** Lo que dejaron las recepciones; sin ellas, la elegida al registrar. */
   receptionStatus?: ReceptionStatus
   receptions?: { key: string; reception: Reception }[]
+  notes?: { key: string; note: SupplierNote }[]
   version: number
   createdAt: string
   updatedAt: string
@@ -166,10 +174,13 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
   }))
   const expenseAmounts = r.type === 'EXPENSE' ? calculateExpense(r.expense) : null
   const amounts = expenseAmounts ?? sumAmounts(lines)
+  const net = subtractMoney(amounts.subtotal, amounts.discount)
+  const servicesAmount = (r.type === 'PURCHASE' ? undefined : r.servicesAmount) ?? (r.type === 'EXPENSE' ? net : '0.00')
   const registered = r.status === 'REGISTERED'
   const balance = !registered ? '0.00' : s.balanceOverride ?? (r.paymentCondition === 'CREDIT' ? amounts.total : '0.00')
+  const { credited, debited } = noteTotals(s)
   let paymentStatus: PaymentStatus | null = null
-  if (registered) paymentStatus = balance === '0.00' ? 'PAID' : balance === amounts.total ? 'PENDING' : 'PARTIAL'
+  if (registered) paymentStatus = balance === '0.00' ? 'PAID' : balance === netTotal({ ...amounts, credited, debited }) ? 'PENDING' : 'PARTIAL'
   return {
     id: s.id, companyId, number: s.number, type: r.type, status: r.status, supplierId: r.supplierId, supplierName: s.supplierName,
     documentDate: r.documentDate, supplierInvoiceNumber: r.supplierInvoiceNumber ?? null, receiptType: r.receiptType,
@@ -180,9 +191,58 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
     warehouse: r.type === 'PURCHASE' ? r.warehouse ?? null : null,
     assetCategory: r.type === 'ASSET' ? r.assetCategory : null,
     expense: r.type === 'EXPENSE' && expenseAmounts ? { ...r.expense, itbis: expenseAmounts.itbis, total: expenseAmounts.total } : null,
+    costType: r.costType ?? defaultCostType(r.type, r.type === 'EXPENSE' ? r.expense.category : 'OTHER'),
+    goodsAmount: subtractMoney(net, servicesAmount), servicesAmount,
     ...amounts,
-    balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
+    credited, debited, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
   }
+}
+
+const notesOf = (s: Stored) => (s.notes ?? []).map((n) => n.note)
+function noteTotals(s: Stored) {
+  const sum = (kind: SupplierNoteKind) => addMoney(...notesOf(s).filter((n) => n.kind === kind).map((n) => n.total))
+  return { credited: sum('CREDIT'), debited: sum('DEBIT') }
+}
+
+function toNotes(companyId: number, s: Stored): SupplierNotes {
+  const notes = notesOf(s)
+  const returnedOf = (id: string) => addQuantities('0', ...notes.flatMap((n) => n.returned).filter((l) => l.productId === id).map((l) => l.quantity))
+  const returnable = s.request.type !== 'PURCHASE' ? [] : toReceptions(companyId, s).products
+    .map(({ productId, productName, received }) => ({ productId, productName, quantity: subtractQuantities(received, returnedOf(productId)) }))
+    .filter((p) => p.quantity !== '0')
+  return { purchaseId: s.id, purchaseVersion: s.version, notes, returnable }
+}
+
+/** Errores `campo: mensaje` del cuerpo de una nota del proveedor. */
+function validateNote(raw: unknown, purchase: PurchaseDetail, data: SupplierNotes, sameSupplier: readonly SupplierNote[]): string[] {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return ['body: Debe ser un objeto JSON']
+  const body = raw as Record<string, unknown>
+  const errors = Object.keys(body).filter((k) => !NOTE_FIELDS.includes(k)).map((k) => `${k}: ${NOT_ALLOWED}`)
+  if (purchase.status === 'DRAFT') errors.push('purchaseId: Un borrador no admite notas')
+  else if (purchase.ncf === null) errors.push('purchaseId: La operación no tiene NCF: no hay comprobante que modificar')
+  if (typeof body.purchaseVersion !== 'number') errors.push('purchaseVersion: Es obligatorio')
+  const returned = (Array.isArray(body.returned) ? body.returned : []) as { productId: string; quantity: string }[]
+  returned.forEach((l, i) => {
+    if (body.kind !== 'CREDIT') errors.push('returned: Solo una nota de crédito devuelve mercancía')
+    else if (!data.returnable.some((r) => r.productId === l.productId)) errors.push(`returned[${i}].productId: El producto no se ha recibido en esta compra`)
+  })
+  const repeated = sameSupplier.find((n) => n.ncf === body.ncf)
+  if (repeated) errors.push(`ncf: Ya está registrado en la nota ${repeated.number}`)
+  const text = (key: string, fallback = '') => (typeof body[key] === 'string' ? body[key] : fallback)
+  const values = {
+    kind: body.kind as SupplierNoteKind, ncf: text('ncf'), noteDate: text('noteDate'), reason: text('reason'),
+    goodsAmount: text('goodsAmount', '0.00'), servicesAmount: text('servicesAmount', '0.00'), itbis: text('itbis', '0.00'),
+    returned: Object.fromEntries(returned.map((l) => [l.productId, l.quantity])),
+    paymentMethod: text('paymentMethod', 'CASH') as PaymentMethod, paymentAccount: text('paymentAccount'), paymentReference: text('paymentReference'),
+  }
+  const parsed = supplierNoteSchema({ purchase, data, quantityDecimals: QUANTITY_MAX_DECIMALS, today: todayIso() }).safeParse(values)
+  for (const { path, message } of parsed.error?.issues ?? []) {
+    errors.push(`${path[0] === 'returned' ? `returned[${returned.findIndex((l) => l.productId === path[1])}].quantity` : String(path[0])}: ${message}`)
+  }
+  if (parsed.success && toCents(notePreview(purchase, parsed.data).settled) === 0n) {
+    for (const key of CASH_PAYMENT_FIELDS) if (body[key] !== undefined) errors.push(`${key}: No aplica: la nota solo cambia el saldo pendiente`)
+  }
+  return errors
 }
 
 /** Suma las líneas de cada producto y le resta lo recibido, como `PurchaseReceptions` del backend. */
@@ -229,7 +289,7 @@ function toSummary(d: PurchaseDetail): PurchaseSummary {
   const first = d.lines[0]
   return {
     id: d.id, number: d.number, supplierId: d.supplierId, supplierName: d.supplierName, documentDate: d.documentDate,
-    type: d.type, total: d.total, balance: d.balance, paymentStatus: d.paymentStatus, status: d.status,
+    type: d.type, total: d.total, credited: d.credited, debited: d.debited, balance: d.balance, paymentStatus: d.paymentStatus, status: d.status,
     concept: d.expense?.concept ?? first?.productName ?? first?.description ?? '',
     lineCount: d.lines.length,
   }
@@ -238,8 +298,8 @@ function toSummary(d: PurchaseDetail): PurchaseSummary {
 function totalsOf(rows: readonly PurchaseDetail[]): PurchasesTotals {
   const registered = rows.filter((d) => d.status === 'REGISTERED')
   const sum = (list: readonly PurchaseDetail[], pick: (d: PurchaseDetail) => string) => addMoney(...list.map(pick))
-  const ofType = (type: PurchaseDetail['type']) => sum(registered.filter((d) => d.type === type), (d) => d.total)
-  const total = sum(registered, (d) => d.total)
+  const ofType = (type: PurchaseDetail['type']) => sum(registered.filter((d) => d.type === type), netTotal)
+  const total = sum(registered, netTotal)
   const outstanding = sum(registered, (d) => d.balance)
   return {
     purchases: ofType('PURCHASE'), expenses: ofType('EXPENSE'), assets: ofType('ASSET'),
@@ -265,6 +325,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
 
   const allowed = new Set([...COMMON_FIELDS, ...(FIELDS_BY_TYPE[type] ?? [])])
   for (const key of Object.keys(body)) if (!allowed.has(key)) add(key, NOT_ALLOWED)
+  if (type === 'PURCHASE' && body.servicesAmount !== undefined) add('servicesAmount', NOT_ALLOWED)
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
   for (const key of COMMON_FIELDS) {
     if (body[key] !== undefined && typeof body[key] !== 'string') add(key, 'Debe ser texto')
@@ -300,13 +361,18 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
     }),
     receptionStatus: text(body.receptionStatus), warehouse: text(body.warehouse), assetCategory: text(body.assetCategory),
     expense: { category: text(expense.category), concept: text(expense.concept), amount: text(expense.amount), itbisRate: text(expense.itbisRate) },
+    costType: body.costType === undefined && PURCHASE_TYPES.includes(type as PurchaseType)
+      ? defaultCostType(type as PurchaseType, expense.category as ExpenseCategory) : text(body.costType),
+    nature: body.servicesAmount === undefined ? defaultNature(type as PurchaseType) : 'BOTH',
+    servicesAmount: body.servicesAmount === undefined ? '0.00' : text(body.servicesAmount),
   } as unknown as PurchaseFormValues
   const parsed = purchaseSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
   for (const issue of parsed.error?.issues ?? []) add(toApiPath(issue.path) || 'body', issue.message)
 
   if (parsed.success && body.status === 'REGISTERED') {
     if (body.paymentCondition === 'CASH' && body.paymentMethod === undefined) add('paymentMethod', REQUIRED)
-    for (const { path, message } of registrationIssues(parsed.data, todayIso())) add(path.replace(/\.(\d+)/g, '[$1]'), message)
+    // Un importe de servicios en cero es "todo bienes": solo el formulario lo pide mayor que 0.
+    for (const { path, message } of registrationIssues(parsed.data, todayIso())) if (path !== 'servicesAmount') add(path.replace(/\.(\d+)/g, '[$1]'), message)
   }
 
   const supplier = findMockSupplier(companyId, input.supplierId)
@@ -433,6 +499,45 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       if (toReceptions(companyId, updated).products.every((p) => p.pending === '0')) updated.receptionStatus = 'COMPLETE'
       current.rows = current.rows.map((s) => (s === found ? updated : s))
       return registered(updated, reception)
+    }),
+    http.get(`${collection}/:id/supplier-notes`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const found = companyStore(companyId).rows.find((s) => s.id === params.id)
+      return found ? respond(200, true, 'Notas del proveedor obtenidas', toNotes(companyId, found)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.post(`${collection}/:id/supplier-notes`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const key = request.headers.get('Idempotency-Key')
+      if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
+      const body = await request.json().catch(() => null) as CreateSupplierNoteRequest | null
+      const current = companyStore(companyId)
+      const all = current.rows.flatMap((s) => (s.notes ?? []).map((n) => ({ s, ...n })))
+      const repeated = all.find((n) => n.key === key)
+      if (repeated) return respond(201, true, 'Nota registrada correctamente', repeated.note)
+      const found = current.rows.find((s) => s.id === params.id)
+      if (!found) return respond(404, false, NOT_FOUND, null)
+      if (body && typeof body.purchaseVersion === 'number' && body.purchaseVersion !== found.version) return maskedConflict()
+      const purchase = toDetail(companyId, found)
+      const data = toNotes(companyId, found)
+      const errors = validateNote(body, purchase, data, all.filter((n) => n.s.request.supplierId === purchase.supplierId).map((n) => n.note))
+      if (errors.length > 0 || !body) return invalid(errors)
+      const amounts = { kind: body.kind, goodsAmount: body.goodsAmount ?? '0.00', servicesAmount: body.servicesAmount ?? '0.00', itbis: body.itbis ?? '0.00' }
+      const { total, balance, settled } = notePreview(purchase, amounts)
+      const note: SupplierNote = {
+        id: crypto.randomUUID(), number: `NPR-${String(all.length + 1).padStart(6, '0')}`, ...amounts, ncf: body.ncf, noteDate: body.noteDate,
+        reason: body.reason, total, settled, paymentMethod: body.paymentMethod ?? null, paymentAccount: body.paymentAccount ?? null,
+        paymentReference: body.paymentReference ?? null, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(),
+        returned: (body.returned ?? []).map((l) => ({ ...l, productName: data.returnable.find((r) => r.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
+      }
+      const updated: Stored = {
+        ...found, notes: [...found.notes ?? [], { key, note }], balanceOverride: balance, version: found.version + 1, updatedAt: note.createdAt,
+      }
+      current.rows = current.rows.map((s) => (s === found ? updated : s))
+      return respond(201, true, 'Nota registrada correctamente', note)
     }),
     http.put(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)

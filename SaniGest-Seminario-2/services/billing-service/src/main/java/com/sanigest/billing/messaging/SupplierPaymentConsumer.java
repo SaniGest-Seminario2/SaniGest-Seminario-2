@@ -76,7 +76,10 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
         } catch (JacksonException e) {
             throw new InvalidMessage("INVALID_PAYLOAD");
         }
-        if (!SupplierPaymentRegisteredEvent.EVENT_TYPE.equals(event.eventType())) {
+        // El dinero de una nota de proveedor lleva su propio tipo, y tiene que decir su sentido: entra o sale.
+        String expected = event.data().noteKind() == null ? SupplierPaymentRegisteredEvent.EVENT_TYPE
+            : SupplierPaymentRegisteredEvent.NOTE_EVENT_TYPE;
+        if (!expected.equals(event.eventType())) {
             throw new InvalidMessage("UNSUPPORTED_EVENT_TYPE");
         }
         if (event.eventVersion() != SupplierPaymentRegisteredEvent.EVENT_VERSION) {

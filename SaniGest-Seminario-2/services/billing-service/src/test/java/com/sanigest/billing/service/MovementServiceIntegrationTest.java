@@ -145,7 +145,7 @@ class MovementServiceIntegrationTest {
         return SupplierPaymentRegisteredEvent.of(CREATED_AT, new SupplierPaymentRegisteredEvent.Data(paymentId, 10,
             number, UUID.randomUUID(), "COM-000001", type, "Alquiler del local", expenseCategory, null, "Inmobiliaria Sur",
             date, SupplierPaymentRegisteredEvent.Method.CARD, amount, null, null, "Carla Contable",
-            CREATED_AT, null));
+            CREATED_AT, null, null));
     }
 
     private void receive(String payload, String eventId, long offset) {
@@ -283,7 +283,7 @@ class MovementServiceIntegrationTest {
         var id = UUID.randomUUID();
         return SupplierPaymentRegisteredEvent.of(CREATED_AT, new SupplierPaymentRegisteredEvent.Data(id, 10,
             "CMP-000001", id, "CMP-000001", PurchaseRecordedEvent.Type.PURCHASE, "Papel", null, null, "Papelera",
-            "2027-01-21", method, "80.00", null, null, null, CREATED_AT, account));
+            "2027-01-21", method, "80.00", null, null, null, CREATED_AT, account, null));
     }
 
     @Test
@@ -302,6 +302,42 @@ class MovementServiceIntegrationTest {
         assertEquals(3, rows.size());
         assertEquals(1, rows.stream().filter(m -> m.getAccountId() != null).count());
         assertEquals(1, rows.stream().filter(m -> m.getMethod() == null).count());
+    }
+
+    private static SupplierPaymentRegisteredEvent note(SupplierPaymentRegisteredEvent.NoteKind kind,
+            PurchaseRecordedEvent.Type type, String amount) {
+        return SupplierPaymentRegisteredEvent.of(CREATED_AT, new SupplierPaymentRegisteredEvent.Data(UUID.randomUUID(),
+            10, "NPR-000001", UUID.randomUUID(), "CMP-000001", type, "Papel", null, null, "Papelera", "2027-01-21",
+            SupplierPaymentRegisteredEvent.Method.CASH, amount, null, "Dañada", "Ana", CREATED_AT, null, kind));
+    }
+
+    @Test
+    void whatASupplierRefundsIsIncomeAndADebitNoteIsExpense() {
+        var refund = note(SupplierPaymentRegisteredEvent.NoteKind.CREDIT, PurchaseRecordedEvent.Type.PURCHASE, "118.00");
+        receive(refund, 1);
+        receive(refund, 2);
+        var income = byOrigin(MovementOrigin.SUPPLIER_NOTE);
+        assertEquals(MovementType.INCOME, income.getType());
+        assertEquals("Devoluciones de proveedores", income.getCategory());
+        assertEquals("Devolución de CMP-000001", income.getConcept());
+        assertEquals(refund.data().purchaseId(), income.getSourceId());
+
+        receive(note(SupplierPaymentRegisteredEvent.NoteKind.DEBIT, PurchaseRecordedEvent.Type.PURCHASE, "11.80"), 3);
+        receive(note(SupplierPaymentRegisteredEvent.NoteKind.CREDIT, PurchaseRecordedEvent.Type.ASSET, "500.00"), 4);
+        assertEquals(List.of("OPERATING INCOME Devoluciones de proveedores 118.00",
+            "OPERATING EXPENSE Compras de mercancía 11.80", "INVESTING INCOME Devoluciones de activos 500.00"),
+            cashFlow("2027-01-20", "2027-01-22"));
+    }
+
+    /** Un tipo que no corresponde a su contenido se aparta: contaría una devolución como un pago. */
+    @Test
+    void aNoteDisguisedAsAPaymentIsQuarantined() {
+        var event = note(SupplierPaymentRegisteredEvent.NoteKind.CREDIT, PurchaseRecordedEvent.Type.PURCHASE, "118.00");
+        receive(JSON.writeValueAsString(event).replace(SupplierPaymentRegisteredEvent.NOTE_EVENT_TYPE,
+            SupplierPaymentRegisteredEvent.EVENT_TYPE), event.id(), 1);
+        assertEquals(0, list(all()).page().totalElements());
+        assertEquals("UNSUPPORTED_EVENT_TYPE",
+            jdbc.queryForObject("SELECT reason FROM rejected_movement_messages", String.class));
     }
 
     @Test

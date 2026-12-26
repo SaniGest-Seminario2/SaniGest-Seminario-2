@@ -69,7 +69,7 @@ Dinero como string con 2 decimales; fechas `AAAA-MM-DD`.
 | `page`, `size` | Base 0 |
 
 `data`: `{items[], page, size, totalElements, totalPages, summary}`. Cada fila: `purchaseId, purchaseNumber, type,
-concept, lineCount, supplierId, supplierName, supplierInvoiceNumber, ncf, documentDate, dueDate, total, paid, balance,
+concept, lineCount, supplierId, supplierName, supplierInvoiceNumber, ncf, documentDate, dueDate, total, credited, debited, paid, balance,
 paymentStatus, daysOverdue` (`supplierInvoiceNumber` y `ncf` son `null` si no tienen). `summary` (sobre todo el
 filtro, no solo la página): `outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus, paidInRange`.
 

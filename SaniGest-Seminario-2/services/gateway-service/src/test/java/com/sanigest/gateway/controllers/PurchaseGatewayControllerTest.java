@@ -42,6 +42,7 @@ class PurchaseGatewayControllerTest {
     private final List<CreatePurchaseRequest> created = Collections.synchronizedList(new ArrayList<>());
     private final List<UpdatePurchaseRequest> updated = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterReceptionRequest> received = Collections.synchronizedList(new ArrayList<>());
+    private final List<RegisterSupplierNoteRequest> noted = Collections.synchronizedList(new ArrayList<>());
     private final List<ListPurchasesRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<Status> failWith = new AtomicReference<>();
@@ -123,6 +124,9 @@ class PurchaseGatewayControllerTest {
             .jsonPath("$.data.expense").doesNotExist()
             .jsonPath("$.data.lines[0].productName").isEqualTo("Papel bond")
             .jsonPath("$.data.lines[0].description").doesNotExist()
+            .jsonPath("$.data.costType").isEqualTo("COST_OF_SALES")
+            .jsonPath("$.data.goodsAmount").isEqualTo("180.00")
+            .jsonPath("$.data.servicesAmount").isEqualTo("0.00")
             .jsonPath("$.data.total").isEqualTo("212.40");
 
         assertEquals(List.of(TOKEN), receivedAuthorization);
@@ -178,6 +182,53 @@ class PurchaseGatewayControllerTest {
         return spec.bodyValue(body).exchange();
     }
 
+    private WebTestClient.ResponseSpec note(Map<String, Object> body, String key) {
+        var spec = web.post().uri("/companies/10/purchases/" + ID + "/supplier-notes").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON);
+        if (key != null) spec = spec.header("Idempotency-Key", key);
+        return spec.bodyValue(body).exchange();
+    }
+
+    @Test
+    void registersASupplierNoteForwardingItsAmountsAndReturnedGoods() {
+        var body = new HashMap<String, Object>(Map.of("kind", "CREDIT", "ncf", "B0400000001", "noteDate", "2026-03-15",
+            "reason", "Dañada", "goodsAmount", "50.00", "itbis", "9.00", "purchaseVersion", 3,
+            "returned", List.of(Map.of("productId", PRODUCT, "quantity", "0.5"))));
+        note(body, KEY).expectStatus().isCreated()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Nota registrada correctamente")
+            .jsonPath("$.data.number").isEqualTo("NPR-000001")
+            .jsonPath("$.data.kind").isEqualTo("CREDIT")
+            .jsonPath("$.data.paymentMethod").doesNotExist()
+            .jsonPath("$.data.returned[0].quantity").isEqualTo("0.5");
+        var request = noted.getFirst();
+        assertEquals(KEY, request.getIdempotencyKey());
+        assertEquals(SupplierNoteKind.SUPPLIER_NOTE_KIND_CREDIT, request.getKind());
+        assertEquals("50.00", request.getGoodsAmount());
+        assertEquals("", request.getServicesAmount());
+        assertEquals(3, request.getPurchaseVersion());
+        assertEquals(PRODUCT, request.getReturned(0).getProductId());
+
+        note(body, null).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
+        body.put("kind", "REFUND");
+        body.put("total", "59.00");
+        note(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
+            .isEqualTo("total: campo no permitido; kind: Valor no permitido. Valores: CREDIT, DEBIT");
+        assertEquals(1, noted.size());
+    }
+
+    @Test
+    void listsTheNotesAndWhatCanStillBeReturned() {
+        web.get().uri("/companies/10/purchases/" + ID + "/supplier-notes").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.purchaseVersion").isEqualTo(4)
+            .jsonPath("$.data.notes[0].total").isEqualTo("59.00")
+            .jsonPath("$.data.returnable[0].quantity").isEqualTo("1.5");
+        web.get().uri("/companies/10/purchases/" + ID + "/supplier-notes").exchange().expectStatus().isUnauthorized();
+    }
+
     @Test
     void idempotencyKeyIsRequiredAndMustBeAUuid() {
         post(purchaseBody(), null).expectStatus().isBadRequest()
@@ -192,10 +243,11 @@ class PurchaseGatewayControllerTest {
         var body = purchaseBody();
         body.put("assetCategory", "FURNITURE");
         body.put("expense", Map.of("concept", "x"));
+        body.put("servicesAmount", "10.00");
         body.put("lines", List.of(Map.of("description", "Escritorio", "quantity", 2), "no-es-objeto"));
         post(body, KEY).expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("assetCategory: campo no permitido; "
-                + "expense: campo no permitido; lines[1]: Debe ser un objeto; "
+                + "expense: campo no permitido; servicesAmount: campo no permitido; lines[1]: Debe ser un objeto; "
                 + "lines[0].description: campo no permitido; lines[0].quantity: Debe ser texto");
         assertTrue(created.isEmpty());
     }
@@ -214,8 +266,12 @@ class PurchaseGatewayControllerTest {
         body.put("status", "DRAFT");
         body.put("expense", Map.of("category", "RENT", "concept", "Alquiler", "amount", "25000.00",
             "itbisRate", "18"));
-        post(body, KEY).expectStatus().isCreated();
+        body.put("costType", "LEASES");
+        body.put("servicesAmount", "20000.00");
+        post(body, KEY).expectStatus().isCreated()
+            .expectBody().jsonPath("$.data.costType").isEqualTo("LEASES");
         var purchase = created.getFirst().getPurchase();
+        assertEquals("20000.00", purchase.getServicesAmount());
         assertEquals("5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b", purchase.getPaymentAccountId());
         assertEquals("SUPPLIER_PAYMENT_METHOD_CHECK", purchase.getPaymentMethod().name());
         assertEquals("CHK-1", purchase.getPaymentReference());
@@ -356,6 +412,32 @@ class PurchaseGatewayControllerTest {
             observer.onCompleted();
         }
 
+        @Override
+        public void listSupplierNotes(ListSupplierNotesRequest request, StreamObserver<SupplierNotes> observer) {
+            if (failed(observer)) return;
+            observer.onNext(SupplierNotes.newBuilder().setPurchaseId(ID).setPurchaseVersion(4).addNotes(supplierNote())
+                .addReturnable(ReturnableProduct.newBuilder().setProductId(PRODUCT).setProductName("Papel bond")
+                    .setQuantity("1.5")).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void registerSupplierNote(RegisterSupplierNoteRequest request, StreamObserver<SupplierNote> observer) {
+            noted.add(request);
+            if (failed(observer)) return;
+            observer.onNext(supplierNote());
+            observer.onCompleted();
+        }
+
+        private SupplierNote supplierNote() {
+            return SupplierNote.newBuilder().setId(KEY).setNumber("NPR-000001")
+                .setKind(SupplierNoteKind.SUPPLIER_NOTE_KIND_CREDIT).setNcf("B0400000001").setNoteDate("2026-03-15")
+                .setReason("Dañada").setGoodsAmount("50.00").setServicesAmount("0.00").setItbis("9.00")
+                .setTotal("59.00").setSettled("0.00").setCreatedBy("Luis Gómez")
+                .addReturned(ReceptionLine.newBuilder().setProductId(PRODUCT).setProductName("Papel bond")
+                    .setQuantity("0.5")).build();
+        }
+
         private PurchaseReceptions receptions() {
             return PurchaseReceptions.newBuilder().setPurchaseId(ID).setPurchaseVersion(3)
                 .setReceptionStatus(ReceptionStatus.RECEPTION_STATUS_PARTIAL)
@@ -375,6 +457,8 @@ class PurchaseGatewayControllerTest {
                 .setDocumentDate("2026-03-10").setReceiptType(ReceiptType.RECEIPT_TYPE_CREDITO_FISCAL)
                 .setPaymentCondition(PaymentCondition.PAYMENT_CONDITION_CREDIT).setDueDate("2026-04-09")
                 .setReceptionStatus(input.getReceptionStatus())
+                .setCostType(input.getCostType() == CostType.COST_TYPE_UNSPECIFIED ? CostType.COST_TYPE_COST_OF_SALES
+                    : input.getCostType()).setGoodsAmount("180.00").setServicesAmount("0.00")
                 .setSubtotal("200.00").setDiscount("20.00").setItbis("32.40").setTotal("212.40")
                 .setBalance(registered ? "212.40" : "0.00")
                 .setPaymentStatus(registered ? PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_PENDING

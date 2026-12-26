@@ -1,0 +1,180 @@
+import { z } from 'zod'
+import { REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
+import { cashPaymentShape, type CashPaymentDetail, type CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
+import { METHODS_WITH_REFERENCE, type PaymentMethod } from '@/features/shared-ledger/model/types'
+import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage, moneyField, QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
+import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { addMoney, fromCents, percentOf, subtractMoney, toCents } from '@/shared/lib/decimal'
+import { formatMoney } from '@/shared/lib/money'
+import { compareQuantities, formatQuantity, normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
+import { DUE_BEFORE_DOCUMENT } from './schemas'
+import type { PurchaseDetail, ReceptionLine } from './types'
+
+/**
+ * Notas de crédito y débito de un proveedor (docs/supplier-note-api.md del backend). Las reglas son las de
+ * `SupplierNotePolicy` y `SupplierNoteService`, compartidas por el formulario y el mock.
+ */
+
+export const NOTE_KINDS = ['CREDIT', 'DEBIT'] as const
+export type SupplierNoteKind = (typeof NOTE_KINDS)[number]
+export const NOTE_KIND_LABELS: Readonly<Record<SupplierNoteKind, string>> = { CREDIT: 'Nota de crédito', DEBIT: 'Nota de débito' }
+
+export type SupplierNote = CashPaymentDetail & {
+  id: string
+  /** `NPR-000123`. */
+  number: string
+  kind: SupplierNoteKind
+  ncf: string
+  noteDate: string
+  reason: string
+  goodsAmount: string
+  servicesAmount: string
+  itbis: string
+  total: string
+  /** Dinero que movió; `"0.00"` si solo cambió el saldo. */
+  settled: string
+  returned: ReceptionLine[]
+  createdBy: string
+  createdAt: string
+}
+
+/** `GET /companies/{companyId}/purchases/{id}/supplier-notes`. */
+export type SupplierNotes = {
+  purchaseId: string
+  purchaseVersion: number
+  notes: SupplierNote[]
+  /** Lo recibido que aún se puede devolver; vacío en gastos y activos. */
+  returnable: ReceptionLine[]
+}
+
+export type CreateSupplierNoteRequest = CashPaymentInput & {
+  kind: SupplierNoteKind
+  ncf: string
+  noteDate: string
+  reason: string
+  goodsAmount: string
+  servicesAmount: string
+  itbis: string
+  returned?: { productId: string; quantity: string }[]
+  purchaseVersion: number
+}
+
+export type SupplierNoteFormValues = {
+  kind: SupplierNoteKind
+  ncf: string
+  noteDate: string
+  reason: string
+  goodsAmount: string
+  servicesAmount: string
+  itbis: string
+  /** Cantidad por producto. Vacía o 0: no se devolvió. */
+  returned: Record<string, string>
+  paymentMethod: PaymentMethod
+  paymentAccount: string
+  paymentReference: string
+}
+
+export const REASON_MAX = 500
+/** El proveedor redondea el ITBIS por línea: su suma puede pasar del 18 % en centavos. */
+const ITBIS_TOLERANCE = 100n
+const NCF: Readonly<Record<SupplierNoteKind, RegExp>> = { CREDIT: /^(?:B04\d{8}|E34\d{10})$/, DEBIT: /^(?:B03\d{8}|E33\d{10})$/ }
+export const NCF_MESSAGES: Readonly<Record<SupplierNoteKind, string>> = {
+  CREDIT: 'Debe ser un B04 con 8 dígitos más o un E34 con 10', DEBIT: 'Debe ser un B03 con 8 dígitos más o un E33 con 10',
+}
+export const ITBIS_OVER_RATE = 'No puede superar el 18 % del importe'
+export const overTotal = (left: string) => `La nota supera lo que queda de la operación: ${formatMoney(left)}`
+export const overItbis = (left: string) => `Supera el ITBIS que queda de la operación: ${formatMoney(left)}`
+export const overReceived = (left: string) => `Solo se pueden devolver ${formatQuantity(left)}`
+
+/** Total de la operación con sus notas. */
+export const netTotal = (p: Pick<PurchaseDetail, 'total' | 'credited' | 'debited'>) => subtractMoney(addMoney(p.total, p.debited), p.credited)
+
+/** Lo que suman sus notas, para la ficha de la compra y la de la cuenta por pagar. Sin notas, nada. */
+export const noteIndicators = (p: Pick<PurchaseDetail, 'credited' | 'debited'>) => [
+  { label: 'Notas de crédito', amount: p.credited, sign: '−' }, { label: 'Notas de débito', amount: p.debited, sign: '+' },
+].filter((n) => toCents(n.amount) > 0n).map(({ label, amount, sign }) => ({ label, value: `${sign}${formatMoney(amount)}` }))
+
+type Balance = Pick<PurchaseDetail, 'balance' | 'paymentCondition'>
+type NoteAmounts = Pick<SupplierNoteFormValues, 'kind' | 'goodsAmount' | 'servicesAmount' | 'itbis'>
+
+/** Lo que haría la nota, como `Purchase.applyNote`: el servidor lo calcula igual. */
+export function notePreview(p: Balance, v: NoteAmounts) {
+  const total = addMoney(v.goodsAmount, v.servicesAmount, v.itbis)
+  const toBalance = v.kind === 'CREDIT' ? (toCents(total) < toCents(p.balance) ? total : p.balance)
+    : p.paymentCondition === 'CREDIT' ? total : '0.00'
+  const balance = v.kind === 'CREDIT' ? subtractMoney(p.balance, toBalance) : addMoney(p.balance, toBalance)
+  return { total, balance, settled: subtractMoney(total, toBalance) }
+}
+
+export type NoteContext = {
+  purchase: Balance & Pick<PurchaseDetail, 'total' | 'credited' | 'debited' | 'itbis' | 'documentDate'>
+  data: Pick<SupplierNotes, 'notes' | 'returnable'>
+  quantityDecimals: number
+  today: string
+}
+
+export const supplierNoteSchema = ({ purchase: p, data, quantityDecimals, today }: NoteContext) => z.object({
+  kind: z.enum(NOTE_KINDS, { error: REQUIRED }),
+  ncf: z.string().trim().toUpperCase(),
+  noteDate: z.string(),
+  reason: z.string().trim().min(1, REQUIRED).max(REASON_MAX, maxLengthMessage(REASON_MAX)),
+  goodsAmount: moneyField(),
+  servicesAmount: moneyField(),
+  itbis: moneyField(),
+  returned: z.record(z.string(), z.string()),
+  ...cashPaymentShape,
+}).superRefine((v, ctx) => {
+  const fail = (path: string | string[], message: string) => ctx.addIssue({ code: 'custom', path: [path].flat(), message })
+  if (v.ncf === '') fail('ncf', REQUIRED)
+  else if (!NCF[v.kind].test(v.ncf)) fail('ncf', NCF_MESSAGES[v.kind])
+
+  if (!isIsoDate(v.noteDate)) fail('noteDate', DATE_MESSAGE)
+  else if (v.noteDate < p.documentDate) fail('noteDate', DUE_BEFORE_DOCUMENT)
+  else if (v.noteDate > today) fail('noteDate', DATE_IN_FUTURE)
+
+  const net = toCents(v.goodsAmount) + toCents(v.servicesAmount)
+  const { total, settled } = notePreview(p, v)
+  const itbisLeft = data.notes.reduce((sum, n) => sum + (n.kind === 'DEBIT' ? toCents(n.itbis) : -toCents(n.itbis)), toCents(p.itbis))
+  if (net === 0n) fail('goodsAmount', AMOUNT_POSITIVE)
+  else if (v.kind === 'CREDIT' && toCents(total) > toCents(netTotal(p))) {
+    fail(toCents(v.goodsAmount) > 0n ? 'goodsAmount' : 'servicesAmount', overTotal(netTotal(p)))
+  } else if (toCents(v.itbis) > percentOf(net, '18') + ITBIS_TOLERANCE) fail('itbis', ITBIS_OVER_RATE)
+  else if (v.kind === 'CREDIT' && toCents(v.itbis) > itbisLeft) fail('itbis', overItbis(fromCents(itbisLeft)))
+
+  if (v.kind === 'CREDIT') {
+    for (const { productId, quantity: left } of data.returnable) {
+      const text = v.returned[productId]?.trim() ?? ''
+      const value = text === '' ? '0' : normalizeQuantity(text)
+      const decimals = Math.max(quantityDecimals, quantityScale(left))
+      const problem = value === null ? QUANTITY_MESSAGE
+        : quantityScale(value) > decimals ? decimalsMessage(decimals)
+          : compareQuantities(value, left) > 0 ? overReceived(left) : null
+      if (problem) fail(['returned', productId], problem)
+    }
+  }
+
+  if (toCents(settled) > 0n) {
+    if (v.paymentAccount === '') fail('paymentAccount', REQUIRED)
+    if (METHODS_WITH_REFERENCE.includes(v.paymentMethod) && v.paymentReference === '') fail('paymentReference', REFERENCE_REQUIRED)
+  }
+})
+
+/** Formulario validado → cuerpo del `POST`. Lo oculto (devolución, dinero) no se envía. */
+export function toSupplierNoteRequest(
+  v: SupplierNoteFormValues, purchase: Balance, returnable: readonly ReceptionLine[], purchaseVersion: number,
+): CreateSupplierNoteRequest {
+  const returned = v.kind !== 'CREDIT' ? [] : returnable.flatMap(({ productId }) => {
+    const quantity = normalizeQuantity(v.returned[productId] ?? '')
+    return quantity === null || quantity === '0' ? [] : [{ productId, quantity }]
+  })
+  const { kind, ncf, noteDate, reason, goodsAmount, servicesAmount, itbis } = v
+  return {
+    kind, ncf, noteDate, reason, goodsAmount, servicesAmount, itbis, purchaseVersion,
+    ...(returned.length > 0 ? { returned } : {}),
+    ...(toCents(notePreview(purchase, v).settled) > 0n ? {
+      paymentMethod: v.paymentMethod, paymentAccount: v.paymentAccount,
+      ...(v.paymentReference ? { paymentReference: v.paymentReference } : {}),
+    } : {}),
+  }
+}

@@ -19,6 +19,7 @@ Purchasing (compra recibida)┘   (misma tx)     inventory.stock-   └─> reje
 | Nota de crédito (`SALES_INVOICE`) | Se emite con `restock`. Solo cuentan las líneas `PRODUCT` | `IN` |
 | Compra (`PURCHASE`) | Tipo `PURCHASE`, pasa a `REGISTERED` y tiene `receptionStatus = COMPLETE` | `IN` |
 | Recepción de una compra (`PURCHASE`) | Se registra una entrega (`RCP-…`). Solo cuentan las cantidades recibidas | `IN` |
+| Nota de crédito de un proveedor (`PURCHASE`) | Se registra con mercancía devuelta ([supplier-note-api.md](supplier-note-api.md)) | `OUT` |
 
 No producen movimiento los borradores, los gastos, los activos, las facturas con solo servicios ni las compras con
 recepción `PENDING`: esas suman existencias a medida que se registran sus
@@ -64,7 +65,8 @@ Billing: ReserveStock ──> transacción (factura + outbox) ──> Kafka ─�
 - Clave de partición: `companyId`, para que los movimientos de cada empresa lleguen en orden.
 - `eventId`: lo deriva el documento (`StockMovementEvent.eventIdFor`). Cada documento produce como máximo un
   movimiento. Las recepciones usan `StockMovementEvent.ofPart`: el `eventId` sale de la compra y de la recepción, y
-  `source` sigue siendo la compra. Las notas de crédito hacen lo mismo con la factura.
+  `source` sigue siendo la compra. Las notas de crédito hacen lo mismo con la factura, y las de
+  proveedores, con la compra.
 - Las líneas se agrupan por producto. Cada cantidad es positiva, con hasta 4 decimales, y el sentido lo da `direction`.
 - El evento lleva solo identificadores y cantidades. No incluye precios, clientes ni proveedores.
 
@@ -93,8 +95,9 @@ librería es un paso aparte.
 - **Alcance**: solo mueve productos de la empresa del evento que controlan inventario. Los demás se omiten y quedan
   contados en `skipped_lines`.
 - **Sobreventa**: si una salida supera las existencias, el stock queda en 0 (la tabla exige `current_stock >= 0`) y el
-  caso se cuenta en `clamped_lines`. Es solo una red de seguridad: la emisión ya reservó las existencias. Podría ocurrir si
-  Kafka se retrasa más de lo que dura la reserva.
+  caso se cuenta en `clamped_lines`. Una factura ya reservó sus existencias: solo podría ocurrirle si
+  Kafka se retrasa más de lo que dura la reserva. Una devolución a un proveedor no las comprueba: ocurre si se devuelve
+  mercancía que el sistema ya dio por vendida.
 - **Concurrencia**: bloquea las filas en orden de id e incrementa `version`. Una edición simultánea desde la ficha del
   producto falla por concurrencia optimista y no sobrescribe el stock.
 - **Mensajes inválidos** (JSON roto, tipo o versión desconocidos, `eventId` distinto de la cabecera): se guardan en

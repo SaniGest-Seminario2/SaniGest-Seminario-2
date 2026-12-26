@@ -1,0 +1,281 @@
+package com.sanigest.purchasing.service;
+
+import static com.sanigest.purchasing.support.PurchaseCommands.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.sanigest.contract.inventory.event.StockMovementEvent;
+import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
+import com.sanigest.contract.purchasing.event.SupplierNoteRecordedEvent;
+import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.config.PostgreSqlTestConfig;
+import com.sanigest.purchasing.dtos.CashPayment;
+import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.PurchaseCommand;
+import com.sanigest.purchasing.dtos.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.enums.PaymentCondition;
+import com.sanigest.purchasing.enums.PaymentStatus;
+import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.enums.SupplierNoteKind;
+import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.repository.PurchaseRepository;
+import com.sanigest.purchasing.repository.SupplierNoteRepository;
+import com.sanigest.purchasing.repository.SupplierPaymentRepository;
+import com.sanigest.purchasing.repository.SupplierRepository;
+import com.sanigest.purchasing.support.SupplierCommands;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** Notas de proveedor en PostgreSQL real: saldo, dinero, mercancía devuelta y eventos. La compra modelo suma 212.40. */
+@SpringBootTest(properties = {
+    "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
+    "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
+})
+@Import(PostgreSqlTestConfig.class)
+class SupplierNoteServiceIntegrationTest {
+
+    private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
+    private static final LocalDate TODAY = DATE.plusDays(20);
+    private static final CashPayment NO_MONEY = new CashPayment(null, null, null);
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired private PurchaseService purchases;
+    @Autowired private PayableService payables;
+    @Autowired private SupplierNoteService service;
+    @Autowired private SupplierNoteRepository repository;
+    @Autowired private PurchaseRepository purchaseRepository;
+    @Autowired private SupplierPaymentRepository paymentRepository;
+    @Autowired private SupplierRepository suppliers;
+    @Autowired private JdbcTemplate jdbc;
+
+    private UUID supplier;
+
+    @BeforeEach
+    void clean() {
+        reset();
+        supplier = suppliers.save(com.sanigest.purchasing.entity.Supplier.create(SupplierCommands.cash(10, null),
+            ACTOR)).getId();
+    }
+
+    /** Las notas y los pagos tienen FK a las compras: se borran antes, y también al terminar. */
+    @AfterEach
+    void reset() {
+        repository.deleteAll();
+        paymentRepository.deleteAll();
+        purchaseRepository.deleteAll();
+        suppliers.deleteAll();
+        for (String table : List.of("purchase_sequences", "supplier_payment_sequences", "supplier_note_sequences")) {
+            jdbc.update("DELETE FROM " + table);
+        }
+        jdbc.update("TRUNCATE outbox_events");
+    }
+
+    private Purchase create(PurchaseCommand values) {
+        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), Map.of(PRODUCT, "Papel bond carta"),
+            ACTOR);
+    }
+
+    private Purchase registered(PaymentCondition condition) {
+        return create(purchase(10, supplier, PurchaseStatus.REGISTERED, condition, ReceptionStatus.COMPLETE));
+    }
+
+    private Purchase reload(Purchase p) {
+        return purchases.get(p.getCompanyId(), p.getId());
+    }
+
+    private RegisterSupplierNoteCommand note(Purchase p, SupplierNoteKind kind, String ncf, String goods, String itbis,
+            CashPayment settlement, ReceptionLineCommand... returned) {
+        return new RegisterSupplierNoteCommand(p.getCompanyId(), p.getId(), reload(p).getVersion(), kind, ncf,
+            DATE.plusDays(5), "Mercancía dañada", new BigDecimal(goods), new BigDecimal("0.00"), new BigDecimal(itbis),
+            List.of(returned), settlement, UUID.randomUUID());
+    }
+
+    private com.sanigest.purchasing.entity.SupplierNote register(RegisterSupplierNoteCommand command) {
+        return service.register(command, ACTOR, "Carla Contable", TODAY);
+    }
+
+    private String rejected(RegisterSupplierNoteCommand command) {
+        var error = assertThrows(ServiceException.class, () -> register(command));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, error.getCode());
+        return error.getMessage();
+    }
+
+    private void pay(Purchase p, String amount) {
+        payables.register(new RegisterSupplierPaymentCommand(10, p.getId(), new BigDecimal(amount), DATE.plusDays(2),
+            SupplierPaymentMethod.CASH, ACCOUNT, null, null, reload(p).getVersion(), UUID.randomUUID()),
+            EnumSet.allOf(PurchaseType.class), ACTOR, "Carla Contable", TODAY);
+    }
+
+    private <T> List<T> events(String eventType, Class<T> type) {
+        return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE event_type = ? ORDER BY created_at",
+            String.class, eventType).stream().map(json -> JSON.readValue(json, type)).toList();
+    }
+
+    private List<SupplierPaymentRegisteredEvent> settlements() {
+        return events(SupplierPaymentRegisteredEvent.NOTE_EVENT_TYPE, SupplierPaymentRegisteredEvent.class);
+    }
+
+    private static void assertMoney(String expected, BigDecimal actual) {
+        assertEquals(new BigDecimal(expected), actual);
+    }
+
+    @Test
+    void aCreditNoteLowersTheBalanceAndMovesNoMoney() {
+        var purchase = registered(PaymentCondition.CREDIT);
+        var note = register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "50.00", "9.00", NO_MONEY));
+
+        assertEquals("NPR-000001", note.getNumber());
+        assertMoney("59.00", note.getTotal());
+        assertMoney("0.00", note.getSettled());
+        var after = reload(purchase);
+        assertMoney("212.40", after.getTotal());
+        assertMoney("59.00", after.getCredited());
+        assertMoney("153.40", after.getNetTotal());
+        assertMoney("153.40", after.getBalance());
+        assertEquals(PaymentStatus.PENDING, after.getPaymentStatus());
+        assertTrue(settlements().isEmpty());
+
+        var recorded = events(SupplierNoteRecordedEvent.EVENT_TYPE, SupplierNoteRecordedEvent.class).getFirst();
+        assertEquals("50.00", recorded.data().net());
+        assertEquals(SupplierNoteRecordedEvent.Kind.CREDIT, recorded.data().kind());
+        assertEquals(PurchaseRecordedEvent.Type.PURCHASE, recorded.data().purchaseType());
+
+        // El resto se paga como siempre, y la compra queda pagada.
+        pay(purchase, "153.40");
+        assertEquals(PaymentStatus.PAID, reload(purchase).getPaymentStatus());
+    }
+
+    @Test
+    void whatWasAlreadyPaidComesBackAsMoney() {
+        var purchase = registered(PaymentCondition.CREDIT);
+        pay(purchase, "200.00");
+        var settlement = new CashPayment(SupplierPaymentMethod.TRANSFER, ACCOUNT, "TRX-9");
+        var command = note(purchase, SupplierNoteKind.CREDIT, "E340000000001", "50.00", "9.00", NO_MONEY);
+        assertEquals("paymentAccount: Es obligatorio: la nota mueve dinero; "
+            + "paymentMethod: Es obligatorio: la nota mueve dinero", rejected(command));
+        assertMoney("12.40", reload(purchase).getBalance());
+
+        var note = register(note(purchase, SupplierNoteKind.CREDIT, "E340000000001", "50.00", "9.00", settlement));
+        assertMoney("46.60", note.getSettled());
+        var after = reload(purchase);
+        assertMoney("0.00", after.getBalance());
+        assertEquals(PaymentStatus.PAID, after.getPaymentStatus());
+
+        var money = settlements().getFirst().data();
+        assertEquals("NPR-000001", money.number());
+        assertEquals("46.60", money.amount());
+        assertEquals(SupplierPaymentRegisteredEvent.NoteKind.CREDIT, money.noteKind());
+        assertEquals(note.getId(), money.paymentId());
+        assertEquals(ACCOUNT, money.accountId());
+    }
+
+    @Test
+    void aDebitNoteRaisesTheDebtOnCreditAndIsPaidOnTheSpotInCash() {
+        var credit = registered(PaymentCondition.CREDIT);
+        assertTrue(rejected(note(credit, SupplierNoteKind.DEBIT, "B0300000001", "10.00", "1.80", PAID))
+            .contains("paymentMethod: No aplica"));
+        register(note(credit, SupplierNoteKind.DEBIT, "B0300000001", "10.00", "1.80", NO_MONEY));
+        assertMoney("224.20", reload(credit).getBalance());
+        assertEquals(PaymentStatus.PENDING, reload(credit).getPaymentStatus());
+
+        var cash = registered(PaymentCondition.CASH);
+        var note = register(note(cash, SupplierNoteKind.DEBIT, "B0300000002", "10.00", "1.80", PAID));
+        assertMoney("11.80", note.getSettled());
+        assertMoney("0.00", reload(cash).getBalance());
+        assertMoney("224.20", reload(cash).getNetTotal());
+        assertEquals(SupplierPaymentRegisteredEvent.NoteKind.DEBIT, settlements().getFirst().data().noteKind());
+    }
+
+    @Test
+    void returnedGoodsLeaveTheStockUpToWhatWasReceived() {
+        var purchase = registered(PaymentCondition.CREDIT);
+        assertMoney("2.0000", service.list(10, purchase.getId()).returnable().getFirst().quantity().setScale(4));
+        jdbc.update("TRUNCATE outbox_events");
+
+        var note = register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "50.00", "9.00", NO_MONEY,
+            new ReceptionLineCommand(PRODUCT, new BigDecimal("1.5"))));
+        var movement = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).getFirst();
+        assertEquals(StockMovementEvent.Direction.OUT, movement.direction());
+        assertEquals(purchase.getId(), movement.source().documentId());
+        assertEquals(0, movement.lines().getFirst().quantity().compareTo(new BigDecimal("1.5")));
+
+        var read = service.list(10, purchase.getId());
+        assertEquals("Papel bond carta", read.notes().getFirst().getReturned().getFirst().getProductName());
+        assertEquals(note.getId(), read.notes().getFirst().getId());
+        assertEquals(0, read.returnable().getFirst().quantity().compareTo(new BigDecimal("0.5")));
+        assertEquals("returned[0].quantity: Solo se pueden devolver 0.5", rejected(note(purchase,
+            SupplierNoteKind.CREDIT, "B0400000002", "10.00", "1.80", NO_MONEY,
+            new ReceptionLineCommand(PRODUCT, BigDecimal.ONE))));
+        assertEquals("returned[0].productId: El producto no se ha recibido en esta compra", rejected(note(purchase,
+            SupplierNoteKind.CREDIT, "B0400000002", "10.00", "1.80", NO_MONEY,
+            new ReceptionLineCommand(UUID.randomUUID(), BigDecimal.ONE))));
+    }
+
+    @Test
+    void aNoteNeverExceedsWhatIsLeftNorRepeatsItsNcf() {
+        var purchase = registered(PaymentCondition.CREDIT);
+        assertEquals("goodsAmount: La nota supera lo que queda de la operación: 212.40",
+            rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "190.00", "30.00", NO_MONEY)));
+        assertEquals("itbis: Supera el ITBIS que queda de la operación: 32.40",
+            rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "179.00", "32.90", NO_MONEY)));
+        register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "100.00", "18.00", NO_MONEY));
+        assertEquals("ncf: Ya está registrado en la nota NPR-000001",
+            rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "10.00", "1.80", NO_MONEY)));
+        assertEquals("goodsAmount: La nota supera lo que queda de la operación: 94.40",
+            rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002", "100.00", "0.00", NO_MONEY)));
+        register(note(purchase, SupplierNoteKind.CREDIT, "B0400000002", "80.00", "14.40", NO_MONEY));
+        assertMoney("0.00", reload(purchase).getNetTotal());
+        assertEquals(PaymentStatus.PAID, reload(purchase).getPaymentStatus());
+    }
+
+    @Test
+    void theSameKeyRegistersOnceAndAStaleVersionConflicts() {
+        var purchase = registered(PaymentCondition.CREDIT);
+        var command = note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "50.00", "9.00", NO_MONEY);
+        assertEquals(register(command).getId(), register(command).getId());
+        assertEquals(1, repository.count());
+
+        var stale = new RegisterSupplierNoteCommand(10, purchase.getId(), command.purchaseVersion(),
+            SupplierNoteKind.CREDIT, "B0400000002", DATE, "Otra", BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO,
+            List.of(), NO_MONEY, UUID.randomUUID());
+        assertEquals(ErrorCode.ALREADY_EXISTS,
+            assertThrows(ServiceException.class, () -> register(stale)).getCode());
+    }
+
+    @Test
+    void onlyARegisteredDocumentWithNcfAdmitsNotes() {
+        var draft = create(purchase(10, supplier, PurchaseStatus.DRAFT, PaymentCondition.CREDIT));
+        assertEquals(SupplierNoteService.DRAFT,
+            rejected(note(draft, SupplierNoteKind.CREDIT, "B0400000001", "1.00", "0.00", NO_MONEY)));
+        var expense = create(expense(10, supplier, PurchaseStatus.REGISTERED));
+        assertEquals(SupplierNoteService.WITHOUT_NCF,
+            rejected(note(expense, SupplierNoteKind.CREDIT, "B0400000001", "1.00", "0.00", PAID)));
+        var purchase = registered(PaymentCondition.CREDIT);
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class,
+            () -> service.list(11, purchase.getId())).getCode());
+        var early = note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "1.00", "0.00", NO_MONEY);
+        assertTrue(assertThrows(ServiceException.class, () -> service.register(early, ACTOR, "Carla", DATE))
+            .getMessage().startsWith("noteDate: "));
+    }
+}

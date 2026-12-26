@@ -109,5 +109,23 @@ def purchase(kind: str = "PURCHASE", purchase_id: str | None = None, *, document
     }
 
 
+def supplier_note(purchase_id: str, kind: str = "CREDIT", *, purchase_type: str = "EXPENSE",
+                  note_date: str = "2026-12-22") -> dict:
+    """Nota de un proveedor por 100.00 + 18.00 de ITBIS."""
+    note_id = str(uuid.uuid4())
+    return {
+        "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, "supplier-note:" + note_id)),
+        "eventType": "purchasing.supplier-note.recorded",
+        "eventVersion": 1,
+        "occurredAt": "2026-12-22T15:00:00Z",
+        "aggregateType": "PURCHASE",
+        "aggregateId": purchase_id,
+        "data": {"noteId": note_id, "purchaseId": purchase_id, "companyId": COMPANY, "number": "NPR-000001",
+                 "kind": kind, "noteDate": note_date, "purchaseType": purchase_type,
+                 "expenseCategory": "ELECTRICITY" if purchase_type == "EXPENSE" else None,
+                 "net": "100.00", "itbis": "18.00", "total": "118.00"},
+    }
+
+
 def encode(payload: dict) -> bytes:
     return json.dumps(payload).encode()

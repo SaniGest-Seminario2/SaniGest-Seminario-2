@@ -11,6 +11,8 @@ public record PurchaseListItemBody(
     String documentDate,
     String type,
     String total,
+    String credited,
+    String debited,
     String balance,
     String paymentStatus,
     String status

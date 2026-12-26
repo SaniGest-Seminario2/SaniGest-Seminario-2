@@ -9,6 +9,7 @@ import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseReception;
+import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
@@ -72,6 +73,15 @@ public class PurchaseStockOutbox {
             .toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
             reception.getId(), Direction.IN, lines));
+    }
+
+    /** Salida de lo que se devolvió al proveedor con {@code note}. Llamar dentro de su transacción. */
+    public void returned(Purchase purchase, SupplierNote note) {
+        List<Line> lines = note.getReturned().stream()
+            .map(line -> new Line(line.getProductId(), line.getQuantity()))
+            .toList();
+        append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
+            note.getId(), Direction.OUT, lines));
     }
 
     private static Source source(Purchase purchase) {
