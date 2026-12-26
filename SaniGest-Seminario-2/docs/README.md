@@ -29,6 +29,7 @@ Leer el documento del área antes de modificarla.
 - [company-outbox-publisher.md](company-outbox-publisher.md) — Publicador del outbox.
 - [stock-movements.md](stock-movements.md) — Movimientos de stock por Kafka (Billing/Purchasing → Catalog) y `libraries/outbox`.
 - [invoice-email.md](invoice-email.md) — Correo de factura emitida al cliente (opción por empresa, Billing → Notification por Kafka).
+- [collection-reminder-email.md](collection-reminder-email.md) — Correo de recordatorio de cobro, enviado a mano desde la cuenta.
 - [notification-inbox.md](notification-inbox.md) — Inbox idempotente.
 
 ## Notificaciones

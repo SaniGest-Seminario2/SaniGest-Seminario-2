@@ -75,6 +75,7 @@ export const PLAN_EXTRAS: Readonly<Record<PlanCode, readonly string[]>> = {
     'Proyección de ventas del mes',
     'Alertas: caídas de ventas y clientes que dejaron de comprar',
     'Factura por correo al cliente al emitirla',
+    'Recordatorios de cobro por correo',
   ],
 }
 

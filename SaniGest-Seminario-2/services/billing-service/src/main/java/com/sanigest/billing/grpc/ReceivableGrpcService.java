@@ -2,6 +2,7 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.billing.mappers.ReceivableGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
+import com.sanigest.billing.service.CollectionReminderFacade;
 import com.sanigest.billing.service.OpeningReceivableFacade;
 import com.sanigest.billing.service.ReceivableFacade;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
@@ -19,6 +20,8 @@ import com.sanigest.contract.billing.v1.ReceivableResponse;
 import com.sanigest.contract.billing.v1.ReceivableServiceGrpc;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
+import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
+import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
@@ -49,16 +52,20 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
     private static final String IMPORT_OPENING = "ImportOpeningReceivables";
     private static final String DELETE_OPENING = "DeleteOpeningReceivable";
 
+    private static final String REMIND = "SendCollectionReminder";
+
     private final ReceivableGrpcMapper mapper;
     private final ReceivableFacade receivables;
     private final OpeningReceivableFacade openings;
+    private final CollectionReminderFacade reminders;
     private final BillingOperationMetrics metrics;
 
     public ReceivableGrpcService(ReceivableGrpcMapper mapper, ReceivableFacade receivables,
-            OpeningReceivableFacade openings, BillingOperationMetrics metrics) {
+            OpeningReceivableFacade openings, CollectionReminderFacade reminders, BillingOperationMetrics metrics) {
         this.mapper = mapper;
         this.receivables = receivables;
         this.openings = openings;
+        this.reminders = reminders;
         this.metrics = metrics;
     }
 
@@ -135,6 +142,20 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
             log.info("{}: companyId={}, invoiceId={}", DELETE_OPENING, request.getCompanyId(), invoiceId);
             return DeleteOpeningReceivableResponse.getDefaultInstance();
         }, listener(DELETE_OPENING));
+    }
+
+    /** La respuesta se emite después del commit; el correo sale después. */
+    @Override
+    public void sendCollectionReminder(SendCollectionReminderRequest request,
+            StreamObserver<SendCollectionReminderResponse> observer) {
+        GrpcUnaryHandler.unary(log, REMIND, observer, () -> {
+            if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+            var invoiceId = mapper.toInvoiceId(request.getInvoiceId());
+            var sent = reminders.send(request.getCompanyId(), invoiceId, request.getIncludeOverdue(), bearer());
+            log.info("{}: companyId={}, invoiceId={}, documents={}", REMIND, request.getCompanyId(), invoiceId,
+                sent.documents());
+            return mapper.toResponse(sent);
+        }, listener(REMIND));
     }
 
     private static String bearer() {

@@ -35,6 +35,7 @@ class ReceivableGatewayControllerTest {
     private final List<ListReceivablesRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterPaymentRequest> registered = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<ImportOpeningReceivablesRequest> imported = new AtomicReference<>();
+    private final AtomicReference<SendCollectionReminderRequest> reminded = new AtomicReference<>();
     private final AtomicReference<DeleteOpeningReceivableRequest> deleted = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
@@ -104,6 +105,38 @@ class ReceivableGatewayControllerTest {
             .jsonPath("$.data").isEqualTo("rows[0].paid: campo no permitido");
         importOpenings(Map.of("rows", List.of())).expectStatus().isBadRequest();
         web.post().uri("/companies/10/receivables/opening-balances/import").exchange().expectStatus().isUnauthorized();
+    }
+
+    private WebTestClient.ResponseSpec remind(Object body) {
+        return web.post().uri("/companies/10/receivables/" + INVOICE + "/reminders").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    @Test
+    void sendsACollectionReminder() {
+        remind(Map.of("includeOverdue", true)).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Recordatorio enviado")
+            .jsonPath("$.data.recipientEmail").isEqualTo("compras@duarte.example")
+            .jsonPath("$.data.documents").isEqualTo(2)
+            .jsonPath("$.data.total").isEqualTo("1624.00")
+            .jsonPath("$.data.sentOn").isEqualTo("2027-01-25");
+        assertEquals(SendCollectionReminderRequest.newBuilder().setCompanyId(10).setInvoiceId(INVOICE).setIncludeOverdue(true)
+            .build(), reminded.get());
+        remind(Map.of()).expectStatus().isOk();
+        assertFalse(reminded.get().getIncludeOverdue());
+
+        remind(Map.of("includeOverdue", "true")).expectStatus().isBadRequest();
+        remind(Map.of("email", "otro@example.com")).expectStatus().isBadRequest();
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("customerId: El cliente no tiene correo"));
+        remind(Map.of()).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("customerId: El cliente no tiene correo");
+        web.post().uri("/companies/10/receivables/" + INVOICE + "/reminders").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void theDetailShowsTheLastReminder() {
+        web.get().uri("/companies/10/receivables/" + INVOICE).header("Authorization", TOKEN).exchange().expectStatus().isOk()
+            .expectBody().jsonPath("$.data.lastReminderOn").isEqualTo("2027-01-20");
     }
 
     @Test
@@ -306,6 +339,16 @@ class ReceivableGatewayControllerTest {
         }
 
         @Override
+        public void sendCollectionReminder(SendCollectionReminderRequest request,
+                StreamObserver<SendCollectionReminderResponse> observer) {
+            reminded.set(request);
+            if (failed(observer)) return;
+            observer.onNext(SendCollectionReminderResponse.newBuilder().setRecipientEmail("compras@duarte.example")
+                .setDocuments(2).setTotal("1624.00").setSentOn("2027-01-25").build());
+            observer.onCompleted();
+        }
+
+        @Override
         public void deleteOpeningReceivable(DeleteOpeningReceivableRequest request,
                 StreamObserver<DeleteOpeningReceivableResponse> observer) {
             deleted.set(request);
@@ -345,7 +388,8 @@ class ReceivableGatewayControllerTest {
         @Override
         public void getReceivable(GetReceivableRequest request, StreamObserver<ReceivableResponse> observer) {
             if (failed(observer)) return;
-            observer.onNext(ReceivableResponse.newBuilder().setReceivable(summary()).setInvoiceVersion(4).build());
+            observer.onNext(ReceivableResponse.newBuilder().setReceivable(summary()).setInvoiceVersion(4)
+                .setLastReminderOn("2027-01-20").build());
             observer.onCompleted();
         }
 

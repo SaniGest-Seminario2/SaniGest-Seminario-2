@@ -2,8 +2,10 @@ package com.sanigest.notification.config;
 
 import com.sanigest.messaging.kafka.KafkaMessagingService;
 import com.sanigest.messaging.kafka.contract.MessagingService;
+import com.sanigest.contract.billing.event.CollectionReminderEvent;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent;
+import com.sanigest.notification.validation.CollectionReminderEventValidator;
 import com.sanigest.notification.validation.EventValidator;
 import com.sanigest.notification.validation.InvoiceIssuedEventValidator;
 import com.sanigest.notification.validation.SubscriptionNoticeEventValidator;
@@ -75,6 +77,19 @@ public class KafkaConsumerConfiguration {
             return new CompanyInvitationKafkaConsumer(CompanyInvitationKafkaConsumer.SUBSCRIPTION_CONSUMER_NAME,
                 SubscriptionNoticeEvent.EVENT_TYPE, SubscriptionNoticeEvent.EVENT_VERSION, messaging, validator, inbox,
                 quarantine, metrics, properties.consumer().subscriptionTopic(), properties.consumerOptions(), clock);
+        }
+
+        @Bean
+        CompanyInvitationKafkaConsumer collectionReminderKafkaConsumer(MessagingService messaging,
+                                                                       CollectionReminderEventValidator validator,
+                                                                       InboxEventService inbox,
+                                                                       RejectedMessageService quarantine,
+                                                                       InboxMetrics metrics,
+                                                                       NotificationKafkaProperties properties,
+                                                                       Clock clock) {
+            return new CompanyInvitationKafkaConsumer(CompanyInvitationKafkaConsumer.REMINDER_CONSUMER_NAME,
+                CollectionReminderEvent.EVENT_TYPE, CollectionReminderEvent.EVENT_VERSION, messaging, validator, inbox,
+                quarantine, metrics, properties.consumer().reminderTopic(), properties.consumerOptions(), clock);
         }
     }
 }

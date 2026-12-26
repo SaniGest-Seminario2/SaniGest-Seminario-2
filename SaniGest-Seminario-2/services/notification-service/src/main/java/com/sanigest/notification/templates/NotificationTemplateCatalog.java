@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.handlers.CollectionReminderEventHandler;
 import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
 import com.sanigest.notification.handlers.InvoiceIssuedEventHandler;
 import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
@@ -59,8 +60,15 @@ public class NotificationTemplateCatalog {
     public static final Set<String> SUBSCRIPTION_NOTICE_OPTIONAL = Set.of(
         "amount", "card", "declineReason", "dateLabel", "date", "supportMessage");
 
-    /** Las únicas variables que admiten saltos de línea: texto libre que solo va en el cuerpo. */
-    static final Set<String> MULTILINE = Set.of("supportMessage");
+    /** Variables de {@code collection-reminder} v1 (obligatorias, todas texto ya formateado). */
+    public static final Set<String> COLLECTION_REMINDER_VARIABLES = Set.of(
+        "applicationName", "companyName", "customerName", "message", "documents", "total", "contact");
+
+    /** Variables que {@code collection-reminder} v1 muestra solo si llegan. */
+    public static final Set<String> COLLECTION_REMINDER_OPTIONAL = Set.of("issuerTaxId");
+
+    /** Las únicas variables que admiten saltos de línea: van solo en el cuerpo (texto libre o una cuenta por línea). */
+    static final Set<String> MULTILINE = Set.of("supportMessage", "documents");
 
     private static final Pattern RESOURCE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*/v[1-9][0-9]{0,3}/[a-z]{2,3}/email\\.(?:html|txt)");
 
@@ -105,7 +113,10 @@ public class NotificationTemplateCatalog {
                 INVOICE_ISSUED_OPTIONAL),
             NotificationType.SUBSCRIPTION_NOTICE, new Definition(NotificationType.SUBSCRIPTION_NOTICE,
                 SubscriptionNoticeEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", SUBSCRIPTION_NOTICE_VARIABLES,
-                SUBSCRIPTION_NOTICE_OPTIONAL)));
+                SUBSCRIPTION_NOTICE_OPTIONAL),
+            NotificationType.COLLECTION_REMINDER, new Definition(NotificationType.COLLECTION_REMINDER,
+                CollectionReminderEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COLLECTION_REMINDER_VARIABLES,
+                COLLECTION_REMINDER_OPTIONAL)));
     }
 
     NotificationTemplateCatalog(Map<NotificationType, Definition> definitions) {

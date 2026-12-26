@@ -4,6 +4,7 @@ import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
   CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, OpeningReceivable, ReceivableDetail, ReceivableListParams, ReceivablesPage,
+  SentReminder,
 } from '../model/types'
 
 type ReceivablesByParty = Omit<AgingReport, 'items'> & {
@@ -61,6 +62,13 @@ export const receivablesApi = baseApi.injectEndpoints({
       query: ({ companyId, ...body }) => ({ url: companyPath(companyId, '/receivables/opening-balances/import'), method: 'POST', body }),
       invalidatesTags: (_result, _error, { validateOnly }) => (validateOnly ? [] : ['Receivable', 'Customer']),
     }),
+    /** Uno al día por cuenta: tras un 504, repetirlo no envía otro correo. Con `includeOverdue` cambian varias cuentas. */
+    sendCollectionReminder: build.mutation<SentReminder, ReceivableKey & { includeOverdue: boolean }>({
+      query: ({ companyId, invoiceId, ...body }) => ({
+        url: companyPath(companyId, `/receivables/${encodeURIComponent(invoiceId)}/reminders`), method: 'POST', body,
+      }),
+      invalidatesTags: ['Receivable'],
+    }),
     deleteOpeningReceivable: build.mutation<null, ReceivableKey>({
       query: ({ companyId, invoiceId }) => ({
         url: companyPath(companyId, `/receivables/opening-balances/${encodeURIComponent(invoiceId)}`), method: 'DELETE',
@@ -92,5 +100,5 @@ export const receivablesApi = baseApi.injectEndpoints({
 
 export const {
   useCreatePaymentMutation, useDeleteOpeningReceivableMutation, useGetCustomerBalancesQuery, useGetReceivableQuery,
-  useGetReceivablesByCustomerQuery, useGetReceivablesQuery, useImportOpeningReceivablesMutation,
+  useGetReceivablesByCustomerQuery, useGetReceivablesQuery, useImportOpeningReceivablesMutation, useSendCollectionReminderMutation,
 } = receivablesApi

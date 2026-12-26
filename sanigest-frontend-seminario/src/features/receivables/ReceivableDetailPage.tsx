@@ -28,6 +28,7 @@ import { registeredToast } from './model/texts'
 import { RECEIVABLES_DESCRIPTION, RECEIVABLES_TITLE } from './ReceivablesListPage'
 import { ReceivablesGuard } from './ReceivablesGuard'
 import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
+import { SendReminder } from './SendReminder'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import styles from '@/features/shared-ledger/Ledger.module.css'
 
@@ -79,13 +80,14 @@ function NotAReceivable({ invoiceId, listPath }: { invoiceId: string; listPath: 
 
 function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDetail; listPath: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCollect, canManage, canReadPayments } = useReceivablesAccess()
+  const { canCollect, canManage, canReadPayments, canRemind } = useReceivablesAccess()
   const { canRead: canReadInvoices } = useInvoicesAccess()
   const [paying, setPaying] = useState(false)
   const [toast, showToast] = useToast()
   const [remove] = useDeleteOpeningReceivableMutation()
   const canCollectIt = canCollect && hasBalance(r.balance)
   const canDelete = canManage && r.openingBalance && !hasBalance(r.collected)
+  const canRemindIt = canRemind && hasBalance(r.balance)
   const from: FromList = { from: `/receivables/${r.invoiceId}` }
   return (
     <Panel as="article" className={styles.panel}>
@@ -106,6 +108,7 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
         { label: 'Fecha de emisión', value: formatBusinessDate(r.issueDate) },
         { label: 'Fecha de vencimiento', value: formatBusinessDate(r.dueDate) },
         { label: 'Días de atraso', value: String(r.daysOverdue) },
+        ...(r.lastReminderOn ? [{ label: 'Último recordatorio', value: formatBusinessDate(r.lastReminderOn) }] : []),
         ...(r.openingBalance ? [] : [{
           label: 'Factura', value: featureFlags.mockReceivables || !canReadInvoices
             ? <Button variant="link" disabled title={featureFlags.mockReceivables ? MOCK_LINK_HINT : NO_INVOICES_ACCESS}>Ver factura</Button>
@@ -114,11 +117,15 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
       ]} />
       <PaymentHistory title="Historial de cobros" numberHeader="Recibo" payments={r.payments} canRead={canReadPayments}
         emptyText={NO_PAYMENTS} noAccessText={NO_PAYMENTS_ACCESS} />
-      {(canCollectIt || canDelete) && (
+      {(canCollectIt || canDelete || canRemindIt) && (
         <div className={styles.actions}>
           {canDelete && (
             <DeleteOpeningBalance number={r.invoiceNumber} party={r.customerName} conflict={HAS_COLLECTIONS} listPath={listPath}
               onDelete={() => remove({ companyId, invoiceId: r.invoiceId }).unwrap()} />
+          )}
+          {canRemindIt && (
+            <SendReminder receivable={r} companyId={companyId}
+              onSent={({ recipientEmail }) => showToast(`Recordatorio enviado a ${recipientEmail}`)} />
           )}
           {canCollectIt && <Button onClick={() => setPaying(true)}>Registrar cobro</Button>}
         </div>

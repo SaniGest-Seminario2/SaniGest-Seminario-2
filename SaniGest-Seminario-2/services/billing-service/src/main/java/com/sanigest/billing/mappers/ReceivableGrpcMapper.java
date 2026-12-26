@@ -24,6 +24,7 @@ import com.sanigest.billing.dtos.ReceivablePage;
 import com.sanigest.billing.dtos.ReceivableQuery;
 import com.sanigest.billing.dtos.ReceivableTotals;
 import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.SentReminder;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
 import com.sanigest.billing.enums.PaymentMethod;
@@ -47,6 +48,7 @@ import com.sanigest.contract.billing.v1.ReceivableResponse;
 import com.sanigest.contract.billing.v1.ReceivableSummary;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
+import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ImportRows;
@@ -251,8 +253,14 @@ public class ReceivableGrpcMapper {
             .setInvoiceVersion(detail.invoice().getVersion())
             .setIsrWithholdable(money(detail.withholdable().isr()))
             .setItbisWithholdable(money(detail.withholdable().itbis()));
+        if (detail.lastReminderOn() != null) builder.setLastReminderOn(detail.lastReminderOn().toString());
         detail.payments().forEach(p -> builder.addPayments(payment(p)));
         return builder.build();
+    }
+
+    public SendCollectionReminderResponse toResponse(SentReminder sent) {
+        return SendCollectionReminderResponse.newBuilder().setRecipientEmail(sent.recipientEmail())
+            .setDocuments(sent.documents()).setTotal(money(sent.total())).setSentOn(sent.sentOn().toString()).build();
     }
 
     public RegisterPaymentResponse toResponse(PaymentResult result) {

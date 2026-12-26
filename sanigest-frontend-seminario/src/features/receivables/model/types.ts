@@ -92,9 +92,14 @@ export type ReceivableDetail = ReceivableSummary & Withheld & {
   itbisWithholdable: string
   /** Versión de la factura: el cobro la envía para detectar cambios entre la lectura y el registro. */
   invoiceVersion: number
+  /** Fecha del último recordatorio de cobro enviado por correo; `null` si ninguno. */
+  lastReminderOn: string | null
   /** Vacío si no tiene `PAYMENTS_READ` (el servidor no los envía). */
   payments: Payment[]
 }
+
+/** Recordatorio de cobro enviado: a qué correo, cuántas cuentas lleva y cuánto suman. */
+export type SentReminder = { recipientEmail: string; documents: number; total: string; sentOn: string }
 
 /** Saldo a crédito de un cliente; `"0.00"` si no debe nada. */
 export type CustomerBalance = { customerId: string; outstandingBalance: string }

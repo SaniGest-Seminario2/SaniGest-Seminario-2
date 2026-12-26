@@ -27,5 +27,7 @@ public record ReceivableBody(
     String itbisWithheld,
     String isrWithholdable,
     String itbisWithholdable,
-    boolean openingBalance
+    boolean openingBalance,
+    /** Último recordatorio de cobro enviado; {@code null} si ninguno. */
+    String lastReminderOn
 ) {}

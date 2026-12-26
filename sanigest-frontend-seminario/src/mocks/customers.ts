@@ -85,9 +85,9 @@ function customersOf(companyId: number): CustomerDetail[] {
 }
 
 /** Para otros mocks (facturas): el cliente de los datos simulados con ese id, si existe. */
-export function findMockCustomer(companyId: number, id: string): Pick<CustomerDetail, 'fullName' | 'taxId' | 'status'> | null {
+export function findMockCustomer(companyId: number, id: string): Pick<CustomerDetail, 'fullName' | 'taxId' | 'status' | 'email'> | null {
   const customer = customersOf(companyId).find((c) => c.id === id)
-  return customer ? { fullName: customer.fullName, taxId: customer.taxId, status: customer.status } : null
+  return customer ? { fullName: customer.fullName, taxId: customer.taxId, status: customer.status, email: customer.email } : null
 }
 
 /** Para importar saldos: los clientes con los que se comparan las filas. */

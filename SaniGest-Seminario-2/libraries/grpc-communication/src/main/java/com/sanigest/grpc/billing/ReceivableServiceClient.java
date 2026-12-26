@@ -13,6 +13,8 @@ import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
 import com.sanigest.contract.billing.v1.ReceivableResponse;
 import com.sanigest.contract.billing.v1.ReceivableServiceGrpc;
+import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
+import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
 import com.sanigest.grpc.CorrelationId;
@@ -90,6 +92,12 @@ public class ReceivableServiceClient {
     public void deleteOpeningReceivable(DeleteOpeningReceivableRequest request, String authorization,
             StreamObserver<DeleteOpeningReceivableResponse> observer) {
         authenticatedStub(authorization).deleteOpeningReceivable(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. La respuesta es SENSIBLE y no se registra aquí. */
+    public void sendCollectionReminder(SendCollectionReminderRequest request, String authorization,
+            StreamObserver<SendCollectionReminderResponse> observer) {
+        authenticatedStub(authorization).sendCollectionReminder(request, observer);
     }
 
     private ReceivableServiceGrpc.ReceivableServiceStub authenticatedStub(String authorization) {
