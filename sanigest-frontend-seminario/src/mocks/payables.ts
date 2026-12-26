@@ -3,7 +3,7 @@ import { AMOUNT_OVER_BALANCE } from '@/features/shared-ledger/model/schemas'
 import { supplierPaymentSchema, toSupplierPaymentRequest } from '@/features/payables/model/schemas'
 import type {
   CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, PayableDetail, PayableSummary, PayablesTotals, PaymentStatus,
-  PurchaseType, SupplierPayment,
+  PurchaseType, SupplierPayment, Withholdable,
 } from '@/features/payables/model/types'
 import { PURCHASE_TYPES } from '@/features/purchases/model/types'
 import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/features/shared-ledger/model/aging'
@@ -12,6 +12,7 @@ import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import { findMockSupplier } from './suppliers'
+import { mockWithhold, withholdingRatesHandler, withholdingValuesOf } from './withholding'
 import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
@@ -29,7 +30,7 @@ import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS,
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes', 'purchaseVersion']
+const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes', 'purchaseVersion', 'withholding']
 export const MOCK_USER = 'Usuario de prueba'
 
 type Stored = {
@@ -133,6 +134,7 @@ function seed(companyId: number, today: string): CompanyStore {
         amount: toCents(amount) > toCents(balance) ? balance : amount, paymentDate, method: p.method,
         reference: p.method === 'TRANSFER' || p.method === 'CHECK' ? `REF-${pad(current.nextPayment, 4)}` : null,
         notes: null, createdBy: MOCK_USER, createdAt: `${paymentDate}T14:00:00.000Z`,
+        isrWithheld: '0.00', itbisWithheld: '0.00', net: toCents(amount) > toCents(balance) ? balance : amount, withholding: null,
       })
       stored.purchaseVersion += 1
       current.nextPayment += 1
@@ -177,7 +179,24 @@ function toSummary(s: Stored, today: string): PayableSummary {
   }
 }
 
-const toDetail = (s: Stored, today: string): PayableDetail => ({ ...toSummary(s, today), purchaseVersion: s.purchaseVersion, payments: [...s.payments] })
+const withheldOf = (s: Stored) => ({
+  isrWithheld: addMoney(...s.payments.map((p) => p.isrWithheld)), itbisWithheld: addMoney(...s.payments.map((p) => p.itbisWithheld)),
+})
+
+/** Los importes de ejemplo llevan ITBIS del 18 %; solo los gastos son servicios. */
+function withholdableOf(companyId: number, s: Stored): Withholdable {
+  const net = fromCents((toCents(s.total) * 100n) / 118n)
+  const used = (tax: 'isr' | 'itbis') => addMoney(...s.payments.map((p) => p.withholding?.[tax]?.base ?? '0.00'))
+  return {
+    isrBase: subtractMoney(s.type === 'EXPENSE' ? net : '0.00', used('isr')), itbisBase: subtractMoney(subtractMoney(s.total, net), used('itbis')),
+    isrConcept: (s.payments.find((p) => p.withholding?.isr)?.withholding?.isr?.concept ?? null) as Withholdable['isrConcept'],
+    supplierTaxId: findMockSupplier(companyId, s.supplierId)?.taxId ?? null,
+  }
+}
+
+const toDetail = (companyId: number, s: Stored, today: string): PayableDetail => ({
+  ...toSummary(s, today), purchaseVersion: s.purchaseVersion, payments: [...s.payments], ...withheldOf(s), withholdable: withholdableOf(companyId, s),
+})
 
 function totalsOf(rows: readonly PayableSummary[], payments: readonly SupplierPayment[], todayDate: string): PayablesTotals {
   const sum = (filter: (r: PayableSummary) => boolean) => addMoney(...rows.filter(filter).map((r) => r.balance))
@@ -196,7 +215,7 @@ const invalid = (errors: readonly string[]) => respond(400, false, 'Error de val
 // === Validación del pago ===
 
 /** Errores `campo: mensaje` del cuerpo del pago, o la solicitud normalizada. El saldo se compara aparte. */
-function validatePayment(raw: unknown, s: Stored, todayDate: string): { errors: string[] } | { request: CreateSupplierPaymentRequest } {
+function validatePayment(raw: unknown, s: Stored, todayDate: string, { isrBase, itbisBase }: Withholdable): { errors: string[] } | { request: CreateSupplierPaymentRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
   const errors = new Map<string, string>()
@@ -211,11 +230,12 @@ function validatePayment(raw: unknown, s: Stored, todayDate: string): { errors: 
   const version = body.purchaseVersion
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) add('purchaseVersion', 'Es obligatorio y debe ser un entero')
   // El saldo se valida después del 409: con la compra ya pagada, el motivo es el conflicto, no el monto.
-  const parsed = supplierPaymentSchema({ balance: '9999999999999.99', documentDate: s.documentDate, today: todayDate }).safeParse({
+  const parsed = supplierPaymentSchema({ balance: '9999999999999.99', documentDate: s.documentDate, today: todayDate, available: { isr: isrBase, itbis: itbisBase } }).safeParse({
     amount: text(body.amount), paymentDate: text(body.paymentDate), method: body.method,
     account: text(body.account), reference: text(body.reference), notes: text(body.notes),
+    isrWithheld: '0.00', itbisWithheld: '0.00', ...withholdingValuesOf(body.withholding),
   })
-  for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0] ?? 'body'), issue.message)
+  for (const issue of parsed.error?.issues ?? []) add(issue.path.join('.') || 'body', issue.message)
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
   return { request: toSupplierPaymentRequest(parsed.data, version as number) }
 }
@@ -226,6 +246,7 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
   const base = `${apiBaseUrl}/companies/:companyId`
   const payablesOf = (current: CompanyStore) => current.rows.filter((s) => s.kind === 'CREDIT')
   return [
+    withholdingRatesHandler(),
     http.get(`${base}/payables`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -304,7 +325,7 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
       if (typeof companyId !== 'number') return companyId
       const todayDate = todayIso(now())
       const found = payablesOf(companyStore(companyId, todayDate)).find((s) => s.purchaseId === params.purchaseId)
-      return found ? respond(200, true, 'Cuenta por pagar obtenida', toDetail(found, todayDate)) : respond(404, false, NOT_FOUND, null)
+      return found ? respond(200, true, 'Cuenta por pagar obtenida', toDetail(companyId, found, todayDate)) : respond(404, false, NOT_FOUND, null)
     }),
     http.post(`${base}/purchases/:purchaseId/payments`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -321,22 +342,31 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
       if (repeated) return respond(201, true, 'Pago registrado correctamente', repeated)
       const found = payablesOf(current).find((s) => s.purchaseId === params.purchaseId)
       if (!found) return respond(404, false, NOT_FOUND, null)
-      const result = validatePayment(body, found, todayDate)
+      const result = validatePayment(body, found, todayDate, withholdableOf(companyId, found))
       if ('errors' in result) return invalid(result.errors)
       const balance = balanceOf(found)
       if (!hasBalance(balance) || result.request.purchaseVersion !== found.purchaseVersion) return maskedConflict()
       if (toCents(result.request.amount) > toCents(balance)) return invalid([`amount: ${AMOUNT_OVER_BALANCE}`])
+      const { withholding, errors } = mockWithhold(result.request.withholding, {
+        taxId: findMockSupplier(companyId, found.supplierId)?.taxId ?? null, ncf: found.ncf, date: result.request.paymentDate,
+      })
+      if (errors.length > 0) return invalid(errors)
+      const isrWithheld = withholding.isr?.amount ?? '0.00'
+      const itbisWithheld = withholding.itbis?.amount ?? '0.00'
       const n = current.nextPayment
       const payment: SupplierPayment = {
         id: crypto.randomUUID(), number: voucherNumber(n), amount: result.request.amount, paymentDate: result.request.paymentDate,
-        method: result.request.method, reference: result.request.reference ?? null, notes: result.request.notes ?? null,
-        createdBy: user, createdAt: now().toISOString(),
+        method: result.request.method ?? null, reference: result.request.reference ?? null, notes: result.request.notes ?? null,
+        createdBy: user, createdAt: now().toISOString(), isrWithheld, itbisWithheld,
+        net: subtractMoney(subtractMoney(result.request.amount, isrWithheld), itbisWithheld),
+        withholding: result.request.withholding ? withholding : null,
       }
       current.nextPayment += 1
       found.payments.push(payment)
       found.purchaseVersion += 1
       const response: CreateSupplierPaymentResponse = {
         payment, balance: balanceOf(found), paymentStatus: statusOf(found), purchaseVersion: found.purchaseVersion,
+        ...withheldOf(found), withholdable: withholdableOf(companyId, found),
       }
       current.idempotency.set(key, response)
       return respond(201, true, 'Pago registrado correctamente', response)

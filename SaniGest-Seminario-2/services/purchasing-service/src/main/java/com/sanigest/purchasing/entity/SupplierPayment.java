@@ -3,6 +3,7 @@ package com.sanigest.purchasing.entity;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -59,6 +60,10 @@ public class SupplierPayment {
     @Column(updatable = false, length = 500)
     private String notes;
 
+    /** {@code null} si no se retuvo nada ({@link #getWithholding}). */
+    @Embedded
+    private Withholding withholding;
+
     /** Clave del registro; única por empresa (índice en db/payables.sql). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
@@ -77,7 +82,7 @@ public class SupplierPayment {
 
     public static SupplierPayment create(Purchase purchase, String number, BigDecimal amount, LocalDate paymentDate,
             SupplierPaymentMethod method, UUID accountId, String reference, String notes, UUID idempotencyKey,
-            UUID createdBy, String createdByName) {
+            UUID createdBy, String createdByName, Withholding withholding) {
         var payment = new SupplierPayment();
         payment.id = UUID.randomUUID();
         payment.companyId = purchase.getCompanyId();
@@ -89,6 +94,7 @@ public class SupplierPayment {
         payment.accountId = Objects.requireNonNull(accountId, "accountId");
         payment.reference = reference;
         payment.notes = notes;
+        payment.withholding = Objects.requireNonNull(withholding, "withholding");
         payment.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         payment.createdBy = Objects.requireNonNull(createdBy, "createdBy");
         payment.createdByName = Objects.requireNonNull(createdByName, "createdByName");
@@ -105,7 +111,12 @@ public class SupplierPayment {
     public long getCompanyId() { return companyId; }
     public UUID getPurchaseId() { return purchaseId; }
     public String getNumber() { return number; }
+    /** Lo que baja el saldo, con lo retenido. */
     public BigDecimal getAmount() { return amount; }
+    /** Vacía si no se retuvo nada; nunca {@code null}. */
+    public Withholding getWithholding() { return withholding == null ? new Withholding() : withholding; }
+    /** El dinero que recibió el proveedor. */
+    public BigDecimal getPaidOut() { return amount.subtract(getWithholding().getTotal()); }
     public LocalDate getPaymentDate() { return paymentDate; }
     public SupplierPaymentMethod getMethod() { return method; }
     public UUID getAccountId() { return accountId; }

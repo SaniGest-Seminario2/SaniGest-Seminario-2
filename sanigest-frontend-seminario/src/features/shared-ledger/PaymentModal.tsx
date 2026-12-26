@@ -1,20 +1,27 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch, type Control, type UseFormSetValue } from 'react-hook-form'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
+import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
-import { Actions, Alert, Button, Modal, MoneyInput, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
+import { Actions, Alert, Button, CheckboxField, Modal, MoneyInput, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
 import { AccountField } from './AccountField'
 import {
-  AMOUNT_OVER_BALANCE, balanceAfter, ledgerPaymentSchema, NOTES_MAX, PAYMENT_FORM_FIELDS, paymentFormDefaults, REFERENCE_MAX,
-  toLedgerPaymentFields, type LedgerPaymentMessages, type PaymentFormOutput, type PaymentFormValues,
+  AMOUNT_OVER_BALANCE, balanceAfter, isOnlyWithheld, ledgerPaymentSchema, NOTES_MAX, PAYMENT_FORM_FIELDS, paymentFormDefaults, receivedOf,
+  REFERENCE_MAX, toLedgerPaymentFields, type LedgerPaymentMessages, type PaymentFormOutput, type PaymentFormValues, type WithholdingLimits,
 } from './model/schemas'
 import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type LedgerPaymentFields, type PaymentStatus } from './model/types'
+import { WithholdingFields } from './WithholdingFields'
+import type { Bases, IsrConcept, WithholdingValues } from './model/withholding'
 import styles from './Ledger.module.css'
+
+export const CUSTOMER_WITHHELD = 'El cliente retuvo impuestos'
+export const CUSTOMER_WITHHELD_HINT = 'Si descontó ISR o ITBIS y te entregó la constancia. Ese importe también salda la factura.'
+export const ONLY_WITHHELD = 'Todo el monto es retención: la factura se salda sin que entre dinero.'
 
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
 
@@ -29,7 +36,17 @@ export type LedgerAccount = {
   minDate: string
   version: number
   paymentStatus: PaymentStatus
+  withholding: AccountWithholding
 }
+
+/** Lo que falta por retener y, en un pago a proveedor, lo que orienta la elección. */
+export type AccountWithholding =
+  | (WithholdingLimits & { by: 'customer' })
+  | (WithholdingLimits & {
+    by: 'company'; usedIsrConcept: IsrConcept | null; supplierTaxId: string | null; ncf: string | null
+    /** Las bases que corresponden a un pago de ese monto. */
+    propose: (amount: string) => Bases
+  })
 
 /** Textos propios del módulo (cobro o pago). */
 export type PaymentModalTexts = {
@@ -122,11 +139,17 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
   const a = config.describe(data)
   const [today] = useState(() => todayIso())
   const { control, register, handleSubmit, setError, setValue, trigger, getValues, formState: { errors } } = useForm<PaymentFormValues, unknown, PaymentFormOutput>({
-    resolver: zodResolver(ledgerPaymentSchema({ balance: a.balance, minDate: a.minDate, today }, texts.messages)),
+    resolver: zodResolver(ledgerPaymentSchema({ balance: a.balance, minDate: a.minDate, today, withholding: a.withholding }, texts.messages)),
     defaultValues: paymentFormDefaults({ balance: a.balance, today }),
     mode: 'onChange',
   })
-  const [amount, method] = useWatch({ control, name: ['amount', 'method'] })
+  const [amount, method, paymentDate, withholds, isrWithheld, itbisWithheld] = useWatch({
+    control, name: ['amount', 'method', 'paymentDate', 'withholds', 'isrWithheld', 'itbisWithheld'],
+  })
+  const byCustomer = { amount, withholds, isrWithheld, itbisWithheld }
+  const onlyWithheld = isOnlyWithheld(byCustomer)
+  const w = a.withholding
+  const canWithhold = toCents(w.isr) > 0n || toCents(w.itbis) > 0n
   const after = balanceAfter(a.balance, amount)
   const idempotency = useIdempotencyKey()
   const create = config.useCreate()
@@ -173,7 +196,7 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
 
   const [submit, saving] = useSingleSubmit(send)
   const onSubmit = handleSubmit((values) => submit(config.toRequest(toLedgerPaymentFields(values), a.version)))
-  const needsReference = METHODS_WITH_REFERENCE.includes(method)
+  const needsReference = !onlyWithheld && METHODS_WITH_REFERENCE.includes(method)
 
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate className={styles.paymentForm}>
@@ -203,13 +226,42 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
       </p>
       <TextField label="Fecha" type="date" required min={a.minDate} max={today} disabled={paid}
         hint={texts.dateHint(formatBusinessDate(a.minDate))} error={errors.paymentDate?.message} {...register('paymentDate')} />
-      <SelectField label="Método" required options={METHOD_OPTIONS} disabled={paid} error={errors.method?.message} {...register('method')} />
-      <Controller control={control} name="account" render={({ field, fieldState }) => (
-        <AccountField method={method} {...field} disabled={paid} error={fieldState.error?.message}
-          onSuggest={(id) => setValue('account', id, { shouldValidate: id !== '' })} />
-      )} />
+      {canWithhold && w.by === 'company' && (
+        <WithholdingFields control={control as unknown as Control<WithholdingValues>} setValue={setValue as unknown as UseFormSetValue<WithholdingValues>}
+          date={paymentDate} amount={amount} proposed={w.propose(amount)} available={w} usedIsrConcept={w.usedIsrConcept}
+          supplierTaxId={w.supplierTaxId} ncf={w.ncf} disabled={paid} />
+      )}
+      {canWithhold && w.by === 'customer' && (
+        <div className={styles.withholding}>
+          <CheckboxField label={CUSTOMER_WITHHELD} hint={CUSTOMER_WITHHELD_HINT} disabled={paid} {...register('withholds')} />
+          {withholds && (
+            <>
+              <div className={styles.withholdingGrid}>
+                <Controller control={control} name="isrWithheld" render={({ field, fieldState }) => (
+                  <MoneyInput label="ISR retenido" {...field} error={fieldState.error?.message} />
+                )} />
+                <Controller control={control} name="itbisWithheld" render={({ field, fieldState }) => (
+                  <MoneyInput label="ITBIS retenido" {...field} error={fieldState.error?.message} />
+                )} />
+              </div>
+              <p className={styles.after} aria-live="polite">
+                {onlyWithheld ? ONLY_WITHHELD : <>Dinero que entra: <strong>{formatMoney(receivedOf(byCustomer))}</strong></>}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+      {!onlyWithheld && (
+        <>
+          <SelectField label="Método" required options={METHOD_OPTIONS} disabled={paid} error={errors.method?.message} {...register('method')} />
+          <Controller control={control} name="account" render={({ field, fieldState }) => (
+            <AccountField method={method} {...field} disabled={paid} error={fieldState.error?.message}
+              onSuggest={(id) => setValue('account', id, { shouldValidate: id !== '' })} />
+          )} />
+        </>
+      )}
       <TextField label="Referencia" placeholder="Ej.: 000123456" required={needsReference} maxLength={REFERENCE_MAX} disabled={paid} autoComplete="off"
-        hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.reference?.message} {...register('reference')} />
+        hint={needsReference ? 'Número de la transferencia o del cheque.' : onlyWithheld ? 'Número de la constancia de retención.' : undefined} error={errors.reference?.message} {...register('reference')} />
       <TextAreaField label="Notas" placeholder="Información adicional..." maxLength={NOTES_MAX} rows={3} disabled={paid} error={errors.notes?.message} {...register('notes')} />
       <Actions>
         <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>

@@ -2,7 +2,10 @@ import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, DataTable, type Column } from '@/shared/ui'
 import { PAYMENT_METHOD_LABELS, type LedgerPayment } from './model/types'
+import { hasWithheld } from './model/withholding'
 import styles from './Ledger.module.css'
+
+export const ONLY_WITHHOLDING = 'Solo retención'
 
 type Props = {
   /** "Historial de cobros" o "Historial de pagos": título y nombre de la región. */
@@ -21,9 +24,14 @@ export function PaymentHistory({ title, numberHeader, payments, canRead, emptyTe
   const columns: readonly Column<LedgerPayment>[] = [
     { key: 'number', header: numberHeader, render: (p) => p.number },
     { key: 'date', header: 'Fecha', render: (p) => formatBusinessDate(p.paymentDate) },
-    { key: 'method', header: 'Método', render: (p) => PAYMENT_METHOD_LABELS[p.method] },
+    { key: 'method', header: 'Método', render: (p) => (p.method ? PAYMENT_METHOD_LABELS[p.method] : ONLY_WITHHOLDING) },
     { key: 'reference', header: 'Referencia', render: (p) => p.reference ?? '—' },
     { key: 'amount', header: 'Monto', render: (p) => formatMoney(p.amount) },
+    ...(payments.some(hasWithheld) ? [
+      { key: 'isr', header: 'ISR retenido', render: (p: LedgerPayment) => formatMoney(p.isrWithheld) },
+      { key: 'itbis', header: 'ITBIS retenido', render: (p: LedgerPayment) => formatMoney(p.itbisWithheld) },
+      { key: 'net', header: 'Dinero', render: (p: LedgerPayment) => formatMoney(p.net) },
+    ] : []),
     { key: 'createdBy', header: 'Registrado por', render: (p) => p.createdBy },
   ]
   return (

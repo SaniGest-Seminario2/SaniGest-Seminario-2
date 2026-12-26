@@ -85,7 +85,7 @@ public class PurchaseGatewayController {
 
     static final Set<String> COMMON_PROPERTIES = Set.of("type", "supplierId", "documentDate", "supplierInvoiceNumber",
         "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "status", "paymentMethod", "paymentAccount",
-        "paymentReference", "costType");
+        "paymentReference", "costType", "withholding");
     static final Map<PurchaseType, Set<String>> TYPE_PROPERTIES = Map.of(
         PurchaseType.PURCHASE_TYPE_PURCHASE, Set.of("lines", "receptionStatus", "warehouse"),
         PurchaseType.PURCHASE_TYPE_ASSET, Set.of("lines", "assetCategory", "servicesAmount"),
@@ -452,6 +452,11 @@ public class PurchaseGatewayController {
                 .setUnitCost(lineShape.optionalText(line, "unitCost"))
                 .setDiscountPercent(lineShape.optionalText(line, "discountPercent"))
                 .setItbisRate(lineShape.optionalText(line, "itbisRate")));
+        }
+
+        var withholding = PayableRestMapper.withholding(shape, json);
+        if (withholding != null) {
+            builder.setWithholding(withholding);
         }
 
         var expense = shape.optionalObject(json, "expense");

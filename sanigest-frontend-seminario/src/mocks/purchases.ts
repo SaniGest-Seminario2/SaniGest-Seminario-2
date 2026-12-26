@@ -26,6 +26,7 @@ import { todayIso } from '@/shared/lib/businessDate'
 import { addQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
 import { findMockProduct } from './products'
 import { findMockSupplier } from './suppliers'
+import { mockWithhold, withholdingRatesHandler, withholdingValuesOf } from './withholding'
 import {
   companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond, splitVersion,
 } from './support'
@@ -177,6 +178,7 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
   const net = subtractMoney(amounts.subtotal, amounts.discount)
   const servicesAmount = (r.type === 'PURCHASE' ? undefined : r.servicesAmount) ?? (r.type === 'EXPENSE' ? net : '0.00')
   const registered = r.status === 'REGISTERED'
+  const { withholding } = mockWithhold(r.withholding, { taxId: null, ncf: null, date: r.documentDate })
   const balance = !registered ? '0.00' : s.balanceOverride ?? (r.paymentCondition === 'CREDIT' ? amounts.total : '0.00')
   const { credited, debited } = noteTotals(s)
   let paymentStatus: PaymentStatus | null = null
@@ -194,7 +196,7 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
     costType: r.costType ?? defaultCostType(r.type, r.type === 'EXPENSE' ? r.expense.category : 'OTHER'),
     goodsAmount: subtractMoney(net, servicesAmount), servicesAmount,
     ...amounts,
-    credited, debited, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
+    credited, debited, isrWithheld: withholding.isr?.amount ?? '0.00', itbisWithheld: withholding.itbis?.amount ?? '0.00', balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
   }
 }
 
@@ -323,7 +325,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
   const type = typeof body.type === 'string' ? body.type : ''
 
-  const allowed = new Set([...COMMON_FIELDS, ...(FIELDS_BY_TYPE[type] ?? [])])
+  const allowed = new Set([...COMMON_FIELDS, 'withholding', ...(FIELDS_BY_TYPE[type] ?? [])])
   for (const key of Object.keys(body)) if (!allowed.has(key)) add(key, NOT_ALLOWED)
   if (type === 'PURCHASE' && body.servicesAmount !== undefined) add('servicesAmount', NOT_ALLOWED)
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -333,6 +335,9 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
   if (body.status !== 'DRAFT' && body.status !== 'REGISTERED') add('status', 'Valor no permitido. Valores: DRAFT, REGISTERED')
   if (body.paymentCondition === 'CASH' && body.dueDate !== undefined) add('dueDate', 'Solo aplica con pago a crédito')
   if (body.paymentCondition === 'CREDIT') for (const key of CASH_PAYMENT_FIELDS) if (body[key] !== undefined) add(key, ONLY_CASH)
+  if (body.withholding !== undefined && (body.paymentCondition !== 'CASH' || body.status !== 'REGISTERED')) {
+    add('withholding', 'Solo al registrar un pago de contado')
+  }
   if (body.paymentAccount !== undefined && !UUID.test(text(body.paymentAccount))) add('paymentAccount', 'Debe ser un UUID')
   if (body.receiptType === 'OTRO' && body.ncf !== undefined) add('ncf', 'No aplica con este tipo de comprobante')
 
@@ -352,6 +357,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
     // Un borrador puede no traer el medio: el esquema del formulario siempre tiene uno.
     paymentMethod: (body.paymentMethod === undefined ? 'CASH' : text(body.paymentMethod)) as CashPaymentValues['paymentMethod'],
     paymentAccount: text(body.paymentAccount), paymentReference: text(body.paymentReference),
+    ...withholdingValuesOf(body.withholding),
     lines: rawLines.map((line) => {
       const l = (line ?? {}) as Record<string, unknown>
       return {
@@ -376,6 +382,8 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
   }
 
   const supplier = findMockSupplier(companyId, input.supplierId)
+  for (const error of mockWithhold(body.withholding as CreatePurchaseRequest['withholding'],
+    { taxId: supplier?.taxId ?? null, ncf: input.ncf, date: input.documentDate }).errors) add(error.split(': ')[0], error.split(': ').slice(1).join(': '))
   if (supplier && supplier.status !== 'ACTIVE') add('supplierId', 'El proveedor no está activo')
   if (type === 'PURCHASE') {
     input.lines.forEach((line, i) => {
@@ -398,6 +406,7 @@ const invalid = (errors: readonly string[]) => respond(400, false, 'Error de val
 export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
   const collection = `${apiBaseUrl}/companies/:companyId/purchases`
   return [
+    withholdingRatesHandler(),
     http.get(collection, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

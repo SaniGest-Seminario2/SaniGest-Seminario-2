@@ -9,6 +9,11 @@ import { ProductPicker } from '@/features/products/ProductPicker'
 import { SupplierPicker } from '@/features/products/SupplierPicker'
 import { CashPaymentFields } from '@/features/shared-ledger/CashPaymentFields'
 import type { CashPaymentValues } from '@/features/shared-ledger/model/cashPayment'
+import type { WithholdingValues } from '@/features/shared-ledger/model/withholding'
+import { WithholdingFields } from '@/features/shared-ledger/WithholdingFields'
+import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
+import { useGetSupplierQuery } from '@/features/suppliers/api/suppliersApi'
+import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatMoney } from '@/shared/lib/money'
@@ -19,7 +24,7 @@ import { defaultCostType, NATURE_LABELS, NATURES } from './model/costType'
 import { addDays, todayIso, toPurchaseFormValues, trimPercent } from './model/mappers'
 import {
   CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, registrationIssues, typeDefaults, TYPE_FIELDS,
-  WAREHOUSE_MAX, type PurchaseFormOutput, type PurchaseFormValues,
+  WAREHOUSE_MAX, withholdableOf, type PurchaseFormOutput, type PurchaseFormValues,
 } from './model/schemas'
 import { calculateExpense, calculateLine, sumAmounts } from './model/totals'
 import {
@@ -40,6 +45,7 @@ export const CASH_NOTICE = 'Al registrarla, el desembolso queda anotado en Ingre
 export const NCF_HINT = 'Obligatorio para registrar; un borrador puede guardarse sin él.'
 export const COST_TYPE_HINT = 'El que se declara en el 606. Proponemos el habitual; confirma con tu contador si dudas.'
 export const RECEPTION_HINT = 'Si llega por partes, elige pendiente y anota cada entrega en la pestaña Recepciones.'
+export const WITHHOLDING_HINT = 'Se aplica al registrar la operación: un borrador no la guarda.'
 const PENDING_NOTICE = 'La mercancía queda pendiente: sus existencias se suman al anotar cada entrega en Recepciones.'
 
 export type PurchaseSubmit = { values: PurchaseFormOutput; status: PurchaseStatus }
@@ -81,7 +87,9 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
   const [pendingType, setPendingType] = useState<PurchaseType | null>(null)
   const [savingAs, setSavingAs] = useState<PurchaseStatus | null>(null)
 
-  const [type, paymentCondition, receiptType, nature] = useWatch({ control, name: ['type', 'paymentCondition', 'receiptType', 'nature'] })
+  const [type, paymentCondition, receiptType, nature, servicesAmount, supplierId, documentDate, ncf, withholds] = useWatch({
+    control, name: ['type', 'paymentCondition', 'receiptType', 'nature', 'servicesAmount', 'supplierId', 'documentDate', 'ncf', 'withholds'],
+  })
   const watchedLines = useWatch({ control, name: 'lines' })
   const expense = useWatch({ control, name: 'expense' })
   const isExpense = type === 'EXPENSE'
@@ -90,6 +98,12 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
 
   const lineAmounts = watchedLines.map((line) => calculateLine(line))
   const totals = isExpense ? calculateExpense(expense) : sumAmounts(lineAmounts)
+
+  // Las tasas de retención las lee quien puede ver Cuentas por pagar.
+  const { canRead: canWithhold } = usePayablesAccess()
+  const { canRead: canReadSuppliers } = useSuppliersAccess()
+  const bases = withholdableOf({ type, nature, servicesAmount, lines: watchedLines, expense })
+  const supplier = useGetSupplierQuery({ companyId, id: supplierId }, { skip: !withholds || isCredit || !canReadSuppliers || supplierId === '' }).currentData
 
   // Tasas: la general de la configuración, 16% y exento; y la de un borrador guardado con otra configuración.
   const rates = [...new Set([itbisRate, '16.00', '0.00', ...initialValues.lines.map((l) => l.itbisRate), initialValues.expense.itbisRate])]
@@ -274,6 +288,15 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
               </div>
             )}
           </section>
+        )}
+
+        {!isCredit && canWithhold && (
+          <>
+            <h3 className={styles.section}>Retenciones</h3>
+            <WithholdingFields control={control as unknown as Control<WithholdingValues>}
+              setValue={setValue as unknown as UseFormSetValue<WithholdingValues>} date={documentDate} amount={totals.total} proposed={bases}
+              available={bases} supplierTaxId={supplier?.taxId ?? null} ncf={receiptType === 'OTRO' ? null : ncf} hint={WITHHOLDING_HINT} />
+          </>
         )}
 
         <h3 className={styles.section}>Documentación</h3>

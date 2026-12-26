@@ -206,6 +206,48 @@ class PayableGatewayControllerTest {
             .expectStatus().isNotFound();
     }
 
+    @Test
+    void theWithholdingTravelsWithThePayment() {
+        var body = paymentBody();
+        body.put("withholding", Map.of("isrConcept", "ISR_FEES", "isrBase", "300.00", "itbisConcept", "ITBIS_INDIVIDUAL",
+            "itbisBase", "54.00"));
+        pay(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.payment.isrWithheld").isEqualTo("45.00")
+            .jsonPath("$.data.payment.itbisWithheld").isEqualTo("0.00")
+            .jsonPath("$.data.payment.net").isEqualTo("455.00")
+            .jsonPath("$.data.payment.withholding.isr.concept").isEqualTo("ISR_FEES")
+            .jsonPath("$.data.payment.withholding.isr.rate").isEqualTo("15.00")
+            .jsonPath("$.data.payment.withholding.itbis").doesNotExist()
+            .jsonPath("$.data.isrWithheld").isEqualTo("45.00")
+            .jsonPath("$.data.withholdable.isrConcept").isEqualTo("ISR_FEES")
+            .jsonPath("$.data.withholdable.supplierTaxId").doesNotExist();
+        var sent = registered.getFirst().getWithholding();
+        assertEquals(WithholdingConcept.WITHHOLDING_CONCEPT_ISR_FEES, sent.getIsrConcept());
+        assertEquals("300.00", sent.getIsrBase());
+        assertEquals(WithholdingConcept.WITHHOLDING_CONCEPT_ITBIS_INDIVIDUAL, sent.getItbisConcept());
+        assertEquals("54.00", sent.getItbisBase());
+
+        // Un concepto de otro impuesto, un campo de más o algo que no es un objeto no llegan al servicio
+        body.put("withholding", Map.of("isrConcept", "ITBIS_SECURITY"));
+        pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
+            "withholding.isrConcept: Valor no permitido. Valores: ISR_RENT, ISR_FEES, ISR_OTHER, ISR_TECHNICAL");
+        body.put("withholding", Map.of("isrAmount", "45.00"));
+        pay(body, KEY).expectStatus().isBadRequest();
+        body.put("withholding", "45.00");
+        pay(body, KEY).expectStatus().isBadRequest();
+        assertEquals(1, registered.size());
+    }
+
+    @Test
+    void listsTheWithholdingRates() {
+        web.get().uri("/companies/10/withholding-rates").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].concept").isEqualTo("ISR_FEES")
+            .jsonPath("$.data[0].validFrom").isEqualTo("2026-07-01")
+            .jsonPath("$.data[0].rate").isEqualTo("15.00");
+        web.get().uri("/companies/10/withholding-rates").exchange().expectStatus().isUnauthorized();
+    }
+
     private static PayableSummary summary() {
         return PayableSummary.newBuilder().setPurchaseId(PURCHASE).setPurchaseNumber("CMP-000010")
             .setType(PurchaseType.PURCHASE_TYPE_EXPENSE).setConcept("Factura de luz").setSupplierId(SUPPLIER)
@@ -267,13 +309,30 @@ class PayableGatewayControllerTest {
         }
 
         @Override
+        public void listWithholdingRates(ListWithholdingRatesRequest request,
+                StreamObserver<ListWithholdingRatesResponse> observer) {
+            observer.onNext(ListWithholdingRatesResponse.newBuilder().addRates(WithholdingRate.newBuilder()
+                .setConcept(WithholdingConcept.WITHHOLDING_CONCEPT_ISR_FEES).setValidFrom("2026-07-01").setRate("15.00"))
+                .build());
+            observer.onCompleted();
+        }
+
+        @Override
         public void registerSupplierPayment(RegisterSupplierPaymentRequest request,
                 StreamObserver<RegisterSupplierPaymentResponse> observer) {
             registered.add(request);
             if (failed(observer)) return;
-            observer.onNext(RegisterSupplierPaymentResponse.newBuilder()
-                .setPayment(payment("PAG-000002").setAmount(request.getAmount()).setMethod(request.getMethod())
-                    .setReference(request.getReference()))
+            var payment = payment("PAG-000002").setAmount(request.getAmount()).setMethod(request.getMethod())
+                .setReference(request.getReference());
+            var response = RegisterSupplierPaymentResponse.newBuilder();
+            if (request.hasWithholding()) {
+                payment.setPaidOut("455.00").setWithholding(Withholding.newBuilder()
+                    .setIsrConcept(request.getWithholding().getIsrConcept()).setIsrRate("15.00")
+                    .setIsrBase(request.getWithholding().getIsrBase()).setIsrAmount("45.00"));
+                response.setIsrWithheld("45.00").setWithholdable(Withholdable.newBuilder()
+                    .setIsrConcept(request.getWithholding().getIsrConcept()));
+            }
+            observer.onNext(response.setPayment(payment)
                 .setBalance("1124.00").setPaymentStatus(PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_PARTIAL)
                 .setPurchaseVersion(request.getPurchaseVersion() + 1).build());
             observer.onCompleted();

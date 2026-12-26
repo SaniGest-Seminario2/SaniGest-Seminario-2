@@ -57,6 +57,7 @@ Leer el documento del área antes de modificarla.
 - [report-api.md](report-api.md) — Reportes financieros: estado de resultados y flujo de efectivo (gateway, analytics y billing).
 - [assistant-api.md](assistant-api.md) — Asistente: preguntas sobre los datos de la empresa según el rol (assistant-service).
 - [payable-api.md](payable-api.md) — Cuentas por pagar y pagos a proveedores (purchasing-service).
+- [withholdings.md](withholdings.md) — Retenciones de ITBIS e ISR: a proveedores y de clientes, tasas y reglas (purchasing y billing).
 
 ## Catálogo
 - [product-api.md](product-api.md) — API de productos y servicios (catalog-service).

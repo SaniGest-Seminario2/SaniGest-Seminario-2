@@ -58,6 +58,7 @@ class ReportGatewayControllerTest {
             .addLines(line("OPERATING", "INCOME", "Intereses bancarios", "5.00", true))
             .addLines(line("OPERATING", "EXPENSE", "Alquiler", "1120.00", false))
             .addLines(line("OPERATING", "EXPENSE", "Comisiones bancarias", "20.50", true))
+            .addLines(line("OPERATING", "EXPENSE", "Pago de impuestos", "100.00", true))
             .addLines(line("INVESTING", "EXPENSE", "Mobiliario", "700.00", false))
             .addLines(line("FINANCING", "INCOME", "Préstamo recibido", "900.00", true))
             .addLines(line("FINANCING", "EXPENSE", "Retiro de socios", "40.00", true))
@@ -87,6 +88,7 @@ class ReportGatewayControllerTest {
         return web.get().uri("/companies/10/reports/" + path).header("Authorization", "Bearer t").exchange();
     }
 
+    /** Tampoco el pago de impuestos: es dinero que se debía, no un gasto del período. */
     @Test
     void theIncomeStatementAddsOnlyManualOperatingMovements() {
         get("income-statement" + RANGE).expectStatus().isOk().expectBody()
@@ -117,11 +119,11 @@ class ReportGatewayControllerTest {
             .jsonPath("$.data.range.from").isEqualTo("2026-12-01")
             .jsonPath("$.data.operating.income.length()").isEqualTo(2)
             .jsonPath("$.data.operating.totalIncome").isEqualTo("305.00")
-            .jsonPath("$.data.operating.net").isEqualTo("-835.50")
+            .jsonPath("$.data.operating.net").isEqualTo("-935.50")
             .jsonPath("$.data.investing.income.length()").isEqualTo(0)
             .jsonPath("$.data.investing.net").isEqualTo("-700.00")
             .jsonPath("$.data.financing.net").isEqualTo("860.00")
-            .jsonPath("$.data.net").isEqualTo("-675.50")
+            .jsonPath("$.data.net").isEqualTo("-775.50")
             .jsonPath("$.data.openingBalance").isEqualTo("1000.00")
             .jsonPath("$.data.closingBalance").isEqualTo("324.50");
         assertTrue(statements.isEmpty());

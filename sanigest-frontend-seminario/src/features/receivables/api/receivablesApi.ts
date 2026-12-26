@@ -1,6 +1,6 @@
 import type { AgingReport, AgingReportParams, AgingRow } from '@/features/shared-ledger/model/agingReport'
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
-import { fromCents, toCents } from '@/shared/lib/decimal'
+import { fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
   CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, ReceivableDetail, ReceivableListParams, ReceivablesPage,
 } from '../model/types'
@@ -10,11 +10,12 @@ type ReceivablesByParty = Omit<AgingReport, 'items'> & {
 }
 
 /** La cuenta tras el cobro: saldo, estado y versión del servidor; el cobro se suma al historial si se muestra. */
-export function applyPayment(draft: ReceivableDetail, { payment, balance, paymentStatus, invoiceVersion }: CreatePaymentResponse): void {
+export function applyPayment(draft: ReceivableDetail, { payment, balance, ...rest }: CreatePaymentResponse): void {
   draft.collected = fromCents(toCents(draft.total) - toCents(draft.credited) - toCents(balance))
   draft.balance = balance
-  draft.paymentStatus = paymentStatus
-  draft.invoiceVersion = invoiceVersion
+  draft.isrWithholdable = subtractMoney(draft.isrWithholdable, payment.isrWithheld)
+  draft.itbisWithholdable = subtractMoney(draft.itbisWithholdable, payment.itbisWithheld)
+  Object.assign(draft, rest)
   if (toCents(balance) === 0n) draft.daysOverdue = 0
   if (!draft.payments.some((p) => p.id === payment.id)) draft.payments.push(payment)
 }

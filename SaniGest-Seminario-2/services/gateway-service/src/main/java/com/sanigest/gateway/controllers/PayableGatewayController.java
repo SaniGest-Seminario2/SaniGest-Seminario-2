@@ -5,6 +5,7 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
+import com.sanigest.contract.purchasing.v1.ListWithholdingRatesRequest;
 import com.sanigest.contract.purchasing.v1.PayableAging;
 import com.sanigest.contract.purchasing.v1.PayableSort;
 import com.sanigest.contract.purchasing.v1.PayableStatusFilter;
@@ -57,8 +58,9 @@ public class PayableGatewayController {
     static final String REGISTERED_MESSAGE = "Pago registrado correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
+    static final String RATES_MESSAGE = "Tasas de retención obtenidas";
     static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "account", "reference", "notes",
-        "purchaseVersion");
+        "purchaseVersion", "withholding");
 
     private final PayableServiceClient client;
 
@@ -172,9 +174,29 @@ public class PayableGatewayController {
     }
 
     /**
+     * Tasas de retención con la fecha desde la que rige cada una, también las anteriores; exige {@code PAYABLES_READ}.
+     * Segura de reintentar.
+     */
+    @GetMapping("/withholding-rates")
+    public Mono<ResponseEntity<ApiResponse<?>>> withholdingRates(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListWithholdingRatesRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListWithholdingRates", observer -> client.listWithholdingRates(request, authorization, observer),
+            HttpStatus.OK, RATES_MESSAGE, PayableRestMapper::withholdingRates);
+    }
+
+    /**
      * Registra un pago al proveedor; exige {@code PAYABLES_MANAGE}. Responde 201 con el pago y el nuevo saldo, también
      * cuando la clave ya se había usado (es el mismo pago). 409 si la compra ya está pagada o si
-     * {@code purchaseVersion} no es la vigente.
+     * {@code purchaseVersion} no es la vigente. {@code withholding} (opcional) lleva el concepto y la base de cada impuesto
+     * que se retiene; lo retenido va dentro de {@code amount} y lo calcula el servicio con la tasa de la fecha del pago.
      */
     @PostMapping("/purchases/{purchaseId}/payments")
     public Mono<ResponseEntity<ApiResponse<?>>> registerPayment(@PathVariable("companyId") String companyId,
@@ -197,7 +219,8 @@ public class PayableGatewayController {
             String amount = shape.requiredText(json, "amount");
             String paymentDate = shape.requiredText(json, "paymentDate");
             String method = shape.requiredText(json, "method");
-            var request = RegisterSupplierPaymentRequest.newBuilder()
+            var withholding = PayableRestMapper.withholding(shape, json);
+            var builder = RegisterSupplierPaymentRequest.newBuilder()
                 .setCompanyId(shape.companyId(companyId))
                 .setPurchaseId(purchaseId)
                 .setAmount(amount == null ? "" : amount)
@@ -209,8 +232,11 @@ public class PayableGatewayController {
                 .setReference(shape.optionalText(json, "reference"))
                 .setNotes(shape.optionalText(json, "notes"))
                 .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
-                .setIdempotencyKey(key)
-                .build();
+                .setIdempotencyKey(key);
+            if (withholding != null) {
+                builder.setWithholding(withholding);
+            }
+            var request = builder.build();
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }

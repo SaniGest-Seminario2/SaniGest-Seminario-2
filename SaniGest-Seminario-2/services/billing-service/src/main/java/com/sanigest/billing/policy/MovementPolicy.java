@@ -28,7 +28,8 @@ public final class MovementPolicy {
         MovementType.INCOME,
         List.of("Aportación de socios", "Préstamo recibido", "Intereses bancarios", "Otros ingresos"),
         MovementType.EXPENSE,
-        List.of("Retiro de socios", "Amortización de préstamo", "Comisiones bancarias", "Otros egresos"),
+        List.of("Retiro de socios", "Amortización de préstamo", "Comisiones bancarias",
+            "Pago de impuestos", "Otros egresos"),
         MovementType.INTERNAL_TRANSFER, List.of());
 
     static final String NOT_APPLICABLE = "No aplica a este tipo";

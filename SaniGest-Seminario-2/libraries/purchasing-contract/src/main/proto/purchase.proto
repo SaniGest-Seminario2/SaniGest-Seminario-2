@@ -187,6 +187,8 @@ message PurchaseInput {
   // Parte del importe sin ITBIS que son servicios; el resto son bienes. Vacío: todo en gastos, nada en activos. No se
   // admite en compras (son productos del catálogo).
   string services_amount = 21;
+  // Lo que se retiene al pagar de contado; solo al registrar con CASH (a crédito se retiene en cada pago).
+  WithholdingInput withholding = 22;
 }
 
 message CreatePurchaseRequest {
@@ -280,6 +282,9 @@ message PurchaseResponse {
   // saldo. Los demás importes son los de la factura y no cambian.
   string credited = 36;
   string debited = 37;
+  // Retenido al proveedor en sus pagos: está dentro de lo pagado, pero ese dinero se le debe a la DGII.
+  string isr_withheld = 38;
+  string itbis_withheld = 39;
 }
 
 message PurchaseSummary {
@@ -371,6 +376,38 @@ message PurchaseReceptions {
 message RegisterReceptionResponse {
   Reception reception = 1;
   PurchaseReceptions detail = 2;
+}
+
+// Por qué se retiene al pagar a un proveedor. ISR_*: porcentaje de los servicios sin ITBIS. ITBIS_*: porcentaje del ITBIS
+// facturado. Las tasas, en ListWithholdingRates.
+enum WithholdingConcept {
+  WITHHOLDING_CONCEPT_UNSPECIFIED = 0;        // No se retiene
+  WITHHOLDING_CONCEPT_ISR_RENT = 1;           // 01 del 606: alquileres
+  WITHHOLDING_CONCEPT_ISR_FEES = 2;           // 02: honorarios por servicios
+  WITHHOLDING_CONCEPT_ISR_OTHER = 3;          // 03: otras rentas
+  WITHHOLDING_CONCEPT_ISR_TECHNICAL = 4;      // 04: rentas presuntas (servicios técnicos)
+  WITHHOLDING_CONCEPT_ITBIS_INDIVIDUAL = 5;   // Persona física, proveedor informal o RST
+  WITHHOLDING_CONCEPT_ITBIS_PROFESSIONAL = 6; // Servicios profesionales y alquiler de equipos entre empresas
+  WITHHOLDING_CONCEPT_ITBIS_SECURITY = 7;     // Seguridad y vigilancia
+}
+
+// Concepto y base de cada impuesto, o ninguno de los dos. El importe lo calcula el servicio.
+message WithholdingInput {
+  WithholdingConcept isr_concept = 1;
+  string isr_base = 2;                        // > 0 y <= servicios sin ITBIS que faltan por retener
+  WithholdingConcept itbis_concept = 3;
+  string itbis_base = 4;                      // > 0 y <= ITBIS facturado que falta por retener
+}
+
+message Withholding {
+  WithholdingConcept isr_concept = 1;         // UNSPECIFIED: no se retuvo ISR
+  string isr_rate = 2;                        // Porcentaje aplicado; vacío sin concepto
+  string isr_base = 3;
+  string isr_amount = 4;
+  WithholdingConcept itbis_concept = 5;
+  string itbis_rate = 6;
+  string itbis_base = 7;
+  string itbis_amount = 8;
 }
 
 enum SupplierNoteKind {

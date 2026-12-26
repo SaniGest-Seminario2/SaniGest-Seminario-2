@@ -5,10 +5,13 @@ import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
+import com.sanigest.contract.purchasing.v1.ListWithholdingRatesRequest;
+import com.sanigest.contract.purchasing.v1.ListWithholdingRatesResponse;
 import com.sanigest.contract.purchasing.v1.PayableResponse;
 import com.sanigest.contract.purchasing.v1.PayableServiceGrpc;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentRequest;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentResponse;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.purchasing.mappers.PayableGrpcMapper;
@@ -36,6 +39,7 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
     private static final String LIST = "ListPayables";
     private static final String BY_SUPPLIER = "ListPayablesBySupplier";
     private static final String GET = "GetPayable";
+    private static final String RATES = "ListWithholdingRates";
     private static final String REGISTER = "RegisterSupplierPayment";
 
     private final PayableGrpcMapper mapper;
@@ -70,6 +74,15 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
             var purchaseId = mapper.toPurchaseId(request);
             return mapper.toResponse(payables.get(request.getCompanyId(), purchaseId, bearer()));
         }, listener(GET));
+    }
+
+    @Override
+    public void listWithholdingRates(ListWithholdingRatesRequest request,
+            StreamObserver<ListWithholdingRatesResponse> observer) {
+        GrpcUnaryHandler.unary(log, RATES, observer, () -> {
+            if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+            return mapper.toRatesResponse(payables.withholdingRates(request.getCompanyId(), bearer()));
+        }, listener(RATES));
     }
 
     /** La respuesta se emite después del commit (o es el pago ya registrado con la misma clave). */

@@ -48,7 +48,9 @@ class PayableFacadeTest {
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
     private final PayableService service = mock(PayableService.class);
-    private final PayableFacade facade = new PayableFacade(users, permissions, service, new BusinessCalendar(CLOCK));
+    private final WithholdingService withholdings = mock(WithholdingService.class);
+    private final PayableFacade facade = new PayableFacade(users, permissions, service, new BusinessCalendar(CLOCK),
+        withholdings);
 
     @BeforeEach
     void actor() {
@@ -134,7 +136,7 @@ class PayableFacadeTest {
     @Test
     void detailRequiresTheReadPermissionOfItsType() {
         var expense = stored(PurchaseType.EXPENSE);
-        when(service.get(10, ID, TODAY)).thenReturn(new PayableDetail(expense, List.of(), TODAY));
+        when(service.get(10, ID, TODAY)).thenReturn(new PayableDetail(expense, List.of(), TODAY, null));
 
         grant("PAYABLES_READ", "PURCHASES_READ");
         assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.get(10, ID, TOKEN)));

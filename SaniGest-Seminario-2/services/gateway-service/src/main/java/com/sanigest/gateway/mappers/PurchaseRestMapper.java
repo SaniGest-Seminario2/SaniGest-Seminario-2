@@ -199,7 +199,9 @@ public final class PurchaseRestMapper {
             r.getVersion(),
             r.getCreatedBy(),
             r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null);
+            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
+            r.getIsrWithheld(),
+            r.getItbisWithheld());
     }
 
     public static PurchaseReceptionsBody receptions(PurchaseReceptions r) {

@@ -46,7 +46,7 @@ Respuesta: `{ items, page, size, totalElements, totalPages, summary }`.
 ## `GET /companies/{companyId}/payables/{purchaseId}`
 
 Los campos de la fila, `purchaseVersion` y `payments[]` (`id, number, amount, paymentDate, method, reference, notes,
-createdBy, createdAt`). **404** si no existe, es borrador, es de contado o es de otra empresa.
+createdBy, createdAt, isrWithheld, itbisWithheld, net, withholding`) y `withholdable`. **404** si no existe, es borrador, es de contado o es de otra empresa.
 
 ## `POST /companies/{companyId}/purchases/{purchaseId}/payments`
 
@@ -58,6 +58,7 @@ Cabecera `Idempotency-Key` (UUID, obligatoria). Cuerpo, solo:
 
 - `account`: id de la cuenta de dinero, obligatoria.
 - `method`: `CASH | TRANSFER | CARD | CHECK`. `reference` obligatoria con `TRANSFER` y `CHECK`, ≤ 50; `notes` ≤ 500.
+- `withholding` (opcional): `isrConcept, isrBase, itbisConcept, itbisBase`; `amount` incluye lo retenido ([reglas](../../../../../SaniGest-Seminario-2/docs/withholdings.md)).
 - `amount` > 0 y ≤ saldo; `paymentDate` ≥ `documentDate` y ≤ hoy.
 - **201** `{ payment, balance, paymentStatus, purchaseVersion }`. La misma clave devuelve el primer resultado.
 - **409** si está pagada o `purchaseVersion` no es la vigente (mensaje enmascarado, igual que en cobros).
@@ -79,6 +80,8 @@ Cabecera `Idempotency-Key` (UUID, obligatoria). Cuerpo, solo:
   `supplierId`, `from` y `to` en la URL. `includePaid=true` solo se envía sin `status`. `sort` no se envía.
 - **Antigüedad por proveedor** (`/payables/by-supplier`, `shared-ledger/AgingReportView.tsx`): cada importe abre el listado con ese
   proveedor y ese tramo. "Exportar CSV" exige `REPORTS_EXPORT`, recorre las páginas y lleva la fecha `asOf` en el nombre.
+- **Retenciones** (`shared-ledger/WithholdingFields.tsx`, `shared-ledger/model/withholding.ts`): las tasas vienen de
+  `GET /withholding-rates` y se aplica la vigente en la fecha del pago. Lo calculado es una vista previa; vale lo del servidor.
 - **Respuesta del POST**: actualiza el detalle en caché (`api/payablesApi.ts#applySupplierPayment`) e invalida
   `Payable` (listado y `summary`), `Purchase` (ficha y listado de compras) y `Supplier` ("Balance pendiente").
 - **Idempotencia y errores**: el modal es el de Cobrar (`features/shared-ledger/PaymentModal.tsx`). 504 → "Reintentar"

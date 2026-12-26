@@ -6,8 +6,9 @@ import com.sanigest.purchasing.entity.SupplierPayment;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Ficha: el registro, sus pagos y el "hoy" con que se calcula el atraso. */
-public record PayableDetail(Purchase purchase, List<SupplierPayment> payments, LocalDate today) {
+/** Ficha: el registro, sus pagos, el "hoy" con que se calcula el atraso y lo que falta por retener. */
+public record PayableDetail(Purchase purchase, List<SupplierPayment> payments, LocalDate today,
+        Withholdable withholdable) {
 
     public PayableDetail {
         payments = List.copyOf(payments);

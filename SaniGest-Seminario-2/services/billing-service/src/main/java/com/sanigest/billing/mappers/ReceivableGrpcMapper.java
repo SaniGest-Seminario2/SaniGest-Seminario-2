@@ -141,7 +141,9 @@ public class ReceivableGrpcMapper {
             blankToNull(request.getReference()),
             blankToNull(request.getNotes()),
             request.getInvoiceVersion(),
-            uuid(request.getIdempotencyKey(), "idempotencyKey", errors));
+            uuid(request.getIdempotencyKey(), "idempotencyKey", errors),
+            decimal(request.getIsrWithheld(), "isrWithheld", errors),
+            decimal(request.getItbisWithheld(), "itbisWithheld", errors));
         PaymentPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
@@ -192,6 +194,8 @@ public class ReceivableGrpcMapper {
             .setTotal(money(i.getTotal()))
             .setCollected(money(i.getCollected()))
             .setCredited(money(i.getCredited()))
+            .setIsrWithheld(money(i.getIsrWithheld()))
+            .setItbisWithheld(money(i.getItbisWithheld()))
             .setBalance(money(i.getBalance()))
             .setPaymentStatus(paymentStatus(i))
             .setDaysOverdue(i.getBalance().signum() > 0 ? BusinessCalendar.daysOverdue(i.getDueDate(), today) : 0)
@@ -220,7 +224,9 @@ public class ReceivableGrpcMapper {
     public ReceivableResponse toResponse(ReceivableDetail detail) {
         var builder = ReceivableResponse.newBuilder()
             .setReceivable(toSummary(detail.invoice(), detail.today()))
-            .setInvoiceVersion(detail.invoice().getVersion());
+            .setInvoiceVersion(detail.invoice().getVersion())
+            .setIsrWithholdable(money(detail.withholdable().isr()))
+            .setItbisWithholdable(money(detail.withholdable().itbis()));
         detail.payments().forEach(p -> builder.addPayments(payment(p)));
         return builder.build();
     }
@@ -232,6 +238,8 @@ public class ReceivableGrpcMapper {
             .setBalance(money(invoice.getBalance()))
             .setPaymentStatus(paymentStatus(invoice))
             .setInvoiceVersion(invoice.getVersion())
+            .setIsrWithheld(money(invoice.getIsrWithheld()))
+            .setItbisWithheld(money(invoice.getItbisWithheld()))
             .build();
     }
 
@@ -241,10 +249,15 @@ public class ReceivableGrpcMapper {
             .setNumber(p.getNumber())
             .setAmount(money(p.getAmount()))
             .setPaymentDate(p.getPaymentDate().toString())
-            .setMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, p.getMethod()))
+            .setIsrWithheld(money(p.getIsrWithheld()))
+            .setItbisWithheld(money(p.getItbisWithheld()))
+            .setReceived(money(p.getReceived()))
             .setReference(orEmpty(p.getReference()))
             .setNotes(orEmpty(p.getNotes()))
             .setCreatedBy(p.getCreatedByName());
+        if (p.getMethod() != null) {
+            builder.setMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, p.getMethod()));
+        }
         if (p.getCreatedAt() != null) builder.setCreatedAt(timestamp(p.getCreatedAt()));
         return builder.build();
     }

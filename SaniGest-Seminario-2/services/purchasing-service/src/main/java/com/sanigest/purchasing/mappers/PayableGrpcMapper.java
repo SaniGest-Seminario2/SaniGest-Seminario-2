@@ -19,6 +19,7 @@ import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
+import com.sanigest.contract.purchasing.v1.ListWithholdingRatesResponse;
 import com.sanigest.contract.purchasing.v1.PageInfo;
 import com.sanigest.contract.purchasing.v1.PayableResponse;
 import com.sanigest.contract.purchasing.v1.PayableSummary;
@@ -36,18 +37,23 @@ import com.sanigest.purchasing.dtos.PayableTotals;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
 import com.sanigest.purchasing.dtos.SupplierAgingPage;
 import com.sanigest.purchasing.dtos.SupplierPaymentResult;
+import com.sanigest.purchasing.dtos.Withholdable;
+import com.sanigest.purchasing.dtos.WithholdingRate;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierPayment;
+import com.sanigest.purchasing.entity.Withholding;
 import com.sanigest.purchasing.enums.PayableAging;
 import com.sanigest.purchasing.enums.PayableSort;
 import com.sanigest.purchasing.enums.PayableStatusFilter;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.enums.WithholdingConcept;
 import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
 import com.sanigest.purchasing.service.PayableService;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -116,7 +122,8 @@ public class PayableGrpcMapper {
             blankToNull(request.getReference()),
             blankToNull(request.getNotes()),
             request.getPurchaseVersion(),
-            uuid(request.getIdempotencyKey(), "idempotencyKey", errors));
+            uuid(request.getIdempotencyKey(), "idempotencyKey", errors),
+            PurchaseGrpcMapper.withholding(request.getWithholding(), errors));
         SupplierPaymentPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
@@ -176,6 +183,8 @@ public class PayableGrpcMapper {
             .setTotal(money(p.getTotal()))
             .setCredited(money(p.getCredited()))
             .setDebited(money(p.getDebited()))
+            .setIsrWithheld(money(p.getIsrWithheld()))
+            .setItbisWithheld(money(p.getItbisWithheld()))
             .setPaid(money(p.getNetTotal().subtract(p.getBalance())))
             .setBalance(money(p.getBalance()))
             .setPaymentStatus(paymentStatus(p))
@@ -205,7 +214,8 @@ public class PayableGrpcMapper {
     public PayableResponse toResponse(PayableDetail detail) {
         var builder = PayableResponse.newBuilder()
             .setPayable(toSummary(detail.purchase(), detail.today()))
-            .setPurchaseVersion(detail.purchase().getVersion());
+            .setPurchaseVersion(detail.purchase().getVersion())
+            .setWithholdable(withholdable(detail.withholdable()));
         detail.payments().forEach(p -> builder.addPayments(payment(p)));
         return builder.build();
     }
@@ -217,6 +227,9 @@ public class PayableGrpcMapper {
             .setBalance(money(purchase.getBalance()))
             .setPaymentStatus(paymentStatus(purchase))
             .setPurchaseVersion(purchase.getVersion())
+            .setIsrWithheld(money(purchase.getIsrWithheld()))
+            .setItbisWithheld(money(purchase.getItbisWithheld()))
+            .setWithholdable(withholdable(result.withholdable()))
             .build();
     }
 
@@ -225,12 +238,44 @@ public class PayableGrpcMapper {
             .setId(p.getId().toString())
             .setNumber(p.getNumber())
             .setAmount(money(p.getAmount()))
+            .setPaidOut(money(p.getPaidOut()))
             .setPaymentDate(p.getPaymentDate().toString())
             .setMethod(proto(com.sanigest.contract.purchasing.v1.SupplierPaymentMethod.class, METHOD, p.getMethod()))
             .setReference(orEmpty(p.getReference()))
             .setNotes(orEmpty(p.getNotes()))
             .setCreatedBy(p.getCreatedByName());
         if (p.getCreatedAt() != null) builder.setCreatedAt(timestamp(p.getCreatedAt()));
+        if (p.getWithholding().getTotal().signum() > 0) builder.setWithholding(withholding(p.getWithholding()));
         return builder.build();
+    }
+
+    private static com.sanigest.contract.purchasing.v1.Withholding withholding(Withholding w) {
+        var builder = com.sanigest.contract.purchasing.v1.Withholding.newBuilder()
+            .setIsrBase(money(w.getIsrBase())).setIsrAmount(money(w.getIsrAmount()))
+            .setItbisBase(money(w.getItbisBase())).setItbisAmount(money(w.getItbisAmount()));
+        if (w.getIsrConcept() != null) builder.setIsrConcept(concept(w.getIsrConcept())).setIsrRate(money(w.getIsrRate()));
+        if (w.getItbisConcept() != null) {
+            builder.setItbisConcept(concept(w.getItbisConcept())).setItbisRate(money(w.getItbisRate()));
+        }
+        return builder.build();
+    }
+
+    private static com.sanigest.contract.purchasing.v1.Withholdable withholdable(Withholdable w) {
+        var builder = com.sanigest.contract.purchasing.v1.Withholdable.newBuilder()
+            .setIsrBase(money(w.isrBase())).setItbisBase(money(w.itbisBase()))
+            .setSupplierTaxId(orEmpty(w.supplierTaxId()));
+        if (w.isrConcept() != null) builder.setIsrConcept(concept(w.isrConcept()));
+        return builder.build();
+    }
+
+    public ListWithholdingRatesResponse toRatesResponse(List<WithholdingRate> rates) {
+        var response = ListWithholdingRatesResponse.newBuilder();
+        rates.forEach(r -> response.addRates(com.sanigest.contract.purchasing.v1.WithholdingRate.newBuilder()
+            .setConcept(concept(r.concept())).setValidFrom(r.validFrom().toString()).setRate(money(r.rate()))));
+        return response.build();
+    }
+
+    private static com.sanigest.contract.purchasing.v1.WithholdingConcept concept(WithholdingConcept value) {
+        return proto(com.sanigest.contract.purchasing.v1.WithholdingConcept.class, PurchaseGrpcMapper.CONCEPT, value);
     }
 }

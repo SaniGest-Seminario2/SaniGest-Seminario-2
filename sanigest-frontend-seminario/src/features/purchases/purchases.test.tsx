@@ -380,6 +380,41 @@ describe('formulario', () => {
     expect(totalOf('Servicios sin ITBIS')).toBe('RD$ 700.00')
   })
 
+  it('gasto de contado con retención: solo se envía al registrar, y la ficha la muestra', async () => {
+    vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
+    const { writes } = await openNew({ permissions: [...ALL, 'PAYABLES_READ'] })
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
+    await userEvent.selectOptions(select(/^Proveedor/), 'OfiCentro Dominicana')
+    await waitFor(() => expect(optionsOf(select(/^Cuenta\*?$/))).toContain('Caja chica'))
+    await userEvent.selectOptions(select(/^Cuenta\*?$/), 'Caja chica')
+    await userEvent.type(field(/^Concepto/), 'Asesoría legal')
+    await userEvent.type(field(/^Importe sin ITBIS \(RD\$\)/), '1000')
+    await userEvent.type(field(/^NCF o e-NCF/), 'E310000000001')
+    await userEvent.click(field('Retener impuestos al proveedor'))
+    // Empresa con e-CF: los conceptos de la Norma 02-05 no se ofrecen.
+    await waitFor(() => expect(optionsOf(select(/^Retención de ITBIS/))).toEqual(['No retener', 'Persona física o informal · 100 %']))
+    await userEvent.selectOptions(select(/^Retención de ISR/), 'Honorarios · 15 %')
+    expect(field(/^Servicios sin ITBIS/).value).toBe('1,000.00')
+    expect(screen.getByText(/El proveedor recibe/).textContent).toContain('El proveedor recibe: RD$ 1,030.00')
+    await userEvent.click(button('Registrar operación'))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '¿Registrar la operación?' })).getByRole('button', { name: 'Registrar operación' }))
+    await screen.findByText('Operación guardada')
+    expect(writes[0].body.withholding).toEqual({ isrConcept: 'ISR_FEES', isrBase: '1000.00' })
+    await waitFor(() => expect(valueOf('ISR retenido')).toBe('RD$ 150.00'))
+    expect(valueOf('Pagado')).toBe('RD$ 1,180.00')
+  })
+
+  it('las retenciones no se ofrecen a crédito ni sin acceso a Cuentas por pagar', async () => {
+    vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
+    await openNew({ permissions: [...ALL, 'PAYABLES_READ'] })
+    expect(screen.getByLabelText('Retener impuestos al proveedor')).toBeTruthy()
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Crédito')
+    expect(screen.queryByLabelText('Retener impuestos al proveedor')).toBeNull()
+    cleanup()
+    await openNew()
+    expect(screen.queryByLabelText('Retener impuestos al proveedor')).toBeNull()
+  })
+
   it('crédito: vencimiento propuesto con el plazo de la configuración y el aviso de Cuentas por pagar', async () => {
     await openNew()
     await userEvent.clear(field(/^Fecha del documento/))
@@ -608,6 +643,7 @@ describe('ficha', () => {
       http.get(apiUrl(`/companies/1${FIRST}`), () => ok({ ...stored, paymentCondition: 'CREDIT', dueDate: '2027-01-30', balance: '1950.00', paymentStatus: 'PARTIAL' })),
       http.get(apiUrl('/companies/1/payables/:id'), () => ok({ payments: [{
         id: 'pg', number: 'PAG-000001', amount: '1000.00', paymentDate: '2026-12-20', method: 'TRANSFER', reference: 'TR-1', notes: null,
+        isrWithheld: '0.00', itbisWithheld: '0.00', net: '1000.00', withholding: null,
         createdBy: 'Ana Pérez', createdAt: '2026-12-20T14:00:00Z',
       }] })),
     )

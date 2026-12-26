@@ -21,6 +21,7 @@ const CONFIG: PaymentModalConfig<ReceivableDetail, CreatePaymentRequest> = {
   describe: (r) => ({
     number: r.invoiceNumber, party: r.customerName, balance: r.balance, minDate: r.issueDate, version: r.invoiceVersion,
     paymentStatus: r.paymentStatus,
+    withholding: { by: 'customer', isr: r.isrWithholdable, itbis: r.itbisWithholdable },
   }),
   toRequest: (fields, invoiceVersion) => ({ ...fields, invoiceVersion }),
   useCreate: function useCreate() {

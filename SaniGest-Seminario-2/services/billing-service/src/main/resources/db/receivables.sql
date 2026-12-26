@@ -32,6 +32,15 @@ ALTER TABLE invoice_payments ADD CONSTRAINT ck_invoice_payments_values
     CHECK (company_id > 0 AND amount > 0 AND method IN ('CASH', 'TRANSFER', 'CARD', 'CHECK')
         AND (method NOT IN ('TRANSFER', 'CHECK') OR reference IS NOT NULL));
 
+-- Lo que retuvo el cliente va dentro del importe. Si lo es todo no entro dinero: ni medio ni cuenta.
+ALTER TABLE invoice_payments ALTER COLUMN method DROP NOT NULL;
+ALTER TABLE invoice_payments DROP CONSTRAINT IF EXISTS ck_invoice_payments_withheld;
+ALTER TABLE invoice_payments ADD CONSTRAINT ck_invoice_payments_withheld
+    CHECK (COALESCE(isr_withheld, 0) >= 0 AND COALESCE(itbis_withheld, 0) >= 0
+        AND COALESCE(isr_withheld, 0) + COALESCE(itbis_withheld, 0) <= amount
+        AND (COALESCE(isr_withheld, 0) + COALESCE(itbis_withheld, 0) = amount) = (method IS NULL)
+        AND (method IS NOT NULL OR account_id IS NULL));
+
 -- Estado de pago coherente con el saldo en las emitidas.
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_payment_status_balance;
 ALTER TABLE invoices ADD CONSTRAINT ck_invoices_payment_status_balance

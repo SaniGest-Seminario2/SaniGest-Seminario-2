@@ -144,7 +144,9 @@ public final class InvoiceRestMapper {
             emptyToNull(r.getIssuerTaxId()),
             r.getCredited(),
             r.hasIssuer() ? issuer(r.getIssuer()) : null,
-            emptyToNull(r.getNcfExpiresOn()));
+            emptyToNull(r.getNcfExpiresOn()),
+            r.getIsrWithheld(),
+            r.getItbisWithheld());
     }
 
     public static List<CreditNoteBody> creditNotes(ListCreditNotesResponse r) {

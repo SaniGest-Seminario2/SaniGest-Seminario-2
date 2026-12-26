@@ -27,6 +27,9 @@ service PayableService {
   // Registra un pago. Idempotente por idempotency_key: repetirlo devuelve el pago registrado la primera vez.
   // ALREADY_EXISTS si el registro ya está pagado o si purchase_version no es la vigente.
   rpc RegisterSupplierPayment(RegisterSupplierPaymentRequest) returns (RegisterSupplierPaymentResponse);
+  // Tasas de retención con la fecha desde la que rige cada una, también las anteriores. Exige PAYABLES_READ. Solo
+  // lectura.
+  rpc ListWithholdingRates(ListWithholdingRatesRequest) returns (ListWithholdingRatesResponse);
 }
 
 // Filtro de estado: los tres de pago, u OVERDUE (saldo > 0 y vencimiento anterior a hoy).
@@ -93,6 +96,21 @@ message RegisterSupplierPaymentRequest {
   string idempotency_key = 9;                 // UUID obligatorio, uno por intento
   string account_id = 10;                     // Obligatoria: cuenta de dinero (Billing Service) de la que sale. No se
                                               // comprueba aquí: si no es de la empresa, el egreso queda sin cuenta
+  WithholdingInput withholding = 11;          // Lo retenido va dentro de amount y debe ser menor: sale el resto
+}
+
+message ListWithholdingRatesRequest {
+  int64 company_id = 1;
+}
+
+message WithholdingRate {
+  WithholdingConcept concept = 1;
+  string valid_from = 2;                      // AAAA-MM-DD; rige hasta la siguiente fila del mismo concepto
+  string rate = 3;                            // Porcentaje con 2 decimales
+}
+
+message ListWithholdingRatesResponse {
+  repeated WithholdingRate rates = 1;         // Por concepto y fecha
 }
 
 // SENSIBLE: datos fiscales (NCF, importes).
@@ -115,6 +133,8 @@ message PayableSummary {
   int32 days_overdue = 16;                    // 0 si está al día o pagada
   string credited = 17;                       // Suma de sus notas de crédito del proveedor
   string debited = 18;                        // Suma de sus notas de débito
+  string isr_withheld = 19;                   // Retenido en sus pagos (incluido en paid)
+  string itbis_withheld = 20;
 }
 
 // Pagos: inmutables. created_by es el nombre visible del usuario al registrarlo.
@@ -128,12 +148,23 @@ message SupplierPayment {
   string notes = 7;
   string created_by = 8;
   google.protobuf.Timestamp created_at = 9;
+  Withholding withholding = 10;               // Ausente si no se retuvo nada
+  string paid_out = 11;                       // amount − lo retenido: el dinero que recibió el proveedor
+}
+
+// Lo que aún se puede retener de la cuenta.
+message Withholdable {
+  string isr_base = 1;
+  string itbis_base = 2;
+  WithholdingConcept isr_concept = 3;         // El que ya usó un pago: los siguientes no pueden usar otro
+  string supplier_tax_id = 4;                 // SENSIBLE. 9 dígitos, empresa; 11, persona física; vacío si no tiene
 }
 
 message PayableResponse {
   PayableSummary payable = 1;
   int64 purchase_version = 2;
   repeated SupplierPayment payments = 3;      // Del más antiguo al más reciente
+  Withholdable withholdable = 4;
 }
 
 message RegisterSupplierPaymentResponse {
@@ -141,6 +172,9 @@ message RegisterSupplierPaymentResponse {
   string balance = 2;
   PurchasePaymentStatus payment_status = 3;
   int64 purchase_version = 4;
+  string isr_withheld = 5;                    // De la cuenta, con este pago
+  string itbis_withheld = 6;
+  Withholdable withholdable = 7;
 }
 
 // Sumas sobre todas las cuentas del filtro (no solo la página).

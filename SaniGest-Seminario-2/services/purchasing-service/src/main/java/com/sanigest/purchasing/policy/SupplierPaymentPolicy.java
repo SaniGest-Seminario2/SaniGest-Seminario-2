@@ -16,6 +16,7 @@ public final class SupplierPaymentPolicy {
     static final String REQUIRED = "Es obligatorio";
     public static final String AMOUNT_POSITIVE = "Debe ser mayor que 0";
     public static final String AMOUNT_DECIMALS = "Debe tener como máximo 2 decimales";
+    public static final String WITHHELD_OVER_AMOUNT = "Lo retenido debe ser menor que el pago";
     public static final String AMOUNT_OVER_BALANCE = "Supera el saldo pendiente";
     public static final String DATE_BEFORE_DOCUMENT = "No puede ser anterior a la fecha del documento";
     public static final String DATE_IN_FUTURE = "No puede ser posterior a hoy";
@@ -44,6 +45,7 @@ public final class SupplierPaymentPolicy {
         if (c.notes() != null && c.notes().length() > MAX_NOTES) {
             errors.reject("notes", "Debe tener como máximo " + MAX_NOTES + " caracteres");
         }
+        WithholdingPolicy.validate(c.withholding(), errors);
         if (c.purchaseVersion() < 0) errors.reject("purchaseVersion", "No puede ser negativa");
         if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }

@@ -81,8 +81,10 @@ de los saldos de las facturas emitidas a crédito de cada cliente. Uno sin deuda
 
 ### `GET /companies/{companyId}/receivables/{invoiceId}`
 
-Los campos de la fila más `invoiceVersion` y `payments[]` (`id, number, amount, paymentDate, method, reference, notes,
-createdBy` (nombre), `createdAt`), en orden de fecha. 404 si no existe, es borrador, de contado o de otra empresa.
+Los campos de la fila más `invoiceVersion`, `isrWithheld`, `itbisWithheld`, `isrWithholdable`, `itbisWithholdable` y `payments[]` (`id, number, amount, paymentDate, method, reference, notes,
+createdBy` (nombre), `createdAt, isrWithheld, itbisWithheld, net, withholding`), en orden de fecha. `net` es el dinero que entró;
+`withholding` siempre es `null` (solo lo usan los pagos a proveedores) y `method` es `null` si todo el cobro fue retención.
+`isrWithholdable` e `itbisWithholdable` son lo que el cliente aún puede retener. 404 si no existe, es borrador, de contado o de otra empresa.
 
 ### `POST /companies/{companyId}/invoices/{invoiceId}/payments`
 
@@ -96,12 +98,15 @@ Header `Idempotency-Key: <UUID>` obligatorio. Body (solo estas propiedades):
 `method`: `CASH`, `TRANSFER`, `CARD`, `CHECK` (`reference` obligatoria con `TRANSFER` y `CHECK`, ≤ 50; `notes` ≤ 500).
 `account`: la [cuenta de dinero](movement-api.md#cuentas-de-dinero), obligatoria. Billing comprueba que esté activa y sea de la
 empresa (400 en `account`).
-201 con `{payment, balance, paymentStatus, invoiceVersion}`. Repetir con la misma clave (p. ej. tras un 504) devuelve
+`isrWithheld` e `itbisWithheld` (opcionales): lo que retuvo el cliente, incluido en `amount`. Si suman todo el monto, `method` y
+`account` no se admiten. Reglas: [withholdings.md](withholdings.md).
+201 con `{payment, balance, paymentStatus, invoiceVersion, isrWithheld, itbisWithheld}`. Repetir con la misma clave (p. ej. tras un 504) devuelve
 el mismo cobro sin duplicarlo.
 
 | Caso | Respuesta |
 |---|---|
 | Forma inválida, `amount` ≤ 0 o mayor que el saldo, fecha anterior a la emisión, futura o de un [mes cerrado](month-close.md) | 400 con `campo: mensaje` |
+| Retención mayor que el monto o que lo que falta por retener | 400 en `amount`, `isrWithheld` o `itbisWithheld` |
 | Sin permiso | 403 |
 | Factura inexistente o que no es cuenta por cobrar | 404 |
 | Ya pagada o `invoiceVersion` no vigente | 409 (el frontend vuelve a pedir la ficha) |

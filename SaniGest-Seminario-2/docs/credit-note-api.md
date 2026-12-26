@@ -12,6 +12,7 @@ Acreditarla entera es la forma de anularla. Pantallas: el botón "Nota de crédi
   exactamente lo facturado, sin restos de redondeo.
 - **Saldo**: la nota baja primero el saldo pendiente. Si lo supera, el resto ya estaba cobrado y se devuelve en dinero:
   entonces `refundMethod` y `refundAccount` son obligatorios, y si no, no se admiten. No hay saldo a favor del cliente.
+  No se devuelve más de lo que se cobró en dinero: lo que [retuvo](withholdings.md) el cliente no se recibió.
 - **Devolución**: aparece en Ingresos y egresos como egreso, origen `CREDIT_NOTE_REFUND`
   ([movement-api.md](movement-api.md)). No entra en el arqueo de caja: si sale del cajón, regístralo también como salida del
   turno.

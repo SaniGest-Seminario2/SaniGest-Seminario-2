@@ -23,6 +23,7 @@ import { ElectronicSection } from './ElectronicSection'
 import { InvoicesGuard } from './InvoicesGuard'
 import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
+import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import { canBeCredited, creditNotePath, isAnnulled } from './model/creditNotes'
 import { useInvoicesAccess } from './model/invoicesAccess'
 import { itbisLabel } from './model/taxBreakdown'
@@ -110,6 +111,7 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
         { label: 'Total', value: formatMoney(i.totals.total) },
         ...(credited ? [{ label: 'Acreditado', value: formatMoney(i.credited) }] : []),
         { label: 'Cobrado', value: formatMoney(isDraft ? '0.00' : subtractMoney(subtractMoney(i.totals.total, i.credited), i.balance)) },
+        ...withheldIndicators(i),
         { label: 'Pendiente', value: formatMoney(i.balance) },
       ]} />
       <div className={styles.content}>

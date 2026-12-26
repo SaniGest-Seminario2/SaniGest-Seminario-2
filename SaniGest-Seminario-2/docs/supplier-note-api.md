@@ -22,6 +22,7 @@ proveedor" de `/purchases/{purchaseId}`. Las que emite la empresa a sus clientes
 
 - **Dinero** (`settled`): si la nota lo mueve, `paymentMethod` y `paymentAccount` son obligatorios; si no, no se admiten. Va a
   Ingresos y egresos con origen `SUPPLIER_NOTE` ([movement-api.md](movement-api.md)). No hay saldo a favor con el proveedor.
+  Nunca devuelve más de lo que recibió: lo [retenido](withholdings.md) lo tiene la DGII.
 - **Mercancía devuelta** (`returned`): opcional y solo en una de crédito de una compra. No supera lo recibido menos lo ya
   devuelto, y sale de las existencias ([stock-movements.md](stock-movements.md)). No vuelve a quedar pendiente de recibir.
 - **Reportes**: los totales de compras y el tablero quedan netos en la fecha de la compra. En el estado de resultados, la nota

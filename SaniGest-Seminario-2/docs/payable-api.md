@@ -83,9 +83,15 @@ overdue, current, d1_30, d31_60, d61_90, d90Plus`; `summary`, los mismos importe
 
 ### `GET /companies/{companyId}/payables/{purchaseId}`
 
-Los campos de la fila más `purchaseVersion` y `payments[]` (`id, number, amount, paymentDate, method, reference, notes,
-createdBy` (nombre), `createdAt`), del más antiguo al más reciente. 404 si no existe, es borrador, de contado o de otra
+Los campos de la fila más `purchaseVersion`, `isrWithheld`, `itbisWithheld`, `withholdable` y `payments[]` (`id, number, amount, paymentDate, method, reference, notes,
+createdBy` (nombre), `createdAt, isrWithheld, itbisWithheld, net, withholding`), del más antiguo al más reciente. `net` es el
+dinero que salió; `withholding` es `null` o `{isr, itbis}`, cada uno `null` o `{concept, rate, base, amount}`.
+`withholdable` (`isrBase, itbisBase, isrConcept, supplierTaxId`) es lo que aún se puede retener. 404 si no existe, es borrador, de contado o de otra
 empresa.
+
+### `GET /companies/{companyId}/withholding-rates`
+
+Exige `PAYABLES_READ`. `data`: `[{concept, validFrom, rate}]`, todas las tasas, también las anteriores.
 
 ### `POST /companies/{companyId}/purchases/{purchaseId}/payments`
 
@@ -99,12 +105,15 @@ Header `Idempotency-Key: <UUID>` obligatorio. Body (solo estas propiedades):
 `method`: `CASH`, `TRANSFER`, `CARD`, `CHECK` (`reference` obligatoria con `TRANSFER` y `CHECK`, ≤ 50; `notes` ≤ 500).
 `account`: la [cuenta de dinero](movement-api.md#cuentas-de-dinero), obligatoria. Solo se
 comprueba su forma: el catálogo es de Billing Service.
-201 con `{payment, balance, paymentStatus, purchaseVersion}`. Repetir con la misma clave (p. ej. tras un 504) devuelve
+`withholding` (opcional): `{ "isrConcept": "ISR_FEES", "isrBase": "10000.00", "itbisConcept": null, "itbisBase": null }`. El
+servidor calcula los importes; `amount` incluye lo retenido. Reglas y tasas: [withholdings.md](withholdings.md).
+201 con `{payment, balance, paymentStatus, purchaseVersion, isrWithheld, itbisWithheld, withholdable}`. Repetir con la misma clave (p. ej. tras un 504) devuelve
 el mismo pago sin duplicarlo.
 
 | Caso | Respuesta |
 |---|---|
 | Forma inválida, `amount` ≤ 0 o mayor que el saldo, fecha anterior al documento, futura o de un [mes cerrado](month-close.md) | 400 con `campo: mensaje` |
+| Base mayor que lo que falta por retener, otro concepto de ISR, o exento por la Norma 02-2026 | 400 en `withholding.…` |
 | Sin permiso (`PAYABLES_MANAGE` o lectura del tipo) | 403 |
 | Compra inexistente o que no es cuenta por pagar | 404 |
 | Ya pagada o `purchaseVersion` no vigente | 409 (el frontend vuelve a pedir la ficha) |

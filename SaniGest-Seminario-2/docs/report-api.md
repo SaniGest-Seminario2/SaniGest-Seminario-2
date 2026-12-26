@@ -62,6 +62,7 @@ Criterios por confirmar con un contador:
   el costo de los productos.
 - Los activos no son gasto y no se calcula depreciación.
 - La amortización de préstamos no es gasto. Sus intereses solo aparecen si se registran aparte, en "Otros egresos".
+- "Pago de impuestos" no es gasto: entrega a la DGII lo retenido o el ITBIS cobrado, que no son dinero de la empresa.
 - No se calcula el impuesto sobre la renta: el resultado es antes de impuestos.
 
 ### `GET /companies/{companyId}/reports/cash-flow`
@@ -85,7 +86,7 @@ Método directo: los movimientos de [movement-api.md](movement-api.md), con ITBI
 
 | Sección | Categorías |
 |---|---|
-| `operating` | Todas las demás: cobros, ventas de contado, mercancía, gastos, devoluciones, "Intereses bancarios", "Otros ingresos", "Comisiones bancarias", "Otros egresos" |
+| `operating` | Todas las demás: cobros, ventas de contado, mercancía, gastos, devoluciones, "Intereses bancarios", "Otros ingresos", "Comisiones bancarias", "Pago de impuestos", "Otros egresos" |
 | `investing` | Compras de activos: "Equipos informáticos", "Mobiliario", "Maquinaria", "Vehículos", "Otros activos"; y lo que devuelve su proveedor: "Devoluciones de activos" |
 | `financing` | "Aportación de socios", "Préstamo recibido", "Retiro de socios", "Amortización de préstamo" |
 

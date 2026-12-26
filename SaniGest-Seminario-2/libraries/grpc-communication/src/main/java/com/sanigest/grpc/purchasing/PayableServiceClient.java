@@ -5,6 +5,8 @@ import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
+import com.sanigest.contract.purchasing.v1.ListWithholdingRatesRequest;
+import com.sanigest.contract.purchasing.v1.ListWithholdingRatesResponse;
 import com.sanigest.contract.purchasing.v1.PayableResponse;
 import com.sanigest.contract.purchasing.v1.PayableServiceGrpc;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentRequest;
@@ -60,6 +62,12 @@ public class PayableServiceClient {
     public void getPayable(GetPayableRequest request, String authorization,
             StreamObserver<PayableResponse> observer) {
         authenticatedStub(authorization).getPayable(request, observer);
+    }
+
+    /** Lectura de las tasas de retención. */
+    public void listWithholdingRates(ListWithholdingRatesRequest request, String authorization,
+            StreamObserver<ListWithholdingRatesResponse> observer) {
+        authenticatedStub(authorization).listWithholdingRates(request, observer);
     }
 
     /** Escritura idempotente por clave: nunca se reintenta automáticamente. */

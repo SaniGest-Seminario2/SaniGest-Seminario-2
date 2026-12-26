@@ -242,6 +242,38 @@ describe('registrar cobro', () => {
     expect(submit().disabled).toBe(false)
   })
 
+  it('el cliente retuvo: primero el pago con retención y luego solo la constancia, sin cuenta', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const { user } = setup(`/receivables/${FIRST}`)
+    server.use(http.post(apiUrl(`/companies/1/invoices/${FIRST}/payments`), async ({ request }) => { bodies.push(await request.clone().json() as Record<string, unknown>) }))
+    await openFromDetail(user)
+    await user.clear(amount())
+    await user.type(amount(), '10000')
+    await user.click(within(dialog()).getByLabelText('El cliente retuvo impuestos'))
+    await user.type(within(dialog()).getByLabelText(/^ISR retenido/), '500')
+    expect(within(dialog()).getByText(/Dinero que entra/).textContent).toBe('Dinero que entra: RD$ 9,500.00')
+    await user.click(submit())
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ amount: '10000.00', isrWithheld: '500.00', itbisWithheld: '0.00', method: 'CASH' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const indicator = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+    await waitFor(() => expect(indicator('ISR retenido')).toBe('RD$ 500.00'))
+
+    await user.click(screen.getByRole('button', { name: 'Registrar cobro' }))
+    await formReady(user)
+    await user.clear(amount())
+    await user.type(amount(), '300')
+    await user.click(within(dialog()).getByLabelText('El cliente retuvo impuestos'))
+    await user.type(within(dialog()).getByLabelText(/^ITBIS retenido/), '300')
+    expect(within(dialog()).queryByLabelText(/^Método/)).toBeNull()
+    expect(within(dialog()).queryByLabelText(/^Cuenta/)).toBeNull()
+    await user.click(submit())
+    await waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies[1]).not.toHaveProperty('method')
+    expect(bodies[1]).not.toHaveProperty('account')
+    expect(await screen.findByText('Solo retención')).toBeTruthy()
+  })
+
   it('la cuenta es obligatoria; se propone solo si es la única del tipo del método', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
