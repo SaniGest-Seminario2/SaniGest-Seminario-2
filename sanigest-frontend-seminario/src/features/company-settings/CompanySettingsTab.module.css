@@ -52,6 +52,24 @@
   gap: 7px;
   font-weight: 500;
 }
+/* Varias casillas de una misma lista, con el texto al lado. */
+.choices {
+  border: 0;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.choices > legend {
+  font-weight: 500;
+  padding: 0 0 8px;
+}
+.choicesError {
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
 /* `.sg-muted` bajo Finanzas. */
 .note {
   color: var(--color-text-muted);

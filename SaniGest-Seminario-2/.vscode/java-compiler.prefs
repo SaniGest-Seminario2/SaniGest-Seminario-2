@@ -2,3 +2,5 @@
 # Silences low-value warnings that protoc-generated sources emit in target/generated-sources.
 org.eclipse.jdt.core.compiler.problem.unusedWarningToken=ignore
 org.eclipse.jdt.core.compiler.problem.redundantSuperinterface=ignore
+# In the tests Testcontainers, Spring and the @AfterEach methods close the resources: the compiler cannot see it.
+org.eclipse.jdt.core.compiler.problem.unclosedCloseable=ignore

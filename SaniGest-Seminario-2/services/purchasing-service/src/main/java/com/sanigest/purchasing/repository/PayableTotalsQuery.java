@@ -51,7 +51,7 @@ public class PayableTotalsQuery {
         var cb = entityManager.getCriteriaBuilder();
         var criteria = cb.createTupleQuery();
         var root = criteria.from(Purchase.class);
-        criteria.multiselect(new ArrayList<>(balanceSums(query, root, cb)))
+        criteria.select(cb.tuple(new ArrayList<>(balanceSums(query, root, cb))))
             .where(PayableSpecifications.matching(query).toPredicate(root, criteria, cb));
         return balances(entityManager.createQuery(criteria).getSingleResult(), 0);
     }
@@ -70,7 +70,7 @@ public class PayableTotalsQuery {
         selections.add(id);
         selections.add(cb.greatest(root.<String>get("supplierName")));
         selections.addAll(balanceSums(query, root, cb));
-        criteria.multiselect(selections)
+        criteria.select(cb.tuple(selections))
             .where(PayableSpecifications.matching(query).toPredicate(root, criteria, cb))
             .groupBy(id)
             .orderBy(cb.desc(cb.sum(balance)), cb.asc(id));

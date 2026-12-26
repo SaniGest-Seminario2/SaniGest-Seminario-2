@@ -5,7 +5,8 @@ import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { CREDIT_CONTACT_HINT } from '@/shared/forms/fieldSchemas'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
-import { countryOptions } from '@/shared/lib/countries'
+import { countryOptions, DEFAULT_COUNTRY } from '@/shared/lib/countries'
+import { municipalityOptions, provinceOptions } from '@/shared/lib/dominicanPlaces'
 import { formatTaxId, isValidRnc, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import { Button, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import {
@@ -47,9 +48,12 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
   } = useForm<CustomerFormInput, unknown, CustomerFormOutput>({ resolver: zodResolver(customerSchema), defaultValues })
   const [submit, saving] = useSingleSubmit((values: CustomerFormOutput) => onSubmit(values, setError))
 
-  const [customerType, fiscalReceiptType, taxId, paymentTerm, notes = ''] = useWatch({
-    control, name: ['customerType', 'fiscalReceiptType', 'taxId', 'paymentTerm', 'notes'],
+  const [customerType, fiscalReceiptType, taxId, paymentTerm, notes = '', country, province] = useWatch({
+    control, name: ['customerType', 'fiscalReceiptType', 'taxId', 'paymentTerm', 'notes', 'country', 'province'],
   })
+  // Las listas son dominicanas: la dirección de otro país se escribe.
+  const dominican = country === DEFAULT_COUNTRY || country === ''
+  const savedPlace = { province: defaultValues.province, municipality: defaultValues.municipality }
   const isLegal = customerType === 'LEGAL_ENTITY'
   const taxIdRequired = TAX_ID_REQUIRED.has(fiscalReceiptType)
 
@@ -66,6 +70,12 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
     if (getFieldState('primaryPhone').error) void trigger('primaryPhone')
   }
 
+  const countryField = register('country', {
+    onChange: () => {
+      setValue('province', '', { shouldDirty: true })
+      setValue('municipality', '', { shouldDirty: true })
+    },
+  })
   const typeField = register('customerType', { onChange: revalidateTaxId })
   const receiptField = register('fiscalReceiptType', { onChange: revalidateTaxId })
   const taxIdField = register('taxId', {
@@ -102,10 +112,20 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
           <div className={styles.wide}>
             <TextField label="Dirección" placeholder="Calle, número y sector" autoComplete="off" {...register('address')} error={errors.address?.message} />
           </div>
-          <TextField label="Provincia" placeholder="Ej.: Santiago" {...register('province')} error={errors.province?.message} />
-          <TextField label="Municipio" placeholder="Ej.: Santiago de los Caballeros" {...register('municipality')} error={errors.municipality?.message} />
+          {dominican ? (
+            <>
+              <SelectField label="Provincia" options={provinceOptions(savedPlace)} error={errors.province?.message}
+                {...register('province', { onChange: () => setValue('municipality', '', { shouldDirty: true }) })} />
+              <SelectField label="Municipio" options={municipalityOptions(province, savedPlace)} {...register('municipality')} error={errors.municipality?.message} />
+            </>
+          ) : (
+            <>
+              <TextField label="Provincia o estado" {...register('province')} error={errors.province?.message} />
+              <TextField label="Ciudad" {...register('municipality')} error={errors.municipality?.message} />
+            </>
+          )}
           {/* Sin opción vacía: el contrato usa República Dominicana si el país no se envía. */}
-          <SelectField label="País" required options={countryOptions(defaultValues.country)} {...register('country')} error={errors.country?.message} />
+          <SelectField label="País" required options={countryOptions(defaultValues.country)} {...countryField} error={errors.country?.message} />
         </div>
 
         <h3 className={styles.section}>Información fiscal y comercial</h3>

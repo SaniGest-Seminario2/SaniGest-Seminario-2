@@ -161,7 +161,7 @@ class PurchaseFacadeTest {
     @Test
     void concurrentDuplicateReturnsTheWinner() {
         var winner = stored(PurchaseType.EXPENSE, PurchaseStatus.REGISTERED);
-        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty(), Optional.of(winner));
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty()).thenReturn(Optional.of(winner));
         when(service.create(any(), any(), any())).thenThrow(new DuplicateIdempotencyKeyException(null));
 
         assertSame(winner, facade.create(new CreatePurchaseCommand(

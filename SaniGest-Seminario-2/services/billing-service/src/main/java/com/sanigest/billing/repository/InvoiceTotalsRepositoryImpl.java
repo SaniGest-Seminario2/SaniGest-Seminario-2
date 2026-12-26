@@ -30,8 +30,8 @@ class InvoiceTotalsRepositoryImpl implements InvoiceTotalsRepository {
         var predicate = cb.and(
             InvoiceSpecifications.matching(query).toPredicate(root, criteria, cb),
             cb.equal(root.get("status"), InvoiceStatus.ISSUED));
-        criteria.multiselect(cb.sum(net(root, cb)), cb.sum(root.<BigDecimal>get("balance")),
-                cb.count(root))
+        criteria.select(cb.tuple(cb.sum(net(root, cb)), cb.sum(root.<BigDecimal>get("balance")),
+                cb.count(root)))
             .where(predicate);
         var row = entityManager.createQuery(criteria).getSingleResult();
         BigDecimal invoiced = money(row.get(0, BigDecimal.class));

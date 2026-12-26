@@ -57,7 +57,7 @@ public class MovementSummaryQuery {
         Expression<String> category = root.get("category");
         Expression<Boolean> manual = cb.<Boolean>selectCase()
             .when(cb.equal(root.get("origin"), MovementOrigin.MANUAL), true).otherwise(false);
-        criteria.multiselect(type, category, manual, cb.sum(root.<BigDecimal>get("amount")))
+        criteria.select(cb.tuple(type, category, manual, cb.sum(root.<BigDecimal>get("amount"))))
             .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
                 cb.notEqual(type, MovementType.INTERNAL_TRANSFER), cb.isNull(root.get("voidedAt")))
             .groupBy(type, category, manual);
@@ -76,7 +76,7 @@ public class MovementSummaryQuery {
         var criteria = cb.createTupleQuery();
         var root = criteria.from(Movement.class);
         Expression<LocalDate> day = root.get("date");
-        criteria.multiselect(day, sumOf(MovementType.INCOME, root, cb), sumOf(MovementType.EXPENSE, root, cb))
+        criteria.select(cb.tuple(day, sumOf(MovementType.INCOME, root, cb), sumOf(MovementType.EXPENSE, root, cb)))
             .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
                 cb.notEqual(root.get("type"), MovementType.INTERNAL_TRANSFER), cb.isNull(root.get("voidedAt")))
             .groupBy(day).orderBy(cb.asc(day));
@@ -92,7 +92,7 @@ public class MovementSummaryQuery {
         var root = criteria.from(Movement.class);
         Expression<String> category = root.get("category");
         Expression<BigDecimal> total = cb.sum(root.<BigDecimal>get("amount"));
-        criteria.multiselect(category, total)
+        criteria.select(cb.tuple(category, total))
             .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
                 cb.equal(root.get("type"), MovementType.EXPENSE), cb.isNull(root.get("voidedAt")))
             .groupBy(category).orderBy(cb.desc(total), cb.asc(category));

@@ -51,7 +51,7 @@ public class ReceivableTotalsQuery {
         var cb = entityManager.getCriteriaBuilder();
         var criteria = cb.createTupleQuery();
         var root = criteria.from(Invoice.class);
-        criteria.multiselect(new ArrayList<>(balanceSums(query, root, cb)))
+        criteria.select(cb.tuple(new ArrayList<>(balanceSums(query, root, cb))))
             .where(ReceivableSpecifications.matching(query).toPredicate(root, criteria, cb));
         return balances(entityManager.createQuery(criteria).getSingleResult(), 0);
     }
@@ -70,7 +70,7 @@ public class ReceivableTotalsQuery {
         selections.add(id);
         selections.add(cb.greatest(root.<String>get("customerName")));
         selections.addAll(balanceSums(query, root, cb));
-        criteria.multiselect(selections)
+        criteria.select(cb.tuple(selections))
             .where(ReceivableSpecifications.matching(query).toPredicate(root, criteria, cb))
             .groupBy(id)
             .orderBy(cb.desc(cb.sum(balance)), cb.asc(id));

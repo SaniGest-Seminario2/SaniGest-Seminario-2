@@ -33,8 +33,8 @@ class PurchaseTotalsRepositoryImpl implements PurchaseTotalsRepository {
         var predicate = cb.and(
             PurchaseSpecifications.matching(query).toPredicate(root, criteria, cb),
             cb.equal(root.get("status"), PurchaseStatus.REGISTERED));
-        criteria.multiselect(root.get("type"), cb.sum(netTotal(root, cb)),
-                cb.sum(root.<BigDecimal>get("balance")))
+        criteria.select(cb.tuple(root.get("type"), cb.sum(netTotal(root, cb)),
+                cb.sum(root.<BigDecimal>get("balance"))))
             .where(predicate)
             .groupBy(root.get("type"));
 

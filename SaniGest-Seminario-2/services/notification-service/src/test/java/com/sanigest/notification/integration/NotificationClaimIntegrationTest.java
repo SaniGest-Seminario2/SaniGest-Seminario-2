@@ -100,12 +100,14 @@ class NotificationClaimIntegrationTest {
     void clean() {
         CLOCK.set(START);
         jdbc.execute("TRUNCATE inbox_events, rejected_kafka_messages, notification_payloads, notifications");
-        reset(notifications, payloads);
+        reset(notifications);
+        reset(payloads);
     }
 
     @AfterEach
     void resetSpies() {
-        reset(notifications, payloads);
+        reset(notifications);
+        reset(payloads);
     }
 
     // ---------- apoyo ----------

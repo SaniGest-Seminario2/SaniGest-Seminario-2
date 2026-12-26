@@ -3,17 +3,15 @@ import { z } from 'zod'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
   DATE_FORMATS, FISCAL_YEAR_START_MONTHS, INVOICING_MODES, ITBIS_RATES, QUANTITY_DECIMALS, RECEIPT_TYPES, SETTINGS_SECTIONS,
-  VALUATION_METHODS, type CompanySettingsBody, type CompanySettingsSections, type ReceiptType, type SettingsSection,
+  VALUATION_METHODS, type CompanySettingsBody, type CompanySettingsSections, type SettingsSection,
 } from './types'
 
 /**
  * Reglas del contrato propuesto (docs/api/company-settings.md). El backend será la autoridad; estos esquemas solo
  * evitan un viaje con datos que seguro rechazaría.
  *
- * - `companySettingsSchema`: el cuerpo del PUT tal como viaja. Lo usa el mock de MSW para responder 400 como el
- *   servidor.
- * - `companySettingsFormSchema`: lo que edita la pantalla. Difiere en los controles de texto de la maqueta
- *   (comprobantes como `"B01, B02"`) y los convierte al contrato.
+ * `companySettingsSchema` es el cuerpo del PUT tal como viaja: lo que edita la pantalla y lo que usa el mock de MSW para
+ * responder 400 como el servidor.
  */
 const REQUIRED = 'Es obligatorio'
 const OPTION = 'Selecciona una opción válida'
@@ -21,7 +19,7 @@ const max = (n: number) => `Debe tener como máximo ${n} caracteres`
 
 export const PREFIX_PATTERN = /^[A-Z0-9-]+$/
 const PREFIX_MESSAGE = 'Solo letras mayúsculas, números y guion'
-export const RECEIPTS_MESSAGE = `Valores permitidos: ${RECEIPT_TYPES.join(', ')}`
+const RECEIPTS_MESSAGE = `Valores permitidos: ${RECEIPT_TYPES.join(', ')}`
 const ITBIS_MESSAGE = 'Debe ser 18, 16 o 0'
 const DECIMALS_MESSAGE = 'Debe estar entre 0 y 4'
 const CREDIT_TERM_MESSAGE = 'Debe ser un número entero entre 1 y 365'
@@ -41,17 +39,6 @@ function isCalendarDate(value: string): boolean {
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
   const date = new Date(Date.UTC(year, month - 1, day))
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-}
-
-/**
- * `"b01 b02,B01"` → `['B01', 'B02']`: separado por comas o espacios, en mayúsculas, sin repetidos y en el orden de
- * `RECEIPT_TYPES`. Devuelve null si algún valor no es un tipo permitido. Vacío es una lista vacía.
- */
-export function parseReceiptTypes(text: string): ReceiptType[] | null {
-  const tokens = text.split(/[\s,]+/).map((t) => t.trim().toUpperCase()).filter(Boolean)
-  if (tokens.some((t) => !(RECEIPT_TYPES as readonly string[]).includes(t))) return null
-  const set = new Set(tokens)
-  return RECEIPT_TYPES.filter((t) => set.has(t))
 }
 
 const general = z.object({
@@ -104,31 +91,15 @@ export const companySettingsSchema = z.object({
   documents,
 }) satisfies z.ZodType<CompanySettingsSections>
 
-/** Lo que edita la pantalla; su salida es el contrato. */
-export const companySettingsFormSchema = companySettingsSchema.extend({
-  fiscal: z.object({
-    itbisRate: z.enum(ITBIS_RATES, { error: ITBIS_MESSAGE }),
-    invoicingMode: z.enum(INVOICING_MODES, { error: OPTION }),
-    enabledReceiptTypes: z.string().transform((text, ctx) => {
-      const parsed = parseReceiptTypes(text)
-      if (parsed === null) {
-        ctx.addIssue({ code: 'custom', message: RECEIPTS_MESSAGE })
-        return z.NEVER
-      }
-      return parsed
-    }),
-  }),
-})
-
-export type CompanySettingsForm = z.input<typeof companySettingsFormSchema>
-export type CompanySettingsFormOutput = z.output<typeof companySettingsFormSchema>
+export type CompanySettingsForm = z.input<typeof companySettingsSchema>
+export type CompanySettingsFormOutput = z.output<typeof companySettingsSchema>
 
 /** Datos del servidor → valores del formulario. */
 export function toFormValues(settings: CompanySettingsBody): CompanySettingsForm {
   const { general: g, fiscal, finance: f, inventory: i, documents: d } = settings
   return {
     general: g,
-    fiscal: { ...fiscal, enabledReceiptTypes: fiscal.enabledReceiptTypes.join(', ') },
+    fiscal,
     finance: f,
     inventory: i,
     documents: d,

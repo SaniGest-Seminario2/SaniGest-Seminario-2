@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Controller, FormProvider, useForm, useWatch, type Resolver, type UseFormSetError } from 'react-hook-form'
+import { creditTermOptions } from '@/features/company-settings/model/options'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { CustomerPicker } from '@/features/customers/CustomerPicker'
 import { InactiveCustomerNote } from '@/features/invoices/InactiveNotes'
@@ -72,7 +73,7 @@ export function RecurringForm({ companyId, recurring, onSubmit, onCancel, notice
             <SelectField label="Condición de pago" required options={PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] }))}
               {...register('paymentCondition')} error={errors.paymentCondition?.message} />
             {paymentCondition === 'CREDIT' && (
-              <TextField label="Días para pagar" required inputMode="numeric" autoComplete="off" {...register('creditDays')}
+              <SelectField label="Días para pagar" required options={creditTermOptions(Number(initialValues.creditDays))} {...register('creditDays')}
                 error={errors.creditDays?.message} />
             )}
           </div>

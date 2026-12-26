@@ -385,7 +385,7 @@ class InvoiceFacadeTest {
     void aDuplicateSubmissionDoesNotReleaseTheStockOfTheWinner() {
         var winner = mock(Invoice.class);
         when(winner.getStatus()).thenReturn(InvoiceStatus.ISSUED);
-        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty(), Optional.of(winner));
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty()).thenReturn(Optional.of(winner));
         failWriting(new DuplicateIdempotencyKeyException(
             new org.springframework.dao.DataIntegrityViolationException("x")));
 

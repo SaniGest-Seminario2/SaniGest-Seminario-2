@@ -92,7 +92,8 @@ class InboxPostgresIntegrationTest {
     @BeforeEach
     void clean() {
         jdbc.execute("TRUNCATE inbox_events, rejected_kafka_messages, notification_payloads, notifications");
-        reset(payloads, notifications);
+        reset(payloads);
+        reset(notifications);
     }
 
     @AfterEach
