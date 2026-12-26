@@ -12,15 +12,21 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { CHANGED, RESTOCK_LABEL } from './CreditNoteModal'
+import { CHANGED, NOTHING_LEFT, RESTOCK_LABEL, WITHOUT_ITBIS } from './CreditNoteModal'
+import { ITBIS_NOT_RETURNED } from './CreditNotePage'
 import { NOTHING_TO_CREDIT, onlyLeft, type CreditNote } from './model/creditNotes'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-beforeEach(() => vi.stubEnv('VITE_FEATURE_INVOICES', 'true'))
+beforeEach(() => {
+  vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
+  // A 27 días de FAC-000003: dentro del plazo en que la nota devuelve el ITBIS.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T15:00:00Z') })
+})
 afterEach(() => {
   server.resetHandlers()
   resetInvoicesMock()
   resetMovementsMock()
+  vi.useRealTimers()
   vi.unstubAllEnvs()
 })
 afterAll(() => server.close())
@@ -120,6 +126,35 @@ it('acreditar entera una factura cobrada devuelve el dinero y la deja anulada', 
   expect(screen.queryByRole('button', { name: 'Nota de crédito' })).toBeNull()
 })
 
+it('pasados 30 días devuelve solo el precio y el cliente sigue debiendo el ITBIS', async () => {
+  vi.setSystemTime(new Date('2026-12-09T15:00:00Z'))
+  setup(PAID)
+  const dialog = await open()
+  expect(dialog.getByText(WITHOUT_ITBIS)).toBeTruthy()
+  await userEvent.click(dialog.getByRole('button', { name: 'Acreditar todo' }))
+  expect(summary(dialog, 'Total de la nota')).toBe('RD$ 700.00')
+  await userEvent.type(dialog.getByLabelText(/^Motivo/), 'Devolución tardía')
+  await userEvent.selectOptions(dialog.getByLabelText(/^Método/), 'Efectivo')
+  await userEvent.selectOptions(dialog.getByLabelText(/^Cuenta/), accountIdOf(1, 'GENERAL_CASH'))
+  await issue(dialog)
+
+  await screen.findByRole('heading', { name: /^Nota de crédito NC-000001/ })
+  expect(screen.getByText(ITBIS_NOT_RETURNED)).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: 'Volver a la factura' }))
+  await waitFor(() => expect(indicator('Acreditado')).toBe('RD$ 700.00'))
+  expect(screen.queryByText('Anulada')).toBeNull()
+  expect((await open()).getByText(NOTHING_LEFT)).toBeTruthy()
+})
+
+it('el día 30 todavía devuelve el ITBIS', async () => {
+  vi.setSystemTime(new Date('2026-12-08T15:00:00Z'))
+  setup(PAID)
+  const dialog = await open()
+  expect(dialog.queryByText(WITHOUT_ITBIS)).toBeNull()
+  await userEvent.click(dialog.getByRole('button', { name: 'Acreditar todo' }))
+  expect(summary(dialog, 'Total de la nota')).toBe('RD$ 826.00')
+})
+
 it('un error del servidor se muestra en su línea aunque se omitan otras; un 409 avisa que cambió', async () => {
   setup(UNPAID)
   const dialog = await open()
@@ -148,7 +183,7 @@ it('sin INVOICES_CANCEL, o en un borrador, no se ofrece', async () => {
 it('una electrónica rechazada se reenvía desde su ficha', async () => {
   const note = {
     id: 'n1', number: 'NC-000009', ncf: 'E340000000001', invoiceId: idOf(2), invoiceNumber: 'FAC-000003', invoiceNcf: 'E320000000001',
-    customerName: 'Ángel', customerTaxId: null, issuerName: 'Ferretería Central', issuerTaxId: '131000009', issueDate: '2026-12-25',
+    customerName: 'Ángel', customerTaxId: null, issuerName: 'Ferretería Central', issuerTaxId: '131000009', issuer: null, itbisExcluded: false, issueDate: '2026-12-25',
     reason: 'Prueba', restocked: false, lines: [], totals: { subtotal: '100.00', discount: '0.00', itbis: '18.00', total: '118.00' },
     refunded: '0.00', refundMethod: null, refundAccount: null, refundReference: null, createdBy: 'Ana', createdAt: '2026-12-25T10:00:00Z',
     electronic: { status: 'REJECTED', message: 'Dato inválido', securityCode: null, qrUrl: null, signedAt: null, simulated: true },

@@ -1,8 +1,8 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
-import { NORMALIZED_MONEY, normalizeMoney } from '@/shared/lib/money'
+import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
-  DATE_FORMATS, FISCAL_YEAR_START_MONTHS, INVOICING_MODES, QUANTITY_DECIMALS, RECEIPT_TYPES, SETTINGS_SECTIONS,
+  DATE_FORMATS, FISCAL_YEAR_START_MONTHS, INVOICING_MODES, ITBIS_RATES, QUANTITY_DECIMALS, RECEIPT_TYPES, SETTINGS_SECTIONS,
   VALUATION_METHODS, type CompanySettingsBody, type CompanySettingsSections, type ReceiptType, type SettingsSection,
 } from './types'
 
@@ -13,7 +13,7 @@ import {
  * - `companySettingsSchema`: el cuerpo del PUT tal como viaja. Lo usa el mock de MSW para responder 400 como el
  *   servidor.
  * - `companySettingsFormSchema`: lo que edita la pantalla. Difiere en los controles de texto de la maqueta
- *   (comprobantes como `"B01, B02"`, ITBIS como número libre) y los convierte al contrato.
+ *   (comprobantes como `"B01, B02"`) y los convierte al contrato.
  */
 const REQUIRED = 'Es obligatorio'
 const OPTION = 'Selecciona una opción válida'
@@ -22,7 +22,7 @@ const max = (n: number) => `Debe tener como máximo ${n} caracteres`
 export const PREFIX_PATTERN = /^[A-Z0-9-]+$/
 const PREFIX_MESSAGE = 'Solo letras mayúsculas, números y guion'
 export const RECEIPTS_MESSAGE = `Valores permitidos: ${RECEIPT_TYPES.join(', ')}`
-const ITBIS_MESSAGE = 'Debe estar entre 0 y 100, con hasta 2 decimales'
+const ITBIS_MESSAGE = 'Debe ser 18, 16 o 0'
 const DECIMALS_MESSAGE = 'Debe estar entre 0 y 4'
 const CREDIT_TERM_MESSAGE = 'Debe ser un número entero entre 1 y 365'
 
@@ -33,14 +33,6 @@ const money = z.string()
 // Vacío solo informa "Es obligatorio", no también el patrón.
 const prefix = z.string().min(1, REQUIRED).max(10, max(10))
   .refine((v) => v === '' || PREFIX_PATTERN.test(v), PREFIX_MESSAGE)
-
-/** Porcentaje 0–100 con hasta 2 decimales, comparado como texto (sin `parseFloat`). */
-export function isValidRate(value: string): boolean {
-  const match = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(value.trim())
-  if (!match) return false
-  const integer = Number(match[1])
-  return integer < 100 || (integer === 100 && /^0*$/.test(match[2] ?? ''))
-}
 
 /** Fecha de calendario real en formato `YYYY-MM-DD` (sin hora ni zona: es una fecha de negocio). */
 function isCalendarDate(value: string): boolean {
@@ -102,7 +94,7 @@ const documents = z.object({
 export const companySettingsSchema = z.object({
   general,
   fiscal: z.object({
-    itbisRate: z.string().refine(isValidRate, ITBIS_MESSAGE),
+    itbisRate: z.enum(ITBIS_RATES, { error: ITBIS_MESSAGE }),
     invoicingMode: z.enum(INVOICING_MODES, { error: OPTION }),
     enabledReceiptTypes: z.array(z.enum(RECEIPT_TYPES, { error: RECEIPTS_MESSAGE }))
       .refine((list) => new Set(list).size === list.length, 'No repitas comprobantes'),
@@ -115,9 +107,7 @@ export const companySettingsSchema = z.object({
 /** Lo que edita la pantalla; su salida es el contrato. */
 export const companySettingsFormSchema = companySettingsSchema.extend({
   fiscal: z.object({
-    itbisRate: z.string().refine(isValidRate, ITBIS_MESSAGE)
-      // El contrato usa 2 decimales: `"18"` → `"18.00"`.
-      .transform((v) => normalizeMoney(v) ?? v),
+    itbisRate: z.enum(ITBIS_RATES, { error: ITBIS_MESSAGE }),
     invoicingMode: z.enum(INVOICING_MODES, { error: OPTION }),
     enabledReceiptTypes: z.string().transform((text, ctx) => {
       const parsed = parseReceiptTypes(text)
@@ -133,17 +123,12 @@ export const companySettingsFormSchema = companySettingsSchema.extend({
 export type CompanySettingsForm = z.input<typeof companySettingsFormSchema>
 export type CompanySettingsFormOutput = z.output<typeof companySettingsFormSchema>
 
-/** `"18.00"` → `"18"`, `"18.50"` → `"18.5"`: como lo mostraría un input numérico. */
-function trimRate(rate: string): string {
-  return rate.includes('.') ? rate.replace(/0+$/, '').replace(/\.$/, '') : rate
-}
-
 /** Datos del servidor → valores del formulario. */
 export function toFormValues(settings: CompanySettingsBody): CompanySettingsForm {
   const { general: g, fiscal, finance: f, inventory: i, documents: d } = settings
   return {
     general: g,
-    fiscal: { ...fiscal, itbisRate: trimRate(fiscal.itbisRate), enabledReceiptTypes: fiscal.enabledReceiptTypes.join(', ') },
+    fiscal: { ...fiscal, enabledReceiptTypes: fiscal.enabledReceiptTypes.join(', ') },
     finance: f,
     inventory: i,
     documents: d,

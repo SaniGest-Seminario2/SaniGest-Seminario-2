@@ -430,6 +430,10 @@ message InvoiceSenderResponse {
   string invoice_footer = 5;                  // documents.invoice_footer
   string tax_id = 6;                          // RNC o cédula de la empresa
   bool electronic_invoicing = 7;              // fiscal.invoicing_mode = ELECTRONIC
+  string legal_name = 8;                      // Lo que sigue lo exige la DGII en la factura impresa
+  string address = 9;
+  string municipality = 10;
+  string province = 11;
 }
 
 message CompanySettingsResponse {

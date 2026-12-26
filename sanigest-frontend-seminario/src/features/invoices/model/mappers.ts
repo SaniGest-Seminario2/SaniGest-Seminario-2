@@ -1,4 +1,5 @@
 import { cashPaymentValues, toCashPayment } from '@/features/shared-ledger/model/cashPayment'
+import { taxOptionOf, type ProductDetail } from '@/features/products/model/types'
 import { percentText, quantityText } from '@/shared/forms/decimalFields'
 import { addDays, trimPercent } from '@/shared/lib/businessDate'
 import { calculateLineAmounts, sumAmounts, type Amounts } from '@/shared/lib/decimal'
@@ -59,8 +60,6 @@ export const previewTotals = (lines: readonly InvoiceLineFormValues[]) => sumAmo
  */
 export const proposeDueDate = (issueDate: string, defaultTermDays: number) => addDays(issueDate, defaultTermDays)
 
-/** Tasa del catálogo → opción del desplegable: en el catálogo `0.00` significa exento (docs/api/products.md). */
-export const itbisOfProduct = (taxRate: string | null | undefined, fallback: string) => {
-  if (!taxRate) return fallback
-  return /^0+(?:\.0+)?$/.test(taxRate) ? EXEMPT : taxRate
-}
+/** ITBIS del artículo del catálogo → opción del desplegable. */
+export const itbisOfProduct = (product: Partial<Pick<ProductDetail, 'taxRate' | 'taxExempt'>>, fallback: string): string =>
+  (product.taxRate ? taxOptionOf({ taxRate: product.taxRate, taxExempt: product.taxExempt === true }) : fallback)

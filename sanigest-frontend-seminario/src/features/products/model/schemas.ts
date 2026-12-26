@@ -3,7 +3,7 @@ import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSc
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { compareQuantities, normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
 import {
-  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUSES, PRODUCT_TYPES, PRODUCT_UNIT_LABELS, TAX_RATES, unitsOf,
+  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUSES, PRODUCT_TYPES, PRODUCT_UNIT_LABELS, TAX_OPTIONS, unitsOf,
   type ProductCategory, type ProductUnit,
 } from './types'
 
@@ -41,7 +41,7 @@ const fieldsSchema = z.object({
   description: optionalText(DESCRIPTION_MAX),
   cost: money,
   price: money.refine((v) => !/^0+\.00$/.test(v), PRICE_POSITIVE),
-  taxRate: z.enum(TAX_RATES, { error: 'ITBIS no válido' }),
+  taxRate: z.enum(TAX_OPTIONS, { error: 'ITBIS no válido' }),
   trackInventory: z.boolean(),
   initialStock: z.string().trim(),
   minStock: z.string().trim(),

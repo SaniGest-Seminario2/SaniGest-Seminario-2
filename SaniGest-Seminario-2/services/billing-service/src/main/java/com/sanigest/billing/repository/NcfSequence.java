@@ -1,5 +1,6 @@
 package com.sanigest.billing.repository;
 
+import com.sanigest.billing.dtos.AssignedNcf;
 import com.sanigest.billing.dtos.FiscalSequence;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.errors.ErrorCode;
@@ -50,14 +51,14 @@ public class NcfSequence {
 
     /** El siguiente de una factura. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public String next(long companyId, InvoiceReceiptType receiptType, boolean electronic, LocalDate issueDate) {
+    public AssignedNcf next(long companyId, InvoiceReceiptType receiptType, boolean electronic, LocalDate issueDate) {
         return next(companyId, receiptType.series(electronic), issueDate);
     }
 
     /** El siguiente de una nota de crédito. */
     @Transactional(propagation = Propagation.MANDATORY)
     public String nextCreditNote(long companyId, boolean electronic, LocalDate issueDate) {
-        return next(companyId, electronic ? "E34" : "B04", issueDate);
+        return next(companyId, electronic ? "E34" : "B04", issueDate).value();
     }
 
     /**
@@ -65,7 +66,7 @@ public class NcfSequence {
      *
      * @throws ServiceException INVALID_ARGUMENT si la serie está agotada o vencida para {@code issueDate}
      */
-    private String next(long companyId, String series, LocalDate issueDate) {
+    private AssignedNcf next(long companyId, String series, LocalDate issueDate) {
         boolean electronic = series.startsWith("E");
         Object[] row = (Object[]) entityManager.createNativeQuery("""
                 INSERT INTO ncf_sequences (company_id, series, last_value) VALUES (:companyId, :series, 1)
@@ -88,7 +89,7 @@ public class NcfSequence {
         if (expires != null && issueDate.isAfter(expires)) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, EXPIRED);
         }
-        return series + String.format("%0" + digits(series) + "d", value);
+        return new AssignedNcf(series + String.format("%0" + digits(series) + "d", value), expires);
     }
 
     /**

@@ -187,7 +187,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice }: In
     try {
       const product = await fetchProduct({ companyId, id }, true).unwrap()
       if (getValues(`lines.${index}.productId`) === id) {
-        setValue(`lines.${index}.itbis`, itbisOfProduct(product.taxRate, itbisRate), { shouldDirty: true })
+        setValue(`lines.${index}.itbis`, itbisOfProduct(product, itbisRate), { shouldDirty: true })
       }
     } catch {
       // Se mantiene la tasa de la configuración.

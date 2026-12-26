@@ -296,8 +296,14 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 .setDisplayName(sender.displayName()).setEmail(sender.email())
                 .setEmailInvoiceOnIssue(sender.emailInvoiceOnIssue())
                 .setInvoiceFooter(sender.invoiceFooter() == null ? "" : sender.invoiceFooter())
-                .setTaxId(sender.taxId()).setElectronicInvoicing(sender.electronicInvoicing()).build();
+                .setTaxId(sender.taxId()).setElectronicInvoicing(sender.electronicInvoicing())
+                .setLegalName(orEmpty(sender.legalName())).setAddress(orEmpty(sender.address()))
+                .setMunicipality(orEmpty(sender.municipality())).setProvince(orEmpty(sender.province())).build();
         });
+    }
+
+    private static String orEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     /** No registra el mensaje: trae saldos de apertura y datos de la empresa. Solo la versión resultante. */

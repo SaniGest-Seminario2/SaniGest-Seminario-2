@@ -83,11 +83,15 @@ notas de crédito, en la fecha de la factura.
 ### Ficha
 
 `id, companyId, number, status (DRAFT | ISSUED), receiptType, ncf, customerId, customerName, customerTaxId, issuerName, issuerTaxId,
-paymentCondition, issueDate, dueDate, notes, paymentMethod, paymentAccount, paymentReference, lines[], totals { subtotal, discount, itbis, total }, balance,
+issuer { legalName, address, municipality, province }, ncfExpiresOn, paymentCondition, issueDate, dueDate, notes, paymentMethod, paymentAccount, paymentReference, lines[], totals { subtotal, discount, itbis, total }, balance,
 credited, paymentStatus, version, createdAt, updatedAt`. `credited` es la suma de sus notas de crédito.
 
-Cada línea: `productId, productName, productType (PRODUCT | SERVICE), quantity, unitPrice, discountPercent, itbisRate,
-itbisExempt, subtotal, discount, itbis, total`. Nombre y tipo del producto, y nombre y documento del cliente, son los
+`issuer` y `ncfExpiresOn` (vencimiento de la secuencia, si la tiene) se guardan al emitir para la factura impresa. Son `null`
+en los borradores y en las facturas emitidas antes de guardarlos.
+
+Cada línea: `productId, productName, productType (PRODUCT | SERVICE), unit, quantity, unitPrice, discountPercent,
+itbisRate, itbisExempt, subtotal, discount, itbis, total`. Nombre, tipo y unidad del producto (`unit` es `null` en
+líneas antiguas), y nombre y documento del cliente, son los
 del momento de guardar.
 
 `paymentMethod`, `paymentAccount` y `paymentReference` son `null` a crédito y en las facturas de contado anteriores a que
@@ -115,7 +119,8 @@ se pidieran.
   servicios no se limitan ([stock-movements.md](stock-movements.md)).
 - **Precio unitario del catálogo:** Billing reemplaza el `unitPrice` de cada línea por el precio de venta (sin ITBIS) que tiene el artículo en Catalog Service al guardar, también al emitir un borrador. El valor enviado solo se valida por formato. Para rebajar un precio se usa `discountPercent`. Si Catalog Service no devuelve un precio válido, la factura no se guarda (500).
 - Números como cadenas decimales sin signo: `quantity` > 0 (≤ 4 decimales), `unitPrice` ≥ 0 (≤ 2), `discountPercent`
-  e `itbisRate` 0–100 (≤ 2). `discountPercent` ausente = 0.
+  0–100 (≤ 2), ausente = 0.
+- **`itbisRate`**: solo las tasas de la DGII, 18, 16 o 0.
 - **Exento frente a tasa 0**: una línea exenta envía `itbisRate: "0.00"` e `itbisExempt: true`. `itbisExempt: true`
   con otra tasa → 400 `lines[i].itbisRate: Una línea exenta debe tener tasa 0`. El importe es el mismo; la marca sirve
   a los reportes fiscales (606/607).

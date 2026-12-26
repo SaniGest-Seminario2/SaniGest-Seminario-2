@@ -29,6 +29,10 @@ public class InvoiceLine {
     @Column(name = "product_type", nullable = false, length = 20)
     private ProductType productType;
 
+    /** Unidad de medida del catálogo al guardar; {@code null} en las líneas anteriores a guardarla. */
+    @Column(length = 20)
+    private String unit;
+
     @Column(nullable = false, precision = 18, scale = 4)
     private BigDecimal quantity;
 
@@ -58,12 +62,13 @@ public class InvoiceLine {
 
     protected InvoiceLine() {}
 
-    InvoiceLine(UUID productId, String productName, ProductType productType, BigDecimal quantity,
-            BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
+    InvoiceLine(UUID productId, String productName, ProductType productType, String unit,
+            BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
             BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total) {
         this.productId = productId;
         this.productName = productName;
         this.productType = productType;
+        this.unit = unit;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
         this.discountPercent = discountPercent;
@@ -79,19 +84,24 @@ public class InvoiceLine {
      * La parte de esta línea que acredita una nota. El importe es la diferencia entre lo acreditado después y antes: así
      * varias notas parciales suman exactamente la línea, sin centavos de más ni de menos.
      *
-     * @param before cantidad ya acreditada por notas anteriores
+     * @param before       cantidad ya acreditada por notas anteriores
+     * @param withoutItbis la nota restituye solo el precio ({@link com.sanigest.billing.policy.TaxRules})
      */
-    InvoiceLine credit(BigDecimal before, BigDecimal credited) {
+    InvoiceLine credit(BigDecimal before, BigDecimal credited, boolean withoutItbis) {
         var until = InvoiceCalculator.line(before.add(credited), unitPrice, discountPercent, itbisRate);
         var already = InvoiceCalculator.line(before, unitPrice, discountPercent, itbisRate);
-        return new InvoiceLine(productId, productName, productType, credited, unitPrice, discountPercent, itbisRate,
+        var creditedItbis = until.itbis().subtract(already.itbis());
+        var creditedTotal = until.total().subtract(already.total());
+        return new InvoiceLine(productId, productName, productType, unit, credited, unitPrice, discountPercent, itbisRate,
             itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
-            until.itbis().subtract(already.itbis()), until.total().subtract(already.total()));
+            withoutItbis ? InvoiceCalculator.ZERO : creditedItbis,
+            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal);
     }
 
     public UUID getProductId() { return productId; }
     public String getProductName() { return productName; }
     public ProductType getProductType() { return productType; }
+    public String getUnit() { return unit; }
     public BigDecimal getQuantity() { return quantity; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public BigDecimal getDiscountPercent() { return discountPercent; }

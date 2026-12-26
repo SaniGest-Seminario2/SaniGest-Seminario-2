@@ -6,6 +6,7 @@ import java.util.List;
 /**
  * Nota de crédito. {@code refunded} es la parte del total devuelta en dinero ({@code "0.00"} si solo bajó el saldo);
  * {@code refund*} son {@code null} sin devolución y {@code electronic}, si no es electrónica.
+ * {@code itbisExcluded}: emitida a más de 30 días de la factura, no devuelve el ITBIS.
  */
 public record CreditNoteBody(
     String id,
@@ -29,13 +30,15 @@ public record CreditNoteBody(
     String refundReference,
     String createdBy,
     Instant createdAt,
-    ElectronicInvoiceBody electronic
+    ElectronicInvoiceBody electronic,
+    IssuerDetailsBody issuer,
+    boolean itbisExcluded
 ) {
 
     /** @param line posición de la línea en la factura, desde 0 */
     public record Line(int line, String productName, String productType, String quantity, String unitPrice,
         String discountPercent, String itbisRate, boolean itbisExempt, String subtotal, String discount, String itbis,
-        String total) {}
+        String total, String unit) {}
 
     /** Sin datos fiscales. */
     @Override

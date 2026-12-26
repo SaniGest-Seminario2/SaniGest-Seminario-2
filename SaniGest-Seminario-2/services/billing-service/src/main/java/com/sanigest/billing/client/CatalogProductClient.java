@@ -4,6 +4,7 @@ import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.StockReservationLine;
@@ -53,13 +54,22 @@ public class CatalogProductClient {
             };
             return Optional.of(new CatalogItem(product.getName(), type,
                 product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE, stock(product.getCurrentStock()),
-                price(product.getPrice())));
+                price(product.getPrice()),
+                unit(product.getUnit())));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
             throw RemoteErrors.translate(e.getStatus(), "catálogo");
         }
+    }
+
+    /** Solo se imprime: una desconocida no impide facturar. */
+    private static String unit(ProductUnit unit) {
+        return switch (unit) {
+            case PRODUCT_UNIT_UNSPECIFIED, UNRECOGNIZED -> null;
+            default -> unit.name().substring("PRODUCT_UNIT_".length());
+        };
     }
 
     /**

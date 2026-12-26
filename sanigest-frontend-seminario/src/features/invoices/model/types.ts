@@ -1,6 +1,6 @@
 import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import type { Amounts } from '@/shared/lib/decimal'
-import type { ProductType } from '@/features/products/model/types'
+import type { ProductType, ProductUnit } from '@/features/products/model/types'
 
 /**
  * Contrato de facturación (billing-service). Ver ../api/contract.md: si cambia algo, se actualizan este
@@ -52,12 +52,17 @@ export type InvoiceLine = Amounts & {
   /** Nombre y tipo guardados al escribir: no cambian si luego se edita el catálogo. */
   productName: string
   productType: ProductType
+  /** Unidad de medida al guardar; `null` en las anteriores a guardarla. */
+  unit: ProductUnit | null
   quantity: string
   unitPrice: string
   discountPercent: string
   itbisRate: string
   itbisExempt: boolean
 }
+
+/** Lo que la DGII exige de la empresa en el documento impreso, además del nombre y el RNC. */
+export type IssuerDetails = { legalName: string | null; address: string | null; municipality: string | null; province: string | null }
 
 export type InvoiceDetail = CashPaymentDetail & {
   id: string
@@ -75,6 +80,10 @@ export type InvoiceDetail = CashPaymentDetail & {
   /** Quién la emite, guardado al emitir; `null` en un borrador y en las emitidas antes de guardarlo. */
   issuerName: string | null
   issuerTaxId: string | null
+  /** Como `issuerName`; `null` también en las emitidas antes de guardarlos. */
+  issuer: IssuerDetails | null
+  /** Vencimiento de la secuencia del NCF; `null` si no vence. */
+  ncfExpiresOn: string | null
   paymentCondition: PaymentCondition
   issueDate: string
   dueDate: string | null
@@ -163,6 +172,10 @@ export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = { 
 export const ANNULLED_LABEL = 'Anulada'
 export const STATUS_FILTER_LABELS: Readonly<Record<InvoiceStatusFilter, string>> = { DRAFT: 'Borrador', ...PAYMENT_STATUS_LABELS }
 export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = { CONSUMIDOR_FINAL: 'Consumidor final', CREDITO_FISCAL: 'Crédito fiscal' }
+/** Título del documento impreso; la DGII exige el tipo de comprobante en palabras. */
+export const DOCUMENT_TITLES: Readonly<Record<ReceiptType, string>> = {
+  CREDITO_FISCAL: 'Factura de Crédito Fiscal', CONSUMIDOR_FINAL: 'Factura de Consumo',
+}
 export const ELECTRONIC_STATUS_LABELS: Readonly<Record<ElectronicStatus, string>> = {
   PENDING: 'Pendiente de envío', IN_PROCESS: 'En proceso', ACCEPTED: 'Aceptada', ACCEPTED_CONDITIONAL: 'Aceptada con observaciones',
   REJECTED: 'Rechazada',

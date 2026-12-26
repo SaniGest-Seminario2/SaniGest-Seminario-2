@@ -3,8 +3,11 @@
 export type ProductType = 'PRODUCT' | 'SERVICE'
 export type StockStatus = 'AVAILABLE' | 'AT_MINIMUM' | 'LOW' | 'OUT_OF_STOCK'
 export type ProductStatus = 'ACTIVE' | 'INACTIVE'
-/** ITBIS en %, como en la configuración. `0.00` = exento. */
+/** ITBIS en %: las tasas que admite la DGII. */
 export type TaxRate = '18.00' | '16.00' | '0.00'
+/** Opción "Exento" de los desplegables de ITBIS: viaja como tasa `0.00` más la marca de exento. */
+export const EXEMPT = 'EXEMPT'
+export type TaxOption = TaxRate | typeof EXEMPT
 
 /** Lista fija por ahora: la administración de categorías queda para después. `OTHER` vale para ambos tipos. */
 export const CATEGORIES_BY_TYPE = {
@@ -33,6 +36,8 @@ export type ProductInput = {
   cost: string
   price: string
   taxRate: TaxRate
+  /** Exento, distinto de gravado al 0 % (exportaciones). Solo con tasa `0.00`; se envía si es `true`. */
+  taxExempt?: boolean
   /** Siempre `false` en `SERVICE`. */
   trackInventory: boolean
   /** Cantidades y ubicación: solo con `trackInventory`. */
@@ -53,7 +58,8 @@ export type UpdateProductRequest = ProductInput & { version: number }
 /** En las respuestas, los opcionales sin valor son `null`. */
 type Resolved<T> = { [K in keyof T]-?: undefined extends T[K] ? Exclude<T[K], undefined> | null : T[K] }
 
-export type ProductDetail = Omit<Resolved<ProductInput>, 'sku' | 'cost'> & {
+export type ProductDetail = Omit<Resolved<ProductInput>, 'sku' | 'cost' | 'taxExempt'> & {
+  taxExempt: boolean
   /** `null` sin `PRODUCTS_COST_READ`, igual que `grossProfit`, `grossMargin` y `stockValue`. */
   cost: string | null
   id: string
@@ -116,15 +122,19 @@ export const PRODUCT_TYPES = ['PRODUCT', 'SERVICE'] as const satisfies readonly 
 export const STOCK_STATUSES = ['AVAILABLE', 'AT_MINIMUM', 'LOW', 'OUT_OF_STOCK'] as const satisfies readonly StockStatus[]
 export const PRODUCT_STATUSES = ['ACTIVE', 'INACTIVE'] as const satisfies readonly ProductStatus[]
 export const TAX_RATES = ['18.00', '16.00', '0.00'] as const satisfies readonly TaxRate[]
+export const TAX_OPTIONS = [...TAX_RATES, EXEMPT] as const satisfies readonly TaxOption[]
 
 export const PRODUCT_TYPE_LABELS: Readonly<Record<ProductType, string>> = { PRODUCT: 'Producto', SERVICE: 'Servicio' }
 export const STOCK_STATUS_LABELS: Readonly<Record<StockStatus, string>> = {
   AVAILABLE: 'Disponible', AT_MINIMUM: 'En el mínimo', LOW: 'Stock bajo', OUT_OF_STOCK: 'Agotado',
 }
 export const PRODUCT_STATUS_LABELS: Readonly<Record<ProductStatus, string>> = { ACTIVE: 'Activo', INACTIVE: 'Inactivo' }
-export const TAX_RATE_LABELS: Readonly<Record<TaxRate, string>> = {
-  '18.00': 'Gravado — 18%', '16.00': 'Gravado — 16%', '0.00': 'Exento',
+export const TAX_OPTION_LABELS: Readonly<Record<TaxOption, string>> = {
+  '18.00': 'Gravado — 18%', '16.00': 'Gravado — 16%', '0.00': 'Gravado — 0% (exportación)', EXEMPT: 'Exento',
 }
+export const taxOptionOf = (p: Pick<ProductDetail, 'taxRate' | 'taxExempt'>): TaxOption => (p.taxExempt ? EXEMPT : p.taxRate)
+/** Opción del desplegable → la tasa que se usa en el cálculo. */
+export const taxRateOf = (option: TaxOption): TaxRate => (option === EXEMPT ? '0.00' : option)
 export const PRODUCT_CATEGORY_LABELS: Readonly<Record<ProductCategory, string>> = {
   OFFICE_SUPPLIES: 'Materiales de oficina',
   TECHNOLOGY: 'Tecnología',

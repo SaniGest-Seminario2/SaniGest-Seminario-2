@@ -26,8 +26,14 @@ Acreditarla entera es la forma de anularla. Pantallas: el botón "Nota de crédi
   entera no cuenta como venta.
 - No cuentan en el límite de facturas del plan y no se envían por correo.
 
-El ITBIS se acredita completo. Las reglas de plazo de la DGII las debe confirmar un contador: a partir de 30 días desde
-la factura la pantalla solo avisa.
+### Plazo del ITBIS
+
+Hasta 30 días calendario después de la fecha de la factura, la nota devuelve el precio y su ITBIS. Desde el día 31 devuelve
+**solo el precio** (`itbisExcluded: true`, e `itbis` en cero en líneas y totales), como manda el Reglamento 293-11, art. 28.
+Lo decide el servidor con la fecha del día; la pantalla lo avisa antes de emitir.
+
+Una factura con ITBIS acreditada entera fuera de plazo conserva ese ITBIS como total: no queda anulada y, si era a crédito,
+el cliente todavía lo debe.
 
 ## API
 
@@ -48,7 +54,8 @@ El alta exige `Idempotency-Key: <UUID>`; repetirla devuelve la misma nota.
 `line` es la posición en la factura, desde 0. `reason` ≤ 500. `refundReference` es obligatoria con `TRANSFER` y `CHECK`.
 
 Respuesta: `id, number (NC-000001), ncf, invoiceId, invoiceNumber, invoiceNcf, customerName, customerTaxId, issuerName,
-issuerTaxId, issueDate, reason, restocked, lines[] { line, productName, productType, quantity, unitPrice, discountPercent,
+issuerTaxId, issuer { legalName, address, municipality, province }, issueDate, reason, restocked, itbisExcluded,
+lines[] { line, productName, productType, unit, quantity, unitPrice, discountPercent,
 itbisRate, itbisExempt, subtotal, discount, itbis, total }, totals, refunded, refundMethod, refundAccount, refundReference,
 createdBy, createdAt, electronic`.
 

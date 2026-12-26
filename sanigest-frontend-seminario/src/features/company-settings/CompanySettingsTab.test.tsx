@@ -81,7 +81,7 @@ describe('CompanySettingsTab', () => {
     expect(field('Zona horaria').value).toBe('America/Santo_Domingo')
     expect(field('Zona horaria').readOnly).toBe(true)
     expect(field(/^Decimales/).value).toBe('2')
-    expect(field(/^Tasa general ITBIS \(%\)/).value).toBe('18')
+    expect(field(/^Tasa general ITBIS/).value).toBe('18.00')
     expect(field('Comprobantes autorizados').value).toBe('')
     expect(field('Caja general (RD$)').value).toBe('0')
     expect(field(/^Plazo habitual de crédito/).value).toBe('30')
@@ -331,8 +331,7 @@ describe('CompanySettingsTab', () => {
 
     await userEvent.clear(field('Comprobantes autorizados'))
     await userEvent.type(field('Comprobantes autorizados'), 'b01 b02,B01')
-    await userEvent.clear(field(/^Tasa general ITBIS \(%\)/))
-    await userEvent.type(field(/^Tasa general ITBIS \(%\)/), '16')
+    await userEvent.selectOptions(field(/^Tasa general ITBIS/), '16%')
     await save()
     expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
     server.events.removeAllListeners()

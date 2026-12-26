@@ -62,7 +62,7 @@ public class ProductGatewayController {
     static final String UPDATED_MESSAGE = "Artículo actualizado correctamente";
     static final int MAX_QUERY_LENGTH = 100;
     private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "category", "barcode", "unit",
-        "description", "cost", "price", "taxRate", "trackInventory", "minStock", "maxStock", "location",
+        "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "minStock", "maxStock", "location",
         "mainSupplierId", "status", "availableForSale", "availableForPurchase");
     /** La existencia inicial solo se fija en el alta. */
     static final Set<String> CREATE_PROPERTIES = with(COMMON_PROPERTIES, "initialStock");
@@ -257,6 +257,7 @@ public class ProductGatewayController {
             .setCost(orEmpty(shape.requiredText(json, "cost")))
             .setPrice(orEmpty(shape.requiredText(json, "price")))
             .setTaxRate(orEmpty(shape.requiredText(json, "taxRate")))
+            .setTaxExempt(shape.optionalBoolean(json, "taxExempt"))
             .setTrackInventory(shape.requiredBoolean(json, "trackInventory"))
             .setMinStock(shape.optionalText(json, "minStock"))
             .setMaxStock(shape.optionalText(json, "maxStock"))

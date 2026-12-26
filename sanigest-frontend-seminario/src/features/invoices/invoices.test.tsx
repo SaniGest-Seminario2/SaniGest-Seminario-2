@@ -622,7 +622,7 @@ describe('ficha', () => {
     expect(print).toHaveBeenCalledOnce()
   })
 
-  it('la impresa lleva el nombre y RNC guardados al emitir; un borrador, los de la empresa', async () => {
+  it('la impresa lleva el emisor guardado al emitir y el tipo de documento; un borrador, los datos de la empresa', async () => {
     let asked = 0
     server.use(http.get(apiUrl('/companies/1'), () => {
       asked += 1
@@ -630,7 +630,9 @@ describe('ficha', () => {
     }))
     const issuer = async () => (await screen.findByRole('group', { name: 'Emisor' })).textContent
     setup(FIRST)
-    expect(await issuer()).toBe(`${MOCK_ISSUER.name}RNC 131-00000-9`)
+    expect(await issuer()).toBe(`${MOCK_ISSUER.name}Ferretería Central SRLRNC 131-00000-9`
+      + 'Av. Duarte 10, Santiago de los Caballeros, SantiagoFactura de Crédito Fiscal')
+    expect(detail('Vencimiento de la secuencia')).toBe('31/12/2027')
     expect(asked).toBe(0)
     cleanup()
     setup(DRAFT)
@@ -642,6 +644,8 @@ describe('ficha', () => {
     await screen.findByRole('heading', { name: /^FAC-000007/ })
     expect(screen.getByRole('cell', { name: 'Exento · RD$ 0.00' })).toBeTruthy()
     expect(screen.getByRole('cell', { name: '18% · RD$ 315.00' })).toBeTruthy()
+    expect(totalOf('Gravado 18%')).toBe('RD$ 1,750.00')
+    expect(within(screen.getByLabelText('Totales')).getByText('Exento')).toBeTruthy()
   })
 
   it('"Editar" solo en borradores y con permiso de crear', async () => {

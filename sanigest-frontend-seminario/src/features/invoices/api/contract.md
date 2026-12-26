@@ -22,7 +22,7 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
   distingue acentos (limitación de customer-service; pendiente en el backend).
 - **Vencimiento propuesto**: `issueDate` + `defaultCreditTermDays` de la configuración de la empresa. Los clientes
   aún no tienen `creditTermDays`.
-- **ITBIS por defecto**: el del producto (su ficha, `taxRate`; en el catálogo `0.00` = exento) o, si no se puede leer,
+- **ITBIS por defecto**: el del producto (su ficha, `taxRate` y `taxExempt`) o, si no se puede leer,
   `itbisRate` de la configuración. Cuatro opciones: 18%, 16%, 0% y Exento. Exento envía `itbisRate: "0.00"` +
   `itbisExempt: true`; 0% no envía `itbisExempt`.
 - **Payload** (`model/mappers.ts#toInvoiceRequest`): nunca envía `ncf`; no envía `dueDate` con `CASH`, ni `notes`

@@ -124,6 +124,17 @@ class InvoiceGrpcMapperTest {
     }
 
     @Test
+    void theItbisRateIsOneOfTheDgiiRates() {
+        for (String rate : new String[] {"18", "16.00", "0"}) {
+            mapper.toCommand(create(input().clearLines().addLines(line().setItbisRate(rate))));
+        }
+        for (String rate : new String[] {"17", "18.5", "100"}) {
+            var e = invalid(create(input().clearLines().addLines(line().setItbisRate(rate))));
+            assertTrue(e.getMessage().contains("lines[0].itbisRate: Debe ser 18, 16 o 0"), e.getMessage());
+        }
+    }
+
+    @Test
     void validatesLineNumbersWithTheirPath() {
         var e = invalid(create(input().clearLines()
             .addLines(line().setQuantity("0"))

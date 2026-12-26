@@ -469,7 +469,8 @@ async def _product(ctx: Context, product_id: str):
 
 async def product_price(ctx: Context, a: ProductDetailArgs) -> Result:
     p = await _product(ctx, a.producto_id)
-    return Result(_clean(moneda="RD$", nombre=p.name, precio_sin_itbis=p.price, tasa_itbis=p.tax_rate,
+    return Result(_clean(moneda="RD$", nombre=p.name, precio_sin_itbis=p.price,
+                         tasa_itbis="Exento" if p.tax_exempt else p.tax_rate,
                          precio_con_itbis=p.final_price, existencias=p.current_stock, minimo=p.min_stock,
                          estado_existencias=_STOCK.get(p.stock_status), ubicacion=p.location),
                   [Link(f"Ver {p.name}", f"/products/{p.id}")])

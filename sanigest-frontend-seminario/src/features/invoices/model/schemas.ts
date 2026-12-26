@@ -1,6 +1,7 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
 import { CASH_PAYMENT_FIELDS, cashPaymentShape, cashPaymentValues, type CashPaymentValues } from '@/features/shared-ledger/model/cashPayment'
+import { EXEMPT } from '@/features/products/model/types'
 import { DATE_MESSAGE, isPercent, moneyField, PERCENT_MESSAGE, quantityField } from '@/shared/forms/decimalFields'
 import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
@@ -18,8 +19,7 @@ export const TAX_ID_REQUIRED = 'El cliente no tiene RNC ni cédula: el crédito 
 export const LINES_MIN = 'Agrega al menos un artículo'
 export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
 
-/** Valor del desplegable "ITBIS" para una operación exenta: viaja como `itbisRate: "0.00"` + `itbisExempt: true`. */
-export const EXEMPT = 'EXEMPT'
+export { EXEMPT }
 
 /** Opciones de la maqueta: 18%, 16%, 0% (gravado a tasa 0) y Exento. */
 export const ITBIS_OPTIONS = [
@@ -28,6 +28,9 @@ export const ITBIS_OPTIONS = [
   { value: '0.00', label: '0%' },
   { value: EXEMPT, label: 'Exento' },
 ] as const
+
+export const ITBIS_MESSAGE = 'Debe ser 18, 16 o 0'
+const isItbisOption = (value: string) => ITBIS_OPTIONS.some((o) => o.value === value)
 
 /** Tasa del desplegable → la que se usa en el cálculo. */
 export const rateOf = (itbis: string) => (itbis === EXEMPT ? '0.00' : itbis)
@@ -75,7 +78,7 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
     unitPrice: moneyField(),
     // Vacío = sin descuento: el payload lo omite (el servidor lo toma como 0).
     discountPercent: z.string().trim().refine((v) => v === '' || isPercent(v), PERCENT_MESSAGE),
-    itbis: z.string().refine((v) => v === EXEMPT || isPercent(v), PERCENT_MESSAGE),
+    itbis: z.string().refine(isItbisOption, ITBIS_MESSAGE),
   }), { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX),
 }).superRefine((v, ctx) => {
   const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })

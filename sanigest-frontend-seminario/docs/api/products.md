@@ -36,7 +36,8 @@ type ProductInput = {
   description?: string;            // ≤ 1000
   cost: string;                    // sin ITBIS, ≥ 0, 2 decimales
   price: string;                   // sin ITBIS, ≥ 0, 2 decimales
-  taxRate: '18.00' | '16.00' | '0.00';   // 0.00 = exento
+  taxRate: '18.00' | '16.00' | '0.00';
+  taxExempt?: boolean;             // exento: solo con 0.00; sin ella, 0.00 es gravado al 0 %
   trackInventory: boolean;         // siempre false en SERVICE
   minStock?: string;               // minStock, maxStock y location: solo si trackInventory
   maxStock?: string;               // ≥ minStock

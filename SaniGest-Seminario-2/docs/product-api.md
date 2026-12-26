@@ -44,7 +44,8 @@ Frontend ─▶ Gateway (REST, solo forma) ─gRPC─▶ Catalog Service
 | `unit` | Sí | Producto: `UNIT`, `BOX`, `PACKAGE`, `POUND`, `KILOGRAM`, `LITER`, `METER`. Servicio: `SERVICE`, `HOUR`, `DAY`, `MONTH`, `PROJECT` |
 | `description` | No | ≤ 1000 |
 | `cost`, `price` | Sí | Texto decimal sin ITBIS, hasta 13 enteros y 2 decimales. `cost` ≥ 0; `price` > 0 |
-| `taxRate` | Sí | `"18.00"`, `"16.00"` o `"0.00"` (exento) |
+| `taxRate` | Sí | `"18.00"`, `"16.00"` o `"0.00"` |
+| `taxExempt` | No | `true` si está exento; exige `taxRate: "0.00"`. Sin valor = `false`: con tasa 0 es gravado al 0 % (exportaciones) |
 | `trackInventory` | Sí | Booleano; siempre `false` en servicios |
 | `initialStock` | No | Solo en el alta y con `trackInventory`. Texto decimal ≥ 0, hasta 12 enteros y 4 decimales. Sin valor = 0 |
 | `minStock` | Con `trackInventory` | Texto decimal ≥ 0, hasta 12 enteros y 4 decimales |

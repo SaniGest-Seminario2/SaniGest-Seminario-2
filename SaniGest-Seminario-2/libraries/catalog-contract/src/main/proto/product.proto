@@ -104,7 +104,7 @@ message CreateProductRequest {
   string description = 8;
   string cost = 9;                            // Sin ITBIS
   string price = 10;                          // Sin ITBIS
-  string tax_rate = 11;                       // "18.00", "16.00" o "0.00" (exento)
+  string tax_rate = 11;                       // "18.00", "16.00" o "0.00"
   bool track_inventory = 12;                  // Solo productos
   string initial_stock = 13;                  // Solo en el alta y con track_inventory; vacío = 0
   string min_stock = 14;                      // min_stock, max_stock y location: solo con track_inventory
@@ -114,6 +114,7 @@ message CreateProductRequest {
   ProductStatus status = 18;
   bool available_for_sale = 19;
   bool available_for_purchase = 20;
+  bool tax_exempt = 21;                       // Exento, distinto de gravado al 0 %; solo con tax_rate 0
 }
 
 message UpdateProductRequest {
@@ -227,6 +228,7 @@ message ProductResponse {
   google.protobuf.Timestamp created_at = 29;
   google.protobuf.Timestamp updated_at = 30;
   int64 version = 31;                         // Bloqueo optimista; 0 al crearlo
+  bool tax_exempt = 32;
 }
 
 message ListProductsRequest {

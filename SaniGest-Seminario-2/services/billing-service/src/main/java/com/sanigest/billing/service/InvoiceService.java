@@ -1,5 +1,6 @@
 package com.sanigest.billing.service;
 
+import com.sanigest.billing.dtos.AssignedNcf;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
@@ -120,8 +121,11 @@ public class InvoiceService {
         var values = command.values();
         requireActiveAccount(values);
         useQuotaIfIssued(values, command.invoicesPerMonth());
-        var invoice = Invoice.create(command.invoiceId(), values, numbers.next(values.companyId()),
-            ncfIfIssued(values, command.electronicIssuer()), customer, products, command.idempotencyKey(), actorId);
+        String number = numbers.next(values.companyId());
+        var ncf = ncfIfIssued(values, command.electronicIssuer());
+        var invoice = Invoice.create(command.invoiceId(), values, number, ncf.value(), customer, products,
+            command.idempotencyKey(), actorId);
+        invoice.ncfExpiresOn(ncf.expiresOn());
         setIssuerIfIssued(invoice, command.issuer());
         requireBuyerIfLarge(invoice, command.electronicIssuer());
         Invoice saved;
@@ -167,7 +171,9 @@ public class InvoiceService {
         var values = command.values();
         requireActiveAccount(values);
         useQuotaIfIssued(values, command.invoicesPerMonth());
-        invoice.update(values, ncfIfIssued(values, command.electronicIssuer()), customer, products);
+        var ncf = ncfIfIssued(values, command.electronicIssuer());
+        invoice.update(values, ncf.value(), customer, products);
+        invoice.ncfExpiresOn(ncf.expiresOn());
         setIssuerIfIssued(invoice, command.issuer());
         requireBuyerIfLarge(invoice, command.electronicIssuer());
         var saved = repository.saveAndFlush(invoice);
@@ -186,7 +192,9 @@ public class InvoiceService {
             .filter(e -> e.getStatus() == ElectronicStatus.REJECTED)
             .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_REJECTED));
         String rejected = invoice.getNcf();
-        invoice.replaceRejectedNcf(ncfs.next(companyId, invoice.getReceiptType(), true, invoice.getIssueDate()), customer);
+        var ncf = ncfs.next(companyId, invoice.getReceiptType(), true, invoice.getIssueDate());
+        invoice.replaceRejectedNcf(ncf.value(), customer);
+        invoice.ncfExpiresOn(ncf.expiresOn());
         requireBuyerIfLarge(invoice, electronic.getIssuerTaxId());
         electronic.resend(rejected, clock.instant());
         return loaded(repository.saveAndFlush(invoice));
@@ -236,10 +244,11 @@ public class InvoiceService {
         }
     }
 
-    private String ncfIfIssued(InvoiceCommand values, String electronicIssuer) {
+    /** Sin valor en un borrador. */
+    private AssignedNcf ncfIfIssued(InvoiceCommand values, String electronicIssuer) {
         return values.status() == InvoiceStatus.ISSUED
             ? ncfs.next(values.companyId(), values.receiptType(), electronicIssuer != null, values.issueDate())
-            : null;
+            : new AssignedNcf(null, null);
     }
 
     private static void setIssuerIfIssued(Invoice invoice, InvoiceIssuer issuer) {

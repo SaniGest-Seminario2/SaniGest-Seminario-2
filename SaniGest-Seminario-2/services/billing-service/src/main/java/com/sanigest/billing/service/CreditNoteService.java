@@ -10,6 +10,7 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.billing.messaging.SaleRecordedOutbox;
+import com.sanigest.billing.policy.TaxRules;
 import com.sanigest.billing.repository.CreditNoteNumberSequence;
 import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.ElectronicInvoiceRepository;
@@ -94,7 +95,8 @@ public class CreditNoteService {
 
     /**
      * Emite la nota con la factura bloqueada: dos notas, o una nota y un cobro, simultáneos se serializan y el segundo ve
-     * el saldo y la versión nuevos.
+     * el saldo y la versión nuevos. Pasados 30 días de la factura no devuelve el ITBIS: de una a crédito acreditada entera, el
+     * cliente aún lo debe.
      */
     @Transactional
     public CreditNote create(CreateCreditNoteCommand command, InvoiceIssuer issuer, UUID actorId, String actorName,
@@ -110,10 +112,11 @@ public class CreditNoteService {
         var sent = electronicRepository.findById(invoice.getId());
         if (sent.isPresent() && !sent.get().getStatus().isAccepted()) throw invalid(NOT_ACCEPTED);
 
-        var lines = lines(command, invoice);
+        boolean withoutItbis = TaxRules.creditNoteExcludesItbis(invoice.getIssueDate(), today);
+        var lines = lines(command, invoice, withoutItbis);
         boolean products = lines.stream().anyMatch(l -> l.getCredited().getProductType() == ProductType.PRODUCT);
         var values = command.restock() && !products ? withoutRestock(command) : command;
-        var note = CreditNote.create(values, invoice, lines, issuer, today, actorId, actorName);
+        var note = CreditNote.create(values, invoice, lines, issuer, today, withoutItbis, actorId, actorName);
         if (note.getTotal().signum() == 0) throw invalid(NO_AMOUNT);
 
         BigDecimal refund = invoice.applyCredit(note.getTotal());
@@ -152,7 +155,7 @@ public class CreditNoteService {
     }
 
     /** Las líneas pedidas, con lo que queda por acreditar de cada una comprobado. */
-    private List<CreditNoteLine> lines(CreateCreditNoteCommand command, Invoice invoice) {
+    private List<CreditNoteLine> lines(CreateCreditNoteCommand command, Invoice invoice, boolean withoutItbis) {
         Map<Integer, BigDecimal> before = new HashMap<>();
         repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(command.companyId(), invoice.getId())
             .forEach(n -> n.getLines().forEach(l ->
@@ -173,7 +176,7 @@ public class CreditNoteService {
                 errors.reject("lines[" + i + "].quantity", ONLY_LEFT + left.stripTrailingZeros().toPlainString());
                 continue;
             }
-            lines.add(new CreditNoteLine(index, line, already, requested.quantity()));
+            lines.add(new CreditNoteLine(index, line, already, requested.quantity(), withoutItbis));
         }
         if (errors.hasErrors()) throw invalid(errors.details());
         return lines;

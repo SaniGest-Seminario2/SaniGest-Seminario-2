@@ -8,14 +8,13 @@ import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
-import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, CheckboxField, Modal, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
 import { useCreateCreditNoteMutation, useGetCreditNotesQuery, useGetInvoiceQuery } from './api/invoicesApi'
 import {
-  creditNoteSchema, creditPreview, ITBIS_DAYS, NOTHING_TO_CREDIT, quantitiesLeft, REASON_MAX, toCreditNoteRequest,
+  creditNoteSchema, creditPreview, excludesItbis, hasItbis, ITBIS_DAYS, NOTHING_TO_CREDIT, quantitiesLeft, REASON_MAX, toCreditNoteRequest,
   type CreateCreditNoteRequest, type CreditNote, type CreditNoteFormValues,
 } from './model/creditNotes'
 import type { InvoiceDetail } from './model/types'
@@ -25,8 +24,9 @@ export const CREDIT_NOTE_TITLE = 'Nota de crédito'
 export const RESTOCK_LABEL = 'La mercancía vuelve al inventario'
 export const CHANGED = 'La factura cambió. Revisa los datos y vuelve a emitir la nota.'
 export const UNCERTAIN = 'No se pudo confirmar si la nota se emitió. Reintenta: no se duplicará.'
-export const OLD_INVOICE =
-  `La factura tiene más de ${ITBIS_DAYS} días. Consulta con tu contador si el ITBIS de esta nota se puede descontar.`
+export const WITHOUT_ITBIS =
+  `La factura tiene más de ${ITBIS_DAYS} días: la nota devuelve solo el precio, sin el ITBIS, como exige la DGII.`
+export const NOTHING_LEFT = 'Ya se acreditaron todos los artículos de esta factura.'
 
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
 
@@ -125,6 +125,10 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
     return submit(body)
   })
 
+  // Una nota tardía no devuelve el ITBIS: la factura puede quedar con total y sin nada que acreditar.
+  if (left.every((quantity) => quantity === '0')) {
+    return <><Alert variant="info">{NOTHING_LEFT}</Alert><Actions><Button variant="secondary" onClick={onClose}>Cerrar</Button></Actions></>
+  }
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate className={styles.form}>
       {notice && (
@@ -133,7 +137,7 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
           {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateCreditNoteRequest)}>Reintentar</Button>}
         </Alert>
       )}
-      {addDays(invoice.issueDate, ITBIS_DAYS) < todayIso() && <Alert variant="info">{OLD_INVOICE}</Alert>}
+      {excludesItbis(invoice) && hasItbis(invoice.lines) && <Alert variant="info">{WITHOUT_ITBIS}</Alert>}
       <div className={styles.linesHeader}>
         <p>Indica cuánto se acredita de cada línea.</p>
         <Button variant="link" onClick={() => left.forEach((quantity, i) =>

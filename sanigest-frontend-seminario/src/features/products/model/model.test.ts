@@ -151,14 +151,17 @@ describe('mappers', () => {
   it('detalle → formulario → PUT conserva los datos', () => {
     const detail: ProductDetail = {
       id: 'p', companyId: 1, version: 3, type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', barcode: null,
-      unit: 'BOX', description: null, cost: '1.00', price: '2.00', taxRate: '0.00', trackInventory: true, minStock: '5.00',
+      unit: 'BOX', description: null, cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true, trackInventory: true, minStock: '5.00',
       maxStock: null, location: null, mainSupplierId: 's-1', mainSupplierName: null, status: 'INACTIVE',
       availableForSale: false, availableForPurchase: true, finalPrice: '2.00', grossProfit: '1.00', grossMargin: '50.00',
       currentStock: '7', stockStatus: 'AVAILABLE', stockValue: '7.00', createdBy: 'u', createdAt: null, updatedAt: null,
     }
     expect(toProductInput(productSchema(2).parse(toProductFormValues(detail)))).toEqual({
-      type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', unit: 'BOX', cost: '1.00', price: '2.00', taxRate: '0.00',
+      type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', unit: 'BOX', cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true,
       trackInventory: true, minStock: '5', mainSupplierId: 's-1', status: 'INACTIVE', availableForSale: false, availableForPurchase: true,
     })
+    const zeroRated = toProductInput(productSchema(2).parse(toProductFormValues({ ...detail, taxExempt: false })))
+    expect(zeroRated.taxRate).toBe('0.00')
+    expect(zeroRated).not.toHaveProperty('taxExempt')
   })
 })

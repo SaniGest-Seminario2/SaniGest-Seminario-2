@@ -527,7 +527,7 @@ class CompanyManagementGrpcIntegrationTest {
                 "general.fiscalYearStartMonth: Debe ser 1, 4, 7 o 10",
                 "general.quantityDecimals: Debe estar entre 0 y 4",
                 "general.dateFormat: Valor no permitido",
-                "fiscal.itbisRate: Debe estar entre 0 y 100, con hasta 2 decimales",
+                "fiscal.itbisRate: Debe ser 18, 16 o 0",
                 "fiscal.enabledReceiptTypes: Valor no permitido. Valores: B01, B02, B04, B14, B15",
                 "finance.openingCash: No puede ser negativo",
                 "finance.openingBank: Debe ser un monto válido con hasta 2 decimales",
@@ -590,6 +590,10 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals("Comercial del Caribe", defaults.getDisplayName());
         assertEquals("contacto@example.com", defaults.getEmail());
         assertFalse(defaults.getEmailInvoiceOnIssue());
+        assertEquals(company.getLegalName(), defaults.getLegalName());
+        assertEquals(company.getAddress(), defaults.getAddress());
+        assertEquals(company.getMunicipality(), defaults.getMunicipality());
+        assertEquals(company.getProvince(), defaults.getProvince());
 
         call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol").setInvoiceFooter("Gracias")

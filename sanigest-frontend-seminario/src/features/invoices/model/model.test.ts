@@ -7,6 +7,7 @@ import {
   TAX_ID_REQUIRED, type InvoiceFormValues,
 } from './schemas'
 import type { InvoiceDetail } from './types'
+import { taxBreakdown } from './taxBreakdown'
 
 const valid = (changes: Partial<InvoiceFormValues> = {}): InvoiceFormValues => ({
   ...invoiceFormDefaults({ issueDate: '2026-12-15', itbisRate: '18.00' }),
@@ -149,9 +150,22 @@ describe('valores propuestos', () => {
     expect(proposeDueDate('2026-12-15', 30)).toBe('2027-01-14')
   })
 
-  it('ITBIS del producto: 0.00 del catálogo es exento; sin tasa, el de la configuración', () => {
-    expect(itbisOfProduct('16.00', '18.00')).toBe('16.00')
-    expect(itbisOfProduct('0.00', '18.00')).toBe(EXEMPT)
-    expect(itbisOfProduct(null, '18.00')).toBe('18.00')
+  it('ITBIS del producto: exento y gravado al 0 % se distinguen; sin tasa, el de la configuración', () => {
+    expect(itbisOfProduct({ taxRate: '16.00', taxExempt: false }, '18.00')).toBe('16.00')
+    expect(itbisOfProduct({ taxRate: '0.00', taxExempt: false }, '18.00')).toBe('0.00')
+    expect(itbisOfProduct({ taxRate: '0.00', taxExempt: true }, '18.00')).toBe(EXEMPT)
+    expect(itbisOfProduct({}, '18.00')).toBe('18.00')
+  })
+})
+
+describe('desglose por tasa', () => {
+  it('agrupa por tasa sin descuentos ni ITBIS; el 0 % y lo exento van aparte', () => {
+    const line = (itbisRate: string, subtotal: string, discount = '0.00', itbisExempt = false) => ({ itbisRate, subtotal, discount, itbisExempt })
+    expect(taxBreakdown([
+      line('0.00', '5.00', '0.00', true), line('0.00', '7.00'), line('16.00', '10.00'), line('18.00', '100.00', '10.00'), line('18.00', '1.50'),
+    ])).toEqual([
+      { label: 'Gravado 18%', amount: '91.50' }, { label: 'Gravado 16%', amount: '10.00' },
+      { label: 'Gravado 0%', amount: '7.00' }, { label: 'Exento', amount: '5.00' },
+    ])
   })
 })

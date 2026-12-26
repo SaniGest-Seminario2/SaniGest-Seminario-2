@@ -3,7 +3,7 @@ import { toCreateProductRequest } from '@/features/products/model/mappers'
 import { calculatePricing, calculateStockValue } from '@/features/products/model/pricing'
 import { productSchema, type ProductFormInput } from '@/features/products/model/schemas'
 import {
-  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_TYPES, STOCK_STATUSES, TAX_RATES, unitsOf, type CreateProductRequest,
+  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_TYPES, STOCK_STATUSES, TAX_RATES, EXEMPT, unitsOf, type CreateProductRequest,
   type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockMovement,
   type StockStatus,
 } from '@/features/products/model/types'
@@ -31,6 +31,7 @@ const HAS_STOCK = 'No se puede desactivar mientras haya existencias'
 
 const TEXT = ['type', 'name', 'sku', 'category', 'barcode', 'unit', 'description', 'cost', 'price', 'taxRate',
   'initialStock', 'minStock', 'maxStock', 'location', 'mainSupplierId', 'status'] as const
+const OPTIONAL_BOOLEAN = 'taxExempt'
 const BOOLEANS = ['trackInventory', 'availableForSale', 'availableForPurchase'] as const
 const REQUIRED_FIELDS = ['type', 'name', 'unit', 'cost', 'price', 'taxRate', 'status', ...BOOLEANS] as const
 const TRACKED_FIELDS = ['initialStock', 'minStock', 'maxStock', 'location'] as const
@@ -74,11 +75,11 @@ const SERVICE_NAMES = ['Asesoría fiscal', 'Mantenimiento de equipos', 'Capacita
 const VARIANTS = ['esencial', 'estándar', 'profesional', 'premium', 'integral']
 
 function extraRow(n: number): SeedRow {
-  const common: Pick<StoredProduct, 'cost' | 'price' | 'taxRate' | 'status'> = {
+  const common: Pick<StoredProduct, 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'status'> = {
     cost: `${(n + 1) * 135}.${String((n * 25) % 100).padStart(2, '0')}`,
     // Uno de cada nueve se vende por debajo del costo.
     price: `${(n + 1) * (n % 9 === 8 ? 120 : 210)}.00`,
-    taxRate: TAX_RATES[n % TAX_RATES.length],
+    taxRate: TAX_RATES[n % TAX_RATES.length], taxExempt: n % TAX_RATES.length === 2,
     status: n % 7 === 6 ? 'INACTIVE' : 'ACTIVE',
   }
   if (n % 4 === 3) {
@@ -127,10 +128,11 @@ function productsOf(companyId: number): StoredProduct[] {
 }
 
 /** Para otros mocks (compras, facturas): el artículo de los datos simulados con ese id, si existe. */
-export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'currentStock'> | null {
+export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock'> | null {
   const product = productsOf(companyId).find((p) => p.id === id)
   return product
     ? { name: product.name, type: product.type, status: product.status, cost: product.cost, price: product.price, taxRate: product.taxRate,
+        taxExempt: product.taxExempt, unit: product.unit,
         currentStock: product.currentStock }
     : null
 }
@@ -145,7 +147,7 @@ export function resetProductsMock(): void {
 function toDetail(companyId: number, p: StoredProduct): ProductDetail {
   return {
     id: p.id, companyId, type: p.type, name: p.name, sku: p.sku, category: p.category ?? null, barcode: p.barcode ?? null,
-    unit: p.unit, description: p.description ?? null, cost: p.cost, price: p.price, taxRate: p.taxRate,
+    unit: p.unit, description: p.description ?? null, cost: p.cost, price: p.price, taxRate: p.taxRate, taxExempt: p.taxExempt === true,
     trackInventory: p.trackInventory, minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
     mainSupplierId: p.mainSupplierId ?? null, mainSupplierName: null, status: p.status,
     availableForSale: p.availableForSale, availableForPurchase: p.availableForPurchase,
@@ -185,18 +187,22 @@ export function validateProduct(
   const errors = new Map<string, string>()
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
 
-  const allowed = new Set<string>([...TEXT, ...BOOLEANS])
+  const allowed = new Set<string>([...TEXT, ...BOOLEANS, OPTIONAL_BOOLEAN])
   // La existencia solo se fija en el alta.
   if (current) allowed.delete('initialStock')
   for (const key of Object.keys(body)) if (!allowed.has(key)) add(key, 'campo no permitido')
   for (const key of REQUIRED_FIELDS) if (body[key] === undefined || body[key] === null) add(key, 'Es obligatorio')
   for (const key of TEXT) if (body[key] !== undefined && typeof body[key] !== 'string') add(key, 'Debe ser texto')
-  for (const key of BOOLEANS) if (body[key] !== undefined && typeof body[key] !== 'boolean') add(key, 'Debe ser verdadero o falso')
+  for (const key of [...BOOLEANS, OPTIONAL_BOOLEAN]) if (body[key] !== undefined && typeof body[key] !== 'boolean') add(key, 'Debe ser verdadero o falso')
 
   const input = Object.fromEntries([
     ...TEXT.map((key) => [key, typeof body[key] === 'string' ? body[key] : '']),
     ...BOOLEANS.map((key) => [key, body[key] === true]),
   ]) as ProductFormInput
+  if (body.taxExempt === true) {
+    if (body.taxRate === '0.00') input.taxRate = EXEMPT
+    else add('taxRate', 'Un artículo exento debe tener tasa 0')
+  }
   const parsed = productSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
   for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0]), issue.message)
 

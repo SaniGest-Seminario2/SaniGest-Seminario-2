@@ -15,7 +15,7 @@ import {
 } from './model/schemas'
 import {
   categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_STATUSES, PRODUCT_TYPE_LABELS, PRODUCT_TYPES,
-  PRODUCT_UNIT_LABELS, TAX_RATE_LABELS, TAX_RATES, unitsOf, type ProductDetail, type ProductType,
+  PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, TAX_OPTIONS, taxRateOf, unitsOf, type ProductDetail, type ProductType,
 } from './model/types'
 import { useQuantityDecimals } from './model/useQuantityDecimals'
 import { SupplierPicker } from './SupplierPicker'
@@ -49,7 +49,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
 
   const [type, category, unit, trackInventory] = useWatch({ control, name: ['type', 'category', 'unit', 'trackInventory'] })
   const [cost, price, taxRate] = useWatch({ control, name: ['cost', 'price', 'taxRate'] })
-  const pricing = calculatePricing({ cost, price, taxRate })
+  const pricing = calculatePricing({ cost, price, taxRate: taxRateOf(taxRate) })
   const isProduct = type === 'PRODUCT'
   const currentStock = formatQuantity(product?.currentStock ?? '0')
   const hasStock = currentStock !== '0'
@@ -109,7 +109,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
             <MoneyInput label="Precio de venta sin ITBIS (RD$)" required showPrefix={false} allowEmpty {...field}
               error={errors.price?.message} />
           )} />
-          <SelectField label="ITBIS" required options={options(TAX_RATES, TAX_RATE_LABELS)} {...register('taxRate')} error={errors.taxRate?.message} />
+          <SelectField label="ITBIS" required options={options(TAX_OPTIONS, TAX_OPTION_LABELS)} {...register('taxRate')} error={errors.taxRate?.message} />
           <FormField label="Precio final">
             {({ id }) => <output id={id} className={styles.finalPrice}>{formatMoney(pricing.finalPrice)}</output>}
           </FormField>

@@ -6,6 +6,7 @@ import com.sanigest.contract.billing.v1.ElectronicInvoice;
 import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.InvoiceLine;
+import com.sanigest.contract.billing.v1.IssuerDetails;
 import com.sanigest.contract.billing.v1.InvoiceListStatus;
 import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
@@ -23,6 +24,7 @@ import com.sanigest.gateway.dtos.FiscalSequencesBody;
 import com.sanigest.gateway.dtos.InvoiceAmountsBody;
 import com.sanigest.gateway.dtos.InvoiceBody;
 import com.sanigest.gateway.dtos.InvoiceLineBody;
+import com.sanigest.gateway.dtos.IssuerDetailsBody;
 import com.sanigest.gateway.dtos.InvoiceListItemBody;
 import com.sanigest.gateway.dtos.InvoicePageBody;
 import com.sanigest.gateway.dtos.InvoiceTotalsBody;
@@ -140,7 +142,9 @@ public final class InvoiceRestMapper {
             r.hasElectronic() ? electronic(r.getElectronic()) : null,
             emptyToNull(r.getIssuerName()),
             emptyToNull(r.getIssuerTaxId()),
-            r.getCredited());
+            r.getCredited(),
+            r.hasIssuer() ? issuer(r.getIssuer()) : null,
+            emptyToNull(r.getNcfExpiresOn()));
     }
 
     public static List<CreditNoteBody> creditNotes(ListCreditNotesResponse r) {
@@ -155,13 +159,19 @@ public final class InvoiceRestMapper {
                 var c = l.getCredited();
                 return new CreditNoteBody.Line(l.getLine(), c.getProductName(), domainName(c.getProductType(), PRODUCT_TYPE),
                     c.getQuantity(), c.getUnitPrice(), c.getDiscountPercent(), c.getItbisRate(), c.getItbisExempt(),
-                    c.getSubtotal(), c.getDiscount(), c.getItbis(), c.getTotal());
+                    c.getSubtotal(), c.getDiscount(), c.getItbis(), c.getTotal(), emptyToNull(c.getUnit()));
             }).toList(),
             new InvoiceAmountsBody(n.getSubtotal(), n.getDiscount(), n.getItbis(), n.getTotal()), n.getRefunded(),
             n.getRefundMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
                 : domainName(n.getRefundMethod(), "PAYMENT_METHOD_"),
             emptyToNull(n.getRefundAccountId()), emptyToNull(n.getRefundReference()), n.getCreatedBy(),
-            instant(n.getCreatedAt()), n.hasElectronic() ? electronic(n.getElectronic()) : null);
+            instant(n.getCreatedAt()), n.hasElectronic() ? electronic(n.getElectronic()) : null,
+            n.hasIssuer() ? issuer(n.getIssuer()) : null, n.getItbisExcluded());
+    }
+
+    private static IssuerDetailsBody issuer(IssuerDetails i) {
+        return new IssuerDetailsBody(emptyToNull(i.getLegalName()), emptyToNull(i.getAddress()),
+            emptyToNull(i.getMunicipality()), emptyToNull(i.getProvince()));
     }
 
     private static ElectronicInvoiceBody electronic(ElectronicInvoice e) {
@@ -187,7 +197,7 @@ public final class InvoiceRestMapper {
     private static InvoiceLineBody line(InvoiceLine l) {
         return new InvoiceLineBody(l.getProductId(), l.getProductName(), domainName(l.getProductType(), PRODUCT_TYPE),
             l.getQuantity(), l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.getItbisExempt(),
-            l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal());
+            l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal(), emptyToNull(l.getUnit()));
     }
 
     /** Los borradores no tienen estado de cobro. */

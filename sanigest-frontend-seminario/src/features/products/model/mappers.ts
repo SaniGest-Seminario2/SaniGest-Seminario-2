@@ -1,6 +1,6 @@
 import { normalizeQuantity } from '@/shared/lib/quantity'
 import { INVENTORY_DEFAULTS, type ProductFormInput, type ProductFormOutput } from './schemas'
-import type { CreateProductRequest, ProductDetail, ProductInput } from './types'
+import { EXEMPT, taxOptionOf, taxRateOf, type CreateProductRequest, type ProductDetail, type ProductInput } from './types'
 
 /** Formulario → campos comunes del alta y la edición. No se envía lo vacío ni lo que no aplica al tipo. */
 export function toProductInput(values: ProductFormOutput): ProductInput {
@@ -11,12 +11,13 @@ export function toProductInput(values: ProductFormOutput): ProductInput {
     unit: values.unit,
     cost: values.cost,
     price: values.price,
-    taxRate: values.taxRate,
+    taxRate: taxRateOf(values.taxRate),
     trackInventory: isProduct && values.trackInventory,
     status: values.status,
     availableForSale: values.availableForSale,
     availableForPurchase: values.availableForPurchase,
   }
+  if (values.taxRate === EXEMPT) input.taxExempt = true
   if (values.sku) input.sku = values.sku
   if (values.category) input.category = values.category
   if (values.description) input.description = values.description
@@ -54,7 +55,7 @@ export function toProductFormValues(product: ProductDetail): ProductFormInput {
     // Vacío no pasa la validación: sin ver el costo no se puede guardar uno en 0 por accidente.
     cost: product.cost ?? '',
     price: product.price,
-    taxRate: product.taxRate,
+    taxRate: taxOptionOf(product),
     trackInventory: product.trackInventory,
     // No se edita ni se envía: ver `toCreateProductRequest`.
     initialStock: '',

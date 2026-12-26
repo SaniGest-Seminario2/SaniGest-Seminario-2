@@ -30,8 +30,8 @@ class CompanySettingsValidatorTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0, true", "100, true", "100.00, true", "18.5, true", "100.01, false", "-0.01, false"})
-    void itbisRateIsBetweenZeroAndOneHundred(String rate, boolean valid) {
+    @CsvSource({"0, true", "16, true", "18.00, true", "18.5, false", "100, false", "-0.01, false"})
+    void itbisRateIsOneOfTheDgiiRates(String rate, boolean valid) {
         var d = CompanySettingsValues.defaults("");
         var values = new CompanySettingsValues(d.general(),
             new CompanySettingsValues.Fiscal(new BigDecimal(rate), d.fiscal().invoicingMode(), d.fiscal().enabledReceiptTypes()),

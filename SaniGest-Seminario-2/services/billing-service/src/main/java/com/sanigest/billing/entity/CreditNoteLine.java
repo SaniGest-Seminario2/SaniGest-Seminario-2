@@ -19,10 +19,14 @@ public class CreditNoteLine {
 
     protected CreditNoteLine() {}
 
-    /** @param before cantidad ya acreditada por notas anteriores */
-    public CreditNoteLine(int invoiceLine, InvoiceLine line, BigDecimal before, BigDecimal quantity) {
+    /**
+     * @param before       cantidad ya acreditada por notas anteriores
+     * @param withoutItbis la nota restituye solo el precio
+     */
+    public CreditNoteLine(int invoiceLine, InvoiceLine line, BigDecimal before, BigDecimal quantity,
+            boolean withoutItbis) {
         this.invoiceLine = invoiceLine;
-        this.credited = line.credit(before, quantity);
+        this.credited = line.credit(before, quantity, withoutItbis);
     }
 
     public int getInvoiceLine() { return invoiceLine; }
