@@ -21,7 +21,7 @@ public class CompanyTaxIdClient {
     /** Solo dígitos; {@code null} si no tiene. */
     public String taxId(long companyId, String authorization) {
         try {
-            return DominicanTaxId.normalize(client.getCompany(GetCompanyRequest.newBuilder().setCompanyId(companyId).build(),
+            return DominicanTaxId.normalize(client.getCompanyBlocking(GetCompanyRequest.newBuilder().setCompanyId(companyId).build(),
                 authorization).getTaxId());
         } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "empresas");

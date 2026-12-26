@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
+import { delay, http } from 'msw'
 import { Provider } from 'react-redux'
 import { createMemoryRouter, RouterProvider, type InitialEntry } from 'react-router'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
@@ -856,7 +856,11 @@ describe('notas del proveedor', () => {
   })
 
   it('409: conserva lo escrito y usa el saldo nuevo', async () => {
+    // El store avisa a la pantalla más tarde que la respuesta: el reintento no puede salir con la versión anterior.
+    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0)
+    onTestFinished(() => { vi.restoreAllMocks() })
     await open(CREDIT)
+    server.use(http.get(apiUrl(`/companies/1${CREDIT}/supplier-notes`), async () => { await delay(120) }))
     await userEvent.click(button(NOTE_TITLE))
     await fill()
     const response = await fetch(apiUrl(`/companies/1${CREDIT}/supplier-notes`), {

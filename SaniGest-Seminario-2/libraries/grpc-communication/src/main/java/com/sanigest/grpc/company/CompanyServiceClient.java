@@ -62,7 +62,7 @@ public class CompanyServiceClient {
      *
      * @throws io.grpc.StatusRuntimeException con el código devuelto o generado por gRPC
      */
-    public CompanyResponse getCompany(GetCompanyRequest request, String authorization) {
+    public CompanyResponse getCompanyBlocking(GetCompanyRequest request, String authorization) {
         return GrpcClient.withTimeout(CompanyServiceGrpc.newBlockingStub(client.channel()), timeout)
             .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
             .getCompany(request);

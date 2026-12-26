@@ -52,7 +52,7 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
   const { refetch: refetchNotes } = useGetSupplierNotesQuery({ companyId: p.companyId, purchaseId: p.id })
   const [create] = useCreateSupplierNoteMutation()
   const idempotency = useIdempotencyKey()
-  const [notice, setNotice] = useState<{ text: string; retry?: CreateSupplierNoteRequest } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; retry?: CreateSupplierNoteRequest; version?: number } | null>(null)
   const { control, register, handleSubmit, setError, setValue, formState: { errors } } = useForm<SupplierNoteFormValues>({
     resolver: zodResolver(supplierNoteSchema({ purchase: p, data, quantityDecimals, today })),
     defaultValues: {
@@ -82,8 +82,9 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
       else if (isApiError(failure) && failure.status === 409) {
         idempotency.renew()
         // Lo escrito se conserva: es el documento del proveedor. Cambian el saldo y lo que queda por acreditar.
-        await Promise.all([refetchPurchase(), refetchNotes()])
-        setNotice({ text: NOTE_CHANGED })
+        const [purchase, notes] = await Promise.all([refetchPurchase(), refetchNotes()])
+        const reread = purchase.data && notes.data && Math.min(purchase.data.version, notes.data.purchaseVersion)
+        setNotice({ text: NOTE_CHANGED, version: reread })
       } else {
         if (isApiError(failure) && failure.status === 400) idempotency.rejected()
         // El servidor numera los productos enviados; el formulario los guarda por id.
@@ -102,6 +103,8 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
   const [submit, saving] = useSingleSubmit(send)
   // La más antigua de las dos lecturas: si una quedó atrás, el servidor responde 409 en vez de aceptar datos viejos.
   const version = Math.min(p.version, data.purchaseVersion)
+  // Lo releído llega a la pantalla un instante después que la respuesta: hasta entonces no se puede reintentar.
+  const updating = notice?.version !== undefined && version < notice.version
   const onSubmit = handleSubmit((values) => {
     setNotice(null)
     return submit(toSupplierNoteRequest(values, p, data.returnable, version))
@@ -109,7 +112,7 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
 
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate className={styles.form}>
-      {notice && (
+      {notice && !updating && (
         <Alert variant={notice.text === NOTE_CHANGED ? 'info' : 'error'}>
           <p>{notice.text}</p>
           {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateSupplierNoteRequest)}>Reintentar</Button>}
@@ -164,7 +167,7 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
       )}
       <Actions>
         <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Registrando…">Registrar nota</Button>
+        <Button type="submit" loading={saving || updating} loadingText="Registrando…">Registrar nota</Button>
       </Actions>
     </form>
   )
