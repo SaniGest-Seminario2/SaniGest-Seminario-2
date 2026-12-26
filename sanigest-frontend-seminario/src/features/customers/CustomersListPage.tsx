@@ -67,7 +67,12 @@ function CustomersListPage() {
   return (
     <>
       <PageHeader title="Clientes" description="Consulta y administra los clientes de tu empresa."
-        actions={canCreate && <LinkButton variant="primary" to="/customers/new" state={from}>+ Nuevo cliente</LinkButton>} />
+        actions={canCreate && (
+          <>
+            <LinkButton to="/customers/import" state={from}>Importar desde Excel</LinkButton>
+            <LinkButton variant="primary" to="/customers/new" state={from}>+ Nuevo cliente</LinkButton>
+          </>
+        )} />
       {/* El resumen aún no existe en el backend: solo con datos simulados, para no mezclarlos con los reales. */}
       {showSummary && <Summary companyId={companyId} />}
       <ListPanel

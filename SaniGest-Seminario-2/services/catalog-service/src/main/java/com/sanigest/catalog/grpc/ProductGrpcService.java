@@ -6,6 +6,8 @@ import com.sanigest.catalog.service.ProductFacade;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
@@ -43,6 +45,7 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
 
     private static final Logger log = LoggerFactory.getLogger(ProductGrpcService.class);
     private static final String CREATE = "CreateProduct";
+    private static final String IMPORT = "ImportProducts";
     private static final String LIST = "ListProducts";
     private static final String SUMMARY = "GetProductSummary";
     private static final String GET = "GetProduct";
@@ -68,6 +71,20 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             () -> mapper.toResponse(products.create(mapper.toCommand(request), authorization())),
             listener(CREATE, response ->
                 log.info("CreateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void importProducts(ImportProductsRequest request, StreamObserver<ImportProductsResponse> observer) {
+        GrpcUnaryHandler.unary(log, IMPORT, observer,
+            () -> mapper.toResponse(products.importAll(request.getCompanyId(), mapper.toCommands(request),
+                request.getValidateOnly(), authorization())),
+            listener(IMPORT, response -> {
+                if (!request.getValidateOnly()) {
+                    log.info("ImportProducts: companyId={}, new={}, existing={}", request.getCompanyId(),
+                        response.getNewCount(), response.getExistingRowsCount());
+                }
+            }));
     }
 
     @Override

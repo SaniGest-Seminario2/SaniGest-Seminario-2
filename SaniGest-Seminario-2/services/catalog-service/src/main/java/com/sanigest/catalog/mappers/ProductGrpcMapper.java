@@ -12,6 +12,7 @@ import java.util.Map;
 import com.google.protobuf.Timestamp;
 import com.sanigest.catalog.client.SupplierClient;
 import com.sanigest.catalog.dtos.CreateProductCommand;
+import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductDetail;
 import com.sanigest.catalog.dtos.ProductQuery;
@@ -30,6 +31,8 @@ import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.policy.ProductPricing;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
@@ -41,6 +44,7 @@ import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
@@ -48,6 +52,7 @@ import jakarta.validation.Validator;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -95,6 +100,20 @@ public class ProductGrpcMapper {
             errors.reject("initialStock", "campo no permitido");
         }
         return new UpdateProductCommand(productId, request.getVersion(), toCommand(request.getProduct(), errors));
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT con {@code rows[i].campo: mensaje; ...} */
+    public List<CreateProductCommand> toCommands(ImportProductsRequest request) {
+        if (request.getCompanyId() <= 0) {
+            throw CommonErrors.invalidCompanyId();
+        }
+        return ImportRows.map(request.getRowsList(),
+            row -> toCommand(row.toBuilder().setCompanyId(request.getCompanyId()).build()));
+    }
+
+    public ImportProductsResponse toResponse(ImportResult result) {
+        return ImportProductsResponse.newBuilder().setNewCount(result.newCount())
+            .addAllExistingRows(result.existing()).build();
     }
 
     private CreateProductCommand toCommand(CreateProductRequest request, ValidationErrors errors) {

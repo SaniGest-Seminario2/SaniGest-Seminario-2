@@ -70,6 +70,19 @@ class CustomerGrpcMapperTest {
     }
 
     @Test
+    void importedRowsBelongToTheCompanyOfTheRequest() {
+        var row = CreateCustomerRequest.newBuilder().setCompanyId(99)
+            .setCustomerType(CustomerType.CUSTOMER_TYPE_INDIVIDUAL).setFullName("Juan").build();
+        var request = com.sanigest.contract.customer.v1.ImportCustomersRequest.newBuilder().setCompanyId(10)
+            .addRows(row);
+        assertEquals(10, mapper.toCommands(request.build()).get(0).companyId());
+
+        request.addRows(row.toBuilder().clearFullName());
+        var e = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
+        assertEquals("rows[1].fullName: Es obligatorio", e.getMessage());
+    }
+
+    @Test
     void responseUsesPrefixedEnumsAndEmptyStringsForMissingValues() {
         var command = new CreateCustomerCommand(10, com.sanigest.customer.enums.CustomerType.LEGAL_ENTITY,
             "Distribuidora SRL", "401007551", null, null, null, null, null, null, "República Dominicana",

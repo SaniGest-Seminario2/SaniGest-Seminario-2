@@ -1,4 +1,5 @@
 import { baseApi, companyPath, isUncertainWrite, type Page } from '@/shared/api'
+import type { ImportResult } from '@/features/data-import/model/importer'
 import type {
   CreateCustomerRequest, CustomerBody, CustomerDetail, CustomerListItem, CustomerListParams, CustomersSummary,
   UpdateCustomerRequest,
@@ -27,6 +28,11 @@ export const customersApi = baseApi.injectEndpoints({
       query: ({ companyId, body }) => ({ url: companyPath(companyId, '/customers'), method: 'POST', body }),
       invalidatesTags: ['Customer'],
     }),
+    /** Repetirla no duplica: el servidor omite los que ya existen. Con `validateOnly` solo comprueba. */
+    importCustomers: build.mutation<ImportResult, { companyId: number; rows: CreateCustomerRequest[]; validateOnly: boolean }>({
+      query: ({ companyId, ...body }) => ({ url: companyPath(companyId, '/customers/import'), method: 'POST', body }),
+      invalidatesTags: (_result, _error, { validateOnly }) => (validateOnly ? [] : ['Customer']),
+    }),
     getCustomer: build.query<CustomerDetail, CustomerKey>({
       query: customerPath,
       providesTags: ['Customer'],
@@ -51,5 +57,5 @@ export const customersApi = baseApi.injectEndpoints({
 
 export const {
   useCreateCustomerMutation, useGetCustomerQuery, useGetCustomersQuery, useGetCustomersSummaryQuery,
-  useLazyGetCustomerQuery, useUpdateCustomerMutation,
+  useImportCustomersMutation, useLazyGetCustomerQuery, useUpdateCustomerMutation,
 } = customersApi

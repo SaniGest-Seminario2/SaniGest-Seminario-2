@@ -4,6 +4,7 @@ import com.sanigest.catalog.client.CompanyPermissionClient;
 import com.sanigest.catalog.client.CurrentUserResolver;
 import com.sanigest.catalog.client.SupplierClient;
 import com.sanigest.catalog.dtos.CreateProductCommand;
+import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductDetail;
 import com.sanigest.catalog.dtos.ProductQuery;
@@ -15,8 +16,12 @@ import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.CatalogPermission;
 import com.sanigest.catalog.policy.ProductPolicy;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
+import com.sanigest.errors.ServiceException;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -57,6 +62,24 @@ public class ProductFacade {
         String supplierName = command.mainSupplierId() == null ? null
             : suppliers.requireName(command.companyId(), command.mainSupplierId(), authorization);
         return new ProductDetail(service.create(command, actor.userId()), supplierName, true);
+    }
+
+    /**
+     * Importación: las mismas reglas y el mismo permiso que el alta, comprobados una vez para todas las filas. No
+     * admite proveedor principal: comprobar uno por fila multiplicaría las llamadas a Purchasing Service.
+     */
+    public ImportResult importAll(long companyId, List<CreateProductCommand> rows, boolean validateOnly,
+            String authorization) {
+        ImportRows.map(rows, row -> {
+            if (row.mainSupplierId() != null) {
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: campo no permitido");
+            }
+            ProductPolicy.check(row);
+            return row;
+        });
+        var actor = currentUser.resolve(authorization);
+        require(companyId, CatalogPermission.PRODUCTS_CREATE, authorization);
+        return service.importAll(companyId, rows, actor.userId(), validateOnly);
     }
 
     /**

@@ -4,12 +4,16 @@ import static com.sanigest.customer.support.CustomerCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.customer.config.PostgreSqlTestConfig;
+import com.sanigest.customer.dtos.ImportResult;
 import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.customer.repository.CustomerRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,6 +94,41 @@ class CustomerServiceIntegrationTest {
         assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(duplicate)).getCode());
         var foreign = new UpdateCustomerCommand(other.getId(), other.getVersion(), individual(20, null));
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, () -> service.update(foreign)).getCode());
+    }
+
+    @Test
+    void importSkipsExistingCustomersSoRepeatingItNeverDuplicates() {
+        service.create(individual(10, CEDULA), ACTOR);
+        service.create(individual(20, RNC), ACTOR);
+        // El RNC solo existe en otra empresa; la cédula ya está; sin documento, coincide el nombre.
+        var rows = List.of(individual(10, RNC), individual(10, CEDULA), individual(10, null));
+
+        var check = service.importAll(10, rows, ACTOR, true);
+        assertEquals(new ImportResult(1, List.of(1, 2)), check);
+        assertEquals(2, repository.count());
+
+        assertEquals(check, service.importAll(10, rows, ACTOR, false));
+        assertEquals(3, repository.count());
+        assertEquals(new ImportResult(0, List.of(0, 1, 2)), service.importAll(10, rows, ACTOR, false));
+        assertEquals(3, repository.count());
+    }
+
+    @Test
+    void importRegistersACustomerRepeatedInTheFileOnce() {
+        var rows = List.of(individual(10, null), individual(10, null), individual(10, CEDULA), individual(10, CEDULA));
+        assertEquals(new ImportResult(2, List.of(1, 3)), service.importAll(10, rows, ACTOR, false));
+        assertEquals(2, repository.count());
+    }
+
+    @Test
+    void simultaneousImportsOfTheSameFileDoNotDuplicate() throws Exception {
+        var rows = List.of(individual(10, null), individual(10, CEDULA));
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<ImportResult> task = () -> service.importAll(10, rows, ACTOR, false);
+            var results = pool.invokeAll(List.of(task, task));
+            assertEquals(2, results.get(0).get().newCount() + results.get(1).get().newCount());
+        }
+        assertEquals(2, repository.count());
     }
 
     @Test

@@ -113,6 +113,23 @@ class ProductGatewayControllerTest {
     }
 
     @Test
+    void importsRowsWithTheFieldsOfTheCreationExceptTheSupplier() {
+        var row = product();
+        row.put("initialStock", "3");
+        send("POST", COLLECTION + "/import", Map.of("rows", List.of(row))).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Importación completada")
+            .jsonPath("$.data.newCount").isEqualTo(1)
+            .jsonPath("$.data.existingRows").isEmpty();
+        var request = (ImportProductsRequest) received.get(0);
+        assertEquals(10, request.getCompanyId());
+        assertEquals("3", request.getRows(0).getInitialStock());
+
+        row.put("mainSupplierId", SUPPLIER_ID);
+        send("POST", COLLECTION + "/import", Map.of("rows", List.of(row))).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("rows[0].mainSupplierId: campo no permitido");
+    }
+
+    @Test
     void forwardsTheExemptMark() {
         var body = product();
         body.putAll(Map.of("taxRate", "0.00", "taxExempt", true));
@@ -248,6 +265,11 @@ class ProductGatewayControllerTest {
     }
 
     private final class Backend extends ProductServiceGrpc.ProductServiceImplBase {
+
+        @Override
+        public void importProducts(ImportProductsRequest request, StreamObserver<ImportProductsResponse> observer) {
+            respond(request, ImportProductsResponse.newBuilder().setNewCount(request.getRowsCount()).build(), observer);
+        }
 
         @Override
         public void createProduct(CreateProductRequest request, StreamObserver<ProductResponse> observer) {

@@ -5,7 +5,9 @@ import com.sanigest.catalog.entity.Product;
 
 import jakarta.persistence.LockModeType;
 
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -28,6 +30,18 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
     @Query("SELECT COUNT(p) > 0 FROM Product p WHERE p.companyId = :companyId AND LOWER(p.sku) = LOWER(:sku) "
         + "AND p.id <> :id")
     boolean existsBySkuInAnother(@Param("companyId") long companyId, @Param("sku") String sku, @Param("id") UUID id);
+
+    /** @param skus en minúsculas, como los devuelve */
+    @Query("SELECT LOWER(p.sku) FROM Product p WHERE p.companyId = :companyId AND LOWER(p.sku) IN :skus")
+    Set<String> findExistingSkus(@Param("companyId") long companyId, @Param("skus") Collection<String> skus);
+
+    /** @param names en minúsculas, como los devuelve */
+    @Query("SELECT LOWER(p.name) FROM Product p WHERE p.companyId = :companyId AND LOWER(p.name) IN :names")
+    Set<String> findExistingNames(@Param("companyId") long companyId, @Param("names") Collection<String> names);
+
+    /** Hasta el final de la transacción: dos importaciones con la misma clave se ejecutan una detrás de otra. */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended(:key, 0)) AS text)", nativeQuery = true)
+    String lock(@Param("key") String key);
 
     Optional<Product> findByCompanyIdAndId(long companyId, UUID id);
 

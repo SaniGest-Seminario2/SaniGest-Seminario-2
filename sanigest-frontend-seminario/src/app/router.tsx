@@ -4,12 +4,14 @@ import { RegisterCompanyPage } from '@/features/companies/RegisterCompanyPage'
 import { CustomerDetailRoute } from '@/features/customers/CustomerDetailPage'
 import { CustomersListRoute } from '@/features/customers/CustomersListPage'
 import { EditCustomerRoute } from '@/features/customers/EditCustomerPage'
+import { ImportCustomersPage } from '@/features/customers/ImportCustomersPage'
 import { NewCustomerPage } from '@/features/customers/NewCustomerPage'
 import { EditSupplierRoute } from '@/features/suppliers/EditSupplierPage'
 import { SuppliersRoute } from '@/features/suppliers/NewSupplierPage'
 import { SupplierDetailRoute } from '@/features/suppliers/SupplierDetailPage'
 import { SuppliersListRoute } from '@/features/suppliers/SuppliersListPage'
 import { EditProductRoute } from '@/features/products/EditProductPage'
+import { ImportProductsRoute } from '@/features/products/ImportProductsPage'
 import { NewProductRoute } from '@/features/products/NewProductPage'
 import { ProductDetailRoute } from '@/features/products/ProductDetailPage'
 import { ProductsListRoute } from '@/features/products/ProductsListPage'
@@ -118,9 +120,10 @@ export const routes: RouteObject[] = [
                   { path: 'invitations', element: <RequirePermission permission="INVITATIONS_READ"><InvitationsTab /></RequirePermission> },
                 ],
               },
-              // Detrás de VITE_FEATURE_CUSTOMERS, salvo el alta. `new` es un segmento fijo: gana siempre a `:customerId`.
+              // Detrás de VITE_FEATURE_CUSTOMERS, salvo el alta y la importación. `new` e `import` son segmentos fijos: ganan siempre a `:customerId`.
               { path: 'customers', element: <CustomersListRoute /> },
               { path: 'customers/new', element: <RequirePermission permission="CUSTOMERS_CREATE"><NewCustomerPage /></RequirePermission> },
+              { path: 'customers/import', element: <RequirePermission permission="CUSTOMERS_CREATE"><ImportCustomersPage /></RequirePermission> },
               { path: 'customers/:customerId', element: <CustomerDetailRoute /> },
               { path: 'customers/:customerId/edit', element: <EditCustomerRoute /> },
               // Detrás de VITE_FEATURE_SUPPLIERS: con el flag apagado responde "Página no encontrada".
@@ -131,6 +134,7 @@ export const routes: RouteObject[] = [
               // Detrás de VITE_FEATURE_PRODUCTS: con el flag apagado responde "Página no encontrada".
               { path: 'products', element: <ProductsListRoute /> },
               { path: 'products/new', element: <NewProductRoute /> },
+              { path: 'products/import', element: <ImportProductsRoute /> },
               { path: 'products/:productId', element: <ProductDetailRoute /> },
               { path: 'products/:productId/edit', element: <EditProductRoute /> },
               // Detrás de VITE_FEATURE_PURCHASES: con el flag apagado responde "Página no encontrada".

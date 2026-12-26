@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import org.springframework.http.ResponseEntity;
@@ -84,6 +85,27 @@ public final class RequestShape {
                 problems.add(prefix + field + "[" + i + "]: Debe ser un objeto");
                 result.add(null);
             }
+        }
+        return result;
+    }
+
+    /**
+     * Filas de una importación ({@code rows}): entre 1 y {@code max}, cada una con solo las propiedades de
+     * {@code allowed}. {@code row} convierte cada fila con una vista que ya antepone su posición.
+     */
+    public <T> List<T> importRows(Map<String, Object> json, int max, Set<String> allowed,
+            BiFunction<Map<String, Object>, RequestShape, T> row) {
+        onlyAllowed(json, Set.of("rows", "validateOnly"));
+        var rows = objectList(json, "rows", max);
+        if (rows.isEmpty() && problems.isEmpty()) {
+            problems.add(prefix + "rows: Es obligatorio");
+        }
+        var result = new ArrayList<T>();
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i) == null) continue;
+            var shape = nested("rows[" + i + "]");
+            result.add(row.apply(rows.get(i), shape));
+            shape.onlyAllowed(rows.get(i), allowed);
         }
         return result;
     }
