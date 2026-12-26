@@ -169,6 +169,11 @@ public class Purchase {
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal itbis;
 
+    /** {@code null} en los registros sin ninguno de estos importes. */
+    @Embedded
+    private PurchaseTaxes taxes;
+
+    /** Importe sin ITBIS, ITBIS y lo que suman {@link PurchaseTaxes#added}. */
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal total;
 
@@ -340,7 +345,8 @@ public class Purchase {
         subtotal = amounts.subtotal();
         discount = amounts.discount();
         itbis = amounts.itbis();
-        total = amounts.total();
+        taxes = c.taxes();
+        total = amounts.total().add(taxes.added());
         costType = c.costType() != null ? c.costType() : CostType.defaultFor(type, expenseCategory);
         servicesAmount = c.servicesAmount() != null ? PurchaseCalculator.round2(c.servicesAmount())
             : type == PurchaseType.EXPENSE ? getNetAmount() : PurchaseCalculator.ZERO;
@@ -512,6 +518,8 @@ public class Purchase {
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }
     public BigDecimal getItbis() { return itbis; }
+    /** Nunca {@code null}. */
+    public PurchaseTaxes getTaxes() { return taxes == null ? PurchaseTaxes.NONE : taxes; }
     public BigDecimal getTotal() { return total; }
     public BigDecimal getCredited() { return credited == null ? PurchaseCalculator.ZERO : credited; }
     public BigDecimal getDebited() { return debited == null ? PurchaseCalculator.ZERO : debited; }

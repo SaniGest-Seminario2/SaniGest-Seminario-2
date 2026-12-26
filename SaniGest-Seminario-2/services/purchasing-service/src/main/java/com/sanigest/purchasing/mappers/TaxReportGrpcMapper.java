@@ -49,7 +49,7 @@ public class TaxReportGrpcMapper {
             .setMonth(report.month().toString()).setTaxId(text(report.taxId()))
             .setInvoiced(money(totals.invoiced())).setItbis(money(totals.itbis()))
             .setItbisWithheld(money(totals.itbisWithheld())).setIsrWithheld(money(totals.isrWithheld()))
-            .setDrafts(report.drafts());
+            .setTaxes(PurchaseGrpcMapper.toProto(totals.taxes())).setDrafts(report.drafts());
         report.rows().forEach(r -> response.addRows(toRow(r)));
         report.excluded().forEach(e -> response.addExcluded(Excluded606.newBuilder()
             .setPurchaseId(e.purchaseId().toString()).setNumber(e.number()).setSupplierName(e.supplierName())
@@ -74,7 +74,8 @@ public class TaxReportGrpcMapper {
             .setDocumentDate(r.documentDate().toString()).setPaidOn(r.paidOn() == null ? "" : r.paidOn().toString())
             .setServices(money(r.services())).setGoods(money(r.goods())).setItbis(money(r.itbis()))
             .setItbisWithheld(money(r.itbisWithheld())).setIsrType(text(r.isrType()))
-            .setIsrWithheld(money(r.isrWithheld())).setPaymentForm(r.paymentForm());
+            .setIsrWithheld(money(r.isrWithheld())).setPaymentForm(r.paymentForm())
+            .setTaxes(PurchaseGrpcMapper.toProto(r.taxes()));
         r.problems().forEach(p -> row.addProblems(proto(Problem606.class, "PROBLEM_606_", p)));
         return row.build();
     }

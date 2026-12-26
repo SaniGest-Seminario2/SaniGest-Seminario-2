@@ -57,6 +57,13 @@ ALTER TABLE purchases ADD CONSTRAINT ck_purchases_dgii
         AND services_amount >= 0 AND services_amount <= subtotal - discount
         AND (type <> 'PURCHASE' OR services_amount = 0));
 
+-- Lo que pide el 606 ademas del ITBIS facturado (misma regla que PurchasePolicy). Sin valor es cero.
+ALTER TABLE purchases DROP CONSTRAINT IF EXISTS ck_purchases_taxes;
+ALTER TABLE purchases ADD CONSTRAINT ck_purchases_taxes
+    CHECK (COALESCE(selective_tax, 0) >= 0 AND COALESCE(other_taxes, 0) >= 0 AND COALESCE(legal_tip, 0) >= 0
+        AND COALESCE(itbis_to_cost, 0) >= 0 AND COALESCE(itbis_proportional, 0) >= 0
+        AND COALESCE(itbis_to_cost, 0) + COALESCE(itbis_proportional, 0) <= itbis);
+
 -- Vencimiento: obligatorio con CREDIT (no anterior al documento); sin vencimiento con CASH (misma regla que
 -- PurchasePolicy).
 ALTER TABLE purchases DROP CONSTRAINT IF EXISTS ck_purchases_due_date;

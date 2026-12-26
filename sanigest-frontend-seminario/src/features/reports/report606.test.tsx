@@ -68,6 +68,10 @@ describe('606', () => {
     expect(within(screen.getByRole('table', { name: 'Comprobantes del 606' })).getAllByRole('row')).toHaveLength(6)
     expect(screen.getByRole('link', { name: 'Completar proveedor' }).getAttribute('href')).toBe('/suppliers/s-3/edit')
     expect(screen.getByText(/Hay un borrador/)).toBeTruthy()
+    // Lo llevado al costo no se adelanta.
+    expect(screen.getByText('ITBIS por adelantar').nextElementSibling?.textContent).toBe('RD$ 2,520.00')
+    expect(screen.getByText('Propina legal: 150.00')).toBeTruthy()
+    expect(screen.getByText('Llevado al costo: 270.00')).toBeTruthy()
     expect(within(screen.getByRole('table', { name: 'Fuera del 606' })).getByText('No tiene NCF')).toBeTruthy()
     const withheld = within(screen.getByRole('table', { name: 'Retenido a proveedores en el mes' }))
     expect(withheld.getByText('IR-17')).toBeTruthy()

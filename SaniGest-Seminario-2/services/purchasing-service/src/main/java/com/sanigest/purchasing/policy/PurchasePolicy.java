@@ -43,6 +43,7 @@ public final class PurchasePolicy {
     static final String WITHHOLD_ON_PAYMENT = "Solo al registrar de contado; a crédito se retiene en cada pago";
     static final String NOT_ALLOWED = "campo no permitido";
     static final String SERVICES_OVER_NET = "No puede superar el importe sin ITBIS";
+    static final String OVER_ITBIS = "No puede superar el ITBIS facturado";
 
     private PurchasePolicy() {}
 
@@ -165,9 +166,10 @@ public final class PurchasePolicy {
         var sum = PurchaseCalculator.sum(amounts);
         if (sum.subtotal().compareTo(MAX_AMOUNT) >= 0) {
             errors.reject("lines", "El total excede el máximo permitido");
-        } else if (c.type() == PurchaseType.ASSET) {
-            services(c, sum, errors);
+            return;
         }
+        if (c.type() == PurchaseType.ASSET) services(c, sum, errors);
+        taxes(c, sum, errors);
     }
 
     private static void expense(PurchaseCommand c, ValidationErrors errors) {
@@ -187,6 +189,24 @@ public final class PurchasePolicy {
             errors.reject("expense.amount", "El importe excede el máximo permitido");
         } else {
             services(c, amounts, errors);
+            taxes(c, amounts, errors);
+        }
+    }
+
+    /** Importes del documento: solo se comprueba que quepan en su ITBIS y en su total. */
+    private static void taxes(PurchaseCommand c, PurchaseCalculator.Amounts amounts, ValidationErrors errors) {
+        var t = c.taxes();
+        boolean ok = money(t.selectiveTax(), "taxes.selectiveTax", errors)
+            & money(t.otherTaxes(), "taxes.otherTaxes", errors)
+            & money(t.legalTip(), "taxes.legalTip", errors)
+            & money(t.itbisToCost(), "taxes.itbisToCost", errors)
+            & money(t.itbisProportional(), "taxes.itbisProportional", errors);
+        if (!ok) return;
+        if (amounts.total().add(t.added()).compareTo(MAX_AMOUNT) >= 0) {
+            errors.reject("taxes", "El total excede el máximo permitido");
+        }
+        if (t.itbisToCost().add(t.itbisProportional()).compareTo(amounts.itbis()) > 0) {
+            errors.reject(t.itbisToCost().signum() > 0 ? "taxes.itbisToCost" : "taxes.itbisProportional", OVER_ITBIS);
         }
     }
 

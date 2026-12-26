@@ -2,8 +2,9 @@ import { cashPaymentValues, toCashPayment } from '@/features/shared-ledger/model
 import { toWithholding, withholdingDefaults } from '@/features/shared-ledger/model/withholding'
 import { trimPercent } from '@/shared/lib/businessDate'
 import { percentText, quantityText } from '@/shared/forms/decimalFields'
-import { typeDefaults, type PurchaseFormOutput, type PurchaseFormValues } from './schemas'
+import { itbisOf, typeDefaults, type PurchaseFormOutput, type PurchaseFormValues } from './schemas'
 import { natureOf } from './costType'
+import { hasTaxes, taxesFormValues, taxesOf } from './taxes'
 import { netAmount } from './totals'
 import type { CreatePurchaseRequest, PurchaseDetail, PurchaseStatus } from './types'
 
@@ -14,6 +15,7 @@ export { addDays, formatBusinessDate, todayIso, trimPercent } from '@/shared/lib
 export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseStatus): CreatePurchaseRequest {
   // Un borrador no la guarda y a crédito se retiene en cada pago.
   const withholding = status === 'REGISTERED' && values.paymentCondition === 'CASH' ? toWithholding(values) : undefined
+  const taxes = taxesOf(values.taxes, itbisOf(values))
   const common = {
     supplierId: values.supplierId,
     documentDate: values.documentDate,
@@ -27,6 +29,7 @@ export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseSt
     ...(withholding ? { withholding } : {}),
     ...(values.notes ? { notes: values.notes } : {}),
     costType: values.costType,
+    ...(hasTaxes(taxes) ? { taxes } : {}),
   }
   const amounts = (line: { quantity: string; unitCost: string; discountPercent: string; itbisRate: string }) => ({
     quantity: quantityText(line.quantity), unitCost: line.unitCost,
@@ -80,5 +83,6 @@ export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string):
     costType: detail.costType,
     nature: natureOf(detail.type, detail.goodsAmount, detail.servicesAmount),
     servicesAmount: detail.servicesAmount,
+    taxes: taxesFormValues(detail.taxes, detail.itbis),
   }
 }

@@ -34,6 +34,8 @@ public record SupplierNoteRecordedEvent(
     /**
      * @param net             importe sin ITBIS
      * @param expenseCategory categoría del gasto; {@code null} fuera de {@code EXPENSE}
+     * @param extraCost       parte del ITBIS de la nota que la factura había llevado al costo; {@code null} en los eventos
+     *                        anteriores, que equivale a cero
      */
     public record Data(
         UUID noteId,
@@ -46,7 +48,8 @@ public record SupplierNoteRecordedEvent(
         String expenseCategory,
         String net,
         String itbis,
-        String total
+        String total,
+        String extraCost
     ) {
         public Data {
             Objects.requireNonNull(noteId, "noteId");

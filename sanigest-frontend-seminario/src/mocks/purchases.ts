@@ -10,6 +10,7 @@ import {
 import {
   addMoney, calculateExpense, calculateLine, halfOf, subtractMoney, sumAmounts, toCents,
 } from '@/features/purchases/model/totals'
+import { NO_TAXES, taxesFormValues, withTaxes, type PurchaseTaxes } from '@/features/purchases/model/taxes'
 import {
   PURCHASE_TYPES, STATUS_FILTERS, type CreatePurchaseRequest, type ExpenseCategory, type PaymentStatus, type PurchaseDetail, type PurchaseLine,
   type PurchaseReceptions, type Reception, type ReceptionStatus,
@@ -174,7 +175,8 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
     ...calculateLine(line),
   }))
   const expenseAmounts = r.type === 'EXPENSE' ? calculateExpense(r.expense) : null
-  const amounts = expenseAmounts ?? sumAmounts(lines)
+  const taxes = { ...NO_TAXES, ...r.taxes }
+  const amounts = withTaxes(expenseAmounts ?? sumAmounts(lines), taxes)
   const net = subtractMoney(amounts.subtotal, amounts.discount)
   const servicesAmount = (r.type === 'PURCHASE' ? undefined : r.servicesAmount) ?? (r.type === 'EXPENSE' ? net : '0.00')
   const registered = r.status === 'REGISTERED'
@@ -192,9 +194,9 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
     receptionStatus: r.type === 'PURCHASE' ? s.receptionStatus ?? r.receptionStatus : null,
     warehouse: r.type === 'PURCHASE' ? r.warehouse ?? null : null,
     assetCategory: r.type === 'ASSET' ? r.assetCategory : null,
-    expense: r.type === 'EXPENSE' && expenseAmounts ? { ...r.expense, itbis: expenseAmounts.itbis, total: expenseAmounts.total } : null,
+    expense: r.type === 'EXPENSE' && expenseAmounts ? { ...r.expense, itbis: expenseAmounts.itbis, total: amounts.total } : null,
     costType: r.costType ?? defaultCostType(r.type, r.type === 'EXPENSE' ? r.expense.category : 'OTHER'),
-    goodsAmount: subtractMoney(net, servicesAmount), servicesAmount,
+    goodsAmount: subtractMoney(net, servicesAmount), servicesAmount, taxes,
     ...amounts,
     credited, debited, isrWithheld: withholding.isr?.amount ?? '0.00', itbisWithheld: withholding.itbis?.amount ?? '0.00', balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
   }
@@ -325,7 +327,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
   const type = typeof body.type === 'string' ? body.type : ''
 
-  const allowed = new Set([...COMMON_FIELDS, 'withholding', ...(FIELDS_BY_TYPE[type] ?? [])])
+  const allowed = new Set([...COMMON_FIELDS, 'withholding', 'taxes', ...(FIELDS_BY_TYPE[type] ?? [])])
   for (const key of Object.keys(body)) if (!allowed.has(key)) add(key, NOT_ALLOWED)
   if (type === 'PURCHASE' && body.servicesAmount !== undefined) add('servicesAmount', NOT_ALLOWED)
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -350,6 +352,9 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
   const expense = (body.expense && typeof body.expense === 'object' ? body.expense : {}) as Record<string, unknown>
   for (const key of Object.keys(expense)) if (!EXPENSE_FIELDS.includes(key)) add(`expense.${key}`, NOT_ALLOWED)
 
+  const taxes = (body.taxes && typeof body.taxes === 'object' ? body.taxes : {}) as Partial<PurchaseTaxes>
+  for (const key of Object.keys(taxes)) if (!(key in NO_TAXES)) add(`taxes.${key}`, NOT_ALLOWED)
+
   const input = {
     type, supplierId: text(body.supplierId), documentDate: text(body.documentDate),
     supplierInvoiceNumber: text(body.supplierInvoiceNumber), receiptType: text(body.receiptType), ncf: text(body.ncf),
@@ -371,6 +376,8 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
       ? defaultCostType(type as PurchaseType, expense.category as ExpenseCategory) : text(body.costType),
     nature: body.servicesAmount === undefined ? defaultNature(type as PurchaseType) : 'BOTH',
     servicesAmount: body.servicesAmount === undefined ? '0.00' : text(body.servicesAmount),
+    // Los importes tal como llegan: el formulario es quien los calcula según el uso elegido.
+    taxes: { ...taxesFormValues({ ...NO_TAXES, ...taxes }), added: true, itbisUse: 'SPLIT' },
   } as unknown as PurchaseFormValues
   const parsed = purchaseSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
   for (const issue of parsed.error?.issues ?? []) add(toApiPath(issue.path) || 'body', issue.message)

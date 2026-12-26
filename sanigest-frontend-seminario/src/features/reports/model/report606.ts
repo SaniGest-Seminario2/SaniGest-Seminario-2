@@ -1,4 +1,5 @@
 import { COST_TYPE_LABELS } from '@/features/purchases/model/types'
+import type { PurchaseTaxes } from '@/features/purchases/model/taxes'
 import type { WithholdingConcept } from '@/features/shared-ledger/model/withholding'
 
 /** Formato 606 de un mes (docs/tax-report-606.md del backend). Los códigos son los de la DGII. */
@@ -19,6 +20,8 @@ export type Row606 = {
   services: string
   goods: string
   itbis: string
+  /** En una nota, solo su ITBIS, repartido como el de la factura. */
+  taxes: PurchaseTaxes
   itbisWithheld: string
   isrType: string | null
   isrWithheld: string
@@ -40,7 +43,7 @@ export type Report606 = {
   /** De la empresa; `null` si le falta o no es válido. */
   taxId: string | null
   rows: Row606[]
-  totals: { invoiced: string; itbis: string; itbisWithheld: string; isrWithheld: string }
+  totals: { invoiced: string; itbis: string; itbisWithheld: string; isrWithheld: string; taxes: PurchaseTaxes }
   excluded: Excluded606[]
   drafts: number
   withheld: Withheld606[]

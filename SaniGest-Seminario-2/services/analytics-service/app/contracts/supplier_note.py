@@ -27,6 +27,8 @@ class SupplierNoteData(EventModel):
     net: Decimal
     itbis: Decimal
     total: Decimal
+    # Parte del ITBIS que la compra había llevado al costo. Falta en los eventos anteriores.
+    extra_cost: Decimal | None = Field(default=None, alias="extraCost")
 
 
 class SupplierNoteRecordedEvent(EventModel):

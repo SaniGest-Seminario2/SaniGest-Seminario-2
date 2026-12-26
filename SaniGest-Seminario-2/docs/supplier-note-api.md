@@ -11,6 +11,7 @@ proveedor" de `/purchases/{purchaseId}`. Las que emite la empresa a sus clientes
 - `CREDIT` lleva un NCF `B04` o `E34`; `DEBIT`, `B03` o `E33`. Un proveedor no repite un NCF en la empresa.
 - Los importes son los **que trae el documento**: bienes, servicios (ambos sin ITBIS) e ITBIS. El total lo suma el servidor.
   - El ITBIS no puede superar el 18 % del importe, con RD$1 de margen por el redondeo del proveedor.
+  - Si trae selectivo, otros impuestos o propina legal, se suman en bienes o servicios: no van aparte.
   - Una de crédito no supera lo que queda de la operación, ni en total ni en ITBIS.
 - La fecha no es anterior a la del documento, posterior a hoy ni de un [mes cerrado](month-close.md).
 - La nota es inmutable y lleva su número por empresa (`NPR-000001`).

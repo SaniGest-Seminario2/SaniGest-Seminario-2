@@ -1,5 +1,6 @@
 import { delay, http } from 'msw'
 import type { Report606, Row606 } from '@/features/reports/model/report606'
+import { NO_TAXES } from '@/features/purchases/model/taxes'
 import { addMonths } from '@/features/reports/model/monthClosing'
 import { defaultMonth } from '@/features/reports/model/taxReport'
 import { apiBaseUrl } from '@/shared/config/env'
@@ -14,7 +15,7 @@ import { companyOf, MOCK_LATENCY_MS, respond } from './support'
 const row = (month: string, values: Partial<Row606>): Row606 => ({
   kind: 'PURCHASE', purchaseId: 'p-1', number: 'C-0001', supplierId: 's-1', supplierName: 'Distribuidora del Este', taxId: '131246796',
   costType: '09', ncf: 'B0100000001', modifiedNcf: null, documentDate: `${month}-05`, paidOn: null, services: '0.00', goods: '0.00',
-  itbis: '0.00', itbisWithheld: '0.00', isrType: null, isrWithheld: '0.00', paymentForm: '04', problems: [], ...values,
+  itbis: '0.00', taxes: NO_TAXES, itbisWithheld: '0.00', isrType: null, isrWithheld: '0.00', paymentForm: '04', problems: [], ...values,
 })
 
 export function mockReport606(month: string): Report606 {
@@ -37,10 +38,10 @@ export function mockReport606(month: string): Report606 {
       }),
       row(month, {
         purchaseId: 'p-4', number: 'G-0003', supplierId: 's-3', supplierName: 'Taller Los Primos', taxId: null, costType: '02',
-        ncf: 'B0100000007', services: '1500.00', itbis: '270.00', problems: ['TAX_ID'],
+        ncf: 'B0100000007', services: '1500.00', itbis: '270.00', taxes: { ...NO_TAXES, legalTip: '150.00', itbisToCost: '270.00' }, problems: ['TAX_ID'],
       }),
     ],
-    totals: { invoiced: '15500.00', itbis: '2790.00', itbisWithheld: '1260.00', isrWithheld: '700.00' },
+    totals: { invoiced: '15500.00', itbis: '2790.00', itbisWithheld: '1260.00', isrWithheld: '700.00', taxes: { ...NO_TAXES, legalTip: '150.00', itbisToCost: '270.00' } },
     excluded: [
       { purchaseId: 'p-5', number: 'G-0004', supplierName: 'Colmado La Esquina', documentDate: `${month}-08`, total: '350.00', reason: 'WITHOUT_NCF' },
       { purchaseId: 'p-6', number: 'G-0005', supplierName: 'Estación Norte', documentDate: `${month}-09`, total: '1200.00', reason: 'CONSUMER' },
@@ -53,7 +54,7 @@ export function mockReport606(month: string): Report606 {
 }
 
 const empty = (month: string): Report606 => ({
-  month, taxId: '130862346', rows: [], totals: { invoiced: '0.00', itbis: '0.00', itbisWithheld: '0.00', isrWithheld: '0.00' },
+  month, taxId: '130862346', rows: [], totals: { invoiced: '0.00', itbis: '0.00', itbisWithheld: '0.00', isrWithheld: '0.00', taxes: NO_TAXES },
   excluded: [], drafts: 0, withheld: [],
 })
 

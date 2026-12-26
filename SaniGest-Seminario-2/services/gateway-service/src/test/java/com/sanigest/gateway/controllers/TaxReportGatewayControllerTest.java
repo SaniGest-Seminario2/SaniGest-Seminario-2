@@ -7,6 +7,7 @@ import com.sanigest.contract.purchasing.v1.Excluded606;
 import com.sanigest.contract.purchasing.v1.Excluded606Reason;
 import com.sanigest.contract.purchasing.v1.Problem606;
 import com.sanigest.contract.purchasing.v1.PurchaseTaxReportServiceGrpc;
+import com.sanigest.contract.purchasing.v1.PurchaseTaxes;
 import com.sanigest.contract.purchasing.v1.Purchases606FileResponse;
 import com.sanigest.contract.purchasing.v1.Purchases606Request;
 import com.sanigest.contract.purchasing.v1.Purchases606Response;
@@ -75,6 +76,7 @@ class TaxReportGatewayControllerTest {
             .jsonPath("$.data.rows[0].paidOn").isEqualTo("2026-11-20")
             .jsonPath("$.data.rows[0].isrType").isEqualTo("02")
             .jsonPath("$.data.rows[0].problems[0]").isEqualTo("TAX_ID")
+            .jsonPath("$.data.rows[0].taxes.legalTip").isEqualTo("100.00")
             .jsonPath("$.data.totals.isrWithheld").isEqualTo("150.00")
             .jsonPath("$.data.excluded[0].reason").isEqualTo("CONSUMER")
             .jsonPath("$.data.drafts").isEqualTo(2)
@@ -114,6 +116,7 @@ class TaxReportGatewayControllerTest {
             reply(request, observer, Purchases606Response.newBuilder().setMonth(request.getMonth()).setTaxId("401007551")
                 .addRows(Row606.newBuilder().setKind(Row606Kind.ROW_606_KIND_WITHHOLDING).setNumber("CMP-000001")
                     .setPaidOn("2026-11-20").setIsrType("02").setIsrWithheld("150.00")
+                    .setTaxes(PurchaseTaxes.newBuilder().setLegalTip("100.00"))
                     .addProblems(Problem606.PROBLEM_606_TAX_ID))
                 .setIsrWithheld("150.00").setDrafts(2)
                 .addExcluded(Excluded606.newBuilder().setReason(Excluded606Reason.EXCLUDED_606_REASON_CONSUMER))

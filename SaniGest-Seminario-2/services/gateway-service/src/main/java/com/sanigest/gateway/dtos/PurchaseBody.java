@@ -48,7 +48,8 @@ public record PurchaseBody(
     Instant createdAt,
     Instant updatedAt,
     String isrWithheld,
-    String itbisWithheld
+    String itbisWithheld,
+    PurchaseTaxesBody taxes
 ) {
 
     /** Sin NCF, notas ni importes: un log accidental no debe registrar datos fiscales. */

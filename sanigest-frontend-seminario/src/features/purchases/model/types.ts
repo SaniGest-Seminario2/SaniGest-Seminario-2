@@ -2,6 +2,7 @@ import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledg
 import type { Amounts } from '@/shared/lib/decimal'
 
 import type { WithholdingInput } from '@/features/shared-ledger/model/withholding'
+import type { PurchaseTaxes } from './taxes'
 
 /**
  * Contrato **propuesto** de compras y gastos (aún sin backend). Ver ../api/contract.md: si cambia algo, se actualizan
@@ -56,6 +57,8 @@ type CommonInput = CashPaymentInput & {
   status: PurchaseStatus
   /** Lo que se retiene al pagar; solo al registrar de contado (a crédito se retiene en cada pago). */
   withholding?: WithholdingInput
+  /** Sin él, la factura no trae ninguno y su ITBIS se adelanta completo. */
+  taxes?: PurchaseTaxes
 }
 
 export type PurchaseVariantInput =
@@ -108,6 +111,8 @@ export type PurchaseDetail = Amounts & CashPaymentDetail & {
   /** Sin ITBIS; suman el subtotal menos el descuento. */
   goodsAmount: string
   servicesAmount: string
+  /** El selectivo, las otras tasas y la propina están dentro de `total`. */
+  taxes: PurchaseTaxes
   /** Suma de sus notas de crédito y de débito del proveedor. `total` es siempre el de la factura. */
   credited: string
   debited: string

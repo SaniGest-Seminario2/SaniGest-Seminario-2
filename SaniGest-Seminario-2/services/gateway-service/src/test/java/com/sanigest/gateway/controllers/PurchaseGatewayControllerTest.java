@@ -268,16 +268,25 @@ class PurchaseGatewayControllerTest {
             "itbisRate", "18"));
         body.put("costType", "LEASES");
         body.put("servicesAmount", "20000.00");
+        body.put("taxes", Map.of("legalTip", "2500.00", "itbisToCost", "4500.00"));
         post(body, KEY).expectStatus().isCreated()
             .expectBody().jsonPath("$.data.costType").isEqualTo("LEASES");
         var purchase = created.getFirst().getPurchase();
         assertEquals("20000.00", purchase.getServicesAmount());
+        assertEquals("2500.00", purchase.getTaxes().getLegalTip());
+        assertEquals("4500.00", purchase.getTaxes().getItbisToCost());
+        assertEquals("", purchase.getTaxes().getSelectiveTax());
         assertEquals("5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b", purchase.getPaymentAccountId());
         assertEquals("SUPPLIER_PAYMENT_METHOD_CHECK", purchase.getPaymentMethod().name());
         assertEquals("CHK-1", purchase.getPaymentReference());
         var expense = purchase.getExpense();
         assertEquals(ExpenseCategory.EXPENSE_CATEGORY_RENT, expense.getCategory());
         assertEquals("25000.00", expense.getAmount());
+
+        body.put("taxes", Map.of("legalTip", 10, "tip", "1"));
+        post(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
+            .isEqualTo("taxes.tip: campo no permitido; taxes.legalTip: Debe ser texto");
+        body.remove("taxes");
 
         body.put("expense", Map.of("category", "LUZ"));
         post(body, KEY).expectStatus().isBadRequest()

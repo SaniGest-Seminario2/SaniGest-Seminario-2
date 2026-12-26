@@ -43,6 +43,8 @@ class PurchaseData(EventModel):
     itbis: Decimal
     total: Decimal
     lines: list[PurchaseLine] = Field(default_factory=list)
+    # Selectivo, otras tasas, propina legal e ITBIS llevado al costo. Falta en los eventos anteriores.
+    extra_cost: Decimal | None = Field(default=None, alias="extraCost")
 
 
 class PurchaseRecordedEvent(EventModel):

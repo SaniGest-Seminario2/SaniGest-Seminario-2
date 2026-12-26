@@ -21,9 +21,11 @@ import { RANGE_ERROR } from './PurchasesListPage'
 import { CASH_PAYMENTS, DRAFT_PAYMENTS, NO_PAYABLES_ACCESS } from './PurchaseTabs'
 import { COMPLETE_RECEPTION, DRAFT_RECEPTION, NO_RECEPTIONS } from './PurchaseReceptions'
 import { RECEPTION_CHANGED, RECEPTION_UNCERTAIN } from './ReceptionModal'
-import { NOTE_CHANGED, NOTE_TITLE } from './SupplierNoteModal'
+import { NOTE_CHANGED, NOTE_TITLE, NOTE_WITH_TAXES } from './SupplierNoteModal'
 import { DRAFT_NOTES, NO_NOTES, NOTES_WITHOUT_NCF } from './SupplierNotesTab'
 import { NCF_REQUIRED } from './model/schemas'
+import { ADDED_TAXES_LABEL } from './TaxesFields'
+import { OVER_ITBIS } from './model/taxes'
 import { ITBIS_OVER_RATE, NCF_MESSAGES } from './model/supplierNotes'
 import { NOTHING_RECEIVED } from './model/receptionSchema'
 
@@ -378,6 +380,41 @@ describe('formulario', () => {
     expect(await screen.findByText('11 · Gastos de seguros', { selector: 'dd' })).toBeTruthy()
     expect(totalOf('Bienes sin ITBIS')).toBe('RD$ 300.00')
     expect(totalOf('Servicios sin ITBIS')).toBe('RD$ 700.00')
+  })
+
+  it('propina legal y destino del ITBIS: suman al total, se guardan y la ficha y la nota los tienen en cuenta', async () => {
+    const { writes } = await openNew()
+    await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
+    await userEvent.selectOptions(select(/^Proveedor/), 'OfiCentro Dominicana')
+    await waitFor(() => expect(optionsOf(select(/^Cuenta\*?$/))).toContain('Caja chica'))
+    await userEvent.selectOptions(select(/^Cuenta\*?$/), 'Caja chica')
+    await userEvent.type(field(/^Concepto/), 'Almuerzo con clientes')
+    await userEvent.type(field(/^Importe sin ITBIS \(RD\$\)/), '1000')
+    await userEvent.type(field(/^NCF o e-NCF/), 'E310000000001')
+    expect(screen.queryByLabelText(/^Propina legal/)).toBeNull()
+    await userEvent.click(field(ADDED_TAXES_LABEL))
+    expect(screen.getByText('El 10 % del importe sin ITBIS son RD$ 100.00.')).toBeTruthy()
+    await userEvent.type(field(/^Propina legal/), '100')
+    expect([totalOf('Propina legal'), totalOf('Total')]).toEqual(['RD$ 100.00', 'RD$ 1,280.00'])
+
+    await userEvent.selectOptions(select(/^Uso del ITBIS/), 'Se reparte')
+    await userEvent.type(field(/^ITBIS llevado al costo/), '100')
+    await userEvent.type(field(/^ITBIS sujeto a proporcionalidad/), '90')
+    await userEvent.click(button('Registrar operación'))
+    expect(await screen.findByText(OVER_ITBIS)).toBeTruthy()
+    await userEvent.selectOptions(select(/^Uso del ITBIS/), 'Va completo al costo')
+    await userEvent.click(button('Registrar operación'))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '¿Registrar la operación?' })).getByRole('button', { name: 'Registrar operación' }))
+    await screen.findByText('Operación guardada')
+    expect(writes[0].body.taxes).toEqual({
+      selectiveTax: '0.00', otherTaxes: '0.00', legalTip: '100.00', itbisToCost: '180.00', itbisProportional: '0.00',
+    })
+    await waitFor(() => expect([totalOf('Propina legal'), totalOf('Total')]).toEqual(['RD$ 100.00', 'RD$ 1,280.00']))
+    expect(screen.getByText('ITBIS llevado al costo').nextElementSibling?.textContent).toBe('RD$ 180.00')
+    expect(screen.queryByText('ITBIS sujeto a proporcionalidad')).toBeNull()
+    await userEvent.click(screen.getByRole('tab', { name: /^Notas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: NOTE_TITLE }))
+    expect(await screen.findByText(NOTE_WITH_TAXES)).toBeTruthy()
   })
 
   it('gasto de contado con retención: solo se envía al registrar, y la ficha la muestra', async () => {

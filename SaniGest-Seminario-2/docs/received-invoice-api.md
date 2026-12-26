@@ -52,5 +52,6 @@ Implementar `ReceivedInvoiceProvider`, elegirlo en `ElectronicReceptionConfig` y
 ## Pendientes
 
 - Plazo de la DGII para responder: confirmarlo con un contador y avisar antes de que venza.
+- Leer la propina legal, el selectivo y los otros impuestos del e-CF: hoy se escriben a mano en el alta.
 - Notas de crédito y débito de proveedores (E33 y E34).
 - Aviso al llegar una factura, y conservar el XML original.

@@ -37,6 +37,7 @@ import com.sanigest.purchasing.dtos.SupplierNotes;
 import com.sanigest.purchasing.dtos.WithholdingCommand;
 import com.sanigest.purchasing.entity.PurchaseReception;
 import com.sanigest.purchasing.entity.PurchaseReceptionLine;
+import com.sanigest.purchasing.entity.PurchaseTaxes;
 import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.policy.ReceptionPolicy;
@@ -194,9 +195,26 @@ public class PurchaseGrpcMapper {
                 blankToNull(p.getPaymentReference())),
             toDomain(CostType.class, p.getCostType(), COST_TYPE, null, "costType", errors),
             decimal(p.getServicesAmount(), "servicesAmount", errors),
-            withholding(p.getWithholding(), errors));
+            withholding(p.getWithholding(), errors),
+            taxes(p.getTaxes(), errors));
         PurchasePolicy.validate(values, errors);
         return values;
+    }
+
+    /** Lo ausente es cero. */
+    private static PurchaseTaxes taxes(com.sanigest.contract.purchasing.v1.PurchaseTaxes t, ValidationErrors errors) {
+        return new PurchaseTaxes(
+            decimal(t.getSelectiveTax(), "taxes.selectiveTax", errors),
+            decimal(t.getOtherTaxes(), "taxes.otherTaxes", errors),
+            decimal(t.getLegalTip(), "taxes.legalTip", errors),
+            decimal(t.getItbisToCost(), "taxes.itbisToCost", errors),
+            decimal(t.getItbisProportional(), "taxes.itbisProportional", errors));
+    }
+
+    static com.sanigest.contract.purchasing.v1.PurchaseTaxes toProto(PurchaseTaxes t) {
+        return com.sanigest.contract.purchasing.v1.PurchaseTaxes.newBuilder()
+            .setSelectiveTax(money(t.selectiveTax())).setOtherTaxes(money(t.otherTaxes())).setLegalTip(money(t.legalTip()))
+            .setItbisToCost(money(t.itbisToCost())).setItbisProportional(money(t.itbisProportional())).build();
     }
 
     /** Ausente: {@link WithholdingCommand#NONE}. */
@@ -262,6 +280,7 @@ public class PurchaseGrpcMapper {
             .setDebited(money(p.getDebited()))
             .setIsrWithheld(money(p.getIsrWithheld()))
             .setItbisWithheld(money(p.getItbisWithheld()))
+            .setTaxes(toProto(p.getTaxes()))
             .setBalance(money(p.getBalance()))
             .setPaymentStatus(paymentStatus(p))
             .setCreatedBy(p.getCreatedBy().toString())

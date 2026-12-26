@@ -50,7 +50,8 @@ public class PurchaseRecordedOutbox {
                 : PurchaseRecordedEvent.ReceptionStatus.valueOf(purchase.getReceptionStatus().name()),
             purchase.getSupplierId(), name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()),
             purchase.getCreatedBy(), amount(purchase.getSubtotal()), amount(purchase.getDiscount()),
-            amount(purchase.getItbis()), amount(purchase.getTotal()), lines);
+            amount(purchase.getItbis()), amount(purchase.getTotal()), lines,
+            amount(purchase.getTaxes().extraCost()));
         var event = PurchaseRecordedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             PurchaseRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
@@ -63,7 +64,8 @@ public class PurchaseRecordedOutbox {
             SupplierNoteRecordedEvent.Kind.valueOf(note.getKind().name()), date(note.getNoteDate()),
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), name(purchase.getExpenseCategory()),
             amount(note.getGoodsAmount().add(note.getServicesAmount())), amount(note.getItbis()),
-            amount(note.getTotal())));
+            amount(note.getTotal()),
+            amount(purchase.getTaxes().ofNote(note.getItbis(), purchase.getItbis()).itbisToCost())));
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             event.aggregateType(), event.aggregateId(), topic, event.partitionKey(), event));
     }

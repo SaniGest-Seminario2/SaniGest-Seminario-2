@@ -37,6 +37,9 @@ Un mes futuro, y un archivo sin RNC, sin registros válidos o con más de 10 000
   retención no la lleva y la forma de pago es 04 (crédito).
 - Forma de pago: 01 efectivo, 02 transferencia o cheque, 03 tarjeta, 04 crédito, 06 nota de crédito, 07 mixto. Un registro antiguo
   sin medio de pago sale como 01.
+- `taxes` lleva lo que se registró en la factura ([purchase-api.md](purchase-api.md)). En el archivo: ITBIS sujeto a proporcionalidad
+  (columna 13), llevado al costo (14), por adelantar (15: el facturado menos el llevado al costo), selectivo (20), otros impuestos o
+  tasas (21) y propina legal (22). Una nota reparte su ITBIS en la misma proporción que su factura.
 - `totals`: las notas de crédito restan y las filas `WITHHOLDING` solo cuentan en lo retenido. Incluyen las filas con `problems`.
 
 ## Retenido en el mes (`withheld`)
@@ -52,8 +55,7 @@ siguiente.
 
 ## Límites actuales
 
-- SaniGest no registra, y el archivo deja en blanco: ITBIS sujeto a proporcionalidad, ITBIS llevado al costo, impuesto selectivo al
-  consumo, otros impuestos o tasas y propina legal.
+- La nota de un proveedor no separa el selectivo, los otros impuestos ni la propina: van dentro de bienes o servicios.
 - No hay pagos al exterior (B17/E47).
 - El archivo **no se ha validado** con la herramienta de prevalidación de la DGII.
 - Por confirmar con un contable: qué e-CF van en el 606, si se excluyen las facturas de consumo, y si al reenviar una factura por su

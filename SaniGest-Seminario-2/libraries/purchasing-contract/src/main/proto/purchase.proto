@@ -158,6 +158,16 @@ enum SupplierPaymentMethod {
   SUPPLIER_PAYMENT_METHOD_CHECK = 4;          // Exige referencia
 }
 
+// Lo que pide el 606 de una factura además del ITBIS facturado. En escrituras, vacío es cero; en respuestas, siempre con valor.
+message PurchaseTaxes {
+  string selective_tax = 1;                   // Impuesto selectivo al consumo; se suma al total
+  string other_taxes = 2;                     // Otros impuestos o tasas; se suman al total
+  string legal_tip = 3;                       // Propina legal; se suma al total
+  // Parte del ITBIS facturado; juntas no lo superan. El resto se adelanta entero.
+  string itbis_to_cost = 4;                   // Llevado al costo: no se adelanta
+  string itbis_proportional = 5;              // Sujeto a proporcionalidad (art. 349)
+}
+
 // Campos editables, comunes al alta y la edición. El actor nunca viaja en el mensaje.
 message PurchaseInput {
   int64 company_id = 1;
@@ -189,6 +199,7 @@ message PurchaseInput {
   string services_amount = 21;
   // Lo que se retiene al pagar de contado; solo al registrar con CASH (a crédito se retiene en cada pago).
   WithholdingInput withholding = 22;
+  PurchaseTaxes taxes = 23;                   // Opcional
 }
 
 message CreatePurchaseRequest {
@@ -285,6 +296,7 @@ message PurchaseResponse {
   // Retenido al proveedor en sus pagos: está dentro de lo pagado, pero ese dinero se le debe a la DGII.
   string isr_withheld = 38;
   string itbis_withheld = 39;
+  PurchaseTaxes taxes = 40;                   // total = subtotal - discount + itbis + selective_tax + other_taxes + legal_tip
 }
 
 message PurchaseSummary {

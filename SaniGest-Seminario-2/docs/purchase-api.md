@@ -90,7 +90,10 @@ contado; a crédito se retiene en cada pago. La ficha devuelve `isrWithheld` e `
   `INSURANCE` (11). Sin él: 09 en compras, 10 en activos, 03 en alquileres y 02 en los demás gastos.
 - `servicesAmount?` (gastos y activos): la parte del importe sin ITBIS que son servicios, sin superarlo; el resto son bienes.
   Sin él, un gasto es todo servicios y un activo, todo bienes. Una compra es de productos: siempre bienes, y no lo admite.
-- La ficha devuelve `costType`, `goodsAmount` y `servicesAmount`. Lo registrado antes tomó los valores por defecto.
+- `taxes?`: `{ selectiveTax, otherTaxes, legalTip, itbisToCost, itbisProportional }`, cada uno ≥ 0 y 0 si falta.
+  - El selectivo, los otros impuestos o tasas y la propina legal **se suman al total** de la factura.
+  - `itbisToCost` e `itbisProportional` son partes del ITBIS facturado: no lo cambian, y juntas no lo superan (400).
+- La ficha devuelve `costType`, `goodsAmount`, `servicesAmount` y `taxes`. Lo registrado antes tomó los valores por defecto.
 
 Por tipo (las propiedades de otro tipo son `campo no permitido`):
 
@@ -117,6 +120,7 @@ Registrar (`status: REGISTERED`, en el alta o desde un borrador) exige además l
 HALF_UP a 2 decimales **por línea**; los totales suman los importes ya redondeados (`PurchaseCalculator`, misma regla
 que la vista previa del frontend): `subtotal = round2(qty × costo)`, `descuento = round2(subtotal × % / 100)`,
 `itbis = round2((subtotal − descuento) × tasa / 100)`. Gasto: `itbis = round2(importe × tasa / 100)`.
+`total = subtotal − descuento + itbis + selectivo + otros impuestos + propina`.
 
 Al registrar: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `balance = total`. Un borrador tiene
 `paymentStatus: null` y `balance: "0.00"`. `PARTIAL` y `PAID` de las de crédito los mueven los pagos ([payable-api.md](payable-api.md)).

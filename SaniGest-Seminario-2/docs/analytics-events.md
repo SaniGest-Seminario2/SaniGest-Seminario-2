@@ -56,6 +56,7 @@ cualquier estado de recepción, gastos y activos.
 | `receptionStatus` | `PENDING` / `PARTIAL` / `COMPLETE`, o `null` |
 | `supplierId`, `createdBy` | ids |
 | `expenseCategory`, `assetCategory` | nombre de la categoría, solo en gastos o activos |
+| `extraCost` | lo que cuesta además del neto: selectivo, otros impuestos, propina e ITBIS llevado al costo. Falta en eventos anteriores: 0 |
 | totales y `lines[]` | un gasto no tiene líneas; en activos `productId` puede ser `null` (línea descriptiva) |
 
 ## `purchasing.supplier-note.recorded` v1 — `SupplierNoteRecordedEvent`
@@ -71,6 +72,7 @@ evento lo descarta.
 | `kind` | `CREDIT` baja el costo; `DEBIT` lo sube |
 | `purchaseType`, `expenseCategory` | los de la compra |
 | `net`, `itbis`, `total` | en positivo; `net` es sin ITBIS |
+| `extraCost` | su parte del ITBIS llevado al costo. Falta en eventos anteriores: 0 |
 
 ## Variables
 

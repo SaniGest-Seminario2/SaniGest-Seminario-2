@@ -23,6 +23,8 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.enums.PurchaseSort;
 
+import com.sanigest.purchasing.entity.PurchaseTaxes;
+
 import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -192,6 +194,29 @@ class PurchaseGrpcMapperTest {
         assertEquals(new BigDecimal("25000"), services.servicesAmount());
         assertTrue(invalid(ok.setServicesAmount("25000.01")).getMessage()
             .contains("servicesAmount: No puede superar el importe sin ITBIS"));
+    }
+
+    /** 25,000.00 con 18 % de ITBIS: 4,500.00. */
+    @Test
+    void otherTaxesAreOptionalAndFitInTheItbis() {
+        var expense = purchase().setType(PurchaseType.PURCHASE_TYPE_EXPENSE).clearReceptionStatus().clearLines()
+            .setExpense(ExpenseInput.newBuilder().setCategory(ExpenseCategory.EXPENSE_CATEGORY_OTHER).setConcept("Cena")
+                .setAmount("25000").setItbisRate("18"));
+        var request = CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY);
+        assertEquals(PurchaseTaxes.NONE, mapper.toCommand(request.setPurchase(expense).build()).values().taxes());
+
+        var taxes = expense.getTaxesBuilder().setLegalTip("2500").setItbisToCost("4000").setItbisProportional("500");
+        var values = mapper.toCommand(request.setPurchase(expense).build()).values().taxes();
+        assertEquals(new BigDecimal("2500"), values.legalTip());
+        assertEquals(new BigDecimal("0.00"), values.selectiveTax());
+
+        taxes.setItbisProportional("500.01");
+        assertTrue(invalid(expense).getMessage().contains("taxes.itbisToCost: No puede superar el ITBIS facturado"));
+        taxes.setItbisProportional("x").setOtherTaxes("0.001").setSelectiveTax("-1");
+        var message = invalid(expense).getMessage();
+        assertTrue(message.contains("taxes.itbisProportional: Debe ser un número decimal"), message);
+        assertTrue(message.contains("taxes.otherTaxes: Debe tener como máximo 2 decimales"), message);
+        assertTrue(message.contains("taxes.selectiveTax: Debe ser un número decimal"), message);
     }
 
     @Test

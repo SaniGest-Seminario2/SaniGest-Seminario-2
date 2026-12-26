@@ -47,16 +47,16 @@ public final class Report606File {
             money(r.invoiced()),                             // 10 Total facturado
             money(r.itbis()),                                // 11 ITBIS facturado
             optional(r.itbisWithheld()),                     // 12 ITBIS retenido
-            "",                                              // 13 ITBIS sujeto a proporcionalidad: no se registra
-            "",                                              // 14 ITBIS llevado al costo: no se registra
-            money(r.itbis()),                                // 15 ITBIS por adelantar: facturado − llevado al costo
+            optional(r.taxes().itbisProportional()),         // 13 ITBIS sujeto a proporcionalidad
+            optional(r.taxes().itbisToCost()),               // 14 ITBIS llevado al costo
+            money(r.itbisAdvance()),                         // 15 ITBIS por adelantar: facturado − llevado al costo
             "",                                              // 16 ITBIS percibido: la DGII aún no lo habilita
             text(r.isrType()),                               // 17 Tipo de retención en ISR
             optional(r.isrWithheld()),                       // 18 Monto de la retención de renta
             "",                                              // 19 ISR percibido: la DGII aún no lo habilita
-            "",                                              // 20 Impuesto selectivo al consumo: no se registra
-            "",                                              // 21 Otros impuestos o tasas: no se registra
-            "",                                              // 22 Propina legal: no se registra
+            optional(r.taxes().selectiveTax()),              // 20 Impuesto selectivo al consumo
+            optional(r.taxes().otherTaxes()),                // 21 Otros impuestos o tasas
+            optional(r.taxes().legalTip()),                  // 22 Propina legal
             r.paymentForm());                                // 23 Forma de pago
     }
 

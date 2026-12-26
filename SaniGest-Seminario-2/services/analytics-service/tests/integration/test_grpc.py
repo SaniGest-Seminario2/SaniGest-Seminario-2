@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date, timedelta
+from decimal import Decimal
 
 import grpc
 import pytest
@@ -279,6 +280,30 @@ async def test_a_supplier_note_changes_the_expense_on_its_own_date(rpc):
     # El tablero la resta de su compra.
     summary = await stub.GetSummary(req(), metadata=auth())
     assert (summary.purchases.count, summary.purchases.total) == (1, "1062.00")
+
+
+async def test_what_is_not_recovered_is_part_of_the_cost(rpc):
+    """Propina legal, selectivo, otras tasas e ITBIS llevado al costo; los eventos anteriores no los traen."""
+    stub, _, db = rpc
+    h = handlers(SETTINGS)
+    dinner = purchase("EXPENSE")
+    dinner["data"].update(total="1280.00", extraCost="280.00")
+    note = supplier_note(dinner["data"]["purchaseId"])
+    note["data"]["extraCost"] = "18.00"
+    # Dos líneas de 2 unidades por 180.00 y 540.00: a la primera le toca un cuarto de los 100.00.
+    stock = purchase()
+    line = stock["data"]["lines"][0]
+    other = {**line, "productId": str(uuid.UUID(int=8)), "subtotal": "540.00", "discount": "0.00"}
+    stock["data"].update(subtotal="740.00", discount="20.00", extraCost="100.00", lines=[line, other])
+    for event in (dinner, note, stock):
+        await process(db, h[SETTINGS.purchases_topic], SETTINGS.purchases_topic, encode(event))
+    await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(sale()))
+
+    r = await stub.GetIncomeStatement(req(), metadata=auth())
+    # 1000 + 280, menos 100 + 18 de la nota.
+    assert [(e.category, e.total) for e in r.expenses] == [("ELECTRICITY", "1162.00")]
+    units = Decimal(sale()["data"]["lines"][0]["quantity"])
+    assert Decimal(r.cost_of_sales) == units * Decimal("102.50")
 
 
 async def test_income_statement(rpc):

@@ -1,4 +1,7 @@
-"""Estado de resultados del rango, sin ITBIS: ventas netas, costo de lo vendido y gastos (docs/report-api.md)."""
+"""Estado de resultados del rango: ventas netas, costo de lo vendido y gastos (docs/report-api.md).
+
+Sin ITBIS, salvo el que la empresa lleva al costo: ese, el selectivo, otras tasas y la propina legal son ``extra_cost``.
+"""
 
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -82,13 +85,13 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
             SELECT sold.*, coalesce(prior.unit_cost, later.unit_cost) AS unit_cost
             FROM sold
             LEFT JOIN LATERAL (
-                SELECT sum(p.subtotal - p.discount) / sum(p.quantity) AS unit_cost
+                SELECT sum(p.subtotal - p.discount + p.extra_cost) / sum(p.quantity) AS unit_cost
                 FROM purchase_lines p
                 WHERE p.company_id = %(company)s AND p.product_id = sold.product_id
                   AND p.document_date <= sold.issue_date AND p.quantity > 0
             ) prior ON TRUE
             LEFT JOIN LATERAL (
-                SELECT sum(p.subtotal - p.discount) / sum(p.quantity) AS unit_cost
+                SELECT sum(p.subtotal - p.discount + p.extra_cost) / sum(p.quantity) AS unit_cost
                 FROM purchase_lines p
                 WHERE p.company_id = %(company)s AND p.product_id = sold.product_id AND p.quantity > 0
                 GROUP BY p.document_date ORDER BY p.document_date LIMIT 1
@@ -108,10 +111,11 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
         """
         SELECT category, sum(net) AS total
         FROM (
-            SELECT coalesce(expense_category, 'OTHER') AS category, subtotal - discount AS net FROM purchases
+            SELECT coalesce(expense_category, 'OTHER') AS category, subtotal - discount + extra_cost AS net
+            FROM purchases
             WHERE company_id = %(company)s AND document_date BETWEEN %(start)s AND %(end)s AND type = 'EXPENSE'
             UNION ALL
-            SELECT coalesce(expense_category, 'OTHER'), net FROM purchase_notes
+            SELECT coalesce(expense_category, 'OTHER'), net + extra_cost FROM purchase_notes
             WHERE company_id = %(company)s AND note_date BETWEEN %(start)s AND %(end)s AND purchase_type = 'EXPENSE'
         ) parts
         GROUP BY category HAVING sum(net) <> 0 ORDER BY total DESC, category

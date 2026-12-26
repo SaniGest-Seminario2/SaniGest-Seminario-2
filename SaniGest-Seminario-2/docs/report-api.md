@@ -48,7 +48,7 @@ Es **devengado** y **sin ITBIS**: cuenta la factura y la compra en su fecha, se 
 | Gastos operativos | Compras de tipo `EXPENSE` por fecha del documento, con las [notas del proveedor](supplier-note-api.md) por **su propia** fecha; `category` es el código de compras |
 | Otros ingresos y egresos | Movimientos manuales de operación (tabla del flujo), por su fecha |
 
-- **Costo de un producto vendido:** promedio ponderado, sin ITBIS y con descuento, de todo lo comprado **hasta el día de la
+- **Costo de un producto vendido:** promedio ponderado, con descuento y sin el ITBIS que se recupera, de todo lo comprado **hasta el día de la
   venta**. Una compra posterior no cambia el costo de ventas anteriores. Si se vendió antes de su primera compra, se usa el
   costo de esa primera compra.
 - **Nota de crédito:** resta la venta y el costo con que se vendió en la fecha de la nota, no en la de la factura: un mes
@@ -58,7 +58,8 @@ Es **devengado** y **sin ITBIS**: cuenta la factura y la compra en su fecha, se 
 
 Criterios por confirmar con un contador:
 
-- El ITBIS de compras y gastos se trata como recuperable: no es costo ni gasto.
+- El ITBIS de compras y gastos no es costo ni gasto, salvo la parte registrada como llevada al costo. El sujeto a proporcionalidad
+  tampoco cuenta. El selectivo, los otros impuestos y la propina legal de una factura sí son costo o gasto.
 - Una nota de crédito resta en su propia fecha, no en la de su factura.
 - La nota de un proveedor cambia el gasto en su propia fecha, no en la de su factura. La de una compra de mercancía no cambia
   el costo de los productos.
