@@ -33,7 +33,8 @@ public class CollectionReminder {
     @Column(name = "sent_on", nullable = false, updatable = false)
     private LocalDate sentOn;
 
-    @Column(name = "sent_by", nullable = false, updatable = false)
+    /** {@code null} si fue automático. */
+    @Column(name = "sent_by", updatable = false)
     private UUID sentBy;
 
     @Column(name = "created_at", nullable = false, updatable = false)

@@ -37,6 +37,8 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
   tengan cobros.
 - **Recordatorio de cobro** (`SendReminder.tsx`): exige `RECEIVABLES_MANAGE` y `CUSTOMERS_READ`, y saldo > 0. Uno al día por cuenta: el botón se
   deshabilita si `lastReminderOn` es hoy. El plan Pro y el correo del cliente los comprueba el servidor; su motivo (400) se muestra en el diálogo.
+- **Recordatorios automáticos** (`AutomaticReminders.tsx`, en el listado): exige `RECEIVABLES_MANAGE`. `GET`/`PUT /receivables/reminder-schedule`; el
+  `PUT` envía la lista completa de días. Sin el plan (`included: false`) solo se pueden quitar días.
 - **404** del detalle (no existe, borrador, contado u otra empresa): "No es una cuenta por cobrar", con "Ver factura"
   si el id existe en facturación.
 - **Mock autónomo**: facturas propias `FAC-9xxxxx` (no existen en billing-service) y clientes del mock. Con el mock

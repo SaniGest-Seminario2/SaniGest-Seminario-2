@@ -4,7 +4,7 @@ import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
   CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, OpeningReceivable, ReceivableDetail, ReceivableListParams, ReceivablesPage,
-  SentReminder,
+  ReminderDay, ReminderSchedule, SentReminder,
 } from '../model/types'
 
 type ReceivablesByParty = Omit<AgingReport, 'items'> & {
@@ -69,6 +69,14 @@ export const receivablesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Receivable'],
     }),
+    getReminderSchedule: build.query<ReminderSchedule, { companyId: number }>({
+      query: ({ companyId }) => companyPath(companyId, '/receivables/reminder-schedule'),
+      providesTags: ['ReminderSchedule'],
+    }),
+    updateReminderSchedule: build.mutation<ReminderSchedule, { companyId: number; days: ReminderDay[] }>({
+      query: ({ companyId, days }) => ({ url: companyPath(companyId, '/receivables/reminder-schedule'), method: 'PUT', body: { days } }),
+      invalidatesTags: ['ReminderSchedule'],
+    }),
     deleteOpeningReceivable: build.mutation<null, ReceivableKey>({
       query: ({ companyId, invoiceId }) => ({
         url: companyPath(companyId, `/receivables/opening-balances/${encodeURIComponent(invoiceId)}`), method: 'DELETE',
@@ -101,4 +109,5 @@ export const receivablesApi = baseApi.injectEndpoints({
 export const {
   useCreatePaymentMutation, useDeleteOpeningReceivableMutation, useGetCustomerBalancesQuery, useGetReceivableQuery,
   useGetReceivablesByCustomerQuery, useGetReceivablesQuery, useImportOpeningReceivablesMutation, useSendCollectionReminderMutation,
+  useGetReminderScheduleQuery, useUpdateReminderScheduleMutation,
 } = receivablesApi

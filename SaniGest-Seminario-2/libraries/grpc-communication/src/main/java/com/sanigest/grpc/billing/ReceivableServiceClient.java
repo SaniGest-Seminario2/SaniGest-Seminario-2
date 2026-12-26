@@ -13,6 +13,9 @@ import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
 import com.sanigest.contract.billing.v1.ReceivableResponse;
 import com.sanigest.contract.billing.v1.ReceivableServiceGrpc;
+import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
+import com.sanigest.contract.billing.v1.ReminderScheduleResponse;
+import com.sanigest.contract.billing.v1.UpdateReminderScheduleRequest;
 import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
 import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
@@ -98,6 +101,17 @@ public class ReceivableServiceClient {
     public void sendCollectionReminder(SendCollectionReminderRequest request, String authorization,
             StreamObserver<SendCollectionReminderResponse> observer) {
         authenticatedStub(authorization).sendCollectionReminder(request, observer);
+    }
+
+    public void getReminderSchedule(GetReminderScheduleRequest request, String authorization,
+            StreamObserver<ReminderScheduleResponse> observer) {
+        authenticatedStub(authorization).getReminderSchedule(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. */
+    public void updateReminderSchedule(UpdateReminderScheduleRequest request, String authorization,
+            StreamObserver<ReminderScheduleResponse> observer) {
+        authenticatedStub(authorization).updateReminderSchedule(request, observer);
     }
 
     private ReceivableServiceGrpc.ReceivableServiceStub authenticatedStub(String authorization) {

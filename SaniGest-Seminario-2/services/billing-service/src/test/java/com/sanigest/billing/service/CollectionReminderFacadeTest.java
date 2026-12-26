@@ -12,10 +12,12 @@ import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
+import com.sanigest.billing.dtos.ReminderSchedule;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,9 +39,10 @@ class CollectionReminderFacadeTest {
     private final InvoiceSenderClient senders = mock(InvoiceSenderClient.class);
     private final CustomerLookupClient customers = mock(CustomerLookupClient.class);
     private final CollectionReminderService service = mock(CollectionReminderService.class);
+    private final ReminderSettingsService settings = mock(ReminderSettingsService.class);
     private final BusinessCalendar calendar = mock(BusinessCalendar.class);
     private final CollectionReminderFacade facade = new CollectionReminderFacade(users, permissions, senders, customers,
-        service, calendar);
+        service, settings, calendar);
 
     @BeforeEach
     void defaults() {
@@ -84,10 +87,31 @@ class CollectionReminderFacadeTest {
     }
 
     @Test
+    void automaticRemindersNeedThePlanOnlyToTurnThemOn() {
+        when(settings.update(10, List.of(-3, 7), ACTOR, TODAY)).thenReturn(List.of(-3, 7));
+        assertEquals(new ReminderSchedule(List.of(-3, 7), true), facade.updateSchedule(10, List.of(-3, 7), TOKEN));
+
+        when(senders.forReminders(10, TOKEN)).thenReturn(Optional.empty());
+        var e = assertThrows(ServiceException.class, () -> facade.updateSchedule(10, List.of(7), TOKEN));
+        assertEquals(CollectionReminderFacade.NOT_IN_PLAN, e.getMessage());
+        assertEquals(new ReminderSchedule(List.of(), false), facade.updateSchedule(10, List.of(), TOKEN));
+        verify(settings).update(10, List.of(), ACTOR, TODAY);
+    }
+
+    @Test
+    void onlyTheOfferedDaysAreAccepted() {
+        var e = assertThrows(ServiceException.class, () -> facade.updateSchedule(10, List.of(0, 4), TOKEN));
+        assertEquals("days: Valor no permitido. Valores: -3, 0, 3, 7, 15, 30", e.getMessage());
+        verifyNoInteractions(settings);
+    }
+
+    @Test
     void withoutPermissionNothingIsReadOrSent() {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No")).when(permissions)
             .requirePermission(10, "RECEIVABLES_MANAGE", TOKEN);
         assertThrows(ServiceException.class, () -> facade.send(10, INVOICE, false, TOKEN));
-        verifyNoInteractions(senders, customers, service);
+        assertThrows(ServiceException.class, () -> facade.schedule(10, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.updateSchedule(10, List.of(), TOKEN));
+        verifyNoInteractions(senders, customers, service, settings);
     }
 }

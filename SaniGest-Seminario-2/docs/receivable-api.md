@@ -41,6 +41,7 @@ Ya existían en Company Service ([company-rbac.md](company-rbac.md)):
 | Historial de cobros en la ficha | `PAYMENTS_READ` (sin él, `payments: []`) | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
 | Registrar un cobro | `PAYMENTS_CREATE` | OWNER, ADMIN, CASHIER |
 | Enviar un recordatorio de cobro | `RECEIVABLES_MANAGE` y `CUSTOMERS_READ` | OWNER, ADMIN, ACCOUNTANT |
+| Configurar los recordatorios automáticos | `RECEIVABLES_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
 | Importar y eliminar saldos iniciales | `RECEIVABLES_MANAGE` (importar exige además `CUSTOMERS_READ`) | OWNER, ADMIN, ACCOUNTANT |
 
 ## Endpoints
@@ -118,7 +119,8 @@ el mismo cobro sin duplicarlo.
 ## Recordatorios de cobro
 
 `POST /companies/{companyId}/receivables/{invoiceId}/reminders` envía al cliente un correo que le recuerda el pago
-([collection-reminder-email.md](collection-reminder-email.md)). Es manual: aún no hay envíos automáticos.
+([collection-reminder-email.md](collection-reminder-email.md)). También se pueden
+programar: [recordatorios automáticos](#recordatorios-automáticos).
 
 Body: `{ "includeOverdue": true }` (opcional) añade sus demás cuentas vencidas, de la más antigua a la más reciente, hasta 25 en total.
 200 con `{recipientEmail, documents, total, sentOn}`: a qué correo, cuántas cuentas lleva y cuánto suman. Responde al registrarlo; el correo
@@ -128,6 +130,17 @@ sale después.
   repetirlo tras un 504 no envía otro correo.
 - 400 con el motivo si ya se envió hoy, si la cuenta no tiene saldo, si el cliente no tiene correo o si el plan no es Pro (la prueba lo incluye).
 - 403 sin permiso; 404 si no es una cuenta por cobrar.
+
+### Recordatorios automáticos
+
+`GET` y `PUT /companies/{companyId}/receivables/reminder-schedule`. `data`: `{days, included}`.
+
+- `days`: en qué días se recuerda cada cuenta, respecto de su vencimiento: `-3`, `0`, `3`, `7`, `15` y `30` (negativo, antes de vencer).
+  El `PUT` envía la lista completa, `{ "days": [-3, 7] }`; vacía los desactiva. Vienen desactivados.
+- `included`: si el plan los incluye. Activarlos sin él responde 400; desactivarlos siempre se puede.
+- Empiezan al día siguiente de activarlos: guardar nunca envía correos en el acto.
+
+Cómo se envían: [collection-reminder-email.md](collection-reminder-email.md#automáticos).
 
 ## Saldos iniciales
 
@@ -159,5 +172,5 @@ Para corregir una importación. Mismo permiso. 404 si no es un saldo inicial; 40
 ## Pendientes
 
 - Anular un cobro (`PAYMENTS_CANCEL`) y gestión de cartera (notas, promesas de pago).
-- Recordatorios automáticos según los días de atraso, y por WhatsApp.
+- Recordatorios por WhatsApp, y excluir a un cliente de los automáticos.
 - Exportar el listado y el estado de cuenta.

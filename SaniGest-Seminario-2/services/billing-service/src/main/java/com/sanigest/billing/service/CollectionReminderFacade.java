@@ -7,12 +7,16 @@ import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceMailing;
+import com.sanigest.billing.dtos.ReminderSchedule;
 import com.sanigest.billing.dtos.SentReminder;
+import com.sanigest.billing.entity.ReminderSettings;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -26,21 +30,26 @@ public class CollectionReminderFacade {
     static final String NOT_IN_PLAN = "plan: Los recordatorios de cobro por correo son del plan Pro";
     static final String NO_EMAIL = "customerId: El cliente no tiene correo. Agrégalo en su ficha";
 
+    static final String INVALID_DAYS = "days: Valor no permitido. Valores: " + ReminderSettings.ALLOWED_DAYS.stream()
+        .map(String::valueOf).collect(Collectors.joining(", "));
+
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
     private final InvoiceSenderClient senders;
     private final CustomerLookupClient customers;
     private final CollectionReminderService service;
+    private final ReminderSettingsService settings;
     private final BusinessCalendar calendar;
 
     public CollectionReminderFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
             InvoiceSenderClient senders, CustomerLookupClient customers, CollectionReminderService service,
-            BusinessCalendar calendar) {
+            ReminderSettingsService settings, BusinessCalendar calendar) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.senders = senders;
         this.customers = customers;
         this.service = service;
+        this.settings = settings;
         this.calendar = calendar;
     }
 
@@ -52,6 +61,21 @@ public class CollectionReminderFacade {
             .map(InvoiceCustomer::email).orElseThrow(() -> invalid(NO_EMAIL));
         return service.send(companyId, invoiceId, includeOverdue, new InvoiceMailing(email, sender), actor.userId(),
             calendar.today());
+    }
+
+    public ReminderSchedule schedule(long companyId, String authorization) {
+        permissions.requirePermission(companyId, BillingPermission.RECEIVABLES_MANAGE.name(), authorization);
+        return new ReminderSchedule(settings.days(companyId), senders.forReminders(companyId, authorization).isPresent());
+    }
+
+    /** @param days vacío los desactiva, algo que se puede hacer con cualquier plan */
+    public ReminderSchedule updateSchedule(long companyId, List<Integer> days, String authorization) {
+        if (!ReminderSettings.ALLOWED_DAYS.containsAll(days)) throw invalid(INVALID_DAYS);
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(companyId, BillingPermission.RECEIVABLES_MANAGE.name(), authorization);
+        boolean included = senders.forReminders(companyId, authorization).isPresent();
+        if (!included && !days.isEmpty()) throw invalid(NOT_IN_PLAN);
+        return new ReminderSchedule(settings.update(companyId, days, actor.userId(), calendar.today()), included);
     }
 
     private static ServiceException invalid(String detail) {

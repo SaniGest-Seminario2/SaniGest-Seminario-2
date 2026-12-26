@@ -3,8 +3,9 @@ import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from
 import { paymentSchema, toPaymentRequest, AMOUNT_OVER_BALANCE } from '@/features/receivables/model/schemas'
 import { isOnlyWithheld } from '@/features/shared-ledger/model/schemas'
 import {
-  AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type CreatePaymentRequest, type CreatePaymentResponse, type Payment, type PaymentMethod,
+  AGING_BUCKETS, PAYMENT_METHODS, REMINDER_DAYS, SORTS, STATUS_FILTERS, type CreatePaymentRequest, type CreatePaymentResponse, type Payment, type PaymentMethod,
   type OpeningReceivable, type PaymentStatus, type ReceivableDetail, type ReceivableSummary, type ReceivablesTotals,
+  type ReminderDay,
 } from '@/features/receivables/model/types'
 import { withholdingDefaults, type Bases } from '@/features/shared-ledger/model/withholding'
 import { apiBaseUrl } from '@/shared/config/env'
@@ -49,6 +50,7 @@ type Stored = {
 type CompanyStore = {
   rows: Stored[]
   nextPayment: number
+  reminderDays: ReminderDay[]
   /** Clave → respuesta del primer cobro con ella. */
   idempotency: Map<string, CreatePaymentResponse>
 }
@@ -89,7 +91,7 @@ const receiptNumber = (n: number) => `REC-${pad(n, 6)}`
 const shareOf = (total: string, share: 'half' | 'third') => fromCents(toCents(total) / (share === 'half' ? 2n : 3n))
 
 function seed(companyId: number, today: string): CompanyStore {
-  const current: CompanyStore = { rows: [], nextPayment: 1, idempotency: new Map() }
+  const current: CompanyStore = { rows: [], nextPayment: 1, reminderDays: [], idempotency: new Map() }
   SEED.forEach((row, i) => {
     const dueDate = addDays(today, row.due)
     const issueDate = addDays(dueDate, -30)
@@ -316,6 +318,26 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
         items: all.slice(page * size, (page + 1) * size),
         page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size), summary: amounts(open), asOf: todayDate,
       })
+    }),
+    // Antes que `/:invoiceId`: "reminder-schedule" no es un id.
+    http.get(`${base}/receivables/reminder-schedule`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { reminderDays } = companyStore(companyId, todayIso(now()))
+      return respond(200, true, 'Recordatorios automáticos obtenidos', { days: reminderDays, included: true })
+    }),
+    http.put(`${base}/receivables/reminder-schedule`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { days } = await request.json() as { days: ReminderDay[] }
+      if (!Array.isArray(days) || !days.every((d) => REMINDER_DAYS.includes(d))) {
+        return invalid([`days: Valor no permitido. Valores: ${REMINDER_DAYS.join(', ')}`])
+      }
+      const current = companyStore(companyId, todayIso(now()))
+      current.reminderDays = REMINDER_DAYS.filter((d) => days.includes(d))
+      return respond(200, true, 'Recordatorios automáticos guardados', { days: current.reminderDays, included: true })
     }),
     http.get(`${base}/receivables/:invoiceId`, async ({ params, request }) => {
       await delay(latencyMs)

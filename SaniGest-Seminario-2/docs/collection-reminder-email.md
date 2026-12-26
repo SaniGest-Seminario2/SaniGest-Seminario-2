@@ -1,6 +1,6 @@
 # Correo de recordatorio de cobro
 
-Un usuario con `RECEIVABLES_MANAGE` lo envía desde la ficha de una cuenta por cobrar ("Enviar recordatorio"). Lleva esa
+Sale de dos formas: a mano o [automático](#automáticos). A mano, un usuario con `RECEIVABLES_MANAGE` lo envía desde la ficha de una cuenta por cobrar ("Enviar recordatorio"). Lleva esa
 cuenta y, si lo pide, las demás vencidas del cliente. El endpoint y sus reglas están en
 [receivable-api.md](receivable-api.md#recordatorios-de-cobro).
 
@@ -20,6 +20,22 @@ Notification (CollectionReminderEventValidator → Inbox → CollectionReminderE
   CollectionReminderEmailRenderer → plantilla collection-reminder v1 (es) → SMTP
 ```
 
+## Automáticos
+
+La empresa elige los días en Cuentas por cobrar → "Recordatorios automáticos" (`reminder_settings`). `AutomaticReminderScheduler`
+revisa cada 5 minutos y, a partir de las 8:00 a. m. (hora dominicana), `AutomaticReminders` procesa cada empresa una vez al día:
+
+- Un solo correo por cliente, con las cuentas a las que les toca ese día. Si son más de 25, van las más antiguas.
+- No incluye las pagadas, ni las que ya se recordaron ese día o después de la fecha en que les tocaba.
+- Un cliente sin correo se omite. También la empresa cuyo plan no los incluye o que está en solo lectura.
+- Si algo falla, el día queda pendiente y se reintenta sin repetir los correos ya enviados. Tras una caída larga se recuperan como
+  máximo los últimos 3 días.
+
+No hay usuario, así que no se usan las consultas normales: `ReminderDirectoryClient` llama a `CompanyAutomationService` y
+`CustomerAutomationService`, que solo aceptan a Billing Service y no se exponen en el gateway
+([service-to-service-auth.md](service-to-service-auth.md#operaciones-sin-usuario)). En `collection_reminders`, `sent_by` vacío
+significa automático.
+
 ## Contrato
 
 `billing.collection.reminder` v1 (`libraries/billing-event-contract`, `CollectionReminderEvent`).
@@ -36,6 +52,9 @@ Lleva datos personales (nombre y correo del cliente): ningún log los registra.
 | Variable | Servicio | Por defecto |
 |---|---|---|
 | `BILLING_COLLECTION_REMINDERS_TOPIC` | billing, notification, kafka-init | `billing.collection-reminders.v1` |
+| `COLLECTION_REMINDERS_ENABLED` | billing | `true` |
+| `COLLECTION_REMINDERS_CHECK_INTERVAL` | billing | `5m` |
+| `COLLECTION_REMINDERS_SEND_FROM` | billing | `08:00` (hora dominicana) |
 
 En Notification Service el consumidor usa el mismo grupo que los demás, con su propio nombre en el Inbox
 (`notification-service:collection-reminder`).

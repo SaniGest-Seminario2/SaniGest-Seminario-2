@@ -21,7 +21,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 /**
- * Servidor gRPC de Customer Service. Todas sus operaciones son <b>delegadas</b>: exigen la identidad del servicio que
+ * Servidor gRPC de Customer Service. Las de {@code CustomerService} son <b>delegadas</b>: exigen la identidad del servicio que
  * llama (token client credentials, matriz {@code sanigest.security.service-auth}) y la del usuario (JWT con
  * {@code aud=sanigest-api}). Transporte según {@code sanigest.grpc.tls}.
  */
@@ -50,6 +50,7 @@ public class GrpcServerConfig {
     GrpcServer grpcServer(
         @Value("${customer.grpc.port:50053}") int port,
         CustomerGrpcService service,
+        CustomerAutomationGrpcService automation,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -61,7 +62,9 @@ public class GrpcServerConfig {
             port,
             GrpcTransportCredentials.server(tls),
             // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
-            ServerInterceptors.intercept(service, auth, serviceAuth, CorrelationId.serverInterceptor())
+            ServerInterceptors.intercept(service, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            // Tareas programadas de otros servicios: sin usuario, solo el servicio llamador.
+            ServerInterceptors.intercept(automation, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {

@@ -20,6 +20,9 @@ import com.sanigest.contract.billing.v1.ReceivableResponse;
 import com.sanigest.contract.billing.v1.ReceivableServiceGrpc;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
+import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
+import com.sanigest.contract.billing.v1.ReminderScheduleResponse;
+import com.sanigest.contract.billing.v1.UpdateReminderScheduleRequest;
 import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
 import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
 import com.sanigest.errors.CommonErrors;
@@ -53,6 +56,8 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
     private static final String DELETE_OPENING = "DeleteOpeningReceivable";
 
     private static final String REMIND = "SendCollectionReminder";
+    private static final String GET_SCHEDULE = "GetReminderSchedule";
+    private static final String UPDATE_SCHEDULE = "UpdateReminderSchedule";
 
     private final ReceivableGrpcMapper mapper;
     private final ReceivableFacade receivables;
@@ -156,6 +161,25 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
                 sent.documents());
             return mapper.toResponse(sent);
         }, listener(REMIND));
+    }
+
+    @Override
+    public void getReminderSchedule(GetReminderScheduleRequest request, StreamObserver<ReminderScheduleResponse> observer) {
+        GrpcUnaryHandler.unary(log, GET_SCHEDULE, observer, () -> {
+            if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+            return mapper.toResponse(reminders.schedule(request.getCompanyId(), bearer()));
+        }, listener(GET_SCHEDULE));
+    }
+
+    @Override
+    public void updateReminderSchedule(UpdateReminderScheduleRequest request,
+            StreamObserver<ReminderScheduleResponse> observer) {
+        GrpcUnaryHandler.unary(log, UPDATE_SCHEDULE, observer, () -> {
+            if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+            var saved = reminders.updateSchedule(request.getCompanyId(), request.getDaysList(), bearer());
+            log.info("{}: companyId={}, days={}", UPDATE_SCHEDULE, request.getCompanyId(), saved.days());
+            return mapper.toResponse(saved);
+        }, listener(UPDATE_SCHEDULE));
     }
 
     private static String bearer() {

@@ -1,0 +1,20 @@
+syntax = "proto3";
+package sanigest.company.v1;
+option java_package = "com.sanigest.contract.company.v1";
+option java_multiple_files = true;
+
+// Lo que otro servicio necesita de una empresa en una tarea programada, sin usuario. No es delegada: solo exige la
+// credencial del servicio que llama, así que nunca se expone en el gateway. Ver docs/service-to-service-auth.md.
+service CompanyAutomationService {
+  // Quién firma los recordatorios de cobro automáticos y si la empresa puede enviarlos hoy. NOT_FOUND si no existe.
+  rpc GetReminderSender(GetReminderSenderRequest) returns (ReminderSenderResponse);
+}
+
+message GetReminderSenderRequest { int64 company_id = 1; }
+
+message ReminderSenderResponse {
+  bool allowed = 1;                           // El plan los incluye y la suscripción no está en solo lectura
+  string display_name = 2;                    // Como en las facturas. Vacíos, este y los siguientes, si no puede enviarlos
+  string email = 3;                           // Vacío si no tiene
+  string tax_id = 4;
+}

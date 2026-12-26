@@ -59,6 +59,11 @@ billing:
   recurring:
     enabled: ${RECURRING_INVOICES_ENABLED:true}
     check-interval: ${RECURRING_INVOICES_CHECK_INTERVAL:1m}
+  # Recordatorios de cobro automaticos (docs/collection-reminder-email.md). send-from: hora dominicana.
+  reminders:
+    enabled: ${COLLECTION_REMINDERS_ENABLED:true}
+    check-interval: ${COLLECTION_REMINDERS_CHECK_INTERVAL:5m}
+    send-from: "${COLLECTION_REMINDERS_SEND_FROM:08:00}"
   # Facturacion electronica (docs/electronic-invoicing.md). Proveedor: none (todo con NCF tradicional) o simulated (solo
   # desarrollo, sin validez fiscal). Un valor desconocido impide arrancar.
   electronic:
