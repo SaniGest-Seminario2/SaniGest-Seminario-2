@@ -13,9 +13,10 @@ public record Report606Body(String month, String taxId, List<Row> rows, Totals t
     public record Row(String kind, String purchaseId, String number, String supplierId, String supplierName, String taxId,
         String costType, String ncf, String modifiedNcf, String documentDate, String paidOn, String services, String goods,
         String itbis, String itbisWithheld, String isrType, String isrWithheld, String paymentForm,
-        List<String> problems) {}
+        List<String> problems, PurchaseTaxesBody taxes) {}
 
-    public record Totals(String invoiced, String itbis, String itbisWithheld, String isrWithheld) {}
+    public record Totals(String invoiced, String itbis, String itbisWithheld, String isrWithheld,
+        PurchaseTaxesBody taxes) {}
 
     public record Excluded(String purchaseId, String number, String supplierName, String documentDate, String total,
         String reason) {}

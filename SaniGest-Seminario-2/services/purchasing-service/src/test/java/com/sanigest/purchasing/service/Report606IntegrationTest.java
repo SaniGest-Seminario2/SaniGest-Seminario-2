@@ -19,6 +19,7 @@ import com.sanigest.purchasing.dtos.Report606.Reason;
 import com.sanigest.purchasing.dtos.Report606.Row;
 import com.sanigest.purchasing.dtos.WithholdingCommand;
 import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.entity.PurchaseTaxes;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.ExpenseCategory;
 import com.sanigest.purchasing.enums.PaymentCondition;
@@ -96,13 +97,18 @@ class Report606IntegrationTest {
 
     /** Honorarios por 1,000.00 + 180.00 de ITBIS; de contado, en efectivo. */
     private Purchase fees(UUID supplier, String ncf, String date, PaymentCondition condition, PurchaseStatus status) {
+        return fees(supplier, ncf, date, condition, status, PurchaseTaxes.NONE);
+    }
+
+    private Purchase fees(UUID supplier, String ncf, String date, PaymentCondition condition, PurchaseStatus status,
+            PurchaseTaxes taxes) {
         var day = LocalDate.parse(date);
         boolean credit = condition == PaymentCondition.CREDIT;
         return purchases.create(new CreatePurchaseCommand(new PurchaseCommand(10, PurchaseType.EXPENSE, supplier, day, null,
             ncf == null ? ReceiptType.OTRO : ReceiptType.CREDITO_FISCAL, ncf, condition, credit ? day.plusDays(30) : null,
             null, status, List.of(), null, null, null,
             new ExpenseCommand(ExpenseCategory.PROFESSIONAL_SERVICES, "Asesoría", new BigDecimal("1000.00"),
-                new BigDecimal("18")), credit ? null : PAID, null, null, WithholdingCommand.NONE), UUID.randomUUID()),
+                new BigDecimal("18")), credit ? null : PAID, null, null, WithholdingCommand.NONE, taxes), UUID.randomUUID()),
             Map.of(), ACTOR);
     }
 
@@ -157,6 +163,31 @@ class Report606IntegrationTest {
             + "00100000001|2|02|E310000000001||20261110|20261120|1000.00|0.00|1000.00|180.00|180.00|||180.00||02|150.00|||||02",
             Report606File.content(report));
         assertEquals(23, Report606File.content(report).split("\r\n")[1].split("\\|", -1).length);
+    }
+
+    /** Selectivo, otras tasas y propina van en sus columnas; el ITBIS por adelantar no lleva el que se fue al costo. */
+    @Test
+    void theOtherTaxesOfAnInvoiceAndOfItsNoteAreReported() {
+        var purchase = fees(supplier(10, PERSON), "B0100000001", "2026-11-05", PaymentCondition.CREDIT,
+            PurchaseStatus.REGISTERED, new PurchaseTaxes(new BigDecimal("50.00"), new BigDecimal("20.00"),
+                new BigDecimal("100.00"), new BigDecimal("60.00"), new BigDecimal("30.00")));
+        assertEquals(new BigDecimal("1350.00"), purchase.getTotal());
+        assertEquals(new BigDecimal("1350.00"), purchase.getBalance());
+        // 18.00 de ITBIS: un tercio al costo y un sexto proporcional, como en la factura.
+        note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "2026-11-08", CashPayment.NONE);
+
+        var report = report(NOVEMBER);
+
+        assertEquals("606|401007551|202611|2\r\n"
+            + "00100000001|2|02|B0100000001||20261105||1000.00|0.00|1000.00|180.00||30.00|60.00|120.00|||||50.00|20.00|100.00|04\r\n"
+            + "00100000001|2|02|B0400000001|B0100000001|20261108||100.00|0.00|100.00|18.00||3.00|6.00|12.00||||||||06",
+            Report606File.content(report));
+        assertEquals(new PurchaseTaxes(new BigDecimal("50.00"), new BigDecimal("20.00"), new BigDecimal("100.00"),
+            new BigDecimal("54.00"), new BigDecimal("27.00")), report.totals().taxes());
+        // Lo que cuestan de más llega a los reportes: 50 + 20 + 100 + 60, y 6 de la nota.
+        assertEquals(List.of("230.00", "6.00"), jdbc.queryForList("""
+            SELECT (payload::jsonb) -> 'data' ->> 'extraCost' FROM outbox_events
+            WHERE topic = 'purchasing.purchases.v1' ORDER BY created_at""", String.class));
     }
 
     /** El instructivo pide reenviar el comprobante, con su fecha original, el mes en que se le retiene. */

@@ -1,7 +1,9 @@
 import { Link } from 'react-router'
+import { ADDED_TAXES, addedTaxes, advanceOf, ITBIS_PARTS } from '@/features/purchases/model/taxes'
 import { CONCEPT_LABELS } from '@/features/shared-ledger/model/withholding'
 import { Indicators } from '@/shared/components/Indicators'
 import { formatBusinessDate, trimPercent } from '@/shared/lib/businessDate'
+import { toCents } from '@/shared/lib/decimal'
 import { formatMoney, formatMoneyAmount } from '@/shared/lib/money'
 import { Alert, Badge, DataTable, type Column } from '@/shared/ui'
 import { useGetReport606Query, useLazyGetFile606Query } from './api/report606Api'
@@ -17,6 +19,10 @@ export const REPORT_606 = '606'
 export const NO_ROWS = 'No hay comprobantes que enviar este mes'
 
 const KIND_LABELS = { NOTE: 'Nota del proveedor', WITHHOLDING: 'De otro mes: se reenvía por la retención' } as const
+
+/** Los importes que trae la fila, uno por renglón. */
+const parts = (r: Row606, names: typeof ADDED_TAXES | typeof ITBIS_PARTS) => names.filter((t) => toCents(r.taxes[t.name]) > 0n)
+  .map((t) => <small key={t.name} className={styles.detail}>{t.short}: {formatMoneyAmount(r.taxes[t.name])}</small>)
 
 const ROWS: readonly Column<Row606>[] = [
   {
@@ -35,7 +41,8 @@ const ROWS: readonly Column<Row606>[] = [
   { key: 'type', header: 'Tipo de gasto', render: (r) => costTypeLabel(r.costType) },
   { key: 'services', header: 'Servicios', render: (r) => formatMoneyAmount(r.services) },
   { key: 'goods', header: 'Bienes', render: (r) => formatMoneyAmount(r.goods) },
-  { key: 'itbis', header: 'ITBIS', render: (r) => formatMoneyAmount(r.itbis) },
+  { key: 'itbis', header: 'ITBIS', render: (r) => <>{formatMoneyAmount(r.itbis)}{parts(r, ITBIS_PARTS)}</> },
+  { key: 'taxes', header: 'Otros impuestos y propina', render: (r) => <>{formatMoneyAmount(addedTaxes(r.taxes))}{parts(r, ADDED_TAXES)}</> },
   { key: 'itbisWithheld', header: 'ITBIS retenido', render: (r) => formatMoneyAmount(r.itbisWithheld) },
   { key: 'isrWithheld', header: 'ISR retenido', render: (r) => formatMoneyAmount(r.isrWithheld) },
   {
@@ -77,10 +84,13 @@ function Report({ companyId, report }: { companyId: number; report: Report606 })
   const { month, rows, totals, excluded, drafts, withheld } = report
   const problems = rows.filter((r) => r.problems.length > 0)
   const ready = rows.length - problems.length
+  // Un mes puede ser negativo si solo tiene notas de crédito.
+  const advance = advanceOf(totals.itbis, totals.taxes)
   return (
     <>
       <Indicators items={[
         { label: 'Facturado sin ITBIS', value: formatMoney(totals.invoiced) }, { label: 'ITBIS facturado', value: formatMoney(totals.itbis) },
+        ...(advance === totals.itbis ? [] : [{ label: 'ITBIS por adelantar', value: formatMoney(advance) }]),
         { label: 'ITBIS retenido', value: formatMoney(totals.itbisWithheld) }, { label: 'ISR retenido', value: formatMoney(totals.isrWithheld) },
       ]} />
       <MissingTaxId taxId={report.taxId} />
@@ -124,9 +134,8 @@ function Report({ companyId, report }: { companyId: number; report: Report606 })
         </section>
       )}
       <p className={styles.note}>
-        Los totales incluyen lo que no va en el archivo. Las notas de crédito restan, y los comprobantes de otro mes solo cuentan en lo retenido. El archivo deja en
-        blanco lo que SaniGest no registra: propina legal, impuesto selectivo, otros impuestos o tasas, e ITBIS proporcional o llevado
-        al costo. Si alguna factura los tiene, complétalos antes de enviar.
+        Los totales incluyen lo que no va en el archivo. Las notas de crédito restan, y los comprobantes de otro mes solo cuentan en lo retenido. La nota de un
+        proveedor no separa la propina legal, el selectivo ni otros impuestos: si los trae, complétalos en el archivo antes de enviarlo.
       </p>
     </>
   )

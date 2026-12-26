@@ -57,6 +57,7 @@ message Row606 {
   string isr_withheld = 17;
   string payment_form = 18;                   // Código de la DGII: 01 a 07
   repeated Problem606 problems = 19;
+  PurchaseTaxes taxes = 20;                   // En una nota, solo su ITBIS, repartido como el de la factura
 }
 
 enum Excluded606Reason {
@@ -96,6 +97,7 @@ message Purchases606Response {
   repeated Excluded606 excluded = 8;
   int32 drafts = 9;                           // Borradores con fecha del mes: no cuentan hasta registrarlos
   repeated WithheldTotal withheld = 10;
+  PurchaseTaxes taxes = 11;                   // Suma de las filas, con el mismo criterio que invoiced
 }
 
 message Purchases606FileResponse {

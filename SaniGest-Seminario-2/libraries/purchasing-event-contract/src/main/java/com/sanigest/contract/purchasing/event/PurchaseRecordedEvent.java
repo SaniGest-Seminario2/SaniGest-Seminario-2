@@ -49,6 +49,8 @@ public record PurchaseRecordedEvent(
      * @param expenseCategory  nombre de la categoría del gasto; {@code null} fuera de {@link Type#EXPENSE}
      * @param assetCategory    nombre de la categoría del activo; {@code null} fuera de {@link Type#ASSET}
      * @param createdBy        usuario que registró el documento
+     * @param extraCost        lo que cuesta además del importe sin ITBIS (selectivo, otras tasas, propina legal e ITBIS
+     *                         llevado al costo); {@code null} en los eventos anteriores, que equivale a cero
      */
     public record Data(
         UUID purchaseId,
@@ -67,7 +69,8 @@ public record PurchaseRecordedEvent(
         String discount,
         String itbis,
         String total,
-        List<Line> lines
+        List<Line> lines,
+        String extraCost
     ) {
         public Data {
             Objects.requireNonNull(purchaseId, "purchaseId");

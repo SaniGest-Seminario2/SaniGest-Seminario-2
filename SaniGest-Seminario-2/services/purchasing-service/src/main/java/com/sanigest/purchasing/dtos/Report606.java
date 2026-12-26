@@ -1,5 +1,6 @@
 package com.sanigest.purchasing.dtos;
 
+import com.sanigest.purchasing.entity.PurchaseTaxes;
 import com.sanigest.purchasing.enums.WithholdingConcept;
 
 import java.math.BigDecimal;
@@ -30,11 +31,16 @@ public record Report606(YearMonth month, String taxId, List<Row> rows, Totals to
     /** Una fila del formato. Los códigos ({@code costType}, {@code isrType}, {@code paymentForm}) son los de la DGII. */
     public record Row(Kind kind, UUID purchaseId, String number, UUID supplierId, String supplierName, String taxId,
         String costType, String ncf, String modifiedNcf, LocalDate documentDate, LocalDate paidOn, BigDecimal services,
-        BigDecimal goods, BigDecimal itbis, BigDecimal itbisWithheld, String isrType, BigDecimal isrWithheld,
-        String paymentForm, List<Problem> problems) {
+        BigDecimal goods, BigDecimal itbis, PurchaseTaxes taxes, BigDecimal itbisWithheld, String isrType,
+        BigDecimal isrWithheld, String paymentForm, List<Problem> problems) {
 
         public BigDecimal invoiced() {
             return services.add(goods);
+        }
+
+        /** ITBIS por adelantar, como lo calcula la herramienta de la DGII. */
+        public BigDecimal itbisAdvance() {
+            return itbis.subtract(taxes.itbisToCost());
         }
 
         /** Sin importes ni documentos fiscales. */
@@ -44,7 +50,8 @@ public record Report606(YearMonth month, String taxId, List<Row> rows, Totals to
         }
     }
 
-    public record Totals(BigDecimal invoiced, BigDecimal itbis, BigDecimal itbisWithheld, BigDecimal isrWithheld) {}
+    public record Totals(BigDecimal invoiced, BigDecimal itbis, BigDecimal itbisWithheld, BigDecimal isrWithheld,
+        PurchaseTaxes taxes) {}
 
     public record Excluded(UUID purchaseId, String number, String supplierName, LocalDate documentDate, BigDecimal total,
         Reason reason) {}

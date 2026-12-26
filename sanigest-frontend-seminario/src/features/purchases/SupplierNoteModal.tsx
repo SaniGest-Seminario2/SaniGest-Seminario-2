@@ -19,10 +19,12 @@ import {
   NOTE_KIND_LABELS, NOTE_KINDS, notePreview, REASON_MAX, supplierNoteSchema, toSupplierNoteRequest,
   type CreateSupplierNoteRequest, type SupplierNoteFormValues, type SupplierNotes,
 } from './model/supplierNotes'
+import { addedTaxes } from './model/taxes'
 import type { PurchaseDetail } from './model/types'
 import styles from './SupplierNotes.module.css'
 
 export const NOTE_TITLE = 'Registrar nota del proveedor'
+export const NOTE_WITH_TAXES = 'Si la nota incluye propina, selectivo u otros impuestos, súmalos en bienes o servicios.'
 export const NOTE_CHANGED = 'La operación cambió mientras registrabas la nota. Revisa los importes y vuelve a intentarlo.'
 export const NOTE_UNCERTAIN = 'No sabemos si la nota se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
 
@@ -119,6 +121,7 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
         </Alert>
       )}
       <p>Escribe los importes tal como vienen en la nota del proveedor.</p>
+      {toCents(addedTaxes(p.taxes)) > 0n && <p>{NOTE_WITH_TAXES}</p>}
       <div className={styles.grid}>
         <SelectField label="Tipo de nota" required options={KIND_OPTIONS} error={errors.kind?.message} {...register('kind')} />
         <TextField label="NCF o e-NCF de la nota" required autoComplete="off" placeholder={credit ? 'Ej.: B0400000001' : 'Ej.: B0300000001'}

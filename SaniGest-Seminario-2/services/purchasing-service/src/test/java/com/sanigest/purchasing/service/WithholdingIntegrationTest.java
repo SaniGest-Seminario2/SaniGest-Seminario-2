@@ -98,7 +98,7 @@ class WithholdingIntegrationTest {
             condition, condition == PaymentCondition.CREDIT ? DOCUMENT.plusDays(30) : null, null,
             PurchaseStatus.REGISTERED, List.of(), null, null, null,
             new ExpenseCommand(ExpenseCategory.PROFESSIONAL_SERVICES, "Asesoría", new BigDecimal("1000.00"),
-                new BigDecimal("18")), cash, null, null, withholding);
+                new BigDecimal("18")), cash, null, null, withholding, null);
     }
 
     private Purchase credit(String taxId, String ncf) {

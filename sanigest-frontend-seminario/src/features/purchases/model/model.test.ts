@@ -5,6 +5,7 @@ import {
   purchaseSchema, QUANTITY_MESSAGE, registrationIssues, type PurchaseFormValues,
 } from './schemas'
 import { natureOf } from './costType'
+import { NO_TAXES, OVER_ITBIS, taxesFormValues, taxesOf } from './taxes'
 import { calculateExpense, calculateLine, sumAmounts } from './totals'
 import type { PurchaseDetail } from './types'
 
@@ -146,6 +147,13 @@ describe('esquema', () => {
     expect(rate('18.01')).toBe('Debe estar entre 0 y 18, con hasta 2 decimales')
   })
 
+  it('las partes del ITBIS no superan el facturado; lo oculto no cuenta', () => {
+    const split = { ...taxesFormValues(), itbisUse: 'SPLIT' as const, itbisToCost: '10.00', itbisProportional: '8.01' }
+    expect(errorsOf(base({ taxes: split }))).toEqual({ 'taxes.itbisToCost': OVER_ITBIS })
+    expect(errorsOf(base({ taxes: { ...split, itbisProportional: '8.00' } }))).toEqual({})
+    expect(errorsOf(base({ taxes: { ...split, itbisUse: 'ADVANCE' } }))).toEqual({})
+  })
+
   it('vencimiento obligatorio con crédito y no anterior a la fecha del documento', () => {
     expect(errorsOf(base({ paymentCondition: 'CREDIT' })).dueDate).toBe(DUE_DATE_REQUIRED)
     expect(errorsOf(base({ paymentCondition: 'CREDIT', dueDate: '2026-11-30' })).dueDate).toBe(DUE_BEFORE_DOCUMENT)
@@ -211,6 +219,17 @@ describe('mappers', () => {
     expect(send({ nature: 'BOTH', servicesAmount: '700.00' })).toMatchObject({ servicesAmount: '700.00' })
     expect(send({ type: 'ASSET', nature: 'SERVICES', lines: [{ ...emptyLine('18.00'), description: 'Instalación', unitCost: '100.00', discountPercent: '10' }] }))
       .toMatchObject({ servicesAmount: '90.00' })
+  })
+
+  it('otros impuestos: el uso del ITBIS decide los importes y vuelve de ellos', () => {
+    const form = { ...taxesFormValues(), legalTip: '50.00' }
+    expect(taxesOf(form, '18.00')).toEqual(NO_TAXES)
+    const cost = taxesOf({ ...form, added: true, itbisUse: 'COST' }, '18.00')
+    expect(cost).toEqual({ ...NO_TAXES, legalTip: '50.00', itbisToCost: '18.00' })
+    expect(taxesFormValues(cost, '18.00')).toMatchObject({ added: true, itbisUse: 'COST' })
+    expect(taxesFormValues({ ...NO_TAXES, itbisProportional: '18.00' }, '18.00')).toMatchObject({ added: false, itbisUse: 'PROPORTIONAL' })
+    expect(taxesFormValues({ ...NO_TAXES, itbisToCost: '5.00' }, '18.00').itbisUse).toBe('SPLIT')
+    expect(taxesFormValues(NO_TAXES, '0.00').itbisUse).toBe('ADVANCE')
   })
 
   it('lo guardado vuelve como bienes, servicios o ambos', () => {

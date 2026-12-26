@@ -14,6 +14,7 @@ import com.sanigest.contract.purchasing.v1.PurchaseResponse;
 import com.sanigest.contract.purchasing.v1.PurchaseSort;
 import com.sanigest.contract.purchasing.v1.PurchaseStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseSummary;
+import com.sanigest.contract.purchasing.v1.PurchaseTaxes;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.Reception;
@@ -29,6 +30,7 @@ import com.sanigest.gateway.dtos.PurchaseLineBody;
 import com.sanigest.gateway.dtos.PurchaseListItemBody;
 import com.sanigest.gateway.dtos.PurchasePageBody;
 import com.sanigest.gateway.dtos.PurchaseReceptionsBody;
+import com.sanigest.gateway.dtos.PurchaseTaxesBody;
 import com.sanigest.gateway.dtos.PurchaseTotalsBody;
 import com.sanigest.gateway.dtos.ReceptionBody;
 import com.sanigest.gateway.dtos.RegisteredReceptionBody;
@@ -201,7 +203,13 @@ public final class PurchaseRestMapper {
             r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
             r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
             r.getIsrWithheld(),
-            r.getItbisWithheld());
+            r.getItbisWithheld(),
+            taxes(r.getTaxes()));
+    }
+
+    static PurchaseTaxesBody taxes(PurchaseTaxes t) {
+        return new PurchaseTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip(), t.getItbisToCost(),
+            t.getItbisProportional());
     }
 
     public static PurchaseReceptionsBody receptions(PurchaseReceptions r) {

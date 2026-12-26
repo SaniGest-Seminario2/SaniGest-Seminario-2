@@ -15,7 +15,8 @@ public final class TaxReportRestMapper {
     public static Report606Body report606(Purchases606Response r) {
         return new Report606Body(r.getMonth(), emptyToNull(r.getTaxId()),
             r.getRowsList().stream().map(TaxReportRestMapper::row).toList(),
-            new Report606Body.Totals(r.getInvoiced(), r.getItbis(), r.getItbisWithheld(), r.getIsrWithheld()),
+            new Report606Body.Totals(r.getInvoiced(), r.getItbis(), r.getItbisWithheld(), r.getIsrWithheld(),
+                PurchaseRestMapper.taxes(r.getTaxes())),
             r.getExcludedList().stream().map(e -> new Report606Body.Excluded(e.getPurchaseId(), e.getNumber(),
                 e.getSupplierName(), e.getDocumentDate(), e.getTotal(), domainName(e.getReason(), "EXCLUDED_606_REASON_")))
                 .toList(),
@@ -33,7 +34,8 @@ public final class TaxReportRestMapper {
             r.getSupplierId(), r.getSupplierName(), emptyToNull(r.getTaxId()), r.getCostType(), r.getNcf(),
             emptyToNull(r.getModifiedNcf()), r.getDocumentDate(), emptyToNull(r.getPaidOn()), r.getServices(), r.getGoods(),
             r.getItbis(), r.getItbisWithheld(), emptyToNull(r.getIsrType()), r.getIsrWithheld(), r.getPaymentForm(),
-            r.getProblemsList().stream().map(p -> domainName(p, "PROBLEM_606_")).toList());
+            r.getProblemsList().stream().map(p -> domainName(p, "PROBLEM_606_")).toList(),
+            PurchaseRestMapper.taxes(r.getTaxes()));
     }
 
     private static String domainName(Enum<?> value, String prefix) {

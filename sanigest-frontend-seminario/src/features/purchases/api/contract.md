@@ -19,6 +19,8 @@ Este archivo solo recoge las notas propias del frontend.
   cuenta si hay dinero. Tras un 409 se relee la compra y se conserva lo escrito.
 - **Retenciones** ([reglas](../../../../../SaniGest-Seminario-2/docs/withholdings.md)): solo al registrar de contado y con acceso a
   Cuentas por pagar, que es quien puede leer las tasas. No se guardan en un borrador.
+- **Otros impuestos** (`TaxesFields.tsx`, `model/taxes.ts`): el formulario pregunta el uso del ITBIS y de ahí salen
+  `itbisToCost` e `itbisProportional`. Lo oculto no se envía y, si todo es 0, tampoco `taxes`.
 - **Errores 400**: `shared/forms/fieldPaths.ts#toFormFieldErrors` traduce `lines[0].quantity` a `lines.0.quantity`
   (`useFieldArray`). Lo que no corresponde a un campo va al aviso general.
 - **409**: se vuelve a leer el registro. Si ahora es `REGISTERED`, se avisa de que no puede editarse y se enlaza a la

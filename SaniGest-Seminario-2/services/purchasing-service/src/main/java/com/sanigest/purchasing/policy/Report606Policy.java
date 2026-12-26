@@ -9,6 +9,7 @@ import com.sanigest.purchasing.dtos.Report606.Row;
 import com.sanigest.purchasing.dtos.Report606.Totals;
 import com.sanigest.purchasing.dtos.Report606.Withheld;
 import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.entity.PurchaseTaxes;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.entity.SupplierPayment;
@@ -135,7 +136,7 @@ public final class Report606Policy {
         BigDecimal isr = sum(withholdings, Withholding::getIsrAmount);
         return new Row(kind, p.getId(), p.getNumber(), p.getSupplierId(), p.getSupplierName(), taxId,
             p.getCostType().code(), p.getNcf(), null, p.getDocumentDate(), paidOn, p.getServicesAmount(),
-            p.getGoodsAmount(), p.getItbis(), sum(withholdings, Withholding::getItbisAmount),
+            p.getGoodsAmount(), p.getItbis(), p.getTaxes(), sum(withholdings, Withholding::getItbisAmount),
             withholdings.stream().map(Withholding::getIsrConcept).filter(c -> c != null).findFirst()
                 .filter(c -> isr.signum() > 0).map(WithholdingConcept::code).orElse(null),
             isr, paid ? form(methods) : ON_CREDIT, List.of());
@@ -154,7 +155,8 @@ public final class Report606Policy {
         boolean paid = !credit && n.getPaymentMethod() != null;
         return new Row(Kind.NOTE, p.getId(), n.getNumber(), p.getSupplierId(), p.getSupplierName(), taxId,
             p.getCostType().code(), n.getNcf(), p.getNcf(), n.getNoteDate(), paid ? n.getNoteDate() : null,
-            n.getServicesAmount(), n.getGoodsAmount(), n.getItbis(), PurchaseCalculator.ZERO, null, PurchaseCalculator.ZERO,
+            n.getServicesAmount(), n.getGoodsAmount(), n.getItbis(), p.getTaxes().ofNote(n.getItbis(), p.getItbis()),
+            PurchaseCalculator.ZERO, null, PurchaseCalculator.ZERO,
             credit ? CREDIT_NOTE : paid ? form(List.of(n.getPaymentMethod())) : ON_CREDIT, List.of());
     }
 
@@ -178,7 +180,7 @@ public final class Report606Policy {
             if (r.invoiced().signum() <= 0) problems.add(Problem.AMOUNT);
             if (!seen.add((r.taxId() == null ? r.supplierId() : r.taxId()) + "|" + r.ncf())) problems.add(Problem.DUPLICATED);
             return new Row(r.kind(), r.purchaseId(), r.number(), r.supplierId(), r.supplierName(), r.taxId(), r.costType(),
-                r.ncf(), r.modifiedNcf(), r.documentDate(), r.paidOn(), r.services(), r.goods(), r.itbis(),
+                r.ncf(), r.modifiedNcf(), r.documentDate(), r.paidOn(), r.services(), r.goods(), r.itbis(), r.taxes(),
                 r.itbisWithheld(), r.isrType(), r.isrWithheld(), r.paymentForm(), List.copyOf(problems));
         }).toList();
     }
@@ -186,7 +188,9 @@ public final class Report606Policy {
     private static Totals totals(List<Row> rows) {
         var ofMonth = rows.stream().filter(r -> r.kind() != Kind.WITHHOLDING).toList();
         return new Totals(sum(ofMonth, r -> signed(r, r.invoiced())), sum(ofMonth, r -> signed(r, r.itbis())),
-            sum(rows, Row::itbisWithheld), sum(rows, Row::isrWithheld));
+            sum(rows, Row::itbisWithheld), sum(rows, Row::isrWithheld),
+            ofMonth.stream().map(r -> CREDIT_NOTE.equals(r.paymentForm()) ? r.taxes().negate() : r.taxes())
+                .reduce(PurchaseTaxes.NONE, PurchaseTaxes::plus));
     }
 
     private static BigDecimal signed(Row row, BigDecimal amount) {

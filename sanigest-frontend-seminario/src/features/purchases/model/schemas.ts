@@ -17,7 +17,8 @@ import {
   type AssetCategory, type CostType, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type RegistrableReception,
 } from './types'
 import { defaultCostType, defaultNature, NATURES, type Nature } from './costType'
-import { calculateExpense, calculateLine, netAmount, sumAmounts } from './totals'
+import { itbisExceeded, OVER_ITBIS, taxesFormValues, taxesOf, taxesShape, type TaxesFormValues } from './taxes'
+import { calculateExpense, calculateLine, netAmount, sumAmounts, type LineValues } from './totals'
 
 export const MAX_LINES = 200
 export const INVOICE_MAX = 50
@@ -62,6 +63,7 @@ const common = {
   ...withholdingShape,
   notes: optionalText(NOTES_MAX),
   costType: z.enum(COST_TYPES, { error: REQUIRED }),
+  taxes: taxesShape,
 }
 /** Solo en gastos y activos: una compra es de productos, siempre bienes. */
 const nature = { nature: z.enum(NATURES, { error: REQUIRED }), servicesAmount: money }
@@ -108,10 +110,18 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
     else if (isIsoDate(v.documentDate) && v.dueDate < v.documentDate) fail('dueDate', DUE_BEFORE_DOCUMENT)
   }
   if (v.type !== 'PURCHASE' && v.nature === 'BOTH' && toCents(v.servicesAmount) > toCents(netAmount(v))) fail('servicesAmount', SERVICES_OVER_NET)
+  const itbis = itbisOf(v)
+  if (itbisExceeded(taxesOf(v.taxes, itbis), itbis)) {
+    ctx.addIssue({ code: 'custom', path: ['taxes', toCents(v.taxes.itbisToCost) > 0n ? 'itbisToCost' : 'itbisProportional'], message: OVER_ITBIS })
+  }
   if (v.receiptType !== 'OTRO' && v.ncf !== '' && !NCF_PATTERN.test(v.ncf)) fail('ncf', NCF_MESSAGE)
 })
 
 export type PurchaseFormOutput = z.output<ReturnType<typeof purchaseSchema>>
+
+type ItbisSource = { type: 'EXPENSE'; expense: { amount: string; itbisRate: string } } | { type: 'PURCHASE' | 'ASSET'; lines: LineValues[] }
+/** ITBIS facturado. */
+export const itbisOf = (v: ItbisSource) => (v.type === 'EXPENSE' ? calculateExpense(v.expense) : sumAmounts(v.lines.map(calculateLine))).itbis
 
 type WithAmounts = Pick<PurchaseFormValues, 'type' | 'nature' | 'servicesAmount' | 'lines' | 'expense'>
 
@@ -178,6 +188,7 @@ export type PurchaseFormValues = CashPaymentValues & WithholdingValues & {
   nature: Nature
   /** Solo cuenta con `nature: BOTH`. */
   servicesAmount: string
+  taxes: TaxesFormValues
 }
 
 export const emptyLine = (itbisRate: string): LineFormValues => ({
@@ -208,6 +219,7 @@ export function purchaseFormDefaults(
     paymentCondition: 'CASH', dueDate: '', notes: '',
     ...cashPaymentValues(),
     ...withholdingDefaults(),
+    taxes: taxesFormValues(),
     ...typeDefaults(itbisRate, type),
   }
 }
@@ -222,6 +234,7 @@ const LINE_KEYS = ['productId', 'description', 'quantity', 'unitCost', 'discount
 export const PURCHASE_FORM_FIELDS = [
   'type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition', 'dueDate', ...CASH_PAYMENT_FIELDS, ...WITHHOLDING_FIELDS, 'notes',
   'lines', 'receptionStatus', 'warehouse', 'assetCategory', 'costType', 'servicesAmount',
+  'taxes.selectiveTax', 'taxes.otherTaxes', 'taxes.legalTip', 'taxes.itbisToCost', 'taxes.itbisProportional',
   'expense.category', 'expense.concept', 'expense.amount', 'expense.itbisRate',
   ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),
 ] as Path<PurchaseFormValues>[]

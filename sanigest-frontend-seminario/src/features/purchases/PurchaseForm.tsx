@@ -26,7 +26,8 @@ import {
   CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, registrationIssues, typeDefaults, TYPE_FIELDS,
   WAREHOUSE_MAX, withholdableOf, type PurchaseFormOutput, type PurchaseFormValues,
 } from './model/schemas'
-import { calculateExpense, calculateLine, sumAmounts } from './model/totals'
+import { ADDED_TAXES, taxesOf, withTaxes } from './model/taxes'
+import { calculateExpense, calculateLine, subtractMoney, sumAmounts } from './model/totals'
 import {
   ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, COST_TYPES, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS,
   PAYMENT_CONDITIONS, PURCHASE_TYPE_OPTION_LABELS, PURCHASE_TYPES, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, RECEPTION_STATUS_LABELS,
@@ -35,6 +36,7 @@ import {
 import styles from './PurchaseForm.module.css'
 import { receivedToForm } from './received/toPurchaseForm'
 import type { ReceivedInvoice } from './received/types'
+import { TaxesFields } from './TaxesFields'
 
 const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
   values.map((value) => ({ value, label: labels[value] }))
@@ -92,12 +94,15 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
   })
   const watchedLines = useWatch({ control, name: 'lines' })
   const expense = useWatch({ control, name: 'expense' })
+  const taxesValues = useWatch({ control, name: 'taxes' })
   const isExpense = type === 'EXPENSE'
   const isAsset = type === 'ASSET'
   const isCredit = paymentCondition === 'CREDIT'
 
   const lineAmounts = watchedLines.map((line) => calculateLine(line))
-  const totals = isExpense ? calculateExpense(expense) : sumAmounts(lineAmounts)
+  const amounts = isExpense ? calculateExpense(expense) : sumAmounts(lineAmounts)
+  const taxes = taxesOf(taxesValues, amounts.itbis)
+  const totals = withTaxes(amounts, taxes)
 
   // Las tasas de retención las lee quien puede ver Cuentas por pagar.
   const { canRead: canWithhold } = usePayablesAccess()
@@ -290,6 +295,9 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
           </section>
         )}
 
+        <h3 className={styles.section}>Otros impuestos y propina</h3>
+        <TaxesFields control={control as unknown as Control<PurchaseFormValues>} net={subtractMoney(totals.subtotal, totals.discount)} />
+
         {!isCredit && canWithhold && (
           <>
             <h3 className={styles.section}>Retenciones</h3>
@@ -308,6 +316,7 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
           <div><dt>Subtotal</dt><dd><output>{formatMoney(totals.subtotal)}</output></dd></div>
           <div><dt>Descuentos</dt><dd><output>{formatMoney(totals.discount)}</output></dd></div>
           <div><dt>ITBIS</dt><dd><output>{formatMoney(totals.itbis)}</output></dd></div>
+          {taxesValues.added && ADDED_TAXES.map(({ name, label }) => <div key={name}><dt>{label}</dt><dd><output>{formatMoney(taxes[name])}</output></dd></div>)}
           <div className={styles.total}><dt>Total</dt><dd><output>{formatMoney(totals.total)}</output></dd></div>
         </dl>
         {received && totals.total !== received.total && (

@@ -13,7 +13,8 @@ import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, Ta
 import { useGetPurchaseQuery } from './api/purchasesApi'
 import { formatBusinessDate, trimPercent } from './model/mappers'
 import { usePurchasesAccess } from './model/purchasesAccess'
-import { subtractMoney } from './model/totals'
+import { ADDED_TAXES, ITBIS_PARTS } from './model/taxes'
+import { subtractMoney, toCents } from './model/totals'
 import { netTotal, noteIndicators } from './model/supplierNotes'
 import {
   ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS, PURCHASE_TYPE_LABELS, RECEIPT_TYPE_LABELS,
@@ -137,6 +138,7 @@ function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
         { label: 'Tipo de comprobante', value: RECEIPT_TYPE_LABELS[p.receiptType] },
         { label: 'NCF o e-NCF', value: p.ncf },
         { label: 'Tipo de gasto (DGII)', value: COST_TYPE_LABELS[p.costType] },
+        ...ITBIS_PARTS.filter((t) => toCents(p.taxes[t.name]) > 0n).map((t) => ({ label: t.label, value: formatMoney(p.taxes[t.name]) })),
         { label: 'Condición de pago', value: PAYMENT_CONDITION_LABELS[p.paymentCondition] },
         ...paymentItems,
         ...(p.dueDate ? [{ label: 'Vencimiento', value: formatBusinessDate(p.dueDate) }] : []),
@@ -167,6 +169,7 @@ function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
           </>
         )}
         <div><dt>ITBIS</dt><dd>{formatMoney(p.itbis)}</dd></div>
+        {ADDED_TAXES.filter((t) => toCents(p.taxes[t.name]) > 0n).map((t) => <div key={t.name}><dt>{t.label}</dt><dd>{formatMoney(p.taxes[t.name])}</dd></div>)}
         <div className={styles.total}><dt>Total</dt><dd>{formatMoney(p.total)}</dd></div>
       </dl>
     </>

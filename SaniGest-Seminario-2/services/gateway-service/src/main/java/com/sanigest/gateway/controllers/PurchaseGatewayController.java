@@ -17,6 +17,7 @@ import com.sanigest.contract.purchasing.v1.PurchaseLineInput;
 import com.sanigest.contract.purchasing.v1.PurchaseListStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseSort;
 import com.sanigest.contract.purchasing.v1.PurchaseStatus;
+import com.sanigest.contract.purchasing.v1.PurchaseTaxes;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.ReceptionLineInput;
@@ -85,7 +86,7 @@ public class PurchaseGatewayController {
 
     static final Set<String> COMMON_PROPERTIES = Set.of("type", "supplierId", "documentDate", "supplierInvoiceNumber",
         "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "status", "paymentMethod", "paymentAccount",
-        "paymentReference", "costType", "withholding");
+        "paymentReference", "costType", "withholding", "taxes");
     static final Map<PurchaseType, Set<String>> TYPE_PROPERTIES = Map.of(
         PurchaseType.PURCHASE_TYPE_PURCHASE, Set.of("lines", "receptionStatus", "warehouse"),
         PurchaseType.PURCHASE_TYPE_ASSET, Set.of("lines", "assetCategory", "servicesAmount"),
@@ -95,6 +96,8 @@ public class PurchaseGatewayController {
     static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity");
     static final Set<String> NOTE_PROPERTIES = Set.of("kind", "ncf", "noteDate", "reason", "goodsAmount",
         "servicesAmount", "itbis", "returned", "paymentMethod", "paymentAccount", "paymentReference", "purchaseVersion");
+    static final Set<String> TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip", "itbisToCost",
+        "itbisProportional");
     static final Set<String> EXPENSE_PROPERTIES = Set.of("category", "concept", "amount", "itbisRate");
 
     private final PurchaseServiceClient client;
@@ -457,6 +460,18 @@ public class PurchaseGatewayController {
         var withholding = PayableRestMapper.withholding(shape, json);
         if (withholding != null) {
             builder.setWithholding(withholding);
+        }
+
+        var taxes = shape.optionalObject(json, "taxes");
+        if (taxes != null) {
+            var taxesShape = shape.nested("taxes");
+            taxesShape.onlyAllowed(taxes, TAX_PROPERTIES);
+            builder.setTaxes(PurchaseTaxes.newBuilder()
+                .setSelectiveTax(taxesShape.optionalText(taxes, "selectiveTax"))
+                .setOtherTaxes(taxesShape.optionalText(taxes, "otherTaxes"))
+                .setLegalTip(taxesShape.optionalText(taxes, "legalTip"))
+                .setItbisToCost(taxesShape.optionalText(taxes, "itbisToCost"))
+                .setItbisProportional(taxesShape.optionalText(taxes, "itbisProportional")));
         }
 
         var expense = shape.optionalObject(json, "expense");
