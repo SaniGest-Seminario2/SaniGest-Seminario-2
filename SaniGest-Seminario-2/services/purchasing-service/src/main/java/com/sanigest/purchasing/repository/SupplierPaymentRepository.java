@@ -2,6 +2,7 @@ package com.sanigest.purchasing.repository;
 
 import com.sanigest.purchasing.entity.SupplierPayment;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,8 @@ public interface SupplierPaymentRepository extends JpaRepository<SupplierPayment
     Optional<SupplierPayment> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);
 
     List<SupplierPayment> findByCompanyIdAndPurchaseIdOrderByPaymentDateAscNumberAsc(long companyId, UUID purchaseId);
+
+    List<SupplierPayment> findByCompanyIdAndPaymentDateBetween(long companyId, LocalDate from, LocalDate to);
 
     /** Pagos de cualquier empresa sin evento en el outbox, del más antiguo al más reciente. Solo para la carga inicial. */
     @Query(nativeQuery = true, value = """

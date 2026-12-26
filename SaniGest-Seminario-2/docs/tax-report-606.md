@@ -1,0 +1,59 @@
+# Formato 606 de la DGII
+
+Compras, gastos y activos de un mes, para la Oficina Virtual. Pantalla del frontend: `/reports/606`. Lo arma Purchasing
+(`PurchaseTaxReportService`, gRPC) y no depende del plan.
+
+- **Fuentes:** instructivo de llenado del 606 (DGII, febrero de 2026) y herramienta de envío en Excel publicada por la DGII
+  (octubre de 2025), de la que sale el formato del TXT.
+- **Permisos:** `REPORTS_READ`, `PURCHASES_READ` y `EXPENSES_READ`; el archivo, además, `REPORTS_EXPORT`.
+- El RNC de la empresa se pide a Company Service (`GetCompany`); si falta o no es válido, el reporte se ve (`taxId: null`) pero
+  no hay archivo.
+
+## Rutas
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /companies/{companyId}/reports/606?month=AAAA-MM` | El reporte |
+| `GET /companies/{companyId}/reports/606/file?month=AAAA-MM` | `{ fileName, content, records }` |
+
+Un mes futuro, y un archivo sin RNC, sin registros válidos o con más de 10 000, responden 400.
+
+## Qué registros lleva (`rows`)
+
+| `kind` | Registro |
+|---|---|
+| `PURCHASE` | Compra registrada con fecha de documento en el mes |
+| `NOTE` | Nota del proveedor con fecha en el mes; `modifiedNcf` es el de la compra |
+| `WITHHOLDING` | Factura de otro mes con una retención pagada en este: se reenvía con su fecha original |
+
+- Entran también los e-CF recibidos.
+- Los comprobantes de compra e informales (B11/E41) van con la cédula o RNC del proveedor; los gastos menores (B13/E43), con el
+  de la propia empresa.
+- `excluded`: registros sin NCF (`WITHOUT_NCF`) y facturas de consumo B02/E32 (`CONSUMER`). `drafts`: borradores del mes.
+- `problems` deja la fila **fuera del archivo**, porque la DGII la rechazaría: `TAX_ID` (proveedor sin RNC o cédula), `NCF` (serie
+  no admitida), `AMOUNT` (importe cero) y `DUPLICATED` (segundo registro con el mismo NCF).
+- Fecha de pago: solo si es de contado, si quedó saldada al cierre del mes o si hubo retención. Un pago parcial sin
+  retención no la lleva y la forma de pago es 04 (crédito).
+- Forma de pago: 01 efectivo, 02 transferencia o cheque, 03 tarjeta, 04 crédito, 06 nota de crédito, 07 mixto. Un registro antiguo
+  sin medio de pago sale como 01.
+- `totals`: las notas de crédito restan y las filas `WITHHOLDING` solo cuentan en lo retenido. Incluyen las filas con `problems`.
+
+## Retenido en el mes (`withheld`)
+
+Por concepto y tasa, según la **fecha del pago**, también de registros que no van en el 606. El ISR se declara en el IR-17 y el
+ITBIS, en el IT-1. Reglas y tasas: [withholdings.md](withholdings.md).
+
+## Archivo
+
+`DGII_F_606_<RNC>_<AAAAMM>.TXT`. Encabezado `606|RNC|AAAAMM|registros` y una fila de 23 campos separados por `|`; líneas con CRLF, sin
+salto al final. Un mes sin operaciones no lleva archivo: se declara en cero en la Oficina Virtual. Vence el 15 del mes
+siguiente.
+
+## Límites actuales
+
+- SaniGest no registra, y el archivo deja en blanco: ITBIS sujeto a proporcionalidad, ITBIS llevado al costo, impuesto selectivo al
+  consumo, otros impuestos o tasas y propina legal.
+- No hay pagos al exterior (B17/E47).
+- El archivo **no se ha validado** con la herramienta de prevalidación de la DGII.
+- Por confirmar con un contable: qué e-CF van en el 606, si se excluyen las facturas de consumo, y si al reenviar una factura por su
+  retención se repite el ITBIS facturado.

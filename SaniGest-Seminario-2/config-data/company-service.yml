@@ -131,10 +131,12 @@ sanigest:
         - client-id: sanigest-customer-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
-        # Igual para purchasing-service (proveedores): solo consulta permisos del usuario delegado.
+        # Igual para purchasing-service (proveedores), mas el RNC de la empresa para el 606.
         - client-id: sanigest-purchasing-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
+            # Exige COMPANY_READ del usuario delegado.
+            - sanigest.company.v1.CompanyService/GetCompany
         # Igual para catalog-service (productos y servicios).
         - client-id: sanigest-catalog-service
           methods:

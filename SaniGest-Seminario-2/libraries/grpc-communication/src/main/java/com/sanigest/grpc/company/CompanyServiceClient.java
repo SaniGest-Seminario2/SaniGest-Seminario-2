@@ -57,6 +57,17 @@ public class CompanyServiceClient {
         authenticatedStub(authorization).getCompany(request, observer);
     }
 
+    /**
+     * Ficha de la empresa, variante bloqueante (Purchasing Service, por el RNC del 606). Exige {@code COMPANY_READ}.
+     *
+     * @throws io.grpc.StatusRuntimeException con el código devuelto o generado por gRPC
+     */
+    public CompanyResponse getCompanyBlocking(GetCompanyRequest request, String authorization) {
+        return GrpcClient.withTimeout(CompanyServiceGrpc.newBlockingStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
+            .getCompany(request);
+    }
+
     public void listMyCompanies(ListMyCompaniesRequest request, String authorization,
             StreamObserver<ListMyCompaniesResponse> observer) {
         authenticatedStub(authorization).listMyCompanies(request, observer);

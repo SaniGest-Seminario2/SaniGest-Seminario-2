@@ -1,0 +1,104 @@
+syntax = "proto3";
+package sanigest.purchasing.v1;
+option java_package = "com.sanigest.contract.purchasing.v1";
+option java_multiple_files = true;
+
+import "purchase.proto";
+
+// Formato 606 de la DGII (compras de bienes y servicios) de un mes, con lo retenido a proveedores. Solo lecturas,
+// delegadas: el actor sale del JWT reenviado. Exige REPORTS_READ, PURCHASES_READ y EXPENSES_READ (un 606 sin gastos sería
+// falso) y COMPANY_READ, por el RNC de la empresa; el archivo, además, REPORTS_EXPORT. Ver docs/tax-report-606.md.
+//
+// Dinero como cadena decimal con 2 decimales; fechas AAAA-MM-DD; el mes, AAAA-MM.
+service PurchaseTaxReportService {
+  rpc GetPurchases606(Purchases606Request) returns (Purchases606Response);
+  // El TXT para la Oficina Virtual, con las filas sin problemas. INVALID_ARGUMENT si no queda ninguna.
+  rpc ExportPurchases606(Purchases606Request) returns (Purchases606FileResponse);
+}
+
+message Purchases606Request {
+  int64 company_id = 1;
+  string month = 2;
+}
+
+enum Row606Kind {
+  ROW_606_KIND_UNSPECIFIED = 0;
+  ROW_606_KIND_PURCHASE = 1;                  // Compra, gasto o activo con fecha del mes
+  ROW_606_KIND_NOTE = 2;                      // Nota de crédito o de débito del proveedor con fecha del mes
+  ROW_606_KIND_WITHHOLDING = 3;               // Comprobante de un mes anterior que se reenvía por lo retenido al pagarlo
+}
+
+// Lo que impide que la fila vaya en el archivo: la DGII la rechazaría.
+enum Problem606 {
+  PROBLEM_606_UNSPECIFIED = 0;
+  PROBLEM_606_TAX_ID = 1;                     // El proveedor no tiene RNC o cédula
+  PROBLEM_606_NCF = 2;                        // El NCF no es de una serie que admita el 606
+  PROBLEM_606_AMOUNT = 3;                     // Importe facturado en cero
+  PROBLEM_606_DUPLICATED = 4;                 // El mismo NCF del mismo proveedor ya está en otra fila
+}
+
+message Row606 {
+  Row606Kind kind = 1;
+  string purchase_id = 2;
+  string number = 3;                          // De la compra o de la nota
+  string supplier_id = 4;
+  string supplier_name = 5;
+  string tax_id = 6;                          // Vacío si falta
+  string cost_type = 7;                       // Código de la DGII: 01 a 11
+  string ncf = 8;
+  string modified_ncf = 9;                    // Solo en una nota
+  string document_date = 10;
+  string paid_on = 11;                        // Vacío si no se ha pagado
+  string services = 12;
+  string goods = 13;
+  string itbis = 14;
+  string itbis_withheld = 15;
+  string isr_type = 16;                       // Código de la DGII; vacío si no se retuvo ISR
+  string isr_withheld = 17;
+  string payment_form = 18;                   // Código de la DGII: 01 a 07
+  repeated Problem606 problems = 19;
+}
+
+enum Excluded606Reason {
+  EXCLUDED_606_REASON_UNSPECIFIED = 0;
+  EXCLUDED_606_REASON_WITHOUT_NCF = 1;        // Registrado con el comprobante OTRO
+  EXCLUDED_606_REASON_CONSUMER = 2;           // Factura de consumo: no sustenta gastos ni ITBIS
+}
+
+// Registro del mes que no va en el 606.
+message Excluded606 {
+  string purchase_id = 1;
+  string number = 2;
+  string supplier_name = 3;
+  string document_date = 4;
+  string total = 5;
+  Excluded606Reason reason = 6;
+}
+
+// Lo retenido en el mes por concepto y tasa, de todos los pagos: también los de registros que no van en el 606.
+message WithheldTotal {
+  WithholdingConcept concept = 1;
+  string rate = 2;
+  string base = 3;
+  string amount = 4;
+}
+
+message Purchases606Response {
+  string month = 1;
+  string tax_id = 2;                          // De la empresa; vacío si le falta o no es válido
+  repeated Row606 rows = 3;
+  // Las notas de crédito restan. Los comprobantes reenviados solo cuentan en lo retenido: ya se facturaron otro mes.
+  string invoiced = 4;                        // Sin ITBIS
+  string itbis = 5;
+  string itbis_withheld = 6;
+  string isr_withheld = 7;
+  repeated Excluded606 excluded = 8;
+  int32 drafts = 9;                           // Borradores con fecha del mes: no cuentan hasta registrarlos
+  repeated WithheldTotal withheld = 10;
+}
+
+message Purchases606FileResponse {
+  string file_name = 1;
+  string content = 2;
+  int32 records = 3;
+}
