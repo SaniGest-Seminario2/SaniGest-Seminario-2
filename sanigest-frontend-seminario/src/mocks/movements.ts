@@ -38,9 +38,16 @@ type CompanyStore = {
 }
 const store = new Map<number, CompanyStore>()
 
+/** Movimientos conciliados con el banco (mocks/reconciliation.ts): no se pueden anular. */
+export const reconciledIds = new Set<string>()
+/** Cuentas y movimientos de la empresa, para la conciliación. */
+export const mockLedger = (companyId: number): { accounts: readonly MoneyAccount[]; rows: readonly MovementDetail[] } =>
+  companyStore(companyId, todayIso(), 0)
+
 /** Vacía la memoria (entre tests). */
 export function resetMovementsMock(): void {
   store.clear()
+  reconciledIds.clear()
 }
 
 // === Datos de ejemplo ===
@@ -281,6 +288,7 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       if (!parsed.success) return invalid(parsed.error.issues.map((i) => `${String(i.path[0] ?? 'body')}: ${i.message}`))
       const row = editable(current, params.id)
       if (!('number' in row)) return row
+      if (reconciledIds.has(row.id)) return invalid(['reason: Está conciliado con el banco. Deshaz antes la conciliación'])
       return respond(200, true, 'Movimiento anulado correctamente', update(current, row, {
         voided: true, voidReason: parsed.data.reason, voidedBy: user, voidedAt: now().toISOString(),
       }))

@@ -4,6 +4,8 @@ import com.sanigest.billing.entity.ManualMovement;
 
 import jakarta.persistence.LockModeType;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,4 +22,9 @@ public interface ManualMovementRepository extends JpaRepository<ManualMovement, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM ManualMovement m WHERE m.companyId = :companyId AND m.id = :id")
     Optional<ManualMovement> findForUpdate(long companyId, UUID id);
+
+    /** {@code FOR UPDATE}, siempre en el mismo orden. Los que no son manuales se ignoran. */
+    @Query(nativeQuery = true, value = """
+        SELECT CAST(id AS text) FROM manual_movements WHERE company_id = :companyId AND id IN (:ids) ORDER BY id FOR UPDATE""")
+    List<String> lockAll(long companyId, Collection<UUID> ids);
 }

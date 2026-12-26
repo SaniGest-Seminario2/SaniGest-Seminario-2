@@ -30,6 +30,9 @@ public enum SubscriptionPlan {
     /** Enviar por correo recordatorios de cobro a los clientes. */
     public boolean includesCollectionReminders() { return advanced; }
 
+    /** Importar estados de cuenta y conciliarlos. */
+    public boolean includesBankReconciliation() { return advanced; }
+
     /** Permisos que dependen del plan además del rol. Todo lo demás está en ambos planes. */
     public boolean includes(CompanyPermission permission) {
         return advanced || permission != CompanyPermission.INSIGHTS_READ;

@@ -17,6 +17,7 @@ import com.sanigest.billing.repository.MovementRepository;
 import com.sanigest.billing.repository.MovementSpecifications;
 import com.sanigest.billing.repository.MovementSummaryQuery;
 import com.sanigest.billing.repository.MovementSupportRepository;
+import com.sanigest.billing.repository.ReconciledMovementRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -47,6 +48,7 @@ public class MovementService {
     public static final String NOT_FOUND = "El movimiento no existe en la empresa";
     static final String ALREADY_VOIDED = "El movimiento ya está anulado";
     static final String ONLY_MANUAL = "Solo se puede hacer en un movimiento manual";
+    static final String RECONCILED = "reason: Está conciliado con el banco. Deshaz antes la conciliación";
     static final String NO_SUPPORT = "El movimiento no tiene soporte";
     /** El mismo límite que las demás exportaciones ({@code CSV_MAX_ROWS} del frontend). */
     static final int MAX_EXPORT = 5000;
@@ -60,17 +62,19 @@ public class MovementService {
     private final MovementSummaryQuery summaries;
     private final MoneyAccountService accounts;
     private final MovementSupportRepository supports;
+    private final ReconciledMovementRepository reconciled;
     private final Clock clock;
 
     public MovementService(MovementRepository movements, ManualMovementRepository manual,
             MovementNumberSequence numbers, MovementSummaryQuery summaries, MoneyAccountService accounts,
-            MovementSupportRepository supports, Clock clock) {
+            MovementSupportRepository supports, ReconciledMovementRepository reconciled, Clock clock) {
         this.movements = movements;
         this.manual = manual;
         this.numbers = numbers;
         this.summaries = summaries;
         this.accounts = accounts;
         this.supports = supports;
+        this.reconciled = reconciled;
         this.clock = clock;
     }
 
@@ -120,10 +124,11 @@ public class MovementService {
         return get(command.companyId(), movement.getId());
     }
 
-    /** Anula un movimiento manual, bloqueado: dos anulaciones simultáneas no se pisan. */
+    /** Anula un movimiento manual, bloqueado: dos anulaciones simultáneas no se pisan, ni se concilia mientras tanto. */
     @Transactional
     public Movement voidMovement(VoidMovementCommand command, UUID actorId, String actorName) {
         var movement = manualForUpdate(command.companyId(), command.movementId());
+        if (reconciled.existsByMovementId(movement.getId())) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, RECONCILED);
         movement.voidIt(command.reason(), actorId, actorName, clock.instant());
         manual.saveAndFlush(movement);
         return get(command.companyId(), command.movementId());

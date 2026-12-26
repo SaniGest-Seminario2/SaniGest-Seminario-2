@@ -12,8 +12,10 @@ export type ImportSpec<F extends string, T> = {
   columns: readonly ImportColumn<F>[]
   /** Valores del archivo → cuerpo del alta, o sus errores por campo. */
   parse: (values: Record<F, string>) => { request: T } | { errors: Partial<Record<F, string>> }
-  /** Lo que identifica a la fila; dos iguales en el archivo son un error. El servidor compara lo mismo con lo guardado. */
+  /** Lo que identifica a la fila; dos iguales en el archivo son un error, salvo con `repeated`. El servidor compara lo mismo con lo guardado. */
   identity: (request: T) => { key: string; field: F }
+  /** Si dos filas iguales son válidas: la numera (2, 3…) para que el servidor las distinga. */
+  repeated?: (request: T, occurrence: number) => T
   /** Las que devuelve `true` se envían primero. */
   first?: (request: T) => boolean
 }
@@ -59,6 +61,7 @@ export async function checkFile<F extends string, T>(file: File, spec: ImportSpe
 
 function checkRows<F extends string, T>(raw: readonly RawRow<F>[], spec: ImportSpec<F, T>): CheckedRow<F, T>[] {
   const seen = new Map<string, number>()
+  const times = new Map<string, number>()
   return raw.map(({ number, values, errors }) => {
     const parsed = spec.parse(values)
     // El valor no reconocido explica mejor el fallo que la regla que incumple el campo vacío.
@@ -66,6 +69,11 @@ function checkRows<F extends string, T>(raw: readonly RawRow<F>[], spec: ImportS
     if ('request' in parsed && Object.keys(errors).length === 0) {
       const { key, field } = spec.identity(parsed.request)
       const previous = seen.get(key)
+      const occurrence = (times.get(key) ?? 0) + 1
+      times.set(key, occurrence)
+      if (previous !== undefined && spec.repeated) {
+        return { number, values, status: 'new', request: spec.repeated(parsed.request, occurrence) }
+      }
       if (previous === undefined) {
         seen.set(key, number)
         return { number, values, status: 'new', request: parsed.request }

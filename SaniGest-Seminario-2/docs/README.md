@@ -30,6 +30,7 @@ Leer el documento del área antes de modificarla.
 - [stock-movements.md](stock-movements.md) — Movimientos de stock por Kafka (Billing/Purchasing → Catalog) y `libraries/outbox`.
 - [invoice-email.md](invoice-email.md) — Correo de factura emitida al cliente (opción por empresa, Billing → Notification por Kafka).
 - [collection-reminder-email.md](collection-reminder-email.md) — Correo de recordatorio de cobro, enviado a mano desde la cuenta.
+- [bank-reconciliation.md](bank-reconciliation.md) — Conciliación bancaria: importar el estado de cuenta y cruzarlo con ingresos y egresos.
 - [notification-inbox.md](notification-inbox.md) — Inbox idempotente.
 
 ## Notificaciones

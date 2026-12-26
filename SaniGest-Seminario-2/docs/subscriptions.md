@@ -21,6 +21,7 @@ algo que ya existe.
 | Proyección de ventas y alertas (caídas, clientes que dejaron de comprar) | | ✓ |
 | Factura por correo al emitirla | | ✓ |
 | Recordatorios de cobro por correo, a mano y automáticos | | ✓ |
+| [Conciliación bancaria](bank-reconciliation.md) | | ✓ |
 
 La prueba es del plan Pro. Los números están en `SubscriptionPlan` y los precios, en la configuración.
 

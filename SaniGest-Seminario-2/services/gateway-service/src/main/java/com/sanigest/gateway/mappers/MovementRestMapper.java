@@ -54,6 +54,10 @@ public final class MovementRestMapper {
         return parse(value, ORIGIN, MovementOrigin.class, MovementOrigin.MOVEMENT_ORIGIN_UNSPECIFIED);
     }
 
+    static String originName(MovementOrigin origin) {
+        return domainName(origin, ORIGIN);
+    }
+
     public static MoneyAccountType parseAccountType(String value) {
         return parse(value, ACCOUNT, MoneyAccountType.class, MoneyAccountType.MONEY_ACCOUNT_TYPE_UNSPECIFIED);
     }

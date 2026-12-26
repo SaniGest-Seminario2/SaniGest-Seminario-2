@@ -36,8 +36,10 @@ const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_LA
 type Props = {
   open: boolean
   onClose: () => void
-  /** Tras el registro, con el número (`MOV-…`). */
-  onRegistered: (number: string) => void
+  /** Valores con los que se abre, si ya se conocen. */
+  initial?: Partial<MovementFormValues>
+  /** Tras el registro, con el número (`MOV-…`) y el id. */
+  onRegistered: (number: string, id: string) => void
 }
 
 /**
@@ -45,33 +47,34 @@ type Props = {
  * aviso de cambios sin guardar cubre cerrar el modal, salir de la ruta y cambiar de empresa; va fuera del modal para que
  * su Escape no llegue también a este.
  */
-export function NewMovementModal({ open, onClose, onRegistered }: Props) {
+export function NewMovementModal({ open, onClose, initial, onRegistered }: Props) {
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
   const requestClose = () => runAfterUnsavedCheck(onClose)
   return (
     <>
       <Modal open={open} title={NEW_TITLE} onClose={requestClose} busy={busy} className={styles.formModal}>
-        {open && <MovementForm onCancel={requestClose} onSaved={(number) => { onClose(); onRegistered(number) }} onBusy={setBusy} onDirty={setDirty} />}
+        {open && <MovementForm initial={initial} onCancel={requestClose} onSaved={(number, id) => { onClose(); onRegistered(number, id) }}
+          onBusy={setBusy} onDirty={setDirty} />}
       </Modal>
       <UnsavedChangesDialog when={open && dirty} />
     </>
   )
 }
 
-type FormProps = {
+type FormProps = Pick<Props, 'initial'> & {
   onCancel: () => void
-  onSaved: (number: string) => void
+  onSaved: (number: string, id: string) => void
   onBusy: (busy: boolean) => void
   onDirty: (dirty: boolean) => void
 }
 
-function MovementForm({ onCancel, onSaved, onBusy, onDirty }: FormProps) {
+function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const [today] = useState(() => todayIso())
   const { control, register, handleSubmit, setError, setValue, clearErrors, formState: { errors, isDirty } } =
     useForm<MovementFormValues, unknown, MovementFormOutput>({
-      resolver: zodResolver(movementSchema({ today })), defaultValues: movementFormDefaults(today),
+      resolver: zodResolver(movementSchema({ today })), defaultValues: { ...movementFormDefaults(today), ...initial },
     })
   const [type, method, amount] = useWatch({ control, name: ['type', 'method', 'amount'] })
   const transfer = type === 'INTERNAL_TRANSFER'
@@ -104,7 +107,7 @@ function MovementForm({ onCancel, onSaved, onBusy, onDirty }: FormProps) {
     try {
       const { data, error } = await create({ companyId, body, idempotencyKey: idempotency.keyFor(body) })
       if (data) {
-        onSaved(data.number)
+        onSaved(data.number, data.id)
         return
       }
       const rejected = isApiError(error) && (error.status === 400 || error.status === 403)

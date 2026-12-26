@@ -8,4 +8,5 @@ package com.sanigest.company.dtos;
  */
 public record InvoiceSenderView(Long companyId, String displayName, String email, boolean emailInvoiceOnIssue,
         String invoiceFooter, String taxId, boolean electronicInvoicing, String legalName, String address,
-        String municipality, String province, String quotePrefix, boolean collectionReminders) {}
+        String municipality, String province, String quotePrefix, boolean collectionReminders,
+        boolean bankReconciliation) {}

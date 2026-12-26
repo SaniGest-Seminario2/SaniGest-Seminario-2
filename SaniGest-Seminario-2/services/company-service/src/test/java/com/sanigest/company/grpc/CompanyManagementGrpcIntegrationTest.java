@@ -596,6 +596,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(company.getProvince(), defaults.getProvince());
         assertEquals("COT-", defaults.getQuotePrefix());
         assertTrue(defaults.getCollectionReminders());
+        assertTrue(defaults.getBankReconciliation());
 
         call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol").setInvoiceFooter("Gracias")
