@@ -24,7 +24,8 @@ export async function startMocks(): Promise<void> {
   if (featureFlags.mockMovements) handlers.push(...(await import('./movements')).createMovementsHandlers())
   if (featureFlags.mockReports) {
     handlers.push(...(await import('./reports')).createReportsHandlers(), ...(await import('./monthClosing')).createMonthClosingHandlers(),
-      ...(await import('./report606')).createReport606Handlers())
+      ...(await import('./report606')).createReport606Handlers(),
+      ...(await import('./salesTaxReports')).createSalesTaxReportHandlers())
   }
   if (featureFlags.mockAssistant) handlers.push(...(await import('./assistant')).createAssistantHandlers())
   if (handlers.length === 0) return

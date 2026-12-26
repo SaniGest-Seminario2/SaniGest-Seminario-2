@@ -35,9 +35,19 @@ export type VoidedRange = {
   /** Respuesta de la DGII; `null` en las series tradicionales, que se reportan en el formato 608. */
   status: ElectronicStatus | null
   message: string | null
+  /** Para el 608; `null` en las series electrónicas y en las anulaciones anteriores a pedirlo. */
+  dgiiType: VoidType | null
 }
 
-export type VoidRequest = { from: number; to: number; reason: string }
+/** Tipos de anulación de la DGII que sirven para un número sin usar. */
+export type VoidType = '01' | '02' | '03' | '08' | '09' | '10'
+export const VOID_TYPE_LABELS: Readonly<Record<VoidType, string>> = {
+  '01': '01 · Deterioro de factura preimpresa', '02': '02 · Errores de impresión (factura preimpresa)', '03': '03 · Impresión defectuosa',
+  '08': '08 · Errores en secuencia de NCF', '09': '09 · Por cese de operaciones', '10': '10 · Pérdida o hurto de talonarios',
+}
+
+/** `dgiiType`, solo y siempre en una serie tradicional; vacío lo rechaza el servidor. */
+export type VoidRequest = { from: number; to: number; reason: string; dgiiType?: VoidType | '' }
 export type SequenceRange = { from: number; to: number; expiresOn?: string }
 
 export const SERIES_LABELS: Readonly<Record<FiscalSeries, string>> = {

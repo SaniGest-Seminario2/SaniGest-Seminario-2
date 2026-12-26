@@ -10,6 +10,7 @@ import com.sanigest.billing.entity.VoidedRange;
 import com.sanigest.billing.enums.ElectronicStatus;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.SimulatedResult;
+import com.sanigest.billing.enums.VoidType;
 import com.sanigest.billing.repository.ElectronicSimulation;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.NcfSequence;
@@ -56,7 +57,9 @@ class VoidedRangeIntegrationTest {
     }
 
     private VoidedRange voidRange(String series, long from, long to) {
-        return service.create(10, series, from, to, "Talonario dañado", series.startsWith("E") ? "131000009" : null, ACTOR, "Ana");
+        boolean electronic = series.startsWith("E");
+        return service.create(10, series, from, to, "Talonario dañado", electronic ? null : VoidType.DAMAGED_PREPRINTED,
+            electronic ? "131000009" : null, ACTOR, "Ana");
     }
 
     private String rejected(String series, long from, long to) {

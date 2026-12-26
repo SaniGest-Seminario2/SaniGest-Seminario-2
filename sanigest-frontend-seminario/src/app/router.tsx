@@ -25,7 +25,7 @@ import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
 import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
 import { NewInvoiceRoute } from '@/features/invoices/NewInvoicePage'
 import { DashboardRoute } from '@/features/dashboard/DashboardPage'
-import { Report606Route, ReportsIndexRoute, ReportsRoute } from '@/features/reports/ReportsPage'
+import { Report606Route, ReportsIndexRoute, ReportsRoute, SalesFormatRoute } from '@/features/reports/ReportsPage'
 import { SaleDetailRoute } from '@/features/sales/SaleDetailPage'
 import { SalesListRoute } from '@/features/sales/SalesListPage'
 import { CashRoute } from '@/features/cash/CashPage'
@@ -160,6 +160,9 @@ export const routes: RouteObject[] = [
               { path: 'reports/month-closing', element: <ReportsRoute /> },
               // Además, PURCHASES_READ y EXPENSES_READ.
               { path: 'reports/606', element: <Report606Route /> },
+              // Además, INVOICES_READ y PAYMENTS_READ.
+              { path: 'reports/607', element: <SalesFormatRoute /> },
+              { path: 'reports/608', element: <SalesFormatRoute /> },
               // Detrás de VITE_FEATURE_CASH: con el flag apagado responde "Página no encontrada".
               { path: 'cash', element: <CashRoute /> },
               { path: 'cash/sessions', element: <CashSessionsRoute /> },

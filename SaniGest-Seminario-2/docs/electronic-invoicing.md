@@ -67,14 +67,15 @@ la envía en segundo plano, así que facturar no espera a la DGII ni falla si es
 
 ## Anular números sin usar
 
-Para los que ya no se emitirán, por ejemplo porque el rango venció. `{ from, to, reason }`; **no se deshace**: esos números no se
+Para los que ya no se emitirán, por ejemplo porque el rango venció. `{ from, to, reason, dgiiType }`; **no se deshace**: esos números no se
 emiten ni se vuelven a cargar.
 
 - Solo del rango cargado y por uno de sus extremos: desde el próximo número o hasta el último. Así no quedan huecos.
 - Si se va a cargar un rango nuevo, anular antes lo que sobró del anterior: después ya no se puede.
 - Las series E se comunican a la DGII en segundo plano (`status` y `message`, con los mismos estados que una factura). Una
   rechazada se puede reenviar; sus números siguen sin poder usarse.
-- Las series B tienen `status: null`: la empresa las reporta en el formato 608.
+- Las series B tienen `status: null`: la empresa las reporta en el formato 608. `dgiiType`, el tipo de anulación de la DGII, es
+  obligatorio en ellas y no se admite en las E. Valores y reporte: [tax-report-607-608.md](tax-report-607-608.md).
 
 ## Probar en local
 

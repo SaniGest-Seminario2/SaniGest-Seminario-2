@@ -1,6 +1,5 @@
 import { COST_TYPE_LABELS } from '@/features/purchases/model/types'
 import type { WithholdingConcept } from '@/features/shared-ledger/model/withholding'
-import { addMonths } from './monthClosing'
 
 /** Formato 606 de un mes (docs/tax-report-606.md del backend). Los códigos son los de la DGII. */
 export type Row606 = {
@@ -46,8 +45,6 @@ export type Report606 = {
   drafts: number
   withheld: Withheld606[]
 }
-export type File606 = { fileName: string; content: string; records: number }
-export type Params606 = { companyId: number; month: string }
 
 export const PROBLEM_LABELS: Readonly<Record<Problem606, string>> = {
   TAX_ID: 'El proveedor no tiene RNC o cédula', NCF: 'El NCF no es de una serie válida para el 606',
@@ -65,12 +62,3 @@ const COST_TYPES = new Map(Object.values(COST_TYPE_LABELS).map((label) => [label
 
 export const paymentFormLabel = (code: string) => PAYMENT_FORMS[code] ?? code
 export const costTypeLabel = (code: string) => COST_TYPES.get(code) ?? code
-
-const OFFERED = 24
-/** Del mes en curso hacia atrás. */
-export const offeredMonths = (today: string): string[] =>
-  Array.from({ length: OFFERED }, (_, i) => addMonths(today.slice(0, 7), -i))
-/** Se declara el mes anterior. */
-export const defaultMonth = (today: string): string => addMonths(today.slice(0, 7), -1)
-/** El 606 se envía a más tardar el 15 del mes siguiente (Norma 07-2018). */
-export const dueDate606 = (month: string): string => `${addMonths(month, 1)}-15`

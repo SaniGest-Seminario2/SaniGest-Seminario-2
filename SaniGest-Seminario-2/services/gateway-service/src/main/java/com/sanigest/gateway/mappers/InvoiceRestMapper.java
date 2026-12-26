@@ -193,7 +193,8 @@ public final class InvoiceRestMapper {
                 s.getRangeEnd() == 0 ? null : s.getRangeEnd(), emptyToNull(s.getExpiresOn()))).toList(),
             r.getElectronicAvailable(), emptyToNull(r.getSimulatedResult()),
             r.getVoidsList().stream().map(v -> new FiscalSequencesBody.Voided(v.getId(), v.getSeries(), v.getFrom(), v.getTo(),
-                v.getReason(), v.getCreatedBy(), instant(v.getCreatedAt()), electronicStatus(v.getStatus()), emptyToNull(v.getMessage()))).toList());
+                v.getReason(), v.getCreatedBy(), instant(v.getCreatedAt()), electronicStatus(v.getStatus()), emptyToNull(v.getMessage()),
+                emptyToNull(v.getDgiiType()))).toList());
     }
 
     private static InvoiceLineBody line(InvoiceLine l) {

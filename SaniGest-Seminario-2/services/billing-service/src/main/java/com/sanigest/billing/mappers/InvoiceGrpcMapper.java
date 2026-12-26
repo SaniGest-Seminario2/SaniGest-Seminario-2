@@ -232,7 +232,8 @@ public class InvoiceGrpcMapper {
         for (var v : view.voids()) {
             var range = VoidedFiscalRange.newBuilder().setId(v.getId().toString()).setSeries(v.getSeries())
                 .setFrom(v.getFrom()).setTo(v.getTo()).setReason(v.getReason()).setCreatedBy(v.getCreatedByName())
-                .setCreatedAt(timestamp(v.getCreatedAt())).setMessage(v.getMessage() == null ? "" : v.getMessage());
+                .setCreatedAt(timestamp(v.getCreatedAt())).setMessage(v.getMessage() == null ? "" : v.getMessage())
+                .setDgiiType(v.getType() == null ? "" : v.getType().code());
             if (v.getStatus() != null) {
                 range.setStatus(ElectronicInvoiceStatus.valueOf("ELECTRONIC_INVOICE_STATUS_" + v.getStatus().name()));
             }

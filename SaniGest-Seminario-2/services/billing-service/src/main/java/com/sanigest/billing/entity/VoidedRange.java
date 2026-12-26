@@ -1,6 +1,7 @@
 package com.sanigest.billing.entity;
 
 import com.sanigest.billing.enums.ElectronicStatus;
+import com.sanigest.billing.enums.VoidType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -41,6 +42,11 @@ public class VoidedRange {
     @Column(nullable = false, updatable = false, length = MAX_REASON)
     private String reason;
 
+    /** Para el 608; {@code null} en una serie electrónica y en las anteriores a pedirlo. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "void_type", updatable = false, length = 30)
+    private VoidType type;
+
     @Column(name = "issuer_tax_id", updatable = false, length = 11)
     private String issuerTaxId;
 
@@ -70,15 +76,19 @@ public class VoidedRange {
 
     protected VoidedRange() {}
 
-    /** @param issuerTaxId RNC de la empresa en una serie electrónica; {@code null} en una tradicional */
-    public VoidedRange(long companyId, String series, long from, long to, String reason, String issuerTaxId,
-            UUID createdBy, String createdByName, Instant now) {
+    /**
+     * @param type        {@code null} en una serie electrónica
+     * @param issuerTaxId RNC de la empresa en una serie electrónica; {@code null} en una tradicional
+     */
+    public VoidedRange(long companyId, String series, long from, long to, String reason, VoidType type,
+            String issuerTaxId, UUID createdBy, String createdByName, Instant now) {
         this.id = UUID.randomUUID();
         this.companyId = companyId;
         this.series = series;
         this.from = from;
         this.to = to;
         this.reason = reason;
+        this.type = type;
         this.issuerTaxId = issuerTaxId;
         this.createdBy = createdBy;
         this.createdByName = createdByName;
@@ -110,6 +120,7 @@ public class VoidedRange {
     public long getFrom() { return from; }
     public long getTo() { return to; }
     public String getReason() { return reason; }
+    public VoidType getType() { return type; }
     public String getIssuerTaxId() { return issuerTaxId; }
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }

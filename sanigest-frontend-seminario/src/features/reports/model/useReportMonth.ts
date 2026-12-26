@@ -1,0 +1,16 @@
+import { useSearchParams } from 'react-router'
+import { todayIso } from '@/shared/lib/businessDate'
+import { defaultMonth, offeredMonths } from './taxReport'
+
+/** El mes va en la URL: se vuelve a él tras corregir algo en otra pantalla. */
+export function useReportMonth(): readonly [string, (month: string) => void] {
+  const [search, setSearch] = useSearchParams()
+  const today = todayIso()
+  const requested = search.get('month')
+  const month = requested && offeredMonths(today).includes(requested) ? requested : defaultMonth(today)
+  const select = (value: string) => setSearch((params) => {
+    params.set('month', value)
+    return params
+  }, { replace: true })
+  return [month, select]
+}

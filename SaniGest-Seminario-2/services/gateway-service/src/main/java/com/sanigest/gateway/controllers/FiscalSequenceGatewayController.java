@@ -105,7 +105,10 @@ public class FiscalSequenceGatewayController {
         });
     }
 
-    /** Anula números sin usar de {@code series}: {@code from}, {@code to} y {@code reason}. No se deshace. */
+    /**
+     * Anula números sin usar de {@code series}: {@code from}, {@code to}, {@code reason} y, en la serie B, {@code dgiiType}. No
+     * se deshace.
+     */
     @PostMapping("/{series}/voids")
     public Mono<ResponseEntity<ApiResponse<?>>> voidRange(@PathVariable("companyId") String companyId,
             @PathVariable("series") String series,
@@ -116,11 +119,11 @@ public class FiscalSequenceGatewayController {
         }
         return RequestShape.withJsonBody(body, json -> {
             var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("from", "to", "reason"));
+            shape.onlyAllowed(json, Set.of("from", "to", "reason", "dgiiType"));
             String reason = shape.requiredText(json, "reason");
             var request = VoidFiscalRangeRequest.newBuilder().setCompanyId(shape.companyId(companyId))
                 .setSeries(series).setFrom(shape.requiredLong(json, "from")).setTo(shape.requiredLong(json, "to"))
-                .setReason(reason == null ? "" : reason).build();
+                .setReason(reason == null ? "" : reason).setDgiiType(shape.optionalText(json, "dgiiType")).build();
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }

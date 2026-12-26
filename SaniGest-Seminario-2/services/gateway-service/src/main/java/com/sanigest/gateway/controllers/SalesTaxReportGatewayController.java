@@ -1,0 +1,91 @@
+package com.sanigest.gateway.controllers;
+
+import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
+
+import com.sanigest.contract.billing.v1.SalesTaxReportRequest;
+import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.mappers.SalesTaxReportRestMapper;
+import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.grpc.billing.SalesTaxReportServiceClient;
+import com.sanigest.http.response.ApiResponse;
+
+import io.grpc.stub.StreamObserver;
+
+import java.util.function.Function;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import reactor.core.publisher.Mono;
+
+/**
+ * Formatos 607 y 608 de la DGII. No autentica ni autoriza: reenvía el header {@code Authorization} a Billing Service, que exige
+ * {@code REPORTS_READ}, {@code INVOICES_READ} y {@code PAYMENTS_READ}, y {@code REPORTS_EXPORT} para los archivos. El mes lo
+ * valida el servicio. Solo lecturas. Ver docs/tax-report-607-608.md.
+ */
+@RestController
+@RequestMapping("/companies/{companyId}/reports")
+public class SalesTaxReportGatewayController {
+
+    private final SalesTaxReportServiceClient client;
+
+    public SalesTaxReportGatewayController(SalesTaxReportServiceClient client) {
+        this.client = client;
+    }
+
+    @GetMapping("/607")
+    public Mono<ResponseEntity<ApiResponse<?>>> sales(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "month", required = false) String month) {
+        return read(companyId, authorization, month, "GetSales607", client::getSales607, "Formato 607 obtenido",
+            SalesTaxReportRestMapper::report607);
+    }
+
+    /** El TXT, dentro de la respuesta: {@code fileName}, {@code content} y {@code records}. */
+    @GetMapping("/607/file")
+    public Mono<ResponseEntity<ApiResponse<?>>> salesFile(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "month", required = false) String month) {
+        return read(companyId, authorization, month, "ExportSales607", client::exportSales607, "Archivo del 607 generado",
+            SalesTaxReportRestMapper::file);
+    }
+
+    @GetMapping("/608")
+    public Mono<ResponseEntity<ApiResponse<?>>> voided(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "month", required = false) String month) {
+        return read(companyId, authorization, month, "GetVoided608", client::getVoided608, "Formato 608 obtenido",
+            SalesTaxReportRestMapper::report608);
+    }
+
+    /** El TXT, dentro de la respuesta: {@code fileName}, {@code content} y {@code records}. */
+    @GetMapping("/608/file")
+    public Mono<ResponseEntity<ApiResponse<?>>> voidedFile(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "month", required = false) String month) {
+        return read(companyId, authorization, month, "ExportVoided608", client::exportVoided608, "Archivo del 608 generado",
+            SalesTaxReportRestMapper::file);
+    }
+
+    private static <T> Mono<ResponseEntity<ApiResponse<?>>> read(String companyId, String authorization, String month,
+            String operation, Call<T> call, String message, Function<T, ?> body) {
+        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
+        var shape = new RequestShape();
+        if (month == null || month.isBlank()) shape.add("month: Es obligatorio");
+        var request = SalesTaxReportRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+            .setMonth(month == null ? "" : month.strip()).build();
+        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        return unary(operation, observer -> call.start(request, authorization, observer), HttpStatus.OK, message, body);
+    }
+
+    private interface Call<T> {
+        void start(SalesTaxReportRequest request, String authorization, StreamObserver<T> observer);
+    }
+}

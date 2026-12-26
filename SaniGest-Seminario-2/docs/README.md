@@ -59,6 +59,7 @@ Leer el documento del área antes de modificarla.
 - [payable-api.md](payable-api.md) — Cuentas por pagar y pagos a proveedores (purchasing-service).
 - [withholdings.md](withholdings.md) — Retenciones de ITBIS e ISR: a proveedores y de clientes, tasas y reglas (purchasing y billing).
 - [tax-report-606.md](tax-report-606.md) — Formato 606 de la DGII: qué registros lleva, archivo TXT y resumen de lo retenido (purchasing).
+- [tax-report-607-608.md](tax-report-607-608.md) — Formatos 607 (ventas) y 608 (anulados) de la DGII: qué registros llevan y sus archivos TXT (billing).
 
 ## Catálogo
 - [product-api.md](product-api.md) — API de productos y servicios (catalog-service).

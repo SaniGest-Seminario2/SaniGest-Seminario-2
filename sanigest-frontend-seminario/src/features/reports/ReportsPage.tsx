@@ -14,6 +14,8 @@ import { Alert, Badge, Button, PageHeader, Panel, Spinner, Tabs } from '@/shared
 import { useGetCashFlowQuery, useGetIncomeStatementQuery } from './api/reportsApi'
 import { MONTH_CLOSING, MonthClosingPanel } from './MonthClosingPanel'
 import { REPORT_606, Report606Panel } from './Report606Panel'
+import { REPORT_607, Report607Panel } from './Report607Panel'
+import { REPORT_608, Report608Panel } from './Report608Panel'
 import { useReportsAccess } from './model/reportsAccess'
 import { balancesMatch, cashFlowRows, incomeRows, statementCsv, type StatementRow } from './model/statement'
 import type { ReportParams, ReportRange } from './model/types'
@@ -30,6 +32,8 @@ const INCOME_PATH = '/reports/income-statement'
 const CASH_FLOW_PATH = '/reports/cash-flow'
 const MONTH_CLOSING_PATH = '/reports/month-closing'
 const REPORT_606_PATH = '/reports/606'
+const REPORT_607_PATH = '/reports/607'
+const REPORT_608_PATH = '/reports/608'
 const FRESH = { refetchOnMountOrArgChange: true } as const
 
 /** Detrás de VITE_FEATURE_REPORTS ("Página no encontrada") y de `REPORTS_READ` y `FINANCE_READ` ("Sin acceso"). */
@@ -149,8 +153,10 @@ function ReportsPage() {
   const isCashFlow = pathname === CASH_FLOW_PATH
   const isClosing = pathname === MONTH_CLOSING_PATH
   const is606 = pathname === REPORT_606_PATH
-  const hasRange = !isClosing && !is606
-  const { canRead606 } = useReportsAccess()
+  const is607 = pathname === REPORT_607_PATH
+  const is608 = pathname === REPORT_608_PATH
+  const hasRange = !isClosing && !is606 && !is607 && !is608
+  const { canRead606, canReadSalesFormats } = useReportsAccess()
   const Report = isCashFlow ? CashFlowReport : IncomeStatementReport
   return (
     <div className={styles.page}>
@@ -162,10 +168,16 @@ function ReportsPage() {
         { to: `${CASH_FLOW_PATH}${search}`, label: CASH_FLOW, active: isCashFlow },
         { to: `${MONTH_CLOSING_PATH}${search}`, label: MONTH_CLOSING, active: isClosing },
         ...(canRead606 ? [{ to: `${REPORT_606_PATH}${search}`, label: REPORT_606, active: is606 }] : []),
+        ...(canReadSalesFormats ? [
+          { to: `${REPORT_607_PATH}${search}`, label: REPORT_607, active: is607 },
+          { to: `${REPORT_608_PATH}${search}`, label: REPORT_608, active: is608 },
+        ] : []),
       ]}>
         <div className={styles.page}>
           {isClosing && companyId > 0 && <MonthClosingPanel companyId={companyId} />}
           {is606 && companyId > 0 && <Report606Panel companyId={companyId} />}
+          {is607 && companyId > 0 && <Report607Panel companyId={companyId} />}
+          {is608 && companyId > 0 && <Report608Panel companyId={companyId} />}
           {hasRange && params.range && companyId > 0 && <Report companyId={companyId} from={params.range.from} to={params.range.to} />}
         </div>
       </Tabs>
@@ -181,6 +193,12 @@ export function ReportsRoute() {
 export function Report606Route() {
   const { canRead, canRead606 } = useReportsAccess()
   return <ReportsGuard>{canRead && !canRead606 ? <NoAccessPage /> : <ReportsPage />}</ReportsGuard>
+}
+
+/** El 607 y el 608 usan además las ventas y los cobros: `INVOICES_READ` y `PAYMENTS_READ`. */
+export function SalesFormatRoute() {
+  const { canRead, canReadSalesFormats } = useReportsAccess()
+  return <ReportsGuard>{canRead && !canReadSalesFormats ? <NoAccessPage /> : <ReportsPage />}</ReportsGuard>
 }
 
 export function ReportsIndexRoute() {
