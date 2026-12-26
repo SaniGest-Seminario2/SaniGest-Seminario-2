@@ -35,5 +35,7 @@ notas en el mismo PR.
   releído, con un aviso. En el listado queda "Anulado" y con el importe tachado.
 - **Soporte** (solo manuales): tipo y tamaño se comprueban antes de subir (`supportProblem`). Subir y descargar tienen 60 s
   de plazo. El archivo no pasa por el store: la mutación lo descarga y devuelve `null`.
+- **Conciliación bancaria** (`features/reconciliation`, ruta `/movements/reconciliation`): contrato en
+  [`docs/bank-reconciliation.md`](../../../../../SaniGest-Seminario-2/docs/bank-reconciliation.md); mismo flag, permisos y mock que esta pantalla.
 - **Mock autónomo**: sus `REC-9xxxxx` y `PAG-9xxxxx` no existen en otros módulos. Muestra "Datos de prueba" y "Consultar
   origen" deshabilitado. Fecha inyectable (`createMovementsHandlers({ now })`).

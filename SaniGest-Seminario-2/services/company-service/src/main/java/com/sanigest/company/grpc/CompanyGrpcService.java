@@ -300,7 +300,8 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 .setLegalName(orEmpty(sender.legalName())).setAddress(orEmpty(sender.address()))
                 .setMunicipality(orEmpty(sender.municipality())).setProvince(orEmpty(sender.province()))
                 .setQuotePrefix(orEmpty(sender.quotePrefix()))
-                .setCollectionReminders(sender.collectionReminders()).build();
+                .setCollectionReminders(sender.collectionReminders())
+                .setBankReconciliation(sender.bankReconciliation()).build();
         });
     }
 

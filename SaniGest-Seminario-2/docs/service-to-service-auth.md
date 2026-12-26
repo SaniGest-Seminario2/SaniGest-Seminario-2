@@ -79,7 +79,7 @@ registran solo con `ServiceAuthenticationInterceptor`. Reglas:
 | `sanigest-billing-service` | company-service | `CompanyAutomationService/GetReminderSender` | `sanigest-company-service` | `sanigest.company.delegated` | Sin usuario |
 | `sanigest-billing-service` | customer-service | `CustomerAutomationService/GetReminderContact` | `sanigest-customer-service` | `sanigest.customer.delegated` | Sin usuario |
 | `sanigest-billing-service` | catalog-service | `ProductService/GetProduct`, `ReserveStock`, `ReleaseStock` | `sanigest-catalog-service` | `sanigest.catalog.delegated` | Delegada |
-| `sanigest-gateway-service` | billing-service | `InvoiceService/*`, `QuoteService/*`, `RecurringInvoiceService/*`, `SalesTaxReportService/*`, `PlatformUsageService/*` (todas) | `sanigest-billing-service` | `sanigest.billing.delegated` | Delegada |
+| `sanigest-gateway-service` | billing-service | `InvoiceService/*`, `ReconciliationService/*`, `QuoteService/*`, `RecurringInvoiceService/*`, `SalesTaxReportService/*`, `PlatformUsageService/*` (todas) | `sanigest-billing-service` | `sanigest.billing.delegated` | Delegada |
 | `sanigest-analytics-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-gateway-service` | analytics-service | `AnalyticsService/*` (todas) | `sanigest-analytics-service` | `sanigest.analytics.delegated` | Delegada |
 | `sanigest-gateway-service` | assistant-service | `AssistantService/*` (todas) | `sanigest-assistant-service` | `sanigest.assistant.delegated` | Delegada |

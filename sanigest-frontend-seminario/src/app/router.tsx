@@ -45,6 +45,8 @@ import { CashRoute } from '@/features/cash/CashPage'
 import { CashSessionDetailRoute } from '@/features/cash/CashSessionDetailPage'
 import { CashSessionsRoute } from '@/features/cash/CashSessionsPage'
 import { MovementsRoute } from '@/features/movements/MovementsPage'
+import { ImportStatementRoute } from '@/features/reconciliation/ImportStatementPage'
+import { ReconciliationRoute } from '@/features/reconciliation/ReconciliationPage'
 import { PayableDetailRoute } from '@/features/payables/PayableDetailPage'
 import { PayablesAgingRoute } from '@/features/payables/PayablesAgingPage'
 import { PayablesListRoute } from '@/features/payables/PayablesListPage'
@@ -179,6 +181,8 @@ export const routes: RouteObject[] = [
               { path: 'payables/:purchaseId', element: <PayableDetailRoute /> },
               // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ: con el flag apagado responde "Página no encontrada".
               { path: 'movements', element: <MovementsRoute /> },
+              { path: 'movements/reconciliation', element: <ReconciliationRoute /> },
+              { path: 'movements/reconciliation/import', element: <ImportStatementRoute /> },
               // Detrás de VITE_FEATURE_REPORTS, REPORTS_READ y FINANCE_READ. Cada reporte tiene su URL.
               { path: 'reports', element: <ReportsIndexRoute /> },
               { path: 'reports/income-statement', element: <ReportsRoute /> },

@@ -85,6 +85,8 @@ Frontend ──REST──▶ gateway-service ──gRPC MovementService──▶
 - `MovementFacade` autoriza fuera de la transacción; `MovementService @Transactional` lee y registra.
 - Contrato: `libraries/billing-contract/src/main/proto/movement.proto`. Cliente:
   `libraries/grpc-communication/.../billing/MovementServiceClient`.
+- Un movimiento manual conciliado con el banco no se anula hasta deshacer la conciliación: 400 en `reason`
+  ([bank-reconciliation.md](bank-reconciliation.md)).
 - Matriz service-auth: gateway → `sanigest.billing.v1.MovementService/*` en `config-data/billing-service.yml`.
 - Esquema: `db/movements.sql`.
 

@@ -150,7 +150,7 @@ public class MovementFacade {
         return service.export(query, mapper);
     }
 
-    private static String author(CurrentUserIdentity actor) {
+    static String author(CurrentUserIdentity actor) {
         return actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName();
     }
 }

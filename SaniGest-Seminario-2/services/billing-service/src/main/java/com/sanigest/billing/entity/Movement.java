@@ -188,6 +188,16 @@ public class Movement {
     /** {@code null} en las ventas y compras de contado: no guardan el nombre de su autor. */
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }
+    /** Si el dinero entró en esa cuenta o salió de ella. */
+    public boolean touches(UUID account) {
+        return account.equals(accountId) || account.equals(destinationAccountId);
+    }
+
+    /** Con signo, visto desde una de sus cuentas: una transferencia resta en el origen y suma en el destino. */
+    public BigDecimal amountIn(UUID account) {
+        return type == MovementType.INCOME || account.equals(destinationAccountId) ? amount : amount.negate();
+    }
+
     /** Solo uno manual. */
     public boolean isVoided() { return voidedAt != null; }
     public Instant getVoidedAt() { return voidedAt; }

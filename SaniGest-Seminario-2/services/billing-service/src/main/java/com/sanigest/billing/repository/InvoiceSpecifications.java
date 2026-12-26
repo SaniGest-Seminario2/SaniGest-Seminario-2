@@ -61,7 +61,7 @@ public final class InvoiceSpecifications {
             cb.equal(root.get("paymentStatus"), status));
     }
 
-    static String escape(String value) {
+    public static String escape(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

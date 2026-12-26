@@ -49,6 +49,11 @@ public class InvoiceSenderClient {
             .map(InvoiceSenderClient::sender);
     }
 
+    /** Si el plan de la empresa incluye la conciliación bancaria. */
+    public boolean includesBankReconciliation(long companyId, String authorization) {
+        return response(companyId, authorization).getBankReconciliation();
+    }
+
     private static InvoiceSender sender(InvoiceSenderResponse response) {
         return new InvoiceSender(response.getDisplayName(), blankToNull(response.getEmail()),
                 response.getEmailInvoiceOnIssue(), blankToNull(response.getInvoiceFooter()),

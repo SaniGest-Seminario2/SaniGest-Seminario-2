@@ -1,0 +1,80 @@
+/* Conciliación bancaria. */
+.notice {
+  margin-bottom: 16px;
+}
+.nowrap,
+.amount {
+  white-space: nowrap;
+}
+.description {
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+.description small,
+.match small {
+  display: block;
+  color: var(--color-text-muted);
+}
+.match {
+  min-width: 220px;
+  overflow-wrap: anywhere;
+}
+.match p {
+  margin: 0;
+}
+.muted,
+.hint {
+  color: var(--color-text-muted);
+}
+.section {
+  margin-top: 26px;
+}
+.section h2 {
+  margin: 0 0 14px;
+}
+
+/* === Elegir movimientos === */
+.chosenLine {
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+.search {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-white);
+  color: var(--color-text);
+}
+.options {
+  max-height: 340px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 8px;
+}
+.options li + li {
+  border-top: 1px solid var(--color-border-soft);
+}
+.options label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.options label:hover {
+  background: var(--color-bg-subtle);
+}
+.options small {
+  display: block;
+  color: var(--color-text-muted);
+}
+.total {
+  margin: 16px 0;
+}
