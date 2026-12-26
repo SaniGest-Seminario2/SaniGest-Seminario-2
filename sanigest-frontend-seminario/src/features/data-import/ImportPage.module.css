@@ -7,6 +7,10 @@
 .panel h2 {
   margin: 0;
 }
+.note {
+  margin: 0;
+  line-height: 1.6;
+}
 .steps {
   margin: 0;
   padding-left: 20px;

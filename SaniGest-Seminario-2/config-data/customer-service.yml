@@ -81,10 +81,11 @@ sanigest:
         - client-id: sanigest-gateway-service
           methods:
             - sanigest.customer.v1.CustomerService/*
-        # Cliente de una factura: solo la ficha, con el CUSTOMERS_READ del usuario delegado.
+        # Clientes de una factura o de los saldos importados, con el CUSTOMERS_READ del usuario delegado.
         - client-id: sanigest-billing-service
           methods:
             - sanigest.customer.v1.CustomerService/GetCustomer
+            - sanigest.customer.v1.CustomerService/FindCustomers
         # Assistant Service (Python): solo lecturas, con los permisos del usuario que pregunta.
         - client-id: sanigest-assistant-service
           methods:

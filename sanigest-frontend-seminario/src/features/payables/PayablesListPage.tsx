@@ -8,6 +8,7 @@ import { PURCHASE_TYPE_LABELS, PURCHASE_TYPES, type PurchaseType } from '@/featu
 import { AgingIndicators } from '@/features/shared-ledger/AgingIndicators'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { hasBalance } from '@/features/shared-ledger/model/aging'
+import { IMPORT_OPENING, OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
 import { overdueText } from '@/features/shared-ledger/model/texts'
 import {
   AGING_BUCKETS, AGING_LABELS, STATUS_FILTER_LABELS, STATUS_FILTERS, type AgingBucket, type LedgerStatusFilter,
@@ -80,9 +81,10 @@ function PayablesListPage() {
     {
       key: 'concept', header: 'Concepto', render: (p) => (
         <>
-          {conceptText(p.concept, p.lineCount)}
+          {p.openingBalance ? OPENING_BALANCE : conceptText(p.concept, p.lineCount)}
           <span className={styles.sub}>
-            <PurchaseLink purchaseId={p.purchaseId} type={p.type} state={fromList}>{p.purchaseNumber}</PurchaseLink>
+            {p.openingBalance ? p.purchaseNumber
+              : <PurchaseLink purchaseId={p.purchaseId} type={p.type} state={fromList}>{p.purchaseNumber}</PurchaseLink>}
             {p.supplierInvoiceNumber && <> · {p.supplierInvoiceNumber}</>}
           </span>
         </>
@@ -101,7 +103,12 @@ function PayablesListPage() {
   return (
     <>
       <PageHeader title={PAYABLES_TITLE} description={PAYABLES_DESCRIPTION}
-        actions={<LinkButton to="/payables/by-supplier">Antigüedad por proveedor</LinkButton>} />
+        actions={(
+          <>
+            {canPay && <LinkButton to="/payables/import" state={fromList}>{IMPORT_OPENING}</LinkButton>}
+            <LinkButton to="/payables/by-supplier">Antigüedad por proveedor</LinkButton>
+          </>
+        )} />
       <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel="Pagado en el período"
         paidInRange={rangeError ? undefined : data?.summary.paidInRange} aging={aging}
         onAging={(bucket) => list.setFilter('aging', bucket === aging ? undefined : bucket)} />

@@ -90,6 +90,12 @@ public class CustomerService {
         return new ImportResult(rows.size() - existing.size(), existing);
     }
 
+    /** Los que tienen alguno de los documentos (solo dígitos) o de los nombres (sin distinguir mayúsculas). */
+    @Transactional(readOnly = true)
+    public List<Customer> find(long companyId, List<String> taxIds, List<String> names) {
+        return repository.findMatching(companyId, taxIds, names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList());
+    }
+
     private static String nameKey(CreateCustomerCommand row) {
         return row.fullName().toLowerCase(Locale.ROOT);
     }

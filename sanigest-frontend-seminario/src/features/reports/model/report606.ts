@@ -32,7 +32,7 @@ export type Excluded606 = {
   supplierName: string
   documentDate: string
   total: string
-  reason: 'WITHOUT_NCF' | 'CONSUMER'
+  reason: 'WITHOUT_NCF' | 'CONSUMER' | 'OPENING_BALANCE'
 }
 export type Withheld606 = { concept: WithholdingConcept; rate: string; base: string; amount: string }
 export type Report606 = {
@@ -52,6 +52,7 @@ export const PROBLEM_LABELS: Readonly<Record<Problem606, string>> = {
 }
 export const REASON_LABELS: Readonly<Record<Excluded606['reason'], string>> = {
   WITHOUT_NCF: 'No tiene NCF', CONSUMER: 'Es una factura de consumo',
+  OPENING_BALANCE: 'Es un saldo inicial: declara tú lo que le retuviste',
 }
 const PAYMENT_FORMS: Readonly<Record<string, string>> = {
   '01': 'Efectivo', '02': 'Cheque o transferencia', '03': 'Tarjeta', '04': 'Compra a crédito', '05': 'Permuta',

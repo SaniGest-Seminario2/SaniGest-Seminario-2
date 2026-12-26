@@ -1,8 +1,9 @@
 import type { AgingReport, AgingReportParams, AgingRow } from '@/features/shared-ledger/model/agingReport'
+import type { ImportResult } from '@/features/data-import/model/importer'
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
-  CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, ReceivableDetail, ReceivableListParams, ReceivablesPage,
+  CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, OpeningReceivable, ReceivableDetail, ReceivableListParams, ReceivablesPage,
 } from '../model/types'
 
 type ReceivablesByParty = Omit<AgingReport, 'items'> & {
@@ -55,6 +56,17 @@ export const receivablesApi = baseApi.injectEndpoints({
       }),
       providesTags: ['Receivable'],
     }),
+    /** Repetirla no duplica: el servidor omite los que ya existen (mismo cliente y número). */
+    importOpeningReceivables: build.mutation<ImportResult, { companyId: number; rows: OpeningReceivable[]; validateOnly: boolean }>({
+      query: ({ companyId, ...body }) => ({ url: companyPath(companyId, '/receivables/opening-balances/import'), method: 'POST', body }),
+      invalidatesTags: (_result, _error, { validateOnly }) => (validateOnly ? [] : ['Receivable', 'Customer']),
+    }),
+    deleteOpeningReceivable: build.mutation<null, ReceivableKey>({
+      query: ({ companyId, invoiceId }) => ({
+        url: companyPath(companyId, `/receivables/opening-balances/${encodeURIComponent(invoiceId)}`), method: 'DELETE',
+      }),
+      invalidatesTags: ['Receivable', 'Customer'],
+    }),
     /**
      * Tras el cobro cambian la cuenta, la ficha de la factura (`balance`, `paymentStatus`) y el saldo del cliente. Un
      * rechazo no cambió nada; tras un 504 pudo registrarse.
@@ -78,4 +90,7 @@ export const receivablesApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useCreatePaymentMutation, useGetCustomerBalancesQuery, useGetReceivableQuery, useGetReceivablesByCustomerQuery, useGetReceivablesQuery } = receivablesApi
+export const {
+  useCreatePaymentMutation, useDeleteOpeningReceivableMutation, useGetCustomerBalancesQuery, useGetReceivableQuery,
+  useGetReceivablesByCustomerQuery, useGetReceivablesQuery, useImportOpeningReceivablesMutation,
+} = receivablesApi

@@ -1,7 +1,8 @@
 import { optionsOf, type ImportColumn } from '@/features/data-import/model/columns'
 import type { ImportSpec } from '@/features/data-import/model/importer'
 import { issuesByField } from '@/features/data-import/model/issues'
-import { isValidCedula, isValidRnc, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
+import { restoreZeros } from '@/features/data-import/model/values'
+import { isValidRnc } from '@/shared/lib/dominicanTaxId'
 import { toCreateCustomerRequest } from './mappers'
 import { CUSTOMER_FORM_DEFAULTS, customerSchema, type CustomerFormInput } from './schemas'
 import {
@@ -54,13 +55,6 @@ export const CUSTOMER_COLUMNS: readonly ImportColumn<Field>[] = [
   { field: 'status', header: 'Estado', width: 12, example: 'Activo', options: optionsOf(CUSTOMER_STATUS_LABELS), help: 'Vacía: activo.' },
   { field: 'notes', header: 'Observaciones', width: 34, example: 'Entrega los martes', aliases: ['Notas', 'Comentarios'], help: 'Hasta 1000 caracteres.' },
 ]
-
-/** Excel guarda como número una cédula sin guiones y pierde los ceros del principio. */
-function restoreZeros(value: string): string {
-  const digits = normalizeTaxId(value) ?? ''
-  const cedula = digits.padStart(11, '0')
-  return /^\d{8,10}$/.test(digits) && !isValidRnc(digits) && isValidCedula(cedula) ? cedula : value
-}
 
 export const customerImport: ImportSpec<Field, CreateCustomerRequest> = {
   columns: CUSTOMER_COLUMNS,

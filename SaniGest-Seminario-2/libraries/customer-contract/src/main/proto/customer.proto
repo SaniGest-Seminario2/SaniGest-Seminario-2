@@ -22,6 +22,9 @@ service CustomerService {
   // inválida no registra ninguna. Omite los que ya existen (mismo documento o, sin documento, mismo nombre), así que
   // repetirla no duplica.
   rpc ImportCustomers(ImportCustomersRequest) returns (ImportCustomersResponse);
+  // Clientes con alguno de los documentos o nombres (los de un archivo importado en Billing Service). Exige
+  // CUSTOMERS_READ. Los que no existen no aparecen; con un nombre repetido llegan todos los que lo tienen. Solo lectura.
+  rpc FindCustomers(FindCustomersRequest) returns (FindCustomersResponse);
 }
 
 enum CustomerType {
@@ -123,6 +126,23 @@ message ImportCustomersRequest {
 message ImportCustomersResponse {
   int32 new_count = 1;                        // Registradas; con validate_only, las que se registrarían
   repeated int32 existing_rows = 2;           // Posición (base 0) de las omitidas porque ya existían
+}
+
+// SENSIBLE: datos personales.
+message FindCustomersRequest {
+  int64 company_id = 1;
+  repeated string tax_ids = 2;                // Hasta 100, con o sin guiones
+  repeated string full_names = 3;             // Hasta 100; sin distinguir mayúsculas
+}
+
+message CustomerMatch {
+  string id = 1;
+  string full_name = 2;
+  string tax_id = 3;                          // Solo dígitos; vacío si no tiene
+}
+
+message FindCustomersResponse {
+  repeated CustomerMatch customers = 1;
 }
 
 message GetCustomerRequest {

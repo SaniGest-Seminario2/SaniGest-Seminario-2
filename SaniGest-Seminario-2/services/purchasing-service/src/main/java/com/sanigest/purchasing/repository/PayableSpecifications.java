@@ -22,7 +22,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 /**
  * Filtros de cuentas por pagar sobre los registros de compras. Siempre por {@code companyId}, por los tipos que el
- * usuario puede leer y solo registrados a crédito. Vencida y antigüedad se expresan como rangos de {@code due_date}
+ * usuario puede leer y solo registrados a crédito y saldos iniciales. Vencida y antigüedad se expresan como rangos de {@code due_date}
  * respecto de {@code query.today()} (sin aritmética de fechas en SQL, así usan el índice). Misma semántica que
  * {@code ReceivableSpecifications} de billing-service.
  */
@@ -80,7 +80,7 @@ public final class PayableSpecifications {
     private static List<Predicate> scopePredicates(PayableQuery query, Root<Purchase> root, CriteriaBuilder cb) {
         var predicates = new ArrayList<Predicate>();
         predicates.add(cb.equal(root.get("companyId"), query.companyId()));
-        predicates.add(cb.equal(root.get("status"), PurchaseStatus.REGISTERED));
+        predicates.add(root.get("status").in(PurchaseStatus.REGISTERED, PurchaseStatus.OPENING_BALANCE));
         predicates.add(cb.equal(root.get("paymentCondition"), PaymentCondition.CREDIT));
         predicates.add(root.get("type").in(query.visibleTypes()));
         if (query.type() != null) predicates.add(cb.equal(root.get("type"), query.type()));

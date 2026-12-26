@@ -44,7 +44,7 @@ const ROWS: readonly Column<Row606>[] = [
   },
 ]
 const EXCLUDED: readonly Column<Excluded606>[] = [
-  { key: 'number', header: 'Número', render: (e) => <Link to={`/purchases/${e.purchaseId}`}>{e.number}</Link> },
+  { key: 'number', header: 'Número', render: (e) => <Link to={`/${e.reason === 'OPENING_BALANCE' ? 'payables' : 'purchases'}/${e.purchaseId}`}>{e.number}</Link> },
   { key: 'supplier', header: 'Proveedor', render: (e) => e.supplierName },
   { key: 'date', header: 'Fecha', render: (e) => formatBusinessDate(e.documentDate) },
   { key: 'total', header: 'Total', render: (e) => formatMoney(e.total) },

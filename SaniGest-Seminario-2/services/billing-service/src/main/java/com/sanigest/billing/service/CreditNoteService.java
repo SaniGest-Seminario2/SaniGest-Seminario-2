@@ -88,7 +88,7 @@ public class CreditNoteService {
     /** Las de una factura, de la primera a la última. */
     @Transactional(readOnly = true)
     public List<CreditNote> list(long companyId, UUID invoiceId) {
-        invoices.findByCompanyIdAndId(companyId, invoiceId).orElseThrow(CreditNoteService::invoiceNotFound);
+        invoices.findByCompanyIdAndId(companyId, invoiceId).filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteService::invoiceNotFound);
         return repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(companyId, invoiceId).stream()
             .map(CreditNoteService::loaded).toList();
     }
@@ -104,7 +104,7 @@ public class CreditNoteService {
         var existing = findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         var invoice = invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
-            .orElseThrow(CreditNoteService::invoiceNotFound);
+            .filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteService::invoiceNotFound);
         if (invoice.getStatus() != InvoiceStatus.ISSUED) throw invalid(DRAFT);
         if (invoice.getVersion() != command.invoiceVersion()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);

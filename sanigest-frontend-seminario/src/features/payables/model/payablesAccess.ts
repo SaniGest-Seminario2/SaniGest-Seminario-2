@@ -5,7 +5,7 @@ import { featureFlags } from '@/shared/config/env'
 export type PayablesAccess = {
   /** El flag está activo y la membresía tiene `PAYABLES_READ` (pantalla, indicadores e historial). */
   canRead: boolean
-  /** Puede registrar pagos (`PAYABLES_MANAGE`: OWNER, ADMIN y ACCOUNTANT, propuesta). */
+  /** Puede registrar pagos e importar saldos iniciales (`PAYABLES_MANAGE`: OWNER, ADMIN y ACCOUNTANT, propuesta). */
   canPay: boolean
   /** Tipos que puede leer: compras y activos con `PURCHASES_READ`; gastos con `EXPENSES_READ`. */
   readableTypes: readonly PurchaseType[]

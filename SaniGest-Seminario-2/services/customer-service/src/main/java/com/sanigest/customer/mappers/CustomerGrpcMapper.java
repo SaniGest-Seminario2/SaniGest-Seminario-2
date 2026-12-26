@@ -2,9 +2,12 @@ package com.sanigest.customer.mappers;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.customer.v1.CreateCustomerRequest;
+import com.sanigest.contract.customer.v1.CustomerMatch;
 import com.sanigest.contract.customer.v1.CustomerPageInfo;
 import com.sanigest.contract.customer.v1.CustomerResponse;
 import com.sanigest.contract.customer.v1.CustomerSummary;
+import com.sanigest.contract.customer.v1.FindCustomersRequest;
+import com.sanigest.contract.customer.v1.FindCustomersResponse;
 import com.sanigest.contract.customer.v1.ImportCustomersRequest;
 import com.sanigest.contract.customer.v1.ImportCustomersResponse;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
@@ -98,6 +101,21 @@ public class CustomerGrpcMapper {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         return ImportRows.map(request.getRowsList(),
             row -> toCommand(row.toBuilder().setCompanyId(request.getCompanyId()).build()));
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT si pide demasiados */
+    public void validate(FindCustomersRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        if (request.getTaxIdsCount() > ImportRows.MAX || request.getFullNamesCount() > ImportRows.MAX) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "rows: Debe tener como máximo " + ImportRows.MAX + " elementos");
+        }
+    }
+
+    public FindCustomersResponse toResponse(List<Customer> matches) {
+        var response = FindCustomersResponse.newBuilder();
+        matches.forEach(c -> response.addCustomers(CustomerMatch.newBuilder().setId(c.getId().toString())
+            .setFullName(c.getFullName()).setTaxId(c.getTaxId() == null ? "" : c.getTaxId())));
+        return response.build();
     }
 
     public ImportCustomersResponse toResponse(ImportResult result) {

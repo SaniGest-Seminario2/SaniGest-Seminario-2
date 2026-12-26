@@ -78,8 +78,9 @@ public final class Report606Policy {
             var noted = notes.getOrDefault(purchase.getId(), List.of());
             boolean ofMonth = YearMonth.from(purchase.getDocumentDate()).equals(month);
             var reason = exclusion(purchase);
+            boolean withheldNow = paid.stream().anyMatch(p -> withheld(p.getWithholding()));
             if (reason != null) {
-                if (ofMonth) {
+                if (reason == Reason.OPENING_BALANCE ? withheldNow : ofMonth) {
                     excluded.add(new Excluded(purchase.getId(), purchase.getNumber(), purchase.getSupplierName(),
                         purchase.getDocumentDate(), purchase.getTotal(), reason));
                 }
@@ -87,7 +88,7 @@ public final class Report606Policy {
             }
             String taxId = taxId(purchase, source.suppliers(), own);
             if (ofMonth) rows.add(purchaseRow(Kind.PURCHASE, purchase, taxId, paid, noted));
-            else if (paid.stream().anyMatch(p -> withheld(p.getWithholding()))) {
+            else if (withheldNow) {
                 rows.add(purchaseRow(Kind.WITHHOLDING, purchase, taxId, paid, noted));
             }
             for (var note : noted) rows.add(noteRow(note, purchase, taxId));
@@ -100,6 +101,7 @@ public final class Report606Policy {
 
     /** {@code null} si va en el 606. Manda el NCF: es lo que ve la DGII. */
     private static Reason exclusion(Purchase purchase) {
+        if (purchase.isOpeningBalance()) return Reason.OPENING_BALANCE;
         if (purchase.getNcf() == null) return Reason.WITHOUT_NCF;
         return CONSUMER.contains(series(purchase)) ? Reason.CONSUMER : null;
     }

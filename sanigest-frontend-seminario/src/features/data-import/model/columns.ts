@@ -18,6 +18,8 @@ export type ImportColumn<F extends string = string> = {
   text?: boolean
   /** Valores admitidos: el del sistema, su nombre en pantalla y otras formas de escribirlo. */
   options?: readonly ImportOption[]
+  /** Cómo se muestra al revisarlo, si no es como viene en el archivo (Excel guarda las fechas como números). */
+  show?: (value: string) => string
 }
 export type ImportOption = { value: string; label: string; aliases?: readonly string[] }
 

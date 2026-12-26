@@ -26,5 +26,6 @@ public record ReceivableBody(
     String isrWithheld,
     String itbisWithheld,
     String isrWithholdable,
-    String itbisWithholdable
+    String itbisWithholdable,
+    boolean openingBalance
 ) {}

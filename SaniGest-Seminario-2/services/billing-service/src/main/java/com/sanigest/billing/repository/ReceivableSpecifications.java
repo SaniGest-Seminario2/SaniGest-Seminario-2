@@ -21,7 +21,8 @@ import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros de cuentas por cobrar sobre las facturas. Siempre por {@code companyId} y solo emitidas a crédito. Vencida y
+ * Filtros de cuentas por cobrar sobre las facturas. Siempre por {@code companyId}, y solo emitidas a crédito y saldos
+ * iniciales. Vencida y
  * antigüedad se expresan como rangos de {@code due_date} respecto de {@code query.today()} (sin aritmética de fechas en
  * SQL, así usan el índice).
  */
@@ -80,7 +81,7 @@ public final class ReceivableSpecifications {
     private static List<Predicate> scopePredicates(ReceivableQuery query, Root<Invoice> root, CriteriaBuilder cb) {
         var predicates = new ArrayList<Predicate>();
         predicates.add(cb.equal(root.get("companyId"), query.companyId()));
-        predicates.add(cb.equal(root.get("status"), InvoiceStatus.ISSUED));
+        predicates.add(root.get("status").in(InvoiceStatus.ISSUED, InvoiceStatus.OPENING_BALANCE));
         predicates.add(cb.equal(root.get("paymentCondition"), PaymentCondition.CREDIT));
         if (query.customerId() != null) predicates.add(cb.equal(root.get("customerId"), query.customerId()));
         String text = SearchText.key(query.text());

@@ -3,6 +3,8 @@ package com.sanigest.customer.grpc;
 import com.sanigest.contract.customer.v1.CreateCustomerRequest;
 import com.sanigest.contract.customer.v1.CustomerResponse;
 import com.sanigest.contract.customer.v1.CustomerServiceGrpc;
+import com.sanigest.contract.customer.v1.FindCustomersRequest;
+import com.sanigest.contract.customer.v1.FindCustomersResponse;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
 import com.sanigest.contract.customer.v1.ImportCustomersRequest;
 import com.sanigest.contract.customer.v1.ImportCustomersResponse;
@@ -16,10 +18,12 @@ import com.sanigest.customer.service.CustomerFacade;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
+import com.sanigest.validation.DominicanTaxId;
 
 import io.grpc.stub.StreamObserver;
 
 import java.time.Duration;
+import java.util.Objects;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +42,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     private static final String CREATE = "CreateCustomer";
     private static final String UPDATE = "UpdateCustomer";
     private static final String IMPORT = "ImportCustomers";
+    private static final String FIND = "FindCustomers";
     private static final String GET = "GetCustomer";
     private static final String LIST = "ListCustomers";
 
@@ -79,6 +84,15 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
             }
             return mapper.toResponse(result);
         }, readListener(IMPORT));
+    }
+
+    @Override
+    public void findCustomers(FindCustomersRequest request, StreamObserver<FindCustomersResponse> observer) {
+        GrpcUnaryHandler.unary(log, FIND, observer, () -> {
+            mapper.validate(request);
+            var taxIds = request.getTaxIdsList().stream().map(DominicanTaxId::normalize).filter(Objects::nonNull).toList();
+            return mapper.toResponse(customers.find(request.getCompanyId(), taxIds, request.getFullNamesList(), bearer()));
+        }, readListener(FIND));
     }
 
     private GrpcUnaryHandler.Listener<CustomerResponse> writeListener(String operation) {

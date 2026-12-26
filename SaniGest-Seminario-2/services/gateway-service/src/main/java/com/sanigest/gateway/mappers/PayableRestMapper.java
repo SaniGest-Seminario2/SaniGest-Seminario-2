@@ -134,7 +134,7 @@ public final class PayableRestMapper {
             emptyToNull(s.getSupplierInvoiceNumber()), emptyToNull(s.getNcf()), s.getDocumentDate(), s.getDueDate(),
             s.getTotal(), s.getCredited(), s.getDebited(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(),
             r.getPurchaseVersion(), r.getPaymentsList().stream().map(PayableRestMapper::payment).toList(),
-            s.getIsrWithheld(), s.getItbisWithheld(), withholdable(r.getWithholdable()));
+            s.getIsrWithheld(), s.getItbisWithheld(), withholdable(r.getWithholdable()), s.getOpeningBalance());
     }
 
     public static List<WithholdingRateBody> withholdingRates(ListWithholdingRatesResponse r) {
@@ -177,7 +177,8 @@ public final class PayableRestMapper {
         return new PayableListItemBody(s.getPurchaseId(), s.getPurchaseNumber(), domainName(s.getType(), TYPE),
             s.getConcept(), s.getLineCount(), s.getSupplierId(), s.getSupplierName(),
             emptyToNull(s.getSupplierInvoiceNumber()), emptyToNull(s.getNcf()), s.getDocumentDate(), s.getDueDate(),
-            s.getTotal(), s.getCredited(), s.getDebited(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue());
+            s.getTotal(), s.getCredited(), s.getDebited(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(),
+            s.getOpeningBalance());
     }
 
     private static PaymentBody payment(SupplierPayment p) {

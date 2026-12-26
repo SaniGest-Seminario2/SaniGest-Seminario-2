@@ -2,12 +2,14 @@ package com.sanigest.billing.client;
 
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.contract.customer.v1.CustomerStatus;
+import com.sanigest.contract.customer.v1.FindCustomersRequest;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
 import com.sanigest.grpc.customer.CustomerServiceClient;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,6 +46,23 @@ public class CustomerLookupClient {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
+            throw RemoteErrors.translate(e.getStatus(), "clientes");
+        }
+    }
+
+    /**
+     * Clientes con alguno de los documentos (solo dígitos) o nombres, hasta 100 de cada uno; los que no existen no aparecen.
+     *
+     * @throws com.sanigest.errors.ServiceException si Customer Service deniega, no responde o falla
+     */
+    public List<InvoiceCustomer> findAll(long companyId, List<String> taxIds, List<String> names, String authorization) {
+        try {
+            return client.findCustomers(FindCustomersRequest.newBuilder().setCompanyId(companyId).addAllTaxIds(taxIds)
+                    .addAllFullNames(names).build(), authorization).getCustomersList().stream()
+                .map(c -> new InvoiceCustomer(UUID.fromString(c.getId()), c.getFullName(),
+                    c.getTaxId().isBlank() ? null : c.getTaxId(), true))
+                .toList();
+        } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "clientes");
         }
     }

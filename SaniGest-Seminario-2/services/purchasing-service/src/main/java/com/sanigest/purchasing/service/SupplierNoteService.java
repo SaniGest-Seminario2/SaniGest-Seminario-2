@@ -77,7 +77,8 @@ public class SupplierNoteService {
 
     @Transactional(readOnly = true)
     public SupplierNotes list(long companyId, UUID purchaseId) {
-        var purchase = purchases.findByCompanyIdAndId(companyId, purchaseId).orElseThrow(SupplierNoteService::notFound);
+        var purchase = purchases.findByCompanyIdAndId(companyId, purchaseId).filter(p -> !p.isOpeningBalance())
+            .orElseThrow(SupplierNoteService::notFound);
         var notes = notesOf(purchase);
         return new SupplierNotes(purchase.getId(), purchase.getVersion(), notes, returnable(purchase, notes));
     }
@@ -96,7 +97,7 @@ public class SupplierNoteService {
         var existing = findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         var purchase = purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId())
-            .orElseThrow(SupplierNoteService::notFound);
+            .filter(p -> !p.isOpeningBalance()).orElseThrow(SupplierNoteService::notFound);
         if (purchase.getStatus() != PurchaseStatus.REGISTERED) throw invalid(DRAFT);
         if (purchase.getNcf() == null) throw invalid(WITHOUT_NCF);
         if (purchase.getVersion() != command.purchaseVersion()) {

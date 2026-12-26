@@ -2,12 +2,12 @@
 
 Pantallas del frontend: `/payables` (listado con indicadores y antigüedad), `/payables/by-supplier` (antigüedad por
 proveedor) y `/payables/{purchaseId}` (ficha,
-historial y "Registrar pago"). Espejo de [receivable-api.md](receivable-api.md).
+historial y "Registrar pago") y `/payables/import` (saldos iniciales desde Excel). Espejo de [receivable-api.md](receivable-api.md).
 
 ## Modelo
 
 Una **cuenta por pagar** es una compra, un gasto o un activo **registrado a crédito** (`status=REGISTERED`,
-`paymentCondition=CREDIT`). Las de contado nacen pagadas y los borradores no cuentan. Cada **pago**
+`paymentCondition=CREDIT`). Las de contado nacen pagadas y los borradores no cuentan. También lo es un [saldo inicial](#saldos-iniciales). Cada **pago**
 (`purchase_payments`, inmutable, número `PAG-000001` por empresa) baja el `balance` de la compra en la misma
 transacción; `paymentStatus` pasa de `PENDING` a `PARTIAL` y a `PAID`, y la `version` de la compra sube. Purchasing
 Service es el único dueño de `balance` y `paymentStatus`: la ficha de compras ([purchase-api.md](purchase-api.md))
@@ -47,7 +47,7 @@ muestra solo los tipos legibles (un `PURCHASING_MANAGER` no ve gastos); una fich
 | Acción | Permiso | Roles |
 |---|---|---|
 | Listado, indicadores, ficha e historial | `PAYABLES_READ` | OWNER, ADMIN, PURCHASING_MANAGER, ACCOUNTANT, VIEWER |
-| Registrar un pago | `PAYABLES_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
+| Registrar un pago; importar y eliminar saldos iniciales | `PAYABLES_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
 
 ## Endpoints
 
@@ -70,7 +70,7 @@ Dinero como string con 2 decimales; fechas `AAAA-MM-DD`.
 
 `data`: `{items[], page, size, totalElements, totalPages, summary}`. Cada fila: `purchaseId, purchaseNumber, type,
 concept, lineCount, supplierId, supplierName, supplierInvoiceNumber, ncf, documentDate, dueDate, total, credited, debited, paid, balance,
-paymentStatus, daysOverdue` (`supplierInvoiceNumber` y `ncf` son `null` si no tienen). `summary` (sobre todo el
+paymentStatus, daysOverdue, openingBalance` (`supplierInvoiceNumber` y `ncf` son `null` si no tienen). `summary` (sobre todo el
 filtro, no solo la página): `outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus, paidInRange`.
 
 ### `GET /companies/{companyId}/payables/by-supplier`
@@ -118,6 +118,34 @@ el mismo pago sin duplicarlo.
 | Compra inexistente o que no es cuenta por pagar | 404 |
 | Ya pagada o `purchaseVersion` no vigente | 409 (el frontend vuelve a pedir la ficha) |
 | Servicios dependientes caídos o lentos | 503 / 504 |
+
+## Saldos iniciales
+
+Lo que la empresa ya debía a sus proveedores al empezar a usar SaniGest. Se guarda en la misma tabla con `status=OPENING_BALANCE`, así que aparece en el listado,
+la antigüedad y los saldos, y se paga con el mismo endpoint, pero **no es una compra**: no está en sus listados ni en su ficha (404), no
+admite notas, no publica eventos y no entra en los reportes ni en el [606](tax-report-606.md). En la fila y la ficha lleva `openingBalance: true`,
+el número que traía el documento y `ncf` vacío.
+
+### `POST /companies/{companyId}/payables/opening-balances/import`
+
+Exige `PAYABLES_MANAGE` y el permiso de lectura de cada tipo. Funciona como la [importación de clientes](customer-api.md#importación-post-companiescompanyidcustomersimport): entre 1 y 100 filas,
+`validateOnly`, todo o nada, errores `rows[3].balance: …` y `{newCount, existingRows}`. Cada fila:
+
+```json
+{ "supplierTaxId": "401007551", "supplierName": null, "type": "EXPENSE", "number": "2026-0415", "documentDate": "2026-11-15",
+  "dueDate": "2026-12-15", "balance": "11800.00", "itbis": "1800.00" }
+```
+
+- `supplierTaxId` manda sobre `supplierName`; basta uno. Debe estar registrado (también inactivo): si no existe, o el nombre es de
+  varios, la fila se rechaza.
+- `number` ≤ 20. Un saldo es el mismo si coinciden el proveedor y el número, sin distinguir mayúsculas: repetir la importación no duplica.
+- `documentDate` no puede ser futura; sin `dueDate`, vence ese día. `balance` es lo que falta por saldar, con ITBIS.
+- `itbis` (opcional) es la parte del saldo que es ITBIS: fija lo máximo que se puede [retener](withholdings.md) al saldarlo.
+- `type`: `PURCHASE` (por defecto), `EXPENSE` o `ASSET`. Solo a un gasto se le retiene ISR.
+
+### `DELETE /companies/{companyId}/payables/opening-balances/{purchaseId}`
+
+Para corregir una importación. Mismo permiso. 404 si no es un saldo inicial; 409 si ya tiene pagos.
 
 ## Pendientes
 

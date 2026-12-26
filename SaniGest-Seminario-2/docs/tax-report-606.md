@@ -29,7 +29,8 @@ Un mes futuro, y un archivo sin RNC, sin registros válidos o con más de 10 000
 - Entran también los e-CF recibidos.
 - Los comprobantes de compra e informales (B11/E41) van con la cédula o RNC del proveedor; los gastos menores (B13/E43), con el
   de la propia empresa.
-- `excluded`: registros sin NCF (`WITHOUT_NCF`) y facturas de consumo B02/E32 (`CONSUMER`). `drafts`: borradores del mes.
+- `excluded`: registros sin NCF (`WITHOUT_NCF`) facturas de consumo B02/E32 (`CONSUMER`) y [saldos iniciales](payable-api.md#saldos-iniciales) a los que se
+  retuvo en el mes (`OPENING_BALANCE`): el comprobante se reenvía el mes de la retención, pero SaniGest no tiene sus datos. `drafts`: borradores del mes.
 - `problems` deja la fila **fuera del archivo**, porque la DGII la rechazaría: `TAX_ID` (proveedor sin RNC o cédula), `NCF` (serie
   no admitida), `AMOUNT` (importe cero) y `DUPLICATED` (segundo registro con el mismo NCF).
 - Fecha de pago: solo si es de contado, si quedó saldada al cierre del mes o si hubo retención. Un pago parcial sin

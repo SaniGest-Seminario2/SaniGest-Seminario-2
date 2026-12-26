@@ -97,6 +97,12 @@ al servidor solo llegan filas, nunca el archivo.
 La pantalla acepta archivos de hasta 2000 filas y 5 MB y los envía en lotes; si uno falla, los anteriores quedan
 registrados y basta con volver a importar.
 
+## Búsqueda interna: `FindCustomers`
+
+RPC para otros servicios, sin ruta REST: hasta 100 documentos y 100 nombres (sin distinguir mayúsculas) → id, nombre y documento de
+los que existen en la empresa, activos o no. Exige `CUSTOMERS_READ`. La usa billing-service al importar
+[saldos iniciales](receivable-api.md#saldos-iniciales).
+
 ## Datos y seguridad
 
 - Tabla `customers`; restricciones en `db/customers.sql`: índice único parcial `(company_id, tax_id)` cuando hay

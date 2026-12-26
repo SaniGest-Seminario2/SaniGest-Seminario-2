@@ -1,7 +1,7 @@
 import { optionsOf, type ImportColumn } from '@/features/data-import/model/columns'
 import type { ImportSpec } from '@/features/data-import/model/importer'
 import { issuesByField } from '@/features/data-import/model/issues'
-import { normalizeMoney } from '@/shared/lib/money'
+import { AMBIGUOUS_AMOUNT, amountOf, hasDecimalComma } from '@/features/data-import/model/values'
 import { toCreateProductRequest } from './mappers'
 import { PRODUCT_FORM_DEFAULTS, productSchema, type ProductFormInput } from './schemas'
 import {
@@ -13,7 +13,6 @@ type Field = 'name' | 'sku' | 'type' | 'category' | 'barcode' | 'unit' | 'descri
   | 'initialStock' | 'minStock' | 'maxStock' | 'location' | 'status'
 
 export const ONLY_PRODUCT = 'Solo aplica a productos'
-export const AMBIGUOUS_AMOUNT = 'Usa el punto para los decimales, como 1250.50'
 
 export const PRODUCT_COLUMNS: readonly ImportColumn<Field>[] = [
   {
@@ -64,8 +63,6 @@ export const PRODUCT_COLUMNS: readonly ImportColumn<Field>[] = [
 const STOCK_FIELDS = ['initialStock', 'minStock', 'maxStock', 'location'] as const
 const AMOUNT_FIELDS = ['price', 'cost'] as const
 const QUANTITY_FIELDS = ['initialStock', 'minStock', 'maxStock'] as const
-/** `1.250,50` o `850,5`: al quitar la coma como separador de miles saldría otro importe. */
-const DECIMAL_COMMA = /,\d{1,2}$|\..*,/
 
 /** `quantityDecimals`: los que admite la configuración de la empresa. */
 export const productImport = (quantityDecimals: number): ImportSpec<Field, CreateProductRequest> => ({
@@ -73,16 +70,15 @@ export const productImport = (quantityDecimals: number): ImportSpec<Field, Creat
   parse: (values) => {
     const type = (values.type || 'PRODUCT') as ProductType
     const errors: Partial<Record<Field, string>> = {}
-    for (const field of [...AMOUNT_FIELDS, ...QUANTITY_FIELDS]) if (DECIMAL_COMMA.test(values[field])) errors[field] = AMBIGUOUS_AMOUNT
+    for (const field of [...AMOUNT_FIELDS, ...QUANTITY_FIELDS]) if (hasDecimalComma(values[field])) errors[field] = AMBIGUOUS_AMOUNT
     if (type === 'SERVICE') for (const field of [...STOCK_FIELDS, 'barcode'] as const) if (values[field]) errors[field] = ONLY_PRODUCT
-    const amount = (text: string) => (text === '' ? '' : normalizeMoney(text) ?? text)
     const trackInventory = type === 'PRODUCT' && STOCK_FIELDS.some((field) => values[field] !== '')
     const parsed = productSchema(quantityDecimals).safeParse({
       ...PRODUCT_FORM_DEFAULTS, ...values, type, trackInventory,
       category: values.category || 'OTHER',
       unit: values.unit || unitsOf(type)[0],
-      price: amount(values.price),
-      cost: amount(values.cost) || '0.00',
+      price: amountOf(values.price),
+      cost: amountOf(values.cost) || '0.00',
       taxRate: values.taxRate || '18.00',
       initialStock: values.initialStock || '0',
       minStock: values.minStock || '0',

@@ -90,6 +90,9 @@ export function findMockCustomer(companyId: number, id: string): Pick<CustomerDe
   return customer ? { fullName: customer.fullName, taxId: customer.taxId, status: customer.status } : null
 }
 
+/** Para importar saldos: los clientes con los que se comparan las filas. */
+export const mockCustomers = (companyId: number) => customersOf(companyId).map(({ id, fullName, taxId }) => ({ id, name: fullName, taxId: taxId ?? null }))
+
 /** Vacía la memoria (entre tests). */
 export function resetCustomersMock(): void {
   store.clear()

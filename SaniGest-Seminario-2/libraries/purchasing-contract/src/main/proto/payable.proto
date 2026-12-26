@@ -8,7 +8,7 @@ import "supplier.proto";
 import "purchase.proto";
 
 // Cuentas por pagar y pagos a proveedores de una empresa. Una cuenta por pagar es una compra, un gasto o un activo
-// REGISTRADO a CRÉDITO; los pagos bajan su saldo y mueven su estado de pago (PENDING → PARTIAL → PAID) en la misma
+// REGISTRADO a CRÉDITO, o un saldo inicial (lo que ya se debía al empezar a usar SaniGest); los pagos bajan su saldo y mueven su estado de pago (PENDING → PARTIAL → PAID) en la misma
 // transacción. Toda operación es delegada: el actor sale del JWT reenviado y la autorización se evalúa en Company
 // Service (CheckPermissions). Lectura: PAYABLES_READ más el permiso de lectura del tipo (PURCHASES_READ para compras y
 // activos, EXPENSES_READ para gastos); registrar un pago: PAYABLES_MANAGE y el de lectura del tipo. Ver
@@ -27,6 +27,13 @@ service PayableService {
   // Registra un pago. Idempotente por idempotency_key: repetirlo devuelve el pago registrado la primera vez.
   // ALREADY_EXISTS si el registro ya está pagado o si purchase_version no es la vigente.
   rpc RegisterSupplierPayment(RegisterSupplierPaymentRequest) returns (RegisterSupplierPaymentResponse);
+  // Registra varios saldos iniciales (importación desde Excel). Exige PAYABLES_MANAGE y el de lectura de cada tipo. Todo
+  // o nada: con alguna fila inválida no registra ninguna. Omite los que ya existen (mismo proveedor y número), así que
+  // repetirla no duplica. No son compras: sin existencias, analítica ni 606.
+  rpc ImportOpeningPayables(ImportOpeningPayablesRequest) returns (ImportOpeningPayablesResponse);
+  // Borra un saldo inicial sin pagos. Exige PAYABLES_MANAGE y el de lectura del tipo. NOT_FOUND si no es un saldo inicial;
+  // ALREADY_EXISTS si ya tiene pagos.
+  rpc DeleteOpeningPayable(DeleteOpeningPayableRequest) returns (DeleteOpeningPayableResponse);
   // Tasas de retención con la fecha desde la que rige cada una, también las anteriores. Exige PAYABLES_READ. Solo
   // lectura.
   rpc ListWithholdingRates(ListWithholdingRatesRequest) returns (ListWithholdingRatesResponse);
@@ -113,6 +120,36 @@ message ListWithholdingRatesResponse {
   repeated WithholdingRate rates = 1;         // Por concepto y fecha
 }
 
+// SENSIBLE: datos personales e importes.
+message OpeningPayable {
+  string supplier_tax_id = 1;                 // RNC o cédula; manda sobre el nombre
+  string supplier_name = 2;                   // Obligatorio sin documento
+  PurchaseType type = 3;                      // UNSPECIFIED = PURCHASE. Solo un gasto admite retener ISR al pagarlo
+  string number = 4;                          // El de la factura del proveedor (máx. 20)
+  string document_date = 5;                   // <= hoy
+  string due_date = 6;                        // Vacío = document_date
+  string balance = 7;                         // Lo que falta por pagar, > 0
+  string itbis = 8;                           // Parte de balance que es ITBIS; vacío = 0. Lo más que se puede retener
+}
+
+message ImportOpeningPayablesRequest {
+  int64 company_id = 1;
+  repeated OpeningPayable rows = 2;           // Entre 1 y 100
+  bool validate_only = 3;                     // Comprueba sin registrar nada
+}
+
+message ImportOpeningPayablesResponse {
+  int32 new_count = 1;                        // Registrados; con validate_only, los que se registrarían
+  repeated int32 existing_rows = 2;           // Posición (base 0) de los omitidos porque ya existían
+}
+
+message DeleteOpeningPayableRequest {
+  int64 company_id = 1;
+  string purchase_id = 2;
+}
+
+message DeleteOpeningPayableResponse {}
+
 // SENSIBLE: datos fiscales (NCF, importes).
 message PayableSummary {
   string purchase_id = 1;
@@ -135,6 +172,7 @@ message PayableSummary {
   string debited = 18;                        // Suma de sus notas de débito
   string isr_withheld = 19;                   // Retenido en sus pagos (incluido en paid)
   string itbis_withheld = 20;
+  bool opening_balance = 21;                  // Saldo inicial: sin compra en SaniGest
 }
 
 // Pagos: inmutables. created_by es el nombre visible del usuario al registrarlo.

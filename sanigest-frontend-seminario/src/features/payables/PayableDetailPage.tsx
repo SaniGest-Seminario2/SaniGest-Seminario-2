@@ -8,6 +8,8 @@ import { noteIndicators } from '@/features/purchases/model/supplierNotes'
 import { PURCHASE_TYPE_LABELS } from '@/features/purchases/model/types'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { hasBalance } from '@/features/shared-ledger/model/aging'
+import { DeleteOpeningBalance } from '@/features/shared-ledger/DeleteOpeningBalance'
+import { OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
 import { PaymentHistory } from '@/features/shared-ledger/PaymentHistory'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import styles from '@/features/shared-ledger/Ledger.module.css'
@@ -20,7 +22,7 @@ import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { Actions, Button, DetailList, EmptyState, LinkButton, PageHeader, Panel } from '@/shared/ui'
-import { useGetPayableQuery } from './api/payablesApi'
+import { useDeleteOpeningPayableMutation, useGetPayableQuery } from './api/payablesApi'
 import { usePayablesAccess } from './model/payablesAccess'
 import { NO_PAYMENTS, registeredToast } from './model/texts'
 import type { PayableDetail } from './model/types'
@@ -33,6 +35,7 @@ import { ALREADY_PAID, PAY_TITLE, RegisterSupplierPaymentModal } from './Registe
 export const NOT_A_PAYABLE = 'No es una cuenta por pagar'
 /** 403 del backend: el usuario no puede leer el tipo (p. ej. un gasto sin EXPENSES_READ). */
 export const NO_TYPE_ACCESS = 'No tienes acceso a este tipo de registro'
+export const HAS_PAYMENTS = 'Ya tiene pagos registrados y no se puede eliminar.'
 
 export function PayableDetailRoute() {
   const { purchaseId = '' } = useParams()
@@ -79,9 +82,12 @@ function NotAPayable({ purchaseId, listPath }: { purchaseId: string; listPath: s
 }
 
 function PayableCard({ payable: p, listPath }: { payable: PayableDetail; listPath: string }) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canPay } = usePayablesAccess()
   const [paying, setPaying] = useState(false)
   const [toast, showToast] = useToast()
+  const [remove] = useDeleteOpeningPayableMutation()
+  const canDelete = p.openingBalance && !hasBalance(p.paid)
   const from: FromList = { from: `/payables/${p.purchaseId}` }
   return (
     <Panel as="article" className={styles.panel}>
@@ -99,18 +105,23 @@ function PayableCard({ payable: p, listPath }: { payable: PayableDetail; listPat
       ]} />
       <DetailList items={[
         { label: 'Tipo', value: PURCHASE_TYPE_LABELS[p.type] },
-        { label: 'Factura del proveedor', value: p.supplierInvoiceNumber ?? '—' },
-        { label: 'NCF', value: p.ncf ?? '—' },
+        ...(p.openingBalance ? [{ label: 'Origen', value: OPENING_BALANCE }] : [
+          { label: 'Factura del proveedor', value: p.supplierInvoiceNumber ?? '—' }, { label: 'NCF', value: p.ncf ?? '—' },
+        ]),
         { label: 'Fecha del documento', value: formatBusinessDate(p.documentDate) },
         { label: 'Fecha de vencimiento', value: formatBusinessDate(p.dueDate) },
         { label: 'Días de atraso', value: String(p.daysOverdue) },
-        { label: 'Compra', value: <ViewPurchaseButton purchaseId={p.purchaseId} type={p.type} state={from} /> },
+        ...(p.openingBalance ? [] : [{ label: 'Compra', value: <ViewPurchaseButton purchaseId={p.purchaseId} type={p.type} state={from} /> }]),
       ]} />
       {/* PAYABLES_READ también cubre el historial: no hay un permiso aparte. */}
       <PaymentHistory title="Historial de pagos" numberHeader="Comprobante" payments={p.payments} canRead emptyText={NO_PAYMENTS} />
-      {canPay && hasBalance(p.balance) && (
+      {canPay && (hasBalance(p.balance) || canDelete) && (
         <div className={styles.actions}>
-          <Button onClick={() => setPaying(true)}>{PAY_TITLE}</Button>
+          {canDelete && (
+            <DeleteOpeningBalance number={p.purchaseNumber} party={p.supplierName} conflict={HAS_PAYMENTS} listPath={listPath}
+              onDelete={() => remove({ companyId, purchaseId: p.purchaseId }).unwrap()} />
+          )}
+          {hasBalance(p.balance) && <Button onClick={() => setPaying(true)}>{PAY_TITLE}</Button>}
         </div>
       )}
       <RegisterSupplierPaymentModal purchaseId={paying ? p.purchaseId : null} onClose={() => setPaying(false)}

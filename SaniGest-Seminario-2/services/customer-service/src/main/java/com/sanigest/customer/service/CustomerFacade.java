@@ -74,6 +74,12 @@ public class CustomerFacade {
         return service.get(companyId, customerId);
     }
 
+    /** Clientes de un archivo importado en Billing Service (delegada): exige {@code CUSTOMERS_READ}. */
+    public List<Customer> find(long companyId, List<String> taxIds, List<String> names, String authorization) {
+        permissions.requirePermission(companyId, CustomerPermission.CUSTOMERS_READ.name(), authorization);
+        return service.find(companyId, taxIds, names);
+    }
+
     /** Listado: exige {@code CUSTOMERS_READ}. */
     public <T> CustomerPage<T> list(CustomerQuery query, String authorization, Function<Customer, T> mapper) {
         permissions.requirePermission(query.companyId(), CustomerPermission.CUSTOMERS_READ.name(), authorization);

@@ -63,9 +63,10 @@ enum Excluded606Reason {
   EXCLUDED_606_REASON_UNSPECIFIED = 0;
   EXCLUDED_606_REASON_WITHOUT_NCF = 1;        // Registrado con el comprobante OTRO
   EXCLUDED_606_REASON_CONSUMER = 2;           // Factura de consumo: no sustenta gastos ni ITBIS
+  EXCLUDED_606_REASON_OPENING_BALANCE = 3;    // Saldo inicial al que se le retuvo en el mes: se corrige donde se declaró
 }
 
-// Registro del mes que no va en el 606.
+// Registro del mes que no va en el 606. Un saldo inicial, solo si se le retuvo al pagarlo en el mes.
 message Excluded606 {
   string purchase_id = 1;
   string number = 2;

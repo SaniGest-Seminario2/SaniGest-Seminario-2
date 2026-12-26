@@ -32,6 +32,9 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
   la misma clave. 409 → clave nueva y relectura del detalle: si ahora está `PAID`, se cierra el modal con "Esta
   factura ya está pagada"; si no, "La factura cambió; revisa el saldo", con el monto escrito intacto y revalidado
   contra el saldo nuevo. 400 → la clave se renueva si cambia el cuerpo.
+- **Saldos iniciales** (`openingBalance`): se importan en `/receivables/import` con `RECEIVABLES_MANAGE` y `CUSTOMERS_READ` (`model/importSpec.ts`,
+  columnas y reglas comunes en `shared-ledger/model/openingBalance.ts`). No enlazan a una factura y se eliminan desde la ficha mientras no
+  tengan cobros.
 - **404** del detalle (no existe, borrador, contado u otra empresa): "No es una cuenta por cobrar", con "Ver factura"
   si el id existe en facturación.
 - **Mock autónomo**: facturas propias `FAC-9xxxxx` (no existen en billing-service) y clientes del mock. Con el mock
@@ -40,4 +43,4 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 
 ## Pendiente en el backend
 
-- Anular un cobro (`PAYMENTS_CANCEL`) y gestión de cartera (`RECEIVABLES_MANAGE`).
+- Anular un cobro (`PAYMENTS_CANCEL`).

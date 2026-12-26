@@ -2,10 +2,15 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.billing.mappers.ReceivableGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
+import com.sanigest.billing.service.OpeningReceivableFacade;
 import com.sanigest.billing.service.ReceivableFacade;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
+import com.sanigest.contract.billing.v1.DeleteOpeningReceivableRequest;
+import com.sanigest.contract.billing.v1.DeleteOpeningReceivableResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
@@ -41,15 +46,19 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
     private static final String GET = "GetReceivable";
     private static final String BALANCES = "GetCustomerBalances";
     private static final String REGISTER = "RegisterPayment";
+    private static final String IMPORT_OPENING = "ImportOpeningReceivables";
+    private static final String DELETE_OPENING = "DeleteOpeningReceivable";
 
     private final ReceivableGrpcMapper mapper;
     private final ReceivableFacade receivables;
+    private final OpeningReceivableFacade openings;
     private final BillingOperationMetrics metrics;
 
     public ReceivableGrpcService(ReceivableGrpcMapper mapper, ReceivableFacade receivables,
-            BillingOperationMetrics metrics) {
+            OpeningReceivableFacade openings, BillingOperationMetrics metrics) {
         this.mapper = mapper;
         this.receivables = receivables;
+        this.openings = openings;
         this.metrics = metrics;
     }
 
@@ -99,6 +108,33 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
                 command.invoiceId(), result.payment().getId());
             return mapper.toResponse(result);
         }, listener(REGISTER));
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void importOpeningReceivables(ImportOpeningReceivablesRequest request,
+            StreamObserver<ImportOpeningReceivablesResponse> observer) {
+        GrpcUnaryHandler.unary(log, IMPORT_OPENING, observer, () -> {
+            var result = openings.importAll(request.getCompanyId(), mapper.toOpeningReceivables(request),
+                request.getValidateOnly(), bearer());
+            if (!request.getValidateOnly()) {
+                log.info("{}: companyId={}, new={}, existing={}", IMPORT_OPENING, request.getCompanyId(), result.newCount(),
+                    result.existing().size());
+            }
+            return mapper.toResponse(result);
+        }, listener(IMPORT_OPENING));
+    }
+
+    @Override
+    public void deleteOpeningReceivable(DeleteOpeningReceivableRequest request,
+            StreamObserver<DeleteOpeningReceivableResponse> observer) {
+        GrpcUnaryHandler.unary(log, DELETE_OPENING, observer, () -> {
+            if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+            var invoiceId = mapper.toInvoiceId(request.getInvoiceId());
+            openings.delete(request.getCompanyId(), invoiceId, bearer());
+            log.info("{}: companyId={}, invoiceId={}", DELETE_OPENING, request.getCompanyId(), invoiceId);
+            return DeleteOpeningReceivableResponse.getDefaultInstance();
+        }, listener(DELETE_OPENING));
     }
 
     private static String bearer() {

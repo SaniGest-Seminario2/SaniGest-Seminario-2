@@ -2,16 +2,18 @@ import { delay, http } from 'msw'
 import { AMOUNT_OVER_BALANCE } from '@/features/shared-ledger/model/schemas'
 import { supplierPaymentSchema, toSupplierPaymentRequest } from '@/features/payables/model/schemas'
 import type {
-  CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, PayableDetail, PayableSummary, PayablesTotals, PaymentStatus,
+  CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, OpeningPayable, PayableDetail, PayableSummary, PayablesTotals, PaymentStatus,
   PurchaseType, SupplierPayment, Withholdable,
 } from '@/features/payables/model/types'
 import { PURCHASE_TYPES } from '@/features/purchases/model/types'
 import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/features/shared-ledger/model/aging'
+import { OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
 import { AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type PaymentMethod } from '@/features/shared-ledger/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
-import { findMockSupplier } from './suppliers'
+import { openingBalanceHandlers, removeOpening } from './openingBalances'
+import { findMockSupplier, mockSuppliers } from './suppliers'
 import { mockWithhold, withholdingRatesHandler, withholdingValuesOf } from './withholding'
 import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
@@ -50,6 +52,7 @@ type Stored = {
   purchaseVersion: number
   /** Solo `REGISTERED` + `CREDIT` es una cuenta por pagar. */
   kind: 'CREDIT' | 'CASH' | 'DRAFT'
+  openingBalance?: boolean
 }
 
 type CompanyStore = {
@@ -175,7 +178,7 @@ function toSummary(s: Stored, today: string): PayableSummary {
     purchaseId: s.purchaseId, purchaseNumber: s.purchaseNumber, type: s.type, concept: s.concept, lineCount: s.lineCount,
     supplierId: s.supplierId, supplierName: s.supplierName, supplierInvoiceNumber: s.supplierInvoiceNumber, ncf: s.ncf,
     documentDate: s.documentDate, dueDate: s.dueDate, total: s.total, credited: '0.00', debited: '0.00', paid: paidOf(s), balance, paymentStatus: statusOf(s),
-    daysOverdue: daysOverdue(s.dueDate, balance, today),
+    daysOverdue: daysOverdue(s.dueDate, balance, today), openingBalance: s.openingBalance ?? false,
   }
 }
 
@@ -245,8 +248,21 @@ type Options = { latencyMs?: number; now?: () => Date; user?: string }
 export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_USER }: Options = {}) {
   const base = `${apiBaseUrl}/companies/:companyId`
   const payablesOf = (current: CompanyStore) => current.rows.filter((s) => s.kind === 'CREDIT')
+  const rowsOf = (companyId: number) => companyStore(companyId, todayIso(now())).rows
   return [
     withholdingRatesHandler(),
+    ...openingBalanceHandlers<OpeningPayable>('payables', latencyMs, {
+      partyOf: (row) => ({ taxId: row.supplierTaxId, name: row.supplierName, taxIdField: 'supplierTaxId', nameField: 'supplierName' }),
+      parties: mockSuppliers,
+      exists: (companyId, supplierId, number) => rowsOf(companyId)
+        .some((s) => s.openingBalance && s.supplierId === supplierId && s.purchaseNumber.toLowerCase() === number.toLowerCase()),
+      add: (companyId, { id, name }, row) => rowsOf(companyId).push({
+        purchaseId: crypto.randomUUID(), purchaseNumber: row.number, type: row.type, concept: OPENING_BALANCE, lineCount: 0, supplierId: id,
+        supplierName: name, supplierInvoiceNumber: null, ncf: null, documentDate: row.documentDate, dueDate: row.dueDate ?? row.documentDate,
+        total: row.balance, payments: [], purchaseVersion: 0, kind: 'CREDIT', openingBalance: true,
+      }),
+      remove: (companyId, id) => removeOpening(rowsOf(companyId), (s) => s.purchaseId === id),
+    }),
     http.get(`${base}/payables`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

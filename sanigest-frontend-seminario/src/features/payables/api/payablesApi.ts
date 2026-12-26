@@ -1,9 +1,10 @@
 import type { AgingReport, AgingReportParams, AgingRow } from '@/features/shared-ledger/model/agingReport'
+import type { ImportResult } from '@/features/data-import/model/importer'
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { netTotal } from '@/features/purchases/model/supplierNotes'
 import { subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
-  CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, PayableDetail, PayableListParams, PayablesPage,
+  CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, OpeningPayable, PayableDetail, PayableListParams, PayablesPage,
 } from '../model/types'
 
 type PayablesByParty = Omit<AgingReport, 'items'> & {
@@ -47,6 +48,17 @@ export const payablesApi = baseApi.injectEndpoints({
       query: ({ companyId, purchaseId }) => companyPath(companyId, `/payables/${encodeURIComponent(purchaseId)}`),
       providesTags: ['Payable'],
     }),
+    /** Repetirla no duplica: el servidor omite los que ya existen (mismo proveedor y número). */
+    importOpeningPayables: build.mutation<ImportResult, { companyId: number; rows: OpeningPayable[]; validateOnly: boolean }>({
+      query: ({ companyId, ...body }) => ({ url: companyPath(companyId, '/payables/opening-balances/import'), method: 'POST', body }),
+      invalidatesTags: (_result, _error, { validateOnly }) => (validateOnly ? [] : ['Payable', 'Supplier']),
+    }),
+    deleteOpeningPayable: build.mutation<null, PayableKey>({
+      query: ({ companyId, purchaseId }) => ({
+        url: companyPath(companyId, `/payables/opening-balances/${encodeURIComponent(purchaseId)}`), method: 'DELETE',
+      }),
+      invalidatesTags: ['Payable', 'Supplier'],
+    }),
     /**
      * Tras el pago cambian la cuenta (listado y `summary`), la compra (`balance`, `paymentStatus`) y el balance
      * pendiente del proveedor. Un rechazo no cambió nada; tras un 504 pudo registrarse.
@@ -70,4 +82,7 @@ export const payablesApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useCreateSupplierPaymentMutation, useGetPayableQuery, useGetPayablesBySupplierQuery, useGetPayablesQuery } = payablesApi
+export const {
+  useCreateSupplierPaymentMutation, useDeleteOpeningPayableMutation, useGetPayableQuery, useGetPayablesBySupplierQuery, useGetPayablesQuery,
+  useImportOpeningPayablesMutation,
+} = payablesApi

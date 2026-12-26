@@ -1,8 +1,12 @@
 package com.sanigest.grpc.billing;
 
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
+import com.sanigest.contract.billing.v1.DeleteOpeningReceivableRequest;
+import com.sanigest.contract.billing.v1.DeleteOpeningReceivableResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
@@ -74,6 +78,18 @@ public class ReceivableServiceClient {
     public void registerPayment(RegisterPaymentRequest request, String authorization,
             StreamObserver<RegisterPaymentResponse> observer) {
         authenticatedStub(authorization).registerPayment(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. {@code request} es SENSIBLE y no se registra aquí. */
+    public void importOpeningReceivables(ImportOpeningReceivablesRequest request, String authorization,
+            StreamObserver<ImportOpeningReceivablesResponse> observer) {
+        authenticatedStub(authorization).importOpeningReceivables(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. */
+    public void deleteOpeningReceivable(DeleteOpeningReceivableRequest request, String authorization,
+            StreamObserver<DeleteOpeningReceivableResponse> observer) {
+        authenticatedStub(authorization).deleteOpeningReceivable(request, observer);
     }
 
     private ReceivableServiceGrpc.ReceivableServiceStub authenticatedStub(String authorization) {

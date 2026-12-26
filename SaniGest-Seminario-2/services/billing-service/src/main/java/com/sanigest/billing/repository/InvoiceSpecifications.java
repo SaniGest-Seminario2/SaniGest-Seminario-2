@@ -30,6 +30,7 @@ public final class InvoiceSpecifications {
         return (root, criteria, cb) -> {
             var predicates = new ArrayList<Predicate>();
             predicates.add(cb.equal(root.get("companyId"), query.companyId()));
+            predicates.add(cb.notEqual(root.get("status"), InvoiceStatus.OPENING_BALANCE));
             if (query.status() != null) {
                 predicates.add(switch (query.status()) {
                     case DRAFT -> cb.equal(root.get("status"), InvoiceStatus.DRAFT);

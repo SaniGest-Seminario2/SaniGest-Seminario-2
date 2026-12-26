@@ -3,6 +3,8 @@ package com.sanigest.grpc.customer;
 import com.sanigest.contract.customer.v1.CreateCustomerRequest;
 import com.sanigest.contract.customer.v1.CustomerResponse;
 import com.sanigest.contract.customer.v1.CustomerServiceGrpc;
+import com.sanigest.contract.customer.v1.FindCustomersRequest;
+import com.sanigest.contract.customer.v1.FindCustomersResponse;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
 import com.sanigest.contract.customer.v1.ImportCustomersRequest;
 import com.sanigest.contract.customer.v1.ImportCustomersResponse;
@@ -75,6 +77,13 @@ public class CustomerServiceClient {
         return GrpcClient.withTimeout(CustomerServiceGrpc.newBlockingStub(client.channel()), timeout)
             .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
             .getCustomer(request);
+    }
+
+    /** Lectura bloqueante, como {@link #getCustomer(GetCustomerRequest, String)}. {@code request} es SENSIBLE. */
+    public FindCustomersResponse findCustomers(FindCustomersRequest request, String authorization) {
+        return GrpcClient.withTimeout(CustomerServiceGrpc.newBlockingStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor())
+            .findCustomers(request);
     }
 
     /** Lectura. {@code request} puede llevar un documento como texto de búsqueda: no se registra aquí. */

@@ -198,7 +198,8 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public Invoice get(long companyId, UUID invoiceId) {
-        return loaded(repository.findByCompanyIdAndId(companyId, invoiceId).orElseThrow(InvoiceService::notFound));
+        return loaded(repository.findByCompanyIdAndId(companyId, invoiceId).filter(i -> !i.isOpeningBalance())
+            .orElseThrow(InvoiceService::notFound));
     }
 
     /**

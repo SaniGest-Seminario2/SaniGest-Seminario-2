@@ -2,15 +2,22 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.billing.v1.DeleteOpeningReceivableRequest;
+import com.sanigest.contract.billing.v1.DeleteOpeningReceivableResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
+import com.sanigest.contract.billing.v1.OpeningReceivable;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.ReceivableAging;
 import com.sanigest.contract.billing.v1.ReceivableSort;
 import com.sanigest.contract.billing.v1.ReceivableStatusFilter;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
+import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.ImportResultBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -24,6 +31,7 @@ import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -56,6 +64,11 @@ public class ReceivableGatewayController {
     static final String READ_MESSAGE = "Cuenta por cobrar obtenida";
     static final String BALANCES_MESSAGE = "Saldos obtenidos";
     static final String REGISTERED_MESSAGE = "Cobro registrado correctamente";
+    static final String CHECKED_MESSAGE = "Archivo comprobado";
+    static final String IMPORTED_MESSAGE = "Importación completada";
+    static final String DELETED_MESSAGE = "Saldo inicial eliminado";
+    static final Set<String> OPENING_PROPERTIES = Set.of("customerTaxId", "customerName", "number", "issueDate", "dueDate", "balance",
+        "itbis");
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
     static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "account", "reference", "notes",
@@ -248,6 +261,68 @@ public class ReceivableGatewayController {
             return unary("RegisterPayment", observer -> client.registerPayment(request, authorization, observer),
                 HttpStatus.CREATED, REGISTERED_MESSAGE, ReceivableRestMapper::registered);
         });
+    }
+
+    /**
+     * Importa un lote de saldos iniciales (Excel leído en el navegador): {@code rows}, entre 1 y 100. Todo o nada; omite
+     * los que ya existen (mismo cliente y número), así que repetirla no duplica. Con {@code validateOnly} solo comprueba.
+     * Exige {@code RECEIVABLES_MANAGE}.
+     */
+    @PostMapping("/receivables/opening-balances/import")
+    public Mono<ResponseEntity<ApiResponse<?>>> importOpeningBalances(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            var request = ImportOpeningReceivablesRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
+                .addAllRows(shape.importRows(json, ImportRows.MAX, OPENING_PROPERTIES,
+                    ReceivableGatewayController::openingReceivable))
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("ImportOpeningReceivables", observer -> client.importOpeningReceivables(request, authorization, observer),
+                HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
+                (ImportOpeningReceivablesResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
+        });
+    }
+
+    /** La obligatoriedad la juzga el servicio: así un archivo recibe todos sus errores juntos. */
+    private static OpeningReceivable openingReceivable(Map<String, Object> row, RequestShape shape) {
+        return OpeningReceivable.newBuilder()
+            .setCustomerTaxId(shape.optionalText(row, "customerTaxId"))
+            .setCustomerName(shape.optionalText(row, "customerName"))
+            .setNumber(shape.optionalText(row, "number"))
+            .setIssueDate(shape.optionalText(row, "issueDate"))
+            .setDueDate(shape.optionalText(row, "dueDate"))
+            .setBalance(shape.optionalText(row, "balance"))
+            .setItbis(shape.optionalText(row, "itbis"))
+            .build();
+    }
+
+    /**
+     * Borra un saldo inicial sin cobros; exige {@code RECEIVABLES_MANAGE}. 404 si no es un saldo inicial; 409 si ya tiene cobros.
+     */
+    @DeleteMapping("/receivables/opening-balances/{invoiceId}")
+    public Mono<ResponseEntity<ApiResponse<?>>> deleteOpeningBalance(@PathVariable("companyId") String companyId,
+            @PathVariable("invoiceId") String invoiceId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = DeleteOpeningReceivableRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+            .setInvoiceId(invoiceId).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("DeleteOpeningReceivable", observer -> client.deleteOpeningReceivable(request, authorization, observer),
+            HttpStatus.OK, DELETED_MESSAGE, (DeleteOpeningReceivableResponse r) -> null);
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)

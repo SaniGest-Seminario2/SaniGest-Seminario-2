@@ -16,6 +16,8 @@ import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.AgingBalances;
 import com.sanigest.billing.dtos.CustomerAgingPage;
 import com.sanigest.billing.dtos.CustomerBalance;
+import com.sanigest.billing.dtos.ImportResult;
+import com.sanigest.billing.dtos.OpeningReceivable;
 import com.sanigest.billing.dtos.PaymentResult;
 import com.sanigest.billing.dtos.ReceivableDetail;
 import com.sanigest.billing.dtos.ReceivablePage;
@@ -32,6 +34,8 @@ import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.service.ReceivableService;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.AgingAmounts;
 import com.sanigest.contract.billing.v1.CustomerAgingRow;
@@ -45,6 +49,7 @@ import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
@@ -149,6 +154,24 @@ public class ReceivableGrpcMapper {
         return command;
     }
 
+    /** @throws ServiceException INVALID_ARGUMENT con {@code rows[i].campo: mensaje; ...} */
+    public List<OpeningReceivable> toOpeningReceivables(ImportOpeningReceivablesRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return ImportRows.map(request.getRowsList(), row -> {
+            var errors = new ValidationErrors();
+            var opening = new OpeningReceivable(row.getCustomerTaxId(), row.getCustomerName(), row.getNumber(),
+                date(row.getIssueDate(), "issueDate", errors), date(row.getDueDate(), "dueDate", errors),
+                decimal(row.getBalance(), "balance", errors), decimal(row.getItbis(), "itbis", errors));
+            throwIfInvalid(errors);
+            return opening;
+        });
+    }
+
+    public ImportOpeningReceivablesResponse toResponse(ImportResult result) {
+        return ImportOpeningReceivablesResponse.newBuilder().setNewCount(result.newCount())
+            .addAllExistingRows(result.existing()).build();
+    }
+
     /** Un id que no es un UUID canónico no identifica a ninguna cuenta: NOT_FOUND. */
     public UUID toInvoiceId(String value) {
         var errors = new ValidationErrors();
@@ -198,6 +221,7 @@ public class ReceivableGrpcMapper {
             .setItbisWithheld(money(i.getItbisWithheld()))
             .setBalance(money(i.getBalance()))
             .setPaymentStatus(paymentStatus(i))
+            .setOpeningBalance(i.isOpeningBalance())
             .setDaysOverdue(i.getBalance().signum() > 0 ? BusinessCalendar.daysOverdue(i.getDueDate(), today) : 0)
             .build();
     }
