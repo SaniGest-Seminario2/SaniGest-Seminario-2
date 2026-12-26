@@ -211,6 +211,32 @@ export function createSuppliersHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       store.set(companyId, [...suppliers, { ...created, version: 0, outstandingBalance: null }])
       return respond(201, true, 'Proveedor registrado correctamente', created)
     }),
+    http.post(`${collection}/import`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { rows, validateOnly } = await request.json() as { rows: unknown[]; validateOnly?: boolean }
+      const results = rows.map((row) => validateCreateSupplier(row))
+      const errors = results.flatMap((r, i) => ('errors' in r ? r.errors.map((error) => `rows[${i}].${error}`) : []))
+      if (errors.length > 0) return respond(400, false, 'Error de validación', errors.join('; '))
+      const suppliers = [...suppliersOf(companyId)]
+      const existingRows: number[] = []
+      const now = new Date().toISOString()
+      results.forEach((result, i) => {
+        if (!('request' in result)) return
+        if (suppliers.some((s) => s.taxId === result.request.taxId)) {
+          existingRows.push(i)
+          return
+        }
+        suppliers.push({
+          ...result.request, id: crypto.randomUUID(), companyId, createdBy: MOCK_CREATED_BY, createdAt: now, updatedAt: now,
+          version: 0, outstandingBalance: null,
+        })
+      })
+      if (!validateOnly) store.set(companyId, suppliers)
+      return respond(200, true, validateOnly ? 'Archivo comprobado' : 'Importación completada',
+        { newCount: rows.length - existingRows.length, existingRows })
+    }),
     http.get(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

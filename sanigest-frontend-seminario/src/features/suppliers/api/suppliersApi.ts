@@ -1,4 +1,5 @@
 import { baseApi, companyPath, isUncertainWrite, type Page } from '@/shared/api'
+import type { ImportResult } from '@/features/data-import/model/importer'
 import type {
   CreateSupplierRequest, SupplierBody, SupplierDetail, SupplierListItem, SupplierListParams, UpdateSupplierRequest,
 } from '../model/types'
@@ -21,6 +22,11 @@ export const suppliersApi = baseApi.injectEndpoints({
     createSupplier: build.mutation<SupplierBody, { companyId: number; body: CreateSupplierRequest }>({
       query: ({ companyId, body }) => ({ url: companyPath(companyId, '/suppliers'), method: 'POST', body }),
       invalidatesTags: ['Supplier'],
+    }),
+    /** Repetirla no duplica: el servidor omite los que ya existen. Con `validateOnly` solo comprueba. */
+    importSuppliers: build.mutation<ImportResult, { companyId: number; rows: CreateSupplierRequest[]; validateOnly: boolean }>({
+      query: ({ companyId, ...body }) => ({ url: companyPath(companyId, '/suppliers/import'), method: 'POST', body }),
+      invalidatesTags: (_result, _error, { validateOnly }) => (validateOnly ? [] : ['Supplier']),
     }),
     getSupplier: build.query<SupplierDetail, SupplierKey>({
       query: supplierPath,
@@ -45,5 +51,5 @@ export const suppliersApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateSupplierMutation, useGetSupplierQuery, useGetSuppliersQuery, useLazyGetSupplierQuery, useUpdateSupplierMutation,
+  useCreateSupplierMutation, useGetSupplierQuery, useGetSuppliersQuery, useImportSuppliersMutation, useLazyGetSupplierQuery, useUpdateSupplierMutation,
 } = suppliersApi

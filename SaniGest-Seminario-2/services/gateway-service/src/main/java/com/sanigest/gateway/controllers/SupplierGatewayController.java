@@ -4,6 +4,8 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
 import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.SupplierCategory;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentTerm;
@@ -11,6 +13,8 @@ import com.sanigest.contract.purchasing.v1.SupplierSort;
 import com.sanigest.contract.purchasing.v1.SupplierStatus;
 import com.sanigest.contract.purchasing.v1.SupplyType;
 import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
+import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.ImportResultBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.SupplierRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -56,6 +60,8 @@ public class SupplierGatewayController {
     static final String LISTED_MESSAGE = "Proveedores obtenidos";
     static final String READ_MESSAGE = "Proveedor obtenido";
     static final String UPDATED_MESSAGE = "Proveedor actualizado correctamente";
+    static final String CHECKED_MESSAGE = "Archivo comprobado";
+    static final String IMPORTED_MESSAGE = "Importación completada";
     static final int MAX_QUERY_LENGTH = 100;
     static final Set<String> CREATE_PROPERTIES = Set.of("name", "taxId", "contactName", "phone", "email", "address",
         "supplyType", "category", "paymentTerm", "creditTermDays", "status", "notes");
@@ -128,6 +134,36 @@ public class SupplierGatewayController {
             }
             return unary("CreateSupplier", observer -> client.createSupplier(request, authorization, observer),
                 HttpStatus.CREATED, CREATED_MESSAGE, SupplierRestMapper::supplier);
+        });
+    }
+
+    /**
+     * Importa un lote (Excel leído en el navegador): {@code rows}, entre 1 y 100 con el cuerpo del alta. Todo o
+     * nada; omite los que ya existen, así que repetirla no duplica. Con {@code validateOnly} solo comprueba. Exige
+     * {@code SUPPLIERS_CREATE}.
+     */
+    @PostMapping("/import")
+    public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            long id = shape.companyId(companyId);
+            var request = ImportSuppliersRequest.newBuilder()
+                .setCompanyId(id)
+                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
+                .addAllRows(shape.importRows(json, ImportRows.MAX, CREATE_PROPERTIES,
+                    (row, rowShape) -> supplierRequest(id, row, rowShape)))
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("ImportSuppliers", observer -> client.importSuppliers(request, authorization, observer),
+                HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
+                (ImportSuppliersResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
         });
     }
 

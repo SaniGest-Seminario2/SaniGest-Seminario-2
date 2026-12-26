@@ -49,7 +49,12 @@ export function SuppliersListPage() {
   return (
     <>
       <PageHeader title="Proveedores" description="Consulta la información de proveedores."
-        actions={canCreate && <LinkButton variant="primary" to="/suppliers/new" state={from}>+ Nuevo proveedor</LinkButton>} />
+        actions={canCreate && (
+          <>
+            <LinkButton to="/suppliers/import" state={from}>Importar desde Excel</LinkButton>
+            <LinkButton variant="primary" to="/suppliers/new" state={from}>+ Nuevo proveedor</LinkButton>
+          </>
+        )} />
       <ListPanel
         caption="Proveedores"
         search={{ value: list.searchText, onChange: list.setSearchText }}

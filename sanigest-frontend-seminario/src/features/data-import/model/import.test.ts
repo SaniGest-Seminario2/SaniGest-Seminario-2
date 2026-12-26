@@ -4,6 +4,7 @@ import { ONLY_PRODUCT, productImport, PRODUCT_COLUMNS } from '@/features/product
 import { PAYABLE_COLUMNS, payableImport } from '@/features/payables/model/importSpec'
 import { CUSTOMER_REQUIRED, RECEIVABLE_COLUMNS, receivableImport } from '@/features/receivables/model/importSpec'
 import { DATE_IN_FUTURE, DUE_BEFORE_DATE, ITBIS_OVER_BALANCE, NOT_AN_AMOUNT, POSITIVE } from '@/features/shared-ledger/model/openingBalance'
+import { ONLY_CREDIT, SUPPLIER_COLUMNS, supplierImport } from '@/features/suppliers/model/importSpec'
 import { AMBIGUOUS_AMOUNT, dateOf, INVALID_DATE } from './values'
 import { importRows, type CheckedRow } from './importer'
 import { EMPTY_FILE, fold, missingColumns, readContent, templateSheets } from './columns'
@@ -39,7 +40,7 @@ describe('columnas', () => {
   })
 
   it.each([
-    ['clientes', CUSTOMER_COLUMNS], ['artículos', PRODUCT_COLUMNS], ['saldos por cobrar', RECEIVABLE_COLUMNS], ['saldos por pagar', PAYABLE_COLUMNS],
+    ['clientes', CUSTOMER_COLUMNS], ['proveedores', SUPPLIER_COLUMNS], ['artículos', PRODUCT_COLUMNS], ['saldos por cobrar', RECEIVABLE_COLUMNS], ['saldos por pagar', PAYABLE_COLUMNS],
   ] as const)('la plantilla de %s se puede leer y cabe en las listas de Excel', (_name, columns) => {
     const [first, help] = templateSheets('Hoja', columns)
     const headers = first.columns.map((c) => c.header)
@@ -71,6 +72,33 @@ describe('clientes', () => {
     expect(customer({ Nombre: 'Ana', 'Condición de pago': 'Crédito', Comprobante: 'B01', RNC: '' }))
       .toEqual({ errors: { primaryPhone: expect.any(String), taxId: expect.any(String) } })
     expect(customer({ Nombre: '', RNC: '123' })).toEqual({ errors: { fullName: 'Es obligatorio', taxId: expect.any(String) } })
+  })
+})
+
+describe('proveedores', () => {
+  const supplier = (cells: Record<string, string>) => {
+    const { rows: [{ values, errors }] } = readContent(sheet(Object.keys(cells), Object.values(cells)), SUPPLIER_COLUMNS)
+    expect(errors).toEqual({})
+    return supplierImport.parse(values)
+  }
+
+  it('el ejemplo de la plantilla es un proveedor válido', () => {
+    expect(supplier(Object.fromEntries(SUPPLIER_COLUMNS.map((c) => [c.header, c.example])))).toMatchObject({
+      request: { taxId: '401007551', supplyType: 'PRODUCTS', category: 'MATERIALS_AND_SUPPLIES', paymentTerm: 'CREDIT', creditTermDays: 30 },
+    })
+  })
+
+  it('basta el nombre y el documento, con los ceros que Excel quita a la cédula', () => {
+    expect(supplier({ Suplidor: 'Ana', Cédula: '113918205' })).toEqual({
+      request: { name: 'Ana', taxId: '00113918205', supplyType: 'BOTH', category: 'OTHER', paymentTerm: 'CASH', status: 'ACTIVE' },
+    })
+  })
+
+  it('aplica las reglas del alta', () => {
+    expect(supplier({ Nombre: 'Ana', RNC: '' })).toEqual({ errors: { taxId: 'Es obligatorio' } })
+    expect(supplier({ Nombre: 'Ana', RNC: '401007551', Condición: 'Crédito', Plazo: '' }))
+      .toEqual({ errors: { creditTermDays: expect.any(String), phone: expect.any(String) } })
+    expect(supplier({ Nombre: 'Ana', RNC: '401007551', Plazo: '30' })).toEqual({ errors: { creditTermDays: ONLY_CREDIT } })
   })
 })
 

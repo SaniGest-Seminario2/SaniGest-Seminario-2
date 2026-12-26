@@ -3,6 +3,7 @@ package com.sanigest.purchasing.mappers;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -65,6 +66,17 @@ class SupplierGrpcMapperTest {
         assertTrue(e.getMessage().contains("email: Debe ser un correo electrónico válido"), e.getMessage());
         assertTrue(e.getMessage().contains("phone: Debe ser un teléfono válido"), e.getMessage());
         assertTrue(e.getMessage().contains("contactName: Debe tener como máximo 150 caracteres"), e.getMessage());
+    }
+
+    @Test
+    void importedRowsBelongToTheCompanyOfTheRequest() {
+        var row = CreateSupplierRequest.newBuilder().setCompanyId(99).setName("Sol").build();
+        var request = ImportSuppliersRequest.newBuilder().setCompanyId(10).addRows(row);
+        assertEquals(10, mapper.toCommands(request.build()).get(0).companyId());
+
+        request.addRows(row.toBuilder().clearName());
+        var e = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
+        assertEquals("rows[1].name: Es obligatorio", e.getMessage());
     }
 
     @Test

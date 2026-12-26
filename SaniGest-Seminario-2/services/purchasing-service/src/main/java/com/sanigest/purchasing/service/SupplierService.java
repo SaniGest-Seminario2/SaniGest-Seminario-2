@@ -3,6 +3,7 @@ package com.sanigest.purchasing.service;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.ImportResult;
 import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierBalance;
 import com.sanigest.purchasing.dtos.SupplierQuery;
@@ -16,6 +17,8 @@ import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.repository.SupplierSpecifications;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,6 +68,34 @@ public class SupplierService {
         } catch (DataIntegrityViolationException e) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
         }
+    }
+
+    /**
+     * Alta de varios proveedores en una transacción, omitiendo los que ya existen con el mismo documento (obligatorio en
+     * el alta: {@code SupplierPolicy}). Uno repetido dentro de {@code rows} se registra una vez. Las importaciones de una
+     * empresa se serializan: repetir una que aún no terminó tampoco duplica.
+     *
+     * @param validateOnly comprueba sin registrar nada
+     */
+    @Transactional
+    public ImportResult importAll(long companyId, List<CreateSupplierCommand> rows, UUID actorId,
+            boolean validateOnly) {
+        if (!validateOnly) {
+            purchases.lock("import-suppliers-" + companyId);
+        }
+        var taxIds = repository.findByCompanyIdAndTaxIdIn(companyId,
+                rows.stream().map(CreateSupplierCommand::taxId).toList()).stream()
+            .map(Supplier::getTaxId).collect(Collectors.toCollection(HashSet::new));
+        var existing = new ArrayList<Integer>();
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.get(i);
+            if (!taxIds.add(row.taxId())) {
+                existing.add(i);
+            } else if (!validateOnly) {
+                create(row, actorId);
+            }
+        }
+        return new ImportResult(rows.size() - existing.size(), existing);
     }
 
     @Transactional(readOnly = true)

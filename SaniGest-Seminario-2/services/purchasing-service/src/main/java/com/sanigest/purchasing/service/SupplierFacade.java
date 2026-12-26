@@ -1,8 +1,10 @@
 package com.sanigest.purchasing.service;
 
+import com.sanigest.errors.ImportRows;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.ImportResult;
 import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierDetail;
 import com.sanigest.purchasing.dtos.SupplierQuery;
@@ -15,6 +17,7 @@ import com.sanigest.purchasing.policy.SupplierPolicy;
 import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -48,6 +51,15 @@ public class SupplierFacade {
         permissions.requirePermission(normalized.companyId(), PurchasingPermission.SUPPLIERS_CREATE.name(),
             authorization);
         return service.create(normalized, actor.userId());
+    }
+
+    /** Importación: las mismas reglas y el mismo permiso que el alta, comprobados una vez para todas las filas. */
+    public ImportResult importAll(long companyId, List<CreateSupplierCommand> rows, boolean validateOnly,
+            String authorization) {
+        var normalized = ImportRows.map(rows, SupplierPolicy::apply);
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(companyId, PurchasingPermission.SUPPLIERS_CREATE.name(), authorization);
+        return service.importAll(companyId, normalized, actor.userId(), validateOnly);
     }
 
     /**

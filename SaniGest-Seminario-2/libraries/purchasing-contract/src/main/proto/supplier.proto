@@ -20,6 +20,9 @@ service SupplierService {
   // del alta). Concurrencia optimista: si `version` no es la vigente devuelve ALREADY_EXISTS, igual que si el documento
   // es de otro proveedor de la empresa. Escritura: el cliente no debe reintentarla automáticamente.
   rpc UpdateSupplier(UpdateSupplierRequest) returns (SupplierResponse);
+  // Alta de varios proveedores a la vez (importación desde Excel). Exige SUPPLIERS_CREATE. Todo o nada: con alguna fila
+  // inválida no registra ninguna. Omite los que ya existen (mismo documento), así que repetirla no duplica.
+  rpc ImportSuppliers(ImportSuppliersRequest) returns (ImportSuppliersResponse);
 }
 
 enum SupplyType {
@@ -112,6 +115,18 @@ message SupplierResponse {
   int64 version = 18;                         // Bloqueo optimista; 0 al crearlo
   string outstanding_balance = 19;            // Lo que se le debe (Cuentas por pagar); vacío sin PAYABLES_READ y en el alta
 }
+
+// SENSIBLE: datos de contacto.
+message ImportSuppliersRequest {
+  int64 company_id = 1;                       // Manda sobre el company_id de cada fila
+  repeated CreateSupplierRequest rows = 2;    // Entre 1 y 100
+  bool validate_only = 3;                     // Comprueba sin registrar nada
+}
+
+message ImportSuppliersResponse {
+  int32 new_count = 1;                        // Registrados; con validate_only, los que se registrarían
+  repeated int32 existing_rows = 2;           // Posición (base 0) de los omitidos porque ya existían
+}
 
 message ListSuppliersRequest {
   int64 company_id = 1;
