@@ -51,6 +51,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -147,10 +148,6 @@ public class InvoiceGrpcMapper {
 
     private InvoiceCommand toValues(InvoiceInput input, ValidationErrors errors) {
         if (input.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-        var lines = new ArrayList<InvoiceLineCommand>();
-        for (int i = 0; i < input.getLinesCount(); i++) {
-            lines.add(line(input.getLines(i), "lines[" + i + "].", errors));
-        }
         var values = new InvoiceCommand(
             input.getCompanyId(),
             uuid(input.getCustomerId(), "customerId", errors),
@@ -161,13 +158,21 @@ public class InvoiceGrpcMapper {
             date(input.getDueDate(), "dueDate", errors),
             blankToNull(input.getNotes()),
             toDomain(InvoiceStatus.class, input.getStatus(), STATUS, null, "status", errors),
-            lines,
+            lines(input.getLinesList(), errors),
             new CashPayment(
                 toDomain(PaymentMethod.class, input.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
                 uuid(input.getPaymentAccountId(), "paymentAccount", errors),
                 blankToNull(input.getPaymentReference())));
         InvoicePolicy.validate(values, errors);
         return values;
+    }
+
+    static List<InvoiceLineCommand> lines(List<InvoiceLineInput> input, ValidationErrors errors) {
+        var lines = new ArrayList<InvoiceLineCommand>();
+        for (int i = 0; i < input.size(); i++) {
+            lines.add(line(input.get(i), "lines[" + i + "].", errors));
+        }
+        return lines;
     }
 
     private static InvoiceLineCommand line(InvoiceLineInput line, String path, ValidationErrors errors) {
@@ -299,6 +304,7 @@ public class InvoiceGrpcMapper {
             .setCreatedBy(i.getCreatedBy().toString())
             .setVersion(i.getVersion());
         if (i.getIssuerDetails() != null) builder.setIssuer(issuer(i.getIssuerDetails()));
+        if (i.getQuoteId() != null) builder.setQuoteId(i.getQuoteId().toString()).setQuoteNumber(i.getQuoteNumber());
         if (i.getNcfExpiresOn() != null) builder.setNcfExpiresOn(i.getNcfExpiresOn().toString());
         if (i.getPaymentMethod() != null) {
             builder.setPaymentMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD,

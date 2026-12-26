@@ -30,9 +30,7 @@ import com.sanigest.grpc.company.ClosedMonths;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.Optional;
@@ -59,12 +57,7 @@ public class InvoiceFacade {
 
     private static final Logger log = LoggerFactory.getLogger(InvoiceFacade.class);
 
-    static final String CUSTOMER_NOT_FOUND = "El cliente no existe en la empresa";
-    static final String CUSTOMER_INACTIVE = "El cliente está inactivo";
     static final String TAX_ID_REQUIRED = "El crédito fiscal exige que el cliente tenga RNC o cédula";
-    static final String PRODUCT_NOT_FOUND = "El producto no existe en la empresa";
-    static final String PRODUCT_TYPE = "Debe ser un producto o un servicio";
-    static final String PRODUCT_INACTIVE = "El producto está inactivo";
     static final String INSUFFICIENT_STOCK = "Existencias insuficientes: disponibles ";
     static final String FUTURE_DATE = "No puede ser posterior a hoy";
     static final String DUPLICATE_SUBMISSION = "La factura ya se está registrando; recargue el listado";
@@ -73,20 +66,24 @@ public class InvoiceFacade {
     private final CompanyPermissionClient permissions;
     private final CustomerLookupClient customers;
     private final CatalogProductClient products;
+    private final SaleReferences lookups;
     private final InvoiceSenderClient senders;
     private final InvoiceService service;
+    private final QuoteService quotes;
     private final BusinessCalendar calendar;
     private final ElectronicInvoicing electronic;
 
     public InvoiceFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
             CustomerLookupClient customers, CatalogProductClient products, InvoiceSenderClient senders,
-            InvoiceService service, BusinessCalendar calendar, ElectronicInvoicing electronic) {
+            InvoiceService service, QuoteService quotes, BusinessCalendar calendar, ElectronicInvoicing electronic) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.customers = customers;
         this.products = products;
+        this.lookups = new SaleReferences(customers, products);
         this.senders = senders;
         this.service = service;
+        this.quotes = quotes;
         this.calendar = calendar;
         this.electronic = electronic;
     }
@@ -104,7 +101,7 @@ public class InvoiceFacade {
         if (existing.isPresent()) {
             return existing.get();
         }
-        var references = references(values, terms.closedMonths(), authorization);
+        var references = references(values, terms.closedMonths(), Map.of(), authorization);
         var sender = sender(values, authorization);
         var mailing = mailing(sender, references.customer());
         var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), terms.invoicesPerMonth(),
@@ -155,7 +152,10 @@ public class InvoiceFacade {
         if (current.getStatus() != InvoiceStatus.DRAFT) {
             throw InvoiceService.alreadyIssued();
         }
-        var references = references(values, terms.closedMonths(), authorization);
+        // Lo cotizado se respeta aunque el precio del catálogo haya cambiado; lo que no se cotizó usa el del catálogo.
+        Map<UUID, BigDecimal> quoted = current.getQuoteId() == null ? Map.of()
+            : quotes.prices(values.companyId(), current.getQuoteId());
+        var references = references(values, terms.closedMonths(), quoted, authorization);
         var sender = sender(values, authorization);
         var mailing = mailing(sender, references.customer());
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
@@ -227,7 +227,7 @@ public class InvoiceFacade {
         permissions.requirePermission(companyId, BillingPermission.INVOICES_RESEND.name(), authorization);
         var invoice = service.get(companyId, invoiceId);
         var customer = customers.find(companyId, invoice.getCustomerId(), authorization)
-            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, "customerId: " + CUSTOMER_NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, "customerId: " + SaleReferences.CUSTOMER_NOT_FOUND));
         if (invoice.getReceiptType().requiresCustomerTaxId() && customer.taxId() == null) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "receiptType: " + TAX_ID_REQUIRED);
         }
@@ -253,41 +253,21 @@ public class InvoiceFacade {
         return sender == null ? null : sender.issuer(electronic.available());
     }
 
-    /** @param values los campos de la factura con el precio unitario del catálogo en cada línea */
+    /** @param values los campos de la factura con el precio unitario del catálogo, o el cotizado, en cada línea */
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> products, InvoiceCommand values) {}
 
     /**
      * Cliente y productos de la factura, comprobados en sus servicios. Todos los errores se informan juntos: el cliente
      * en {@code customerId} o {@code receiptType}, cada producto en las líneas que lo usan.
      */
-    private References references(InvoiceCommand values, ClosedMonths closedMonths, String authorization) {
+    private References references(InvoiceCommand values, ClosedMonths closedMonths, Map<UUID, BigDecimal> quoted,
+            String authorization) {
         var errors = new ValidationErrors();
-        var customer = customers.find(values.companyId(), values.customerId(), authorization);
-        if (customer.isEmpty()) {
-            errors.reject("customerId", CUSTOMER_NOT_FOUND);
-        } else if (!customer.get().active()) {
-            errors.reject("customerId", CUSTOMER_INACTIVE);
-        } else if (values.receiptType().requiresCustomerTaxId() && customer.get().taxId() == null) {
+        var customer = lookups.customer(values.companyId(), values.customerId(), authorization, errors);
+        if (customer.isPresent() && values.receiptType().requiresCustomerTaxId() && customer.get().taxId() == null) {
             errors.reject("receiptType", TAX_ID_REQUIRED);
         }
-
-        var lineIndexes = new LinkedHashMap<UUID, List<Integer>>();
-        for (int i = 0; i < values.lines().size(); i++) {
-            lineIndexes.computeIfAbsent(values.lines().get(i).productId(), id -> new ArrayList<>()).add(i);
-        }
-        var items = new LinkedHashMap<UUID, CatalogItem>();
-        lineIndexes.forEach((productId, indexes) -> {
-            var item = products.find(values.companyId(), productId, authorization);
-            String problem = item.isEmpty() ? PRODUCT_NOT_FOUND
-                : item.get().type() == null ? PRODUCT_TYPE
-                : !item.get().active() ? PRODUCT_INACTIVE
-                : null;
-            if (problem == null) {
-                items.put(productId, item.get());
-            } else {
-                indexes.forEach(i -> errors.reject("lines[" + i + "].productId", problem));
-            }
-        });
+        var items = lookups.items(values.companyId(), values.lines(), authorization, errors);
         if (values.status() == InvoiceStatus.ISSUED) {
             // El NCF se asigna al emitir: no puede llevar una fecha futura ni de un mes cerrado. Un borrador puede guardarse
             // con cualquiera.
@@ -301,31 +281,22 @@ public class InvoiceFacade {
             });
             rejectInsufficientStock(values, shortages, errors);
         }
-        if (errors.hasErrors()) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
-        }
-        var priced = withCatalogPrices(values, items);
+        SaleReferences.throwIfInvalid(errors);
+        var prices = SaleReferences.prices(items);
+        prices.putAll(quoted);
+        var priced = withPrices(values, prices);
         return new References(customer.get(), items, priced);
     }
 
     /**
-     * El precio unitario de cada línea es el del catálogo, no el que envía el cliente: quien factura no puede cambiarlo
-     * (para rebajar está el descuento por línea). Con los precios del catálogo se vuelven a comprobar los máximos.
+     * El precio unitario de cada línea es el del catálogo o el cotizado, no el que envía el cliente: quien factura no puede
+     * cambiarlo (para rebajar está el descuento por línea). Con esos precios se vuelven a comprobar los máximos.
      */
-    private static InvoiceCommand withCatalogPrices(InvoiceCommand values, Map<UUID, CatalogItem> items) {
-        var prices = new LinkedHashMap<UUID, BigDecimal>();
-        items.forEach((id, item) -> {
-            if (item.price() == null) {
-                throw new ServiceException(ErrorCode.INTERNAL, "No se pudo obtener el precio del artículo en el catálogo");
-            }
-            prices.put(id, item.price());
-        });
+    private static InvoiceCommand withPrices(InvoiceCommand values, Map<UUID, BigDecimal> prices) {
         var priced = values.withUnitPrices(prices);
         var errors = new ValidationErrors();
         InvoicePolicy.validate(priced, errors);
-        if (errors.hasErrors()) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
-        }
+        SaleReferences.throwIfInvalid(errors);
         return priced;
     }
 

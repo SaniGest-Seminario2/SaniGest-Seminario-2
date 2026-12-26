@@ -7,7 +7,7 @@ package com.sanigest.billing.enums;
  * <p>
  * No existe {@code INVOICES_UPDATE}: editar un borrador exige {@code INVOICES_CREATE} (quien puede crearlo puede
  * corregirlo antes de emitir). {@code INVOICES_CANCEL} permite emitir notas de crédito: anular una
- * factura es acreditarla entera.
+ * factura es acreditarla entera. Las cotizaciones usan los dos primeros: quien factura es quien cotiza.
  * <p>
  * Cuentas por cobrar: {@code RECEIVABLES_READ} (listado y ficha), {@code PAYMENTS_READ} (historial de cobros) y
  * {@code PAYMENTS_CREATE} (registrar un cobro). {@code RECEIVABLES_MANAGE} y {@code PAYMENTS_CANCEL} aún no tienen

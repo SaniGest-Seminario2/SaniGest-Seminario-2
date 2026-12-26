@@ -59,6 +59,16 @@ export type InvoiceFormValues = CashPaymentValues & {
   lines: InvoiceLineFormValues[]
 }
 
+/** Líneas de una factura o cotización. */
+export const saleLinesField = (quantityDecimals: number) => z.array(z.object({
+  productId: z.string().min(1, PRODUCT_REQUIRED),
+  quantity: quantityField(quantityDecimals),
+  unitPrice: moneyField(),
+  // Vacío = sin descuento: el payload lo omite (el servidor lo toma como 0).
+  discountPercent: z.string().trim().refine((v) => v === '' || isPercent(v), PERCENT_MESSAGE),
+  itbis: z.string().refine(isItbisOption, ITBIS_MESSAGE),
+}), { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX)
+
 /**
  * Reglas del contrato, compartidas por el formulario y el mock. `quantityDecimals` viene de la configuración de la
  * empresa. Un borrador se valida igual que una factura emitida, salvo el medio de pago y la cuenta (`cashPaymentIssues`).
@@ -72,14 +82,7 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
   dueDate: z.string().trim(),
   ...cashPaymentShape,
   notes: optionalText(NOTES_MAX),
-  lines: z.array(z.object({
-    productId: z.string().min(1, PRODUCT_REQUIRED),
-    quantity: quantityField(quantityDecimals),
-    unitPrice: moneyField(),
-    // Vacío = sin descuento: el payload lo omite (el servidor lo toma como 0).
-    discountPercent: z.string().trim().refine((v) => v === '' || isPercent(v), PERCENT_MESSAGE),
-    itbis: z.string().refine(isItbisOption, ITBIS_MESSAGE),
-  }), { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX),
+  lines: saleLinesField(quantityDecimals),
 }).superRefine((v, ctx) => {
   const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
   if (v.paymentCondition === 'CREDIT') {
@@ -92,9 +95,9 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
 
 export type InvoiceFormOutput = z.output<ReturnType<typeof invoiceSchema>>
 
-/** Borrador con un cliente o producto que ya no está activo: el servidor lo rechazaría al emitir. */
-export const inactiveCustomerNote = (name: string) => `El cliente "${name}" ya no está activo: cámbialo antes de emitir.`
-export const inactiveProductNote = (name: string) => `"${name}" ya no está activo en el catálogo: cámbialo antes de emitir.`
+/** Documento con un cliente o producto que ya no está activo: el servidor lo rechazaría al guardar. */
+export const inactiveCustomerNote = (name: string) => `El cliente "${name}" ya no está activo: cámbialo antes de guardar.`
+export const inactiveProductNote = (name: string) => `"${name}" ya no está activo en el catálogo: cámbialo antes de guardar.`
 
 export const emptyInvoiceLine = (itbis: string): InvoiceLineFormValues => ({
   productId: '', quantity: '1', unitPrice: '0.00', discountPercent: '0', itbis,
@@ -110,8 +113,11 @@ export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: strin
 
 const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbis'] as const
 
+export const LINE_FORM_FIELDS = [
+  'lines', ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),
+]
+
 /** Campos que pueden recibir un error del servidor; el resto va al aviso general. */
 export const INVOICE_FORM_FIELDS = [
-  'customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'lines',
-  ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),
+  'customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', ...LINE_FORM_FIELDS,
 ] as Path<InvoiceFormValues>[]

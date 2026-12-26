@@ -47,8 +47,9 @@ class InvoiceFacadeTest {
     private final InvoiceSenderClient senders = mock(InvoiceSenderClient.class);
     private final InvoiceService service = mock(InvoiceService.class);
     private final BusinessCalendar calendar = mock(BusinessCalendar.class);
+    private final QuoteService quotes = mock(QuoteService.class);
     private final InvoiceFacade facade = new InvoiceFacade(users, permissions, customers, products, senders, service,
-        calendar, new com.sanigest.billing.config.ElectronicInvoicing(null));
+        quotes, calendar, new com.sanigest.billing.config.ElectronicInvoicing(null));
 
     @BeforeEach
     void defaults() {
@@ -87,6 +88,23 @@ class InvoiceFacadeTest {
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
         verify(service, never()).create(any(), any(), any(), any(), any());
         return e;
+    }
+
+    @Test
+    void aDraftFromAQuoteKeepsTheQuotedPriceAndTheRestUsesTheCatalog() {
+        var draft = mock(Invoice.class);
+        when(draft.getStatus()).thenReturn(InvoiceStatus.DRAFT);
+        when(draft.getQuoteId()).thenReturn(KEY);
+        when(service.get(10, ID)).thenReturn(draft);
+        when(quotes.prices(10, KEY)).thenReturn(java.util.Map.of(PRODUCT, new java.math.BigDecimal("900.00")));
+
+        facade.update(new UpdateInvoiceCommand(ID, 0, invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CASH)), TOKEN);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(UpdateInvoiceCommand.class);
+        verify(service).update(saved.capture(), any(), any(), any());
+        assertEquals(new java.math.BigDecimal("900.00"), saved.getValue().values().lines().get(0).unitPrice());
+        assertEquals(new java.math.BigDecimal("500"), saved.getValue().values().lines().get(1).unitPrice());
     }
 
     private static final InvoiceCustomer WITH_EMAIL = new InvoiceCustomer(CUSTOMER, "Comercial Duarte SRL",
@@ -139,7 +157,7 @@ class InvoiceFacadeTest {
         var captor = org.mockito.ArgumentCaptor.forClass(CreateInvoiceCommand.class);
 
         facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
-        new InvoiceFacade(users, permissions, customers, products, senders, service, calendar,
+        new InvoiceFacade(users, permissions, customers, products, senders, service, quotes, calendar,
             new com.sanigest.billing.config.ElectronicInvoicing(mock(com.sanigest.billing.client.ElectronicInvoiceProvider.class)))
             .create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
 
@@ -236,12 +254,12 @@ class InvoiceFacadeTest {
     @Test
     void rejectsAMissingOrInactiveCustomer() {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.empty());
-        assertEquals("customerId: " + InvoiceFacade.CUSTOMER_NOT_FOUND,
+        assertEquals("customerId: " + SaleReferences.CUSTOMER_NOT_FOUND,
             invalid(InvoiceReceiptType.CONSUMIDOR_FINAL).getMessage());
 
         when(customers.find(10, CUSTOMER, TOKEN))
             .thenReturn(Optional.of(new InvoiceCustomer(CUSTOMER, "Inactivo", null, false)));
-        assertEquals("customerId: " + InvoiceFacade.CUSTOMER_INACTIVE,
+        assertEquals("customerId: " + SaleReferences.CUSTOMER_INACTIVE,
             invalid(InvoiceReceiptType.CONSUMIDOR_FINAL).getMessage());
     }
 
@@ -252,8 +270,8 @@ class InvoiceFacadeTest {
             .thenReturn(Optional.of(new CatalogItem("Viejo", ProductType.SERVICE, false)));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertTrue(e.getMessage().contains("lines[0].productId: " + InvoiceFacade.PRODUCT_NOT_FOUND), e.getMessage());
-        assertTrue(e.getMessage().contains("lines[1].productId: " + InvoiceFacade.PRODUCT_INACTIVE), e.getMessage());
+        assertTrue(e.getMessage().contains("lines[0].productId: " + SaleReferences.PRODUCT_NOT_FOUND), e.getMessage());
+        assertTrue(e.getMessage().contains("lines[1].productId: " + SaleReferences.PRODUCT_INACTIVE), e.getMessage());
     }
 
     // === Existencias al emitir ===

@@ -8,6 +8,7 @@ import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Reglas de negocio de una factura, iguales para borradores y emitidas. Sin estado ni dependencias: acumula los errores
@@ -41,9 +42,7 @@ public final class InvoicePolicy {
         required(c.paymentCondition(), "paymentCondition", errors);
         required(c.issueDate(), "issueDate", errors);
         required(c.status(), "status", errors);
-        if (c.notes() != null && c.notes().length() > MAX_NOTES) {
-            errors.reject("notes", "Debe tener como máximo " + MAX_NOTES + " caracteres");
-        }
+        notes(c.notes(), errors);
 
         if (c.paymentCondition() == PaymentCondition.CREDIT) {
             required(c.dueDate(), "dueDate", errors);
@@ -55,7 +54,13 @@ public final class InvoicePolicy {
         }
         cashPayment(c, errors);
 
-        lines(c, errors);
+        lines(c.lines(), errors);
+    }
+
+    static void notes(String notes, ValidationErrors errors) {
+        if (notes != null && notes.length() > MAX_NOTES) {
+            errors.reject("notes", "Debe tener como máximo " + MAX_NOTES + " caracteres");
+        }
     }
 
     /** Una emitida de contado dice cómo y dónde se cobró; un borrador puede dejarlo para después. */
@@ -79,14 +84,14 @@ public final class InvoicePolicy {
         }
     }
 
-    private static void lines(InvoiceCommand c, ValidationErrors errors) {
-        if (c.lines().isEmpty() || c.lines().size() > MAX_LINES) {
+    static void lines(List<InvoiceLineCommand> lines, ValidationErrors errors) {
+        if (lines.isEmpty() || lines.size() > MAX_LINES) {
             errors.reject("lines", "Debe tener entre 1 y " + MAX_LINES + " líneas");
             return;
         }
         var amounts = new ArrayList<InvoiceCalculator.Amounts>();
-        for (int i = 0; i < c.lines().size(); i++) {
-            InvoiceLineCommand line = c.lines().get(i);
+        for (int i = 0; i < lines.size(); i++) {
+            InvoiceLineCommand line = lines.get(i);
             String path = "lines[" + i + "].";
             required(line.productId(), path + "productId", errors);
             boolean ok = positive(line.quantity(), path + "quantity", errors)
@@ -108,7 +113,7 @@ public final class InvoicePolicy {
                 }
             }
         }
-        if (amounts.size() == c.lines().size()
+        if (amounts.size() == lines.size()
                 && InvoiceCalculator.sum(amounts).subtotal().compareTo(MAX_AMOUNT) >= 0) {
             errors.reject("lines", "El total excede el máximo permitido");
         }

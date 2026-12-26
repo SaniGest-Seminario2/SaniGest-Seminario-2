@@ -104,7 +104,7 @@ public class CompanySettingsService {
         return new InvoiceSenderView(companyId, displayName, company.getEmail() == null ? "" : company.getEmail(),
             emailIncluded && documents.emailInvoiceOnIssue(), documents.invoiceFooter(), company.getTaxId(),
             values.fiscal().invoicingMode() == InvoicingMode.ELECTRONIC, company.getLegalName(), company.getAddress(),
-            company.getMunicipality(), company.getProvince());
+            company.getMunicipality(), company.getProvince(), documents.quotePrefix());
     }
 
     private CompanySettingsView defaults(Long companyId) {

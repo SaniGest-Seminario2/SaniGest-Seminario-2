@@ -50,6 +50,7 @@ Leer el documento del área antes de modificarla.
 - [electronic-invoicing.md](electronic-invoicing.md) — Facturación electrónica: e-NCF, rangos, envío a la DGII y simulador.
 - [received-invoice-api.md](received-invoice-api.md) — Facturas electrónicas que envían los proveedores: respuesta y registro de la compra.
 - [receivable-api.md](receivable-api.md) — Cuentas por cobrar y cobros (billing-service).
+- [quote-api.md](quote-api.md) — Cotizaciones y su conversión en factura (billing-service).
 - [sale-api.md](sale-api.md) — Ventas: consulta de facturas emitidas (billing-service).
 - [cash-api.md](cash-api.md) — Caja: turnos, cobros en caja, arqueo y cierre (billing-service).
 - [movement-api.md](movement-api.md) — Ingresos y egresos: cobros, pagos y movimientos manuales (billing-service).
