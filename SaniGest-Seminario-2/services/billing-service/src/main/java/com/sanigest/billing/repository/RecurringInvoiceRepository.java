@@ -1,0 +1,59 @@
+package com.sanigest.billing.repository;
+
+import com.sanigest.billing.dtos.RecurringInvoiceQuery;
+import com.sanigest.billing.entity.RecurringInvoice;
+import com.sanigest.billing.utils.SearchText;
+
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.Predicate;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.data.domain.Limit;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+/** Las consultas de usuario reciben {@code companyId}; las de la tarea automática recorren todas las empresas. */
+public interface RecurringInvoiceRepository extends JpaRepository<RecurringInvoice, UUID>,
+        JpaSpecificationExecutor<RecurringInvoice> {
+
+    Optional<RecurringInvoice> findByCompanyIdAndId(long companyId, UUID id);
+
+    Optional<RecurringInvoice> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM RecurringInvoice r WHERE r.companyId = :companyId AND r.id = :id")
+    Optional<RecurringInvoice> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
+
+    /** {@code FOR UPDATE}: dos instancias del servicio no crean dos borradores de la misma fecha. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM RecurringInvoice r WHERE r.id = :id")
+    Optional<RecurringInvoice> findByIdForUpdate(@Param("id") UUID id);
+
+    @Query("""
+        SELECT r.id FROM RecurringInvoice r
+        WHERE r.status = com.sanigest.billing.enums.RecurringInvoiceStatus.ACTIVE AND r.nextDate <= :today
+        ORDER BY r.nextDate, r.id""")
+    List<UUID> findDueIds(@Param("today") LocalDate today, Limit limit);
+
+    static Specification<RecurringInvoice> matching(RecurringInvoiceQuery query) {
+        return (root, criteria, cb) -> {
+            var predicates = new ArrayList<Predicate>();
+            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
+            if (query.status() != null) predicates.add(cb.equal(root.get("status"), query.status()));
+            String text = SearchText.key(query.text());
+            if (!text.isEmpty()) {
+                predicates.add(cb.like(root.get("searchText"), "%" + InvoiceSpecifications.escape(text) + "%", '\\'));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+}

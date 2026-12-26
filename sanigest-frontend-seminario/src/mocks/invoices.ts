@@ -12,11 +12,12 @@ import {
   CASH_PAYMENT_FIELDS, cashPaymentIssues, ONLY_CASH, type CashPaymentValues,
 } from '@/features/shared-ledger/model/cashPayment'
 import type { QuoteDetail } from '@/features/quotes/model/types'
+import type { RecurringDetail } from '@/features/recurring-invoices/model/types'
 import type { ProductType, ProductUnit } from '@/features/products/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
 import { REQUIRED } from '@/shared/forms/fieldSchemas'
-import { todayIso } from '@/shared/lib/businessDate'
+import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { toApiPath } from '@/shared/forms/fieldPaths'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { addMoney, calculateLineAmounts, halfOf, subtractMoney, sumAmounts } from '@/shared/lib/decimal'
@@ -62,6 +63,8 @@ type Stored = {
   creditNotes?: CreditNote[]
   /** Cotización de la que salió, con sus precios por producto. */
   quote?: { id: string; number: string; prices: Record<string, string> }
+  /** Factura recurrente que la creó. */
+  recurring?: { id: string; prices: Record<string, string> }
   /** Solo en la factura de ejemplo con cobro parcial. */
   balanceOverride?: string
   version: number
@@ -232,7 +235,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
     credited, isrWithheld: '0.00', itbisWithheld: '0.00', electronic: null,
-    quote: s.quote ? { id: s.quote.id, number: s.quote.number } : null,
+    quote: s.quote ? { id: s.quote.id, number: s.quote.number } : null, recurringInvoiceId: s.recurring?.id ?? null,
   }
 }
 
@@ -336,29 +339,43 @@ export function validateInvoice(companyId: number, raw: unknown):
   return { request: priced, customer }
 }
 
-/** Conversión de una cotización: un borrador con sus líneas y precios. */
-export function createMockDraftFromQuote(companyId: number, quote: QuoteDetail): { id: string; number: string } {
+const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((l) => [l.productId, l.unitPrice]))
+
+type DraftSource = Pick<InvoiceDetail, 'customerId' | 'customerName' | 'customerTaxId' | 'issueDate' | 'dueDate' | 'notes' | 'lines'>
+
+/** Un borrador con las líneas y precios de otro documento; a crédito si trae vencimiento. */
+function addDraft(companyId: number, source: DraftSource, origin: Pick<Stored, 'quote' | 'recurring'>): { id: string; number: string } {
   const current = companyStore(companyId)
   const now = new Date().toISOString()
   const draft: Stored = {
     id: crypto.randomUUID(), number: numberOf(current.nextNumber),
     request: {
-      customerId: quote.customerId, receiptType: quote.customerTaxId ? 'CREDITO_FISCAL' : 'CONSUMIDOR_FINAL', paymentCondition: 'CASH',
-      issueDate: todayIso(), status: 'DRAFT', ...(quote.notes ? { notes: quote.notes } : {}),
-      lines: quote.lines.map((l) => ({
+      customerId: source.customerId, receiptType: source.customerTaxId ? 'CREDITO_FISCAL' : 'CONSUMIDOR_FINAL',
+      paymentCondition: source.dueDate ? 'CREDIT' : 'CASH', issueDate: source.issueDate, status: 'DRAFT',
+      ...(source.dueDate ? { dueDate: source.dueDate } : {}), ...(source.notes ? { notes: source.notes } : {}),
+      lines: source.lines.map((l) => ({
         productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, discountPercent: l.discountPercent, itbisRate: l.itbisRate,
         ...(l.itbisExempt ? { itbisExempt: true as const } : {}),
       })),
     },
-    customerName: quote.customerName, customerTaxId: quote.customerTaxId,
-    products: quote.lines.map((l) => ({ name: l.productName, type: l.productType, unit: l.unit ?? undefined })),
-    ncf: null, version: 0, createdAt: now, updatedAt: now,
-    quote: { id: quote.id, number: quote.number, prices: Object.fromEntries(quote.lines.map((l) => [l.productId, l.unitPrice])) },
+    customerName: source.customerName, customerTaxId: source.customerTaxId,
+    products: source.lines.map((l) => ({ name: l.productName, type: l.productType, unit: l.unit ?? undefined })),
+    ncf: null, version: 0, createdAt: now, updatedAt: now, ...origin,
   }
   current.nextNumber += 1
   current.rows.push(draft)
   return { id: draft.id, number: draft.number }
 }
+
+export const createMockDraftFromQuote = (companyId: number, quote: QuoteDetail) =>
+  addDraft(companyId, { ...quote, issueDate: todayIso(), dueDate: null }, {
+    quote: { id: quote.id, number: quote.number, prices: pricesOf(quote.lines) },
+  })
+
+export const createMockDraftFromRecurring = (companyId: number, recurring: RecurringDetail, issueDate: string) =>
+  addDraft(companyId, { ...recurring, issueDate, dueDate: recurring.creditDays ? addDays(issueDate, recurring.creditDays) : null }, {
+    recurring: { id: recurring.id, prices: pricesOf(recurring.lines) },
+  })
 
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
 
@@ -493,9 +510,9 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       // Una factura emitida es inmutable; un borrador solo se edita con su versión actual.
       if (found.request.status === 'ISSUED' || version !== found.version) return maskedConflict()
       if (result.request.status === 'ISSUED' && isExhausted(current, result.request.receiptType)) return exhausted()
-      // Lo cotizado se respeta aunque el catálogo haya cambiado.
+      // Lo acordado se respeta aunque el catálogo haya cambiado.
       const saved = {
-        ...result.request, lines: result.request.lines.map((l) => ({ ...l, unitPrice: found.quote?.prices[l.productId] ?? l.unitPrice })),
+        ...result.request, lines: result.request.lines.map((l) => ({ ...l, unitPrice: (found.quote ?? found.recurring)?.prices[l.productId] ?? l.unitPrice })),
       }
       const updated: Stored = {
         ...found, request: saved, customerName: result.customer.fullName, customerTaxId: result.customer.taxId,

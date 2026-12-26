@@ -311,6 +311,7 @@ message InvoiceResponse {
   string itbis_withheld = 35;
   string quote_id = 36;                       // Cotización de la que salió (sus precios se respetan); vacío si no
   string quote_number = 37;
+  string recurring_invoice_id = 38;           // Factura recurrente que la creó (sus precios se respetan); vacío si no
 }
 
 // Datos de la empresa al emitir que exige la DGII en el documento impreso, además del nombre y el RNC. Vacíos sin valor.

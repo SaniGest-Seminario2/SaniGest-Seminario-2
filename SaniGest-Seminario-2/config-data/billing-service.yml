@@ -18,7 +18,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/movements.sql,classpath:db/credit-notes.sql,classpath:db/quotes.sql,classpath:db/sanigest-outbox.sql
+      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/movements.sql,classpath:db/credit-notes.sql,classpath:db/quotes.sql,classpath:db/recurring-invoices.sql,classpath:db/sanigest-outbox.sql
 
   security:
     oauth2:
@@ -55,6 +55,10 @@ management:
 billing:
   grpc:
     port: ${BILLING_GRPC_PORT:50056}
+  # Borradores de las facturas recurrentes (docs/recurring-invoice-api.md).
+  recurring:
+    enabled: ${RECURRING_INVOICES_ENABLED:true}
+    check-interval: ${RECURRING_INVOICES_CHECK_INTERVAL:1m}
   # Facturacion electronica (docs/electronic-invoicing.md). Proveedor: none (todo con NCF tradicional) o simulated (solo
   # desarrollo, sin validez fiscal). Un valor desconocido impide arrancar.
   electronic:
@@ -112,6 +116,7 @@ sanigest:
             - sanigest.billing.v1.ReceivableService/*
             - sanigest.billing.v1.SaleService/*
             - sanigest.billing.v1.QuoteService/*
+            - sanigest.billing.v1.RecurringInvoiceService/*
             - sanigest.billing.v1.CashSessionService/*
             - sanigest.billing.v1.MovementService/*
             - sanigest.billing.v1.PlatformUsageService/*

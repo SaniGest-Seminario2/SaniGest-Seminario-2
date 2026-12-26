@@ -106,6 +106,8 @@ export type InvoiceDetail = CashPaymentDetail & {
   electronic: ElectronicInvoice | null
   /** Cotización de la que salió: sus precios se respetan al editar el borrador. */
   quote: { id: string; number: string } | null
+  /** Factura recurrente que la creó: sus precios también se respetan. */
+  recurringInvoiceId: string | null
 }
 
 /**

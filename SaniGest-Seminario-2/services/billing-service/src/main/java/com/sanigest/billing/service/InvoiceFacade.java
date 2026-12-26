@@ -19,6 +19,7 @@ import com.sanigest.billing.dtos.InvoiceQuery;
 import com.sanigest.billing.dtos.InvoiceUsage;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.ProductType;
@@ -152,10 +153,8 @@ public class InvoiceFacade {
         if (current.getStatus() != InvoiceStatus.DRAFT) {
             throw InvoiceService.alreadyIssued();
         }
-        // Lo cotizado se respeta aunque el precio del catálogo haya cambiado; lo que no se cotizó usa el del catálogo.
-        Map<UUID, BigDecimal> quoted = current.getQuoteId() == null ? Map.of()
-            : quotes.prices(values.companyId(), current.getQuoteId());
-        var references = references(values, terms.closedMonths(), quoted, authorization);
+        var references = references(values, terms.closedMonths(), agreedPrices(values.companyId(), current),
+            authorization);
         var sender = sender(values, authorization);
         var mailing = mailing(sender, references.customer());
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
@@ -253,14 +252,23 @@ public class InvoiceFacade {
         return sender == null ? null : sender.issuer(electronic.available());
     }
 
-    /** @param values los campos de la factura con el precio unitario del catálogo, o el cotizado, en cada línea */
+    /**
+     * Precios que se respetan aunque el catálogo haya cambiado: los de la cotización, o los que ya tiene un borrador
+     * recurrente (la plantilla pudo cambiar después). Los demás productos usan el del catálogo.
+     */
+    private Map<UUID, BigDecimal> agreedPrices(long companyId, Invoice draft) {
+        if (draft.getQuoteId() != null) return quotes.prices(companyId, draft.getQuoteId());
+        return draft.getRecurringInvoiceId() == null ? Map.of() : InvoiceLine.prices(draft.getLines());
+    }
+
+    /** @param values los campos de la factura con el precio unitario del catálogo, o el acordado, en cada línea */
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> products, InvoiceCommand values) {}
 
     /**
      * Cliente y productos de la factura, comprobados en sus servicios. Todos los errores se informan juntos: el cliente
      * en {@code customerId} o {@code receiptType}, cada producto en las líneas que lo usan.
      */
-    private References references(InvoiceCommand values, ClosedMonths closedMonths, Map<UUID, BigDecimal> quoted,
+    private References references(InvoiceCommand values, ClosedMonths closedMonths, Map<UUID, BigDecimal> agreed,
             String authorization) {
         var errors = new ValidationErrors();
         var customer = lookups.customer(values.companyId(), values.customerId(), authorization, errors);
@@ -283,13 +291,13 @@ public class InvoiceFacade {
         }
         SaleReferences.throwIfInvalid(errors);
         var prices = SaleReferences.prices(items);
-        prices.putAll(quoted);
+        prices.putAll(agreed);
         var priced = withPrices(values, prices);
         return new References(customer.get(), items, priced);
     }
 
     /**
-     * El precio unitario de cada línea es el del catálogo o el cotizado, no el que envía el cliente: quien factura no puede
+     * El precio unitario de cada línea es el del catálogo o el acordado, no el que envía el cliente: quien factura no puede
      * cambiarlo (para rebajar está el descuento por línea). Con esos precios se vuelven a comprobar los máximos.
      */
     private static InvoiceCommand withPrices(InvoiceCommand values, Map<UUID, BigDecimal> prices) {

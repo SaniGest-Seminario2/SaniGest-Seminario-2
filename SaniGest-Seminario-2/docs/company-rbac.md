@@ -151,7 +151,7 @@ Pendiente de decidir por el negocio o al crear cada operación:
   una lectura aparte de solo esos valores.
 - **Permisos sin operación**: `COMPANY_UPDATE`, `COMPANY_DELETE`, todos los `*_DELETE` y `*_CANCEL`,
   `SALES_CREATE`, `SALES_UPDATE`, `INVENTORY_*` y `RECEIVABLES_MANAGE` están declarados, pero ningún servicio
-  los comprueba todavía. `SALES_CREATE` duplica `INVOICES_CREATE`: una venta es una factura emitida. Las [cotizaciones](quote-api.md) usan los permisos de facturas.
+  los comprueba todavía. `SALES_CREATE` duplica `INVOICES_CREATE`: una venta es una factura emitida. Las [cotizaciones](quote-api.md) y las [facturas recurrentes](recurring-invoice-api.md) usan los permisos de facturas.
 - **`FINANCE_READ` y `FINANCE_MANAGE`** los comprueba Billing Service en ingresos y egresos
   ([movement-api.md](movement-api.md)). El catálogo de cuentas lo lee también quien registra ventas, cobros, compras o
   pagos, sin ver los movimientos.

@@ -7,6 +7,7 @@ import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.grpc.billing.PlatformUsageServiceClient;
 import com.sanigest.grpc.billing.QuoteServiceClient;
 import com.sanigest.grpc.billing.ReceivableServiceClient;
+import com.sanigest.grpc.billing.RecurringInvoiceServiceClient;
 import com.sanigest.grpc.billing.SaleServiceClient;
 import com.sanigest.grpc.billing.SalesTaxReportServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
@@ -70,6 +71,14 @@ public class BillingGrpcClientConfig {
         @Value("${billing.grpc.timeout:10s}") Duration timeout
     ) {
         return new QuoteServiceClient(client, timeout);
+    }
+
+    @Bean
+    RecurringInvoiceServiceClient recurringInvoiceServiceClient(
+        @Qualifier("billingGrpcClient") GrpcClient client,
+        @Value("${billing.grpc.timeout:10s}") Duration timeout
+    ) {
+        return new RecurringInvoiceServiceClient(client, timeout);
     }
 
     @Bean

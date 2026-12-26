@@ -12,12 +12,14 @@ import jakarta.persistence.Enumerated;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * Línea de una factura o cotización: un producto o servicio del catálogo. {@code productName} y {@code productType} son los del
- * catálogo al guardar: no cambian si luego se editan allí. {@code itbisExempt} distingue "exento" de "gravado a tasa 0"
+ * Línea de una factura, cotización o factura recurrente: un producto o servicio del catálogo. {@code productName} y
+ * {@code productType} son los del catálogo al guardar: no cambian si luego se editan allí. {@code itbisExempt} distingue "exento" de "gravado a tasa 0"
  * (mismo importe; importa en los reportes fiscales 606/607). Los importes los calcula el servicio.
  */
 @Embeddable
@@ -92,6 +94,11 @@ public class InvoiceLine {
             InvoiceCalculator.round2(line.unitPrice()), InvoiceCalculator.round2(line.discountPercent()),
             InvoiceCalculator.round2(line.itbisRate()), line.itbisExempt(), amounts.subtotal(), amounts.discount(),
             amounts.itbis(), amounts.total());
+    }
+
+    /** Precio de cada producto. Uno repetido lleva el mismo en todas sus líneas: el que tenía al guardar. */
+    public static Map<UUID, BigDecimal> prices(List<InvoiceLine> lines) {
+        return lines.stream().collect(Collectors.toMap(l -> l.productId, l -> l.unitPrice, (first, same) -> first));
     }
 
     static InvoiceCalculator.Amounts sum(List<InvoiceLine> lines) {

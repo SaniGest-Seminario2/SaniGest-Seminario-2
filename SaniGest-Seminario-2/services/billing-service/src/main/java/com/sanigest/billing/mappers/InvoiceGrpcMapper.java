@@ -305,6 +305,7 @@ public class InvoiceGrpcMapper {
             .setVersion(i.getVersion());
         if (i.getIssuerDetails() != null) builder.setIssuer(issuer(i.getIssuerDetails()));
         if (i.getQuoteId() != null) builder.setQuoteId(i.getQuoteId().toString()).setQuoteNumber(i.getQuoteNumber());
+        if (i.getRecurringInvoiceId() != null) builder.setRecurringInvoiceId(i.getRecurringInvoiceId().toString());
         if (i.getNcfExpiresOn() != null) builder.setNcfExpiresOn(i.getNcfExpiresOn().toString());
         if (i.getPaymentMethod() != null) {
             builder.setPaymentMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD,

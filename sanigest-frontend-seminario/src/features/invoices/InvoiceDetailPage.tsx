@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { quotePath } from '@/features/quotes/model/types'
+import { recurringPath } from '@/features/recurring-invoices/model/types'
 import { useCashPaymentItems } from '@/features/shared-ledger/useCashPaymentItems'
 import { useGetCompanyQuery } from '@/features/team/api/teamApi'
 import { Indicators } from '@/shared/components/Indicators'
@@ -113,6 +114,7 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
           { label: 'Fecha de emisión', value: formatBusinessDate(i.issueDate) },
           { label: 'Fecha de vencimiento', value: i.dueDate && formatBusinessDate(i.dueDate) },
           ...(i.quote ? [{ label: 'Cotización', value: <Link to={quotePath(i.quote.id)}>{i.quote.number}</Link> }] : []),
+          ...(i.recurringInvoiceId ? [{ label: 'Origen', value: <Link to={recurringPath(i.recurringInvoiceId)}>Factura recurrente</Link> }] : []),
           { label: 'Observaciones', value: i.notes },
         ]} />
         <DocumentLines lines={i.lines} />

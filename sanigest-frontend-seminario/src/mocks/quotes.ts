@@ -32,7 +32,8 @@ export function resetQuotesMock(): void {
   store.clear()
 }
 
-function linesOf(companyId: number, inputs: readonly InvoiceLineInput[]): InvoiceLine[] {
+/** Líneas con el precio del catálogo simulado; también las de una factura recurrente. */
+export function linesOf(companyId: number, inputs: readonly InvoiceLineInput[]): InvoiceLine[] {
   return inputs.map((input) => {
     const product = findMockProduct(companyId, input.productId)
     const line = { ...input, unitPrice: product?.price ?? input.unitPrice, discountPercent: input.discountPercent ?? '0.00' }
@@ -89,21 +90,31 @@ const toSummary = (s: Stored): QuoteSummary => ({
   total: s.totals.total,
 })
 
-function validate(companyId: number, raw: unknown): { errors: string[] } | { request: CreateQuoteRequest } {
-  const body = (raw ?? {}) as Partial<CreateQuoteRequest>
-  const parsed = quoteSchema(QUANTITY_MAX_DECIMALS).safeParse({
-    customerId: body.customerId ?? '', validUntil: body.validUntil ?? '', notes: body.notes ?? '',
-    lines: (body.lines ?? []).map((l) => ({
-      productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, discountPercent: l.discountPercent ?? '0',
-      itbis: l.itbisExempt ? EXEMPT : l.itbisRate,
-    })),
-  })
-  const errors = (parsed.error?.issues ?? []).map((i) => `${toApiPath(i.path).replace(/\.itbis$/, '.itbisRate')}: ${i.message}`)
+export const toFormLines = (lines: readonly InvoiceLineInput[] = []) => lines.map((l) => ({
+  productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, discountPercent: l.discountPercent ?? '0',
+  itbis: l.itbisExempt ? EXEMPT : l.itbisRate,
+}))
+
+/** Errores de forma, con las rutas del contrato, y los del cliente y los productos simulados. */
+export function saleErrors(
+  companyId: number, body: { customerId?: string; lines?: readonly InvoiceLineInput[] }, issues: readonly { path: PropertyKey[]; message: string }[],
+): string[] {
+  const errors = issues.map((i) => `${toApiPath(i.path).replace(/\.itbis$/, '.itbisRate')}: ${i.message}`)
   if (body.customerId && findMockCustomer(companyId, body.customerId)?.status !== 'ACTIVE') errors.push('customerId: El cliente está inactivo')
   body.lines?.forEach((l, i) => {
     const product = findMockProduct(companyId, l.productId)
     if (product && product.status !== 'ACTIVE') errors.push(`lines[${i}].productId: El producto está inactivo`)
   })
+  return errors
+}
+
+function validate(companyId: number, raw: unknown): { errors: string[] } | { request: CreateQuoteRequest } {
+  const body = (raw ?? {}) as Partial<CreateQuoteRequest>
+  const parsed = quoteSchema(QUANTITY_MAX_DECIMALS).safeParse({
+    customerId: body.customerId ?? '', validUntil: body.validUntil ?? '', notes: body.notes ?? '',
+    lines: toFormLines(body.lines),
+  })
+  const errors = saleErrors(companyId, body, parsed.error?.issues ?? [])
   return parsed.success && errors.length === 0 ? { request: toQuoteRequest(parsed.data) } : { errors }
 }
 

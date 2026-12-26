@@ -118,7 +118,7 @@ se pidieran.
 - **Existencias**: al emitir (`status: ISSUED`), cada producto que controla inventario debe tener existencias para la
   suma de sus líneas (400 en `lines[i].quantity: Existencias insuficientes: disponibles N`). Se reservan antes de guardar. Los borradores y los
   servicios no se limitan ([stock-movements.md](stock-movements.md)).
-- **Precio unitario del catálogo:** Billing reemplaza el `unitPrice` de cada línea por el precio de venta (sin ITBIS) que tiene el artículo en Catalog Service al guardar, también al emitir un borrador. El valor enviado solo se valida por formato. Para rebajar un precio se usa `discountPercent`. Si Catalog Service no devuelve un precio válido, la factura no se guarda (500). Excepción: un borrador que salió de una [cotización](quote-api.md) conserva los precios cotizados.
+- **Precio unitario del catálogo:** Billing reemplaza el `unitPrice` de cada línea por el precio de venta (sin ITBIS) que tiene el artículo en Catalog Service al guardar, también al emitir un borrador. El valor enviado solo se valida por formato. Para rebajar un precio se usa `discountPercent`. Si Catalog Service no devuelve un precio válido, la factura no se guarda (500). Excepción: un borrador que salió de una [cotización](quote-api.md) conserva los precios cotizados, y uno que creó una [factura recurrente](recurring-invoice-api.md), los que ya tiene.
 - Números como cadenas decimales sin signo: `quantity` > 0 (≤ 4 decimales), `unitPrice` ≥ 0 (≤ 2), `discountPercent`
   0–100 (≤ 2), ausente = 0.
 - **`itbisRate`**: solo las tasas de la DGII, 18, 16 o 0.

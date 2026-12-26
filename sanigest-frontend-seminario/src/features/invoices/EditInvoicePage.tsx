@@ -14,11 +14,13 @@ import { InvoicesGuard } from './InvoicesGuard'
 import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
 import { toInvoiceRequest } from './model/mappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from './model/schemas'
-import type { InvoiceDetail } from './model/types'
+import type { InvoiceDetail, InvoiceLine } from './model/types'
 import { UNCERTAIN } from './NewInvoicePage'
 
 const NOT_FOUND = 'Esta factura no existe o ya no está disponible.'
 export const ALREADY_ISSUED = 'Esta factura ya fue emitida y no puede editarse.'
+const USE_DISCOUNT = 'Para rebajarlo, usa el descuento.'
+const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((l) => [l.productId, l.unitPrice]))
 
 export function EditInvoiceRoute() {
   const { invoiceId = '' } = useParams()
@@ -60,9 +62,12 @@ function EditInvoicePage({ id }: { id: string }) {
 
   const quoteRef = editor.record?.status === 'DRAFT' ? editor.record.quote : null
   const quote = useGetQuoteQuery(quoteRef ? { companyId, id: quoteRef.id } : skipToken)
-  const quoted = useMemo(() => quote.data && {
-    number: quote.data.number, prices: Object.fromEntries(quote.data.lines.map((l) => [l.productId, l.unitPrice])),
-  }, [quote.data])
+  // Los de la cotización, o los que ya tiene un borrador recurrente (igual que Billing al guardar).
+  const agreed = useMemo(() => {
+    if (quote.data) return { prices: pricesOf(quote.data.lines), hint: `Precio cotizado en ${quote.data.number}. ${USE_DISCOUNT}` }
+    if (!editor.record?.recurringInvoiceId) return undefined
+    return { prices: pricesOf(editor.record.lines), hint: `Precio de la factura recurrente. ${USE_DISCOUNT}` }
+  }, [quote.data, editor.record])
 
   let content
   if (editor.isGone) {
@@ -78,7 +83,7 @@ function EditInvoicePage({ id }: { id: string }) {
   } else if (editor.record) {
     // La `key` remonta el formulario al cargar otra versión.
     content = (
-      <InvoiceForm key={editor.record.version} companyId={companyId} draft={editor.record} quoted={quoted}
+      <InvoiceForm key={editor.record.version} companyId={companyId} draft={editor.record} agreed={agreed}
         onSubmit={(submit, setError) => editor.submit(submit, setError)} onCancel={editor.cancel} notice={editor.notice} />
     )
   } else {

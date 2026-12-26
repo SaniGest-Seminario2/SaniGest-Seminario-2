@@ -49,12 +49,12 @@ type InvoiceFormProps = {
   /** Sale del formulario; si hay cambios, `UnsavedChangesDialog` pide confirmación. */
   onCancel: () => void
   notice?: ReactNode
-  /** Borrador que salió de una cotización: sus precios se respetan aunque el catálogo haya cambiado. */
-  quoted?: { number: string; prices: Readonly<Record<string, string>> }
+  /** Borrador de una cotización o una factura recurrente: sus precios se respetan aunque el catálogo haya cambiado. */
+  agreed?: { hint: string; prices: Readonly<Record<string, string>> }
 }
 
 /** `#editor-factura` de la maqueta (pages/facturacion.html): alta y edición de borradores. */
-export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, quoted }: InvoiceFormProps) {
+export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agreed }: InvoiceFormProps) {
   const { itbisRate, creditTermDays, quantityDecimals } = useDocumentDefaults(companyId)
   // Se fijan al abrir: una configuración que llega después no cambia lo que ya se ve.
   const [initialValues] = useState(() => (draft
@@ -179,8 +179,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, quot
         </div>
 
         <SaleLinesFields companyId={companyId} itbisRate={itbisRate} savedLines={draft?.lines} amounts={lineAmounts}
-          stocks={stocks} onStocks={setStocks} fixedPrices={quoted?.prices}
-          fixedPriceHint={quoted && `Precio cotizado en ${quoted.number}. Para rebajarlo, usa el descuento.`} />
+          stocks={stocks} onStocks={setStocks} fixedPrices={agreed?.prices} fixedPriceHint={agreed?.hint} />
 
         <div className={styles.notes}>
           <TextAreaField label="Observaciones" placeholder="Condiciones, garantía o información adicional para el cliente..." rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
