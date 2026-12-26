@@ -44,6 +44,17 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
     List<CustomerBalance> outstandingByCustomer(@Param("companyId") long companyId,
         @Param("customerIds") Collection<UUID> customerIds);
 
+    /** Cuentas por cobrar con saldo que vencen en alguna de esas fechas. */
+    @Query("""
+        SELECT i FROM Invoice i
+        WHERE i.companyId = :companyId AND i.dueDate IN :dueDates
+          AND i.status IN (com.sanigest.billing.enums.InvoiceStatus.ISSUED,
+            com.sanigest.billing.enums.InvoiceStatus.OPENING_BALANCE)
+          AND i.paymentCondition = com.sanigest.billing.enums.PaymentCondition.CREDIT
+          AND i.balance > 0
+        ORDER BY i.dueDate, i.number, i.id""")
+    List<Invoice> findOutstandingDueOn(@Param("companyId") long companyId, @Param("dueDates") Collection<LocalDate> dueDates);
+
     /** Las emitidas de una serie ({@code B} o {@code E}) en un rango de fechas, inclusivo. */
     List<Invoice> findByCompanyIdAndStatusAndNcfStartingWithAndIssueDateBetween(long companyId, InvoiceStatus status, String series,
         LocalDate from, LocalDate to);

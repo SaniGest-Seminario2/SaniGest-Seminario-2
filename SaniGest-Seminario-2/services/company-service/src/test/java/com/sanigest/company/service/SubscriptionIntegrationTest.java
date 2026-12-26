@@ -54,6 +54,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({CompanyService.class, SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class,
     SubscriptionConfig.class, SimulatedPaymentGateway.class, CompanyAuthorizationService.class, CompanyQueryService.class,
+    CompanySettingsService.class,
     AuditTrail.class, SubscriptionNotices.class, OutboxEventService.class,
     com.sanigest.company.repository.MonthClosingRepository.class,
     com.sanigest.company.mappers.OutboxPayloadSerializer.class, SubscriptionIntegrationTest.Beans.class})
@@ -85,6 +86,7 @@ class SubscriptionIntegrationTest {
     @Autowired private SubscriptionService service;
     @Autowired private CompanyAuthorizationService authorization;
     @Autowired private CompanyQueryService queries;
+    @Autowired private CompanySettingsService settings;
     @Autowired private CompanyMembershipRepository memberships;
     @Autowired private CompanyRepository companies;
     @Autowired private MutableClock clock;
@@ -123,6 +125,21 @@ class SubscriptionIntegrationTest {
         var denied = assertThrows(ServiceException.class,
             () -> authorization.requirePermission(id, OWNER, CompanyPermission.COMPANY_SETTINGS_UPDATE));
         assertEquals(CompanyAuthorizationService.READ_ONLY, denied.getMessage());
+    }
+
+    @Test
+    void automaticRemindersNeedThePlanAndAnActiveSubscription() {
+        long id = company();
+        var sender = settings.reminderSender(id).orElseThrow();
+        assertEquals(companies.findById(id).orElseThrow().getName(), sender.displayName());
+
+        jdbc.update("UPDATE company_subscriptions SET plan = 'BASIC' WHERE company_id = ?", id);
+        assertTrue(settings.reminderSender(id).isEmpty());
+        jdbc.update("UPDATE company_subscriptions SET plan = 'PRO' WHERE company_id = ?", id);
+        clock.advance(Duration.ofDays(35));
+        assertEquals(SubscriptionStatus.READ_ONLY, status(id));
+        assertTrue(settings.reminderSender(id).isEmpty());
+        assertThrows(ServiceException.class, () -> settings.reminderSender(-1L));
     }
 
     @Test

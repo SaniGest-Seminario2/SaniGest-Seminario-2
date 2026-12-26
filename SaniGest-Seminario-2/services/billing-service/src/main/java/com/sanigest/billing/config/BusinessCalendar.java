@@ -2,6 +2,7 @@ package com.sanigest.billing.config;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
@@ -26,6 +27,11 @@ public class BusinessCalendar {
 
     public LocalDate today() {
         return LocalDate.now(clock.withZone(ZONE_ID));
+    }
+
+    /** Hora de negocio. */
+    public LocalTime time() {
+        return LocalTime.now(clock.withZone(ZONE_ID));
     }
 
     /** Días de atraso con saldo pendiente: 0 si vence hoy o después. */

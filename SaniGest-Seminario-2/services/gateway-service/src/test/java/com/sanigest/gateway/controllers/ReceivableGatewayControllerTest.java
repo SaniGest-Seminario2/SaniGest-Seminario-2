@@ -35,6 +35,7 @@ class ReceivableGatewayControllerTest {
     private final List<ListReceivablesRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterPaymentRequest> registered = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<ImportOpeningReceivablesRequest> imported = new AtomicReference<>();
+    private final AtomicReference<UpdateReminderScheduleRequest> scheduled = new AtomicReference<>();
     private final AtomicReference<SendCollectionReminderRequest> reminded = new AtomicReference<>();
     private final AtomicReference<DeleteOpeningReceivableRequest> deleted = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
@@ -131,6 +132,28 @@ class ReceivableGatewayControllerTest {
         remind(Map.of()).expectStatus().isBadRequest().expectBody()
             .jsonPath("$.data").isEqualTo("customerId: El cliente no tiene correo");
         web.post().uri("/companies/10/receivables/" + INVOICE + "/reminders").exchange().expectStatus().isUnauthorized();
+    }
+
+    private WebTestClient.ResponseSpec schedule(Object body) {
+        return web.put().uri("/companies/10/receivables/reminder-schedule").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    @Test
+    void readsAndSavesTheAutomaticReminders() {
+        web.get().uri("/companies/10/receivables/reminder-schedule").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody().jsonPath("$.data.days[0]").isEqualTo(-3).jsonPath("$.data.included").isEqualTo(true);
+        schedule(Map.of("days", List.of(-3, 7))).expectStatus().isOk().expectBody().jsonPath("$.data.days[1]").isEqualTo(7);
+        assertEquals(List.of(-3, 7), scheduled.get().getDaysList());
+        schedule(Map.of("days", List.of())).expectStatus().isOk();
+        assertEquals(0, scheduled.get().getDaysCount());
+
+        for (var invalid : List.of(Map.of(), Map.of("days", 7), Map.of("days", List.of("7")), Map.of("days", List.of(1.5)),
+                Map.of("days", Collections.nCopies(11, 0)))) {
+            schedule(invalid).expectStatus().isBadRequest().expectBody()
+                .jsonPath("$.data").isEqualTo("days: Debe ser una lista de hasta 10 números enteros");
+        }
+        web.get().uri("/companies/10/receivables/reminder-schedule").exchange().expectStatus().isUnauthorized();
     }
 
     @Test
@@ -335,6 +358,20 @@ class ReceivableGatewayControllerTest {
             imported.set(request);
             if (failed(observer)) return;
             observer.onNext(ImportOpeningReceivablesResponse.newBuilder().setNewCount(1).addExistingRows(1).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getReminderSchedule(GetReminderScheduleRequest request, StreamObserver<ReminderScheduleResponse> observer) {
+            observer.onNext(ReminderScheduleResponse.newBuilder().addDays(-3).setIncluded(true).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void updateReminderSchedule(UpdateReminderScheduleRequest request,
+                StreamObserver<ReminderScheduleResponse> observer) {
+            scheduled.set(request);
+            observer.onNext(ReminderScheduleResponse.newBuilder().addAllDays(request.getDaysList()).setIncluded(true).build());
             observer.onCompleted();
         }
 

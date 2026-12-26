@@ -29,6 +29,9 @@ billing:
   electronic:
     provider: simulated
     sender-enabled: false
+  # Las pruebas llaman a AutomaticReminders directamente.
+  reminders:
+    enabled: false
   # Las pruebas llaman a RecurringInvoiceService directamente.
   recurring:
     enabled: false

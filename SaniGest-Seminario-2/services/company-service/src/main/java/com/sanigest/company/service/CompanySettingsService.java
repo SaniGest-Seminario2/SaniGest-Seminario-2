@@ -3,7 +3,9 @@ package com.sanigest.company.service;
 import com.sanigest.company.dtos.CompanySettingsValues;
 import com.sanigest.company.dtos.CompanySettingsView;
 import com.sanigest.company.dtos.InvoiceSenderView;
+import com.sanigest.company.dtos.ReminderSenderView;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
+import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanySettings;
 import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyPermission;
@@ -14,6 +16,7 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -40,13 +43,15 @@ public class CompanySettingsService {
     private final CompanyRepository companies;
     private final CompanyAuthorizationService authorization;
     private final AuditTrail audit;
+    private final SubscriptionAccess subscriptions;
 
     public CompanySettingsService(CompanySettingsRepository settings, CompanyRepository companies,
-            CompanyAuthorizationService authorization, AuditTrail audit) {
+            CompanyAuthorizationService authorization, AuditTrail audit, SubscriptionAccess subscriptions) {
         this.settings = settings;
         this.companies = companies;
         this.authorization = authorization;
         this.audit = audit;
+        this.subscriptions = subscriptions;
     }
 
     @Transactional(readOnly = true)
@@ -99,13 +104,35 @@ public class CompanySettingsService {
         var values = settings.findById(companyId).map(CompanySettings::toValues)
             .orElseGet(() -> CompanySettingsValues.defaults(company.getName()));
         var documents = values.documents();
-        String displayName = documents.invoiceDisplayName() == null || documents.invoiceDisplayName().isBlank()
-            ? company.getName() : documents.invoiceDisplayName();
-        return new InvoiceSenderView(companyId, displayName, company.getEmail() == null ? "" : company.getEmail(),
+        return new InvoiceSenderView(companyId, displayName(company, documents), company.getEmail() == null ? "" : company.getEmail(),
             emailIncluded && documents.emailInvoiceOnIssue(), documents.invoiceFooter(), company.getTaxId(),
             values.fiscal().invoicingMode() == InvoicingMode.ELECTRONIC, company.getLegalName(), company.getAddress(),
             company.getMunicipality(), company.getProvince(), documents.quotePrefix(),
             access.plan() == null || access.plan().includesCollectionReminders());
+    }
+
+    /**
+     * Para los recordatorios automáticos, que no tienen usuario: no autoriza a nadie, así que solo la usa
+     * {@code CompanyAutomationGrpcService}, cerrado a otros servicios.
+     *
+     * @return vacío si el plan no los incluye o la suscripción está en solo lectura
+     */
+    @Transactional(readOnly = true)
+    public Optional<ReminderSenderView> reminderSender(Long companyId) {
+        var company = companies.findById(companyId)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
+        var plan = subscriptions.planOf(companyId);
+        if (subscriptions.isReadOnly(companyId) || (plan != null && !plan.includesCollectionReminders())) {
+            return Optional.empty();
+        }
+        var documents = settings.findById(companyId).map(CompanySettings::toValues)
+            .orElseGet(() -> CompanySettingsValues.defaults(company.getName())).documents();
+        return Optional.of(new ReminderSenderView(displayName(company, documents), company.getEmail(), company.getTaxId()));
+    }
+
+    private static String displayName(Company company, CompanySettingsValues.Documents documents) {
+        return documents.invoiceDisplayName() == null || documents.invoiceDisplayName().isBlank()
+            ? company.getName() : documents.invoiceDisplayName();
     }
 
     private CompanySettingsView defaults(Long companyId) {

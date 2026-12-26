@@ -51,6 +51,7 @@ public class GrpcServerConfig {
         @Value("${company.grpc.port:50051}") int port,
         CompanyGrpcService service,
         PlatformGrpcService platform,
+        CompanyAutomationGrpcService automation,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -63,7 +64,9 @@ public class GrpcServerConfig {
             GrpcTransportCredentials.server(tls),
             // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
             ServerInterceptors.intercept(service, auth, serviceAuth, CorrelationId.serverInterceptor()),
-            ServerInterceptors.intercept(platform, auth, serviceAuth, CorrelationId.serverInterceptor())
+            ServerInterceptors.intercept(platform, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            // Tareas programadas de otros servicios: sin usuario, solo el servicio llamador.
+            ServerInterceptors.intercept(automation, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {

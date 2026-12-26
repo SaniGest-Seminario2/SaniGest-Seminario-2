@@ -16,6 +16,8 @@ import com.sanigest.contract.billing.v1.ReceivableAging;
 import com.sanigest.contract.billing.v1.ReceivableSort;
 import com.sanigest.contract.billing.v1.ReceivableStatusFilter;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
+import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
+import com.sanigest.contract.billing.v1.UpdateReminderScheduleRequest;
 import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.gateway.dtos.ImportResultBody;
@@ -37,6 +39,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -68,6 +71,7 @@ public class ReceivableGatewayController {
     static final String CHECKED_MESSAGE = "Archivo comprobado";
     static final String IMPORTED_MESSAGE = "Importación completada";
     static final String DELETED_MESSAGE = "Saldo inicial eliminado";
+    private static final int MAX_REMINDER_DAYS = 10;
     static final String REMINDED_MESSAGE = "Recordatorio enviado";
     static final Set<String> OPENING_PROPERTIES = Set.of("customerTaxId", "customerName", "number", "issueDate", "dueDate", "balance",
         "itbis");
@@ -350,6 +354,49 @@ public class ReceivableGatewayController {
             }
             return unary("SendCollectionReminder", observer -> client.sendCollectionReminder(request, authorization, observer),
                 HttpStatus.OK, REMINDED_MESSAGE, ReceivableRestMapper::reminded);
+        });
+    }
+
+    /** Recordatorios de cobro automáticos de la empresa. Exige {@code RECEIVABLES_MANAGE}. */
+    @GetMapping("/receivables/reminder-schedule")
+    public Mono<ResponseEntity<ApiResponse<?>>> reminderSchedule(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = GetReminderScheduleRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("GetReminderSchedule", observer -> client.getReminderSchedule(request, authorization, observer),
+            HttpStatus.OK, "Recordatorios automáticos obtenidos", ReceivableRestMapper::schedule);
+    }
+
+    /** Cuerpo: {@code days}, la lista completa (vacía los desactiva). Activarlos exige el plan Pro. */
+    @PutMapping("/receivables/reminder-schedule")
+    public Mono<ResponseEntity<ApiResponse<?>>> updateReminderSchedule(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, Set.of("days"));
+            var request = UpdateReminderScheduleRequest.newBuilder().setCompanyId(shape.companyId(companyId));
+            if (json.get("days") instanceof List<?> days && days.size() <= MAX_REMINDER_DAYS
+                    && days.stream().allMatch(Integer.class::isInstance)) {
+                days.forEach(day -> request.addDays((Integer) day));
+            } else {
+                shape.add("days: Debe ser una lista de hasta " + MAX_REMINDER_DAYS + " números enteros");
+            }
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("UpdateReminderSchedule",
+                observer -> client.updateReminderSchedule(request.build(), authorization, observer), HttpStatus.OK,
+                "Recordatorios automáticos guardados", ReceivableRestMapper::schedule);
         });
     }
 

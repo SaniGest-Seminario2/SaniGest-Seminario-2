@@ -38,6 +38,10 @@ service ReceivableService {
   // ficha) y un plan que lo incluya. Uno al día por cuenta. INVALID_ARGUMENT si ya se envió hoy, si no tiene saldo, si el
   // cliente no tiene correo o si el plan no lo incluye.
   rpc SendCollectionReminder(SendCollectionReminderRequest) returns (SendCollectionReminderResponse);
+  // Recordatorios de cobro automáticos de la empresa. Exigen RECEIVABLES_MANAGE. Activarlos exige un plan que los incluya
+  // (INVALID_ARGUMENT); desactivarlos, no. Empiezan al día siguiente.
+  rpc GetReminderSchedule(GetReminderScheduleRequest) returns (ReminderScheduleResponse);
+  rpc UpdateReminderSchedule(UpdateReminderScheduleRequest) returns (ReminderScheduleResponse);
 }
 
 // Filtro de estado: los tres de pago, u OVERDUE (saldo > 0 y vencimiento anterior a hoy).
@@ -154,6 +158,18 @@ message SendCollectionReminderResponse {
   int32 documents = 2;                        // Cuentas que lleva el correo (máx. 25)
   string total = 3;                           // Suma de sus saldos
   string sent_on = 4;
+}
+
+message GetReminderScheduleRequest { int64 company_id = 1; }
+
+message UpdateReminderScheduleRequest {
+  int64 company_id = 1;
+  repeated sint32 days = 2;                   // Respecto del vencimiento: -3, 0, 3, 7, 15 o 30. Vacío los desactiva
+}
+
+message ReminderScheduleResponse {
+  repeated sint32 days = 1;                   // De menor a mayor
+  bool included = 2;                          // El plan los incluye
 }
 
 // SENSIBLE: datos fiscales (NCF, importes).

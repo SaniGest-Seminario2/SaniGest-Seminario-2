@@ -101,6 +101,13 @@ export type ReceivableDetail = ReceivableSummary & Withheld & {
 /** Recordatorio de cobro enviado: a qué correo, cuántas cuentas lleva y cuánto suman. */
 export type SentReminder = { recipientEmail: string; documents: number; total: string; sentOn: string }
 
+/** Días respecto del vencimiento en que se puede recordar una cuenta; negativos, antes de vencer. */
+export const REMINDER_DAYS = [-3, 0, 3, 7, 15, 30] as const
+export type ReminderDay = (typeof REMINDER_DAYS)[number]
+
+/** Recordatorios automáticos: sin días están desactivados; `included`, si el plan los incluye. */
+export type ReminderSchedule = { days: ReminderDay[]; included: boolean }
+
 /** Saldo a crédito de un cliente; `"0.00"` si no debe nada. */
 export type CustomerBalance = { customerId: string; outstandingBalance: string }
 

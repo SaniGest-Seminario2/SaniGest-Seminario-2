@@ -50,6 +50,9 @@ ALTER TABLE invoices ADD CONSTRAINT ck_invoices_payment_status_balance
         OR (payment_status = 'PENDING' AND balance = total - COALESCE(credited, 0))
         OR (payment_status = 'PARTIAL' AND balance > 0 AND balance < total - COALESCE(credited, 0)));
 
+-- Los automaticos no tienen usuario.
+ALTER TABLE collection_reminders ALTER COLUMN sent_by DROP NOT NULL;
+
 -- Un recordatorio de cobro por cuenta y dia. Se borran con un saldo inicial importado por error.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_collection_reminders_invoice_day
     ON collection_reminders (company_id, invoice_id, sent_on);

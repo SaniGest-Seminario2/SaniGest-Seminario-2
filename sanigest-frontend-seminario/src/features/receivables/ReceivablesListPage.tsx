@@ -20,6 +20,7 @@ import { isAnnulled } from '@/features/invoices/model/creditNotes'
 import { IMPORT_OPENING, OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { useUuidParam } from '@/features/shared-ledger/useUuidParam'
+import { AutomaticReminders } from './AutomaticReminders'
 import { InvoiceLink } from './InvoiceLink'
 import { hasBalance } from './model/aging'
 import { useReceivablesAccess } from './model/receivablesAccess'
@@ -56,7 +57,7 @@ export function ReceivablesListRoute() {
 /** `#cobrar` de la maqueta (pages/cobrar.html): listado paginado y filtrado en el servidor. */
 function ReceivablesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCollect, canImport } = useReceivablesAccess()
+  const { canCollect, canImport, canManage } = useReceivablesAccess()
   const canPickCustomer = usePermission('CUSTOMERS_READ')
   const location = useLocation()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
@@ -98,6 +99,7 @@ function ReceivablesListPage() {
         actions={(
           <>
             {canImport && <LinkButton to="/receivables/import" state={fromList}>{IMPORT_OPENING}</LinkButton>}
+            {canManage && <AutomaticReminders companyId={companyId} onSaved={showToast} />}
             <LinkButton to="/receivables/by-customer">Antigüedad por cliente</LinkButton>
           </>
         )} />

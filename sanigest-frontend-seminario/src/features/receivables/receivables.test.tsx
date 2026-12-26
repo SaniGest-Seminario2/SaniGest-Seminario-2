@@ -504,6 +504,45 @@ describe('recordatorio de cobro', () => {
   })
 })
 
+describe('recordatorios automáticos', () => {
+  const NAME = 'Recordatorios automáticos'
+  const box = () => within(screen.getByRole('dialog', { name: NAME }))
+  const checkbox = async (label: string) => await box().findByLabelText<HTMLInputElement>(label)
+
+  it('se eligen los días, se guardan y se pueden desactivar', async () => {
+    const { user } = setup('/receivables', { permissions: ACCOUNTANT })
+    await user.click(await screen.findByRole('button', { name: NAME }))
+    expect((await checkbox('El día que vence')).checked).toBe(false)
+    expect(box().getByRole<HTMLButtonElement>('button', { name: 'Guardar' }).disabled).toBe(true)
+    await user.click(box().getByLabelText('7 días después'))
+    await user.click(box().getByLabelText('3 días antes de vencer'))
+    await user.click(box().getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText('Recordatorios automáticos guardados')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: NAME }))
+    expect((await checkbox('3 días antes de vencer')).checked).toBe(true)
+    await user.click(box().getByLabelText('3 días antes de vencer'))
+    await user.click(box().getByLabelText('7 días después'))
+    await user.click(box().getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText('Recordatorios automáticos desactivados')).toBeTruthy()
+  })
+
+  it('sin el plan Pro lo explica y solo deja quitar días', async () => {
+    const { user } = setup('/receivables', { permissions: ACCOUNTANT })
+    server.use(http.get(apiUrl('/companies/1/receivables/reminder-schedule'), () => ok({ days: [7], included: false })))
+    await user.click(await screen.findByRole('button', { name: NAME }))
+    expect((await checkbox('7 días después')).disabled).toBe(false)
+    expect(box().getByLabelText<HTMLInputElement>('El día que vence').disabled).toBe(true)
+    expect(box().getByText('Los recordatorios de cobro por correo son del plan Pro.')).toBeTruthy()
+  })
+
+  it('sin RECEIVABLES_MANAGE no aparece', async () => {
+    setup('/receivables')
+    await screen.findByText('Mostrando 13 de 13 registros')
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull()
+  })
+})
+
 describe('permisos', () => {
   it('CASHIER: ve y cobra', async () => {
     setup(`/receivables/${FIRST}`, { permissions: CASHIER })

@@ -73,7 +73,7 @@ sanigest:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
     # Servicios que pueden llamar a este por gRPC y a qué métodos (docs/service-to-service-auth.md). Deniega por
-    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario).
+    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario), salvo las de *AutomationService.
     service-auth:
       audience: ${CUSTOMER_SERVICE_AUDIENCE:sanigest-customer-service}
       required-scope: sanigest.customer.delegated
@@ -86,6 +86,8 @@ sanigest:
           methods:
             - sanigest.customer.v1.CustomerService/GetCustomer
             - sanigest.customer.v1.CustomerService/FindCustomers
+            # Recordatorios de cobro automaticos: sin usuario, solo este servicio.
+            - sanigest.customer.v1.CustomerAutomationService/GetReminderContact
         # Assistant Service (Python): solo lecturas, con los permisos del usuario que pregunta.
         - client-id: sanigest-assistant-service
           methods:

@@ -1,6 +1,6 @@
 # Autenticación de servicio a servicio (OBS-SEC-009)
 
-Toda llamada gRPC entre servicios lleva **dos identidades**:
+Toda llamada gRPC entre servicios lleva **dos identidades**, salvo las [operaciones sin usuario](#operaciones-sin-usuario):
 
 | Header | Contenido | Lo valida |
 |---|---|---|
@@ -43,8 +43,19 @@ llamantes.
 
 ## Matriz de autorización
 
-Todas las RPC actuales son **delegadas**: actúan en nombre del usuario del JWT y exigen ambas identidades. No existe ninguna
-operación solo-servicio; los endpoints de usuario no son invocables con un token de servicio sin usuario.
+Casi todas las RPC son **delegadas**: actúan en nombre del usuario del JWT y exigen ambas identidades. Los endpoints de usuario no
+son invocables con un token de servicio sin usuario.
+
+### Operaciones sin usuario
+
+Las tareas programadas no tienen un usuario detrás. Para ellas existen servicios gRPC aparte, los `*AutomationService`, que se
+registran solo con `ServiceAuthenticationInterceptor`. Reglas:
+
+- Un servicio aparte, nunca un método más de uno delegado: el comodín `Servicio/*` del gateway no debe alcanzarlo.
+- En la matriz, el método exacto y solo para quien lo necesita. Nunca el gateway ni el asistente.
+- Devuelven lo mínimo: el correo de un cliente, no su ficha.
+- Quien llama no las usa para algo que pidió una persona: eso va por la delegada, que comprueba sus permisos.
+
 
 | Llamante (`azp`) | Destino | RPC | Audiencia | Scope | Tipo |
 |---|---|---|---|---|---|
@@ -65,6 +76,8 @@ operación solo-servicio; los endpoints de usuario no son invocables con un toke
 | `sanigest-billing-service` | user-service | `UserService/GetCurrentUser` | `sanigest-user-service` | `sanigest.user.delegated` | Delegada |
 | `sanigest-billing-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
 | `sanigest-billing-service` | customer-service | `CustomerService/GetCustomer`, `FindCustomers` | `sanigest-customer-service` | `sanigest.customer.delegated` | Delegada |
+| `sanigest-billing-service` | company-service | `CompanyAutomationService/GetReminderSender` | `sanigest-company-service` | `sanigest.company.delegated` | Sin usuario |
+| `sanigest-billing-service` | customer-service | `CustomerAutomationService/GetReminderContact` | `sanigest-customer-service` | `sanigest.customer.delegated` | Sin usuario |
 | `sanigest-billing-service` | catalog-service | `ProductService/GetProduct`, `ReserveStock`, `ReleaseStock` | `sanigest-catalog-service` | `sanigest.catalog.delegated` | Delegada |
 | `sanigest-gateway-service` | billing-service | `InvoiceService/*`, `QuoteService/*`, `RecurringInvoiceService/*`, `SalesTaxReportService/*`, `PlatformUsageService/*` (todas) | `sanigest-billing-service` | `sanigest.billing.delegated` | Delegada |
 | `sanigest-analytics-service` | company-service | `CompanyService/CheckPermissions` | `sanigest-company-service` | `sanigest.company.delegated` | Delegada |
