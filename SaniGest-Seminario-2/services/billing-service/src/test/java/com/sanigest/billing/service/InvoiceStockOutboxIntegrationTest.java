@@ -94,7 +94,8 @@ class InvoiceStockOutboxIntegrationTest {
     void invoiceWithOnlyServicesRegistersNothing() {
         var onlyService = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER,
             com.sanigest.billing.enums.InvoiceReceiptType.CONSUMIDOR_FINAL, com.sanigest.billing.enums.PaymentCondition.CASH,
-            ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)), Invoices.paid(10));
+            ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)), Invoices.paid(10),
+            null, null);
         service.create(new CreateInvoiceCommand(onlyService, UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 
         assertTrue(outbox().isEmpty());

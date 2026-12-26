@@ -58,5 +58,10 @@ siguiente.
 - La nota de un proveedor no separa el selectivo, los otros impuestos ni la propina: van dentro de bienes o servicios.
 - No hay pagos al exterior (B17/E47).
 - El archivo **no se ha validado** con la herramienta de prevalidación de la DGII.
-- Por confirmar con un contable: qué e-CF van en el 606, si se excluyen las facturas de consumo, y si al reenviar una factura por su
-  retención se repite el ITBIS facturado.
+
+## Criterios
+
+- Van todos los e-CF recibidos: lo pide el instructivo del 606 de la DGII (febrero de 2026).
+- Una factura que se reenvía por su retención conserva la fecha original de su NCF (mismo instructivo). El instructivo no dice si se
+  repite el ITBIS facturado: SaniGest lo repite.
+- Las facturas de consumo no van. Ningún documento de la DGII revisado lo dice expresamente; no dan crédito fiscal.

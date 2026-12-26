@@ -46,6 +46,7 @@ public record InvoiceIssuedEvent(
      * @param invoiceFooter  pie de factura configurado; {@code null} si no hay
      * @param companyTaxId   RNC o cédula de la empresa; {@code null} en los eventos anteriores a que se enviara
      * @param electronic     sello de la DGII; {@code null} si la factura no es electrónica
+     * @param addedTaxes     propina legal, selectivo y otros impuestos, dentro de {@code total}; {@code null} si no tiene
      */
     public record Data(
         UUID invoiceId,
@@ -65,7 +66,8 @@ public record InvoiceIssuedEvent(
         String companyEmail,
         String invoiceFooter,
         String companyTaxId,
-        Electronic electronic
+        Electronic electronic,
+        String addedTaxes
     ) {
         public Data {
             Objects.requireNonNull(invoiceId, "invoiceId");

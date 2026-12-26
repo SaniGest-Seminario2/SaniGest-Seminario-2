@@ -28,10 +28,17 @@
 }
 .general input,
 .general select,
+.taxes select,
 .line input,
 .line select,
 .notes textarea {
   border-radius: 8px;
+}
+/* Tipo de ingreso, propina y otros impuestos. */
+.taxes {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
 }
 /* `.factura-panel > .factura-seccion`. */
 .section {

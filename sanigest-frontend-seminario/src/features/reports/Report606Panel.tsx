@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
-import { ADDED_TAXES, addedTaxes, advanceOf, ITBIS_PARTS } from '@/features/purchases/model/taxes'
+import { advanceOf, ITBIS_PARTS } from '@/features/purchases/model/taxes'
+import { ADDED_TAXES, addedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { CONCEPT_LABELS } from '@/features/shared-ledger/model/withholding'
 import { Indicators } from '@/shared/components/Indicators'
 import { formatBusinessDate, trimPercent } from '@/shared/lib/businessDate'

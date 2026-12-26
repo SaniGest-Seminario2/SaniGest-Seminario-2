@@ -1,5 +1,8 @@
 package com.sanigest.billing.dtos;
 
+import com.sanigest.billing.entity.SaleTaxes;
+import com.sanigest.billing.enums.IncomeType;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -22,7 +25,7 @@ public record Report607(YearMonth month, String taxId, List<Row> rows, Totals to
     /** Lo que impide enviar la fila. */
     public enum Problem { TAX_ID, AMOUNT, MODIFIED_NCF }
 
-    /** Cómo se cobró, con ITBIS. Lo vendido a crédito no cambia al cobrarse. */
+    /** Cómo se cobró, con ITBIS y {@code taxes}. Lo vendido a crédito no cambia al cobrarse. */
     public record PaymentForms(BigDecimal cash, BigDecimal transfer, BigDecimal card, BigDecimal credit) {
 
         public static final PaymentForms NONE = new PaymentForms(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
@@ -41,10 +44,10 @@ public record Report607(YearMonth month, String taxId, List<Row> rows, Totals to
         }
     }
 
-    /** {@code amount} va sin ITBIS. */
+    /** {@code amount} va sin ITBIS ni {@code taxes}. */
     public record Row(Kind kind, UUID invoiceId, String number, UUID customerId, String customerName, String taxId, String ncf,
         String modifiedNcf, LocalDate issueDate, LocalDate withheldOn, BigDecimal amount, BigDecimal itbis,
-        Withheld withheld, PaymentForms paymentForms, List<Problem> problems) {
+        SaleTaxes taxes, IncomeType incomeType, Withheld withheld, PaymentForms paymentForms, List<Problem> problems) {
 
         /** Sin importes ni documentos fiscales. */
         @Override
@@ -53,10 +56,10 @@ public record Report607(YearMonth month, String taxId, List<Row> rows, Totals to
         }
     }
 
-    public record Totals(BigDecimal invoiced, BigDecimal itbis, Withheld withheld) {}
+    public record Totals(BigDecimal invoiced, BigDecimal itbis, SaleTaxes taxes, Withheld withheld) {}
 
     /** Facturas de consumo que no llegan al mínimo: se declaran como totales al enviar el archivo. */
-    public record Consumer(int count, BigDecimal amount, BigDecimal itbis, PaymentForms paymentForms) {}
+    public record Consumer(int count, BigDecimal amount, BigDecimal itbis, SaleTaxes taxes, PaymentForms paymentForms) {}
 
     /** Las que admite el archivo. */
     public List<Row> valid() {

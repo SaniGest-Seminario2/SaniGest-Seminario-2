@@ -9,6 +9,7 @@ import com.sanigest.billing.dtos.RecurringInvoiceCommand;
 import com.sanigest.billing.dtos.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.RecurringInvoice;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
@@ -66,7 +67,8 @@ class RecurringInvoiceServiceIntegrationTest {
     }
 
     private static RecurringInvoiceCommand values(LocalDate next, LocalDate end, int creditDays) {
-        return new RecurringInvoiceCommand(10, CUSTOMER, RecurrenceFrequency.MONTHLY, next, end, creditDays, "Iguala", lines());
+        return new RecurringInvoiceCommand(10, CUSTOMER, RecurrenceFrequency.MONTHLY, next, end, creditDays, "Iguala", lines(),
+            IncomeType.RENTAL);
     }
 
     private RecurringInvoice create(InvoiceCustomer customer, LocalDate next, LocalDate end, int creditDays) {
@@ -103,6 +105,7 @@ class RecurringInvoiceServiceIntegrationTest {
         assertEquals("FAC-000001", saved.getLastInvoiceNumber());
         assertEquals(InvoiceStatus.DRAFT, draft.getStatus());
         assertNull(draft.getNcf());
+        assertEquals(IncomeType.RENTAL, draft.getIncomeType());
         assertEquals(InvoiceReceiptType.CREDITO_FISCAL, draft.getReceiptType());
         assertEquals(PaymentCondition.CREDIT, draft.getPaymentCondition());
         assertEquals(JAN_31, draft.getIssueDate());

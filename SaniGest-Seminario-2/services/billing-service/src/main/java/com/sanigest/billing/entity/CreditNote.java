@@ -3,6 +3,7 @@ package com.sanigest.billing.entity;
 import com.sanigest.billing.dtos.CashPayment;
 import com.sanigest.billing.dtos.CreateCreditNoteCommand;
 import com.sanigest.billing.dtos.InvoiceIssuer;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.policy.InvoiceCalculator;
 
@@ -105,6 +106,15 @@ public class CreditNote implements FiscalDocument {
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal itbis;
 
+    /** Los de la factura en proporción a lo acreditado, sumados en {@code total}. */
+    @Embedded
+    private SaleTaxes taxes;
+
+    /** El de la factura; {@code null} en las anteriores a pedirlo. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "income_type", updatable = false, length = 20)
+    private IncomeType incomeType;
+
     /** Emitida a más de 30 días de la factura: no devuelve el ITBIS. {@code null} en las anteriores a esta regla. */
     @Column(name = "itbis_excluded", updatable = false)
     private Boolean itbisExcluded;
@@ -146,9 +156,12 @@ public class CreditNote implements FiscalDocument {
     /**
      * A partir de un comando ya validado contra la factura. Falta aplicarla ({@link #refund}) y numerarla
      * ({@link #number}).
+     *
+     * @param before importe sin ITBIS que acreditaron las notas anteriores
      */
     public static CreditNote create(CreateCreditNoteCommand c, Invoice invoice, List<CreditNoteLine> lines,
-            InvoiceIssuer issuer, LocalDate issueDate, boolean itbisExcluded, UUID createdBy, String createdByName) {
+            InvoiceIssuer issuer, LocalDate issueDate, boolean itbisExcluded, BigDecimal before, UUID createdBy,
+            String createdByName) {
         var note = new CreditNote();
         note.id = UUID.randomUUID();
         note.companyId = invoice.getCompanyId();
@@ -171,7 +184,9 @@ public class CreditNote implements FiscalDocument {
         note.subtotal = amounts.subtotal();
         note.discount = amounts.discount();
         note.itbis = amounts.itbis();
-        note.total = amounts.total();
+        note.taxes = invoice.getTaxes().credited(before, note.getNet(), invoice.getNet());
+        note.incomeType = invoice.getIncomeType();
+        note.total = amounts.total().add(note.taxes.added());
         note.refunded = InvoiceCalculator.ZERO;
         note.idempotencyKey = Objects.requireNonNull(c.idempotencyKey(), "idempotencyKey");
         note.createdBy = Objects.requireNonNull(createdBy, "createdBy");
@@ -222,6 +237,10 @@ public class CreditNote implements FiscalDocument {
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }
     public BigDecimal getItbis() { return itbis; }
+    public SaleTaxes getTaxes() { return taxes == null ? SaleTaxes.NONE : taxes; }
+    public IncomeType getIncomeType() { return incomeType == null ? IncomeType.OPERATIONS : incomeType; }
+    /** Importe sin ITBIS, propina ni otros impuestos. */
+    public BigDecimal getNet() { return subtotal.subtract(discount); }
     @Override public BigDecimal getTotal() { return total; }
     public BigDecimal getRefunded() { return refunded; }
     public PaymentMethod getRefundMethod() { return refundMethod; }

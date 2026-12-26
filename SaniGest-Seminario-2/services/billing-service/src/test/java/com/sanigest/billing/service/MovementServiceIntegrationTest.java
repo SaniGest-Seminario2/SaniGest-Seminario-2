@@ -270,7 +270,8 @@ class MovementServiceIntegrationTest {
     private Invoice cashSale(CashPayment payment) {
         var values = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CASH);
         return invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, values.customerId(), values.receiptType(),
-            values.paymentCondition(), values.issueDate(), null, null, values.status(), values.lines(), payment),
+            values.paymentCondition(), values.issueDate(), null, null, values.status(), values.lines(), payment,
+            null, null),
             UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
     }
 

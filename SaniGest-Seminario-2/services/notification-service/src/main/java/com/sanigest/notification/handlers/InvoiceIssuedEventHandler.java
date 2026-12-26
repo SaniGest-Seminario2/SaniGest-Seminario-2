@@ -76,6 +76,7 @@ public class InvoiceIssuedEventHandler implements IncomingEventHandler {
         node.put("subtotal", data.subtotal());
         node.put("discount", data.discount());
         node.put("itbis", data.itbis());
+        putIfPresent(node, "addedTaxes", data.addedTaxes());
         node.put("total", data.total());
         node.put("customerName", data.customerName());
         node.put("recipientEmail", data.recipientEmail());

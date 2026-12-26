@@ -16,6 +16,8 @@ import com.sanigest.billing.dtos.Report607;
 import com.sanigest.billing.dtos.Report607.Kind;
 import com.sanigest.billing.dtos.Report607.Problem;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.entity.SaleTaxes;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
@@ -88,13 +90,18 @@ class SalesTaxReportIntegrationTest {
     /** Un producto a {@code price} con 18 % de ITBIS. Pagada con {@code method}, o a crédito si es {@code null}. */
     private Invoice issue(InvoiceReceiptType type, InvoiceCustomer customer, String date, String price, PaymentMethod method,
             InvoiceIssuer issuer) {
+        return issue(type, customer, date, price, method, issuer, null, null);
+    }
+
+    private Invoice issue(InvoiceReceiptType type, InvoiceCustomer customer, String date, String price, PaymentMethod method,
+            InvoiceIssuer issuer, IncomeType incomeType, SaleTaxes taxes) {
         var issueDate = LocalDate.parse(date);
         var condition = method == null ? PaymentCondition.CREDIT : PaymentCondition.CASH;
         return invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, CUSTOMER, type, condition, issueDate,
             method == null ? issueDate.plusDays(30) : null, null, InvoiceStatus.ISSUED,
             List.of(new InvoiceLineCommand(PRODUCT, BigDecimal.ONE, new BigDecimal(price), BigDecimal.ZERO, new BigDecimal("18"),
                 false)),
-            method == null ? null : new CashPayment(method, account(10), null)), UUID.randomUUID(), 0, issuer), customer,
+            method == null ? null : new CashPayment(method, account(10), null), incomeType, taxes), UUID.randomUUID(), 0, issuer), customer,
             ITEMS, ACTOR);
     }
 
@@ -186,6 +193,32 @@ class SalesTaxReportIntegrationTest {
             "||B0400000002|B0200000001|1|20261225||500.00|90.00||||||||590.00||||||"), lines(report));
         assertMoney("-500", report.totals().invoiced());
         assertMoney("-90", report.totals().itbis());
+    }
+
+    @Test
+    void theIncomeTypeTheTipAndOtherTaxesHaveTheirOwnColumns() {
+        credit(issue(InvoiceReceiptType.CREDITO_FISCAL, WITH_TAX_ID, "2026-12-01", "1000", null, TRADITIONAL, IncomeType.RENTAL,
+            taxes("10.00", "20.00", "100.00")), CashPayment.NONE);
+        issue(InvoiceReceiptType.CREDITO_FISCAL, WITH_TAX_ID, "2026-12-02", "500", PaymentMethod.CASH, TRADITIONAL,
+            IncomeType.ASSET_SALE, taxes("0", "0", "50.00"));
+        issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITHOUT_TAX_ID, "2026-12-03", "100", PaymentMethod.CASH, TRADITIONAL, null,
+            taxes("0", "2.00", "10.00"));
+
+        var report = reports.sales(10, DECEMBER, RNC);
+
+        assertEquals(List.of("607|401007551|202612|3",
+            "131000001|1|B0100000001||4|20261201||1000.00|180.00|||||10.00|20.00|100.00||||1310.00|||",
+            "131000001|1|B0100000002||5|20261202||500.00|90.00|||||||50.00|640.00||||||",
+            "131000001|1|B0400000001|B0100000001|4|20261225||1000.00|180.00|||||10.00|20.00|100.00||||1310.00|||"),
+            lines(report));
+        // La nota resta la primera factura entera.
+        assertMoney("500", report.totals().invoiced());
+        assertMoney("0", report.totals().taxes().otherTaxes());
+        assertMoney("50", report.totals().taxes().legalTip());
+        assertMoney("100", report.consumer().amount());
+        assertMoney("2", report.consumer().taxes().otherTaxes());
+        assertMoney("10", report.consumer().taxes().legalTip());
+        assertMoney("130", report.consumer().paymentForms().cash());
     }
 
     @Test

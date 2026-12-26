@@ -71,7 +71,6 @@ responde. Cerrar un mes ya cerrado, o reabrir uno abierto, es 409. Las escritura
 ## Límites conocidos
 
 - La factura de un proveedor que llega después de cerrar su mes no se puede registrar con su fecha: hay que reabrir el mes.
-  Falta confirmar con un contador si debe declararse en el mes en que se recibe.
 - Un producto vendido antes de su primera compra toma el costo de esa compra. Si la compra se registra después de cerrar, el
   costo de ventas del mes cerrado cambia.
 - El dashboard y el módulo de ventas siguen restando la nota de crédito en la fecha de la factura.

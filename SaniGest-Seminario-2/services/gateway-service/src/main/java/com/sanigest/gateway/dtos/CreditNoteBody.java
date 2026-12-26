@@ -6,7 +6,8 @@ import java.util.List;
 /**
  * Nota de crédito. {@code refunded} es la parte del total devuelta en dinero ({@code "0.00"} si solo bajó el saldo);
  * {@code refund*} son {@code null} sin devolución y {@code electronic}, si no es electrónica.
- * {@code itbisExcluded}: emitida a más de 30 días de la factura, no devuelve el ITBIS.
+ * {@code itbisExcluded}: emitida a más de 30 días de la factura, no devuelve el ITBIS. {@code taxes} está dentro del
+ * total.
  */
 public record CreditNoteBody(
     String id,
@@ -32,7 +33,8 @@ public record CreditNoteBody(
     Instant createdAt,
     ElectronicInvoiceBody electronic,
     IssuerDetailsBody issuer,
-    boolean itbisExcluded
+    boolean itbisExcluded,
+    SaleTaxesBody taxes
 ) {
 
     /** @param line posición de la línea en la factura, desde 0 */

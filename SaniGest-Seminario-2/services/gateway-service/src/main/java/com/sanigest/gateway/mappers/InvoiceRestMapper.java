@@ -5,6 +5,7 @@ import com.sanigest.contract.billing.v1.CreditNote;
 import com.sanigest.contract.billing.v1.ElectronicInvoice;
 import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
+import com.sanigest.contract.billing.v1.IncomeType;
 import com.sanigest.contract.billing.v1.InvoiceLine;
 import com.sanigest.contract.billing.v1.IssuerDetails;
 import com.sanigest.contract.billing.v1.InvoiceListStatus;
@@ -18,6 +19,7 @@ import com.sanigest.contract.billing.v1.InvoiceSummary;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.ListCreditNotesResponse;
+import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.gateway.dtos.CreditNoteBody;
 import com.sanigest.gateway.dtos.DocumentRefBody;
 import com.sanigest.gateway.dtos.ElectronicInvoiceBody;
@@ -29,6 +31,7 @@ import com.sanigest.gateway.dtos.IssuerDetailsBody;
 import com.sanigest.gateway.dtos.InvoiceListItemBody;
 import com.sanigest.gateway.dtos.InvoicePageBody;
 import com.sanigest.gateway.dtos.InvoiceTotalsBody;
+import com.sanigest.gateway.dtos.SaleTaxesBody;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -47,6 +50,7 @@ public final class InvoiceRestMapper {
     public static final String LIST_STATUSES = "PAID, PENDING, PARTIAL, DRAFT";
     public static final String RECEIPT_TYPES = "CONSUMIDOR_FINAL, CREDITO_FISCAL";
     public static final String PAYMENT_CONDITIONS = "CASH, CREDIT";
+    public static final String INCOME_TYPES = "OPERATIONS, FINANCIAL, EXTRAORDINARY, RENTAL, ASSET_SALE, OTHER";
     public static final String SORTS = "-issueDate, issueDate";
 
     private static final String STATUS = "INVOICE_STATUS_";
@@ -54,6 +58,7 @@ public final class InvoiceRestMapper {
     private static final String PAYMENT_STATUS = "INVOICE_PAYMENT_STATUS_";
     private static final String RECEIPT_TYPE = "INVOICE_RECEIPT_TYPE_";
     private static final String PAYMENT_CONDITION = "INVOICE_PAYMENT_CONDITION_";
+    private static final String INCOME_TYPE = "INCOME_TYPE_";
     private static final String PRODUCT_TYPE = "INVOICE_PRODUCT_TYPE_";
 
     private InvoiceRestMapper() {}
@@ -78,6 +83,18 @@ public final class InvoiceRestMapper {
     public static InvoicePaymentCondition parsePaymentCondition(String value) {
         return parse(value, PAYMENT_CONDITION, InvoicePaymentCondition.class,
             InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_UNSPECIFIED);
+    }
+
+    public static IncomeType parseIncomeType(String value) {
+        return parse(value, INCOME_TYPE, IncomeType.class, IncomeType.INCOME_TYPE_UNSPECIFIED);
+    }
+
+    static String incomeType(IncomeType value) {
+        return domainName(value, INCOME_TYPE);
+    }
+
+    static SaleTaxesBody taxes(SaleTaxes t) {
+        return new SaleTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip());
     }
 
     /** {@code -issueDate} (más recientes primero, por defecto) o {@code issueDate}. */
@@ -149,7 +166,9 @@ public final class InvoiceRestMapper {
             r.getIsrWithheld(),
             r.getItbisWithheld(),
             reference(r.getQuoteId(), r.getQuoteNumber()),
-            emptyToNull(r.getRecurringInvoiceId()));
+            emptyToNull(r.getRecurringInvoiceId()),
+            incomeType(r.getIncomeType()),
+            taxes(r.getTaxes()));
     }
 
     public static List<CreditNoteBody> creditNotes(ListCreditNotesResponse r) {
@@ -171,7 +190,7 @@ public final class InvoiceRestMapper {
                 : domainName(n.getRefundMethod(), "PAYMENT_METHOD_"),
             emptyToNull(n.getRefundAccountId()), emptyToNull(n.getRefundReference()), n.getCreatedBy(),
             instant(n.getCreatedAt()), n.hasElectronic() ? electronic(n.getElectronic()) : null,
-            n.hasIssuer() ? issuer(n.getIssuer()) : null, n.getItbisExcluded());
+            n.hasIssuer() ? issuer(n.getIssuer()) : null, n.getItbisExcluded(), taxes(n.getTaxes()));
     }
 
     private static IssuerDetailsBody issuer(IssuerDetails i) {

@@ -52,7 +52,8 @@ public class InvoiceMailOutbox {
             amount(invoice.getTotal()), invoice.getCustomerName(), mailing.recipientEmail(), sender.companyName(),
             sender.email(), oneLine(sender.invoiceFooter()), sender.taxId(), electronic == null ? null
                 : new InvoiceIssuedEvent.Electronic(electronic.getSecurityCode(), electronic.getQrUrl(),
-                    electronic.getSignedAt(), electronic.isSimulated()));
+                    electronic.getSignedAt(), electronic.isSimulated()),
+            invoice.getTaxes().added().signum() == 0 ? null : amount(invoice.getTaxes().added()));
         var event = InvoiceIssuedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             InvoiceIssuedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));

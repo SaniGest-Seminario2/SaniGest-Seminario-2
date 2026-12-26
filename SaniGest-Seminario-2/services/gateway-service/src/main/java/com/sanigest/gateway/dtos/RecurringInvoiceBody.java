@@ -10,7 +10,7 @@ import java.util.List;
 public record RecurringInvoiceBody(String id, long companyId, String status, String customerId, String customerName,
         String customerTaxId, String frequency, String nextDate, String endDate, int creditDays, String notes,
         List<InvoiceLineBody> lines, InvoiceAmountsBody totals, DocumentRefBody lastInvoice, long version,
-        Instant createdAt, Instant updatedAt) {
+        Instant createdAt, Instant updatedAt, String incomeType) {
 
     /** Sin cliente, notas ni importes. */
     @Override

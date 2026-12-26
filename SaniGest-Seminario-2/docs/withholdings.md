@@ -31,8 +31,8 @@ cambio de tasa es una **fila nueva**. Decide la fecha del **pago**, no la de la 
 | `ITBIS_PROFESSIONAL` profesionales y alquiler de equipos | — | ITBIS facturado | 30 % | 2012-01-01 |
 | `ITBIS_SECURITY` seguridad y vigilancia | — | ITBIS facturado | 100 % | 2012-01-01 |
 
-> **Las tasas de ISR desde el 2026-07-01 (Ley 30-26) son provisionales**: salen de fuentes secundarias y falta que las confirme un
-> contable. Corregir una es un `UPDATE` en la tabla; el arranque del servicio no la pisa. Lo ya retenido no se recalcula.
+> Las tasas de ISR desde el 2026-07-01 son las del artículo 17 de la Ley 30-26, leídas en fuentes secundarias que citan a la DGII, no
+> en el texto de la ley. Corregir una es un `UPDATE` en la tabla; el arranque del servicio no la pisa. Lo ya retenido no se recalcula.
 
 ## Reglas al retener a un proveedor
 
@@ -46,7 +46,7 @@ cambio de tasa es una **fila nueva**. Decide la fecha del **pago**, no la de la 
 
 ## Reglas al cobrar con retención
 
-- `isrWithheld` no supera el importe sin ITBIS de la factura, ni `itbisWithheld` su ITBIS, menos notas de crédito y lo ya retenido.
+- `isrWithheld` no supera el importe de la factura sin ITBIS, propina ni otros impuestos, ni `itbisWithheld` su ITBIS, menos notas de crédito y lo ya retenido.
 - Un cobro puede ser solo retención (el cliente entrega la constancia después). Entonces no lleva medio ni cuenta.
 
 ## Notas y devoluciones

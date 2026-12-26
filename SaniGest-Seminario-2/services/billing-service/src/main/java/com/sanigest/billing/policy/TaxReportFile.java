@@ -23,8 +23,6 @@ public record TaxReportFile(String name, String content, int records) {
     private static final DateTimeFormatter DATE = DateTimeFormatter.BASIC_ISO_DATE;
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
     private static final int RNC_LENGTH = 9;
-    /** Ingresos por operaciones (no financieros). */
-    private static final String INCOME_TYPE = "1";
 
     public static TaxReportFile of(Report607 report) {
         return write("607", report.taxId(), report.month(), report.valid().stream().map(TaxReportFile::line).toList());
@@ -50,7 +48,7 @@ public record TaxReportFile(String name, String content, int records) {
             idType(r.taxId()),                               // 2  Tipo de identificación
             r.ncf(),                                         // 3  NCF
             text(r.modifiedNcf()),                           // 4  NCF modificado
-            INCOME_TYPE,                                     // 5  Tipo de ingreso
+            r.incomeType().code(),                           // 5  Tipo de ingreso
             r.issueDate().format(DATE),                      // 6  Fecha del comprobante
             date(r.withheldOn()),                            // 7  Fecha de retención
             money(r.amount()),                               // 8  Monto facturado
@@ -59,9 +57,9 @@ public record TaxReportFile(String name, String content, int records) {
             "",                                              // 11 ITBIS percibido: la DGII aún no lo habilita
             optional(r.withheld().isr()),                    // 12 Retención de renta por terceros
             "",                                              // 13 ISR percibido: la DGII aún no lo habilita
-            "",                                              // 14 Impuesto selectivo al consumo: no se registra
-            "",                                              // 15 Otros impuestos o tasas: no se registra
-            "",                                              // 16 Propina legal: no se registra
+            optional(r.taxes().selectiveTax()),              // 14 Impuesto selectivo al consumo
+            optional(r.taxes().otherTaxes()),                // 15 Otros impuestos o tasas
+            optional(r.taxes().legalTip()),                  // 16 Propina legal
             optional(r.paymentForms().cash()),               // 17 Efectivo
             optional(r.paymentForms().transfer()),           // 18 Cheque, transferencia o depósito
             optional(r.paymentForms().card()),               // 19 Tarjeta

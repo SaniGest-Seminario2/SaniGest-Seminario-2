@@ -9,6 +9,7 @@ import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
+import { NO_ADDED_TAXES } from '@/features/shared-ledger/model/addedTaxes'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
@@ -103,6 +104,29 @@ it('una parcial sobre una factura sin cobrar baja el saldo y no pide devolver di
   expect((await open()).getByText(/^Quedan 6 de 10/)).toBeTruthy()
 })
 
+it('la propina se acredita en proporción a lo devuelto', async () => {
+  setup(UNPAID)
+  const taxes = { ...NO_ADDED_TAXES, legalTip: '100.00' }
+  const lines = [{
+    productId: 'p1', productName: 'Cena', productType: 'SERVICE', unit: null, quantity: '3', unitPrice: '100.00', discountPercent: '0.00',
+    itbisRate: '18.00', itbisExempt: false, subtotal: '300.00', discount: '0.00', itbis: '54.00', total: '354.00',
+  }]
+  server.use(http.get(apiUrl(`/companies/1/invoices/${idOf(1)}`), () => ok({
+    id: idOf(1), companyId: 1, number: 'FAC-000002', status: 'ISSUED', receiptType: 'CREDITO_FISCAL', ncf: 'B0100000002', customerId: 'c1',
+    customerName: 'Joan', customerTaxId: null, issuerName: 'X', issuerTaxId: null, issuer: null, ncfExpiresOn: null, paymentCondition: 'CREDIT',
+    paymentMethod: null, paymentAccount: null, paymentReference: null, issueDate: '2026-12-01', dueDate: '2026-12-31', notes: null, lines, taxes,
+    incomeType: 'OTHER', totals: { subtotal: '300.00', discount: '0.00', itbis: '54.00', total: '454.00' }, balance: '454.00', paymentStatus: 'PENDING',
+    version: 0, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', credited: '0.00', isrWithheld: '0.00', itbisWithheld: '0.00',
+    electronic: null, quote: null, recurringInvoiceId: null,
+  })))
+  const dialog = await open()
+  expect(screen.getByText('Otros ingresos')).toBeTruthy()
+  expect(within(screen.getByLabelText('Totales')).getByText('Propina legal').nextElementSibling?.textContent).toBe('RD$ 100.00')
+  await userEvent.type(dialog.getByLabelText(/^Cena/), '1')
+  expect(summary(dialog, 'Propina y otros impuestos')).toBe('RD$ 33.33')
+  expect(summary(dialog, 'Total de la nota')).toBe('RD$ 151.33')
+})
+
 it('acreditar entera una factura cobrada devuelve el dinero y la deja anulada', async () => {
   const { sent } = setup(PAID)
   const dialog = await open()
@@ -184,7 +208,7 @@ it('una electrónica rechazada se reenvía desde su ficha', async () => {
   const note = {
     id: 'n1', number: 'NC-000009', ncf: 'E340000000001', invoiceId: idOf(2), invoiceNumber: 'FAC-000003', invoiceNcf: 'E320000000001',
     customerName: 'Ángel', customerTaxId: null, issuerName: 'Ferretería Central', issuerTaxId: '131000009', issuer: null, itbisExcluded: false, issueDate: '2026-12-25',
-    reason: 'Prueba', restocked: false, lines: [], totals: { subtotal: '100.00', discount: '0.00', itbis: '18.00', total: '118.00' },
+    reason: 'Prueba', restocked: false, lines: [], totals: { subtotal: '100.00', discount: '0.00', itbis: '18.00', total: '118.00' }, taxes: NO_ADDED_TAXES,
     refunded: '0.00', refundMethod: null, refundAccount: null, refundReference: null, createdBy: 'Ana', createdAt: '2026-12-25T10:00:00Z',
     electronic: { status: 'REJECTED', message: 'Dato inválido', securityCode: null, qrUrl: null, signedAt: null, simulated: true },
   } satisfies CreditNote

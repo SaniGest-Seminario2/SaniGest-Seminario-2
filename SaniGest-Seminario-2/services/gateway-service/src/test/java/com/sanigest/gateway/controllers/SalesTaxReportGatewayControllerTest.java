@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sanigest.contract.billing.v1.ConsumerSummary607;
+import com.sanigest.contract.billing.v1.IncomeType;
+import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.PaymentForms607;
 import com.sanigest.contract.billing.v1.Problem607;
 import com.sanigest.contract.billing.v1.Row607;
@@ -78,6 +80,8 @@ class SalesTaxReportGatewayControllerTest {
             .jsonPath("$.data.rows[0].withheldOn").isEmpty()
             .jsonPath("$.data.rows[0].modifiedNcf").isEqualTo("E310000000001")
             .jsonPath("$.data.rows[0].paymentForms.credit").isEqualTo("118.00")
+            .jsonPath("$.data.rows[0].incomeType").isEqualTo("RENTAL")
+            .jsonPath("$.data.rows[0].taxes.legalTip").isEqualTo("10.00")
             .jsonPath("$.data.rows[0].problems[0]").isEqualTo("MODIFIED_NCF")
             .jsonPath("$.data.totals.invoiced").isEqualTo("-100.00")
             .jsonPath("$.data.consumer.count").isEqualTo(3)
@@ -132,6 +136,7 @@ class SalesTaxReportGatewayControllerTest {
         public void getSales607(SalesTaxReportRequest request, StreamObserver<Sales607Response> observer) {
             reply(request, observer, Sales607Response.newBuilder().setMonth(request.getMonth()).setTaxId("401007551")
                 .addRows(Row607.newBuilder().setKind(Row607Kind.ROW_607_KIND_CREDIT_NOTE).setModifiedNcf("E310000000001")
+                    .setIncomeType(IncomeType.INCOME_TYPE_RENTAL).setTaxes(SaleTaxes.newBuilder().setLegalTip("10.00"))
                     .setPaymentForms(PaymentForms607.newBuilder().setCredit("118.00"))
                     .addProblems(Problem607.PROBLEM_607_MODIFIED_NCF))
                 .setInvoiced("-100.00").setElectronic(4).setAllIsrWithheld("20.00")

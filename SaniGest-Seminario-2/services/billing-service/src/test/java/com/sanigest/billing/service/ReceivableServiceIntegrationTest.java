@@ -142,6 +142,16 @@ class ReceivableServiceIntegrationTest {
     }
 
     @Test
+    void theIncomeTaxIsNotWithheldFromTheTipNorOtherTaxes() {
+        var values = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT);
+        var invoice = create(taxed(values, null, taxes("10.00", "20.00", "230.00")));
+        assertEquals(TOTAL.add(new BigDecimal("260.00")), invoice.getBalance());
+        var left = service.get(10, invoice.getId(), true, TODAY).withholdable();
+        assertEquals(new BigDecimal("2300.00"), left.isr());
+        assertEquals(new BigDecimal("324.00"), left.itbis());
+    }
+
+    @Test
     void cashDraftsAndOtherCompaniesAreNotReceivables() {
         var cash = create(cash(10, InvoiceStatus.ISSUED));
         var draft = create(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,

@@ -11,6 +11,7 @@ import {
 import {
   CASH_PAYMENT_FIELDS, cashPaymentIssues, ONLY_CASH, type CashPaymentValues,
 } from '@/features/shared-ledger/model/cashPayment'
+import { addedTaxesFormValues, NO_ADDED_TAXES, withTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { QuoteDetail } from '@/features/quotes/model/types'
 import type { RecurringDetail } from '@/features/recurring-invoices/model/types'
 import type { ProductType, ProductUnit } from '@/features/products/model/types'
@@ -47,8 +48,8 @@ export const EXEMPT_RATE = 'Una línea exenta debe tener tasa 0'
 export const NCF_EXHAUSTED = 'La secuencia de NCF autorizada para este comprobante está agotada'
 const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines']
-const TEXT_FIELDS = FIELDS.filter((f) => f !== 'lines')
+const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines', 'incomeType', 'taxes']
+const TEXT_FIELDS = FIELDS.filter((f) => f !== 'lines' && f !== 'taxes')
 const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbisRate', 'itbisExempt']
 
 type Stored = {
@@ -216,7 +217,8 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
       ...calculateLineAmounts(line),
     }
   })
-  const totals = sumAmounts(lines)
+  const taxes = { ...NO_ADDED_TAXES, ...r.taxes }
+  const totals = withTaxes(sumAmounts(lines), taxes)
   const issued = r.status === 'ISSUED'
   // Al emitir: contado queda cobrada (saldo 0) y crédito, pendiente por el total.
   const notes = s.creditNotes ?? []
@@ -233,7 +235,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     issuer: issued ? MOCK_ISSUER_DETAILS : null, ncfExpiresOn: issued && r.receiptType === 'CREDITO_FISCAL' ? '2027-12-31' : null,
     paymentCondition: r.paymentCondition, issueDate: r.issueDate, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
-    lines, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
+    lines, incomeType: r.incomeType ?? 'OPERATIONS', taxes, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
     credited, isrWithheld: '0.00', itbisWithheld: '0.00', electronic: null,
     quote: s.quote ? { id: s.quote.id, number: s.quote.number } : null, recurringInvoiceId: s.recurring?.id ?? null,
   }
@@ -288,6 +290,9 @@ export function validateInvoice(companyId: number, raw: unknown):
     return l
   })
 
+  const taxes = (body.taxes && typeof body.taxes === 'object' ? body.taxes : {}) as Partial<AddedTaxes>
+  for (const key of Object.keys(taxes)) if (!(key in NO_ADDED_TAXES)) add(`taxes.${key}`, NOT_ALLOWED)
+
   const customerId = text(body.customerId)
   const customer = customerId ? findMockCustomer(companyId, customerId) : null
   if (customerId && !customer) add('customerId', 'Debe ser un cliente de la empresa')
@@ -303,6 +308,8 @@ export function validateInvoice(companyId: number, raw: unknown):
     // Un borrador puede no traer el medio: el esquema del formulario siempre tiene uno.
     paymentMethod: (body.paymentMethod === undefined ? 'CASH' : text(body.paymentMethod)) as CashPaymentValues['paymentMethod'],
     paymentAccount: text(body.paymentAccount), paymentReference: text(body.paymentReference),
+    incomeType: (body.incomeType ?? 'OPERATIONS') as InvoiceFormValues['incomeType'],
+    taxes: { ...addedTaxesFormValues({ ...NO_ADDED_TAXES, ...taxes }), added: true },
     lines: rawLines.map((l) => ({
       productId: text(l.productId), quantity: text(l.quantity), unitPrice: text(l.unitPrice),
       discountPercent: l.discountPercent === undefined ? '0' : text(l.discountPercent),
@@ -311,7 +318,7 @@ export function validateInvoice(companyId: number, raw: unknown):
   }
   const parsed = invoiceSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
   // El campo `itbis` del formulario es `itbisRate` en el contrato.
-  for (const issue of parsed.error?.issues ?? []) add(toApiPath(issue.path).replace(/\.itbis$/, '.itbisRate') || 'body', issue.message)
+  for (const issue of parsed.error?.issues ?? []) add(toApiPath(issue.path).replace(/\.itbis$/, '.itbisRate').replace('taxes.added', 'taxes') || 'body', issue.message)
 
   input.lines.forEach((line, i) => {
     const product = findMockProduct(companyId, line.productId)
@@ -341,7 +348,7 @@ export function validateInvoice(companyId: number, raw: unknown):
 
 const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((l) => [l.productId, l.unitPrice]))
 
-type DraftSource = Pick<InvoiceDetail, 'customerId' | 'customerName' | 'customerTaxId' | 'issueDate' | 'dueDate' | 'notes' | 'lines'>
+type DraftSource = Pick<InvoiceDetail, 'customerId' | 'customerName' | 'customerTaxId' | 'issueDate' | 'dueDate' | 'notes' | 'lines'> & Pick<CreateInvoiceRequest, 'incomeType'>
 
 /** Un borrador con las líneas y precios de otro documento; a crédito si trae vencimiento. */
 function addDraft(companyId: number, source: DraftSource, origin: Pick<Stored, 'quote' | 'recurring'>): { id: string; number: string } {
@@ -353,6 +360,7 @@ function addDraft(companyId: number, source: DraftSource, origin: Pick<Stored, '
       customerId: source.customerId, receiptType: source.customerTaxId ? 'CREDITO_FISCAL' : 'CONSUMIDOR_FINAL',
       paymentCondition: source.dueDate ? 'CREDIT' : 'CASH', issueDate: source.issueDate, status: 'DRAFT',
       ...(source.dueDate ? { dueDate: source.dueDate } : {}), ...(source.notes ? { notes: source.notes } : {}),
+      incomeType: source.incomeType ?? 'OPERATIONS',
       lines: source.lines.map((l) => ({
         productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, discountPercent: l.discountPercent, itbisRate: l.itbisRate,
         ...(l.itbisExempt ? { itbisExempt: true as const } : {}),
@@ -478,7 +486,7 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const over = body.lines.findIndex((l) => Number(l.quantity) > Number(left[l.line]))
       if (over >= 0) return invalid([`lines[${over}].quantity: ${onlyLeft(left[body.lines[over].line])}`])
       const quantities = invoice.lines.map((_, i) => body.lines.find((l) => l.line === i)?.quantity ?? '')
-      const { totals, refund } = creditPreview(invoice, left, quantities)
+      const { lines: credited, taxes, totals, refund } = creditPreview(invoice, left, quantities)
       if (refund !== '0.00' && !body.refundAccount) return invalid([`refundAccount: ${REQUIRED}`])
       current.creditNotes += 1
       const note: CreditNote = {
@@ -487,10 +495,11 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         invoiceNcf: found.ncf ?? '', customerName: found.customerName, customerTaxId: found.customerTaxId,
         issuerName: MOCK_ISSUER.name, issuerTaxId: MOCK_ISSUER.taxId, issuer: MOCK_ISSUER_DETAILS,
         itbisExcluded: excludesItbis(invoice), issueDate: todayIso(), reason: body.reason, restocked: body.restock,
-        lines: invoice.lines.flatMap((line, i) => (quantities[i] === '' ? [] : [{
-          ...line, line: i, quantity: quantities[i], ...creditPreview(invoice, left, quantities.map((q, k) => (k === i ? q : ''))).totals,
-        }])),
-        totals, refunded: refund, refundMethod: body.refundMethod ?? null, refundAccount: body.refundAccount ?? null,
+        lines: invoice.lines.flatMap((line, i) => {
+          const amounts = credited[i]
+          return amounts ? [{ ...line, line: i, quantity: quantities[i], ...amounts }] : []
+        }),
+        totals, taxes, refunded: refund, refundMethod: body.refundMethod ?? null, refundAccount: body.refundAccount ?? null,
         refundReference: body.refundReference ?? null, createdBy: 'Ana Pérez', createdAt: new Date().toISOString(), electronic: null,
       }
       current.rows = current.rows.map((s) => (s === found ? { ...found, creditNotes: [...notes, note], version: found.version + 1 } : s))

@@ -56,7 +56,7 @@ Es **devengado** y **sin ITBIS**: cuenta la factura y la compra en su fecha, se 
 - **Sin costo conocido** (`uncosted`): productos vendidos que nunca se compraron en el sistema. Su venta cuenta y su costo
   no, así que la utilidad queda sobrestimada. Los servicios no llevan costo y no entran aquí.
 
-Criterios por confirmar con un contador:
+Criterios por defecto (los reportes de gestión no tienen formato de la DGII):
 
 - El ITBIS de compras y gastos no es costo ni gasto, salvo la parte registrada como llevada al costo. El sujeto a proporcionalidad
   tampoco cuenta. El selectivo, los otros impuestos y la propina legal de una factura sí son costo o gasto.

@@ -105,7 +105,7 @@ function NoteCard({ note: n, companyId, invoicePath }: { note: CreditNote; compa
         <div className={styles.lines}>
           <DataTable caption="Productos y servicios acreditados" columns={COLUMNS} rows={n.lines} rowKey={(l) => String(l.line)} />
         </div>
-        <DocumentTotals lines={n.lines} totals={n.totals} totalLabel="Total de la nota" />
+        <DocumentTotals lines={n.lines} totals={n.totals} taxes={n.taxes} totalLabel="Total de la nota" />
       </div>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>

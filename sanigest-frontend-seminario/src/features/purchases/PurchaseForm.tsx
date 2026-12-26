@@ -26,7 +26,8 @@ import {
   CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, registrationIssues, typeDefaults, TYPE_FIELDS,
   WAREHOUSE_MAX, withholdableOf, type PurchaseFormOutput, type PurchaseFormValues,
 } from './model/schemas'
-import { ADDED_TAXES, taxesOf, withTaxes } from './model/taxes'
+import { ADDED_TAXES, withTaxes } from '@/features/shared-ledger/model/addedTaxes'
+import { taxesOf } from './model/taxes'
 import { calculateExpense, calculateLine, subtractMoney, sumAmounts } from './model/totals'
 import {
   ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, COST_TYPES, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS,

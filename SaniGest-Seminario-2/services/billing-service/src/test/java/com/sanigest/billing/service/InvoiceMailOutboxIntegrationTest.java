@@ -80,6 +80,16 @@ class InvoiceMailOutboxIntegrationTest {
         assertEquals("Gracias por su compra", data.invoiceFooter());
         assertEquals("131000009", data.companyTaxId());
         assertNull(data.electronic());
+        assertNull(data.addedTaxes());
+    }
+
+    @Test
+    void theEmailSaysHowMuchOfTheTotalIsTipAndOtherTaxes() {
+        service.create(new CreateInvoiceCommand(taxed(cash(10, InvoiceStatus.ISSUED), null, taxes("10.00", "0", "230.00")),
+            UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR, MAILING);
+        var data = JSON.readValue((String) mails().getFirst().get("payload"), InvoiceIssuedEvent.class).data();
+        assertEquals("240.00", data.addedTaxes());
+        assertEquals("2864.00", data.total());
     }
 
     @Test

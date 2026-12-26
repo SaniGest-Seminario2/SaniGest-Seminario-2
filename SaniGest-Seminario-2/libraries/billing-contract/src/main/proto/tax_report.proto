@@ -3,6 +3,8 @@ package sanigest.billing.v1;
 option java_package = "com.sanigest.contract.billing.v1";
 option java_multiple_files = true;
 
+import "invoice.proto";
+
 // Formatos 607 (ventas) y 608 (comprobantes anulados) de la DGII de un mes. Solo comprobantes tradicionales (serie B): los
 // electrónicos ya los tiene la DGII. Solo lecturas, delegadas: el actor sale del JWT reenviado. Exige REPORTS_READ,
 // INVOICES_READ y PAYMENTS_READ (lo que retuvieron los clientes), y COMPANY_READ por el RNC de la empresa; los archivos,
@@ -67,6 +69,8 @@ message Row607 {
   string isr_withheld = 14;
   PaymentForms607 payment_forms = 15;         // Con ITBIS
   repeated Problem607 problems = 16;
+  IncomeType income_type = 17;                // En una nota, el de su factura
+  SaleTaxes taxes = 18;
 }
 
 // Facturas de consumo de menos de RD$ 250,000: no van en el archivo, se escriben como totales al enviarlo.
@@ -75,6 +79,7 @@ message ConsumerSummary607 {
   string amount = 2;
   string itbis = 3;
   PaymentForms607 payment_forms = 4;
+  SaleTaxes taxes = 5;
 }
 
 message Sales607Response {
@@ -92,6 +97,7 @@ message Sales607Response {
   // Todo lo que retuvieron los clientes en el mes, también en e-CF.
   string all_itbis_withheld = 11;
   string all_isr_withheld = 12;
+  SaleTaxes taxes = 13;                       // Como invoiced
 }
 
 message VoidedRange608 {

@@ -50,7 +50,8 @@ public class RecurringInvoiceGrpcMapper {
         var values = new RecurringInvoiceCommand(input.getCompanyId(), uuid(input.getCustomerId(), "customerId", errors),
             toDomain(RecurrenceFrequency.class, input.getFrequency(), FREQUENCY, null, "frequency", errors),
             date(input.getNextDate(), "nextDate", errors), date(input.getEndDate(), "endDate", errors),
-            input.getCreditDays(), blankToNull(input.getNotes()), InvoiceGrpcMapper.lines(input.getLinesList(), errors));
+            input.getCreditDays(), blankToNull(input.getNotes()), InvoiceGrpcMapper.lines(input.getLinesList(), errors),
+            InvoiceGrpcMapper.incomeType(input.getIncomeType(), errors));
         RecurringInvoicePolicy.validate(values, errors);
         throwIfInvalid(errors);
         return values;
@@ -105,7 +106,7 @@ public class RecurringInvoiceGrpcMapper {
             .setCustomerId(r.getCustomerId().toString()).setCustomerName(r.getCustomerName())
             .setCustomerTaxId(orEmpty(r.getCustomerTaxId())).setFrequency(frequency(r)).setNextDate(nextDate(r))
             .setEndDate(r.getEndDate() == null ? "" : r.getEndDate().toString()).setCreditDays(r.getCreditDays())
-            .setNotes(orEmpty(r.getNotes()))
+            .setNotes(orEmpty(r.getNotes())).setIncomeType(InvoiceGrpcMapper.incomeType(r.getIncomeType()))
             .addAllLines(r.getLines().stream().map(InvoiceGrpcMapper::line).toList())
             .setSubtotal(money(r.getSubtotal())).setDiscount(money(r.getDiscount())).setItbis(money(r.getItbis()))
             .setTotal(money(r.getTotal()))

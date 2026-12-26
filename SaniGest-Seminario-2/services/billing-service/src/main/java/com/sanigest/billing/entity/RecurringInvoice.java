@@ -3,6 +3,7 @@ package com.sanigest.billing.entity;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.RecurringInvoiceCommand;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.RecurrenceFrequency;
 import com.sanigest.billing.enums.RecurringInvoiceStatus;
 import com.sanigest.billing.utils.SearchText;
@@ -84,6 +85,11 @@ public class RecurringInvoice implements Persistable<UUID> {
     @Column(length = 1000)
     private String notes;
 
+    /** El de sus facturas; {@code null} en las anteriores a pedirlo: por operaciones. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "income_type", length = 20)
+    private IncomeType incomeType;
+
     @ElementCollection
     @CollectionTable(name = "recurring_invoice_lines", joinColumns = @JoinColumn(name = "recurring_invoice_id"))
     @OrderColumn(name = "line_index")
@@ -160,6 +166,7 @@ public class RecurringInvoice implements Persistable<UUID> {
         endDate = c.endDate();
         creditDays = c.creditDays();
         notes = c.notes();
+        incomeType = c.incomeType();
 
         var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
         // Reemplazar el contenido (no la lista) para que Hibernate siga la colección.
@@ -240,6 +247,7 @@ public class RecurringInvoice implements Persistable<UUID> {
     public LocalDate getEndDate() { return endDate; }
     public int getCreditDays() { return creditDays; }
     public String getNotes() { return notes; }
+    public IncomeType getIncomeType() { return incomeType == null ? IncomeType.OPERATIONS : incomeType; }
     public List<InvoiceLine> getLines() { return Collections.unmodifiableList(lines); }
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }

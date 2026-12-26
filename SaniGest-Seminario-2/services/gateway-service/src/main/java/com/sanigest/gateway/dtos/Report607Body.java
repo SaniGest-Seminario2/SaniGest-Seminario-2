@@ -13,12 +13,12 @@ public record Report607Body(String month, String taxId, List<Row> rows, Totals t
 
     public record Row(String kind, String invoiceId, String number, String customerId, String customerName, String taxId,
         String ncf, String modifiedNcf, String issueDate, String withheldOn, String amount, String itbis, String itbisWithheld,
-        String isrWithheld, PaymentForms paymentForms, List<String> problems) {}
+        String isrWithheld, PaymentForms paymentForms, List<String> problems, String incomeType, SaleTaxesBody taxes) {}
 
-    public record Totals(String invoiced, String itbis, String itbisWithheld, String isrWithheld) {}
+    public record Totals(String invoiced, String itbis, String itbisWithheld, String isrWithheld, SaleTaxesBody taxes) {}
 
     /** Facturas de consumo menores de RD$250,000: se declaran como totales. */
-    public record Consumer(int count, String amount, String itbis, PaymentForms paymentForms) {}
+    public record Consumer(int count, String amount, String itbis, PaymentForms paymentForms, SaleTaxesBody taxes) {}
 
     public record Withheld(String itbis, String isr) {}
 

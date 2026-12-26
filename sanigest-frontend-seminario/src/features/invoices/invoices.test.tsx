@@ -18,7 +18,7 @@ import { OUT_OF_STOCK_SUFFIX } from '@/features/products/ProductPicker'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { ALREADY_ISSUED } from './EditInvoicePage'
 import { DRAFT_NOTE, NCF_PENDING } from './InvoiceDetailPage'
-import { ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE } from './InvoiceForm'
+import { ADDED_TAXES_LABEL, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE } from './InvoiceForm'
 import { EMPTY_CATALOG } from './SaleLinesFields'
 import { DRAFTS_DONT_COUNT, EMPTY, MOCK_BADGE, RANGE_ERROR } from './InvoicesListPage'
 import { NEEDS_CUSTOMERS_AND_PRODUCTS } from './model/invoicesAccess'
@@ -403,6 +403,30 @@ describe('formulario', () => {
     await waitFor(() => expect(detail('Cuenta')).toBe('Caja general'))
     expect(screen.getByText('Pagada', { selector: 'span' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+  })
+
+  it('tipo de ingreso y propina: van en el cuerpo, suman al total y vuelven al editar', async () => {
+    const { writes } = await openNew()
+    await fillMinimal()
+    expect(select(/^Tipo de ingreso/).value).toBe('OPERATIONS')
+    expect(screen.queryByLabelText(/^Propina legal/)).toBeNull()
+    await userEvent.selectOptions(select(/^Tipo de ingreso/), 'Ingresos por arrendamientos')
+    await userEvent.click(screen.getByLabelText(ADDED_TAXES_LABEL))
+    expect(screen.getByText('El 10 % del importe sin ITBIS son RD$ 125.00.')).toBeTruthy()
+    await userEvent.clear(field(/^Propina legal/))
+    await userEvent.type(field(/^Propina legal/), '125')
+    expect(totalOf('Propina legal')).toBe('RD$ 125.00')
+    expect(totalOf('Total de la factura')).toBe('RD$ 1,600.00')
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Factura guardada')
+    expect(writes[0].body).toMatchObject({ incomeType: 'RENTAL', taxes: { selectiveTax: '0.00', otherTaxes: '0.00', legalTip: '125.00' } })
+    await screen.findByRole('heading', { name: 'FAC-000013 · Ángel Manuel Francis Santana' })
+    expect(detail('Tipo de ingreso')).toBe('Ingresos por arrendamientos')
+    expect(indicator('Total')).toBe('RD$ 1,600.00')
+    await userEvent.click(screen.getByRole('link', { name: 'Editar' }))
+    await screen.findByRole('heading', { name: 'Editar factura' })
+    expect(field(/^Propina legal/).value).toContain('125.00')
+    expect(totalOf('Total de la factura')).toBe('RD$ 1,600.00')
   })
 
   it('contado: pide medio y cuenta para emitir, y la referencia con transferencia; un borrador puede dejarlos', async () => {

@@ -1,3 +1,4 @@
+import { addedTaxesFormValues, addedTaxesOf, hasAddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { cashPaymentValues, toCashPayment } from '@/features/shared-ledger/model/cashPayment'
 import { taxOptionOf, type ProductDetail } from '@/features/products/model/types'
 import { percentText, quantityText } from '@/shared/forms/decimalFields'
@@ -8,6 +9,7 @@ import type { CreateInvoiceRequest, InvoiceDetail, InvoiceLine, InvoiceLineInput
 
 /** Formulario ya validado → cuerpo del `POST`/`PUT`. Nunca lleva `ncf`; no envía lo vacío ni lo que no aplica. */
 export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatus): CreateInvoiceRequest {
+  const taxes = addedTaxesOf(values.taxes)
   return {
     customerId: values.customerId,
     receiptType: values.receiptType,
@@ -17,6 +19,8 @@ export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatu
     ...(values.paymentCondition === 'CREDIT' ? { dueDate: values.dueDate } : {}),
     ...toCashPayment(values),
     ...(values.notes ? { notes: values.notes } : {}),
+    incomeType: values.incomeType,
+    ...(hasAddedTaxes(taxes) ? { taxes } : {}),
     lines: values.lines.map(toLineInput),
   }
 }
@@ -48,6 +52,8 @@ export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): I
     dueDate: detail.dueDate ?? '',
     ...cashPaymentValues(detail),
     notes: detail.notes ?? '',
+    incomeType: detail.incomeType,
+    taxes: addedTaxesFormValues(detail.taxes),
     lines: detail.lines.length === 0 ? [emptyInvoiceLine(itbisRate)] : detail.lines.map(toLineFormValues),
   }
 }

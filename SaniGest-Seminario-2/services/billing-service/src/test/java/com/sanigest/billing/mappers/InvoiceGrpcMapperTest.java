@@ -6,13 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
+import com.sanigest.contract.billing.v1.IncomeType;
 import com.sanigest.contract.billing.v1.InvoiceInput;
 import com.sanigest.contract.billing.v1.InvoiceLineInput;
 import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoiceReceiptType;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -111,6 +114,34 @@ class InvoiceGrpcMapperTest {
             .setPaymentCondition(InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_CREDIT))).getMessage();
         assertTrue(credit.contains("paymentMethod: Solo se admite con pago de contado"), credit);
         assertTrue(credit.contains("paymentAccount: Solo se admite con pago de contado"), credit);
+    }
+
+    @Test
+    void theIncomeTypeAndOtherTaxesAreOptional() {
+        var plain = mapper.toCommand(create(input())).values();
+        assertEquals(com.sanigest.billing.enums.IncomeType.OPERATIONS, plain.incomeType());
+        assertEquals(0, plain.taxes().added().signum());
+
+        var values = mapper.toCommand(create(input().setIncomeType(IncomeType.INCOME_TYPE_RENTAL)
+            .setTaxes(SaleTaxes.newBuilder().setLegalTip("20").setOtherTaxes("4.50")))).values();
+        assertEquals(com.sanigest.billing.enums.IncomeType.RENTAL, values.incomeType());
+        assertEquals(0, new BigDecimal("24.50").compareTo(values.taxes().added()));
+    }
+
+    @Test
+    void validatesTheOtherTaxesWithTheirPath() {
+        String details = invalid(create(input().setTaxes(SaleTaxes.newBuilder().setSelectiveTax("-1").setOtherTaxes("abc")
+            .setLegalTip("1.005")))).getMessage();
+        assertTrue(details.contains("taxes.selectiveTax: Debe ser un número decimal"), details);
+        assertTrue(details.contains("taxes.otherTaxes: "), details);
+        assertTrue(details.contains("taxes.legalTip: Debe tener como máximo 2 decimales"), details);
+
+        var tip = SaleTaxes.newBuilder().setLegalTip("10.00");
+        assertTrue(invalid(create(input().clearLines().addLines(line().setUnitPrice("0")).setTaxes(tip))).getMessage()
+            .contains("taxes: Solo se admiten si la factura tiene un importe mayor que 0"));
+        var max = InvoicePolicy.MAX_AMOUNT.subtract(new BigDecimal("0.01")).toPlainString();
+        assertTrue(invalid(create(input().setTaxes(SaleTaxes.newBuilder().setOtherTaxes(max)))).getMessage()
+            .contains("taxes: El total excede el máximo permitido"));
     }
 
     @Test

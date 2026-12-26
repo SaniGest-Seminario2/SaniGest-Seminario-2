@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { AccountField } from '@/features/shared-ledger/AccountField'
+import { addedTaxes, hasAddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { REFERENCE_MAX } from '@/features/shared-ledger/model/schemas'
 import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from '@/features/shared-ledger/model/types'
 import { isApiError, isUncertainWrite } from '@/shared/api'
@@ -76,7 +77,7 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
     mode: 'onTouched',
   })
   const [lines, method] = useWatch({ control, name: ['lines', 'refundMethod'] })
-  const { totals, applied, refund } = creditPreview(invoice, left, lines.map((l) => l.quantity))
+  const { totals, taxes, applied, refund } = creditPreview(invoice, left, lines.map((l) => l.quantity))
   const refunds = toCents(refund) > 0n
   const hasProducts = invoice.lines.some((l, i) => l.productType === 'PRODUCT' && left[i] !== '0')
   const needsReference = METHODS_WITH_REFERENCE.includes(method)
@@ -153,6 +154,7 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
       {hasProducts && <CheckboxField label={RESTOCK_LABEL} {...register('restock')} />}
       <dl className={styles.preview} aria-label="Resumen de la nota" aria-live="polite">
         <div><dt>ITBIS</dt><dd>{formatMoney(totals.itbis)}</dd></div>
+        {hasAddedTaxes(taxes) && <div><dt>Propina y otros impuestos</dt><dd>{formatMoney(addedTaxes(taxes))}</dd></div>}
         <div className={styles.total}><dt>Total de la nota</dt><dd>{formatMoney(totals.total)}</dd></div>
         <div><dt>Baja el saldo pendiente</dt><dd>{formatMoney(applied)}</dd></div>
         <div><dt>Se devuelve al cliente</dt><dd>{formatMoney(refund)}</dd></div>

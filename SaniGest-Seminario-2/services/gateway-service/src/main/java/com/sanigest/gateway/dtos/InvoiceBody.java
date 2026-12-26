@@ -8,7 +8,7 @@ import java.util.List;
  * {@code ncf} y {@code paymentStatus} son {@code null} en los borradores; {@code credited} es la suma de sus notas de crédito; {@code electronic}, si no es electrónica. {@code paymentMethod} y
  * {@code paymentAccount} (id) solo están en las de contado que los registraron. {@code isrWithheld} e
  * {@code itbisWithheld} es lo que retuvo el cliente en sus cobros; {@code quote}, la cotización de la que salió, y
- * {@code recurringInvoiceId}, la factura recurrente que la creó.
+ * {@code recurringInvoiceId}, la factura recurrente que la creó. {@code taxes} está dentro del total.
  */
 public record InvoiceBody(
     String id,
@@ -43,7 +43,9 @@ public record InvoiceBody(
     String isrWithheld,
     String itbisWithheld,
     DocumentRefBody quote,
-    String recurringInvoiceId
+    String recurringInvoiceId,
+    String incomeType,
+    SaleTaxesBody taxes
 ) {
 
     /** Sin NCF, documento, notas ni importes: un log accidental no debe registrar datos fiscales. */

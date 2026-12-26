@@ -92,6 +92,7 @@ it('crea una de contado, con fin y el precio del catálogo', async () => {
   await user.selectOptions(field(/^Frecuencia/), 'Trimestral')
   await user.selectOptions(field(/^Condición de pago/), 'Contado')
   expect(screen.queryByLabelText(/^Días para pagar/)).toBeNull()
+  await user.selectOptions(field(/^Tipo de ingreso/), 'Ingresos por arrendamientos')
   await waitForOption(field(/^Producto o servicio/), PRODUCT_0)
   await user.selectOptions(field(/^Producto o servicio/), PRODUCT_0)
   await waitFor(() => expect(field(/^Precio unitario/).value).toContain('18,500.00'))
@@ -106,7 +107,9 @@ it('crea una de contado, con fin y el precio del catálogo', async () => {
   await user.click(button('Guardar'))
   expect(await screen.findByText('Factura recurrente guardada')).toBeTruthy()
   expect(await screen.findByRole('heading', { name: 'Ángel Manuel Francis Santana' })).toBeTruthy()
+  expect(screen.getByText('Ingresos por arrendamientos')).toBeTruthy()
   expect(bodies[0]).toMatchObject({
+    incomeType: 'RENTAL',
     customerId: CUSTOMER_2, frequency: 'QUARTERLY', nextDate: todayIso(), endDate: addDays(todayIso(), 200), creditDays: 0,
     lines: [{ productId: PRODUCT_0, quantity: '1' }],
   })

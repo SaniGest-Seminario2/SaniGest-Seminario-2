@@ -30,7 +30,7 @@ function parse(value: string): Decimal {
 const pow10 = (n: number) => 10n ** BigInt(n)
 
 /** División con redondeo HALF_UP (la mitad se aleja de cero, como `RoundingMode.HALF_UP`). `divisor` > 0. */
-function divideHalfUp(dividend: bigint, divisor: bigint): bigint {
+export function divideHalfUp(dividend: bigint, divisor: bigint): bigint {
   const magnitude = dividend < 0n ? -dividend : dividend
   const rounded = (magnitude * 2n + divisor) / (divisor * 2n)
   return dividend < 0n ? -rounded : rounded

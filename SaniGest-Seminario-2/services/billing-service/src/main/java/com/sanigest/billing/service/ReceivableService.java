@@ -173,9 +173,9 @@ public class ReceivableService {
 
     /** Lo facturado menos sus notas de crédito y lo que ya retuvo el cliente. */
     private Withholdable withholdable(Invoice invoice) {
-        BigDecimal itbis = creditNotes.findByCompanyIdAndInvoiceIdOrderByNumberAsc(invoice.getCompanyId(), invoice.getId())
-            .stream().map(CreditNote::getItbis).reduce(invoice.getItbis(), BigDecimal::subtract);
-        BigDecimal net = invoice.getNetTotal().subtract(itbis);
+        var notes = creditNotes.findByCompanyIdAndInvoiceIdOrderByNumberAsc(invoice.getCompanyId(), invoice.getId());
+        BigDecimal itbis = notes.stream().map(CreditNote::getItbis).reduce(invoice.getItbis(), BigDecimal::subtract);
+        BigDecimal net = notes.stream().map(CreditNote::getNet).reduce(invoice.getNet(), BigDecimal::subtract);
         return new Withholdable(net.subtract(invoice.getIsrWithheld()).max(InvoiceCalculator.ZERO),
             itbis.subtract(invoice.getItbisWithheld()).max(InvoiceCalculator.ZERO));
     }

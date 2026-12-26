@@ -48,9 +48,9 @@ public class NotificationTemplateCatalog {
         "applicationName", "companyName", "customerName", "invoiceNumber", "fiscalReceipt", "issueDate",
         "paymentTerms", "subtotal", "discount", "itbis", "total", "contact", "footer");
 
-    /** Variables que {@code invoice-issued} v1 muestra solo si llegan: RNC del emisor y sello de la DGII. */
+    /** Variables que {@code invoice-issued} v1 muestra solo si llegan: RNC del emisor, propina e impuestos, y sello de la DGII. */
     public static final Set<String> INVOICE_ISSUED_OPTIONAL = Set.of(
-        "issuerTaxId", "testNotice", "securityCode", "signedAt", "qrUrl", "qrImage");
+        "issuerTaxId", "addedTaxes", "testNotice", "securityCode", "signedAt", "qrUrl", "qrImage");
 
     /** Variables de {@code subscription-notice} v1 (obligatorias, todas texto ya formateado). */
     public static final Set<String> SUBSCRIPTION_NOTICE_VARIABLES = Set.of(

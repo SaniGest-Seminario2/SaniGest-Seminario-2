@@ -90,6 +90,8 @@ credited, paymentStatus, version, createdAt, updatedAt`. `credited` es la suma d
 `issuer` y `ncfExpiresOn` (vencimiento de la secuencia, si la tiene) se guardan al emitir para la factura impresa. Son `null`
 en los borradores y en las facturas emitidas antes de guardarlos.
 
+`incomeType` y `taxes { selectiveTax, otherTaxes, legalTip }` siempre vienen; `taxes` está dentro de `totals.total`.
+
 Cada línea: `productId, productName, productType (PRODUCT | SERVICE), unit, quantity, unitPrice, discountPercent,
 itbisRate, itbisExempt, subtotal, discount, itbis, total`. Nombre, tipo y unidad del producto (`unit` es `null` en
 líneas antiguas), y nombre y documento del cliente, son los
@@ -110,6 +112,8 @@ se pidieran.
 | `paymentMethod`, `paymentAccount` | Medio (`CASH`, `TRANSFER`, `CARD`, `CHECK`) e id de una [cuenta](movement-api.md#cuentas-de-dinero) activa. Obligatorios al emitir de contado, opcionales en un borrador; con `CREDIT`, 400 |
 | `paymentReference?` | ≤ 50. Obligatoria al emitir de contado con `TRANSFER` o `CHECK`; con `CREDIT`, 400 |
 | `notes?` | ≤ 1000 |
+| `incomeType?` | Tipo de ingreso para el [607](tax-report-607-608.md): `OPERATIONS` (por defecto), `FINANCIAL`, `EXTRAORDINARY`, `RENTAL`, `ASSET_SALE` u `OTHER` |
+| `taxes?` | `{ selectiveTax?, otherTaxes?, legalTip? }`, cada uno ≥ 0 (≤ 2 decimales); ausente = 0 |
 | `status` | `DRAFT` o `ISSUED` |
 | `lines` | 1–200 de `{ productId, quantity, unitPrice, discountPercent?, itbisRate, itbisExempt? }` |
 
@@ -133,7 +137,17 @@ se pidieran.
 Los calcula el servidor: HALF_UP a 2 decimales **por línea** y los totales suman los importes ya redondeados
 (`InvoiceCalculator`, misma regla que compras y que la vista previa del frontend):
 `subtotal = round2(cantidad × precio)`, `descuento = round2(subtotal × % / 100)`,
-`itbis = round2((subtotal − descuento) × tasa / 100)`, `total = subtotal − descuento + itbis`.
+`itbis = round2((subtotal − descuento) × tasa / 100)`, `total = subtotal − descuento + itbis`. El total de la factura suma además `taxes`.
+
+### Propina y otros impuestos
+
+`taxes` lleva la propina legal, el impuesto selectivo y otros impuestos o tasas. Los escribe quien factura: SaniGest no los calcula ni sabe a
+qué artículos se aplican. Forman parte del total y del saldo, pero no son ingreso de la empresa ni base del ITBIS o de la
+[retención de ISR](withholdings.md).
+
+- Una factura con importe sin ITBIS de 0 no los admite (400 en `taxes`), porque sus notas de crédito no podrían repartirlos.
+- Las [notas de crédito](credit-note-api.md#propina-y-otros-impuestos) los devuelven en proporción.
+- Las cotizaciones y las facturas recurrentes no los llevan: se agregan en el borrador.
 
 ### Número, NCF, emisión y cobro
 

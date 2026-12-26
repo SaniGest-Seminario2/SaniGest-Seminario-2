@@ -47,7 +47,7 @@ public final class RecurringInvoiceRestMapper {
             r.getLinesList().stream().map(InvoiceRestMapper::line).toList(),
             new InvoiceAmountsBody(r.getSubtotal(), r.getDiscount(), r.getItbis(), r.getTotal()),
             InvoiceRestMapper.reference(r.getLastInvoiceId(), r.getLastInvoiceNumber()), r.getVersion(),
-            instant(r.getCreatedAt()), instant(r.getUpdatedAt()));
+            instant(r.getCreatedAt()), instant(r.getUpdatedAt()), InvoiceRestMapper.incomeType(r.getIncomeType()));
     }
 
     public static RecurringInvoicePageBody page(ListRecurringInvoicesResponse r) {
