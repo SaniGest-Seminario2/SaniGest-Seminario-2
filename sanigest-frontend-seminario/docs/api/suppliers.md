@@ -13,6 +13,7 @@ company-service por gRPC, documento normalizado (solo dígitos) y correos compar
 | Método | Ruta | Éxito | Permiso |
 |---|---|---|---|
 | `POST` | `/companies/{companyId}/suppliers` | 201 `"Proveedor registrado correctamente"` → `SupplierBody` | `SUPPLIERS_CREATE` |
+| `POST` | `/companies/{companyId}/suppliers/import` | 200 → `{newCount, existingRows}`; ver `docs/supplier-api.md` del backend | `SUPPLIERS_CREATE` |
 
 - **Permiso**: `SUPPLIERS_CREATE` (OWNER, ADMIN y PURCHASING_MANAGER en `CompanyRolePermissions`). El frontend lo
   consulta en `src/features/suppliers/model/suppliersAccess.ts` para mostrar la ruta y el menú.

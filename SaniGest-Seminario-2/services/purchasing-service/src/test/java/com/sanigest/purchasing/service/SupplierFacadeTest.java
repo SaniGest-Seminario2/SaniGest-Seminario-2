@@ -14,6 +14,7 @@ import com.sanigest.purchasing.enums.PurchaseType;
 
 import java.math.BigDecimal;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -50,6 +51,29 @@ class SupplierFacadeTest {
 
         var e = assertThrows(ServiceException.class, () -> facade.create(cash(10, RNC), TOKEN));
         assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void importAuthorizesOnceAndNormalizesEveryRow() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+
+        facade.importAll(10, List.of(cash(10, "4-01-00755-1"), cash(10, CEDULA)), false, TOKEN);
+
+        verify(permissions).requirePermission(10, "SUPPLIERS_CREATE", TOKEN);
+        verify(service).importAll(10, List.of(cash(10, RNC), cash(10, CEDULA)), ACTOR, false);
+    }
+
+    @Test
+    void importWithAnInvalidRowOrWithoutPermissionNeverPersists() {
+        var e = assertThrows(ServiceException.class,
+            () -> facade.importAll(10, List.of(cash(10, RNC), cash(10, null)), false, TOKEN));
+        assertEquals("rows[1].taxId: Es obligatorio", e.getMessage());
+
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
+            .when(permissions).requirePermission(10, "SUPPLIERS_CREATE", TOKEN);
+        assertThrows(ServiceException.class, () -> facade.importAll(10, List.of(cash(10, RNC)), true, TOKEN));
         verifyNoInteractions(service);
     }
 

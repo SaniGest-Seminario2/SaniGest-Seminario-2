@@ -2,15 +2,20 @@ package com.sanigest.purchasing.mappers;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.PageInfo;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
 import com.sanigest.contract.purchasing.v1.SupplierSummary;
 import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.ImportResult;
 import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierDetail;
 import com.sanigest.purchasing.dtos.SupplierQuery;
@@ -29,6 +34,7 @@ import jakarta.validation.Validator;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -74,6 +80,18 @@ public class SupplierGrpcMapper {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
         return command;
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT con {@code rows[i].campo: mensaje; ...} */
+    public List<CreateSupplierCommand> toCommands(ImportSuppliersRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return ImportRows.map(request.getRowsList(),
+            row -> toCommand(row.toBuilder().setCompanyId(request.getCompanyId()).build()));
+    }
+
+    public ImportSuppliersResponse toResponse(ImportResult result) {
+        return ImportSuppliersResponse.newBuilder().setNewCount(result.newCount())
+            .addAllExistingRows(result.existing()).build();
     }
 
     /**

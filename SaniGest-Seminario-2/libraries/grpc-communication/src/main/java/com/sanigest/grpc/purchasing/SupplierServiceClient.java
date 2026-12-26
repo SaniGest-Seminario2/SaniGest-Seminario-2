@@ -2,6 +2,8 @@ package com.sanigest.grpc.purchasing;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
 import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
@@ -46,6 +48,12 @@ public class SupplierServiceClient {
     public void createSupplier(CreateSupplierRequest request, String authorization,
             StreamObserver<SupplierResponse> observer) {
         authenticatedStub(authorization).createSupplier(request, observer);
+    }
+
+    /** Escritura: nunca se reintenta automáticamente. {@code request} es SENSIBLE y no se registra aquí. */
+    public void importSuppliers(ImportSuppliersRequest request, String authorization,
+            StreamObserver<ImportSuppliersResponse> observer) {
+        authenticatedStub(authorization).importSuppliers(request, observer);
     }
 
     /** Lectura. {@code request} puede llevar texto de búsqueda con datos de contacto: no se registra aquí. */

@@ -25,6 +25,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   vi.stubEnv('VITE_FEATURE_PRODUCTS', 'true')
   vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
+  vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
   vi.stubEnv('VITE_FEATURE_RECEIVABLES', 'true')
   vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
   vi.stubEnv('VITE_MOCK_RECEIVABLES', 'false')
@@ -147,6 +148,34 @@ describe('importar clientes', () => {
     await choose(new File(['Nombre;RNC'], 'datos.xlsx', { type: XLSX_TYPE }))
     expect((await screen.findByRole('alert')).textContent).toBe(NOT_XLSX)
     expect(screen.getByRole('button', { name: CHOOSE })).toBeTruthy()
+  })
+})
+
+describe('importar proveedores', () => {
+  const SUPPLIERS = ['SUPPLIERS_READ', 'SUPPLIERS_CREATE', 'COMPANY_READ']
+
+  it('del listado al archivo: registra lo nuevo y el proveedor aparece en el listado', async () => {
+    setup('/suppliers', SUPPLIERS)
+    await userEvent.click(await screen.findByRole('link', { name: 'Importar desde Excel' }))
+    const file = excel(['Suplidor', 'RNC', 'Condición'], ['Abanicos del Este', '401007551', ''], ['Repetido', '401-00755-1', ''], ['Sin RNC', '', ''], ['Fiador', '113918205', 'Crédito'])
+    await choose(file)
+    expect(await reviewed()).toEqual([
+      ['3', 'RNC o cédula: Está repetido: es igual al de la fila 2'], ['4', 'RNC o cédula: Es obligatorio'],
+      ['5', expect.stringMatching(/Teléfono: .*Plazo de crédito: |Plazo de crédito: .*Teléfono: /)], ['2', 'Por registrar'],
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'Importar 1 proveedor' }))
+    await screen.findByText('Se registró 1 proveedor.')
+    await userEvent.click(screen.getByRole('link', { name: 'Ver proveedores' }))
+    expect(await screen.findByText('Abanicos del Este')).toBeTruthy()
+  })
+
+  it('sin permiso para registrar no se ofrece ni se abre', async () => {
+    const router = setup('/suppliers', ['SUPPLIERS_READ', 'COMPANY_READ'])
+    await screen.findByText(/^Mostrando/)
+    expect(screen.queryByRole('link', { name: 'Importar desde Excel' })).toBeNull()
+    await router.navigate('/suppliers/import')
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /acceso/i })).toBeTruthy())
+    expect(screen.queryByLabelText(FILE_LABEL)).toBeNull()
   })
 })
 

@@ -44,6 +44,7 @@ class SupplierGatewayControllerTest {
     private final List<ListSuppliersRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<GetSupplierRequest> read = Collections.synchronizedList(new ArrayList<>());
     private final List<UpdateSupplierRequest> updated = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<ImportSuppliersRequest> imported = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -308,6 +309,35 @@ class SupplierGatewayControllerTest {
         assertEquals(4, updated.size(), "una escritura nunca se reintenta");
     }
 
+    @Test
+    void importsRowsForwardingTheCompanyAndTheMode() {
+        var rows = List.of(Map.of("name", "Sol"), Map.of("name", "Luna", "paymentTerm", "CREDIT", "creditTermDays", 30));
+        post("/companies/10/suppliers/import", Map.of("rows", rows, "validateOnly", true))
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.data.newCount").isEqualTo(1)
+            .jsonPath("$.data.existingRows[0]").isEqualTo(1);
+        assertTrue(imported.get().getValidateOnly());
+        assertEquals(10, imported.get().getCompanyId());
+        assertEquals(30, imported.get().getRows(1).getCreditTermDays());
+
+        post("/companies/10/suppliers/import", Map.of("rows", rows)).expectStatus().isOk()
+            .expectBody().jsonPath("$.message").isEqualTo("Importación completada");
+        assertFalse(imported.get().getValidateOnly());
+    }
+
+    @Test
+    void reportsImportProblemsWithTheRowPosition() {
+        post("/companies/10/suppliers/import", Map.of("rows", List.of(Map.of("name", "Sol"), Map.of("id", "x"))))
+            .expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
+                "rows[1].name: Es obligatorio; rows[1].id: campo no permitido");
+        post("/companies/10/suppliers/import", Map.of("rows", List.of())).expectStatus().isBadRequest();
+        post("/companies/10/suppliers/import", Map.of("rows", Collections.nCopies(101, Map.of())))
+            .expectStatus().isBadRequest();
+        web.post().uri("/companies/10/suppliers/import").exchange().expectStatus().isUnauthorized();
+        assertNull(imported.get());
+    }
+
     private WebTestClient.ResponseSpec put(Map<String, Object> body) {
         return web.put().uri(DETAIL).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body).exchange();
@@ -319,6 +349,13 @@ class SupplierGatewayControllerTest {
     }
 
     private final class Backend extends SupplierServiceGrpc.SupplierServiceImplBase {
+        @Override
+        public void importSuppliers(ImportSuppliersRequest request, StreamObserver<ImportSuppliersResponse> observer) {
+            imported.set(request);
+            observer.onNext(ImportSuppliersResponse.newBuilder().setNewCount(1).addExistingRows(1).build());
+            observer.onCompleted();
+        }
+
         @Override
         public void getSupplier(GetSupplierRequest request, StreamObserver<SupplierResponse> observer) {
             read.add(request);

@@ -7,12 +7,14 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.ImportResult;
 import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
 import com.sanigest.purchasing.enums.SupplierPaymentTerm;
 import com.sanigest.purchasing.enums.SupplierStatus;
 import com.sanigest.purchasing.enums.SupplyType;
 import com.sanigest.purchasing.repository.SupplierRepository;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -67,6 +69,34 @@ class SupplierServiceIntegrationTest {
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
         assertEquals("Ya existe un proveedor con ese documento en la empresa", e.getMessage());
         assertEquals(1, repository.count());
+    }
+
+    @Test
+    void importSkipsExistingAndRepeatedSuppliersSoRepeatingItNeverDuplicates() {
+        service.create(cash(10, CEDULA), ACTOR);
+        service.create(cash(20, RNC), ACTOR);
+        // El RNC solo existe en otra empresa y viene dos veces; la cédula ya está.
+        var rows = List.of(cash(10, RNC), cash(10, CEDULA), cash(10, RNC));
+
+        var check = service.importAll(10, rows, ACTOR, true);
+        assertEquals(new ImportResult(1, List.of(1, 2)), check);
+        assertEquals(2, repository.count());
+
+        assertEquals(check, service.importAll(10, rows, ACTOR, false));
+        assertEquals(3, repository.count());
+        assertEquals(new ImportResult(0, List.of(0, 1, 2)), service.importAll(10, rows, ACTOR, false));
+        assertEquals(3, repository.count());
+    }
+
+    @Test
+    void simultaneousImportsOfTheSameFileDoNotDuplicate() throws Exception {
+        var rows = List.of(cash(10, RNC), cash(10, CEDULA));
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<ImportResult> task = () -> service.importAll(10, rows, ACTOR, false);
+            var results = pool.invokeAll(List.of(task, task));
+            assertEquals(2, results.get(0).get().newCount() + results.get(1).get().newCount());
+        }
+        assertEquals(2, repository.count());
     }
 
     @Test

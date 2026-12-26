@@ -2,6 +2,8 @@ package com.sanigest.purchasing.grpc;
 
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
 import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
@@ -34,6 +36,7 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
 
     private static final Logger log = LoggerFactory.getLogger(SupplierGrpcService.class);
     private static final String CREATE = "CreateSupplier";
+    private static final String IMPORT = "ImportSuppliers";
     private static final String LIST = "ListSuppliers";
     private static final String GET = "GetSupplier";
     private static final String UPDATE = "UpdateSupplier";
@@ -65,6 +68,30 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
             @Override
             public void failed(ErrorCode code, Duration elapsed) {
                 metrics.failed(CREATE, code, elapsed);
+            }
+        });
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void importSuppliers(ImportSuppliersRequest request, StreamObserver<ImportSuppliersResponse> observer) {
+        GrpcUnaryHandler.unary(log, IMPORT, observer, () -> {
+            var result = suppliers.importAll(request.getCompanyId(), mapper.toCommands(request),
+                request.getValidateOnly(), "Bearer " + GrpcSecurityContext.getJwt().getTokenValue());
+            if (!request.getValidateOnly()) {
+                log.info("{}: companyId={}, new={}, existing={}", IMPORT, request.getCompanyId(), result.newCount(),
+                    result.existing().size());
+            }
+            return mapper.toResponse(result);
+        }, new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(ImportSuppliersResponse response, Duration elapsed) {
+                metrics.succeeded(IMPORT, elapsed);
+            }
+
+            @Override
+            public void failed(ErrorCode code, Duration elapsed) {
+                metrics.failed(IMPORT, code, elapsed);
             }
         });
     }
