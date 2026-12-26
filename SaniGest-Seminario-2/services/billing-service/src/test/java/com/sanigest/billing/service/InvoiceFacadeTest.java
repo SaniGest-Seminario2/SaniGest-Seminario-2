@@ -107,6 +107,25 @@ class InvoiceFacadeTest {
         assertEquals(new java.math.BigDecimal("500"), saved.getValue().values().lines().get(1).unitPrice());
     }
 
+    @Test
+    void aRecurringDraftKeepsThePricesItWasCreatedWith() {
+        var draft = com.sanigest.billing.entity.Invoice.create(ID, invoice(10, InvoiceStatus.DRAFT,
+            InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CASH), "FAC-000001", null, WITH_TAX_ID, ITEMS, null, ACTOR);
+        var recurring = mock(com.sanigest.billing.entity.RecurringInvoice.class);
+        when(recurring.getId()).thenReturn(KEY);
+        draft.fromRecurring(recurring);
+        when(service.get(10, ID)).thenReturn(draft);
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(
+            new CatalogItem("Resma papel carta", ProductType.PRODUCT, true, null, new java.math.BigDecimal("1250.00"))));
+
+        facade.update(new UpdateInvoiceCommand(ID, 0, invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CASH)), TOKEN);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(UpdateInvoiceCommand.class);
+        verify(service).update(saved.capture(), any(), any(), any());
+        assertEquals(new java.math.BigDecimal("1000.00"), saved.getValue().values().lines().get(0).unitPrice());
+    }
+
     private static final InvoiceCustomer WITH_EMAIL = new InvoiceCustomer(CUSTOMER, "Comercial Duarte SRL",
         WITH_TAX_ID.taxId(), true, "compras@duarte.example");
 

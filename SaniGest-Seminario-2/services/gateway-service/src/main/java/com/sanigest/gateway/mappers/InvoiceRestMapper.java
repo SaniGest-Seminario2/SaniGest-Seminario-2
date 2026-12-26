@@ -148,7 +148,8 @@ public final class InvoiceRestMapper {
             emptyToNull(r.getNcfExpiresOn()),
             r.getIsrWithheld(),
             r.getItbisWithheld(),
-            reference(r.getQuoteId(), r.getQuoteNumber()));
+            reference(r.getQuoteId(), r.getQuoteNumber()),
+            emptyToNull(r.getRecurringInvoiceId()));
     }
 
     public static List<CreditNoteBody> creditNotes(ListCreditNotesResponse r) {

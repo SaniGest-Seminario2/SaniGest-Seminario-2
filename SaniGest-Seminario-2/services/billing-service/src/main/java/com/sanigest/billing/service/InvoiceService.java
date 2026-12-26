@@ -13,7 +13,9 @@ import com.sanigest.billing.dtos.InvoiceQuery;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.entity.Quote;
+import com.sanigest.billing.entity.RecurringInvoice;
 import com.sanigest.billing.messaging.InvoiceMailOutbox;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.billing.messaging.SaleRecordedOutbox;
@@ -35,6 +37,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -146,24 +149,41 @@ public class InvoiceService {
     }
 
     /**
-     * Borrador con las líneas y precios de una cotización, en la transacción que la convierte. Comprobante según el
-     * documento del cliente y pago de contado: quien factura lo ajusta antes de emitir.
+     * Borrador con las líneas y precios de una cotización, en la transacción que la convierte. De contado: quien factura
+     * lo ajusta antes de emitir.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Invoice createDraft(Quote quote, LocalDate today, UUID actorId) {
-        var items = new HashMap<UUID, CatalogItem>();
-        quote.getLines().forEach(l -> items.put(l.getProductId(),
-            new CatalogItem(l.getProductName(), l.getProductType(), true, null, l.getUnitPrice(), l.getUnit())));
-        var lines = quote.getLines().stream().map(l -> new InvoiceLineCommand(l.getProductId(), l.getQuantity(),
-            l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.isItbisExempt())).toList();
         var customer = new InvoiceCustomer(quote.getCustomerId(), quote.getCustomerName(), quote.getCustomerTaxId(), true);
-        var values = new InvoiceCommand(quote.getCompanyId(), customer.id(),
-            customer.taxId() == null ? InvoiceReceiptType.CONSUMIDOR_FINAL : InvoiceReceiptType.CREDITO_FISCAL,
-            PaymentCondition.CASH, today, null, quote.getNotes(), InvoiceStatus.DRAFT, lines, null);
-        var invoice = Invoice.create(UUID.randomUUID(), values, numbers.next(quote.getCompanyId()), null, customer, items,
-            null, actorId);
+        var invoice = draft(quote.getCompanyId(), customer, today, 0, quote.getNotes(), quote.getLines(), actorId);
         invoice.fromQuote(quote);
         return repository.saveAndFlush(invoice);
+    }
+
+    /** Borrador de la próxima fecha de una factura recurrente, en la transacción que la avanza. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Invoice createDraft(RecurringInvoice recurring) {
+        var customer = new InvoiceCustomer(recurring.getCustomerId(), recurring.getCustomerName(),
+            recurring.getCustomerTaxId(), true);
+        var invoice = draft(recurring.getCompanyId(), customer, recurring.getNextDate(), recurring.getCreditDays(),
+            recurring.getNotes(), recurring.getLines(), recurring.getCreatedBy());
+        invoice.fromRecurring(recurring);
+        return repository.saveAndFlush(invoice);
+    }
+
+    /** Sin guardar. Comprobante según el documento del cliente; {@code creditDays} 0 es de contado. */
+    private Invoice draft(long companyId, InvoiceCustomer customer, LocalDate issueDate, int creditDays, String notes,
+            List<InvoiceLine> source, UUID actorId) {
+        var items = new HashMap<UUID, CatalogItem>();
+        source.forEach(l -> items.put(l.getProductId(),
+            new CatalogItem(l.getProductName(), l.getProductType(), true, null, l.getUnitPrice(), l.getUnit())));
+        var lines = source.stream().map(l -> new InvoiceLineCommand(l.getProductId(), l.getQuantity(),
+            l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.isItbisExempt())).toList();
+        var values = new InvoiceCommand(companyId, customer.id(),
+            customer.taxId() == null ? InvoiceReceiptType.CONSUMIDOR_FINAL : InvoiceReceiptType.CREDITO_FISCAL,
+            creditDays == 0 ? PaymentCondition.CASH : PaymentCondition.CREDIT, issueDate,
+            creditDays == 0 ? null : issueDate.plusDays(creditDays), notes, InvoiceStatus.DRAFT, lines, null);
+        return Invoice.create(UUID.randomUUID(), values, numbers.next(companyId), null, customer, items, null, actorId);
     }
 
     @Transactional(readOnly = true)

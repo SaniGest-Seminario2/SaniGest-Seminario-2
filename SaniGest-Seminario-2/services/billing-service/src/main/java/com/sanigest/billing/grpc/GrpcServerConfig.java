@@ -58,6 +58,7 @@ public class GrpcServerConfig {
         PlatformUsageGrpcService platformUsage,
         TaxReportGrpcService taxReports,
         QuoteGrpcService quotes,
+        RecurringInvoiceGrpcService recurring,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -78,7 +79,8 @@ public class GrpcServerConfig {
             ServerInterceptors.intercept(movements, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(platformUsage, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(taxReports, auth, serviceAuth, CorrelationId.serverInterceptor()),
-            ServerInterceptors.intercept(quotes, auth, serviceAuth, CorrelationId.serverInterceptor())
+            ServerInterceptors.intercept(quotes, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(recurring, auth, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {

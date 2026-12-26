@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -78,9 +77,7 @@ public class QuoteService {
     /** Lo que se cotizó por cada producto: lo respeta la factura que sale de la cotización. */
     @Transactional(readOnly = true)
     public Map<UUID, BigDecimal> prices(long companyId, UUID quoteId) {
-        // Un producto repetido lleva el mismo precio en todas sus líneas: el del catálogo al cotizar.
-        return get(companyId, quoteId).getLines().stream()
-            .collect(Collectors.toMap(InvoiceLine::getProductId, InvoiceLine::getUnitPrice, (first, same) -> first));
+        return InvoiceLine.prices(get(companyId, quoteId).getLines());
     }
 
     /** De la más reciente a la más antigua; {@code mapper} se aplica dentro de la transacción. */

@@ -132,6 +132,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(name = "quote_number", length = 30)
     private String quoteNumber;
 
+    /** Factura recurrente que creó el borrador; {@code null} en las demás. */
+    @Column(name = "recurring_invoice_id")
+    private UUID recurringInvoiceId;
+
     @ElementCollection
     @CollectionTable(name = "invoice_lines", joinColumns = @JoinColumn(name = "invoice_id"))
     @OrderColumn(name = "line_index")
@@ -281,6 +285,11 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         quoteNumber = quote.getNumber();
     }
 
+    /** Fija la factura recurrente que la creó: sus precios se respetan al editarla y emitirla. */
+    public void fromRecurring(RecurringInvoice recurring) {
+        recurringInvoiceId = recurring.getId();
+    }
+
     /** Fija quién la emite. Llamar en la transacción que la emite, antes de guardarla. */
     public void issuedBy(InvoiceIssuer issuer) {
         if (status != InvoiceStatus.ISSUED) {
@@ -398,6 +407,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public String getPaymentReference() { return paymentReference; }
     public UUID getQuoteId() { return quoteId; }
     public String getQuoteNumber() { return quoteNumber; }
+    public UUID getRecurringInvoiceId() { return recurringInvoiceId; }
     public List<InvoiceLine> getLines() { return Collections.unmodifiableList(lines); }
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }

@@ -7,7 +7,8 @@ import java.util.List;
  * Ficha de una factura. Dinero, cantidades y tasas son cadenas decimales; los opcionales sin valor son {@code null}.
  * {@code ncf} y {@code paymentStatus} son {@code null} en los borradores; {@code credited} es la suma de sus notas de crédito; {@code electronic}, si no es electrónica. {@code paymentMethod} y
  * {@code paymentAccount} (id) solo están en las de contado que los registraron. {@code isrWithheld} e
- * {@code itbisWithheld} es lo que retuvo el cliente en sus cobros; {@code quote}, la cotización de la que salió.
+ * {@code itbisWithheld} es lo que retuvo el cliente en sus cobros; {@code quote}, la cotización de la que salió, y
+ * {@code recurringInvoiceId}, la factura recurrente que la creó.
  */
 public record InvoiceBody(
     String id,
@@ -41,7 +42,8 @@ public record InvoiceBody(
     String ncfExpiresOn,
     String isrWithheld,
     String itbisWithheld,
-    DocumentRefBody quote
+    DocumentRefBody quote,
+    String recurringInvoiceId
 ) {
 
     /** Sin NCF, documento, notas ni importes: un log accidental no debe registrar datos fiscales. */

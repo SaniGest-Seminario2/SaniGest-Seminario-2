@@ -28,6 +28,10 @@ import { EditQuoteRoute } from '@/features/quotes/EditQuotePage'
 import { NewQuoteRoute } from '@/features/quotes/NewQuotePage'
 import { QuoteDetailRoute } from '@/features/quotes/QuoteDetailPage'
 import { QuotesListRoute } from '@/features/quotes/QuotesListPage'
+import { EditRecurringRoute } from '@/features/recurring-invoices/EditRecurringPage'
+import { NewRecurringRoute } from '@/features/recurring-invoices/NewRecurringPage'
+import { RecurringDetailRoute } from '@/features/recurring-invoices/RecurringDetailPage'
+import { RecurringListRoute } from '@/features/recurring-invoices/RecurringListPage'
 import { DashboardRoute } from '@/features/dashboard/DashboardPage'
 import { Report606Route, ReportsIndexRoute, ReportsRoute, SalesFormatRoute } from '@/features/reports/ReportsPage'
 import { SaleDetailRoute } from '@/features/sales/SaleDetailPage'
@@ -148,6 +152,10 @@ export const routes: RouteObject[] = [
               { path: 'invoices/quotes/new', element: <NewQuoteRoute /> },
               { path: 'invoices/quotes/:quoteId', element: <QuoteDetailRoute /> },
               { path: 'invoices/quotes/:quoteId/edit', element: <EditQuoteRoute /> },
+              { path: 'invoices/recurring', element: <RecurringListRoute /> },
+              { path: 'invoices/recurring/new', element: <NewRecurringRoute /> },
+              { path: 'invoices/recurring/:recurringId', element: <RecurringDetailRoute /> },
+              { path: 'invoices/recurring/:recurringId/edit', element: <EditRecurringRoute /> },
               { path: 'invoices/:invoiceId', element: <InvoiceDetailRoute /> },
               { path: 'invoices/:invoiceId/edit', element: <EditInvoiceRoute /> },
               { path: 'invoices/:invoiceId/credit-notes/:noteId', element: <CreditNoteRoute /> },
