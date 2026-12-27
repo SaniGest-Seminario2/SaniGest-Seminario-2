@@ -9,6 +9,8 @@ import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
+import { initialCompanySettings } from '@/features/company-settings/support/companySettingsBackend'
+import { fiscalYearRange } from '@/features/dashboard/model/period'
 import { createReportsHandlers } from '@/mocks/reports'
 import { respond } from '@/mocks/support'
 import { BOM } from '@/shared/lib/csv'
@@ -55,10 +57,21 @@ function setup(entry = '/reports', permissions: string[] = READ) {
   return { urls, router, user: userEvent.setup() }
 }
 
+const FISCAL = /^Ejercicio fiscal$/
 const amountOf = async (label: string) =>
   within((await screen.findByRole('rowheader', { name: label })).closest('tr')!).getByRole('cell').textContent
 
 describe('reportes financieros', () => {
+  it('ofrece el ejercicio fiscal de la empresa si no empieza en enero', async () => {
+    const settings = initialCompanySettings(1)
+    server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ ...settings, general: { ...settings.general, fiscalYearStartMonth: 7 } })))
+    const { urls, user } = setup('/reports', [...READ, 'COMPANY_SETTINGS_READ'])
+    await user.click(await screen.findByRole('button', { name: FISCAL }))
+    await waitFor(() => expect(urls.at(-1)!.searchParams.get('from')).toBe('2026-07-01'))
+    expect(screen.getByRole('button', { name: FISCAL }).getAttribute('aria-pressed')).toBe('true')
+    expect(fiscalYearRange(7, new Date('2026-06-30T15:00:00Z'))).toEqual({ from: '2025-07-01', to: '2026-06-30' })
+  })
+
   it('abre el estado de resultados del mes, con lo que resta en negativo y el aviso de costo desconocido', async () => {
     const { urls, router } = setup()
     expect(await amountOf('Ventas netas')).toBe('RD$ 115,000.00')

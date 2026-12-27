@@ -57,6 +57,8 @@ function renderSettings(path = '/team/settings') {
   return { router }
 }
 
+const LOW_STOCK = 'Avisar en el inicio cuando un producto llegue a su mínimo'
+const CONTACT = 'Mostrar el correo de la empresa en los documentos'
 const subtab = (name: RegExp) => screen.getByRole('tab', { name })
 const field = (label: RegExp | string) => screen.getByLabelText(label) as HTMLInputElement
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
@@ -83,13 +85,13 @@ describe('CompanySettingsTab', () => {
     expect(field(/^Decimales/).value).toBe('2')
     expect(field(/^Tasa general ITBIS/).value).toBe('18.00')
     expect(field('B01 · Crédito fiscal').checked).toBe(false)
-    expect(field('Caja general (RD$)').value).toBe('0')
     expect(field(/^Plazo habitual de crédito/).value).toBe('30')
-    expect(field('Almacén principal').value).toBe('Almacén general')
+    expect(field(LOW_STOCK).checked).toBe(true)
     expect(field('Nombre en facturas').value).toBe('Ferretería Sol')
     expect(field(/^Prefijo cotizaciones/).value).toBe('COT-')
-    expect(field('Mostrar logo').checked).toBe(true)
-    expect(screen.getByText('Datos de apertura y preferencias.')).toBeTruthy()
+    expect(field(CONTACT).checked).toBe(true)
+    expect(screen.getByRole('link', { name: 'Ingresos y egresos', hidden: true }).getAttribute('href')).toBe('/movements')
+    expect(screen.getByText('Preferencias de la empresa.')).toBeTruthy()
     expect(screen.queryByText(/Cambios temporales de demostración/)).toBeNull()
     // Solo la sección activa está visible, con su h3.
     const visible = Array.from(document.querySelectorAll('section[data-section]')).filter((el) => !el.hasAttribute('hidden'))
@@ -128,14 +130,14 @@ describe('CompanySettingsTab', () => {
     setup()
     renderSettings('/team/settings?section=general')
     await loaded()
-    await userEvent.click(subtab(/^Inventario/))
-    await userEvent.clear(field('Almacén principal'))
+    await userEvent.click(subtab(/^Documentos/))
+    await userEvent.clear(field(/^Prefijo recibos/))
     await userEvent.click(subtab(/^General/))
     await save()
 
-    await waitFor(() => expect(screen.getByRole('tab', { name: /^Inventario \(con errores\)/ }).getAttribute('aria-selected')).toBe('true'))
+    await waitFor(() => expect(screen.getByRole('tab', { name: /^Documentos \(con errores\)/ }).getAttribute('aria-selected')).toBe('true'))
     expect(screen.getByText('Es obligatorio')).toBeTruthy()
-    await waitFor(() => expect(document.activeElement).toBe(field('Almacén principal')))
+    await waitFor(() => expect(document.activeElement).toBe(field(/^Prefijo recibos/)))
   })
 
   it('guarda con éxito y limpia las marcas de cambios', async () => {
@@ -147,27 +149,27 @@ describe('CompanySettingsTab', () => {
     renderSettings()
     await loaded()
     await userEvent.click(subtab(/^Finanzas/))
-    await userEvent.type(field('Caja general (RD$)'), '1,500.5')
-    await userEvent.click(subtab(/^Inventario/))
-    await userEvent.clear(field('Almacén principal'))
-    await userEvent.type(field('Almacén principal'), 'Almacén central')
+    await userEvent.selectOptions(field(/^Plazo habitual de crédito/), '60')
+    await userEvent.click(subtab(/^Documentos/))
+    await userEvent.clear(field('Nombre en facturas'))
+    await userEvent.type(field('Nombre en facturas'), 'Ferretería Central')
     expect(subtab(/^Finanzas/).getAttribute('aria-label')).toMatch(/con cambios sin guardar/)
     await save()
 
     expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
     expect(subtab(/^Finanzas/).getAttribute('aria-label')).toBeNull()
-    expect(subtab(/^Inventario/).getAttribute('aria-label')).toBeNull()
-    expect(field('Almacén principal').value).toBe('Almacén central')
+    expect(subtab(/^Documentos/).getAttribute('aria-label')).toBeNull()
+    expect(field('Nombre en facturas').value).toBe('Ferretería Central')
     server.events.removeAllListeners()
-    const body = puts[0] as { version: number; finance: { openingCash: string }; fiscal: unknown }
+    const body = puts[0] as { version: number; finance: unknown; fiscal: unknown }
     expect(body.version).toBe(1)
-    expect(body.finance.openingCash).toBe('1500.50')
+    expect(body.finance).toEqual({ defaultCreditTermDays: 60 })
     expect(body.fiscal).toEqual({ itbisRate: '18.00', invoicingMode: 'UNSET', enabledReceiptTypes: [] })
 
     // La versión nueva viaja en el siguiente guardado (no hay 409).
     await userEvent.click(screen.getByRole('button', { name: 'Editar' }))
-    await userEvent.clear(field('Almacén principal'))
-    await userEvent.type(field('Almacén principal'), 'Almacén norte')
+    await userEvent.clear(field('Nombre en facturas'))
+    await userEvent.type(field('Nombre en facturas'), 'Ferretería Norte')
     await save()
     await waitFor(() => expect(screen.getByText(MESSAGES.saved)).toBeTruthy())
     expect(screen.queryByText(MESSAGES.conflict)).toBeNull()
@@ -176,7 +178,7 @@ describe('CompanySettingsTab', () => {
   it('400 con campo anidado: lo asigna al campo y abre su subpestaña', async () => {
     setup()
     server.use(http.put(apiUrl('/companies/:id/settings'), () =>
-      fail(400, 'Error de validación', 'finance.openingCash: Excede el máximo permitido; otro: Algo más')))
+      fail(400, 'Error de validación', 'finance.defaultCreditTermDays: Excede el máximo permitido; otro: Algo más')))
     renderSettings()
     await loaded()
     await userEvent.click(subtab(/^Documentos/))
@@ -186,33 +188,33 @@ describe('CompanySettingsTab', () => {
     // El error se marca antes de que la navegación (asíncrona) a ?section=finance seleccione la subpestaña.
     await waitFor(() => expect(screen.getByRole('tab', { name: /^Finanzas \(con errores\)/ }).getAttribute('aria-selected')).toBe('true'))
     expect(screen.getByText('Excede el máximo permitido')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toContain('otro: Algo más')
-    await waitFor(() => expect(document.activeElement).toBe(field('Caja general (RD$)')))
+    expect(screen.getByRole('alert').textContent).toBe('Algo más')
+    await waitFor(() => expect(document.activeElement).toBe(field(/^Plazo habitual de crédito/)))
   })
 
   it('409: "Seguir editando" conserva lo escrito y "Cargar la versión actual" lo descarta', async () => {
     setup()
-    renderSettings('/team/settings?section=inventory')
+    renderSettings('/team/settings?section=documents')
     await loaded()
     simulateConcurrentSave(1)
-    await userEvent.clear(field('Almacén principal'))
-    await userEvent.type(field('Almacén principal'), 'Mío')
+    await userEvent.clear(field('Nombre en facturas'))
+    await userEvent.type(field('Nombre en facturas'), 'Mío')
     await save()
 
     expect(await screen.findByText(MESSAGES.conflict)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
     expect(screen.queryByText(MESSAGES.conflict)).toBeNull()
-    expect(field('Almacén principal').value).toBe('Mío')
+    expect(field('Nombre en facturas').value).toBe('Mío')
 
     await save()
     expect(await screen.findByText(MESSAGES.conflict)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Cargar la versión actual' }))
     await waitFor(() => expect(screen.queryByText(MESSAGES.conflict)).toBeNull())
-    expect(field('Almacén principal').value).toBe('Almacén general')
+    expect(field('Nombre en facturas').value).toBe('Ferretería Sol')
 
     // Con la versión recargada ya se puede guardar.
-    await userEvent.clear(field('Almacén principal'))
-    await userEvent.type(field('Almacén principal'), 'Mío')
+    await userEvent.clear(field('Nombre en facturas'))
+    await userEvent.type(field('Nombre en facturas'), 'Mío')
     await save()
     expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
   })
@@ -221,16 +223,16 @@ describe('CompanySettingsTab', () => {
     setup()
     let status = 403
     server.use(http.put(apiUrl('/companies/:id/settings'), () => fail(status)))
-    renderSettings('/team/settings?section=inventory')
+    renderSettings('/team/settings?section=documents')
     await loaded()
-    await userEvent.type(field('Almacén principal'), ' 2')
+    await userEvent.type(field('Nombre en facturas'), ' 2')
     await save()
     expect(await screen.findByText(MESSAGES.forbidden)).toBeTruthy()
 
     status = 504
     await save()
     expect(await screen.findByText(MESSAGES.uncertain)).toBeTruthy()
-    await waitFor(() => expect(field('Almacén principal').value).toBe('Almacén general'))
+    await waitFor(() => expect(field('Nombre en facturas').value).toBe('Ferretería Sol'))
   })
 
   it('modo edición: deshabilitado al cargar, conserva todas las subpestañas y se bloquea al guardar', async () => {
@@ -243,19 +245,22 @@ describe('CompanySettingsTab', () => {
     await loaded()
     expect(field(/^Idioma/).matches(':disabled')).toBe(false)
 
+    await userEvent.click(subtab(/Documentos/))
+    await userEvent.clear(field('Nombre en facturas'))
+    await userEvent.type(field('Nombre en facturas'), 'Ferretería Norte')
     await userEvent.click(subtab(/Inventario/))
-    await userEvent.clear(field('Almacén principal'))
-    await userEvent.type(field('Almacén principal'), 'Almacén norte')
+    await userEvent.click(field(LOW_STOCK))
     await userEvent.click(subtab(/Documentos/))
     await userEvent.clear(field('Pie de factura'))
     await userEvent.type(field('Pie de factura'), 'Vuelva pronto')
     await userEvent.click(subtab(/Inventario/))
-    expect(field('Almacén principal').value).toBe('Almacén norte')
+    expect(field(LOW_STOCK).checked).toBe(false)
+    expect(field('Nombre en facturas').value).toBe('Ferretería Norte')
 
     await save()
     expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
-    expect(field('Almacén principal').matches(':disabled')).toBe(true)
-    expect(field('Almacén principal').value).toBe('Almacén norte')
+    expect(field('Nombre en facturas').matches(':disabled')).toBe(true)
+    expect(field('Nombre en facturas').value).toBe('Ferretería Norte')
     await userEvent.click(subtab(/Documentos/))
     expect(field('Pie de factura').value).toBe('Vuelva pronto')
     expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy()
@@ -265,36 +270,36 @@ describe('CompanySettingsTab', () => {
     setup()
     renderSettings()
     await loaded()
-    await userEvent.click(subtab(/Inventario/))
-    await userEvent.clear(field('Almacén principal'))
-    await userEvent.type(field('Almacén principal'), 'Otro')
+    await userEvent.click(subtab(/Documentos/))
+    await userEvent.clear(field('Nombre en facturas'))
+    await userEvent.type(field('Nombre en facturas'), 'Otro')
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
-    expect(field('Almacén principal').value).toBe('Almacén general')
-    expect(field('Almacén principal').matches(':disabled')).toBe(true)
+    expect(field('Nombre en facturas').value).toBe('Ferretería Sol')
+    expect(field('Nombre en facturas').matches(':disabled')).toBe(true)
   })
 
   it('sin permiso de edición (ACCOUNTANT): solo lectura y sin "Guardar"', async () => {
     setup('ACCOUNTANT', ['COMPANY_READ', 'COMPANY_SETTINGS_READ'])
     renderSettings()
-    await screen.findByLabelText('Almacén principal')
+    await screen.findByLabelText('Nombre en facturas')
     expect(screen.queryByRole('button', { name: 'Guardar configuración' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
-    expect(field('Almacén principal').matches(':disabled')).toBe(true)
-    expect(field('Caja general (RD$)').matches(':disabled')).toBe(true)
-    expect(field('Mostrar logo').matches(':disabled')).toBe(true)
+    expect(field('Nombre en facturas').matches(':disabled')).toBe(true)
+    expect(field(/^Plazo habitual de crédito/).matches(':disabled')).toBe(true)
+    expect(field(CONTACT).matches(':disabled')).toBe(true)
   })
 
   it('al salir de la pestaña con cambios pide confirmación', async () => {
     setup()
-    const { router } = renderSettings('/team/settings?section=inventory')
+    const { router } = renderSettings('/team/settings?section=documents')
     await loaded()
-    await userEvent.type(field('Almacén principal'), ' 2')
+    await userEvent.type(field('Nombre en facturas'), ' 2')
     await userEvent.click(screen.getByRole('tab', { name: 'Mi empresa' }))
 
     const dialog = await screen.findByRole('dialog', { name: '¿Descartar los cambios?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Seguir editando' }))
     expect(router.state.location.pathname).toBe('/team/settings')
-    expect(field('Almacén principal').value).toBe('Almacén general 2')
+    expect(field('Nombre en facturas').value).toBe('Ferretería Sol 2')
 
     await userEvent.click(screen.getByRole('tab', { name: 'Mi empresa' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Descartar cambios' }))

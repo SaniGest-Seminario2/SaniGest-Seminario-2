@@ -62,6 +62,13 @@ describe('cálculo del IT-1', () => {
     expect(paid(it1)[55][0]).toBe('18588.37')
   })
 
+  it('lo vendido a regímenes especiales es exento por destino y no reduce la proporcionalidad', () => {
+    const it1 = calculate({ sales: { specialRegime: { count: 2, amount: '20000.00' }, government: { count: 1, amount: '0.00' }, exemptByDestination: '20000.00' } })
+    expect(boxes(it1.annex)).toMatchObject({ 6: '20000.00', 7: '0.00', 11: '500000.00' })
+    expect(boxes(it1.form)).toMatchObject({ 1: '500000.00', 4: '120000.00', 5: '20000.00', 9: '140000.00', 10: '360000.00' })
+    expect(it1.coefficient).toBe('76.00')
+  })
+
   it('un saldo a favor pasa al mes siguiente y los créditos lo aumentan', () => {
     const it1 = calculate({ entries: { previousCredit: '20000.00', cardWithheld: '5000.00', compensations: '2000.00' } })
     expect(it1).toMatchObject({ due: '0.00', newCredit: '530.00', total: '2160.00' })
@@ -80,8 +87,8 @@ describe('cálculo del IT-1', () => {
   it('sin ventas nada proporcional se deduce, y avisa de lo negativo', () => {
     const none = { count: 0, amount: '0.00' }
     const empty = {
-      fiscalCredit: none, consumer: none, creditNotes: none, lateCreditNotes: none, income: [], taxed18: '0.00', taxed16: '0.00', assetSales: '0.00',
-      exempt: '0.00',
+      fiscalCredit: none, consumer: none, specialRegime: none, government: none, creditNotes: none, lateCreditNotes: none, income: [], taxed18: '0.00', taxed16: '0.00', assetSales: '0.00',
+      exempt: '0.00', exemptByDestination: '0.00',
     }
     const it1 = calculate({ sales: empty })
     expect(it1).toMatchObject({ coefficient: '0.00', negative: false })

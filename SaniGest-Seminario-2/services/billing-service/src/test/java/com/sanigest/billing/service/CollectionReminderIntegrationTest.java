@@ -167,7 +167,7 @@ class CollectionReminderIntegrationTest {
 
         receivables.register(new RegisterPaymentCommand(10, id, new BigDecimal("100.00"), TODAY, PaymentMethod.TRANSFER,
             Invoices.account(10), "TRX-1", null, repository.findById(id).orElseThrow().getVersion(), UUID.randomUUID(),
-            new BigDecimal("0"), new BigDecimal("0")), ACTOR, "Ana", TODAY);
+            new BigDecimal("0"), new BigDecimal("0")), ACTOR, "Ana", TODAY, "REC-");
         assertEquals(CollectionReminderService.NO_BALANCE, rejected(ErrorCode.INVALID_ARGUMENT, () -> send(id, false, TODAY)));
         assertTrue(events().isEmpty());
     }

@@ -14,11 +14,13 @@ public final class It1RestMapper {
 
     public static It1Body.Sales sales(SalesIt1Response r) {
         return new It1Body.Sales(r.getMonth(), counted(r.getFiscalCredit()), counted(r.getConsumer()),
+            counted(r.getSpecialRegime()), counted(r.getGovernment()),
             counted(r.getCreditNotes()), counted(r.getLateCreditNotes()),
             SalesTaxReportRestMapper.paymentForms(r.getPaymentForms()),
             r.getIncomeList().stream()
                 .map(i -> new It1Body.Income(InvoiceRestMapper.incomeType(i.getIncomeType()), i.getAmount())).toList(),
-            r.getTaxed18(), r.getTaxed16(), r.getAssetSales(), r.getExempt(), r.getMostlyServices(), r.getItbis(),
+            r.getTaxed18(), r.getTaxed16(), r.getAssetSales(), r.getExempt(), r.getExemptByDestination(),
+            r.getMostlyServices(), r.getItbis(),
             r.getItbisWithheld(), r.getDrafts(), r.hasDraft() ? draft(r.getDraft()) : null,
             r.getCarriedCredit().isEmpty() ? null : r.getCarriedCredit());
     }

@@ -6,6 +6,7 @@ import com.sanigest.catalog.entity.Product;
 import jakarta.persistence.LockModeType;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -49,6 +50,16 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Product p WHERE p.companyId = :companyId AND p.id = :id")
     Optional<Product> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
+
+    /** Productos de cualquier empresa sin evento de costo en el outbox. Solo para la carga inicial. */
+    @Query(nativeQuery = true, value = """
+        SELECT p.* FROM products p
+        WHERE p.type = 'PRODUCT'
+          AND NOT EXISTS (SELECT 1 FROM outbox_events e
+                          WHERE e.aggregate_type = :aggregateType AND e.aggregate_id = CAST(p.id AS text))
+        ORDER BY p.created_at, p.id
+        LIMIT :limit""")
+    List<Product> findWithoutCostEvent(@Param("aggregateType") String aggregateType, @Param("limit") int limit);
 
     /** Indicadores en una sola consulta. Sin mínimo se compara con 0; lo que no controla existencias no cuenta. */
     @Query("""

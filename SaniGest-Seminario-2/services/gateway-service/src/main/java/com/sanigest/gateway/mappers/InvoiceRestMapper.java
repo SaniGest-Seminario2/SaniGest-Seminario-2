@@ -48,7 +48,7 @@ public final class InvoiceRestMapper {
 
     public static final String STATUSES = "DRAFT, ISSUED";
     public static final String LIST_STATUSES = "PAID, PENDING, PARTIAL, DRAFT";
-    public static final String RECEIPT_TYPES = "CONSUMIDOR_FINAL, CREDITO_FISCAL";
+    public static final String RECEIPT_TYPES = "CONSUMIDOR_FINAL, CREDITO_FISCAL, REGIMEN_ESPECIAL, GUBERNAMENTAL";
     public static final String PAYMENT_CONDITIONS = "CASH, CREDIT";
     public static final String INCOME_TYPES = "OPERATIONS, FINANCIAL, EXTRAORDINARY, RENTAL, ASSET_SALE, OTHER";
     public static final String SORTS = "-issueDate, issueDate";
@@ -195,7 +195,7 @@ public final class InvoiceRestMapper {
 
     private static IssuerDetailsBody issuer(IssuerDetails i) {
         return new IssuerDetailsBody(emptyToNull(i.getLegalName()), emptyToNull(i.getAddress()),
-            emptyToNull(i.getMunicipality()), emptyToNull(i.getProvince()));
+            emptyToNull(i.getMunicipality()), emptyToNull(i.getProvince()), emptyToNull(i.getEmail()));
     }
 
     private static ElectronicInvoiceBody electronic(ElectronicInvoice e) {

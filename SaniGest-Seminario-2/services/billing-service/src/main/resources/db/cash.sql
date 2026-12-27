@@ -25,6 +25,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_cash_collections_company_key ON cash_collec
 -- Historial de turnos y cobros de un turno.
 CREATE INDEX IF NOT EXISTS ix_cash_sessions_opened ON cash_sessions (company_id, opened_at DESC);
 CREATE INDEX IF NOT EXISTS ix_cash_collections_session ON cash_collections (company_id, session_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_invoices_cash_session ON invoices (cash_session_id) WHERE cash_session_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_credit_notes_cash_session
+    ON credit_notes (cash_session_id) WHERE cash_session_id IS NOT NULL;
 
 ALTER TABLE cash_collections DROP CONSTRAINT IF EXISTS fk_cash_collections_session;
 ALTER TABLE cash_collections ADD CONSTRAINT fk_cash_collections_session

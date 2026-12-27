@@ -30,11 +30,18 @@ export type SessionTotals = {
   netCash: string
   /** Tarjeta, transferencia y cheque. */
   otherMethods: string
-  /** `openingFloat + cash − cashChange`. */
+  /** `openingFloat + cash − cashChange + cashSales − cashRefunds`. */
   expectedCash: string
   /** Número de cobros. */
   count: number
+  /** Facturas de contado en efectivo que emitió el cajero durante el turno. */
+  cashSales: string
+  /** Lo que devolvió en efectivo con notas de crédito. */
+  cashRefunds: string
 }
+
+/** Factura de contado (`FAC-…`) o nota de crédito (`NC-…`) que movió el efectivo del turno. */
+export type CashDocument = { invoiceId: string; number: string; customerName: string; amount: string }
 
 /** Turno de caja: `CAJ-000001`, correlativo de la empresa. Un único turno abierto por usuario y empresa. */
 export type CashSession = {
@@ -98,6 +105,8 @@ export type Collection = {
 export type CashSessionDetail = CashSession & {
   /** Del más reciente al más antiguo. */
   collections: Collection[]
+  sales: CashDocument[]
+  refunds: CashDocument[]
 }
 
 export type CashSessionsPage = Page<CashSession>

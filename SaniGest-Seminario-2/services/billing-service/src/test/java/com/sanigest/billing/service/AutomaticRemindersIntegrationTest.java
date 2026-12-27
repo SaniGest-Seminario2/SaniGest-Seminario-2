@@ -140,7 +140,7 @@ class AutomaticRemindersIntegrationTest {
         var paid = account(WITH_TAX_ID, "PAGADA", TUESDAY);
         receivables.register(new RegisterPaymentCommand(10, paid, new BigDecimal("100.00"), MONDAY, PaymentMethod.TRANSFER,
             Invoices.account(10), "TRX-1", null, repository.findById(paid).orElseThrow().getVersion(), UUID.randomUUID(),
-            new BigDecimal("0"), new BigDecimal("0")), ACTOR, "Ana", MONDAY);
+            new BigDecimal("0"), new BigDecimal("0")), ACTOR, "Ana", MONDAY, "REC-");
         var manual = account(WITH_TAX_ID, "A MANO", TUESDAY);
         reminders.send(10, manual, false, new InvoiceMailing("cliente@example.com", SENDER), ACTOR, TUESDAY);
         account(OTHER, "PENDIENTE", TUESDAY);

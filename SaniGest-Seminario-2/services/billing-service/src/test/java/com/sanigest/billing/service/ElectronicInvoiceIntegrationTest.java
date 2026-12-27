@@ -203,11 +203,11 @@ class ElectronicInvoiceIntegrationTest {
         sequences.setRange(10, "E31", 7, 100, null);
         assertEquals("E310000000007", issue().getNcf());
 
-        var e31 = sequences.list(10).get(3);
+        var e31 = sequences.list(10).get(5);
         assertEquals("E31", e31.series());
         assertEquals(8, e31.next());
         assertEquals(100, e31.rangeEnd());
-        assertEquals(1, sequences.list(11).get(3).next());
+        assertEquals(1, sequences.list(11).get(5).next());
     }
 
     @Test

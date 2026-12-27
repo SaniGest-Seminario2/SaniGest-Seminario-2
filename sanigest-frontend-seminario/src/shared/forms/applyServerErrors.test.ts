@@ -18,10 +18,10 @@ describe('applyServerErrors', () => {
     expect(setError).toHaveBeenCalledWith('email', { type: 'server', message: 'Debe ser un correo electrónico válido' }, { shouldFocus: false })
   })
 
-  it('devuelve los campos desconocidos como mensaje general', () => {
+  it('devuelve los campos desconocidos como mensaje general, sin su nombre interno', () => {
     const setError = vi.fn()
     const result = applyServerErrors<Form>(validation('taxId: Es obligatorio; body: El cuerpo es inválido'), setError, FIELDS)
-    expect(result).toBe('body: El cuerpo es inválido')
+    expect(result).toBe('El cuerpo es inválido')
     expect(setError).toHaveBeenCalledTimes(1)
   })
 

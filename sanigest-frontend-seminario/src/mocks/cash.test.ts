@@ -104,7 +104,7 @@ describe('mock de caja', () => {
     expect(r.data.collection).toMatchObject({ received: '3000.00', applied: '2950.00', change: '50.00', number: 'RCJ-000002' })
     expect(r.data.invoice).toMatchObject({ balance: '0.00', paymentStatus: 'PAID' })
     expect(r.data.session).toMatchObject({
-      version: 1, totals: { collected: '2950.00', cash: '1000.00', cashChange: '50.00', netCash: '950.00', otherMethods: '2000.00', expectedCash: '2950.00', count: 1 },
+      version: 1, totals: { collected: '2950.00', cash: '1000.00', cashChange: '50.00', netCash: '950.00', otherMethods: '2000.00', expectedCash: '2950.00', count: 1, cashSales: '0.00', cashRefunds: '0.00' },
     })
     // Un pago real de factura por medio, con el cambio descontado del efectivo.
     const payments = ((await call('GET', `/receivables/${invoiceId(11)}`)).data as { payments: Json[] }).payments

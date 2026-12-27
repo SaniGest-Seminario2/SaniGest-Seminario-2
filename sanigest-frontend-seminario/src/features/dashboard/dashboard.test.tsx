@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
@@ -9,6 +9,7 @@ import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
+import { initialCompanySettings } from '@/features/company-settings/support/companySettingsBackend'
 import { createAnalyticsHandlers } from '@/mocks/analytics'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
@@ -130,6 +131,16 @@ describe('dashboard', () => {
     expect(indicator('Vencido')).toMatch(/RD\$/)
     expect(indicator('Vence en 7 días')).toMatch(/RD\$/)
     expect(screen.queryByRole('heading', { name: 'Stock bajo' })).toBeNull()
+  })
+
+  it('sin el aviso de existencia mínima no muestra el stock bajo', async () => {
+    const settings = initialCompanySettings(1)
+    server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ ...settings, inventory: { lowStockAlert: false } })))
+    setup('/dashboard', ['REPORTS_READ', 'PRODUCTS_READ', 'COMPANY_SETTINGS_READ'])
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Stock bajo' })).toBeNull())
+    cleanup()
+    setup('/dashboard', ['REPORTS_READ', 'PRODUCTS_READ'])
+    expect(await screen.findByRole('heading', { name: 'Stock bajo' })).toBeTruthy()
   })
 
   it('cuentas por cobrar: pide lo que vence de hoy a 6 días', async () => {

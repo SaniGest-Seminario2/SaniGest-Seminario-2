@@ -231,7 +231,7 @@ class CreditNoteServiceIntegrationTest {
     void aPartiallyCollectedInvoiceLowersTheBalanceFirstAndRefundsTheRest() {
         var invoice = issue(PaymentCondition.CREDIT, TRADITIONAL);
         receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal("2000.00"), TODAY,
-            PaymentMethod.CASH, account(10), null, null, invoice.getVersion(), UUID.randomUUID()), ACTOR, "Ana", TODAY);
+            PaymentMethod.CASH, account(10), null, null, invoice.getVersion(), UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
         invoice = reload(invoice);
 
         // 500 cabe en el saldo de 624: sigue debiendo 124.

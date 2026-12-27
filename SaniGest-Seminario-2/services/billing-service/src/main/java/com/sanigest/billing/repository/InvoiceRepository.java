@@ -64,6 +64,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
 
     int countByCompanyIdAndStatusAndIssueDateBetween(long companyId, InvoiceStatus status, LocalDate from, LocalDate to);
 
+    /** Las ventas de contado cuyo efectivo entró en un turno de caja. */
+    List<Invoice> findByCompanyIdAndCashSessionIdOrderByNumberDesc(long companyId, UUID cashSessionId);
+
     List<Invoice> findByCompanyIdAndIdIn(long companyId, Collection<UUID> ids);
 
     /** @param numbers en minúsculas */

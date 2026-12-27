@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS invoice_sequences (
 -- vencimiento; NULL = sin limite cargado (solo los 8 digitos del formato).
 CREATE TABLE IF NOT EXISTS ncf_sequences (
     company_id BIGINT NOT NULL CHECK (company_id > 0),
-    series VARCHAR(3) NOT NULL CHECK (series IN ('B01', 'B02', 'B04', 'E31', 'E32', 'E34')),
+    series VARCHAR(3) NOT NULL,
     last_value BIGINT NOT NULL CHECK (last_value >= 0),
     range_end BIGINT CHECK (range_end IS NULL OR range_end BETWEEN 1 AND 9999999999),
     expires_on DATE,
@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS ncf_sequences (
 
 -- Tablas creadas antes de las series electronicas y de la carga de rangos (last_value = 0: nada emitido aun).
 ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_series_check;
-ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_series_check CHECK (series IN ('B01', 'B02', 'B04', 'E31', 'E32', 'E34'));
+ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_series_check
+    CHECK (series IN ('B01', 'B02', 'B04', 'B14', 'B15', 'E31', 'E32', 'E34', 'E44', 'E45'));
 ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_last_value_check;
 ALTER TABLE ncf_sequences ADD CONSTRAINT ncf_sequences_last_value_check CHECK (last_value >= 0);
 ALTER TABLE ncf_sequences DROP CONSTRAINT IF EXISTS ncf_sequences_range_end_check;
@@ -59,6 +60,11 @@ CREATE TABLE IF NOT EXISTS invoice_usage (
     issued INTEGER NOT NULL CHECK (issued > 0),
     PRIMARY KEY (company_id, month)
 );
+
+-- Valores del enum InvoiceReceiptType: igual que con InvoiceStatus, Hibernate no amplia el suyo.
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_receipt_type_check;
+ALTER TABLE invoices ADD CONSTRAINT invoices_receipt_type_check
+    CHECK (receipt_type IN ('CONSUMIDOR_FINAL', 'CREDITO_FISCAL', 'REGIMEN_ESPECIAL', 'GUBERNAMENTAL'));
 
 -- Valores del enum InvoiceStatus. Hibernate crea invoices_status_check al crear la tabla, pero con ddl-auto=update no la
 -- actualiza al anadir valores.
@@ -122,12 +128,15 @@ ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_ncf_series;
 ALTER TABLE invoices ADD CONSTRAINT ck_invoices_ncf_series
     CHECK (ncf IS NULL
         OR (receipt_type = 'CREDITO_FISCAL' AND ncf ~ '^(B01[0-9]{8}|E31[0-9]{10})$')
-        OR (receipt_type = 'CONSUMIDOR_FINAL' AND ncf ~ '^(B02[0-9]{8}|E32[0-9]{10})$'));
+        OR (receipt_type = 'CONSUMIDOR_FINAL' AND ncf ~ '^(B02[0-9]{8}|E32[0-9]{10})$')
+        OR (receipt_type = 'REGIMEN_ESPECIAL' AND ncf ~ '^(B14[0-9]{8}|E44[0-9]{10})$')
+        OR (receipt_type = 'GUBERNAMENTAL' AND ncf ~ '^(B15[0-9]{8}|E45[0-9]{10})$'));
 
--- Credito fiscal exige el documento del cliente.
+-- Todos menos consumidor final exigen el documento del cliente; un regimen especial no paga ITBIS.
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_tax_credit_customer;
 ALTER TABLE invoices ADD CONSTRAINT ck_invoices_tax_credit_customer
-    CHECK (receipt_type <> 'CREDITO_FISCAL' OR customer_tax_id IS NOT NULL);
+    CHECK ((receipt_type = 'CONSUMIDOR_FINAL' OR customer_tax_id IS NOT NULL)
+        AND (receipt_type <> 'REGIMEN_ESPECIAL' OR itbis = 0));
 
 ALTER TABLE invoice_lines DROP CONSTRAINT IF EXISTS ck_invoice_lines_values;
 ALTER TABLE invoice_lines ADD CONSTRAINT ck_invoice_lines_values

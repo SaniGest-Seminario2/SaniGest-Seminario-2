@@ -339,24 +339,20 @@ def save_settings(api: Session, base: str, **sections: dict) -> None:
 
 
 def start_of(api: Session, base: str, today: date) -> date | None:
-    """Primer día de la historia, guardado como fecha de apertura; ``None`` si la empresa es de una semilla anterior."""
-    opening = api.call("GET", f"{base}/settings")["finance"]["openingDate"]
-    if opening:
-        return date.fromisoformat(opening)
+    """Primer día de la historia: la fecha del saldo de partida del banco. ``None`` si la empresa es de una semilla anterior."""
+    day = today.isoformat()
+    for account in api.call("GET", f"{base}/money-accounts/balances?from={day}&to={day}"):
+        if account["name"] == ACCOUNTS["BANK"] and account["startingDate"]:
+            return date.fromisoformat(account["startingDate"])
     if api.call("GET", f"{base}/invoices?size=1")["totalElements"]:
         return None
-    start = add_months(today, -MONTHS_BACK)
-    finance = {"openingDate": start.isoformat(), "openingCash": OPENING["CASH"], "openingPettyCash": OPENING["PETTY"],
-               "openingBank": OPENING["BANK"], "openingCardsReceivable": OPENING["CARD"]}  # fmt: skip
     save_settings(
         api,
         base,
-        finance=finance,
-        fiscal={"invoicingMode": "TRADITIONAL", "enabledReceiptTypes": ["B01", "B02", "B04"]},
-        inventory={"valuationMethod": "WEIGHTED_AVERAGE"},
+        fiscal={"invoicingMode": "TRADITIONAL"},
         documents={"invoiceFooter": "Gracias por su compra. Cambios dentro de los 15 días con su factura."},
     )
-    return start
+    return add_months(today, -MONTHS_BACK)
 
 
 def ensure(api: Session, path: str, name_field: str, wanted: dict[str, dict]) -> dict[str, dict]:

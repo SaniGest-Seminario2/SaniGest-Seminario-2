@@ -18,6 +18,8 @@ export type SalesIt1 = {
   month: string
   fiscalCredit: Counted
   consumer: Counted
+  specialRegime: Counted
+  government: Counted
   /** Todas las del mes. */
   creditNotes: Counted
   /** Las de más de 30 días. */
@@ -30,6 +32,8 @@ export type SalesIt1 = {
   taxed16: string
   assetSales: string
   exempt: string
+  /** Lo gravado que se vendió sin ITBIS a un régimen especial; no está en `exempt`. */
+  exemptByDestination: string
   mostlyServices: boolean
   /** El facturado, menos el de las notas. */
   itbis: string
@@ -141,9 +145,12 @@ export function calculateIt1(sales: SalesIt1, purchases: PurchasesIt1, e: It1Ent
   const adjustment = toCents(e.adjustmentAmount)
   const late = signedCents(sales.lateCreditNotes.amount)
   const operations = signedCents(sales.fiscalCredit.amount) + signedCents(sales.consumer.amount)
-    - signedCents(sales.creditNotes.amount) + adjustment + late
+    + signedCents(sales.specialRegime.amount) + signedCents(sales.government.amount) - signedCents(sales.creditNotes.amount) + adjustment + late
   const exempt = signedCents(sales.exempt)
-  const taxed = operations - exempt
+  const byDestination = signedCents(sales.exemptByDestination)
+  const taxed = operations - exempt - byDestination
+  // Lo exento por destino cuenta como gravado en la proporcionalidad.
+  const withCredit = taxed + byDestination
   const taxed18 = signedCents(sales.taxed18) + adjustment
   const taxed16 = signedCents(sales.taxed16)
   const assets = signedCents(sales.assetSales)
@@ -164,7 +171,7 @@ export function calculateIt1(sales: SalesIt1, purchases: PurchasesIt1, e: It1Ent
   const deductible = splitCents(purchases.deductible, toCents(e.importItbis))
   const [forGoods, forServices] = sales.mostlyServices ? [NO_COLUMNS, deductible] : [deductible, NO_COLUMNS]
   const proportional = splitCents(purchases.proportional, toCents(e.importItbisProportional))
-  const share = (cents: bigint) => (operations > 0n && taxed > 0n ? divideHalfUp(cents * taxed, operations) : 0n)
+  const share = (cents: bigint) => (operations > 0n && withCredit > 0n ? divideHalfUp(cents * withCredit, operations) : 0n)
   const admitted: Columns = [share(proportional[0]), share(proportional[1]), share(proportional[2])]
   const paid = addColumns(deductible, admitted)
   const coefficient = m(share(10_000n))
@@ -196,6 +203,8 @@ export function calculateIt1(sales: SalesIt1, purchases: PurchasesIt1, e: It1Ent
           row(1, 'Comprobantes válidos para crédito fiscal (01 y 31)', signedCents(sales.fiscalCredit.amount), { count: sales.fiscalCredit.count }),
           row(2, 'Comprobantes de consumo (02 y 32)', signedCents(sales.consumer.amount), { count: sales.consumer.count }),
           row(4, 'Notas de crédito (04 y 34)', signedCents(sales.creditNotes.amount), { count: sales.creditNotes.count }),
+          row(6, 'Comprobantes de regímenes especiales (14 y 44)', signedCents(sales.specialRegime.amount), { count: sales.specialRegime.count }),
+          row(7, 'Comprobantes gubernamentales (15 y 45)', signedCents(sales.government.amount), { count: sales.government.count }),
           row(9, 'Otras operaciones (positivas)', adjustment + late, { count: e.adjustmentCount + sales.lateCreditNotes.count }),
           row(11, 'Total de operaciones', operations, { total: true }),
         ],
@@ -239,7 +248,8 @@ export function calculateIt1(sales: SalesIt1, purchases: PurchasesIt1, e: It1Ent
         title: 'II. Ingresos por operaciones',
         boxes: [
           row(1, 'Total de operaciones del período', operations), row(4, 'Ventas locales de bienes o servicios exentos', exempt),
-          row(9, 'Total de ingresos por operaciones no gravadas', exempt, { total: true }),
+          row(5, 'Ventas de bienes o servicios exentos por destino', byDestination),
+          row(9, 'Total de ingresos por operaciones no gravadas', exempt + byDestination, { total: true }),
           row(10, 'Total de ingresos por operaciones gravadas', taxed, { total: true }),
           row(11, 'Operaciones gravadas al 18 %', taxed18), row(12, 'Operaciones gravadas al 16 %', taxed16),
           row(15, 'Ventas de activos depreciables', assets),
@@ -285,6 +295,6 @@ export function calculateIt1(sales: SalesIt1, purchases: PurchasesIt1, e: It1Ent
     ],
     charged: m(totalCharged), deductible: m(totalPaid), due: m(due), newCredit: m(positive(-net)), withheld: m(withheld),
     total: m(due + positive(withholdingNet)),
-    negative: [operations, exempt, taxed18, taxed16, assets, ...toCost, ...deductible, ...proportional, ...INCOME_TYPES.map(incomeOf)].some((v) => v < 0n),
+    negative: [operations, exempt, byDestination, taxed18, taxed16, assets, ...toCost, ...deductible, ...proportional, ...INCOME_TYPES.map(incomeOf)].some((v) => v < 0n),
   }
 }

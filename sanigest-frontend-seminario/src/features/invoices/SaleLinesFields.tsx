@@ -1,5 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { useGetProductQuery, useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
@@ -11,11 +11,12 @@ import { formatMoney } from '@/shared/lib/money'
 import { Button, MoneyInput, SelectField, TextField } from '@/shared/ui'
 import { InactiveProductNote } from './InactiveNotes'
 import { itbisOfProduct } from './model/mappers'
-import { emptyInvoiceLine, ITBIS_OPTIONS, MAX_LINES, type InvoiceLineFormValues } from './model/schemas'
+import { emptyInvoiceLine, EXEMPT, ITBIS_OPTIONS, MAX_LINES, rateOf, type InvoiceLineFormValues } from './model/schemas'
 import { availableHint, insufficientStock, linesOverStock, type StockByProduct } from './model/stock'
 import type { InvoiceLine } from './model/types'
 import styles from './InvoiceForm.module.css'
 
+const NO_ITBIS = '0.00'
 export const EMPTY_CATALOG = 'No hay productos o servicios activos.'
 const CATALOG_PRICE_HINT = 'Precio del catálogo. Para rebajarlo, usa el descuento.'
 
@@ -35,6 +36,8 @@ type Props = {
   companyId: number
   /** Tasa de ITBIS de la configuración, para las líneas nuevas. */
   itbisRate: string
+  /** Comprobante de regímenes especiales: lo gravado se vende al 0 %. */
+  withoutItbis?: boolean
   /** Líneas guardadas del documento que se edita. */
   savedLines?: readonly InvoiceLine[]
   /** Importes de cada línea. */
@@ -47,7 +50,7 @@ type Props = {
 }
 
 /** Artículos de una factura o cotización. Va dentro de un `FormProvider` cuyo formulario tiene `lines`. */
-export function SaleLinesFields({ companyId, itbisRate, savedLines, amounts, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
+export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, savedLines, amounts, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
   const { control, register, setValue, getValues, formState: { errors } } = useFormContext<{ lines: InvoiceLineFormValues[] }>()
   const lines = useFieldArray({ control, name: 'lines' })
   const watchedLines = useWatch({ control, name: 'lines' })
@@ -69,24 +72,41 @@ export function SaleLinesFields({ companyId, itbisRate, savedLines, amounts, sto
   const overStock = new Map(linesOverStock(watchedLines, stocks).map((o) => [o.index, o.available]))
 
   // Tasas de la maqueta y, si el documento guardó otra, también esa.
-  const itbisOptions = [...ITBIS_OPTIONS, ...[...new Set((savedLines ?? []).filter((l) => !l.itbisExempt).map((l) => l.itbisRate))]
+  const allItbisOptions = [...ITBIS_OPTIONS, ...[...new Set((savedLines ?? []).filter((l) => !l.itbisExempt).map((l) => l.itbisRate))]
     .filter((rate) => !ITBIS_OPTIONS.some((o) => o.value === rate))
     .map((rate) => ({ value: rate, label: `${trimPercent(rate)}%` }))]
+  const itbisOptions = withoutItbis ? allItbisOptions.filter((o) => rateOf(o.value) === NO_ITBIS) : allItbisOptions
+  const defaultItbis = withoutItbis ? NO_ITBIS : itbisRate
 
   async function pickProduct(index: number, id: string, price: string | null) {
     setValue(`lines.${index}.unitPrice`, fixedPrices?.[id] ?? price ?? '0.00', { shouldDirty: true })
-    setValue(`lines.${index}.itbis`, itbisRate, { shouldDirty: true })
-    if (!id) return
-    // La fila del listado no trae el ITBIS: se lee de la ficha del artículo. Sin ella, queda el de la configuración.
+    setValue(`lines.${index}.itbis`, defaultItbis, { shouldDirty: true })
+    if (id) await loadItbis(index, id)
+  }
+
+  /** La fila del listado no trae el ITBIS: se lee de la ficha del artículo. Sin ella, queda el que tenía la línea. */
+  async function loadItbis(index: number, id: string) {
     try {
       const product = await fetchProduct({ companyId, id }, true).unwrap()
-      if (getValues(`lines.${index}.productId`) === id) {
-        setValue(`lines.${index}.itbis`, itbisOfProduct(product, itbisRate), { shouldDirty: true })
-      }
+      if (getValues(`lines.${index}.productId`) !== id) return
+      const itbis = itbisOfProduct(product, itbisRate)
+      setValue(`lines.${index}.itbis`, taxFree.current && itbis !== EXEMPT ? NO_ITBIS : itbis, { shouldDirty: true })
     } catch {
-      // Se mantiene la tasa de la configuración.
+      // Se mantiene la tasa.
     }
   }
+
+  // Al cambiar el comprobante, las líneas gravadas pasan al 0 % o recuperan la tasa de su artículo.
+  const taxFree = useRef(withoutItbis)
+  useEffect(() => {
+    if (taxFree.current === withoutItbis) return
+    taxFree.current = withoutItbis
+    getValues('lines').forEach((line, index) => {
+      if (line.itbis === EXEMPT) return
+      setValue(`lines.${index}.itbis`, withoutItbis ? NO_ITBIS : itbisRate, { shouldDirty: true })
+      if (!withoutItbis && line.productId) void loadItbis(index, line.productId)
+    })
+  })
 
   /** Existencias del producto de la línea; si lo pedido no alcanza, el aviso (que bloqueará la emisión). */
   function stockHint(index: number) {
@@ -101,7 +121,7 @@ export function SaleLinesFields({ companyId, itbisRate, savedLines, amounts, sto
     <>
       <div className={styles.section}>
         <h3>Productos y servicios</h3>
-        <Button variant="secondary" disabled={lines.fields.length >= MAX_LINES} onClick={() => lines.append(emptyInvoiceLine(itbisRate))}>
+        <Button variant="secondary" disabled={lines.fields.length >= MAX_LINES} onClick={() => lines.append(emptyInvoiceLine(defaultItbis))}>
           + Agregar artículo
         </Button>
       </div>

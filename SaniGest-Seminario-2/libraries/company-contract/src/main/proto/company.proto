@@ -371,30 +371,24 @@ message GeneralSettings {
   string language = 1;                        // "es-DO" (por ahora el único idioma)
   string timezone = 2;                        // "America/Santo_Domingo"
   int32 fiscal_year_start_month = 3;          // 1, 4, 7 o 10
-  string date_format = 4;                     // "DD/MM/YYYY" o "YYYY-MM-DD"
+  reserved 4;
   int32 quantity_decimals = 5;                // 0..4 (el dinero siempre usa 2)
 }
 
 message FiscalSettings {
   string itbis_rate = 1;                      // % decimal 0..100, hasta 2 decimales
   string invoicing_mode = 2;                  // UNSET, ELECTRONIC, TRADITIONAL
-  repeated string enabled_receipt_types = 3;  // B01, B02, B04, B14, B15; puede estar vacía
+  repeated string enabled_receipt_types = 3;  // B01, B02, B14, B15; vacía = todos
 }
 
 message FinanceSettings {
-  string opening_date = 1;                    // fecha de negocio "YYYY-MM-DD"; vacío = sin fecha
-  string opening_cash = 2;                    // dinero, escala 2, >= 0
-  string opening_petty_cash = 3;
-  string opening_bank = 4;
-  string opening_cards_receivable = 5;
+  reserved 1 to 5;
   int32 default_credit_term_days = 6;         // 1..365
 }
 
 message InventorySettings {
-  string main_warehouse_name = 1;             // 1..100
-  string valuation_method = 2;                // UNSET, WEIGHTED_AVERAGE, FIFO
+  reserved 1, 2, 4;
   bool low_stock_alert = 3;
-  bool block_sales_without_stock = 4;
 }
 
 message DocumentSettings {
@@ -402,8 +396,8 @@ message DocumentSettings {
   string invoice_footer = 2;                  // 0..300
   string quote_prefix = 3;                    // 1..10, [A-Z0-9-]
   string receipt_prefix = 4;                  // 1..10, [A-Z0-9-]
-  bool show_logo = 5;
-  bool show_contact = 6;
+  reserved 5;
+  bool show_contact = 6;                      // el correo de la empresa en los documentos impresos
   bool email_invoice_on_issue = 7;            // enviar la factura por correo al cliente al emitirla (por defecto false)
 }
 
@@ -437,6 +431,9 @@ message InvoiceSenderResponse {
   string quote_prefix = 12;                   // documents.quote_prefix
   bool collection_reminders = 13;             // el plan incluye los recordatorios de cobro por correo
   bool bank_reconciliation = 14;              // el plan incluye la conciliación bancaria
+  string receipt_prefix = 15;                 // documents.receipt_prefix
+  repeated string enabled_receipt_types = 16; // fiscal.enabled_receipt_types
+  bool show_contact = 17;                     // documents.show_contact
 }
 
 message CompanySettingsResponse {

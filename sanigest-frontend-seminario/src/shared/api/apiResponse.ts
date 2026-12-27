@@ -172,6 +172,21 @@ export function isApiError(value: unknown): value is ApiError {
   return validStatus && (detail === null || typeof detail === 'string') && isRecord(fieldErrors)
 }
 
+export const MISMATCH_MESSAGE =
+  'No se pudo completar: esta pantalla no coincide con lo que espera el servidor. Recarga la página y, si sigue igual, avisa a soporte.'
+
+/** Mensajes que no dicen nada sin el nombre del campo. */
+const NEEDS_FIELD = /^(es obligatori[oa]|(campo|propiedad|valor) no permitid[oa]|valores permitidos)/i
+
+/**
+ * Errores por campo que no se pueden mostrar junto a su campo, en un solo texto sin los nombres internos
+ * (`finance.openingCash`), que al usuario no le dicen nada.
+ */
+export function describeFieldErrors(messages: readonly string[]): string {
+  const clear = [...new Set(messages)].filter((message) => !NEEDS_FIELD.test(message))
+  return clear.length > 0 ? clear.join('. ') : MISMATCH_MESSAGE
+}
+
 /**
  * Texto para mostrar al usuario. En 403/404/409 el backend responde con un mensaje genérico a propósito, así que cada
  * pantalla puede dar el suyo con `overrides` (p. ej. `{ 409: 'Ya existe un cliente con ese documento' }`). Acepta
@@ -186,6 +201,10 @@ export function getErrorMessage(error: unknown, overrides?: Partial<Record<numbe
     const override = overrides?.[status]
     if (override !== undefined) {
       return override
+    }
+    const messages = Object.values(error.fieldErrors)
+    if (messages.length > 0) {
+      return describeFieldErrors(messages)
     }
     if (DETAILED_STATUSES.has(status)) {
       return error.detail ?? error.message

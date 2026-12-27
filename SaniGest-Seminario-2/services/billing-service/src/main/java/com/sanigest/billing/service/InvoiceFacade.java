@@ -58,7 +58,8 @@ public class InvoiceFacade {
 
     private static final Logger log = LoggerFactory.getLogger(InvoiceFacade.class);
 
-    static final String TAX_ID_REQUIRED = "El crédito fiscal exige que el cliente tenga RNC o cédula";
+    static final String TAX_ID_REQUIRED = "Este comprobante exige que el cliente tenga RNC o cédula";
+    static final String RECEIPT_NOT_ENABLED = "Tu empresa no emite este comprobante. Se activa en Configuración, Fiscal";
     static final String INSUFFICIENT_STOCK = "Existencias insuficientes: disponibles ";
     static final String FUTURE_DATE = "No puede ser posterior a hoy";
     static final String DUPLICATE_SUBMISSION = "La factura ya se está registrando; recarga el listado";
@@ -147,6 +148,7 @@ public class InvoiceFacade {
      */
     public Invoice update(UpdateInvoiceCommand command, String authorization) {
         var values = command.values();
+        var actor = currentUser.resolve(authorization);
         var terms = permissions.requirePermissionAndInvoiceLimit(values.companyId(),
             BillingPermission.INVOICES_CREATE.name(), authorization);
         var current = service.get(values.companyId(), command.invoiceId());
@@ -160,7 +162,7 @@ public class InvoiceFacade {
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
             terms.invoicesPerMonth(), issuer(sender));
         return withReservedStock(command.invoiceId(), references, authorization,
-            () -> service.update(priced, references.customer(), references.products(), mailing),
+            () -> service.update(priced, references.customer(), references.products(), actor.userId(), mailing),
             () -> Optional.of(service.get(values.companyId(), command.invoiceId())));
     }
 
@@ -237,9 +239,16 @@ public class InvoiceFacade {
      * Datos de la empresa para emitir: nombre, RNC, modalidad de facturación y envío por correo; {@code null} en un
      * borrador. Si Company Service falla, la emisión falla (fail-closed) en lugar de usar un NCF equivocado u
      * omitir el correo.
+     *
+     * @throws ServiceException INVALID_ARGUMENT si la empresa no emite ese comprobante
      */
     private InvoiceSender sender(InvoiceCommand values, String authorization) {
-        return values.status() == InvoiceStatus.ISSUED ? senders.get(values.companyId(), authorization) : null;
+        if (values.status() != InvoiceStatus.ISSUED) return null;
+        var sender = senders.get(values.companyId(), authorization);
+        if (sender != null && !sender.issues(values.receiptType())) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "receiptType: " + RECEIPT_NOT_ENABLED);
+        }
+        return sender;
     }
 
     /** Correo de la factura: si el cliente tiene correo y la empresa lo activó. */

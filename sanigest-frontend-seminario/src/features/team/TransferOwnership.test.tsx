@@ -66,7 +66,7 @@ describe('Transferir propiedad', () => {
     const dialog = await openDialog()
     await userEvent.type(within(dialog).getByLabelText(/^Escribe «Ferretería Sol» para confirmar/), 'Ferretería Sol')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Transferir propiedad' }))
-    expect(await within(dialog).findByText(/newOwnerUserId: debe ser un UUID/)).toBeTruthy()
+    expect(await within(dialog).findByText('debe ser un UUID')).toBeTruthy()
     expect(state.transfers).toBe(1)
   })
 })

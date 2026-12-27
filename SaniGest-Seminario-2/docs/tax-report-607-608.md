@@ -24,7 +24,7 @@ Un mes futuro, y un archivo sin RNC, sin registros válidos o con más de los qu
 
 | `kind` | Registro |
 |---|---|
-| `INVOICE` | Factura emitida en el mes: las B01, y las B02 desde RD$250 000 |
+| `INVOICE` | Factura emitida en el mes: las B01, B14 y B15, y las B02 desde RD$250 000 |
 | `CREDIT_NOTE` | Nota de crédito B04 del mes; `modifiedNcf` es el de la factura |
 | `WITHHOLDING` | Factura de otro mes en la que el cliente retuvo en este: se reenvía con su fecha original |
 

@@ -1,6 +1,7 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CustomerAgingPage;
@@ -43,13 +44,15 @@ public class ReceivableFacade {
     private final CompanyPermissionClient permissions;
     private final ReceivableService service;
     private final BusinessCalendar calendar;
+    private final InvoiceSenderClient companies;
 
     public ReceivableFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
-            ReceivableService service, BusinessCalendar calendar) {
+            ReceivableService service, BusinessCalendar calendar, InvoiceSenderClient companies) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.service = service;
         this.calendar = calendar;
+        this.companies = companies;
     }
 
     public <T> ReceivablePage<T> list(ReceivableQuery query, String authorization, Function<Invoice, T> mapper) {
@@ -90,7 +93,8 @@ public class ReceivableFacade {
         closedMonths.requireOpen("paymentDate", command.paymentDate());
         String author = actor.displayName() == null ? UNKNOWN_AUTHOR : actor.displayName();
         try {
-            return service.register(command, actor.userId(), author, calendar.today());
+            return service.register(command, actor.userId(), author, calendar.today(),
+                companies.receiptPrefix(command.companyId(), authorization));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));

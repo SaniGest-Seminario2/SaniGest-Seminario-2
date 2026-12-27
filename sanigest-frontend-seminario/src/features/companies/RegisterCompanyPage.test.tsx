@@ -77,7 +77,7 @@ describe('RegisterCompanyPage', () => {
     await submit(user)
     expect(await screen.findByText('Debe ser un correo electrónico válido')).toBeTruthy()
     expect(screen.getByLabelText(/Correo de empresa/).getAttribute('aria-invalid')).toBe('true')
-    expect(screen.getByRole('alert').textContent).toContain('body: Algo general')
+    expect(screen.getByRole('alert').textContent).toBe('Algo general')
   })
 
   it('un 400 de Spring muestra el mensaje general sin romper', async () => {

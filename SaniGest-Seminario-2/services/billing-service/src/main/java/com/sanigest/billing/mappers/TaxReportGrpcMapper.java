@@ -96,7 +96,9 @@ public class TaxReportGrpcMapper {
             .setConsumer(counted(s.consumer())).setCreditNotes(counted(s.creditNotes()))
             .setLateCreditNotes(counted(s.lateCreditNotes())).setPaymentForms(toForms(s.paymentForms()))
             .setTaxed18(money(bases.taxed18())).setTaxed16(money(bases.taxed16())).setAssetSales(money(bases.assetSales()))
-            .setExempt(money(bases.exempt())).setMostlyServices(bases.mostlyServices()).setItbis(money(bases.itbis()))
+            .setExempt(money(bases.exempt())).setExemptByDestination(money(bases.byDestination()))
+            .setSpecialRegime(counted(s.specialRegime())).setGovernment(counted(s.government()))
+            .setMostlyServices(bases.mostlyServices()).setItbis(money(bases.itbis()))
             .setItbisWithheld(money(s.itbisWithheld())).setDrafts(s.drafts())
             .setCarriedCredit(s.carriedCredit() == null ? "" : money(s.carriedCredit()));
         s.income().forEach((type, amount) -> response.addIncome(IncomeTotal.newBuilder()

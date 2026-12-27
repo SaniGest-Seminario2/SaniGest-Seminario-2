@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { RangeToolbar } from '@/features/dashboard/RangeToolbar'
 import { useRangeParams } from '@/features/dashboard/model/useRangeParams'
 import { NoAccessPage, NotFoundPage } from '@/pages/pages'
@@ -116,12 +117,12 @@ function IncomeStatementReport(params: ReportParams) {
       {data && data.uncosted.products > 0 && (
         <Alert title="Hay ventas sin costo conocido">
           {data.uncosted.products === 1 ? 'Un producto vendido no tiene' : `${data.uncosted.products} productos vendidos no tienen`}{' '}
-          ninguna compra registrada. Sus ventas ({formatMoney(data.uncosted.sales)}) no restan costo, así que la utilidad real es menor.
+          costo en su ficha ni ninguna compra. Sus ventas ({formatMoney(data.uncosted.sales)}) no restan costo, así que la utilidad real es menor.
         </Alert>
       )}
       <p className={styles.note}>
         Por fecha de factura y de compra, se hayan cobrado o pagado o no, y sin ITBIS. El costo de ventas usa el costo promedio de
-        compra de cada producto. Una nota de crédito resta en su propia fecha, no en la de su factura. Los activos no son gasto y no se calcula
+        cada producto, contando su existencia inicial. Una nota de crédito resta en su propia fecha, no en la de su factura. Los activos no son gasto y no se calcula
         depreciación ni impuesto sobre la renta. La amortización de préstamos no se incluye: registra sus intereses aparte, en
         Otros egresos.
       </p>
@@ -152,6 +153,7 @@ function ReportsPage() {
   const companyId = useAppSelector(selectActiveCompanyId) ?? 0
   const { pathname, search } = useLocation()
   const params = useRangeParams('month')
+  const { fiscalYearStartMonth } = useDocumentDefaults(companyId)
   const isCashFlow = pathname === CASH_FLOW_PATH
   const isClosing = pathname === MONTH_CLOSING_PATH
   const is606 = pathname === REPORT_606_PATH
@@ -164,7 +166,7 @@ function ReportsPage() {
   return (
     <div className={styles.page}>
       <PageHeader title={REPORTS_TITLE} description="Cuánto ganó la empresa y cómo se movió su efectivo." />
-      {hasRange && <RangeToolbar {...params} />}
+      {hasRange && <RangeToolbar {...params} fiscalYearStartMonth={fiscalYearStartMonth} />}
       {/* Las pestañas conservan el período. */}
       <Tabs label={REPORTS_TITLE} items={[
         { to: `${INCOME_PATH}${search}`, label: INCOME_STATEMENT, active: hasRange && !isCashFlow },

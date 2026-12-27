@@ -4,6 +4,7 @@ import {
   getErrorMessage,
   isApiResponse,
   isUncertainWrite,
+  MISMATCH_MESSAGE,
   parseFieldErrors,
   toApiError,
   unwrapApiResponse,
@@ -146,9 +147,14 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage(error)).toBe('Debe esperar antes de volver a enviar esta invitación')
   })
 
-  it('en 400 devuelve el detail completo', () => {
-    const error = toApiError(400, { success: false, message: 'Error de validación', data: 'taxId: Es obligatorio' })
-    expect(getErrorMessage(error)).toBe('taxId: Es obligatorio')
+  it('en 400 quita los nombres internos y los repetidos', () => {
+    const error = toApiError(400, { success: false, message: 'Error de validación', data: 'a.b: Es obligatorio; ncf: Ya está registrado; c: Ya está registrado' })
+    expect(getErrorMessage(error)).toBe('Ya está registrado')
+  })
+
+  it('en 400 con campos que la pantalla no tiene, no muestra una lista de nombres técnicos', () => {
+    const data = 'general.dateFormat: Es obligatorio; finance.openingCash: Es obligatorio'
+    expect(getErrorMessage(toApiError(400, { success: false, message: 'Error de validación', data }))).toBe(MISMATCH_MESSAGE)
   })
 
   it('con cuerpo undefined da el genérico sin lanzar', () => {

@@ -52,6 +52,9 @@ message SalesIt1Response {
   int32 drafts = 15;
   It1Draft draft = 16;                        // Ausente si no se ha guardado
   string carried_credit = 17;                 // Saldo a favor del borrador del mes anterior; vacío si no hay
+  CountedAmount special_regime = 18;          // B14 y E44
+  CountedAmount government = 19;              // B15 y E45
+  string exempt_by_destination = 20;          // Lo gravado que se vendió sin ITBIS a un régimen especial; fuera de exempt
 }
 
 // Lo que SaniGest no conoce. Los importes vacíos son cero.

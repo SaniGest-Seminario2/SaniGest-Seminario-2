@@ -164,7 +164,9 @@ enum InvoiceListStatus {
 enum InvoiceReceiptType {
   INVOICE_RECEIPT_TYPE_UNSPECIFIED = 0;       // Inválido
   INVOICE_RECEIPT_TYPE_CONSUMIDOR_FINAL = 1;  // B02; electrónica, E32
-  INVOICE_RECEIPT_TYPE_CREDITO_FISCAL = 2;    // B01; electrónica, E31 (exige RNC o cédula del cliente)
+  INVOICE_RECEIPT_TYPE_CREDITO_FISCAL = 2;    // B01; electrónica, E31. Este y los siguientes exigen RNC o cédula del cliente
+  INVOICE_RECEIPT_TYPE_REGIMEN_ESPECIAL = 3;  // B14; electrónica, E44. Sin ITBIS
+  INVOICE_RECEIPT_TYPE_GUBERNAMENTAL = 4;     // B15; electrónica, E45
 }
 
 enum InvoicePaymentCondition {
@@ -342,6 +344,7 @@ message IssuerDetails {
   string address = 2;
   string municipality = 3;
   string province = 4;
+  string email = 5;                           // Solo si la empresa eligió mostrarlo
 }
 
 message CreditNoteLineInput {

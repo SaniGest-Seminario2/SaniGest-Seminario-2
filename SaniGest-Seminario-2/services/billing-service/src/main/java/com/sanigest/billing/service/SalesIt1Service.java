@@ -46,7 +46,9 @@ public class SalesIt1Service {
         var sales = query.sales(companyId, from, to);
         var notes = query.notes(companyId, from, to);
         return new SalesIt1(month, SalesIt1Policy.counted(sales, InvoiceReceiptType.CREDITO_FISCAL),
-            SalesIt1Policy.counted(sales, InvoiceReceiptType.CONSUMIDOR_FINAL), SalesIt1Policy.counted(notes, n -> true),
+            SalesIt1Policy.counted(sales, InvoiceReceiptType.CONSUMIDOR_FINAL),
+            SalesIt1Policy.counted(sales, InvoiceReceiptType.REGIMEN_ESPECIAL),
+            SalesIt1Policy.counted(sales, InvoiceReceiptType.GUBERNAMENTAL), SalesIt1Policy.counted(notes, n -> true),
             SalesIt1Policy.counted(notes, SalesIt1Policy::isLate), SalesIt1Policy.paymentForms(sales),
             SalesIt1Policy.income(sales, notes),
             SalesIt1Policy.bases(query.soldLines(companyId, from, to), query.creditedLines(companyId, from, to)),

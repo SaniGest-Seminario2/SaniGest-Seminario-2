@@ -42,6 +42,6 @@ async def db(pool):
     async with pool.connection() as conn:
         await conn.execute(
             "TRUNCATE processed_events, sale_credit_lines, sale_credits, sale_lines, sales, purchase_lines, purchases, "
-            "purchase_notes"
+            "purchase_notes, product_costs"
         )
     return pool

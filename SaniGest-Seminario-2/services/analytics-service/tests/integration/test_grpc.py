@@ -15,7 +15,7 @@ from app.grpc.servicer import AnalyticsServicer
 from app.messaging.consumer import handlers, process
 from app.security.interceptor import AuthenticationInterceptor
 from app.security.tokens import TokenValidator
-from tests.fixtures import PRODUCT, SERVICE, credit, encode, purchase, sale, supplier_note
+from tests.fixtures import PRODUCT, SERVICE, credit, encode, product_cost, purchase, sale, supplier_note
 from tests.tokens import SETTINGS, FakeJwks, service_token, user_token
 
 
@@ -304,6 +304,36 @@ async def test_what_is_not_recovered_is_part_of_the_cost(rpc):
     assert [(e.category, e.total) for e in r.expenses] == [("ELECTRICITY", "1162.00")]
     units = Decimal(sale()["data"]["lines"][0]["quantity"])
     assert Decimal(r.cost_of_sales) == units * Decimal("102.50")
+
+
+async def test_the_opening_stock_is_part_of_the_average_cost(rpc):
+    stub, _, db = rpc
+    h = handlers(SETTINGS)
+
+    async def cost(*events):
+        for topic, event in events:
+            await process(db, h[topic], topic, encode(event))
+        r = await stub.GetIncomeStatement(req(), metadata=auth())
+        return r.cost_of_sales, r.uncosted_products
+
+    costs, sales, purchases = SETTINGS.product_costs_topic, SETTINGS.sales_topic, SETTINGS.purchases_topic
+    # Sin costo en la ficha no se conoce. Corregirlo cuenta mientras no haya ventas, y también si no tenía.
+    assert await cost((costs, product_cost("0", "6")), (sales, sale(issue_date="2026-12-10"))) == ("0.00", 1)
+    assert await cost((costs, product_cost("70", version=1))) == ("140.00", 0)
+    assert await cost((costs, product_cost("999", version=2))) == ("140.00", 0)
+    # 6 a 70 y 2 a 90: 75 de promedio para la venta del 20/12; la del 10/12 no cambia.
+    assert await cost((purchases, purchase(document_date="2026-12-15")),
+                      (sales, sale(issue_date="2026-12-20"))) == ("290.00", 0)
+
+    # Sin existencia inicial: su primera compra y, si nunca se compró, la ficha.
+    product = str(uuid.UUID(int=7))
+    sold = sale(issue_date="2026-12-20")
+    sold["data"]["lines"][0]["productId"] = product
+    assert await cost((costs, product_cost("50", product=product)),
+                      (costs, product_cost("40", product=product, version=1)), (sales, sold)) == ("370.00", 0)
+    bought = purchase(document_date="2026-12-25")
+    bought["data"]["lines"][0]["productId"] = product
+    assert await cost((purchases, bought)) == ("470.00", 0)
 
 
 async def test_income_statement(rpc):

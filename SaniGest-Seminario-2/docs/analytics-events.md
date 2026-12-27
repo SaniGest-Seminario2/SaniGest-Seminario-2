@@ -1,4 +1,4 @@
-# Eventos de ventas y compras (analítica)
+# Eventos de ventas, compras y costos (analítica)
 
 Billing y Purchasing publican cada venta y cada compra registrada para que Analytics Service construya sus propias
 tablas de lectura sin consultar bases ajenas. Ambos eventos salen por el outbox (`libraries/outbox`), en la misma
@@ -8,6 +8,7 @@ espera en `outbox_events` (at-least-once).
 ```
 Billing Service     ── billing.sales.v1         (clave = companyId, 3 particiones, 30 días) ──▶ Analytics Service
 Purchasing Service  ── purchasing.purchases.v1  (clave = companyId, 3 particiones, 30 días) ──▶ Analytics Service
+Catalog Service     ── catalog.product-costs.v1 (clave = companyId, 3 particiones, 30 días) ──▶ Analytics Service
 ```
 
 La clave es la empresa para que el consumidor reciba en orden los documentos de cada una. La retención es más larga que la
@@ -24,7 +25,7 @@ y el consumidor deduplica por él.
 | `saleId`, `companyId`, `number` | id de la factura, empresa, número interno |
 | `issueDate`, `dueDate` | `yyyy-MM-dd`; `dueDate` es `null` al contado |
 | `paymentCondition` | `CASH` / `CREDIT` |
-| `receiptType` | `CONSUMIDOR_FINAL` / `CREDITO_FISCAL` |
+| `receiptType` | `CONSUMIDOR_FINAL` / `CREDITO_FISCAL` / `REGIMEN_ESPECIAL` / `GUBERNAMENTAL` |
 | `customerId`, `createdBy` | solo ids: sin nombre, RNC ni correo del cliente |
 | `subtotal`, `discount`, `itbis`, `total` | texto decimal con 2 decimales |
 | `lines[]` | `productId`, `productName`, `itemType` (`PRODUCT`/`SERVICE`), `quantity`, `unitPrice` e importes de la línea |
@@ -77,12 +78,25 @@ evento lo descarta.
 | `net`, `itbis`, `total` | en positivo; `net` es sin ITBIS |
 | `extraCost` | su parte del ITBIS llevado al costo. Falta en eventos anteriores: 0 |
 
+## `catalog.product.cost` v1 — `ProductCostEvent`
+
+Contrato: `libraries/inventory-event-contract`. Catalog lo publica por el outbox al registrar un producto y cada vez que cambia el costo de
+su ficha: es el costo de lo que la empresa ya tenía, que no está en ninguna compra ([report-api.md](report-api.md)). `eventId` se deriva
+del producto y su versión. Los productos anteriores a este evento lo reciben al arrancar Catalog (`ProductCostBackfill`).
+
+| Campo | Notas |
+|---|---|
+| `productId`, `companyId` | |
+| `openingStock` | existencia con que se registró; `"0"` si no tenía |
+| `unitCost` | el de la ficha, sin ITBIS; `"0"` si no se conoce |
+
 ## Variables
 
 | Variable | Usada por | Valor por defecto |
 |---|---|---|
 | `BILLING_SALES_TOPIC` | billing, kafka-init | `billing.sales.v1` |
 | `PURCHASING_PURCHASES_TOPIC` | purchasing, kafka-init | `purchasing.purchases.v1` |
+| `CATALOG_PRODUCT_COSTS_TOPIC` | catalog, analytics, kafka-init | `catalog.product-costs.v1` |
 
 Las facturas y compras registradas antes de este cambio no tienen evento: Analytics Service necesitará una carga inicial
 (backfill) si se quiere el histórico.

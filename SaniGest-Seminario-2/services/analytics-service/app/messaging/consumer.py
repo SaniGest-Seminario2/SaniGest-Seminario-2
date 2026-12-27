@@ -1,4 +1,4 @@
-"""Consumidor de Kafka: ventas y compras registradas → proyecciones.
+"""Consumidor de Kafka: ventas, compras y costos de productos → proyecciones.
 
 Entrega at-least-once: el offset se confirma solo después de aplicar el lote en la base. Si el servicio cae entre la
 escritura y la confirmación, los mensajes se vuelven a leer y ``processed_events`` los descarta.
@@ -20,6 +20,7 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import ValidationError
 
 from app.config.settings import Settings
+from app.contracts.product_cost import parse_product_cost
 from app.contracts.purchase_recorded import parse_purchase
 from app.contracts.sale_credited import EVENT_TYPE as CREDITED
 from app.contracts.sale_credited import parse_credit
@@ -27,6 +28,7 @@ from app.contracts.sale_recorded import parse_sale
 from app.contracts.supplier_note import EVENT_TYPE as SUPPLIER_NOTE
 from app.contracts.supplier_note import parse_supplier_note
 from app.projections.credits import apply_credit
+from app.projections.product_costs import apply_product_cost
 from app.projections.purchases import apply_purchase
 from app.projections.sales import apply_sale
 from app.projections.supplier_notes import apply_supplier_note
@@ -57,8 +59,16 @@ async def _handle_purchase(conn: AsyncConnection, payload: bytes) -> bool:
     return await apply_purchase(conn, parse_purchase(payload))
 
 
+async def _handle_product_cost(conn: AsyncConnection, payload: bytes) -> bool:
+    return await apply_product_cost(conn, parse_product_cost(payload))
+
+
 def handlers(settings: Settings) -> dict[str, Handler]:
-    return {settings.sales_topic: _handle_sale, settings.purchases_topic: _handle_purchase}
+    return {
+        settings.sales_topic: _handle_sale,
+        settings.purchases_topic: _handle_purchase,
+        settings.product_costs_topic: _handle_product_cost,
+    }
 
 
 async def process(pool: AsyncConnectionPool, handler: Handler, topic: str, payload: bytes | None) -> None:

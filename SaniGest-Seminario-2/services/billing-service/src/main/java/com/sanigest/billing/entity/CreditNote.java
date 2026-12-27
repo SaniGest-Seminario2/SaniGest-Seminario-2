@@ -137,6 +137,10 @@ public class CreditNote implements FiscalDocument {
     @Column(name = "refund_reference", updatable = false, length = 50)
     private String refundReference;
 
+    /** Turno de caja del que salió el efectivo devuelto; {@code null} si no salió de ninguno. */
+    @Column(name = "cash_session_id", updatable = false)
+    private UUID cashSessionId;
+
     /** Clave del registro; única por empresa (índice en db/credit-notes.sql). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
@@ -206,6 +210,10 @@ public class CreditNote implements FiscalDocument {
         refundReference = payment.reference();
     }
 
+    public void refundedFrom(CashSession session) {
+        cashSessionId = session.getId();
+    }
+
     /** Otro e-NCF para una que la DGII rechazó: nunca tuvo validez fiscal. */
     public void replaceRejectedNcf(String ncf) {
         this.ncf = Objects.requireNonNull(ncf, "ncf");
@@ -242,6 +250,7 @@ public class CreditNote implements FiscalDocument {
     /** Importe sin ITBIS, propina ni otros impuestos. */
     public BigDecimal getNet() { return subtotal.subtract(discount); }
     @Override public BigDecimal getTotal() { return total; }
+    public UUID getCashSessionId() { return cashSessionId; }
     public BigDecimal getRefunded() { return refunded; }
     public PaymentMethod getRefundMethod() { return refundMethod; }
     public UUID getRefundAccountId() { return refundAccountId; }

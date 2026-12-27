@@ -92,7 +92,7 @@ class SaleRecordedOutboxIntegrationTest {
         assertTrue(sales().isEmpty());
 
         service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED)),
-            WITH_TAX_ID, ITEMS);
+            WITH_TAX_ID, ITEMS, ACTOR);
 
         assertEquals(1, sales().size());
     }

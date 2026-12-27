@@ -1,5 +1,8 @@
 package com.sanigest.billing.service;
 
+import org.springframework.transaction.annotation.Propagation;
+import com.sanigest.billing.repository.CreditNoteRepository;
+import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
@@ -69,18 +72,21 @@ public class CashSessionService {
     private final InvoiceRepository invoices;
     private final PaymentRepository payments;
     private final PaymentNumberSequence paymentNumbers;
+    private final CreditNoteRepository creditNotes;
     private final MoneyAccountService accounts;
     private final Clock clock;
 
     public CashSessionService(CashSessionRepository sessions, CashCollectionRepository collections,
             CashNumberSequence numbers, InvoiceRepository invoices, PaymentRepository payments,
-            PaymentNumberSequence paymentNumbers, MoneyAccountService accounts, Clock clock) {
+            PaymentNumberSequence paymentNumbers, CreditNoteRepository creditNotes, MoneyAccountService accounts,
+            Clock clock) {
         this.sessions = sessions;
         this.collections = collections;
         this.numbers = numbers;
         this.invoices = invoices;
         this.payments = payments;
         this.paymentNumbers = paymentNumbers;
+        this.creditNotes = creditNotes;
         this.accounts = accounts;
         this.clock = clock;
     }
@@ -98,7 +104,28 @@ public class CashSessionService {
             .filter(s -> onlyCashier == null || s.getCashierId().equals(onlyCashier))
             .orElseThrow(CashSessionService::notFound);
         return new CashSessionDetail(session,
-            collections.findByCompanyIdAndSessionIdOrderByCreatedAtDescNumberDesc(companyId, sessionId));
+            collections.findByCompanyIdAndSessionIdOrderByCreatedAtDescNumberDesc(companyId, sessionId),
+            invoices.findByCompanyIdAndCashSessionIdOrderByNumberDesc(companyId, sessionId),
+            creditNotes.findByCompanyIdAndCashSessionIdOrderByNumberDesc(companyId, sessionId));
+    }
+
+    /**
+     * El turno abierto del cajero, bloqueado, para una venta o devolución en efectivo; vacío si no tiene. Se pide antes
+     * de bloquear la factura: el mismo orden que {@link #collect}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<CashSession> openForCash(long companyId, UUID cashierId, PaymentMethod method) {
+        return method == PaymentMethod.CASH ? sessions.findOpenForUpdate(companyId, cashierId) : Optional.empty();
+    }
+
+    /**
+     * Suma al turno una venta de contado en efectivo. Una con fecha anterior a la apertura registra una venta pasada: su
+     * dinero no está en la caja que se cuenta.
+     */
+    void cashSale(CashSession session, Invoice invoice) {
+        if (invoice.getIssueDate().isBefore(session.getOpenedAt().atZone(ZONE).toLocalDate())) return;
+        session.registerCashSale(invoice.getTotal());
+        invoice.receivedIn(session);
     }
 
     /** Por apertura descendente; orden estable. */
@@ -216,7 +243,8 @@ public class CashSessionService {
      * excedente frente al efectivo (400). Crea un cobro de factura por medio con importe aplicado.
      */
     @Transactional
-    public CollectionResult collect(RegisterCollectionCommand command, UUID actorId, String actorName, LocalDate today) {
+    public CollectionResult collect(RegisterCollectionCommand command, UUID actorId, String actorName, LocalDate today,
+            String receiptPrefix) {
         var existing = findCollectionWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         var session = own(command.companyId(), command.sessionId(), actorId);
@@ -243,7 +271,7 @@ public class CashSessionService {
             accounts.requireActive(command.companyId(), t.accountId(), "tenders[" + i + "].account");
             UUID paymentId = null;
             if (applied.signum() > 0) {
-                var payment = Payment.create(invoice, paymentNumbers.next(command.companyId()), applied, today,
+                var payment = Payment.create(invoice, paymentNumbers.next(command.companyId(), receiptPrefix), applied, today,
                     t.method(), t.accountId(), t.reference(), command.notes(),
                     paymentKey(command.idempotencyKey(), i), actorId, actorName);
                 invoice.applyPayment(applied);

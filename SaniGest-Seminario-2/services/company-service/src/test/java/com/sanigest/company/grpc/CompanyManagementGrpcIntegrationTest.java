@@ -395,17 +395,13 @@ class CompanyManagementGrpcIntegrationTest {
     private static UpdateCompanySettingsRequest.Builder settingsRequest(long companyId, long version) {
         return UpdateCompanySettingsRequest.newBuilder().setCompanyId(companyId).setVersion(version)
             .setGeneral(GeneralSettings.newBuilder().setLanguage("es-DO").setTimezone("America/Santo_Domingo")
-                .setFiscalYearStartMonth(4).setDateFormat("YYYY-MM-DD").setQuantityDecimals(3))
+                .setFiscalYearStartMonth(4).setQuantityDecimals(3))
             .setFiscal(FiscalSettings.newBuilder().setItbisRate("16").setInvoicingMode("ELECTRONIC")
                 .addEnabledReceiptTypes("B02").addEnabledReceiptTypes("B01"))
-            .setFinance(FinanceSettings.newBuilder().setOpeningDate("2026-01-01").setOpeningCash("1500.5")
-                .setOpeningPettyCash("0").setOpeningBank("250000.00").setOpeningCardsReceivable("0.00")
-                .setDefaultCreditTermDays(45))
-            .setInventory(InventorySettings.newBuilder().setMainWarehouseName("Almacén central")
-                .setValuationMethod("FIFO").setLowStockAlert(true).setBlockSalesWithoutStock(false))
+            .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(45))
+            .setInventory(InventorySettings.newBuilder().setLowStockAlert(true))
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol")
-                .setInvoiceFooter("Gracias").setQuotePrefix("COT-").setReceiptPrefix("REC-").setShowLogo(true)
-                .setShowContact(false));
+                .setInvoiceFooter("Gracias").setQuotePrefix("COT-").setReceiptPrefix("REC-"));
     }
 
     @Test
@@ -418,15 +414,12 @@ class CompanyManagementGrpcIntegrationTest {
 
         assertEquals(0, settings.getVersion());
         assertEquals("es-DO", settings.getGeneral().getLanguage());
-        assertEquals("DD/MM/YYYY", settings.getGeneral().getDateFormat());
         assertEquals(2, settings.getGeneral().getQuantityDecimals());
         assertEquals("18.00", settings.getFiscal().getItbisRate());
         assertEquals("UNSET", settings.getFiscal().getInvoicingMode());
         assertEquals(0, settings.getFiscal().getEnabledReceiptTypesCount());
-        assertEquals("0.00", settings.getFinance().getOpeningCash());
-        assertEquals("", settings.getFinance().getOpeningDate());
         assertEquals(30, settings.getFinance().getDefaultCreditTermDays());
-        assertEquals("Almacén general", settings.getInventory().getMainWarehouseName());
+        assertTrue(settings.getInventory().getLowStockAlert());
         assertEquals(company.getName(), settings.getDocuments().getInvoiceDisplayName());
         assertEquals("COT-", settings.getDocuments().getQuotePrefix());
         assertFalse(settings.hasUpdatedAt());
@@ -442,9 +435,8 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(1, saved.getVersion());
         assertEquals("16.00", saved.getFiscal().getItbisRate());
         assertEquals(List.of("B01", "B02"), saved.getFiscal().getEnabledReceiptTypesList(), "orden estable, sin repetidos");
-        assertEquals("1500.50", saved.getFinance().getOpeningCash());
-        assertEquals("2026-01-01", saved.getFinance().getOpeningDate());
-        assertEquals("FIFO", saved.getInventory().getValuationMethod());
+        assertEquals(45, saved.getFinance().getDefaultCreditTermDays());
+        assertTrue(saved.getInventory().getLowStockAlert());
         assertEquals(owner.id.toString(), saved.getUpdatedBy(), "UUID interno del JWT, nunca del mensaje");
         assertTrue(saved.hasUpdatedAt());
 
@@ -454,16 +446,16 @@ class CompanyManagementGrpcIntegrationTest {
 
         // Otra pestaña con la versión vieja: 409 sin aplicar nada.
         var stale = failure(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
-            .setInventory(InventorySettings.newBuilder().setMainWarehouseName("Otro").setValuationMethod("UNSET")).build());
+            .setInventory(InventorySettings.newBuilder().setLowStockAlert(false)).build());
         assertEquals(Status.Code.ALREADY_EXISTS, stale.getCode());
 
         // Guardar sin cambios no sube la versión ni audita.
         assertEquals(1, call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getVersion());
 
         var changed = call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 1)
-            .setFinance(settingsRequest(0, 0).getFinance().toBuilder().setOpeningCash("99.99")).build());
+            .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(60)).build());
         assertEquals(2, changed.getVersion());
-        assertEquals("Almacén central", changed.getInventory().getMainWarehouseName());
+        assertEquals("Ferretería Sol", changed.getDocuments().getInvoiceDisplayName());
 
         assertEquals(List.of("version=1", "version=2"), jdbc.queryForList(
             "SELECT details FROM audit_events WHERE company_id = ? AND action = 'COMPANY_SETTINGS_UPDATED' "
@@ -510,13 +502,10 @@ class CompanyManagementGrpcIntegrationTest {
         var company = companyOwnedBy(owner);
 
         var invalid = failure(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
-            .setGeneral(settingsRequest(0, 0).getGeneral().toBuilder().setFiscalYearStartMonth(2).setQuantityDecimals(5)
-                .setDateFormat("MM/DD"))
+            .setGeneral(settingsRequest(0, 0).getGeneral().toBuilder().setFiscalYearStartMonth(2).setQuantityDecimals(5))
             .setFiscal(FiscalSettings.newBuilder().setItbisRate("100.01").setInvoicingMode("UNSET")
-                .addEnabledReceiptTypes("B03"))
-            .setFinance(settingsRequest(0, 0).getFinance().toBuilder().setOpeningCash("-1").setOpeningBank("10.123")
-                .setDefaultCreditTermDays(400).setOpeningDate("2026-02-30"))
-            .setInventory(InventorySettings.newBuilder().setMainWarehouseName(" ").setValuationMethod("LIFO"))
+                .addEnabledReceiptTypes("B04"))
+            .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(400))
             .setDocuments(settingsRequest(0, 0).getDocuments().toBuilder().setQuotePrefix("cot").setReceiptPrefix("")
                 .setInvoiceFooter("x".repeat(301)))
             .build());
@@ -526,14 +515,9 @@ class CompanyManagementGrpcIntegrationTest {
         for (String expected : List.of(
                 "general.fiscalYearStartMonth: Debe ser 1, 4, 7 o 10",
                 "general.quantityDecimals: Debe estar entre 0 y 4",
-                "general.dateFormat: Valor no permitido",
                 "fiscal.itbisRate: Debe ser 18, 16 o 0",
-                "fiscal.enabledReceiptTypes: Valor no permitido. Valores: B01, B02, B04, B14, B15",
-                "finance.openingCash: No puede ser negativo",
-                "finance.openingBank: Debe ser un monto válido con hasta 2 decimales",
-                "finance.openingDate: Debe ser una fecha válida",
+                "fiscal.enabledReceiptTypes: Valor no permitido. Valores: B01, B02, B14, B15",
                 "finance.defaultCreditTermDays: Debe ser un número entero entre 1 y 365",
-                "inventory.valuationMethod: Valor no permitido",
                 "documents.quotePrefix: Solo letras mayúsculas, números y guion",
                 "documents.receiptPrefix: Es obligatorio",
                 "documents.invoiceFooter: Debe tener como máximo 300 caracteres")) {
@@ -595,12 +579,15 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(company.getMunicipality(), defaults.getMunicipality());
         assertEquals(company.getProvince(), defaults.getProvince());
         assertEquals("COT-", defaults.getQuotePrefix());
+        assertEquals("REC-", defaults.getReceiptPrefix());
+        assertTrue(defaults.getShowContact());
+        assertEquals(0, defaults.getEnabledReceiptTypesCount(), "vacío: todos");
         assertTrue(defaults.getCollectionReminders());
         assertTrue(defaults.getBankReconciliation());
 
         call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol").setInvoiceFooter("Gracias")
-                .setQuotePrefix("COT-").setReceiptPrefix("REC-").setEmailInvoiceOnIssue(true)).build());
+                .setQuotePrefix("COT-").setReceiptPrefix("RI-").setEmailInvoiceOnIssue(true)).build());
         // El cajero no lee la configuración, pero sí el remitente de sus facturas.
         assertEquals(Status.Code.PERMISSION_DENIED, failure(cashier, client::getCompanySettings,
             GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build()).getCode());
@@ -608,6 +595,9 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals("Ferretería Sol", saved.getDisplayName());
         assertTrue(saved.getEmailInvoiceOnIssue());
         assertEquals("Gracias", saved.getInvoiceFooter());
+        assertEquals("RI-", saved.getReceiptPrefix());
+        assertFalse(saved.getShowContact());
+        assertEquals(List.of("B01", "B02"), saved.getEnabledReceiptTypesList());
         assertTrue(call(owner, client::getCompanySettings, GetCompanySettingsRequest.newBuilder()
             .setCompanyId(company.getId()).build()).getDocuments().getEmailInvoiceOnIssue());
 

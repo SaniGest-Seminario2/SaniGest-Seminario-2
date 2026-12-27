@@ -112,8 +112,10 @@ message CashSessionTotals {
   string cash_change = 3;                     // Cambio entregado
   string net_cash = 4;                        // cash − cash_change
   string other_methods = 5;
-  string expected_cash = 6;                   // opening_float + net_cash
+  string expected_cash = 6;                   // opening_float + net_cash + cash_sales − cash_refunds
   int32 count = 7;
+  string cash_sales = 8;                      // Efectivo de las facturas de contado que emitió el cajero en el turno
+  string cash_refunds = 9;                    // Efectivo que devolvió con notas de crédito
 }
 
 message CashSession {
@@ -157,6 +159,16 @@ message CashSessionResponse {
 message CashSessionDetailResponse {
   CashSession session = 1;
   repeated CashCollection collections = 2;    // Del más reciente al más antiguo
+  repeated CashDocument sales = 3;            // Facturas de contado en efectivo
+  repeated CashDocument refunds = 4;          // Notas de crédito devueltas en efectivo
+}
+
+// Documento que movió efectivo del turno sin ser un cobro.
+message CashDocument {
+  string invoice_id = 1;                      // En una nota de crédito, la factura que modifica
+  string number = 2;                          // FAC-… o NC-…
+  string customer_name = 3;
+  string amount = 4;
 }
 
 message ListSessionsResponse {

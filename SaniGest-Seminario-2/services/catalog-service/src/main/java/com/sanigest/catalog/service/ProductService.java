@@ -11,6 +11,7 @@ import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductSort;
 import com.sanigest.catalog.enums.StockMovementKind;
+import com.sanigest.catalog.messaging.ProductCostOutbox;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.catalog.repository.ProductSkuCounter;
@@ -53,11 +54,14 @@ public class ProductService {
     private final ProductRepository repository;
     private final ProductSkuCounter skuCounter;
     private final StockHistory history;
+    private final ProductCostOutbox costs;
 
-    public ProductService(ProductRepository repository, ProductSkuCounter skuCounter, StockHistory history) {
+    public ProductService(ProductRepository repository, ProductSkuCounter skuCounter, StockHistory history,
+            ProductCostOutbox costs) {
         this.repository = repository;
         this.skuCounter = skuCounter;
         this.history = history;
+        this.costs = costs;
     }
 
     /**
@@ -79,6 +83,7 @@ public class ProductService {
             history.append(product.getCompanyId(), product.getId(), StockMovementKind.INITIAL, stock, stock, null, null,
                 product.getCreatedAt());
         }
+        costs.recorded(product);
         return product;
     }
 
@@ -158,8 +163,11 @@ public class ProductService {
         } else if (repository.existsBySkuInAnother(command.companyId(), sku, command.productId())) {
             throw duplicateSku();
         }
+        BigDecimal cost = product.getCost();
         product.update(values, sku);
-        return save(product);
+        var saved = save(product);
+        if (cost.compareTo(saved.getCost()) != 0) costs.recorded(saved);
+        return saved;
     }
 
     /**

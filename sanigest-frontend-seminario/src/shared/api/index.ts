@@ -4,6 +4,8 @@ export {
   isApiError,
   isApiResponse,
   isUncertainWrite,
+  describeFieldErrors,
+  MISMATCH_MESSAGE,
   parseFieldErrors,
   toApiError,
   unwrapApiResponse,

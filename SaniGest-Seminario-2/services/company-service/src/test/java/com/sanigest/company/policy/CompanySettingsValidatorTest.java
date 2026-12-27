@@ -25,7 +25,6 @@ class CompanySettingsValidatorTest {
         var defaults = CompanySettingsValues.defaults("Ferretería Sol");
         assertEquals(Map.of(), errorsOf(defaults));
         assertEquals("18.00", defaults.fiscal().itbisRate().toPlainString());
-        assertEquals("0.00", defaults.finance().openingCash().toPlainString());
         assertEquals("Ferretería Sol", defaults.documents().invoiceDisplayName());
     }
 
@@ -44,11 +43,9 @@ class CompanySettingsValidatorTest {
     void rangesOfMonthsDecimalsAndCreditTerm(int month, int decimals, int days, boolean valid) {
         var d = CompanySettingsValues.defaults("");
         var g = d.general();
-        var f = d.finance();
         var values = new CompanySettingsValues(
-            new CompanySettingsValues.General(g.language(), g.timezone(), month, g.dateFormat(), decimals), d.fiscal(),
-            new CompanySettingsValues.Finance(f.openingDate(), f.openingCash(), f.openingPettyCash(), f.openingBank(),
-                f.openingCardsReceivable(), days),
+            new CompanySettingsValues.General(g.language(), g.timezone(), month, decimals), d.fiscal(),
+            new CompanySettingsValues.Finance(days),
             d.inventory(), d.documents());
         assertEquals(valid, errorsOf(values).isEmpty(), () -> errorsOf(values).toString());
     }
@@ -61,7 +58,7 @@ class CompanySettingsValidatorTest {
         var base = CompanySettingsValues.defaults("");
         var values = new CompanySettingsValues(base.general(), base.fiscal(), base.finance(), base.inventory(),
             new CompanySettingsValues.Documents(d.invoiceDisplayName(), d.invoiceFooter(), prefix == null ? "" : prefix,
-                d.receiptPrefix(), d.showLogo(), d.showContact(), d.emailInvoiceOnIssue()));
+                d.receiptPrefix(), d.showContact(), d.emailInvoiceOnIssue()));
         assertEquals(message, errorsOf(values).get("documents.quotePrefix"));
     }
 
@@ -70,7 +67,7 @@ class CompanySettingsValidatorTest {
         var d = CompanySettingsValues.defaults("");
         var g = d.general();
         var values = new CompanySettingsValues(
-            new CompanySettingsValues.General("en-US", "UTC", g.fiscalYearStartMonth(), g.dateFormat(), g.quantityDecimals()),
+            new CompanySettingsValues.General("en-US", "UTC", g.fiscalYearStartMonth(), g.quantityDecimals()),
             d.fiscal(), d.finance(), d.inventory(), d.documents());
         var errors = errorsOf(values);
         assertTrue(errors.containsKey("general.language"));

@@ -75,7 +75,7 @@ class SaleServiceIntegrationTest {
         receivables.register(new RegisterPaymentCommand(invoice.getCompanyId(), invoice.getId(),
             new BigDecimal(amount), LocalDate.parse("2027-01-10"), PaymentMethod.CASH,
             Invoices.account(invoice.getCompanyId()), null, null,
-            invoice.getVersion(), UUID.randomUUID()), ACTOR, "Ana", TODAY);
+            invoice.getVersion(), UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
     }
 
     private static SaleQuery query() {

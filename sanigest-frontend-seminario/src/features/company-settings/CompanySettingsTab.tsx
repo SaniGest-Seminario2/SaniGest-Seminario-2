@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Controller, useForm, type FieldErrors, type UseFormSetError } from 'react-hook-form'
-import { useBlocker, useSearchParams } from 'react-router'
+import { useForm, type FieldErrors, type UseFormSetError } from 'react-hook-form'
+import { Link, useBlocker, useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { NoAccessPage, NotFoundPage } from '@/pages/pages'
@@ -9,14 +9,14 @@ import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { featureFlags } from '@/shared/config/env'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import {
-  Actions, Alert, Button, CheckboxField, ConfirmDialog, MoneyInput, Panel, SelectField, Spinner, Tabs, TextField, type TabItem,
+  Actions, Alert, Button, CheckboxField, ConfirmDialog, Panel, SelectField, Spinner, Tabs, TextField, type TabItem,
 } from '@/shared/ui'
 import { InvoiceEmailPlanNote } from '@/features/subscription/InvoiceEmailPlanNote'
 import { useGetCompanySettingsQuery, useUpdateCompanySettingsMutation } from './api/companySettingsApi'
 import { MESSAGES } from './model/messages'
 import {
-  creditTermOptions, DATE_FORMAT_OPTIONS, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, ITBIS_OPTIONS, LANGUAGE_OPTIONS,
-  QUANTITY_DECIMALS_OPTIONS, RECEIPT_TYPE_LABELS, VALUATION_OPTIONS,
+  creditTermOptions, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, ITBIS_OPTIONS, LANGUAGE_OPTIONS,
+  QUANTITY_DECIMALS_OPTIONS, RECEIPT_TYPE_LABELS,
 } from './model/options'
 import {
   companySettingsSchema, sectionOf, SETTINGS_FIELDS, toFormValues, type CompanySettingsForm,
@@ -26,8 +26,9 @@ import { useCompanySettingsAccess } from './model/settingsAccess'
 import { RECEIPT_TYPES, SECTION_LABELS, SETTINGS_SECTIONS, type CompanySettingsBody, type SettingsSection } from './model/types'
 import styles from './CompanySettingsTab.module.css'
 
-const FINANCE_NOTE = 'Los saldos de apertura no son ingresos ni egresos del período. Las existencias iniciales van en '
-  + 'cada producto, y lo que ya te debían o debías se importa en Cuentas por cobrar y Cuentas por pagar.'
+const RECEIPTS_NOTE = 'Son los que se ofrecen al facturar. Sin marcar ninguno se ofrecen todos. La nota de crédito siempre está disponible, '
+  + 'y los rangos de la DGII se cargan en Comprobantes.'
+const STOCK_NOTE = 'SaniGest no deja facturar más de lo que hay en existencia, y calcula el costo de lo vendido por promedio ponderado.'
 
 /** Ruta `/team/settings`: con el flag apagado la ruta no existe. */
 export function CompanySettingsRoute() {
@@ -64,7 +65,7 @@ export function CompanySettingsTab() {
   return (
     <Panel className={styles.panel}>
       <h2>Configuración de empresa</h2>
-      <p className={styles.muted}>Datos de apertura y preferencias.</p>
+      <p className={styles.muted}>Preferencias de la empresa.</p>
       {content}
     </Panel>
   )
@@ -113,7 +114,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
   // Candado síncrono contra el doble envío: `isSaving` cambia en el siguiente render.
   const submitting = useRef(false)
 
-  const { register, control, handleSubmit, reset, setError, setFocus, formState } =
+  const { register, handleSubmit, reset, setError, setFocus, formState } =
     useForm<CompanySettingsForm, unknown, CompanySettingsFormOutput>({
       resolver: zodResolver(companySettingsSchema),
       defaultValues: toFormValues(initial),
@@ -278,7 +279,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
     }
   })
 
-  const checkbox = (label: string, name: 'inventory.lowStockAlert' | 'inventory.blockSalesWithoutStock' | 'documents.showLogo' | 'documents.showContact' | 'documents.emailInvoiceOnIssue') => (
+  const checkbox = (label: string, name: 'inventory.lowStockAlert' | 'documents.showContact' | 'documents.emailInvoiceOnIssue') => (
     <label className={styles.checkLabel}>
       {label}
       <input type="checkbox" {...register(name)} />
@@ -298,7 +299,6 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
                 <TextField label="Zona horaria" placeholder="America/Santo_Domingo" readOnly error={err('general.timezone')} {...register('general.timezone')} />
                 <SelectField label="Inicio ejercicio fiscal" required options={FISCAL_YEAR_OPTIONS} error={err('general.fiscalYearStartMonth')}
                   {...register('general.fiscalYearStartMonth', numeric)} />
-                <SelectField label="Formato de fecha" required options={DATE_FORMAT_OPTIONS} error={err('general.dateFormat')} {...register('general.dateFormat')} />
                 <SelectField label="Decimales" required options={QUANTITY_DECIMALS_OPTIONS} error={err('general.quantityDecimals')}
                   {...register('general.quantityDecimals', numeric)} />
               </div>
@@ -310,41 +310,35 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
                 <SelectField label="Tasa general ITBIS" required options={ITBIS_OPTIONS} error={err('fiscal.itbisRate')} {...register('fiscal.itbisRate')} />
                 <SelectField label="Modalidad de facturación" required options={INVOICING_OPTIONS} error={err('fiscal.invoicingMode')} {...register('fiscal.invoicingMode')} />
                 <fieldset className={styles.choices}>
-                  <legend>Comprobantes autorizados</legend>
+                  <legend>Comprobantes que emites</legend>
                   {RECEIPT_TYPES.map((type) => (
                     <CheckboxField key={type} label={`${type} · ${RECEIPT_TYPE_LABELS[type]}`} value={type} {...register('fiscal.enabledReceiptTypes')} />
                   ))}
                   {err('fiscal.enabledReceiptTypes') && <p className={styles.choicesError} role="alert">{err('fiscal.enabledReceiptTypes')}</p>}
                 </fieldset>
               </div>
+              <p className={styles.note}>{RECEIPTS_NOTE}</p>
             </section>
 
             <section {...sectionProps('finance')}>
               <h3 className={styles.sectionTitle}>Finanzas</h3>
               <div className={styles.grid}>
-                <TextField label="Fecha de apertura" type="date" error={err('finance.openingDate')}
-                  {...register('finance.openingDate', { setValueAs: (value: unknown) => (value === '' || value == null ? null : value) })} />
-                {(['openingCash', 'openingPettyCash', 'openingBank', 'openingCardsReceivable'] as const).map((name) => (
-                  <Controller key={name} control={control} name={`finance.${name}`} render={({ field, fieldState }) => (
-                    <MoneyInput label={MONEY_LABELS[name]} showPrefix={false} name={field.name} value={field.value}
-                      onChange={field.onChange} onBlur={field.onBlur} ref={field.ref} error={fieldState.error?.message} />
-                  )} />
-                ))}
                 <SelectField label="Plazo habitual de crédito" required options={creditTermOptions(initial.finance.defaultCreditTermDays)}
                   error={err('finance.defaultCreditTermDays')} {...register('finance.defaultCreditTermDays', numeric)} />
               </div>
-              <p className={styles.note}>{FINANCE_NOTE}</p>
+              <p className={styles.note}>
+                Con cuánto empezó cada caja o banco se escribe en <Link to="/movements">Ingresos y egresos</Link>, Cuentas. Las
+                existencias iniciales van en cada producto, y lo que ya te debían o debías se importa en Cuentas por cobrar y Cuentas
+                por pagar.
+              </p>
             </section>
 
             <section {...sectionProps('inventory')}>
               <h3 className={styles.sectionTitle}>Inventario</h3>
               <div className={styles.grid}>
-                <TextField label="Almacén principal" placeholder="Ej.: Almacén central" error={err('inventory.mainWarehouseName')} {...register('inventory.mainWarehouseName')} />
-                <SelectField label="Método de valoración" required options={VALUATION_OPTIONS} error={err('inventory.valuationMethod')}
-                  {...register('inventory.valuationMethod')} />
-                {checkbox('Avisar existencia mínima', 'inventory.lowStockAlert')}
-                {checkbox('Impedir ventas sin existencias', 'inventory.blockSalesWithoutStock')}
+                {checkbox('Avisar en el inicio cuando un producto llegue a su mínimo', 'inventory.lowStockAlert')}
               </div>
+              <p className={styles.note}>{STOCK_NOTE}</p>
             </section>
 
             <section {...sectionProps('documents')}>
@@ -356,8 +350,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
                   error={err('documents.quotePrefix')} {...upperCase('documents.quotePrefix')} />
                 <TextField label="Prefijo recibos" required placeholder="Ej.: REC" autoCapitalize="characters" spellCheck={false}
                   error={err('documents.receiptPrefix')} {...upperCase('documents.receiptPrefix')} />
-                {checkbox('Mostrar logo', 'documents.showLogo')}
-                {checkbox('Mostrar contacto', 'documents.showContact')}
+                {checkbox('Mostrar el correo de la empresa en los documentos', 'documents.showContact')}
                 {checkbox('Enviar factura por correo al emitir', 'documents.emailInvoiceOnIssue')}
                 <InvoiceEmailPlanNote companyId={companyId} />
               </div>
@@ -405,11 +398,3 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
     </>
   )
 }
-
-/** Etiquetas de la maqueta: la moneda va en el texto, no dentro del campo. */
-const MONEY_LABELS = {
-  openingCash: 'Caja general (RD$)',
-  openingPettyCash: 'Caja chica (RD$)',
-  openingBank: 'Banco (RD$)',
-  openingCardsReceivable: 'Tarjetas por liquidar (RD$)',
-} as const

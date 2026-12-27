@@ -123,6 +123,12 @@
             <artifactId>inventory-event-contract</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
+        <!-- Transactional Outbox: costo de los productos hacia Analytics Service por Kafka. -->
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>outbox</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
         <!-- JPA integration testing -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -158,7 +158,7 @@ describe('NewSupplierPage', () => {
     await save()
     expect(await screen.findByText('Rechazado por el servidor')).toBeTruthy()
     expect(field(/^Teléfono/).getAttribute('aria-invalid')).toBe('true')
-    expect(screen.getByText('body: Propiedad no permitida')).toBeTruthy()
+    expect(screen.getByText(/esta pantalla no coincide/)).toBeTruthy()
   })
 
   it('409: documento duplicado en el campo', async () => {

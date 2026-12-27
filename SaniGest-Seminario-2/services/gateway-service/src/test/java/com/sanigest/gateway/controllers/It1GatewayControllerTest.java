@@ -117,6 +117,7 @@ class It1GatewayControllerTest {
         public void getSalesIt1(SalesTaxReportRequest request, StreamObserver<SalesIt1Response> observer) {
             var response = SalesIt1Response.newBuilder().setMonth(request.getMonth())
                 .setFiscalCredit(CountedAmount.newBuilder().setCount(3).setAmount("1000.00")).setTaxed18("1000.00")
+                .setSpecialRegime(CountedAmount.newBuilder().setCount(2).setAmount("300.00")).setExemptByDestination("300.00")
                 .addIncome(IncomeTotal.newBuilder().setIncomeType(IncomeType.INCOME_TYPE_RENTAL).setAmount("1000.00"));
             if (request.getMonth().equals("2026-12")) {
                 response.setDraft(It1Draft.newBuilder().setPreviousCredit("5.00")).setCarriedCredit("7.00");

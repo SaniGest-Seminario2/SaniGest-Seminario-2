@@ -78,7 +78,7 @@ class InvoiceServiceIntegrationTest {
     @Test
     void anIssuedInvoiceKeepsItsIssuerAndADraftHasNone() {
         var issuer = new com.sanigest.billing.dtos.InvoiceIssuer("Ferretería Central", "131000009", false,
-            new com.sanigest.billing.entity.IssuerDetails("Ferretería Central SRL", "Av. Duarte 1", "Santiago", "Santiago"));
+            new com.sanigest.billing.entity.IssuerDetails("Ferretería Central SRL", "Av. Duarte 1", "Santiago", "Santiago", "ventas@central.example"));
         var items = java.util.Map.of(Invoices.PRODUCT, new com.sanigest.billing.dtos.CatalogItem("Resma", ProductType.PRODUCT,
             true, null, new BigDecimal("1000.00"), "BOX"), Invoices.SERVICE, ITEMS.get(Invoices.SERVICE));
         ncfRanges.setRange(10, "B02", 1, 100, LocalDate.parse("2027-12-31"));
@@ -86,7 +86,7 @@ class InvoiceServiceIntegrationTest {
             WITH_TAX_ID, ITEMS, ACTOR);
         assertNull(draft.getIssuerName());
         service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED), 0,
-            issuer), WITH_TAX_ID, items);
+            issuer), WITH_TAX_ID, items, ACTOR);
         var issued = service.get(10, draft.getId());
         assertEquals("Ferretería Central", issued.getIssuerName());
         assertEquals("131000009", issued.getIssuerTaxId());
@@ -123,13 +123,13 @@ class InvoiceServiceIntegrationTest {
         assertEquals(2, service.issuedThisMonth(10));
 
         var emit = new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED), 2);
-        var error = assertThrows(ServiceException.class, () -> service.update(emit, WITH_TAX_ID, ITEMS));
+        var error = assertThrows(ServiceException.class, () -> service.update(emit, WITH_TAX_ID, ITEMS, ACTOR));
         assertEquals(ErrorCode.RESOURCE_EXHAUSTED, error.getCode());
         service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID(), 2), WITH_TAX_ID, ITEMS, ACTOR);
 
         // Al ampliar el plan, el mismo borrador se emite y sigue la numeración.
         var issued = service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(),
-            cash(10, InvoiceStatus.ISSUED), 3), WITH_TAX_ID, ITEMS);
+            cash(10, InvoiceStatus.ISSUED), 3), WITH_TAX_ID, ITEMS, ACTOR);
         assertEquals("B0200000003", issued.getNcf());
         assertEquals(3, service.issuedThisMonth(10));
     }
@@ -238,12 +238,12 @@ class InvoiceServiceIntegrationTest {
         var draft = create(cash(10, InvoiceStatus.DRAFT));
 
         var issued = service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(),
-            cash(10, InvoiceStatus.ISSUED)), WITH_TAX_ID, ITEMS);
+            cash(10, InvoiceStatus.ISSUED)), WITH_TAX_ID, ITEMS, ACTOR);
 
         assertEquals("B0200000001", issued.getNcf());
         assertEquals("FAC-000001", issued.getNumber());
         var e = assertThrows(ServiceException.class, () -> service.update(new UpdateInvoiceCommand(draft.getId(),
-            issued.getVersion(), cash(10, InvoiceStatus.ISSUED)), WITH_TAX_ID, ITEMS));
+            issued.getVersion(), cash(10, InvoiceStatus.ISSUED)), WITH_TAX_ID, ITEMS, ACTOR));
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
         assertEquals(InvoiceService.ALREADY_ISSUED, e.getMessage());
     }
@@ -253,7 +253,7 @@ class InvoiceServiceIntegrationTest {
         var draft = create(cash(10, InvoiceStatus.DRAFT));
 
         var e = assertThrows(ServiceException.class, () -> service.update(new UpdateInvoiceCommand(draft.getId(),
-            draft.getVersion() + 1, cash(10, InvoiceStatus.DRAFT)), WITH_TAX_ID, ITEMS));
+            draft.getVersion() + 1, cash(10, InvoiceStatus.DRAFT)), WITH_TAX_ID, ITEMS, ACTOR));
 
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
         assertEquals(InvoiceService.VERSION_CONFLICT, e.getMessage());

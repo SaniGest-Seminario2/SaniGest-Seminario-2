@@ -10,7 +10,7 @@ export function memberActionError(error: unknown): ActionError {
   }
   if (isApiError(error)) {
     switch (error.status) {
-      case 400: return { message: error.detail ?? error.message, refresh: false }
+      case 400: return { message: getErrorMessage(error), refresh: false }
       case 403: return { message: 'No tienes permiso para administrar a este miembro.', refresh: false }
       case 404: return { message: 'Este miembro ya no pertenece a la empresa.', refresh: true }
       case 409: return {
@@ -32,7 +32,7 @@ export function transferError(error: unknown): ActionError {
   }
   if (isApiError(error)) {
     switch (error.status) {
-      case 400: return { message: error.detail ?? error.message, refresh: false }
+      case 400: return { message: getErrorMessage(error), refresh: false }
       case 403: return { message: 'Solo el propietario puede transferir la empresa.', refresh: true }
       case 404: return { message: 'Ese usuario ya no es miembro.', refresh: true }
     }

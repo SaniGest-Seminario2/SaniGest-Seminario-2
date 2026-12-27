@@ -11,6 +11,6 @@ final class NcfRanges {
         jdbc.update("""
             INSERT INTO ncf_sequences (company_id, series, last_value, range_end)
             SELECT company, series, 0, 99999999
-            FROM generate_series(1, 100) company, unnest(ARRAY['B01', 'B02', 'B04']) series""");
+            FROM generate_series(1, 100) company, unnest(ARRAY['B01', 'B02', 'B04', 'B14', 'B15']) series""");
     }
 }

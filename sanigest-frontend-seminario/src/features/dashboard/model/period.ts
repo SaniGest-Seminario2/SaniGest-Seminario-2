@@ -35,6 +35,13 @@ export function dashboardRange(period: DashboardPeriod, now: Date = new Date()):
   }
 }
 
+/** Del inicio del ejercicio fiscal en curso a hoy. */
+export function fiscalYearRange(startMonth: number, now: Date = new Date()): Range {
+  const today = todayIso(now)
+  const [year, month] = today.split('-').map(Number)
+  return { from: `${month >= startMonth ? year : year - 1}-${pad(startMonth)}-01`, to: today }
+}
+
 export function dashboardPeriodOf(range: Range, now: Date = new Date()): DashboardPeriod | null {
   return DASHBOARD_PERIODS.find((p) => {
     const r = dashboardRange(p, now)

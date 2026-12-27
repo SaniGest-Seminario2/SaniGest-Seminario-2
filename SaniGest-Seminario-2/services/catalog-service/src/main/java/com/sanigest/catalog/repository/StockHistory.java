@@ -46,6 +46,17 @@ public class StockHistory {
             .update();
     }
 
+    /** Existencias con que se registró el producto; 0 si no tenía. */
+    public BigDecimal opening(long companyId, UUID productId) {
+        return jdbc.sql("""
+                SELECT coalesce(sum(quantity), 0) FROM stock_movements
+                WHERE company_id = :companyId AND product_id = :productId AND kind IN ('INITIAL', 'OPENING')
+                """)
+            .param("companyId", companyId)
+            .param("productId", productId)
+            .query(BigDecimal.class).single();
+    }
+
     /** Del más reciente al más antiguo, en el orden en que cambiaron las existencias. */
     public PageResult<StockMovement> page(StockMovementQuery query) {
         long total = jdbc.sql("SELECT count(*) FROM stock_movements WHERE company_id = :companyId AND product_id = :productId")

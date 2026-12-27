@@ -5,10 +5,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
 import com.sanigest.billing.dtos.CloseSessionCommand;
+import com.sanigest.billing.dtos.CashPayment;
+import com.sanigest.billing.dtos.CreateCreditNoteCommand;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.InvoiceIssuer;
 import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
+import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.CashSession;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.CashSessionStatus;
@@ -20,6 +24,7 @@ import com.sanigest.billing.enums.PaymentStatus;
 import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.repository.CashCollectionRepository;
 import com.sanigest.billing.repository.CashSessionRepository;
+import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.errors.ErrorCode;
@@ -57,6 +62,8 @@ class CashSessionServiceIntegrationTest {
     @Autowired private CashCollectionRepository collectionRepository;
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private PaymentRepository paymentRepository;
+    @Autowired private CreditNoteService creditNotes;
+    @Autowired private CreditNoteRepository creditNoteRepository;
     @Autowired private JdbcTemplate jdbc;
 
     /** Antes y después: las FK de caja a invoices e invoice_payments bloquearían la limpieza de las otras pruebas. */
@@ -66,6 +73,7 @@ class CashSessionServiceIntegrationTest {
         Invoices.insertAccounts(jdbc);
         collectionRepository.deleteAll();
         sessionRepository.deleteAll();
+        creditNoteRepository.deleteAll();
         paymentRepository.deleteAll();
         invoiceRepository.deleteAll();
         jdbc.update("DELETE FROM cash_sequences");
@@ -73,6 +81,7 @@ class CashSessionServiceIntegrationTest {
         jdbc.update("DELETE FROM ncf_sequences");
         NcfRanges.load(jdbc);
         jdbc.update("DELETE FROM payment_sequences");
+        jdbc.update("DELETE FROM credit_note_sequences");
     }
 
     private Invoice credit() {
@@ -104,7 +113,7 @@ class CashSessionServiceIntegrationTest {
 
         var invoice = credit();
         var result = service.collect(collect(session, invoice, List.of(
-            tender(PaymentMethod.CARD, "1000.00"), tender(PaymentMethod.CASH, "2000.00"))), CASHIER, "Ana", TODAY);
+            tender(PaymentMethod.CARD, "1000.00"), tender(PaymentMethod.CASH, "2000.00"))), CASHIER, "Ana", TODAY, "REC-");
 
         assertEquals("RCJ-000001", result.collection().getNumber());
         assertEquals(new BigDecimal("2624.00"), result.collection().getApplied());
@@ -135,7 +144,7 @@ class CashSessionServiceIntegrationTest {
         assertEquals(ErrorCode.NOT_FOUND, foreign.getCode());
         assertNotNull(service.get(10, session.getId(), null));
         assertThrows(ServiceException.class, () -> service.collect(collect(session, credit(),
-            List.of(tender(PaymentMethod.CASH, "1.00"))), OTHER, "Otro", TODAY));
+            List.of(tender(PaymentMethod.CASH, "1.00"))), OTHER, "Otro", TODAY, "REC-"));
     }
 
     @Test
@@ -144,13 +153,13 @@ class CashSessionServiceIntegrationTest {
         var invoice = credit();
 
         var excess = assertThrows(ServiceException.class, () -> service.collect(collect(session, invoice,
-            List.of(tender(PaymentMethod.CARD, "3000.00"))), CASHIER, "Ana", TODAY));
+            List.of(tender(PaymentMethod.CARD, "3000.00"))), CASHIER, "Ana", TODAY, "REC-"));
         assertEquals(ErrorCode.INVALID_ARGUMENT, excess.getCode());
 
         var stale = new RegisterCollectionCommand(10, session.getId(), invoice.getId(), invoice.getVersion(),
             List.of(tender(PaymentMethod.CASH, "1.00")), null, session.getVersion() + 1, UUID.randomUUID());
         assertEquals(ErrorCode.ALREADY_EXISTS,
-            assertThrows(ServiceException.class, () -> service.collect(stale, CASHIER, "Ana", TODAY)).getCode());
+            assertThrows(ServiceException.class, () -> service.collect(stale, CASHIER, "Ana", TODAY, "REC-")).getCode());
 
         var notes = assertThrows(ServiceException.class, () -> service.close(new CloseSessionCommand(10,
             session.getId(), new BigDecimal("5.00"), null, session.getVersion(), UUID.randomUUID()), CASHIER, "Ana", false));
@@ -161,7 +170,7 @@ class CashSessionServiceIntegrationTest {
             session.getVersion(), UUID.randomUUID()), CASHIER, "Ana", false);
         assertEquals(new BigDecimal("5.00"), closed.getDifference());
         var late = assertThrows(ServiceException.class, () -> service.collect(collect(closed, invoice,
-            List.of(tender(PaymentMethod.CASH, "1.00"))), CASHIER, "Ana", TODAY));
+            List.of(tender(PaymentMethod.CASH, "1.00"))), CASHIER, "Ana", TODAY, "REC-"));
         assertEquals(ErrorCode.ALREADY_EXISTS, late.getCode());
     }
 
@@ -189,14 +198,14 @@ class CashSessionServiceIntegrationTest {
         assertEquals(java.time.Duration.ofHours(8), java.time.Duration.between(fresh.getOpenedAt(), fresh.getExpiresAt()));
         assertFalse(fresh.isExpired(java.time.Instant.now()));
         var command = collect(fresh, credit(), List.of(tender(PaymentMethod.CASH, "50.00")));
-        service.collect(command, CASHIER, "Ana", TODAY);
+        service.collect(command, CASHIER, "Ana", TODAY, "REC-");
 
         var session = expire(fresh);
         assertTrue(session.isExpired(java.time.Instant.now()));
         // Repetir un cobro ya hecho sigue devolviendo ese cobro; uno nuevo no entra.
-        assertEquals(new BigDecimal("50.00"), service.collect(command, CASHIER, "Ana", TODAY).collection().getApplied());
+        assertEquals(new BigDecimal("50.00"), service.collect(command, CASHIER, "Ana", TODAY, "REC-").collection().getApplied());
         assertConflict(CashSessionService.SESSION_EXPIRED, () -> service.collect(collect(session, credit(),
-            List.of(tender(PaymentMethod.CASH, "1.00"))), CASHIER, "Ana", TODAY));
+            List.of(tender(PaymentMethod.CASH, "1.00"))), CASHIER, "Ana", TODAY, "REC-"));
         assertConflict(CashSessionService.SESSION_EXPIRED,
             () -> service.extend(new ExtendSessionCommand(10, session.getId(), 1, session.getVersion()), CASHIER));
         // Sigue siendo su turno actual: no puede abrir otro sin el arqueo.
@@ -244,7 +253,7 @@ class CashSessionServiceIntegrationTest {
         assertConflict(CashSessionService.NOT_EXTENDABLE,
             () -> service.extend(new ExtendSessionCommand(10, id, 1, session.getVersion()), CASHIER));
         var result = service.collect(collect(session, credit(), List.of(tender(PaymentMethod.CASH, "10.00"))), CASHIER,
-            "Ana", TODAY);
+            "Ana", TODAY, "REC-");
         assertNotNull(service.close(count(result.session(), "10.00"), OTHER, "Dueña", true).getClosedAt());
     }
 
@@ -253,12 +262,82 @@ class CashSessionServiceIntegrationTest {
         var session = open(CASHIER, "0.00");
         var command = collect(session, credit(), List.of(tender(PaymentMethod.CASH, "100.00")));
 
-        var first = service.collect(command, CASHIER, "Ana", TODAY);
-        var again = service.collect(command, CASHIER, "Ana", TODAY);
+        var first = service.collect(command, CASHIER, "Ana", TODAY, "REC-");
+        var again = service.collect(command, CASHIER, "Ana", TODAY, "REC-");
 
         assertEquals(first.collection().getId(), again.collection().getId());
         assertEquals(1, paymentRepository.count());
         assertTrue(service.findCollectionWith(10, command.idempotencyKey()).isPresent());
         assertTrue(service.findCollectionWith(11, command.idempotencyKey()).isEmpty());
+    }
+
+    /** Como si lo hubiera abierto el día de las facturas de prueba. */
+    private CashSession openOnIssueDate(String openingFloat) {
+        var id = open(CASHIER, openingFloat).getId();
+        jdbc.update("UPDATE cash_sessions SET opened_at = '2026-12-20T12:00:00Z', expires_at = '2026-12-20T20:00:00Z' WHERE id = ?", id);
+        return sessionRepository.findById(id).orElseThrow();
+    }
+
+    private Invoice cashSale(UUID seller) {
+        return invoices.create(new CreateInvoiceCommand(Invoices.cash(10, InvoiceStatus.ISSUED), UUID.randomUUID()),
+            WITH_TAX_ID, ITEMS, seller);
+    }
+
+    private BigDecimal expected(CashSession session) {
+        return sessionRepository.findById(session.getId()).orElseThrow().expectedCash();
+    }
+
+    @Test
+    void cashSalesOfTheCashierCountInTheSession() {
+        var session = openOnIssueDate("500.00");
+        var direct = cashSale(CASHIER);
+        var draft = invoices.create(new CreateInvoiceCommand(Invoices.cash(10, InvoiceStatus.DRAFT), UUID.randomUUID()),
+            WITH_TAX_ID, ITEMS, OTHER);
+        assertEquals(new BigDecimal("3124.00"), expected(session));
+        invoices.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), Invoices.cash(10, InvoiceStatus.ISSUED)),
+            WITH_TAX_ID, ITEMS, CASHIER);
+
+        // Ni la de otro usuario sin turno, ni una a crédito, ni una pagada con tarjeta.
+        cashSale(OTHER);
+        credit();
+        invoices.create(new CreateInvoiceCommand(paidWith(PaymentMethod.CARD), UUID.randomUUID()), WITH_TAX_ID, ITEMS, CASHIER);
+
+        assertEquals(new BigDecimal("5748.00"), expected(session));
+        var detail = service.get(10, session.getId(), CASHIER);
+        assertEquals(List.of(draft.getId(), direct.getId()), detail.sales().stream().map(Invoice::getId).toList());
+        assertEquals(new BigDecimal("5248.00"), detail.session().getCashSales());
+        assertEquals(0, detail.session().getCollectionsCount());
+        assertConflict(CashSessionService.SESSION_CHANGED, () -> service.close(count(session, "500.00"), CASHIER, "Ana", false));
+        assertEquals(0, service.close(count(detail.session(), "5748.00"), CASHIER, "Ana", false).getDifference().signum());
+
+        assertNull(cashSale(CASHIER).getCashSessionId());
+    }
+
+    private static com.sanigest.billing.dtos.InvoiceCommand paidWith(PaymentMethod method) {
+        var c = Invoices.cash(10, InvoiceStatus.ISSUED);
+        return new com.sanigest.billing.dtos.InvoiceCommand(c.companyId(), c.customerId(), c.receiptType(),
+            c.paymentCondition(), c.issueDate(), c.dueDate(), c.notes(), c.status(), c.lines(),
+            new CashPayment(method, Invoices.account(10), null), c.incomeType(), c.taxes());
+    }
+
+    @Test
+    void aSaleDatedBeforeTheOpeningIsNotInTheDrawer() {
+        var session = openOnIssueDate("500.00");
+        jdbc.update("UPDATE cash_sessions SET opened_at = '2026-12-21T12:00:00Z', expires_at = '2026-12-21T20:00:00Z'");
+        assertNull(cashSale(CASHIER).getCashSessionId());
+        assertEquals(new BigDecimal("500.00"), expected(session));
+    }
+
+    @Test
+    void aCashRefundLeavesTheSession() {
+        var session = openOnIssueDate("500.00");
+        var sale = cashSale(CASHIER);
+        var note = creditNotes.create(new CreateCreditNoteCommand(10, sale.getId(), sale.getVersion(), "Devolución", true,
+            List.of(new CreateCreditNoteCommand.Line(0, BigDecimal.ONE)), Invoices.paid(10), UUID.randomUUID()),
+            new InvoiceIssuer("Ferretería Central", "131000009", false), CASHIER, "Ana", ISSUE_DATE);
+
+        assertEquals(new BigDecimal("1062.00"), note.getRefunded());
+        assertEquals(new BigDecimal("2062.00"), expected(session));
+        assertEquals(note.getId(), service.get(10, session.getId(), CASHIER).refunds().getFirst().getId());
     }
 }

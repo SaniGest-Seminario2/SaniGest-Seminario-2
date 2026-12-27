@@ -26,6 +26,7 @@ import com.sanigest.billing.enums.CashSessionStatus;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.service.CashSessionService;
+import com.sanigest.contract.billing.v1.CashDocument;
 import com.sanigest.contract.billing.v1.CashSessionDetailResponse;
 import com.sanigest.contract.billing.v1.CashSessionResponse;
 import com.sanigest.contract.billing.v1.CashSessionTotals;
@@ -43,6 +44,7 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -160,6 +162,9 @@ public class CashGrpcMapper {
     public CashSessionDetailResponse toResponse(CashSessionDetail d) {
         var builder = CashSessionDetailResponse.newBuilder().setSession(session(d.session()));
         d.collections().forEach(c -> builder.addCollections(collection(c)));
+        d.sales().forEach(i -> builder.addSales(document(i.getId(), i.getNumber(), i.getCustomerName(), i.getTotal())));
+        d.refunds().forEach(n -> builder.addRefunds(
+            document(n.getInvoiceId(), n.getNumber(), n.getCustomerName(), n.getRefunded())));
         return builder.build();
     }
 
@@ -203,6 +208,11 @@ public class CashGrpcMapper {
         return builder.build();
     }
 
+    private static CashDocument document(UUID invoiceId, String number, String customerName, BigDecimal amount) {
+        return CashDocument.newBuilder().setInvoiceId(invoiceId.toString()).setNumber(number)
+            .setCustomerName(customerName).setAmount(money(amount)).build();
+    }
+
     private static CashSessionTotals totals(CashSession s) {
         return CashSessionTotals.newBuilder()
             .setCollected(money(s.getCollected()))
@@ -212,6 +222,8 @@ public class CashGrpcMapper {
             .setOtherMethods(money(s.getOtherMethods()))
             .setExpectedCash(money(s.expectedCash()))
             .setCount(s.getCollectionsCount())
+            .setCashSales(money(s.getCashSales()))
+            .setCashRefunds(money(s.getCashRefunds()))
             .build();
     }
 

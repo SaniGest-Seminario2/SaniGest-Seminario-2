@@ -1,6 +1,6 @@
 # Configuración de empresa
 
-Preferencias de operación de una empresa: general, fiscal, finanzas (saldos de apertura), inventario y documentos.
+Preferencias de operación de una empresa: general, fiscal, finanzas, inventario y documentos.
 Pantalla: `/team/settings?section=general|fiscal|finance|inventory|documents` del frontend.
 
 ## Endpoints (gateway)
@@ -18,15 +18,13 @@ gRPC: `CompanyService.GetCompanySettings` / `UpdateCompanySettings` (`company.pr
 ```json
 {
   "version": 0,
-  "general":   { "language": "es-DO", "timezone": "America/Santo_Domingo", "fiscalYearStartMonth": 1,
-                 "dateFormat": "DD/MM/YYYY", "quantityDecimals": 2 },
+  "general":   { "language": "es-DO", "timezone": "America/Santo_Domingo", "fiscalYearStartMonth": 1, "quantityDecimals": 2 },
   "fiscal":    { "itbisRate": "18.00", "invoicingMode": "UNSET", "enabledReceiptTypes": ["B01", "B02"] },
-  "finance":   { "openingDate": null, "openingCash": "0.00", "openingPettyCash": "0.00", "openingBank": "0.00",
-                 "openingCardsReceivable": "0.00", "defaultCreditTermDays": 30 },
-  "inventory": { "mainWarehouseName": "Almacén general", "valuationMethod": "UNSET",
-                 "lowStockAlert": true, "blockSalesWithoutStock": true },
+  "finance":   { "defaultCreditTermDays": 30 },
+  "inventory": { "lowStockAlert": true },
   "documents": { "invoiceDisplayName": "Mi Empresa", "invoiceFooter": "Gracias por su compra.",
-                 "quotePrefix": "COT-", "receiptPrefix": "REC-", "showLogo": true, "showContact": true }
+                 "quotePrefix": "COT-", "receiptPrefix": "REC-", "showContact": true,
+                 "emailInvoiceOnIssue": false }
 }
 ```
 
@@ -36,19 +34,21 @@ La respuesta añade `companyId`, `updatedAt` (ISO-8601 UTC o `null`) y `updatedB
 |---|---|
 | `language` | Solo `es-DO` por ahora |
 | `timezone` | Zona IANA válida |
-| `fiscalYearStartMonth` | 1, 4, 7 o 10 (enero, abril, julio, octubre) |
-| `dateFormat` | `DD/MM/YYYY` (defecto) o `YYYY-MM-DD` |
+| `fiscalYearStartMonth` | 1, 4, 7 o 10 (enero, abril, julio, octubre). Si no es enero, los reportes ofrecen el rango "Ejercicio fiscal" |
 | `quantityDecimals` | 0–4 (defecto 2) |
 | `itbisRate` | `18`, `16` o `0` (texto decimal) |
 | `invoicingMode` | `UNSET` (por configurar), `ELECTRONIC` (e-NCF, ver [electronic-invoicing.md](electronic-invoicing.md)), `TRADITIONAL` |
-| `enabledReceiptTypes` | `B01`, `B02`, `B04`, `B14`, `B15`, sin repetir (se guardan ordenados) |
-| Montos de `finance` | Texto decimal ≥ 0, hasta 2 decimales (`BigDecimal` escala 2) |
-| `openingDate` | `AAAA-MM-DD` o `null` |
+| `enabledReceiptTypes` | `B01`, `B02`, `B14`, `B15`, sin repetir (se guardan ordenados). Los que se pueden emitir, también con su serie E; vacía = todos. La nota de crédito siempre está disponible |
 | `defaultCreditTermDays` | Entero 1–365 |
-| `valuationMethod` | `UNSET`, `WEIGHTED_AVERAGE` (promedio ponderado), `FIFO` (PEPS) |
-| Prefijos | Mayúsculas, números y guion |
+| `lowStockAlert` | Muestra "Stock bajo" en el dashboard |
+| `quotePrefix`, `receiptPrefix` | De 1 a 10 mayúsculas, números y guion. Numeran las cotizaciones y los cobros; cambiarlos no renumera lo anterior |
+| `showContact` | Los documentos impresos llevan el correo de la empresa |
+| `emailInvoiceOnIssue` | Ver [invoice-email.md](invoice-email.md) |
 
-Los errores de validación devuelven 400 "Error de validación" con `details` `"finance.openingCash: No puede ser negativo; ..."`.
+No son configuración: los saldos de partida se escriben en cada [cuenta de dinero](movement-api.md#cuentas-de-dinero), vender sin existencias
+nunca se permite y el costo de lo vendido es por promedio ponderado ([report-api.md](report-api.md)).
+
+Los errores de validación devuelven 400 "Error de validación" con `details` `"general.quantityDecimals: Debe estar entre 0 y 4; ..."`.
 
 ## Concurrencia y defaults
 

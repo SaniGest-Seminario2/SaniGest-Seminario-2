@@ -1,16 +1,13 @@
 package com.sanigest.company.entity;
 
 import com.sanigest.company.dtos.CompanySettingsValues;
-import com.sanigest.company.enums.DateFormat;
 import com.sanigest.company.enums.FiscalReceiptType;
-import com.sanigest.company.enums.InventoryValuationMethod;
 import com.sanigest.company.enums.InvoicingMode;
 
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.List;
@@ -41,35 +38,25 @@ public class CompanySettings {
     @Column(nullable = false, length = 10) private String language;
     @Column(nullable = false, length = 50) private String timezone;
     @Column(name = "fiscal_year_start_month", nullable = false) private int fiscalYearStartMonth;
-    @Enumerated(EnumType.STRING) @Column(name = "date_format", nullable = false, length = 20) private DateFormat dateFormat;
     @Column(name = "quantity_decimals", nullable = false) private int quantityDecimals;
 
     // Fiscal
     @Column(name = "itbis_rate", nullable = false, precision = 5, scale = 2) private BigDecimal itbisRate;
     @Enumerated(EnumType.STRING) @Column(name = "invoicing_mode", nullable = false, length = 20) private InvoicingMode invoicingMode;
-    /** Tipos habilitados separados por coma ({@code "B01,B02"}); vacío = ninguno. */
+    /** Tipos habilitados separados por coma ({@code "B01,B02"}); vacío = todos. */
     @Column(name = "enabled_receipt_types", nullable = false, length = 50) private String enabledReceiptTypes;
 
     // Finanzas
-    @Column(name = "opening_date") private LocalDate openingDate;
-    @Column(name = "opening_cash", nullable = false, precision = 15, scale = 2) private BigDecimal openingCash;
-    @Column(name = "opening_petty_cash", nullable = false, precision = 15, scale = 2) private BigDecimal openingPettyCash;
-    @Column(name = "opening_bank", nullable = false, precision = 15, scale = 2) private BigDecimal openingBank;
-    @Column(name = "opening_cards_receivable", nullable = false, precision = 15, scale = 2) private BigDecimal openingCardsReceivable;
     @Column(name = "default_credit_term_days", nullable = false) private int defaultCreditTermDays;
 
     // Inventario
-    @Column(name = "main_warehouse_name", nullable = false, length = 100) private String mainWarehouseName;
-    @Enumerated(EnumType.STRING) @Column(name = "valuation_method", nullable = false, length = 20) private InventoryValuationMethod valuationMethod;
     @Column(name = "low_stock_alert", nullable = false) private boolean lowStockAlert;
-    @Column(name = "block_sales_without_stock", nullable = false) private boolean blockSalesWithoutStock;
 
     // Documentos
     @Column(name = "invoice_display_name", nullable = false, length = 150) private String invoiceDisplayName;
     @Column(name = "invoice_footer", nullable = false, length = 300) private String invoiceFooter;
     @Column(name = "quote_prefix", nullable = false, length = 10) private String quotePrefix;
     @Column(name = "receipt_prefix", nullable = false, length = 10) private String receiptPrefix;
-    @Column(name = "show_logo", nullable = false) private boolean showLogo;
     @Column(name = "show_contact", nullable = false) private boolean showContact;
     // DEFAULT: ddl-auto=update añade la columna a filas existentes sin romper el NOT NULL.
     @Column(name = "email_invoice_on_issue", nullable = false, columnDefinition = "boolean default false not null")
@@ -119,7 +106,6 @@ public class CompanySettings {
         language = g.language();
         timezone = g.timezone();
         fiscalYearStartMonth = g.fiscalYearStartMonth();
-        dateFormat = g.dateFormat();
         quantityDecimals = g.quantityDecimals();
 
         var f = values.fiscal();
@@ -127,26 +113,15 @@ public class CompanySettings {
         invoicingMode = f.invoicingMode();
         enabledReceiptTypes = f.enabledReceiptTypes().stream().map(Enum::name).collect(Collectors.joining(","));
 
-        var fin = values.finance();
-        openingDate = fin.openingDate();
-        openingCash = fin.openingCash();
-        openingPettyCash = fin.openingPettyCash();
-        openingBank = fin.openingBank();
-        openingCardsReceivable = fin.openingCardsReceivable();
-        defaultCreditTermDays = fin.defaultCreditTermDays();
+        defaultCreditTermDays = values.finance().defaultCreditTermDays();
 
-        var i = values.inventory();
-        mainWarehouseName = i.mainWarehouseName();
-        valuationMethod = i.valuationMethod();
-        lowStockAlert = i.lowStockAlert();
-        blockSalesWithoutStock = i.blockSalesWithoutStock();
+        lowStockAlert = values.inventory().lowStockAlert();
 
         var d = values.documents();
         invoiceDisplayName = d.invoiceDisplayName();
         invoiceFooter = d.invoiceFooter();
         quotePrefix = d.quotePrefix();
         receiptPrefix = d.receiptPrefix();
-        showLogo = d.showLogo();
         showContact = d.showContact();
         emailInvoiceOnIssue = d.emailInvoiceOnIssue();
 
@@ -157,13 +132,12 @@ public class CompanySettings {
         List<FiscalReceiptType> receipts = enabledReceiptTypes == null || enabledReceiptTypes.isBlank() ? List.of()
             : Arrays.stream(enabledReceiptTypes.split(",")).map(FiscalReceiptType::valueOf).toList();
         return new CompanySettingsValues(
-            new CompanySettingsValues.General(language, timezone, fiscalYearStartMonth, dateFormat, quantityDecimals),
+            new CompanySettingsValues.General(language, timezone, fiscalYearStartMonth, quantityDecimals),
             new CompanySettingsValues.Fiscal(itbisRate, invoicingMode, receipts),
-            new CompanySettingsValues.Finance(openingDate, openingCash, openingPettyCash, openingBank,
-                openingCardsReceivable, defaultCreditTermDays),
-            new CompanySettingsValues.Inventory(mainWarehouseName, valuationMethod, lowStockAlert, blockSalesWithoutStock),
-            new CompanySettingsValues.Documents(invoiceDisplayName, invoiceFooter, quotePrefix, receiptPrefix, showLogo,
-                showContact, emailInvoiceOnIssue));
+            new CompanySettingsValues.Finance(defaultCreditTermDays),
+            new CompanySettingsValues.Inventory(lowStockAlert),
+            new CompanySettingsValues.Documents(invoiceDisplayName, invoiceFooter, quotePrefix, receiptPrefix, showContact,
+                emailInvoiceOnIssue));
     }
 
     public Long getCompanyId() { return companyId; }

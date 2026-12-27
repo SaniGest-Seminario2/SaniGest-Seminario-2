@@ -24,6 +24,8 @@ el mismo PR.
 - **`GET /current`**: el 404 ("No tienes un turno de caja abierto") es la caja cerrada, sin aviso. Otros errores (403,
   5xx) sí se muestran.
 - **Detalle**: el 404 de un turno ajeno o inexistente se muestra igual, "Turno no encontrado".
+- **Ventas y devoluciones en efectivo** (`CashDocuments.tsx`): `sales` y `refunds` del turno, en la página de caja y en el detalle. Cuentan en
+  `expectedCash` aunque no sean cobros.
 - **Listado**: del más reciente al más antiguo; no hay parámetro de orden. `size` ≤ 100.
 - **Cuerpos exactos** (el backend rechaza propiedades desconocidas): `notes: null` si está vacía; `reference` solo si
   tiene valor y nunca en efectivo.
@@ -59,4 +61,3 @@ el mismo PR.
 ## Preguntas abiertas
 
 1. **Tarjeta de crédito frente a débito**: ¿se añaden `CREDIT_CARD` y `DEBIT_CARD`, o se queda `CARD`?
-2. **Facturas de contado**: nacen pagadas y no pasan por caja. ¿Debe la caja cobrarlas?

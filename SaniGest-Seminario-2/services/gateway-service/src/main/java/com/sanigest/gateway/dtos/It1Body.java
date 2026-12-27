@@ -14,9 +14,10 @@ public final class It1Body {
 
     public record Income(String incomeType, String amount) {}
 
-    public record Sales(String month, Counted fiscalCredit, Counted consumer, Counted creditNotes, Counted lateCreditNotes,
+    public record Sales(String month, Counted fiscalCredit, Counted consumer, Counted specialRegime,
+        Counted government, Counted creditNotes, Counted lateCreditNotes,
         Report607Body.PaymentForms paymentForms, List<Income> income, String taxed18, String taxed16, String assetSales,
-        String exempt, boolean mostlyServices, String itbis, String itbisWithheld, int drafts, Draft draft,
+        String exempt, String exemptByDestination, boolean mostlyServices, String itbis, String itbisWithheld, int drafts, Draft draft,
         String carriedCredit) {
 
         /** Sin importes. */

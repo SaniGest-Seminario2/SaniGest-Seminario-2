@@ -1,6 +1,7 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CashSessionDetail;
@@ -44,13 +45,15 @@ public class CashSessionFacade {
     private final CompanyPermissionClient permissions;
     private final CashSessionService service;
     private final BusinessCalendar calendar;
+    private final InvoiceSenderClient companies;
 
     public CashSessionFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
-            CashSessionService service, BusinessCalendar calendar) {
+            CashSessionService service, BusinessCalendar calendar, InvoiceSenderClient companies) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.service = service;
         this.calendar = calendar;
+        this.companies = companies;
     }
 
     public CashSession current(long companyId, String authorization) {
@@ -107,7 +110,8 @@ public class CashSessionFacade {
         var existing = service.findCollectionWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         try {
-            return service.collect(command, actor.userId(), name(actor), calendar.today());
+            return service.collect(command, actor.userId(), name(actor), calendar.today(),
+                companies.receiptPrefix(command.companyId(), authorization));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findCollectionWith(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));

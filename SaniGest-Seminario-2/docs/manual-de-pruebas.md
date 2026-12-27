@@ -75,24 +75,24 @@ igual y las cifras no cambian, salvo en la [etapa 9.1](#91-los-importes-opcional
 | Sección | Campo | Valor | Dónde se nota |
 |---|---|---|---|
 | General | Decimales | Sin decimales | Las cantidades no aceptan 1.5 |
-| | Inicio ejercicio fiscal, Formato de fecha | Enero, DD/MM/AAAA | Solo se guarda |
+| | Inicio ejercicio fiscal | Julio | Reportes financieros ofrece el rango **Ejercicio fiscal** |
 | Fiscal | Tasa general ITBIS | 18% | Tasa propuesta en compras y gastos |
 | | Modalidad de facturación | **Tradicional** (se cambia en la etapa 7) | Serie B o E al emitir |
-| | Comprobantes autorizados | B01, B02 y B04 | Solo se guarda |
+| | Comprobantes que emites | B01, B02 y B14 | Son los que ofrece una factura nueva. B15 queda fuera para probarlo en 9.1 |
 | Finanzas | Plazo habitual de crédito | 30 días | Vencimiento propuesto |
-| | Fecha y saldos de apertura | Día 1 anterior; efectivo 10,000, caja chica 5,000, banco 300,000 | Solo se guarda: el saldo real se pone en 2.3 |
-| Inventario | Almacén, valoración, los dos avisos | Almacén principal, Promedio ponderado, ambos marcados | Solo se guarda. Vender sin existencias siempre se impide |
+| Inventario | Avisar en el inicio cuando un producto llegue a su mínimo | Marcado | "Stock bajo" en el dashboard |
 | Documentos | Nombre en facturas y pie | Ferretería La Esperanza; "Gracias por su compra. Cambios en 7 días." | Factura impresa y correo |
 | | Prefijo cotizaciones | `COT-FE-` | Número de las cotizaciones |
-| | Prefijo recibos, logo, contacto | `REC-FE-`, marcados | Solo se guarda |
+| | Prefijo recibos | `REC-FE-` | Número de los cobros |
+| | Mostrar el correo de la empresa en los documentos | Marcado | Factura y nota de crédito impresas |
 | | Enviar factura por correo al emitir | Marcado | El cliente recibe la factura |
 
 **Resultado:** al volver a entrar, todo sigue igual. Cambia algo e intenta salir sin guardar: pregunta "¿Descartar los cambios?".
 
 ### 2.2 Comprobantes
 
-En **Comprobantes**, **Cargar rango**, con vencimiento el 31 de diciembre del año que viene: **B02** y **B04**, del 1 al 50; **E31**, **E32** y **E34**, del
-1 al 100. **Deja B01 sin cargar** para probar el paso 5.3. Si ya lo cargaste, sáltate ese paso.
+En **Comprobantes**, **Cargar rango**, con vencimiento el 31 de diciembre del año que viene: **B02** y **B04**, del 1 al 50; **E31**, **E32**, **E34**,
+**E44** y **E45**, del 1 al 100. **Deja B01 sin cargar** para probar el paso 5.3. Si ya lo cargaste, sáltate ese paso.
 
 ### 2.3 Cuentas de dinero
 
@@ -185,7 +185,7 @@ Con **Importar desde Excel**, tres más para cubrir las demás opciones (llena t
 | Caribbean Builders Inc | Persona jurídica | (vacío) | Consumidor final | Estados Unidos | Inactivo |
 
 **Resultado:** la zona franca y el ayuntamiento exigen RNC. El de Estados Unidos admite teléfono con `+1`, provincia `Florida` y ciudad `Miami`; por estar
-inactivo, no se le puede facturar. SaniGest aún no emite B14 ni B15: a esos clientes se les factura con crédito fiscal.
+inactivo, no se le puede facturar.
 
 ### 4.3 Artículos
 
@@ -266,6 +266,7 @@ Todas las fechas son del mes pasado. **Opcionales** son los campos que puedes de
    ITBIS 0 %, de contado por transferencia desde Banco Popular, referencia `000512`.
    **Opcionales:** factura del proveedor `EE-55210`; tipo de gasto `02 · Trabajos, suministros y servicios`; observaciones `Medidor 88123`.
 7. **Día 15, cobro del saldo inicial.** Cuentas por cobrar → FV-0101 → **Registrar cobro**: 11,800.00, transferencia a Banco Popular, referencia `000515`.
+   **Resultado:** recibo `REC-FE-000001`.
    **Opcionales:** notas `Avisó por teléfono`.
 8. **Día 18, venta con tarjeta.** Ramón Castillo, crédito fiscal, de contado con tarjeta a **Tarjetas por liquidar**, `2` taladros. **Resultado:**
    **RD$9,912.00**.
@@ -313,7 +314,7 @@ Todas las fechas son del mes pasado. **Opcionales** son los campos que puedes de
 
 | Reporte | Resultado |
 |---|---|
-| Estado de resultados | Ventas netas 33,600.00 · costo 16,600.00 · utilidad bruta 17,000.00 · gastos operativos 24,000.00 · comisiones 314.70 · utilidad **−7,314.70**. Avisa que 2 productos vendidos (8,900.00) no tienen ninguna compra: su costo no resta |
+| Estado de resultados | Ventas netas 33,600.00 · costo 22,500.00 · utilidad bruta 11,100.00 · gastos operativos 24,000.00 · comisiones 314.70 · utilidad **−13,214.70**. El costo incluye los taladros y el manual, que ya tenías: sale de su ficha |
 | Flujo de efectivo | Operación 5,239.10 · aporte 50,000.00 · variación **55,239.10** · de 315,000.00 a **370,239.10** |
 | 606 | 3 registros · facturado sin ITBIS 46,500.00 · ITBIS 7,650.00 · retenido: ITBIS 3,600.00 e ISR 3,000.00 |
 | 607 | 2 facturas · facturado 30,700.00 · ITBIS 5,526.00 · ITBIS retenido 1,204.20. La de consumo va en el resumen |
@@ -321,6 +322,8 @@ Todas las fechas son del mes pasado. **Opcionales** son los campos que puedes de
 | IT-1 | ITBIS cobrado 5,958.00 · deducible 7,650.00 · nuevo saldo a favor **2,896.20** · retenido a proveedores 3,600.00 |
 
 Usa **Descargar TXT** en el 606 y el 607. En el IT-1, pulsa **Guardar borrador**: el mes siguiente usará ese saldo a favor.
+
+En el estado de resultados pulsa **Ejercicio fiscal**. **Resultado:** el rango va del 1 de julio a hoy.
 
 **Cuentas:** Banco Popular **356,907.10** · Caja general **8,332.00** · Caja chica 5,000.00 · Tarjetas 0.00.
 
@@ -338,6 +341,8 @@ Todo con fecha de **hoy**.
 
 1. **Comprobantes**: en B01, **Anular sin usar**, del `41` al `50`, tipo 02, motivo `Cambio a facturación electrónica`.
 2. **Configuración → Fiscal**: modalidad **Electrónica**. **Resultado:** las facturas nuevas salen con e-NCF.
+3. **Caja y cobros → Abrir caja**: efectivo `2,000`, 8 horas. Ábrela con la misma persona que hará las facturas de 7.2: las ventas en efectivo cuentan en
+   el turno de quien las emite.
 
 ### 7.2 Las respuestas de la DGII
 
@@ -355,15 +360,16 @@ Prueba también **Imprimir**. El correo al cliente sale cuando la DGII acepta, n
 
 ### 7.3 Caja
 
-1. **Caja y cobros → Abrir caja**: efectivo `2,000`, 8 horas.
+1. Mira el turno. **Resultado:** en **Ventas de contado en efectivo** están las facturas 2 y 5: 4,956.00 y 1,416.00.
 2. **Cobrar** la factura 1 con dos medios: `4,000` en efectivo a Caja general y `2,000` por transferencia a Banco Popular, referencia `000601`.
    **Resultado:** nuevo saldo **1,552.00**. **Imprimir recibo**. **Opcionales:** observaciones `Abono de la obra` y referencia del efectivo.
 3. **Cobrar** la de Ramón Castillo con `1,000` en efectivo. **Resultado:** cambio de **292.00** y factura pagada.
 4. **Extender turno** una hora.
-5. **Arqueo y cierre**: `6,700`. **Resultado:** faltan 8.00 y exige una nota. Escribe `6,708`: diferencia 0.
+5. **Arqueo y cierre**: `13,072`. **Resultado:** esperaba 13,080.00, faltan 8.00 y exige una nota. Escribe `13,080`: diferencia 0.
    **Opcionales:** notas del arqueo `Sin novedad`. Ciérralo e **Imprimir cierre**.
 
-El turno cuenta lo cobrado en caja. Una venta de contado hecha desde Facturación entra a Caja general, pero no al turno.
+Los 13,080.00 son el efectivo inicial (2,000.00), las dos ventas (6,372.00) y lo cobrado menos el cambio (4,708.00). Sin turno abierto, una venta en
+efectivo entra a Caja general, pero no a un turno.
 
 ### 7.4 Nota de crédito
 
@@ -434,7 +440,13 @@ Son los campos que casi ninguna operación usa, pero que cambian el total. Todo 
    efectivo desde Caja chica.
 7. **Nota de crédito con dinero devuelto.** En la factura 5 de la [etapa 7.2](#72-las-respuestas-de-la-dgii), la de 2 martillos: acredita `1`, motivo
    `El cliente cambió de idea`, con devolución al inventario. Como estaba pagada, pide cómo devolver el dinero: efectivo desde Caja general, referencia
-   (op.) `DEV-1`. **Resultado:** devuelve **RD$708.00** y aparece como egreso en Ingresos y egresos.
+   (op.) `DEV-1`. **Resultado:** devuelve **RD$708.00** y aparece como egreso en Ingresos y egresos. Con un turno abierto,
+   también se descuenta de él.
+8. **Régimen especial.** Factura a Zona Franca Las Palmas, de contado por transferencia a Banco Popular, referencia `000704`: `10` cementos. **Resultado:**
+   el tipo **Regímenes especiales** se elige solo y las líneas quedan en 0 %. `E440000000001`, **RD$5,200.00** sin ITBIS. En el IT-1 está en la casilla 6 del
+   Anexo A y en la 5 del formulario.
+9. **Gubernamental.** Factura a Ayuntamiento de Prueba, a crédito a 30 días: `1` instalación. **Resultado:** el tipo **Gubernamental** no se ofrece. Guárdala como
+   borrador, marca B15 en Configuración → Fiscal, vuelve al borrador y elígelo: `E450000000001`, **RD$1,770.00**.
 
 ### 9.2 Cotizaciones, avisos y consulta
 

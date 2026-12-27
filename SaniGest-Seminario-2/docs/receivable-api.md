@@ -7,7 +7,7 @@ historial y "Registrar cobro") y `/receivables/import` (saldos iniciales desde E
 ## Modelo
 
 Una **cuenta por cobrar** es una factura **emitida a crédito** (`status=ISSUED`, `paymentCondition=CREDIT`). Las de
-contado nacen pagadas y los borradores no cuentan. También lo es un [saldo inicial](#saldos-iniciales). Cada **cobro** (`invoice_payments`, inmutable, número `REC-000001`
+contado nacen pagadas y los borradores no cuentan. También lo es un [saldo inicial](#saldos-iniciales). Cada **cobro** (`invoice_payments`, inmutable, número `REC-000001`; el prefijo es el de Configuración, "Prefijo recibos"
 por empresa) baja el `balance` de la factura en la misma transacción; `paymentStatus` pasa de `PENDING` a `PARTIAL` y a
 `PAID`, y la `version` de la factura sube. Billing Service es el único dueño de `balance` y `paymentStatus`.
 

@@ -324,7 +324,7 @@ describe('alta', () => {
     await save()
     expect(await screen.findByText('Rechazado')).toBeTruthy()
     expect(screen.getByText('Código repetido')).toBeTruthy()
-    expect(screen.getByText('otro: Desconocido')).toBeTruthy()
+    expect(screen.getByText('Desconocido')).toBeTruthy()
     respondWith(() => fail(403))
     await save()
     expect(await screen.findByText('No tienes permiso para registrar artículos en esta empresa.')).toBeTruthy()

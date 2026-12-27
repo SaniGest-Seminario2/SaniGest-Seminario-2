@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     kafka_group_id: str = Field(default="analytics-service", alias="ANALYTICS_CONSUMER_GROUP")
     sales_topic: str = Field(default="billing.sales.v1", alias="BILLING_SALES_TOPIC")
     purchases_topic: str = Field(default="purchasing.purchases.v1", alias="PURCHASING_PURCHASES_TOPIC")
+    product_costs_topic: str = Field(default="catalog.product-costs.v1", alias="CATALOG_PRODUCT_COSTS_TOPIC")
     kafka_max_records: int = Field(default=200, alias="ANALYTICS_KAFKA_MAX_RECORDS")
     kafka_poll_timeout_ms: int = Field(default=1000, alias="ANALYTICS_KAFKA_POLL_TIMEOUT_MS")
     # Reconexión al broker y reintento de un evento cuando falla la base: espera exponencial entre inicial y máxima.

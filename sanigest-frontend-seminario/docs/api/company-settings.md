@@ -5,7 +5,7 @@
 > Si el backend cambia algo, actualizar este documento y `src/features/company-settings/model/types.ts` en el mismo PR.
 
 Sigue las convenciones del backend: ruta bajo `/companies/{companyId}`, respuesta `ApiResponse`, autorización en
-company-service, dinero como `BigDecimal` con escala 2 y `HALF_UP`.
+company-service.
 
 ## Endpoints
 
@@ -24,7 +24,7 @@ company-service, dinero como `BigDecimal` con escala 2 y `HALF_UP`.
 
 | Estado | Cuándo | `data` |
 |---|---|---|
-| 400 | Validación. `message: "Error de validación"` | `"general.quantityDecimals: Debe estar entre 0 y 4; finance.openingCash: No puede ser negativo"` (rutas anidadas con punto) |
+| 400 | Validación. `message: "Error de validación"` | `"general.quantityDecimals: Debe estar entre 0 y 4; documents.quotePrefix: Es obligatorio"` (rutas anidadas con punto) |
 | 401 | Sin JWT o JWT inválido | `null` |
 | 403 | Sin permiso, o la empresa/membresía no existe (mensaje único, no revela cuál) | `null` |
 | 409 | `version` no coincide con la guardada: otro usuario guardó antes | `null` |
@@ -42,35 +42,26 @@ type CompanySettingsBody = {
     language: 'es-DO';
     timezone: 'America/Santo_Domingo';
     fiscalYearStartMonth: 1 | 4 | 7 | 10;
-    dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
     quantityDecimals: 0 | 1 | 2 | 3 | 4; // el dinero siempre usa 2 decimales
   };
   fiscal: {
     itbisRate: string;                   // '18.00' | '16.00' | '0.00'; exentos en el catálogo
     invoicingMode: 'UNSET' | 'ELECTRONIC' | 'TRADITIONAL';
-    enabledReceiptTypes: Array<'B01' | 'B02' | 'B04' | 'B14' | 'B15'>; // puede estar vacía; sin repetidos
+    enabledReceiptTypes: Array<'B01' | 'B02' | 'B14' | 'B15'>; // vacía = todos; sin repetidos
   };
   finance: {
-    openingDate: string | null;          // fecha de negocio 'YYYY-MM-DD' (zona America/Santo_Domingo)
-    openingCash: string;                 // dinero como string decimal con 2 decimales, ≥ 0
-    openingPettyCash: string;
-    openingBank: string;
-    openingCardsReceivable: string;
     defaultCreditTermDays: number;       // entero 1–365
   };
   inventory: {
-    mainWarehouseName: string;           // ≤ 100
-    valuationMethod: 'UNSET' | 'WEIGHTED_AVERAGE' | 'FIFO';
     lowStockAlert: boolean;
-    blockSalesWithoutStock: boolean;
   };
   documents: {
     invoiceDisplayName: string;          // ≤ 150; vacío = nombre comercial
     invoiceFooter: string;               // ≤ 300
     quotePrefix: string;                 // 1..10, [A-Z0-9-]
     receiptPrefix: string;               // 1..10, [A-Z0-9-]
-    showLogo: boolean;
-    showContact: boolean;
+    showContact: boolean;                // correo de la empresa en los documentos impresos
+    emailInvoiceOnIssue: boolean;
   };
   updatedAt: string | null;              // ISO-8601 UTC
   updatedBy: string | null;              // UUID interno del usuario (nunca el `sub` de Keycloak)
@@ -88,17 +79,11 @@ type CompanySettingsBody = {
 | `general.fiscalYearStartMonth` | 1, 4, 7 o 10 | `Selecciona una opción válida` |
 | `general.quantityDecimals` | 0..4 | `Debe estar entre 0 y 4` |
 | `fiscal.itbisRate` | 18, 16 o 0 | `Debe ser 18, 16 o 0` |
-| `fiscal.enabledReceiptTypes` | solo B01, B02, B04, B14, B15; sin repetidos; vacía permitida | `Valores permitidos: B01, B02, B04, B14, B15` / `No repitas comprobantes` |
+| `fiscal.enabledReceiptTypes` | solo B01, B02, B14, B15; sin repetidos; vacía permitida | `Valores permitidos: B01, B02, B14, B15` / `No repitas comprobantes` |
 | `finance.defaultCreditTermDays` | entero 1..365 | `Debe ser un número entero entre 1 y 365` |
-| `finance.openingDate` | fecha de calendario válida o `null` | `Debe ser una fecha válida` |
-| `finance.opening*` | `^\d{1,13}\.\d{2}$` (cabe en `NUMERIC(15,2)`), ≥ 0 | `No puede ser negativo` / `Debe ser un monto válido con 2 decimales` |
-| `inventory.mainWarehouseName` | 1..100 tras `trim` | `Es obligatorio` / `Debe tener como máximo 100 caracteres` |
 | `documents.invoiceDisplayName` | ≤ 150 | `Debe tener como máximo 150 caracteres` |
 | `documents.invoiceFooter` | ≤ 300 | `Debe tener como máximo 300 caracteres` |
 | `documents.quotePrefix`, `receiptPrefix` | 1..10, `^[A-Z0-9-]+$` | `Solo letras mayúsculas, números y guion` |
-
-**Dinero**: viaja como **string** (`"1234.50"`), nunca como `number`, para no perder precisión. El backend lo lee como
-`BigDecimal` y responde 400 si trae más de 2 decimales (no redondea en silencio).
 
 **Rangos de NCF**: `enabledReceiptTypes` solo habilita los tipos; los rangos autorizados y sus vencimientos se
 administran en otro recurso.
@@ -109,23 +94,20 @@ Los de la maqueta (`data/empresa.js`, objeto `configuracion`), que también usa 
 
 ```json
 {
-  "general": { "language": "es-DO", "timezone": "America/Santo_Domingo", "fiscalYearStartMonth": 1,
-               "dateFormat": "DD/MM/YYYY", "quantityDecimals": 2 },
+  "general": { "language": "es-DO", "timezone": "America/Santo_Domingo", "fiscalYearStartMonth": 1, "quantityDecimals": 2 },
   "fiscal": { "itbisRate": "18.00", "invoicingMode": "UNSET", "enabledReceiptTypes": [] },
-  "finance": { "openingDate": null, "openingCash": "0.00", "openingPettyCash": "0.00", "openingBank": "0.00",
-               "openingCardsReceivable": "0.00", "defaultCreditTermDays": 30 },
-  "inventory": { "mainWarehouseName": "Almacén general", "valuationMethod": "UNSET", "lowStockAlert": true,
-                 "blockSalesWithoutStock": true },
+  "finance": { "defaultCreditTermDays": 30 },
+  "inventory": { "lowStockAlert": true },
   "documents": { "invoiceDisplayName": "Mi Empresa", "invoiceFooter": "Gracias por su compra.", "quotePrefix": "COT-",
-                 "receiptPrefix": "REC-", "showLogo": true, "showContact": true }
+                 "receiptPrefix": "REC-", "showContact": true, "emailInvoiceOnIssue": false }
 }
 ```
 
 (Por defecto `invoiceDisplayName` es el nombre de la empresa, en el backend y en el mock.)
 
-**Cómo lo edita la pantalla** (no cambia el contrato): la tasa de ITBIS es una lista (18%, 16% y 0%) y los comprobantes un texto libre (`"b01 b02,B01"` → `["B01","B02"]`; al cargar se muestran unidos con `", "`).
+**Cómo lo edita la pantalla** (no cambia el contrato): la tasa de ITBIS es una lista (18%, 16% y 0%) y los comprobantes, casillas.
 Si el backend rechaza un tipo, puede informarlo como `fiscal.enabledReceiptTypes` o `fiscal.enabledReceiptTypes.N`;
-el primero se asigna al campo de texto.
+el primero se asigna al grupo de casillas.
 
 ## Concurrencia
 

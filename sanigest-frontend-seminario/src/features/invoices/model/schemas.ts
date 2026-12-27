@@ -19,8 +19,9 @@ export const PRODUCT_REQUIRED = 'Selecciona un producto o servicio'
 export const DUE_DATE_REQUIRED = 'Es obligatoria con pago a crédito'
 export const DUE_BEFORE_ISSUE = 'Debe ser igual o posterior a la fecha de emisión'
 export const DUE_NOT_ALLOWED = 'No aplica con pago al contado'
-export const TAX_ID_REQUIRED = 'El cliente no tiene RNC ni cédula: el crédito fiscal lo exige. Usa Consumidor final o completa su ficha.'
+export const TAX_ID_REQUIRED = 'El cliente no tiene RNC ni cédula: este comprobante lo exige. Usa Consumidor final o completa su ficha.'
 /** Mismo texto que el 400 del servidor. */
+export const SPECIAL_REGIME_RATE = 'Con el comprobante de regímenes especiales no se cobra ITBIS: debe ser 0'
 export const TAXES_WITHOUT_NET = 'Solo se admiten si la factura tiene un importe mayor que 0'
 export const LINES_MIN = 'Agrega al menos un artículo'
 export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
@@ -100,7 +101,12 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
     else if (!isIsoDate(v.dueDate)) fail('dueDate', DATE_MESSAGE)
     else if (isIsoDate(v.issueDate) && v.dueDate < v.issueDate) fail('dueDate', DUE_BEFORE_ISSUE)
   } else if (v.dueDate !== '') fail('dueDate', DUE_NOT_ALLOWED)
-  if (v.receiptType === 'CREDITO_FISCAL' && v.customerId !== '' && v.customerTaxId.trim() === '') fail('receiptType', TAX_ID_REQUIRED)
+  if (v.receiptType === 'REGIMEN_ESPECIAL') {
+    v.lines.forEach((line, i) => {
+      if (rateOf(line.itbis) !== '0.00') ctx.addIssue({ code: 'custom', path: ['lines', i, 'itbis'], message: SPECIAL_REGIME_RATE })
+    })
+  }
+  if (v.receiptType !== 'CONSUMIDOR_FINAL' && v.customerId !== '' && v.customerTaxId.trim() === '') fail('receiptType', TAX_ID_REQUIRED)
   const hasNet = v.lines.some((line) => toCents(taxableOf(calculateLineAmounts({
     quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent || '0', itbisRate: '0',
   }))) > 0n)

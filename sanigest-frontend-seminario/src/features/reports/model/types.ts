@@ -22,7 +22,7 @@ export type IncomeStatement = {
   otherExpenses: CategoryTotal[]
   totalOtherExpenses: string
   profitBeforeTax: string
-  /** Ventas de productos sin ninguna compra registrada: no restan costo. */
+  /** Ventas de productos sin costo en su ficha ni ninguna compra: no restan costo. */
   uncosted: { sales: string; products: number }
 }
 

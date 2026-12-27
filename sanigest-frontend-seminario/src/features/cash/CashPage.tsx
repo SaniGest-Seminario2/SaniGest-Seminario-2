@@ -10,10 +10,12 @@ import { ListPanel } from '@/shared/components/ListPanel'
 import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { subtractMoney } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { printSection } from '@/shared/lib/printSection'
 import { Alert, Badge, Button, LinkButton, PageHeader, Panel, Spinner, type Column } from '@/shared/ui'
 import { useGetCurrentSessionQuery, useGetSessionQuery } from './api/cashApi'
+import { CashDocuments } from './CashDocuments'
 import { CashGuard } from './CashGuard'
 import { CollectionEditor } from './CollectionEditor'
 import { ExtendDialog, type ExpiringSession } from './ExtendDialog'
@@ -94,7 +96,7 @@ function CashPage() {
       <Indicators items={[
         { label: 'Cobros del turno', value: formatMoney(open?.totals.collected ?? '0.00') },
         { label: 'Facturas pendientes', value: pending.data ? String(pending.data.totalElements) : undefined },
-        { label: 'Efectivo neto', value: formatMoney(open?.totals.netCash ?? '0.00') },
+        { label: 'Efectivo neto', value: formatMoney(open ? subtractMoney(open.totals.expectedCash, open.openingFloat) : '0.00') },
         { label: 'Otros medios', value: formatMoney(open?.totals.otherMethods ?? '0.00') },
       ]} />
       <SessionDialog mode={dialog} onClose={() => setDialog(null)}
@@ -205,7 +207,7 @@ function ClosingResult({ session: s, onDismiss }: { session: CashSession; onDism
   )
 }
 
-/** "Historial del turno": los cobros del turno abierto, del más reciente al más antiguo. */
+/** "Historial del turno": los cobros y ventas en efectivo del turno abierto, del más reciente al más antiguo. */
 function SessionHistory({ session }: { session: CashSession }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data, error, refetch } = useGetSessionQuery({ companyId, sessionId: session.id })
@@ -215,8 +217,8 @@ function SessionHistory({ session }: { session: CashSession }) {
         <h2 id="cash-history-title">Historial del turno</h2>
         <LinkButton to="/cash/sessions">Ver turnos</LinkButton>
       </div>
-      {data ? (
-        data.collections.length === 0 ? <p className={styles.muted}>{NO_COLLECTIONS}</p> : (
+      {data ? (<>
+        {data.collections.length === 0 ? <p className={styles.muted}>{NO_COLLECTIONS}</p> : (
           <ul className={styles.history} aria-label="Cobros del turno">
             {data.collections.map((c) => (
               <li key={c.id}>
@@ -229,8 +231,9 @@ function SessionHistory({ session }: { session: CashSession }) {
               </li>
             ))}
           </ul>
-        )
-      ) : error ? (
+        )}
+        <CashDocuments session={data} />
+      </>) : error ? (
         <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
       ) : <Spinner />}
     </Panel>
