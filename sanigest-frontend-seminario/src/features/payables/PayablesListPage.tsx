@@ -42,7 +42,7 @@ export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta"
 export const SEARCH_PLACEHOLDER = 'Buscar proveedor, documento o concepto'
 export const INCLUDE_PAID = 'Incluir pagadas'
 const PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de cuentas por pagar aún no está disponible.'
+const NOT_AVAILABLE = 'El listado de cuentas por pagar no está disponible en este momento.'
 
 type Filters = { status: LedgerStatusFilter; aging: AgingBucket; type: PurchaseType; includePaid: 'true' }
 const FILTERS = { status: STATUS_FILTERS, aging: AGING_BUCKETS, type: PURCHASE_TYPES, includePaid: ['true'] } as const

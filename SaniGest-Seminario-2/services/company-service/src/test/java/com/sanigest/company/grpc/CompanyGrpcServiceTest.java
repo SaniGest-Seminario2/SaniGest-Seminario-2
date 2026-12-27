@@ -38,7 +38,7 @@ class CompanyGrpcServiceTest {
     @CsvSource({
         "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
         "NOT_FOUND,         NOT_FOUND,         Usuario no encontrado",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debe verificar su correo electrónico",
+        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
         "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
         "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
         "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",

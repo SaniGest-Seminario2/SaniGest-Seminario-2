@@ -258,7 +258,9 @@ class Report606IntegrationTest {
         var company = supplier(10, COMPANY);
         var withoutTaxId = supplier(10, null);
         cash(company, "B0100000001", "2026-11-01");
-        cash(company, "B0100000001", "2026-11-02");
+        // Ya no se puede registrar dos veces, pero puede quedar uno anterior a esa regla.
+        var repeated = cash(company, "B0100000008", "2026-11-02");
+        jdbc.update("UPDATE purchases SET ncf = 'B0100000001' WHERE id = ?", repeated.getId());
         cash(company, "B9900000001", "2026-11-03");
         cash(withoutTaxId, "B0100000002", "2026-11-04");
         // Gastos menores: lo emite la empresa, así que lleva su RNC aunque el proveedor no tenga.
@@ -286,5 +288,59 @@ class Report606IntegrationTest {
             report.excluded().stream().map(Report606.Excluded::reason).toList());
         assertEquals(1, report.drafts());
         assertEquals(List.of(), reports.report(11, NOVEMBER, OWN).excluded());
+    }
+
+    private static void assertMoney(String expected, BigDecimal actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual), () -> expected + " ≠ " + actual);
+    }
+
+    private static WithholdingCommand withholdItbis(WithholdingConcept concept, String base) {
+        return new WithholdingCommand(null, null, concept, new BigDecimal(base));
+    }
+
+    @Test
+    void theIt1SplitsTheItbisLikeThe606() {
+        var company = supplier(10, COMPANY);
+        // 180.00 de ITBIS: 30 al costo, 50 proporcional y 100 deducible.
+        fees(company, "B0100000001", "2026-11-05", PaymentCondition.CASH, PurchaseStatus.REGISTERED,
+            new PurchaseTaxes(null, null, null, new BigDecimal("30.00"), new BigDecimal("50.00")));
+        var other = cash(company, "B0100000002", "2026-11-06");
+        // 18.00 de ITBIS que se restan.
+        note(other, SupplierNoteKind.CREDIT, "B0400000001", "2026-11-20", PAID);
+        cash(company, null, "2026-11-07");
+        cash(company, "B0200000001", "2026-11-08");
+        cash(company, "B0100000009", "2026-10-08");
+        cash(supplier(10, null), "B0100000003", "2026-11-09");
+
+        var it1 = reports.it1(10, NOVEMBER, OWN);
+
+        assertMoney("30", it1.toCost().services());
+        assertMoney("50", it1.proportional().services());
+        assertMoney("262", it1.deductible().services());
+        assertMoney("0", it1.deductible().goods());
+        assertMoney("180", it1.leftOut());
+    }
+
+    @Test
+    void theIt1ClassifiesWhatWasWithheldByTheMonthOfThePayment() {
+        pay(credit(supplier(10, PERSON), "B0100000001", "2026-10-05"), "1180.00", "2026-11-10",
+            SupplierPaymentMethod.CASH, withholdItbis(WithholdingConcept.ITBIS_INDIVIDUAL, "180.00"));
+        var company = supplier(10, COMPANY);
+        pay(credit(company, "B0100000002", "2026-11-05"), "1180.00", "2026-11-11", SupplierPaymentMethod.CASH,
+            withholdItbis(WithholdingConcept.ITBIS_PROFESSIONAL, "180.00"));
+        pay(credit(company, "B0100000003", "2026-11-06"), "1180.00", "2026-11-12", SupplierPaymentMethod.CASH,
+            withholdItbis(WithholdingConcept.ITBIS_SECURITY, "180.00"));
+        pay(credit(company, "B0100000004", "2026-11-07"), "1180.00", "2026-11-13", SupplierPaymentMethod.CASH,
+            withholdItbis(WithholdingConcept.ITBIS_INDIVIDUAL, "180.00"));
+
+        var withheld = reports.it1(10, NOVEMBER, OWN).withheld();
+
+        assertMoney("180", withheld.individuals());
+        assertMoney("54", withheld.companiesPartial());
+        assertMoney("180", withheld.companiesFull());
+        assertMoney("180", withheld.simplified18());
+        assertMoney("0", withheld.simplified16());
+        assertMoney("0", withheld.informal18());
+        assertMoney("0", reports.it1(10, OCTOBER, OWN).withheld().individuals());
     }
 }

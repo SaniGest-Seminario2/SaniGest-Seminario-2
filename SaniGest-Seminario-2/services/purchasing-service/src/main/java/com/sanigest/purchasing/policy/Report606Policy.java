@@ -193,7 +193,8 @@ public final class Report606Policy {
                 .reduce(PurchaseTaxes.NONE, PurchaseTaxes::plus));
     }
 
-    private static BigDecimal signed(Row row, BigDecimal amount) {
+    /** Una nota de crédito resta. */
+    static BigDecimal signed(Row row, BigDecimal amount) {
         return CREDIT_NOTE.equals(row.paymentForm()) ? amount.negate() : amount;
     }
 

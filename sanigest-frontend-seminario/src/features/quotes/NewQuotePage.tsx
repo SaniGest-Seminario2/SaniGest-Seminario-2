@@ -18,7 +18,7 @@ import { QuoteForm } from './QuoteForm'
 import { QUOTES_DESCRIPTION, QUOTES_TITLE } from './QuotesListPage'
 
 const FORBIDDEN = 'No tienes permiso para crear cotizaciones en esta empresa.'
-const UNCERTAIN = 'No sabemos si se guardó la cotización: el servidor no respondió a tiempo. Reintenta (no se duplicará) o revisa el listado.'
+const UNCERTAIN = 'No sabemos si se guardó la cotización: la conexión tardó demasiado. Vuelve a intentarlo (no se duplicará) o revisa el listado.'
 
 export function NewQuoteRoute() {
   return <InvoicesGuard need="create"><NewQuotePage /></InvoicesGuard>

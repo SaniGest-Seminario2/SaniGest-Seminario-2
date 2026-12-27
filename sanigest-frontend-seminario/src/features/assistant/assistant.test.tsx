@@ -125,7 +125,7 @@ describe('Asistente', () => {
     const { user } = setup()
     server.use(http.get(apiUrl('/companies/:id/assistant/capabilities'), () => ok({ ...CAPABILITIES, available: false })))
     const panel = await openPanel(user)
-    expect(within(panel).getByText(/todavía no está configurado/)).toBeTruthy()
+    expect(within(panel).getByText(/no está disponible en este momento/)).toBeTruthy()
     await user.type(input(), 'hola')
     expect((within(panel).getByRole('button', { name: 'Enviar pregunta' }) as HTMLButtonElement).disabled).toBe(true)
   })

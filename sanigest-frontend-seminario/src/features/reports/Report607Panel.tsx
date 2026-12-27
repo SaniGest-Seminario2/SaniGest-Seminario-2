@@ -158,8 +158,8 @@ function Report({ companyId, report }: { companyId: number; report: Report607 })
       )}
       <p className={styles.note}>
         Los totales incluyen lo que no va en el archivo por un problema. Las notas de crédito restan, y las facturas de otro mes solo cuentan en lo retenido. El tipo de
-        ingreso, la propina legal y los demás impuestos son los que se escribieron en cada factura. El archivo deja en blanco lo que SaniGest no registra:
-        cobros con bonos y permutas.
+        ingreso, la propina legal y los demás impuestos son los que se escribieron en cada factura. Los cobros con bonos y las permutas van en
+        blanco: si tuviste alguno, complétalo en el archivo.
       </p>
     </>
   )

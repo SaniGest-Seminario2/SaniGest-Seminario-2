@@ -75,7 +75,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             // Las cuentas de SaniGest solo administran la plataforma: una empresa se registra con una cuenta normal.
             if (PlatformAccess.isPlatformAccount(GrpcSecurityContext.getJwt())) {
                 throw new ServiceException(ErrorCode.PERMISSION_DENIED,
-                    "Las cuentas de SaniGest no registran empresas. Use otra cuenta");
+                    "Las cuentas de SaniGest no registran empresas. Usa otra cuenta");
             }
             // Llamada remota a User Service fuera de la transacción de CompanyService.create.
             var owner = currentUser.resolve();

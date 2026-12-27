@@ -40,7 +40,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class MovementFacade {
 
-    static final String DUPLICATE_SUBMISSION = "El movimiento ya se está registrando; recargue el listado";
+    static final String DUPLICATE_SUBMISSION = "El movimiento ya se está registrando; recarga el listado";
     private static final String READ = BillingPermission.FINANCE_READ.name();
     private static final String EXPORT = BillingPermission.REPORTS_EXPORT.name();
     private static final String MANAGE = BillingPermission.FINANCE_MANAGE.name();

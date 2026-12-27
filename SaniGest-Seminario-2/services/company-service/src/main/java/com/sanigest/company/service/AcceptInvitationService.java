@@ -59,11 +59,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class AcceptInvitationService {
 
     /** Mensaje único para invitación inexistente, token incorrecto o destinatario distinto. */
-    static final String INVALID_INVITATION = "La invitación no es válida o no corresponde a su cuenta";
+    static final String INVALID_INVITATION = "La invitación no es válida o no corresponde a tu cuenta";
     static final String ALREADY_MEMBER = "Ya es miembro de esta empresa";
     static final String MEMBERSHIP_NOT_ACTIVE = "Su membresía en esta empresa no está activa";
     static final String ALREADY_ACCEPTED = "La invitación ya fue aceptada";
-    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; intente nuevamente";
+    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; inténtalo de nuevo";
 
     private static final Logger log = LoggerFactory.getLogger(AcceptInvitationService.class);
 

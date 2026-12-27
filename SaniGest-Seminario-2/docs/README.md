@@ -64,9 +64,11 @@ Leer el documento del área antes de modificarla.
 - [withholdings.md](withholdings.md) — Retenciones de ITBIS e ISR: a proveedores y de clientes, tasas y reglas (purchasing y billing).
 - [tax-report-606.md](tax-report-606.md) — Formato 606 de la DGII: qué registros lleva, archivo TXT y resumen de lo retenido (purchasing).
 - [tax-report-607-608.md](tax-report-607-608.md) — Formatos 607 (ventas) y 608 (anulados) de la DGII: qué registros llevan y sus archivos TXT (billing).
+- [tax-report-it1.md](tax-report-it1.md) — Borrador del IT-1 (ITBIS del mes): de dónde sale cada casilla (billing, purchasing y frontend).
 
 ## Catálogo
 - [product-api.md](product-api.md) — API de productos y servicios (catalog-service).
 
 ## Pruebas manuales
+- [manual-de-pruebas.md](manual-de-pruebas.md) — Una empresa desde cero, paso a paso: qué hacer y qué debe verse en cada módulo y rol.
 - [postman.md](postman.md) y [SaniGest.postman_collection.json](SaniGest.postman_collection.json).

@@ -9,7 +9,7 @@ import { taxReportHandler } from './report606'
  */
 
 const TAX_ID = '130862346'
-const NO_FORMS = { cash: '0.00', transfer: '0.00', card: '0.00', credit: '0.00' }
+export const NO_FORMS = { cash: '0.00', transfer: '0.00', card: '0.00', credit: '0.00' }
 const row = (month: string, values: Partial<Row607>): Row607 => ({
   kind: 'INVOICE', invoiceId: 'i-1', number: 'FAC-000001', customerId: 'c-1', customerName: 'Comercial Duarte SRL', taxId: '131246796',
   ncf: 'B0100000001', modifiedNcf: null, issueDate: `${month}-05`, withheldOn: null, incomeType: 'OPERATIONS', amount: '0.00', itbis: '0.00', itbisWithheld: '0.00',

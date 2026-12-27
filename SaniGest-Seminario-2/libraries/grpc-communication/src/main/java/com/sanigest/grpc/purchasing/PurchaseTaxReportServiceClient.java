@@ -4,6 +4,7 @@ import com.sanigest.contract.purchasing.v1.PurchaseTaxReportServiceGrpc;
 import com.sanigest.contract.purchasing.v1.Purchases606FileResponse;
 import com.sanigest.contract.purchasing.v1.Purchases606Request;
 import com.sanigest.contract.purchasing.v1.Purchases606Response;
+import com.sanigest.contract.purchasing.v1.PurchasesIt1Response;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
@@ -15,7 +16,7 @@ import io.grpc.stub.StreamObserver;
 import java.time.Duration;
 import java.util.Objects;
 
-/** Cliente del contrato gRPC de los reportes fiscales de compras (606); mismas reglas que {@link PayableServiceClient}. No reintenta. */
+/** Cliente del contrato gRPC de los reportes fiscales de compras (606 e IT-1); mismas reglas que {@link PayableServiceClient}. No reintenta. */
 public class PurchaseTaxReportServiceClient {
 
     private static final Metadata.Key<String> AUTHORIZATION =
@@ -40,6 +41,11 @@ public class PurchaseTaxReportServiceClient {
     public void exportPurchases606(Purchases606Request request, String authorization,
             StreamObserver<Purchases606FileResponse> observer) {
         authenticatedStub(authorization).exportPurchases606(request, observer);
+    }
+
+    public void getPurchasesIt1(Purchases606Request request, String authorization,
+            StreamObserver<PurchasesIt1Response> observer) {
+        authenticatedStub(authorization).getPurchasesIt1(request, observer);
     }
 
     private PurchaseTaxReportServiceGrpc.PurchaseTaxReportServiceStub authenticatedStub(String authorization) {

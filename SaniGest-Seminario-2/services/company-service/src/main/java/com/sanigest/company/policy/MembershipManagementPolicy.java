@@ -29,8 +29,8 @@ public class MembershipManagementPolicy {
 
     static final String SELF_MANAGEMENT = "No puede modificar su propia membresía";
     static final String OWNER_PROTECTED = "La membresía del propietario solo cambia mediante una transferencia de propiedad";
-    static final String NOT_MANAGEABLE = "No tiene permisos para administrar a este miembro";
-    static final String INVITATION_NOT_MANAGEABLE = "No tiene permisos para administrar esta invitación";
+    static final String NOT_MANAGEABLE = "No tienes permisos para administrar a este miembro";
+    static final String INVITATION_NOT_MANAGEABLE = "No tienes permisos para administrar esta invitación";
 
     private final CompanyRoleDelegationPolicy delegation;
 

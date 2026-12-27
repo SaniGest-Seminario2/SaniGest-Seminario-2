@@ -159,14 +159,14 @@ class CompanyInvitationServiceTest {
     void rolesWithoutMembersInviteAreDenied(CompanyRole actorRole) {
         givenMembership(COMPANY_ID, actorRole, MembershipStatus.ACTIVE);
         var e = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals("No tiene permisos para realizar esta operación en la empresa", e.getMessage());
+        assertEquals("No tienes permisos para realizar esta operación en la empresa", e.getMessage());
         assertNothingQueriedOrGenerated();
     }
 
     @Test
     void actorWithoutMembershipIsDenied() {
         var e = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals("No tiene permisos para realizar esta operación en la empresa", e.getMessage());
+        assertEquals("No tienes permisos para realizar esta operación en la empresa", e.getMessage());
         assertNothingQueriedOrGenerated();
     }
 

@@ -57,6 +57,7 @@ class InvoiceServiceIntegrationTest {
         repository.deleteAll();
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
+        NcfRanges.load(jdbc);
         jdbc.update("DELETE FROM invoice_usage");
     }
 
@@ -271,14 +272,27 @@ class InvoiceServiceIntegrationTest {
     }
 
     @Test
+    void withoutAnAuthorizedRangeOnlyDraftsAreSaved() {
+        jdbc.update("DELETE FROM ncf_sequences");
+
+        var e = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
+
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertTrue(e.getMessage().startsWith("receiptType: Carga el rango B02"), e.getMessage());
+        assertEquals(0, repository.count());
+        assertNull(create(cash(10, InvoiceStatus.DRAFT)).getNcf());
+    }
+
+    @Test
     void anExhaustedSeriesRejectsTheIssueAndConsumesNothing() {
-        jdbc.update("INSERT INTO ncf_sequences (company_id, series, last_value, range_end) VALUES (10, 'B02', 5, 5)");
+        jdbc.update("UPDATE ncf_sequences SET last_value = 5, range_end = 5 WHERE company_id = 10 AND series = 'B02'");
 
         var e = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
 
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
         assertTrue(e.getMessage().startsWith("receiptType: "), e.getMessage());
-        assertEquals(5L, jdbc.queryForObject("SELECT last_value FROM ncf_sequences WHERE company_id = 10", Long.class));
+        assertEquals(5L, jdbc.queryForObject("SELECT last_value FROM ncf_sequences WHERE company_id = 10 AND series = 'B02'",
+            Long.class));
         assertEquals(0, repository.count());
         assertEquals("FAC-000001", create(cash(10, InvoiceStatus.DRAFT)).getNumber());
     }

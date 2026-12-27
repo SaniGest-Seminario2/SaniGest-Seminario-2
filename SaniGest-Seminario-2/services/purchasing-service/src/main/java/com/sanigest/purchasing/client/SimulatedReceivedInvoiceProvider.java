@@ -15,7 +15,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Solo desarrollo: no se recibe ni se envía nada. Inventa una factura a crédito a 30 días. */
 public class SimulatedReceivedInvoiceProvider implements ReceivedInvoiceProvider {
 
-    static final String UNKNOWN_ISSUER = "Suplidora Simulada SRL";
+    static final String UNKNOWN_ISSUER = "Papelería Arcoíris SRL";
     private static final int[] RNC_WEIGHTS = {7, 9, 8, 6, 5, 4, 3, 2};
     private static final BigDecimal ITBIS = new BigDecimal("18.00");
 

@@ -29,9 +29,9 @@ export const EXPIRED_NOTICE = 'Este turno ya no admite cobros. Cuenta el efectiv
 export const COUNT_FIRST = 'El turno venció: haz el arqueo primero'
 export const COUNT_LABEL = 'Hacer arqueo'
 export const EXTEND_LABEL = 'Extender turno'
-export const EXTEND_UNCERTAIN = 'El servidor tardó demasiado en responder. Antes de reintentar, revisa hasta qué hora vence el turno.'
+export const EXTEND_UNCERTAIN = 'La conexión tardó demasiado. Antes de reintentar, revisa hasta qué hora vence el turno.'
 export const SESSION_NOT_FOUND = 'Turno no encontrado'
-export const UNCERTAIN = 'No sabemos si se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
+export const UNCERTAIN = 'No sabemos si se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
 
 /** `"2026-12-23T12:03:00Z"` → `"08:03"` en Santo Domingo. */
 const time = new Intl.DateTimeFormat('es-DO', { timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })

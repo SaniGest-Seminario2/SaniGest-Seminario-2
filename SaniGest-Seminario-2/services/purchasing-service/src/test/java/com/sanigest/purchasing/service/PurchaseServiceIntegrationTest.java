@@ -166,6 +166,30 @@ class PurchaseServiceIntegrationTest {
     }
 
     @Test
+    void theSameSupplierInvoiceIsNotRegisteredTwice() {
+        var values = purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT);
+        create(values);
+        var other = suppliers.save(com.sanigest.purchasing.entity.Supplier.create(
+            SupplierCommands.cash(10, "101010101"), ACTOR)).getId();
+
+        var e = assertThrows(ServiceException.class, () -> create(values));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertEquals(PurchaseService.NCF_REPEATED.formatted("CMP-000001"), e.getMessage());
+
+        var draft = create(with(values, supplier, PurchaseStatus.DRAFT));
+        assertThrows(ServiceException.class, () -> service.update(new UpdatePurchaseCommand(draft.getId(),
+            draft.getVersion(), values), NAMES));
+        create(with(values, other, PurchaseStatus.REGISTERED));
+        assertEquals(3, repository.count());
+    }
+
+    private static PurchaseCommand with(PurchaseCommand c, UUID supplierId, PurchaseStatus status) {
+        return new PurchaseCommand(c.companyId(), c.type(), supplierId, c.documentDate(), c.supplierInvoiceNumber(),
+            c.receiptType(), c.ncf(), c.paymentCondition(), c.dueDate(), c.notes(), status, c.lines(), c.receptionStatus(),
+            c.warehouse(), c.assetCategory(), c.expense(), c.cashPayment(), c.costType(), c.servicesAmount());
+    }
+
+    @Test
     void concurrentCreatesGetDistinctNumbers() throws Exception {
         var barrier = new CyclicBarrier(4);
         Callable<String> task = () -> {

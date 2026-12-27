@@ -34,7 +34,7 @@ import com.sanigest.company.dtos.CompanyAccess;
 public class CompanyAuthorizationService {
 
     /** Mensaje único para cualquier denegación: no revela si la empresa o la membresía existen. */
-    static final String ACCESS_DENIED = "No tiene permisos para realizar esta operación en la empresa";
+    static final String ACCESS_DENIED = "No tienes permisos para realizar esta operación en la empresa";
 
     /** Se muestra solo a un miembro cuyo rol sí tiene el permiso: no revela nada a terceros. */
     static final String READ_ONLY = "La empresa está en solo lectura: puede consultar sus datos, pero no modificarlos";

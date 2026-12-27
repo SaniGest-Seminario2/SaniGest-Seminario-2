@@ -5,17 +5,21 @@ import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.proto;
 
 import com.sanigest.contract.purchasing.v1.Excluded606;
 import com.sanigest.contract.purchasing.v1.Excluded606Reason;
+import com.sanigest.contract.purchasing.v1.ItbisSplit;
 import com.sanigest.contract.purchasing.v1.Problem606;
 import com.sanigest.contract.purchasing.v1.Purchases606FileResponse;
 import com.sanigest.contract.purchasing.v1.Purchases606Request;
 import com.sanigest.contract.purchasing.v1.Purchases606Response;
+import com.sanigest.contract.purchasing.v1.PurchasesIt1Response;
 import com.sanigest.contract.purchasing.v1.Row606;
 import com.sanigest.contract.purchasing.v1.Row606Kind;
+import com.sanigest.contract.purchasing.v1.WithheldIt1;
 import com.sanigest.contract.purchasing.v1.WithheldTotal;
 import com.sanigest.contract.purchasing.v1.WithholdingConcept;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.dtos.PurchasesIt1;
 import com.sanigest.purchasing.dtos.Report606;
 import com.sanigest.purchasing.policy.Report606File;
 
@@ -24,7 +28,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
-/** Traduce el 606 entre el contrato gRPC y el dominio. Un dato ausente es una cadena vacía. */
+/** Traduce el 606 y las compras del IT-1 entre el contrato gRPC y el dominio. Un dato ausente es una cadena vacía. */
 @Component
 public class TaxReportGrpcMapper {
 
@@ -64,6 +68,22 @@ public class TaxReportGrpcMapper {
     public Purchases606FileResponse toFile(Report606 report) {
         return Purchases606FileResponse.newBuilder().setFileName(Report606File.name(report))
             .setContent(Report606File.content(report)).setRecords(report.valid().size()).build();
+    }
+
+    public PurchasesIt1Response toResponse(PurchasesIt1 p) {
+        var w = p.withheld();
+        return PurchasesIt1Response.newBuilder().setMonth(p.month().toString()).setToCost(split(p.toCost()))
+            .setDeductible(split(p.deductible())).setProportional(split(p.proportional())).setLeftOut(money(p.leftOut()))
+            .setDrafts(p.drafts())
+            .setWithheld(WithheldIt1.newBuilder().setIndividuals(money(w.individuals()))
+                .setCompaniesFull(money(w.companiesFull())).setCompaniesPartial(money(w.companiesPartial()))
+                .setSimplified18(money(w.simplified18())).setSimplified16(money(w.simplified16()))
+                .setInformal18(money(w.informal18())).setInformal16(money(w.informal16())))
+            .build();
+    }
+
+    private static ItbisSplit split(PurchasesIt1.Split s) {
+        return ItbisSplit.newBuilder().setGoods(money(s.goods())).setServices(money(s.services())).build();
     }
 
     private static Row606 toRow(Report606.Row r) {

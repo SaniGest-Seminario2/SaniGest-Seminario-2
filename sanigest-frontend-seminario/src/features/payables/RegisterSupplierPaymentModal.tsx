@@ -8,7 +8,7 @@ import type { CreateSupplierPaymentRequest, PayableDetail } from './model/types'
 export const PAY_TITLE = 'Registrar pago'
 export const CHANGED = 'La compra cambió; revisa el saldo.'
 export const ALREADY_PAID = 'Esta compra ya está pagada.'
-export const UNCERTAIN = 'No sabemos si el pago se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
+export const UNCERTAIN = 'No sabemos si el pago se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
 
 const CONFIG: PaymentModalConfig<PayableDetail, CreateSupplierPaymentRequest> = {
   texts: {

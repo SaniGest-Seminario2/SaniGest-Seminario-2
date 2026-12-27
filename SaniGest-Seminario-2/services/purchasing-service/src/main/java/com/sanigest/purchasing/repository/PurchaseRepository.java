@@ -30,6 +30,9 @@ public interface PurchaseRepository extends JpaRepository<Purchase, UUID>, JpaSp
 
     Optional<Purchase> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);
 
+    Optional<Purchase> findFirstByCompanyIdAndSupplierIdAndNcfAndStatus(long companyId, UUID supplierId, String ncf,
+        PurchaseStatus status);
+
     List<Purchase> findByCompanyIdAndIdIn(long companyId, Collection<UUID> ids);
 
     List<Purchase> findByCompanyIdAndStatusAndDocumentDateBetween(long companyId, PurchaseStatus status, LocalDate from,

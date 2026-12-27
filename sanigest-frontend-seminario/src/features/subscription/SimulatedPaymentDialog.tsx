@@ -7,9 +7,9 @@ import { PLAN_LABELS, type CheckoutBody } from './model/types'
 import styles from './subscription.module.css'
 
 const TEST_CARDS = [
-  { result: 'APPROVED', label: 'Tarjeta aprobada', hint: 'Paga ahora y en cada renovación.' },
-  { result: 'DECLINED', label: 'Tarjeta rechazada', hint: 'Responde «Fondos insuficientes».' },
-  { result: 'RENEWAL_FAILS', label: 'Falla al renovar', hint: 'Paga ahora, pero la próxima renovación se rechaza.' },
+  { result: 'APPROVED', label: 'Visa terminada en 4242', hint: 'Se aprueba ahora y en cada renovación.' },
+  { result: 'DECLINED', label: 'Visa terminada en 0002', hint: 'El banco la rechaza por fondos insuficientes.' },
+  { result: 'RENEWAL_FAILS', label: 'Mastercard terminada en 0341', hint: 'Se aprueba ahora, pero el banco la rechaza al renovar.' },
 ] as const
 
 type Props = { companyId: number; checkout: CheckoutBody; onPaid: () => void; onClose: () => void }
@@ -29,15 +29,16 @@ export function SimulatedPaymentDialog({ companyId, checkout, onPaid, onClose }:
   }
 
   return (
-    <Modal open title="Pago simulado" onClose={onClose} busy={isLoading}>
+    <Modal open title="Pagar suscripción" onClose={onClose} busy={isLoading}>
       <form onSubmit={(event) => { event.preventDefault(); void pay() }}>
         <p>Plan {PLAN_LABELS[checkout.plan]}: <strong>{formatMoney(checkout.amount)}</strong>{checkout.upgrade
           ? ' ahora, la diferencia por lo que queda del periodo. '
-          : ' al mes. '}No se cobra dinero real.</p>
+          : ' al mes. '}</p>
+        <p>Ambiente de pruebas: no se cobra dinero real.</p>
         {declined && <Alert variant="error" title="Pago rechazado">{declined}. Prueba con otra tarjeta.</Alert>}
         {error && <Alert variant="error">{getErrorMessage(error)}</Alert>}
         <fieldset className={styles.cards} disabled={isLoading}>
-          <legend>Tarjeta de prueba</legend>
+          <legend>Tarjeta</legend>
           {TEST_CARDS.map((option) => (
             <label key={option.result}>
               <input type="radio" name="card" value={option.result} checked={card === option.result}

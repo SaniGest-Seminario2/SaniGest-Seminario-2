@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class CompanyRoleDelegationPolicy {
 
-    static final String DELEGATION_DENIED = "No tiene permisos para asignar el rol solicitado";
+    static final String DELEGATION_DENIED = "No tienes permisos para asignar el rol solicitado";
 
     private static final Set<CompanyRole> OPERATIONAL_ROLES = Set.of(BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
 

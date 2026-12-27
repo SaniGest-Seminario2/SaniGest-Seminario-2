@@ -385,7 +385,7 @@ class UserGrpcServiceTest {
                 bootstrapOperation,
                 new ServiceException(
                     ErrorCode.PERMISSION_DENIED,
-                    "Debe verificar su correo electrónico"
+                    "Debes verificar tu correo electrónico"
                 )
             );
 
@@ -422,7 +422,7 @@ class UserGrpcServiceTest {
                 bootstrapOperation,
                 new ServiceException(
                     ErrorCode.PERMISSION_DENIED,
-                    "Debe verificar su correo electrónico"
+                    "Debes verificar tu correo electrónico"
                 )
             );
 

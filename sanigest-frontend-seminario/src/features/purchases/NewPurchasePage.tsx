@@ -22,8 +22,8 @@ import { useGetReceivedInvoiceQuery } from './received/receivedInvoicesApi'
 import { receivedPath, type ReceivedInvoice } from './received/types'
 
 const FORBIDDEN = 'No tienes permiso para registrar compras ni gastos en esta empresa.'
-const NOT_AVAILABLE = 'El registro de compras y gastos aún no está disponible.'
-export const UNCERTAIN = 'No sabemos si se guardó la operación: el servidor no respondió a tiempo. Revisa el listado antes de '
+const NOT_AVAILABLE = 'El registro de compras y gastos no está disponible en este momento.'
+export const UNCERTAIN = 'No sabemos si se guardó la operación: la conexión tardó demasiado. Revisa el listado antes de '
   + 'intentarlo otra vez.'
 
 export function NewPurchaseRoute() {

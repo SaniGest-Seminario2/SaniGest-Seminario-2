@@ -182,7 +182,7 @@ describe('NewSupplierPage', () => {
     expect(await screen.findByText('No tienes permiso para registrar proveedores en esta empresa.')).toBeTruthy()
     server.use(http.post(apiUrl('/companies/1/suppliers'), () => fail(404, 'No encontrado')))
     await save()
-    expect(await screen.findByText('El registro de proveedores aún no está disponible.')).toBeTruthy()
+    expect(await screen.findByText('El registro de proveedores no está disponible en este momento.')).toBeTruthy()
     let timeouts = 0
     server.use(http.post(apiUrl('/companies/1/suppliers'), () => { timeouts++; return fail(504, 'Tiempo agotado') }))
     await save()

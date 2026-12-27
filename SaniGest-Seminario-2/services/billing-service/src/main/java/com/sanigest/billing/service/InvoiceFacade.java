@@ -61,7 +61,7 @@ public class InvoiceFacade {
     static final String TAX_ID_REQUIRED = "El crédito fiscal exige que el cliente tenga RNC o cédula";
     static final String INSUFFICIENT_STOCK = "Existencias insuficientes: disponibles ";
     static final String FUTURE_DATE = "No puede ser posterior a hoy";
-    static final String DUPLICATE_SUBMISSION = "La factura ya se está registrando; recargue el listado";
+    static final String DUPLICATE_SUBMISSION = "La factura ya se está registrando; recarga el listado";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;

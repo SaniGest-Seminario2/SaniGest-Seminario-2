@@ -156,9 +156,9 @@ qué artículos se aplican. Forman parte del total y del saldo, pero no son ingr
 - **NCF**: se asigna al emitir (alta con `ISSUED` o edición de un borrador a `ISSUED`) con el siguiente valor de la
   serie del comprobante, por empresa (`ncf_sequences`): `B01` (crédito fiscal) o `B02` (consumidor final) + 8 dígitos.
   Un borrador tiene `ncf: null`. Índice único `(company_id, ncf)` como garantía final.
-- **Rango autorizado (DGII)**: `ncf_sequences.range_end` y `expires_on` limitan la serie; fuera de ellos la emisión es
-  400 en `receiptType` (secuencia agotada o vencida) y no se consume nada. Sin valores cargados solo se limita a los 8
-  dígitos. Se cargan en Empresa y equipo, Comprobantes.
+- **Rango autorizado (DGII)**: `ncf_sequences.range_end` y `expires_on` limitan la serie. Sin rango cargado, o fuera de él, la
+  emisión es 400 en `receiptType` (falta el rango, secuencia agotada o vencida) y no se consume nada; el borrador se puede
+  guardar. Se carga en Empresa y equipo, Comprobantes.
 - **Emisor**: `issuerName` e `issuerTaxId` son el nombre y RNC de la empresa al emitir; no cambian después. `null` en un
   borrador y en las emitidas antes de guardarlos.
 - **e-NCF**: con modalidad electrónica la serie es `E31`/`E32` y la factura se envía a la DGII; estados, reenvío y API de

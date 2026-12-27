@@ -18,9 +18,9 @@ import java.util.UUID;
  */
 public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProvider {
 
-    static final String REJECTED = "El RNC del comprador no está activo en la DGII (rechazo simulado)";
-    static final String VOID_REJECTED = "El rango no está autorizado para la empresa (rechazo simulado)";
-    static final String CONDITIONAL = "El correo del comprador no tiene un formato válido (observación simulada)";
+    static final String REJECTED = "El RNC del comprador no está activo en la DGII";
+    static final String VOID_REJECTED = "El rango no está autorizado para la empresa";
+    static final String CONDITIONAL = "El correo del comprador no tiene un formato válido";
 
     private final ElectronicSimulation simulation;
     private final Clock clock;

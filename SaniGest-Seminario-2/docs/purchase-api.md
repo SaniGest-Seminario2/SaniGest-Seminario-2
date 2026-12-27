@@ -111,7 +111,7 @@ ITBIS va sobre una parte del importe. Errores: 400 con `data: "campo: mensaje; .
 
 Registrar (`status: REGISTERED`, en el alta o desde un borrador) exige además lo que un borrador puede dejar pendiente:
 
-- `ncf`, salvo con `receiptType: OTRO`.
+- `ncf`, salvo con `receiptType: OTRO`, y que no esté ya en otro registro del mismo proveedor (400 en `ncf`).
 - `unitCost` de cada línea, o `expense.amount`, mayor que 0.
 - `documentDate` no posterior a hoy ni de un [mes cerrado](month-close.md).
 

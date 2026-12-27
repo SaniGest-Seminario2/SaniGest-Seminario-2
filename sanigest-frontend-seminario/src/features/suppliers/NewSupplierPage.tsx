@@ -22,7 +22,7 @@ import styles from './NewSupplierPage.module.css'
 
 const FORBIDDEN = 'No tienes permiso para registrar proveedores en esta empresa.'
 const DUPLICATE = 'Ya existe un proveedor con este documento en la empresa.'
-const NOT_AVAILABLE = 'El registro de proveedores aún no está disponible.'
+const NOT_AVAILABLE = 'El registro de proveedores no está disponible en este momento.'
 const UNAVAILABLE = 'El servicio de proveedores no está disponible. Inténtalo en unos minutos.'
 const UNCERTAIN = 'No pudimos confirmar si el proveedor se registró. Antes de intentarlo otra vez, verifica que no exista; '
   + 'si lo repites y ya se guardó, verás un aviso de documento duplicado.'

@@ -46,7 +46,7 @@ public final class SalesTaxReportRestMapper {
             InvoiceRestMapper.incomeType(r.getIncomeType()), InvoiceRestMapper.taxes(r.getTaxes()));
     }
 
-    private static Report607Body.PaymentForms paymentForms(PaymentForms607 f) {
+    static Report607Body.PaymentForms paymentForms(PaymentForms607 f) {
         return new Report607Body.PaymentForms(f.getCash(), f.getTransfer(), f.getCard(), f.getCredit());
     }
 

@@ -39,7 +39,7 @@ export const MOCK_BADGE = 'Datos de prueba'
 export const EXPORT_LABEL = 'Exportar CSV'
 export const VOIDED = 'Anulado'
 export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
-const NOT_AVAILABLE = 'El listado de ingresos y egresos aún no está disponible.'
+const NOT_AVAILABLE = 'El listado de ingresos y egresos no está disponible en este momento.'
 const PAGE_SIZE = 20
 const CATEGORY_MAX = 100
 

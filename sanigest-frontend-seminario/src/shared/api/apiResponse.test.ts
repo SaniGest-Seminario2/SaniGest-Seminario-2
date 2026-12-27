@@ -153,7 +153,7 @@ describe('getErrorMessage', () => {
 
   it('con cuerpo undefined da el genérico sin lanzar', () => {
     expect(getErrorMessage(toApiError(503, undefined))).toBe(
-      'El servicio no está disponible en este momento. Intente más tarde.',
+      'El servicio no está disponible en este momento. Inténtalo más tarde.',
     )
   })
 
@@ -162,7 +162,7 @@ describe('getErrorMessage', () => {
   })
 
   it.each([undefined, null, 'texto', new Error('boom'), { status: 500 }])('no lanza con %j', (value) => {
-    expect(getErrorMessage(value)).toBe('Ocurrió un error inesperado. Intente nuevamente.')
+    expect(getErrorMessage(value)).toBe('Ocurrió un error inesperado. Inténtalo de nuevo.')
   })
 })
 

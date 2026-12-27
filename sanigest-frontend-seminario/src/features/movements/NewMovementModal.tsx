@@ -28,7 +28,7 @@ import styles from './Movements.module.css'
 export const NEW_TITLE = 'Nuevo movimiento'
 export const NEW_NOTE = 'Solo registra operaciones no contabilizadas en otros módulos.'
 export const SUBMIT_LABEL = 'Registrar movimiento'
-export const UNCERTAIN = 'No sabemos si el movimiento se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
+export const UNCERTAIN = 'No sabemos si el movimiento se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
 
 const TYPE_OPTIONS = MOVEMENT_TYPES.map((value) => ({ value, label: TYPE_LABELS[value] }))
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))

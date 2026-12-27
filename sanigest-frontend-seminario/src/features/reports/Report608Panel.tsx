@@ -55,7 +55,7 @@ function Report({ companyId, report }: { companyId: number; report: Report608 })
       <MissingTaxId taxId={report.taxId} />
       {untyped && (
         <Alert variant="error" title="Hay anulaciones sin tipo">
-          Se hicieron antes de que SaniGest pidiera el tipo de anulación de la DGII. Agrégalas a mano al archivo.
+          No tienen el tipo de anulación que pide la DGII y no salen en el archivo. Agrégalas a mano.
         </Alert>
       )}
       {tooMany && (

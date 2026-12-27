@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class RecurringInvoiceFacade {
 
-    static final String DUPLICATE_SUBMISSION = "La factura recurrente ya se está registrando; recargue el listado";
+    static final String DUPLICATE_SUBMISSION = "La factura recurrente ya se está registrando; recarga el listado";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;

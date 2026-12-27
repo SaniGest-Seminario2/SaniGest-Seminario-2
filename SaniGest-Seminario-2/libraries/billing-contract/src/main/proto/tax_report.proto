@@ -5,10 +5,10 @@ option java_multiple_files = true;
 
 import "invoice.proto";
 
-// Formatos 607 (ventas) y 608 (comprobantes anulados) de la DGII de un mes. Solo comprobantes tradicionales (serie B): los
-// electrónicos ya los tiene la DGII. Solo lecturas, delegadas: el actor sale del JWT reenviado. Exige REPORTS_READ,
+// Formatos 607 (ventas) y 608 (comprobantes anulados) de la DGII de un mes, y las ventas del IT-1. El 607 y el 608, solo comprobantes tradicionales (serie B): los
+// electrónicos ya los tiene la DGII. Llamadas delegadas: el actor sale del JWT reenviado. Exige REPORTS_READ,
 // INVOICES_READ y PAYMENTS_READ (lo que retuvieron los clientes), y COMPANY_READ por el RNC de la empresa; los archivos,
-// además, REPORTS_EXPORT. Ver docs/tax-report-607-608.md.
+// además, REPORTS_EXPORT. Ver docs/tax-report-607-608.md y docs/tax-report-it1.md.
 //
 // Dinero como cadena decimal con 2 decimales; fechas AAAA-MM-DD; el mes, AAAA-MM.
 service SalesTaxReportService {
@@ -17,6 +17,64 @@ service SalesTaxReportService {
   rpc ExportSales607(SalesTaxReportRequest) returns (SalesTaxReportFileResponse);
   rpc GetVoided608(SalesTaxReportRequest) returns (Voided608Response);
   rpc ExportVoided608(SalesTaxReportRequest) returns (SalesTaxReportFileResponse);
+  // Lo que el IT-1 toma de las ventas, también de los e-CF, y lo que la empresa escribió en su borrador.
+  rpc GetSalesIt1(SalesTaxReportRequest) returns (SalesIt1Response);
+  // Guarda lo escrito a mano; sustituye lo anterior. Exige además REPORTS_EXPORT.
+  rpc SaveIt1Draft(SaveIt1DraftRequest) returns (It1Draft);
+}
+
+message CountedAmount {
+  int32 count = 1;
+  string amount = 2;                          // Sin impuestos
+}
+
+message IncomeTotal {
+  IncomeType income_type = 1;
+  string amount = 2;
+}
+
+// Bases sin impuestos, menos las notas de crédito de hasta 30 días. Pueden ser negativas si se acreditó más de lo vendido.
+message SalesIt1Response {
+  string month = 1;
+  CountedAmount fiscal_credit = 2;            // B01 y E31
+  CountedAmount consumer = 3;                 // B02 y E32
+  CountedAmount credit_notes = 4;             // B04 y E34, todas
+  CountedAmount late_credit_notes = 5;        // De más de 30 días: se suman de vuelta y no devuelven ITBIS
+  PaymentForms607 payment_forms = 6;          // Ventas con impuestos, sin restar notas
+  repeated IncomeTotal income = 7;            // Solo los tipos con importe
+  string taxed_18 = 8;                        // Sin las ventas de activos
+  string taxed_16 = 9;
+  string asset_sales = 10;                    // Activos depreciables al 18 %
+  string exempt = 11;
+  bool mostly_services = 12;                  // Lo gravado son más servicios que bienes
+  string itbis = 13;                          // El facturado, menos el de las notas
+  string itbis_withheld = 14;                 // Por los clientes
+  int32 drafts = 15;
+  It1Draft draft = 16;                        // Ausente si no se ha guardado
+  string carried_credit = 17;                 // Saldo a favor del borrador del mes anterior; vacío si no hay
+}
+
+// Lo que SaniGest no conoce. Los importes vacíos son cero.
+message It1Draft {
+  string import_itbis = 1;                    // Pagado en aduanas, deducible
+  string import_itbis_proportional = 2;       // Pagado en aduanas, sujeto a proporcionalidad
+  int32 adjustment_count = 3;                 // Retiros, muestras y faltantes, al costo
+  string adjustment_amount = 4;
+  string card_withheld = 5;                   // Por las compañías de tarjetas
+  string state_withheld = 6;                  // Parte de itbis_withheld que retuvo el Estado
+  string compensable = 7;                     // Saldos autorizados de otros impuestos
+  string previous_credit = 8;
+  string payments_on_account = 9;
+  string compensations = 10;
+  string withholding_payments_on_account = 11;
+  string new_credit = 12;                     // Casilla 34 al guardar: se propone como saldo anterior del mes siguiente
+  string saved_at = 13;                       // ISO-8601; se ignora al guardar
+}
+
+message SaveIt1DraftRequest {
+  int64 company_id = 1;
+  string month = 2;
+  It1Draft draft = 3;
 }
 
 message SalesTaxReportRequest {

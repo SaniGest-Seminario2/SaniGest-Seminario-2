@@ -22,9 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
  * mecanismo atómico que {@link InvoiceNumberSequence}. Se consume solo al emitir; si la transacción se revierte, el NCF
  * no se gasta. El índice único {@code uk_invoices_company_ncf} es la garantía final.
  * <p>
- * Rango autorizado y vencimiento (DGII): si la fila de la serie tiene {@code range_end} o {@code expires_on}, emitir
- * fuera de ellos se rechaza. Sin valores (una serie nueva), solo se limita a los dígitos del formato; las
- * electrónicas exigen rango. Los carga la empresa ({@link #setRange}).
+ * Rango autorizado y vencimiento (DGII): los carga la empresa ({@link #setRange}). Sin rango, o fuera de él, emitir se
+ * rechaza.
  */
 @Repository
 public class NcfSequence {
@@ -32,8 +31,8 @@ public class NcfSequence {
     /** Tradicionales ({@code B}, 8 dígitos) y electrónicas ({@code E}, 10 dígitos). */
     public static final List<String> SERIES = List.of("B01", "B02", "B04", "E31", "E32", "E34");
 
-    static final String RANGE_REQUIRED = "receiptType: Carga el rango de e-NCF autorizado por la DGII en Empresa y "
-        + "equipo, Comprobantes, para emitir comprobantes electrónicos";
+    static final String RANGE_REQUIRED = "receiptType: Carga el rango %s autorizado por la DGII en Empresa y equipo, "
+        + "Comprobantes, para emitir este comprobante";
     static final String ALREADY_USED = "from: Debe ser mayor que el último número emitido (%d)";
     static final String EXHAUSTED = "receiptType: La secuencia de NCF autorizada para este comprobante está agotada";
     static final String EXPIRED = "receiptType: La secuencia de NCF autorizada para este comprobante está vencida";
@@ -65,10 +64,9 @@ public class NcfSequence {
     /**
      * Debe ejecutarse en la transacción de la emisión.
      *
-     * @throws ServiceException INVALID_ARGUMENT si la serie está agotada o vencida para {@code issueDate}
+     * @throws ServiceException INVALID_ARGUMENT si la serie no tiene rango, está agotada o vencida para {@code issueDate}
      */
     private AssignedNcf next(long companyId, String series, LocalDate issueDate) {
-        boolean electronic = series.startsWith("E");
         Object[] row = (Object[]) entityManager.createNativeQuery("""
                 INSERT INTO ncf_sequences (company_id, series, last_value) VALUES (:companyId, :series, 1)
                 ON CONFLICT (company_id, series) DO UPDATE SET last_value = ncf_sequences.last_value + 1
@@ -79,11 +77,11 @@ public class NcfSequence {
         long value = ((Number) row[0]).longValue();
         Number rangeEnd = (Number) row[1];
         Object expiresOn = row[2];
-        // Sin rango cargado, un e-NCF inventado lo rechazaría la DGII.
-        if (electronic && rangeEnd == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, RANGE_REQUIRED);
+        // Un NCF fuera de lo autorizado no es válido ante la DGII.
+        if (rangeEnd == null) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, RANGE_REQUIRED.formatted(series));
         }
-        if (value > maxNumber(series) || (rangeEnd != null && value > rangeEnd.longValue())) {
+        if (value > maxNumber(series) || value > rangeEnd.longValue()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, EXHAUSTED);
         }
         LocalDate expires = localDate(expiresOn);

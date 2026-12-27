@@ -42,7 +42,7 @@ public class SupplierService {
 
     static final String DUPLICATE_TAX_ID = "Ya existe un proveedor con ese documento en la empresa";
     static final String VERSION_CONFLICT =
-        "El proveedor fue modificado por otro usuario; recárguelo antes de guardar";
+        "El proveedor fue modificado por otro usuario; recárgalo antes de guardar";
     /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
     public static final String NOT_FOUND = "El proveedor no existe en la empresa";
 

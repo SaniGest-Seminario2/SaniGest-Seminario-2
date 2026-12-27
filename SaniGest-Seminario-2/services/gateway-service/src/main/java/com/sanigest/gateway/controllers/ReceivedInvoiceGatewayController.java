@@ -43,7 +43,7 @@ public class ReceivedInvoiceGatewayController {
     static final String LISTED_MESSAGE = "Facturas recibidas obtenidas";
     static final String READ_MESSAGE = "Factura recibida obtenida";
     static final String RESPONDED_MESSAGE = "Respuesta registrada";
-    static final String SIMULATED_MESSAGE = "Factura simulada recibida";
+    static final String SIMULATED_MESSAGE = "Factura recibida";
     static final Set<String> RESPONSE_PROPERTIES = Set.of("decision", "reason");
     static final Set<String> SIMULATION_PROPERTIES = Set.of("supplierId");
 

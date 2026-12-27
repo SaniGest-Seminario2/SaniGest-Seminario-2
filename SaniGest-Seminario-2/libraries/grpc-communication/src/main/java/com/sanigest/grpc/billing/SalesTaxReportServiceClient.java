@@ -1,9 +1,12 @@
 package com.sanigest.grpc.billing;
 
+import com.sanigest.contract.billing.v1.It1Draft;
 import com.sanigest.contract.billing.v1.Sales607Response;
+import com.sanigest.contract.billing.v1.SalesIt1Response;
 import com.sanigest.contract.billing.v1.SalesTaxReportFileResponse;
 import com.sanigest.contract.billing.v1.SalesTaxReportRequest;
 import com.sanigest.contract.billing.v1.SalesTaxReportServiceGrpc;
+import com.sanigest.contract.billing.v1.SaveIt1DraftRequest;
 import com.sanigest.contract.billing.v1.Voided608Response;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
@@ -16,7 +19,7 @@ import io.grpc.stub.StreamObserver;
 import java.time.Duration;
 import java.util.Objects;
 
-/** Cliente del contrato gRPC de los reportes fiscales de ventas (607 y 608); mismas reglas que {@link SaleServiceClient}. No reintenta. */
+/** Cliente del contrato gRPC de los reportes fiscales de ventas (607, 608 e IT-1); mismas reglas que {@link SaleServiceClient}. No reintenta. */
 public class SalesTaxReportServiceClient {
 
     private static final Metadata.Key<String> AUTHORIZATION =
@@ -50,6 +53,14 @@ public class SalesTaxReportServiceClient {
 
     public void exportVoided608(SalesTaxReportRequest request, String authorization, StreamObserver<SalesTaxReportFileResponse> observer) {
         authenticatedStub(authorization).exportVoided608(request, observer);
+    }
+
+    public void getSalesIt1(SalesTaxReportRequest request, String authorization, StreamObserver<SalesIt1Response> observer) {
+        authenticatedStub(authorization).getSalesIt1(request, observer);
+    }
+
+    public void saveIt1Draft(SaveIt1DraftRequest request, String authorization, StreamObserver<It1Draft> observer) {
+        authenticatedStub(authorization).saveIt1Draft(request, observer);
     }
 
     private SalesTaxReportServiceGrpc.SalesTaxReportServiceStub authenticatedStub(String authorization) {

@@ -61,7 +61,7 @@ public class CompanyManagementFacade {
 
     private static final Logger log = LoggerFactory.getLogger(CompanyManagementFacade.class);
 
-    static final String CONCURRENT_CHANGE = "La operación coincidió con otro cambio; intente nuevamente";
+    static final String CONCURRENT_CHANGE = "La operación coincidió con otro cambio; inténtalo de nuevo";
 
     private final CurrentUserResolver currentUser;
     private final CompanyQueryService queries;

@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReceptionFacade {
 
-    static final String DUPLICATE_SUBMISSION = "La recepción ya se está registrando; recargue la compra";
+    static final String DUPLICATE_SUBMISSION = "La recepción ya se está registrando; recarga la compra";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;

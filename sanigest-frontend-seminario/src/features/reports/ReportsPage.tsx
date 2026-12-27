@@ -12,6 +12,7 @@ import { downloadCsv } from '@/shared/lib/csv'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, PageHeader, Panel, Spinner, Tabs } from '@/shared/ui'
 import { useGetCashFlowQuery, useGetIncomeStatementQuery } from './api/reportsApi'
+import { It1Panel, REPORT_IT1 } from './It1Panel'
 import { MONTH_CLOSING, MonthClosingPanel } from './MonthClosingPanel'
 import { REPORT_606, Report606Panel } from './Report606Panel'
 import { REPORT_607, Report607Panel } from './Report607Panel'
@@ -34,6 +35,7 @@ const MONTH_CLOSING_PATH = '/reports/month-closing'
 const REPORT_606_PATH = '/reports/606'
 const REPORT_607_PATH = '/reports/607'
 const REPORT_608_PATH = '/reports/608'
+const REPORT_IT1_PATH = '/reports/it1'
 const FRESH = { refetchOnMountOrArgChange: true } as const
 
 /** Detrás de VITE_FEATURE_REPORTS ("Página no encontrada") y de `REPORTS_READ` y `FINANCE_READ` ("Sin acceso"). */
@@ -155,8 +157,9 @@ function ReportsPage() {
   const is606 = pathname === REPORT_606_PATH
   const is607 = pathname === REPORT_607_PATH
   const is608 = pathname === REPORT_608_PATH
-  const hasRange = !isClosing && !is606 && !is607 && !is608
-  const { canRead606, canReadSalesFormats } = useReportsAccess()
+  const isIt1 = pathname === REPORT_IT1_PATH
+  const hasRange = !isClosing && !is606 && !is607 && !is608 && !isIt1
+  const { canRead606, canReadSalesFormats, canReadIt1 } = useReportsAccess()
   const Report = isCashFlow ? CashFlowReport : IncomeStatementReport
   return (
     <div className={styles.page}>
@@ -172,12 +175,14 @@ function ReportsPage() {
           { to: `${REPORT_607_PATH}${search}`, label: REPORT_607, active: is607 },
           { to: `${REPORT_608_PATH}${search}`, label: REPORT_608, active: is608 },
         ] : []),
+        ...(canReadIt1 ? [{ to: `${REPORT_IT1_PATH}${search}`, label: REPORT_IT1, active: isIt1 }] : []),
       ]}>
         <div className={styles.page}>
           {isClosing && companyId > 0 && <MonthClosingPanel companyId={companyId} />}
           {is606 && companyId > 0 && <Report606Panel companyId={companyId} />}
           {is607 && companyId > 0 && <Report607Panel companyId={companyId} />}
           {is608 && companyId > 0 && <Report608Panel companyId={companyId} />}
+          {isIt1 && companyId > 0 && <It1Panel companyId={companyId} />}
           {hasRange && params.range && companyId > 0 && <Report companyId={companyId} from={params.range.from} to={params.range.to} />}
         </div>
       </Tabs>
@@ -199,6 +204,12 @@ export function Report606Route() {
 export function SalesFormatRoute() {
   const { canRead, canReadSalesFormats } = useReportsAccess()
   return <ReportsGuard>{canRead && !canReadSalesFormats ? <NoAccessPage /> : <ReportsPage />}</ReportsGuard>
+}
+
+/** El IT-1 junta las ventas y las compras: los permisos del 606 y del 607. */
+export function It1Route() {
+  const { canRead, canReadIt1 } = useReportsAccess()
+  return <ReportsGuard>{canRead && !canReadIt1 ? <NoAccessPage /> : <ReportsPage />}</ReportsGuard>
 }
 
 export function ReportsIndexRoute() {

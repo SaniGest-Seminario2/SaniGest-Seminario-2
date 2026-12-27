@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class CreditNoteFacade {
 
-    static final String DUPLICATE_SUBMISSION = "La nota de crédito ya se está registrando; recargue la factura";
+    static final String DUPLICATE_SUBMISSION = "La nota de crédito ya se está registrando; recarga la factura";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;

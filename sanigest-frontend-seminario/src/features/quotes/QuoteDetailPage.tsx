@@ -23,7 +23,7 @@ import { QuoteStatusBadge } from './QuoteStatusBadge'
 export const CONVERT_NOTE = 'Se creará un borrador de factura con estos precios. Podrás revisarlo antes de emitirlo.'
 export const EXPIRED_NOTE = 'Su validez terminó. Edítala para ampliarla con los precios actuales y poder facturarla.'
 export const CHANGED = 'La cotización cambió mientras la veías. Revisa su estado e inténtalo de nuevo.'
-const UNCERTAIN = 'El servidor no respondió a tiempo. Inténtalo de nuevo: no se creará otra factura.'
+const UNCERTAIN = 'La conexión tardó demasiado. Inténtalo de nuevo: no se creará otra factura.'
 export const NOT_FISCAL = 'Este documento es una cotización: no es una factura ni tiene valor fiscal.'
 
 export function QuoteDetailRoute() {

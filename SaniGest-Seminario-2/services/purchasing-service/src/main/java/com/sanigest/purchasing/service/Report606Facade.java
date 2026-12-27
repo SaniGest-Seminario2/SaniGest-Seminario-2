@@ -5,6 +5,7 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CompanyTaxIdClient;
 import com.sanigest.purchasing.config.BusinessCalendar;
+import com.sanigest.purchasing.dtos.PurchasesIt1;
 import com.sanigest.purchasing.dtos.Report606;
 import com.sanigest.purchasing.enums.PurchasingPermission;
 import com.sanigest.purchasing.policy.Report606File;
@@ -17,7 +18,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /**
- * Autoriza el 606 y pide el RNC de la empresa <b>fuera</b> de la transacción. Exige leer compras y gastos: un 606 con solo
+ * Autoriza el 606 y las compras del IT-1, y pide el RNC de la empresa <b>fuera</b> de la transacción. Exige leer compras y gastos: un 606 con solo
  * una parte sería falso.
  */
 @Component
@@ -59,12 +60,21 @@ public class Report606Facade {
         return report;
     }
 
+    public PurchasesIt1 it1(long companyId, YearMonth month, String authorization) {
+        return service.it1(companyId, month, authorize(companyId, month, READ, authorization));
+    }
+
     private Report606 report(long companyId, YearMonth month, Set<String> required, String authorization) {
+        return service.report(companyId, month, authorize(companyId, month, required, authorization));
+    }
+
+    /** @return el RNC de la empresa */
+    private String authorize(long companyId, YearMonth month, Set<String> required, String authorization) {
         if (!permissions.grantedPermissions(companyId, required, authorization).containsAll(required)) {
             throw PayableFacade.denied();
         }
         if (month.isAfter(YearMonth.from(calendar.today()))) throw invalid(FUTURE_MONTH);
-        return service.report(companyId, month, companies.taxId(companyId, authorization));
+        return companies.taxId(companyId, authorization);
     }
 
     private static ServiceException invalid(String message) {

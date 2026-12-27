@@ -42,7 +42,7 @@ export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta"
 export const SEARCH_PLACEHOLDER = 'Buscar cliente, factura o NCF'
 export const INCLUDE_PAID = 'Incluir pagadas'
 const PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de cuentas por cobrar aún no está disponible.'
+const NOT_AVAILABLE = 'El listado de cuentas por cobrar no está disponible en este momento.'
 
 type Filters = { status: ReceivableStatusFilter; aging: AgingBucket; includePaid: 'true' }
 const FILTERS = { status: STATUS_FILTERS, aging: AGING_BUCKETS, includePaid: ['true'] } as const

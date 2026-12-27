@@ -33,7 +33,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReceivableFacade {
 
-    static final String DUPLICATE_SUBMISSION = "El cobro ya se está registrando; recargue la cuenta";
+    static final String DUPLICATE_SUBMISSION = "El cobro ya se está registrando; recarga la cuenta";
     static final String UNKNOWN_AUTHOR = "Usuario";
     private static final String READ = BillingPermission.RECEIVABLES_READ.name();
     private static final String PAYMENTS_READ = BillingPermission.PAYMENTS_READ.name();

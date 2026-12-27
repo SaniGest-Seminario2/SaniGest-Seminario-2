@@ -640,7 +640,7 @@ describe('ficha', () => {
     expect(valueOf('Pagado')).toBe('RD$ 2,950.00')
     expect(valueOf('Pendiente')).toBe('RD$ 0.00')
     expect(screen.getByRole('link', { name: 'Volver al listado' }).getAttribute('href')).toBe('/purchases?type=PURCHASE')
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Detalle', 'Recepciones', 'Pagos', 'Notas del proveedor', 'Documentos'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Detalle', 'Recepciones', 'Pagos', 'Notas del proveedor'])
     expect(screen.getByRole('tab', { name: 'Detalle' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByText('Crédito fiscal')).toBeTruthy()
     expect(screen.getByRole('cell', { name: 'Papel bond A4' })).toBeTruthy()

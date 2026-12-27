@@ -86,8 +86,8 @@ export function FiscalSequencesTab() {
       )}
       {currentData?.simulatedResult && (
         <Panel className={styles.panel}>
-          <h3>DGII simulada</h3>
-          <p>Solo para pruebas: nada se envía a la DGII y las facturas electrónicas no tienen validez fiscal.</p>
+          <h3>Ambiente de pruebas de facturación electrónica</h3>
+          <p>Nada se envía a la DGII y las facturas electrónicas no tienen validez fiscal. Elige qué respuesta quieres probar.</p>
           {simulation.error && <Alert variant="error">{getErrorMessage(simulation.error)}</Alert>}
           <SelectField label="Al recibir una factura, la DGII" options={RESULTS} value={currentData.simulatedResult}
             disabled={!canUpdate || simulation.isLoading}

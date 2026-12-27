@@ -17,7 +17,7 @@ import styles from './PurchaseReceptions.module.css'
 
 export const RECEPTION_TITLE = 'Registrar recepción'
 export const RECEPTION_CHANGED = 'La compra cambió mientras la registrabas. Revisa lo pendiente y vuelve a intentarlo.'
-export const RECEPTION_UNCERTAIN = 'No sabemos si la recepción se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
+export const RECEPTION_UNCERTAIN = 'No sabemos si la recepción se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
 
 type Props = {
   open: boolean

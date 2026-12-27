@@ -132,8 +132,8 @@ class CompanyGrpcServiceAcceptInvitationTest {
     @CsvSource({
         "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
         "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debe verificar su correo electrónico",
-        "PERMISSION_DENIED, PERMISSION_DENIED, El correo de su sesión no coincide con su perfil. Cierre sesión e inicie sesión nuevamente",
+        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
+        "PERMISSION_DENIED, PERMISSION_DENIED, El correo de tu sesión no coincide con tu perfil. Cierra la sesión e iníciala de nuevo",
         "NOT_FOUND,         NOT_FOUND,         Perfil de usuario no encontrado",
         "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
         "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
@@ -152,10 +152,10 @@ class CompanyGrpcServiceAcceptInvitationTest {
     @ParameterizedTest
     @CsvSource({
         // Inexistente, token incorrecto y destinatario distinto: el mismo error.
-        "PERMISSION_DENIED, PERMISSION_DENIED, La invitación no es válida o no corresponde a su cuenta",
+        "PERMISSION_DENIED, PERMISSION_DENIED, La invitación no es válida o no corresponde a tu cuenta",
         "ALREADY_EXISTS,    ALREADY_EXISTS,    Ya es miembro de esta empresa",
         "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación ya fue aceptada",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación fue modificada por otra operación; intente nuevamente",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación fue modificada por otra operación; inténtalo de nuevo",
         "PERMISSION_DENIED, PERMISSION_DENIED, Su membresía en esta empresa no está activa",
     })
     void businessRuleErrorsAreMappedWithoutChange(ErrorCode code, Status.Code expected, String message) {

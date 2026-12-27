@@ -38,9 +38,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class PayableFacade {
 
-    static final String DUPLICATE_SUBMISSION = "El pago ya se está registrando; recargue la cuenta";
+    static final String DUPLICATE_SUBMISSION = "El pago ya se está registrando; recarga la cuenta";
     static final String UNKNOWN_AUTHOR = "Usuario";
-    static final String DENIED = "No tiene permisos para realizar esta operación";
+    static final String DENIED = "No tienes permisos para realizar esta operación";
     private static final String READ = PurchasingPermission.PAYABLES_READ.name();
     private static final String MANAGE = PurchasingPermission.PAYABLES_MANAGE.name();
     private static final Set<String> TYPE_PERMISSIONS = Set.of(PurchasingPermission.PURCHASES_READ.name(),

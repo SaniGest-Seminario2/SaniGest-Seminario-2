@@ -26,8 +26,8 @@ import { useCompanySettingsAccess } from './model/settingsAccess'
 import { RECEIPT_TYPES, SECTION_LABELS, SETTINGS_SECTIONS, type CompanySettingsBody, type SettingsSection } from './model/types'
 import styles from './CompanySettingsTab.module.css'
 
-const FINANCE_NOTE = 'Los saldos de apertura no son ingresos ni egresos del período. Registra inventario y deudas '
-  + 'iniciales en sus módulos correspondientes cuando se habilite la integración.'
+const FINANCE_NOTE = 'Los saldos de apertura no son ingresos ni egresos del período. Las existencias iniciales van en '
+  + 'cada producto, y lo que ya te debían o debías se importa en Cuentas por cobrar y Cuentas por pagar.'
 
 /** Ruta `/team/settings`: con el flag apagado la ruta no existe. */
 export function CompanySettingsRoute() {

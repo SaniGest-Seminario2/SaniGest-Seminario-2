@@ -45,9 +45,9 @@ public class PurchaseFacade {
     static final String PRODUCT_NOT_FOUND = "El producto no existe en la empresa";
     static final String NOT_A_PRODUCT = "Debe ser un producto (no un servicio)";
     static final String PRODUCT_INACTIVE = "El producto está inactivo";
-    static final String DUPLICATE_SUBMISSION = "La operación ya se está registrando; recargue el listado";
+    static final String DUPLICATE_SUBMISSION = "La operación ya se está registrando; recarga el listado";
     static final String FUTURE_DATE = "documentDate: No puede ser posterior a hoy";
-    static final String DENIED = "No tiene permisos para realizar esta operación";
+    static final String DENIED = "No tienes permisos para realizar esta operación";
     static final Set<String> UPDATE_PERMISSIONS =
         names(PurchasingPermission.PURCHASES_UPDATE, PurchasingPermission.EXPENSES_UPDATE);
 

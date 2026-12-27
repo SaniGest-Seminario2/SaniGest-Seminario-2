@@ -7,15 +7,19 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.dtos.Report607;
 import com.sanigest.billing.dtos.Report608;
+import com.sanigest.billing.entity.It1Entries;
 import com.sanigest.billing.enums.VoidType;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -42,8 +46,10 @@ class SalesTaxReportFacadeTest {
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
     private final InvoiceSenderClient companies = mock(InvoiceSenderClient.class);
     private final SalesTaxReportService service = mock(SalesTaxReportService.class);
+    private final SalesIt1Service it1 = mock(SalesIt1Service.class);
+    private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     /** 31 de diciembre a las 22:00 en Santo Domingo: en UTC ya es enero. */
-    private final SalesTaxReportFacade facade = new SalesTaxReportFacade(permissions, companies, service,
+    private final SalesTaxReportFacade facade = new SalesTaxReportFacade(permissions, companies, service, it1, users,
         new BusinessCalendar(Clock.fixed(Instant.parse("2027-01-01T02:00:00Z"), ZoneOffset.UTC)));
 
     @BeforeEach
@@ -83,6 +89,22 @@ class SalesTaxReportFacadeTest {
         denies(() -> facade.sales(10, MONTH, TOKEN));
         denies(() -> facade.voided(10, MONTH, TOKEN));
         verifyNoInteractions(service, companies);
+    }
+
+    @Test
+    void theIt1IsReadLikeThe607AndSavedLikeAFile() {
+        var user = UUID.randomUUID();
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(user, "Ana"));
+        var entries = new It1Entries(null, null, 0, null, null, null, null, null, null, null, null, null);
+        facade.saveIt1(10, MONTH, entries, TOKEN);
+        verify(it1).save(10, MONTH, entries, user);
+        rejects(SalesTaxReportFacade.FUTURE_MONTH, () -> facade.saveIt1(10, MONTH.plusMonths(1), entries, TOKEN));
+        grant("REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ");
+        facade.it1(10, MONTH, TOKEN);
+        verify(it1).sales(10, MONTH);
+        denies(() -> facade.saveIt1(10, MONTH, entries, TOKEN));
+        grant("REPORTS_READ", "INVOICES_READ");
+        denies(() -> facade.it1(10, MONTH, TOKEN));
     }
 
     @Test

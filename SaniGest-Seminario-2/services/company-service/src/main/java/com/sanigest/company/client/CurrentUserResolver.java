@@ -49,7 +49,7 @@ public class CurrentUserResolver {
     private static final Logger log = LoggerFactory.getLogger(CurrentUserResolver.class);
 
     static final String EMAIL_MISMATCH =
-        "El correo de su sesión no coincide con su perfil. Cierre sesión e inicie sesión nuevamente";
+        "El correo de tu sesión no coincide con tu perfil. Cierra la sesión e iníciala de nuevo";
 
     private final UserServiceClient client;
     private final Supplier<Jwt> authenticatedJwt;
@@ -177,7 +177,7 @@ public class CurrentUserResolver {
         return switch (status.getCode()) {
             case UNAUTHENTICATED -> unauthenticated();
             case PERMISSION_DENIED -> new ServiceException(ErrorCode.PERMISSION_DENIED,
-                safeDescription(status, "No tiene permisos para realizar esta operación"));
+                safeDescription(status, "No tienes permisos para realizar esta operación"));
             case NOT_FOUND -> new ServiceException(ErrorCode.NOT_FOUND,
                 safeDescription(status, "Perfil de usuario no encontrado"));
             case UNAVAILABLE -> new ServiceException(ErrorCode.UNAVAILABLE,

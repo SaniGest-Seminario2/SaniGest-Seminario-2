@@ -4,6 +4,7 @@ import com.sanigest.contract.purchasing.v1.PurchaseTaxReportServiceGrpc;
 import com.sanigest.contract.purchasing.v1.Purchases606FileResponse;
 import com.sanigest.contract.purchasing.v1.Purchases606Request;
 import com.sanigest.contract.purchasing.v1.Purchases606Response;
+import com.sanigest.contract.purchasing.v1.PurchasesIt1Response;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.purchasing.metrics.PurchasingOperationMetrics;
@@ -26,6 +27,7 @@ public class TaxReportGrpcService extends PurchaseTaxReportServiceGrpc.PurchaseT
     private static final Logger log = LoggerFactory.getLogger(TaxReportGrpcService.class);
     private static final String GET = "GetPurchases606";
     private static final String EXPORT = "ExportPurchases606";
+    private static final String IT1 = "GetPurchasesIt1";
 
     private final TaxReportGrpcMapper mapper;
     private final Report606Facade reports;
@@ -47,6 +49,12 @@ public class TaxReportGrpcService extends PurchaseTaxReportServiceGrpc.PurchaseT
     public void exportPurchases606(Purchases606Request request, StreamObserver<Purchases606FileResponse> observer) {
         GrpcUnaryHandler.unary(log, EXPORT, observer, () -> mapper.toFile(
             reports.export(mapper.companyId(request), mapper.month(request), bearer())), listener(EXPORT));
+    }
+
+    @Override
+    public void getPurchasesIt1(Purchases606Request request, StreamObserver<PurchasesIt1Response> observer) {
+        GrpcUnaryHandler.unary(log, IT1, observer, () -> mapper.toResponse(
+            reports.it1(mapper.companyId(request), mapper.month(request), bearer())), listener(IT1));
     }
 
     private static String bearer() {
