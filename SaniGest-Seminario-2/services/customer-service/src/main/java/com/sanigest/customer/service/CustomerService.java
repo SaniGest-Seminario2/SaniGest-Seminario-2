@@ -37,7 +37,7 @@ public class CustomerService {
     public static final String NOT_FOUND = "El cliente no existe en la empresa";
     static final String DUPLICATE_TAX_ID = "Ya existe un cliente con ese documento en la empresa";
 
-    static final String VERSION_CONFLICT = "El cliente fue modificado por otro usuario; recárguelo antes de guardar";
+    static final String VERSION_CONFLICT = "El cliente fue modificado por otro usuario; recárgalo antes de guardar";
 
     private final CustomerRepository repository;
 

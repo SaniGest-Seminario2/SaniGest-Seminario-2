@@ -104,7 +104,7 @@ class CompanyGrpcServiceCreateInvitationTest {
     @CsvSource({
         "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
         "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debe verificar su correo electrónico",
+        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
         "NOT_FOUND,         NOT_FOUND,         Perfil de usuario no encontrado",
         "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
         "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
@@ -121,8 +121,8 @@ class CompanyGrpcServiceCreateInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "PERMISSION_DENIED, PERMISSION_DENIED, No tiene permisos para realizar esta operación",
-        "PERMISSION_DENIED, PERMISSION_DENIED, No tiene permisos para asignar el rol solicitado",
+        "PERMISSION_DENIED, PERMISSION_DENIED, No tienes permisos para realizar esta operación",
+        "PERMISSION_DENIED, PERMISSION_DENIED, No tienes permisos para asignar el rol solicitado",
         "INVALID_ARGUMENT,  INVALID_ARGUMENT,  El rol OWNER no puede asignarse mediante invitaciones",
         "INVALID_ARGUMENT,  INVALID_ARGUMENT,  No puede invitarse a sí mismo",
         "ALREADY_EXISTS,    ALREADY_EXISTS,    Ya existe una invitación pendiente para este correo en la empresa",

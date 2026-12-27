@@ -25,7 +25,7 @@ import { Receptions } from './PurchaseReceptions'
 import { PurchasesGuard } from './PurchasesGuard'
 import { PURCHASES_DESCRIPTION, PURCHASES_TITLE } from './PurchasesListPage'
 import { PurchaseStatusBadge } from './PurchaseStatusBadge'
-import { DOCUMENTS_TEXT, Payments } from './PurchaseTabs'
+import { Payments } from './PurchaseTabs'
 import { PurchaseNotes } from './SupplierNotesTab'
 import styles from './PurchaseDetailPage.module.css'
 
@@ -35,7 +35,6 @@ const TABS = [
   { id: 'receptions', label: 'Recepciones' },
   { id: 'payments', label: 'Pagos' },
   { id: 'notes', label: 'Notas del proveedor' },
-  { id: 'documents', label: 'Documentos' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -114,7 +113,6 @@ function TabContent({ tab, purchase }: { tab: TabId; purchase: PurchaseDetail })
     case 'receptions': return <Receptions purchase={purchase} />
     case 'payments': return <Payments purchase={purchase} />
     case 'notes': return <PurchaseNotes purchase={purchase} />
-    case 'documents': return <p>{DOCUMENTS_TEXT}</p>
   }
 }
 

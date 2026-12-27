@@ -60,7 +60,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class InvitationManagementService {
 
     static final String NOT_FOUND = "Invitación no encontrada";
-    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; intente nuevamente";
+    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; inténtalo de nuevo";
     static final String COOLDOWN = "Debe esperar antes de volver a enviar esta invitación";
     static final String MAX_RESENDS = "Se alcanzó el máximo de reenvíos; revoque la invitación y cree una nueva";
     static final int MAX_RECIPIENT_INVITATIONS = 100;

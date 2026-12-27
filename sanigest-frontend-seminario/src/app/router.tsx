@@ -38,7 +38,7 @@ import { NewRecurringRoute } from '@/features/recurring-invoices/NewRecurringPag
 import { RecurringDetailRoute } from '@/features/recurring-invoices/RecurringDetailPage'
 import { RecurringListRoute } from '@/features/recurring-invoices/RecurringListPage'
 import { DashboardRoute } from '@/features/dashboard/DashboardPage'
-import { Report606Route, ReportsIndexRoute, ReportsRoute, SalesFormatRoute } from '@/features/reports/ReportsPage'
+import { It1Route, Report606Route, ReportsIndexRoute, ReportsRoute, SalesFormatRoute } from '@/features/reports/ReportsPage'
 import { SaleDetailRoute } from '@/features/sales/SaleDetailPage'
 import { SalesListRoute } from '@/features/sales/SalesListPage'
 import { CashRoute } from '@/features/cash/CashPage'
@@ -193,6 +193,8 @@ export const routes: RouteObject[] = [
               // Además, INVOICES_READ y PAYMENTS_READ.
               { path: 'reports/607', element: <SalesFormatRoute /> },
               { path: 'reports/608', element: <SalesFormatRoute /> },
+              // Los permisos del 606 y del 607.
+              { path: 'reports/it1', element: <It1Route /> },
               // Detrás de VITE_FEATURE_CASH: con el flag apagado responde "Página no encontrada".
               { path: 'cash', element: <CashRoute /> },
               { path: 'cash/sessions', element: <CashSessionsRoute /> },

@@ -98,6 +98,7 @@ class MovementServiceIntegrationTest {
                 "movement_sequences", "invoice_sequences", "ncf_sequences", "payment_sequences")) {
             jdbc.update("DELETE FROM " + table);
         }
+        NcfRanges.load(jdbc);
         consumer = new SupplierPaymentConsumer(Mockito.mock(MessagingService.class), supplierPayments,
             SupplierPaymentRegisteredEvent.DEFAULT_TOPIC, ConsumerOptions.defaults());
     }

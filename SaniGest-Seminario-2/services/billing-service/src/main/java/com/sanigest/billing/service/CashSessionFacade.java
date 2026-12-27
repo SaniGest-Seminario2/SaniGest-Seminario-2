@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class CashSessionFacade {
 
-    static final String DUPLICATE_SUBMISSION = "La operación ya se está registrando; recargue la caja";
+    static final String DUPLICATE_SUBMISSION = "La operación ya se está registrando; recarga la caja";
     private static final String OPERATE = BillingPermission.PAYMENTS_CREATE.name();
     private static final String READ_ALL = BillingPermission.CASH_SESSIONS_READ.name();
 

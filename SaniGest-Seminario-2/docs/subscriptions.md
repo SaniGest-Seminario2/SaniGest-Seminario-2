@@ -121,11 +121,11 @@ Pro ahora, o `null`. El mismo `POST .../checkouts` con `PRO` abre ese pago (`upg
 `docker compose up` activa la pasarela simulada (`compose.override.yml`). En la app: al registrar una empresa
 (**Elige cómo empezar**: prueba gratis o pagar) y, después, en **Empresa y equipo → Suscripción**.
 
-| Tarjeta simulada | Resultado |
+| Tarjeta | Resultado |
 |---|---|
-| `APPROVED` | Paga ahora y en cada renovación |
-| `DECLINED` | Rechazo por fondos insuficientes |
-| `RENEWAL_FAILS` | Paga ahora; la renovación se rechaza |
+| Visa 4242 (`APPROVED`) | Paga ahora y en cada renovación |
+| Visa 0002 (`DECLINED`) | Rechazo por fondos insuficientes |
+| Mastercard 0341 (`RENEWAL_FAILS`) | Paga ahora; la renovación se rechaza |
 
 Para ver el ciclo en minutos, en `.env`:
 

@@ -54,22 +54,22 @@ export type UnwrapResult<T> = { data: T } | { error: ApiError }
  * (no revela si el recurso existe), y las respuestas que no son ApiResponse no traen ninguno confiable.
  */
 const GENERIC_MESSAGES: Readonly<Record<string, string>> = {
-  FETCH_ERROR: 'No hay conexión con el servidor. Verifique su conexión e intente nuevamente.',
-  PARSE_ERROR: 'Ocurrió un error inesperado. Intente nuevamente.',
+  FETCH_ERROR: 'No hay conexión. Verifica tu internet e inténtalo de nuevo.',
+  PARSE_ERROR: 'Ocurrió un error inesperado. Inténtalo de nuevo.',
   TIMEOUT_ERROR: 'La operación tardó demasiado en responder.',
   400: 'Los datos enviados no son válidos.',
-  401: 'Su sesión expiró. Inicie sesión nuevamente.',
-  403: 'No tiene permiso para realizar esta acción.',
+  401: 'Tu sesión expiró. Inicia sesión de nuevo.',
+  403: 'No tienes permiso para realizar esta acción.',
   404: 'No se encontró el recurso solicitado.',
   409: 'La operación entra en conflicto con el estado actual de los datos.',
   415: 'Tipo de contenido no soportado.',
-  429: 'Demasiadas solicitudes. Espere un momento e intente nuevamente.',
-  502: 'El servicio no está disponible en este momento. Intente más tarde.',
-  503: 'El servicio no está disponible en este momento. Intente más tarde.',
+  429: 'Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.',
+  502: 'El servicio no está disponible en este momento. Inténtalo más tarde.',
+  503: 'El servicio no está disponible en este momento. Inténtalo más tarde.',
   504: 'La operación tardó demasiado en responder.',
 }
 
-const UNEXPECTED_MESSAGE = 'Ocurrió un error inesperado. Intente nuevamente.'
+const UNEXPECTED_MESSAGE = 'Ocurrió un error inesperado. Inténtalo de nuevo.'
 
 /** Estados en los que el detalle del backend es específico y apto para el usuario. */
 const DETAILED_STATUSES: ReadonlySet<number> = new Set([400, 415, 429])

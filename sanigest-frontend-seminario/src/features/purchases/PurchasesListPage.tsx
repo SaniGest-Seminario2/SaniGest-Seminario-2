@@ -23,7 +23,7 @@ import { PurchaseStatusBadge } from './PurchaseStatusBadge'
 export const PURCHASES_TITLE = 'Compras y gastos'
 export const PURCHASES_DESCRIPTION = 'Control de adquisiciones y obligaciones comerciales.'
 const PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de compras y gastos aún no está disponible.'
+const NOT_AVAILABLE = 'El listado de compras y gastos no está disponible en este momento.'
 const EMPTY = 'No hay operaciones para mostrar'
 export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
 

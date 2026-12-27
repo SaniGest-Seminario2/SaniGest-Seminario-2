@@ -156,7 +156,7 @@ describe('SuppliersListPage', () => {
     let calls = 0
     server.use(http.get(apiUrl('/companies/:id/suppliers'), () => { calls++; return fail(404, 'No encontrado') }))
     renderAt()
-    expect((await screen.findByRole('alert')).textContent).toContain('El listado de proveedores aún no está disponible.')
+    expect((await screen.findByRole('alert')).textContent).toContain('El listado de proveedores no está disponible en este momento.')
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     await waitFor(() => expect(calls).toBe(2))
   })

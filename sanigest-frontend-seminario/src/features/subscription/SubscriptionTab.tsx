@@ -102,7 +102,7 @@ export function SubscriptionTab() {
         </div>
         {subscription.paymentsAvailable || suspended
           ? <p>{summary(subscription)}</p>
-          : <Alert>Los pagos con tarjeta aún no están disponibles. Mientras tanto puedes usar SaniGest sin límites de tiempo.</Alert>}
+          : <Alert>El pago con tarjeta no está disponible en este momento. Mientras tanto, tu empresa sigue activa y no se te cobrará.</Alert>}
         {!canManage && !suspended && <Alert>Solo el propietario de la empresa puede pagar o cambiar el plan.</Alert>}
         {starting.error && <Alert variant="error">{getErrorMessage(starting.error, { 409: 'La empresa ya tiene una suscripción activa.' })}</Alert>}
         {renewal.error && <Alert variant="error">{getErrorMessage(renewal.error, { 409: 'La suscripción ya no está activa: elige un plan y paga.' })}</Alert>}

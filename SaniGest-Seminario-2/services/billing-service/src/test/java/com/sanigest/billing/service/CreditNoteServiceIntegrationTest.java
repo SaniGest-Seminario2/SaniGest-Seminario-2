@@ -87,6 +87,7 @@ class CreditNoteServiceIntegrationTest {
         for (var table : List.of("invoice_sequences", "ncf_sequences", "invoice_usage", "outbox_events")) {
             jdbc.update("DELETE FROM " + table);
         }
+        NcfRanges.load(jdbc);
     }
 
     /** Las demás clases borran las facturas: una nota las retendría. */

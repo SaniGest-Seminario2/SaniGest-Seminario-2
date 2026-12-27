@@ -34,7 +34,7 @@ export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta"
 export const SEARCH_PLACEHOLDER = 'Buscar número, NCF o cliente'
 export const DRAFTS_DONT_COUNT = 'Los borradores no suman'
 const PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de facturas aún no está disponible.'
+const NOT_AVAILABLE = 'El listado de facturas no está disponible en este momento.'
 
 type Filters = { status: InvoiceStatusFilter; paymentCondition: PaymentCondition }
 const FILTERS = { status: STATUS_FILTERS, paymentCondition: PAYMENT_CONDITIONS } as const

@@ -1,6 +1,7 @@
 # API de reportes financieros
 
-Los formatos de la DGII tienen sus propios documentos: [606](tax-report-606.md) y [607 y 608](tax-report-607-608.md).
+Los formatos de la DGII tienen sus propios documentos: [606](tax-report-606.md),
+[607 y 608](tax-report-607-608.md) e [IT-1](tax-report-it1.md).
 
 Pantalla del frontend: `/reports` (Estado de resultados y Flujo de efectivo). El gateway arma cada reporte; no hay un
 servicio propio.

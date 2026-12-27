@@ -7,7 +7,7 @@ import type { CreatePaymentRequest, ReceivableDetail } from './model/types'
 
 export const CHANGED = 'La factura cambió; revisa el saldo.'
 export const ALREADY_PAID = 'Esta factura ya está pagada.'
-export const UNCERTAIN = 'No sabemos si el cobro se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
+export const UNCERTAIN = 'No sabemos si el cobro se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
 
 const CONFIG: PaymentModalConfig<ReceivableDetail, CreatePaymentRequest> = {
   texts: {

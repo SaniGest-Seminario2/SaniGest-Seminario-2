@@ -14,7 +14,7 @@ final class RemoteErrors {
 
     private static final Logger log = LoggerFactory.getLogger(RemoteErrors.class);
 
-    static final String DENIED = "No tiene permisos para realizar esta operación";
+    static final String DENIED = "No tienes permisos para realizar esta operación";
 
     private RemoteErrors() {}
 

@@ -75,7 +75,7 @@ gateway (cada servicio aplica sus reglas y analítica se llena por los eventos):
 
 - **Usuarios** (Keycloak, correo verificado, contraseña `SaniGestDemo2026` para todos):
 
-  | Correo | Rol en Comercial Demo |
+  | Correo | Rol en Suministros Faro Este |
   |---|---|
   | `demo@sanigest.local` | OWNER |
   | `admin@sanigest.local` | ADMIN |
@@ -90,18 +90,26 @@ gateway (cada servicio aplica sus reglas y analítica se llena por los eventos):
 
   Cada miembro entra por invitación del dueño y la acepta, así que los correos quedan en Mailpit
   (http://localhost:8025).
-- **Empresa Comercial Demo**: 5 clientes, 7 productos y servicios, 3 proveedores y 90 días de facturas, compras,
-  gastos y activos (con stock, NCF, cuentas por cobrar y por pagar).
-- **Cobros y pagos**: parte de las facturas y compras a crédito quedan pagadas, otras parciales y otras pendientes
-  (algunas vencidas).
-- **Caja**: un turno del cajero por día de arranque, con algunos cobros y cerrado cuadrado (los turnos no se pueden
-  fechar en el pasado).
+- **Empresa Suministros Faro Este**: tienda de suministros de oficina con 10 clientes, 13 proveedores, 10 artículos y tres meses completos
+  de historia, más el actual. Lo que pasa cada día está en [plan.py](../infrastructure/dev-seed/plan.py) y cuadra entre módulos: se
+  compra lo que se vende, a quien lo vende; el efectivo y las tarjetas se depositan; y cada usuario registra lo que le toca.
+- **Fiscal**: NCF con sus rangos, comprobantes tradicionales hasta el mes anterior y e-CF (DGII simulada) desde el actual, retenciones a
+  proveedores y de clientes, y el pago del IR-17 y del IT-1 del mes anterior.
+- **Cobros y pagos**: saldos iniciales, pagos completos y parciales, y un cliente que no paga, para ver cuentas vencidas.
+- **Con fecha de hoy**, porque no admiten otra: un turno de caja por día de arranque y, una sola vez, cotizaciones, facturas recurrentes,
+  una nota de crédito, una recepción parcial y e-CF recibidos. También se concilia el banco y se cierran los meses hasta hace dos.
+- **Todo es ficticio**: los RNC y las cédulas tienen un dígito verificador válido, pero son inventados (empiezan por 199 y 999).
 
-Es idempotente: en los arranques siguientes solo completa lo que falte. La primera vez tarda unos 5–8 minutos porque
+Es idempotente: en los arranques siguientes solo completa lo que falte. La primera vez tarda unos 10–15 minutos porque
 respeta el límite de escrituras del gateway; el progreso se ve con `docker compose logs -f dev-seed`. Variables
 opcionales en `.env`: `DEV_SEED_ENABLED=false` (no ejecutarlo), `DEV_SEED_EMAIL`, `DEV_SEED_PASSWORD`,
-`DEV_SEED_DAYS`. Producción no lo carga: usa `-f compose.yml -f compose.prod.yml`. El cliente `sanigest-dev-seeder`
+`DEV_SEED_MONTHS` (meses de historia). Producción no lo carga: usa `-f compose.yml -f compose.prod.yml`. El cliente `sanigest-dev-seeder`
 (con direct grants) y estos usuarios solo existen en el Keycloak local.
+
+### Rehacer los datos
+
+La semilla no toca la empresa "Comercial Demo" que creaba antes: deja la nueva al lado. Para empezar de cero, `docker compose
+down -v` y `docker compose up -d`. Borra **todas** las bases locales, no solo la demo.
 
 ## Comandos útiles
 

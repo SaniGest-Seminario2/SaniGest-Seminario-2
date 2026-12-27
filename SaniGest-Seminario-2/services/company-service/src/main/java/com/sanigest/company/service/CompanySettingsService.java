@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CompanySettingsService {
 
     static final String VERSION_CONFLICT =
-        "La configuración fue modificada por otro usuario; recárguela antes de guardar";
+        "La configuración fue modificada por otro usuario; recárgala antes de guardar";
 
     private final CompanySettingsRepository settings;
     private final CompanyRepository companies;

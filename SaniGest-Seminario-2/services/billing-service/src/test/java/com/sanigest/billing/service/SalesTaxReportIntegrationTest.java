@@ -16,6 +16,7 @@ import com.sanigest.billing.dtos.Report607;
 import com.sanigest.billing.dtos.Report607.Kind;
 import com.sanigest.billing.dtos.Report607.Problem;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.entity.It1Entries;
 import com.sanigest.billing.entity.SaleTaxes;
 import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
@@ -60,6 +61,7 @@ class SalesTaxReportIntegrationTest {
     private static final InvoiceIssuer ELECTRONIC = new InvoiceIssuer("Ferretería Central", RNC, true);
 
     @Autowired private SalesTaxReportService reports;
+    @Autowired private SalesIt1Service it1;
     @Autowired private InvoiceService invoices;
     @Autowired private CreditNoteService notes;
     @Autowired private ReceivableService receivables;
@@ -72,13 +74,14 @@ class SalesTaxReportIntegrationTest {
     void clean() {
         Invoices.insertAccounts(jdbc);
         for (var table : List.of("invoice_payments", "payment_sequences", "credit_note_lines", "credit_notes",
-                "credit_note_sequences", "electronic_simulations", "electronic_invoices")) {
+                "credit_note_sequences", "it1_drafts", "electronic_simulations", "electronic_invoices")) {
             jdbc.update("DELETE FROM " + table);
         }
         repository.deleteAll();
         for (var table : List.of("invoice_sequences", "ncf_sequences", "ncf_voids", "invoice_usage", "outbox_events")) {
             jdbc.update("DELETE FROM " + table);
         }
+        NcfRanges.load(jdbc);
     }
 
     /** Las demás clases borran las facturas: una nota las retendría. */
@@ -281,5 +284,83 @@ class SalesTaxReportIntegrationTest {
         assertEquals("DGII_F_608_401007551_202611.TXT", file.name());
         assertEquals("608|401007551|202611|2\r\nB0200000001|20261130|10\r\nB0200000002|20261130|10", file.content());
         assertEquals(LocalDate.parse("2026-12-01"), reports.voided(10, DECEMBER, RNC).ranges().getFirst().voidedOn());
+    }
+
+    private Invoice sell(String date, String price, String rate, IncomeType incomeType) {
+        var issueDate = LocalDate.parse(date);
+        return invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, CUSTOMER, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CREDIT, issueDate, issueDate.plusDays(30), null, InvoiceStatus.ISSUED,
+            List.of(new InvoiceLineCommand(PRODUCT, BigDecimal.ONE, new BigDecimal(price), BigDecimal.ZERO, new BigDecimal(rate),
+                rate.equals("0"))), null, incomeType, null), UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
+    }
+
+    @Test
+    void theIt1SplitsTheSalesByReceiptIncomeAndRateWithElectronicOnes() {
+        sell("2026-12-02", "1000", "18", null);
+        sell("2026-12-03", "500", "16", null);
+        sell("2026-12-04", "300", "0", IncomeType.RENTAL);
+        sell("2026-12-05", "2000", "18", IncomeType.ASSET_SALE);
+        sequences.setRange(10, "E32", 1, 100, null);
+        issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITHOUT_TAX_ID, "2026-12-06", "100", PaymentMethod.CASH, ELECTRONIC);
+        sell("2026-11-30", "9999", "18", null);
+
+        var sales = it1.sales(10, DECEMBER);
+
+        assertEquals(4, sales.fiscalCredit().count());
+        assertMoney("3800", sales.fiscalCredit().amount());
+        assertEquals(1, sales.consumer().count());
+        assertMoney("1100", sales.bases().taxed18());
+        assertMoney("500", sales.bases().taxed16());
+        assertMoney("2000", sales.bases().assetSales());
+        assertMoney("300", sales.bases().exempt());
+        assertMoney("638", sales.bases().itbis());
+        assertMoney("118", sales.paymentForms().cash());
+        assertMoney("1600", sales.income().get(IncomeType.OPERATIONS));
+        assertMoney("300", sales.income().get(IncomeType.RENTAL));
+        assertEquals(3, sales.income().size());
+        assertEquals(0, it1.sales(11, DECEMBER).fiscalCredit().count());
+    }
+
+    @Test
+    void aLateCreditNoteDoesNotReduceTheIt1Bases() {
+        credit(sell("2026-12-02", "1000", "18", null), CashPayment.NONE);
+        credit(sell("2026-10-01", "400", "18", null), CashPayment.NONE);
+        sell("2026-12-10", "700", "18", null);
+
+        var sales = it1.sales(10, DECEMBER);
+
+        assertEquals(2, sales.creditNotes().count());
+        assertMoney("1400", sales.creditNotes().amount());
+        assertEquals(1, sales.lateCreditNotes().count());
+        assertMoney("400", sales.lateCreditNotes().amount());
+        assertMoney("700", sales.bases().taxed18());
+        assertMoney("126", sales.bases().itbis());
+        assertMoney("700", sales.income().get(IncomeType.OPERATIONS));
+    }
+
+    @Test
+    void theIt1TakesWhatTheCustomersWithheldInTheMonth() {
+        collect(sell("2026-11-05", "1000", "18", null), "1180", "2026-12-15", "0", "54");
+        assertMoney("54", it1.sales(10, DECEMBER).itbisWithheld());
+        assertMoney("0", it1.sales(10, NOVEMBER).itbisWithheld());
+    }
+
+    @Test
+    void theDraftIsReplacedAndItsCreditCarriesToTheNextMonth() {
+        it1.save(10, NOVEMBER, entries("10", "80"), ACTOR);
+        it1.save(10, NOVEMBER, entries("20", "75.50"), ACTOR);
+
+        var november = it1.sales(10, NOVEMBER);
+        assertMoney("20", november.draft().getEntries().importItbis());
+        assertNull(november.carriedCredit());
+        var december = it1.sales(10, DECEMBER);
+        assertNull(december.draft());
+        assertMoney("75.50", december.carriedCredit());
+        assertNull(it1.sales(11, DECEMBER).carriedCredit());
+    }
+
+    private static It1Entries entries(String importItbis, String newCredit) {
+        return new It1Entries(new BigDecimal(importItbis), null, 0, null, null, null, null, null, null, null, null,
+            new BigDecimal(newCredit));
     }
 }

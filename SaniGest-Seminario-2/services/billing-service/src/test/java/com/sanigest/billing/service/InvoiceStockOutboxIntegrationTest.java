@@ -47,6 +47,7 @@ class InvoiceStockOutboxIntegrationTest {
         repository.deleteAll();
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
+        NcfRanges.load(jdbc);
         jdbc.update("TRUNCATE outbox_events");
     }
 

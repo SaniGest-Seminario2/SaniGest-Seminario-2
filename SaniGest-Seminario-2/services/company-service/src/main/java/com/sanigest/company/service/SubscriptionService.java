@@ -45,12 +45,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class SubscriptionService {
 
     static final String ALREADY_ACTIVE = "La empresa ya tiene una suscripción activa";
-    static final String NOT_RENEWABLE = "La suscripción no está activa: elija un plan y pague para reactivarla";
+    static final String NOT_RENEWABLE = "La suscripción no está activa: elige un plan y paga para reactivarla";
     static final String CHECKOUT_EXPIRED = "checkoutId: El pago venció; inícielo de nuevo";
     static final String ASSISTANT_EXHAUSTED = "La empresa ya usó las %d preguntas al asistente que incluye su plan este mes";
     static final String ASSISTANT_READ_ONLY = "La empresa está en solo lectura: el asistente vuelve al reactivarla";
     static final String SUSPENDED = "SaniGest suspendió esta empresa: no se puede pagar hasta que la reactive";
-    static final String MESSAGE_LENGTH = "message: Escriba el mensaje, de 10 a 1000 caracteres";
+    static final String MESSAGE_LENGTH = "message: Escribe el mensaje, de 10 a 1000 caracteres";
     static final String SUPPORT_COOLDOWN = "Ya envió un mensaje hace poco: espere unos minutos para enviar otro";
     private static final int MIN_MESSAGE = 10;
     private static final int MAX_MESSAGE = 1000;

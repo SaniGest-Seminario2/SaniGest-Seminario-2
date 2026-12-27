@@ -13,7 +13,7 @@ import { SUPPLIER_STATUSES, type SupplierListItem, type SupplierStatus } from '.
 import { SuppliersGuard } from './SuppliersGuard'
 
 export const SUPPLIERS_PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de proveedores aún no está disponible.'
+const NOT_AVAILABLE = 'El listado de proveedores no está disponible en este momento.'
 const EMPTY = '—'
 
 const STATUS_OPTIONS = [

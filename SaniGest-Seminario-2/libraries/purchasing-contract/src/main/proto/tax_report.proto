@@ -14,6 +14,37 @@ service PurchaseTaxReportService {
   rpc GetPurchases606(Purchases606Request) returns (Purchases606Response);
   // El TXT para la Oficina Virtual, con las filas sin problemas. INVALID_ARGUMENT si no queda ninguna.
   rpc ExportPurchases606(Purchases606Request) returns (Purchases606FileResponse);
+  // Lo que el IT-1 toma de las compras y los pagos. Ver docs/tax-report-it1.md.
+  rpc GetPurchasesIt1(Purchases606Request) returns (PurchasesIt1Response);
+}
+
+// ITBIS de las compras del mes repartido en las dos columnas del Anexo A.
+message ItbisSplit {
+  string goods = 1;                           // "Compras locales"
+  string services = 2;
+}
+
+// Solo las filas que van en el archivo del 606: la DGII no admite más adelanto que el reportado allí. Las notas de crédito
+// restan y los comprobantes reenviados no cuentan.
+message PurchasesIt1Response {
+  string month = 1;
+  ItbisSplit to_cost = 2;                     // Llevado al costo: no deducible
+  ItbisSplit deductible = 3;                  // Sin lo proporcional
+  ItbisSplit proportional = 4;
+  string left_out = 5;                        // ITBIS por adelantar de las filas del 606 con problemas
+  int32 drafts = 6;
+  WithheldIt1 withheld = 7;
+}
+
+// ITBIS retenido a proveedores en los pagos del mes, por casilla del IT-1. Suma todo lo retenido.
+message WithheldIt1 {
+  string individuals = 1;                     // Servicios de personas físicas
+  string companies_full = 2;                  // Seguridad y vigilancia (Norma 07-09)
+  string companies_partial = 3;               // Servicios profesionales y alquiler (Norma 02-05)
+  string simplified_18 = 4;                   // Acogidos al RST, por tasa de la operación
+  string simplified_16 = 5;
+  string informal_18 = 6;                     // Bienes con comprobante de compras, por tasa de la operación
+  string informal_16 = 7;
 }
 
 message Purchases606Request {

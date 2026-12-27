@@ -3,10 +3,13 @@ package com.sanigest.billing.grpc;
 import com.sanigest.billing.mappers.TaxReportGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
 import com.sanigest.billing.service.SalesTaxReportFacade;
+import com.sanigest.contract.billing.v1.It1Draft;
 import com.sanigest.contract.billing.v1.Sales607Response;
+import com.sanigest.contract.billing.v1.SalesIt1Response;
 import com.sanigest.contract.billing.v1.SalesTaxReportFileResponse;
 import com.sanigest.contract.billing.v1.SalesTaxReportRequest;
 import com.sanigest.contract.billing.v1.SalesTaxReportServiceGrpc;
+import com.sanigest.contract.billing.v1.SaveIt1DraftRequest;
 import com.sanigest.contract.billing.v1.Voided608Response;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
@@ -29,6 +32,8 @@ public class TaxReportGrpcService extends SalesTaxReportServiceGrpc.SalesTaxRepo
     private static final String EXPORT_607 = "ExportSales607";
     private static final String GET_608 = "GetVoided608";
     private static final String EXPORT_608 = "ExportVoided608";
+    private static final String GET_IT1 = "GetSalesIt1";
+    private static final String SAVE_IT1 = "SaveIt1Draft";
 
     private final TaxReportGrpcMapper mapper;
     private final SalesTaxReportFacade reports;
@@ -62,6 +67,19 @@ public class TaxReportGrpcService extends SalesTaxReportServiceGrpc.SalesTaxRepo
     public void exportVoided608(SalesTaxReportRequest request, StreamObserver<SalesTaxReportFileResponse> observer) {
         GrpcUnaryHandler.unary(log, EXPORT_608, observer, () -> mapper.toResponse(
             reports.exportVoided(mapper.companyId(request), mapper.month(request), bearer())), listener(EXPORT_608));
+    }
+
+    @Override
+    public void getSalesIt1(SalesTaxReportRequest request, StreamObserver<SalesIt1Response> observer) {
+        GrpcUnaryHandler.unary(log, GET_IT1, observer, () -> mapper.toResponse(
+            reports.it1(mapper.companyId(request), mapper.month(request), bearer())), listener(GET_IT1));
+    }
+
+    @Override
+    public void saveIt1Draft(SaveIt1DraftRequest request, StreamObserver<It1Draft> observer) {
+        GrpcUnaryHandler.unary(log, SAVE_IT1, observer, () -> mapper.toDraft(reports.saveIt1(
+            mapper.companyId(request.getCompanyId()), mapper.month(request.getMonth()), mapper.toEntries(request.getDraft()),
+            bearer())), listener(SAVE_IT1));
     }
 
     private static String bearer() {

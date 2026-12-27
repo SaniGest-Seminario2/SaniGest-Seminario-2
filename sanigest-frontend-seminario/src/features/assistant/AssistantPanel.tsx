@@ -90,7 +90,7 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
             {getErrorMessage(error)} <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
           </Alert>
         )}
-        {data && !available && <Alert>El asistente todavía no está configurado en este servidor.</Alert>}
+        {data && !available && <Alert>El asistente no está disponible en este momento.</Alert>}
         {data && (showTopics
           ? <Topics topics={data.topics} disabled={busy || !available} onChoose={choose} />
           : empty && (

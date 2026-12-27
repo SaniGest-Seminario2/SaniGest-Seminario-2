@@ -35,7 +35,7 @@ export const NOTHING_PENDING = 'No queda nada por conciliar en este período.'
 export const DELETE_LABEL = 'Eliminar líneas sin conciliar'
 export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
 export const TOO_LONG = 'El período no puede superar 3 meses.'
-const UNCERTAIN = 'El servidor tardó demasiado en responder. Actualizamos la lista: comprueba si el cambio se aplicó.'
+const UNCERTAIN = 'La conexión tardó demasiado. Actualizamos la lista: comprueba si el cambio se aplicó.'
 const PAGE_SIZE = 20
 const PENDING_SIZE = 10
 const VIEWS = { PENDING: 'Por conciliar', RECONCILED: 'Conciliadas', ALL: 'Todas' } as const
@@ -178,7 +178,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
 
   return (
     <>
-      <PageHeader title={TITLE} description="Compara el estado de cuenta del banco con lo que registraste en SaniGest."
+      <PageHeader title={TITLE} description="Compara el estado de cuenta del banco con tus ingresos y egresos registrados."
         actions={(
           <>
             <LinkButton to="/movements">Ingresos y egresos</LinkButton>
@@ -196,7 +196,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
         { label: 'Líneas por conciliar', value: summary && !noLines ? number.format(summary.pendingLines) : undefined },
         { label: 'Movimientos por conciliar', value: summary && number.format(summary.pendingMovements) },
         { label: 'Neto según el banco', value: summary && !noLines ? formatMoney(summary.statementNet) : undefined },
-        { label: 'Neto según SaniGest', value: summary && formatMoney(summary.movementsNet) },
+        { label: 'Neto según tus registros', value: summary && formatMoney(summary.movementsNet) },
         { label: 'Diferencia', value: summary && !noLines ? formatMoney(summary.difference) : undefined },
       ]} />
       {problem && <div className={styles.notice}><Alert variant="error">{problem}</Alert></div>}
@@ -285,7 +285,7 @@ function PendingMovements({ scope }: { scope: AccountPeriod }) {
   const { data, error, isFetching, refetch } = useGetUnreconciledMovementsQuery({ ...scope, page, size: PENDING_SIZE })
   return (
     <section className={styles.section} aria-label="Movimientos sin conciliar">
-      <h2>Movimientos de SaniGest sin conciliar</h2>
+      <h2>Movimientos registrados sin conciliar</h2>
       <ListPanel caption="Movimientos sin conciliar" filter={[]}
         note="Si el banco no los trae, pueden llegar en el próximo estado de cuenta, como un cheque sin cobrar, o estar registrados por error."
         columns={MOVEMENT_COLUMNS} rowKey={(m) => m.id} data={data} showTotal

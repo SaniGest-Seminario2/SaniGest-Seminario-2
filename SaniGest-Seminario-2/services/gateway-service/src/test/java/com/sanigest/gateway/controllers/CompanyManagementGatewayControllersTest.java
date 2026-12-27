@@ -349,7 +349,7 @@ class CompanyManagementGatewayControllersTest {
             .expectBody().jsonPath("$.data").isEqualTo("invitationId: Debe ser un UUID válido");
         assertTrue(received.isEmpty());
 
-        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a su cuenta"));
+        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a tu cuenta"));
         post("/invitations/" + INVITATION + "/decline").expectStatus().isForbidden();
         failWith.set(Status.INVALID_ARGUMENT.withDescription("La invitación ya fue aceptada"));
         post("/invitations/" + INVITATION + "/decline").expectStatus().isBadRequest();

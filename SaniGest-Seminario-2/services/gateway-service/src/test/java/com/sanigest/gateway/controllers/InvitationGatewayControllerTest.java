@@ -338,7 +338,7 @@ class InvitationGatewayControllerTest {
 
     @Test
     void invalidInvitationIsAUniformForbiddenWithoutDetails() {
-        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a su cuenta"));
+        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a tu cuenta"));
 
         web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isForbidden()

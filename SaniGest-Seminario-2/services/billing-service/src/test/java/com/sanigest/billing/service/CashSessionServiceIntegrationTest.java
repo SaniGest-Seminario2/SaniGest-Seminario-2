@@ -71,6 +71,7 @@ class CashSessionServiceIntegrationTest {
         jdbc.update("DELETE FROM cash_sequences");
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
+        NcfRanges.load(jdbc);
         jdbc.update("DELETE FROM payment_sequences");
     }
 

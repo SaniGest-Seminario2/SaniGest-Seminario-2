@@ -48,8 +48,9 @@ public class PurchaseService {
 
     /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
     public static final String NOT_FOUND = "El registro no existe en la empresa";
-    static final String VERSION_CONFLICT = "El registro fue modificado por otro usuario; recárguelo antes de guardar";
+    static final String VERSION_CONFLICT = "El registro fue modificado por otro usuario; recárgalo antes de guardar";
     static final String ALREADY_REGISTERED = "El registro ya fue registrado y no se puede editar";
+    static final String NCF_REPEATED = "ncf: Ya está registrado con este proveedor en %s";
     static final String SUPPLIER_NOT_FOUND = "supplierId: El proveedor no existe en la empresa";
     static final String SUPPLIER_INACTIVE = "supplierId: El proveedor está inactivo";
 
@@ -88,6 +89,7 @@ public class PurchaseService {
         }
         var values = command.values();
         String supplierName = activeSupplierName(values.companyId(), values.supplierId());
+        requireNewNcf(values, command.idempotencyKey());
         var purchase = Purchase.create(values, numbers.next(values.companyId()), supplierName, productNames,
             command.idempotencyKey(), actorId);
         withhold(values, purchase);
@@ -127,6 +129,7 @@ public class PurchaseService {
             throw alreadyRegistered();
         }
         var values = command.values();
+        requireNewNcf(values, null);
         purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), productNames);
         withhold(values, purchase);
         var saved = repository.saveAndFlush(purchase);
@@ -146,6 +149,23 @@ public class PurchaseService {
         var page = repository.findAll(PurchaseSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
         return new PurchasePage<>(PageResult.of(page, mapper), repository.totals(query));
+    }
+
+    /**
+     * Un proveedor no repite un NCF: registrar dos veces la misma factura duplicaría la deuda, las existencias y el ITBIS. Un
+     * borrador sí puede llevarlo. El bloqueo pone en fila dos registros simultáneos.
+     *
+     * @param idempotencyKey la del alta: su propio reintento no es un duplicado
+     */
+    private void requireNewNcf(PurchaseCommand values, UUID idempotencyKey) {
+        if (values.status() != PurchaseStatus.REGISTERED || values.ncf() == null) return;
+        repository.lock("purchase-ncf:" + values.companyId() + ":" + values.supplierId() + ":" + values.ncf());
+        repository.findFirstByCompanyIdAndSupplierIdAndNcfAndStatus(values.companyId(), values.supplierId(), values.ncf(),
+                PurchaseStatus.REGISTERED)
+            .filter(p -> idempotencyKey == null || !idempotencyKey.equals(p.getIdempotencyKey()))
+            .ifPresent(p -> {
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NCF_REPEATED.formatted(p.getNumber()));
+            });
     }
 
     private void registered(Purchase saved) {

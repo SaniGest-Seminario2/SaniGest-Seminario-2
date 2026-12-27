@@ -640,7 +640,7 @@ class AcceptInvitationGrpcIntegrationTest {
                     return;
                 }
                 if (!user.getEmailVerified()) {
-                    observer.onError(Status.PERMISSION_DENIED.withDescription("Debe verificar su correo electrónico")
+                    observer.onError(Status.PERMISSION_DENIED.withDescription("Debes verificar tu correo electrónico")
                         .asRuntimeException());
                     return;
                 }

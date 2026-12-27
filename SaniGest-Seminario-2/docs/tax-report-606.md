@@ -32,7 +32,8 @@ Un mes futuro, y un archivo sin RNC, sin registros válidos o con más de 10 000
 - `excluded`: registros sin NCF (`WITHOUT_NCF`) facturas de consumo B02/E32 (`CONSUMER`) y [saldos iniciales](payable-api.md#saldos-iniciales) a los que se
   retuvo en el mes (`OPENING_BALANCE`): el comprobante se reenvía el mes de la retención, pero SaniGest no tiene sus datos. `drafts`: borradores del mes.
 - `problems` deja la fila **fuera del archivo**, porque la DGII la rechazaría: `TAX_ID` (proveedor sin RNC o cédula), `NCF` (serie
-  no admitida), `AMOUNT` (importe cero) y `DUPLICATED` (segundo registro con el mismo NCF).
+  no admitida), `AMOUNT` (importe cero) y `DUPLICATED` (segundo registro con el mismo NCF: ya no se
+  puede crear, pero puede quedar uno anterior).
 - Fecha de pago: solo si es de contado, si quedó saldada al cierre del mes o si hubo retención. Un pago parcial sin
   retención no la lleva y la forma de pago es 04 (crédito).
 - Forma de pago: 01 efectivo, 02 transferencia o cheque, 03 tarjeta, 04 crédito, 06 nota de crédito, 07 mixto. Un registro antiguo
@@ -45,7 +46,7 @@ Un mes futuro, y un archivo sin RNC, sin registros válidos o con más de 10 000
 ## Retenido en el mes (`withheld`)
 
 Por concepto y tasa, según la **fecha del pago**, también de registros que no van en el 606. El ISR se declara en el IR-17 y el
-ITBIS, en el IT-1. Reglas y tasas: [withholdings.md](withholdings.md).
+ITBIS, en el [IT-1](tax-report-it1.md). Reglas y tasas: [withholdings.md](withholdings.md).
 
 ## Archivo
 

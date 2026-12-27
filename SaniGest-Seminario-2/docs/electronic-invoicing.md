@@ -82,7 +82,7 @@ emiten ni se vuelven a cargar.
 
 1. **Empresa y equipo, Configuración, Fiscal**: modalidad de facturación electrónica.
 2. **Comprobantes**: cargar un rango para E31, E32 y E34 (por ejemplo, 1 a 500).
-3. En la misma pestaña, **DGII simulada** decide la respuesta para esa empresa: `ACCEPTED`, `ACCEPTED_CONDITIONAL`,
+3. En la misma pestaña, **Ambiente de pruebas de facturación electrónica** decide la respuesta para esa empresa: `ACCEPTED`, `ACCEPTED_CONDITIONAL`,
    `REJECTED`, `IN_PROCESS` (se queda así hasta elegir otra) o `UNAVAILABLE`.
 4. Emitir una factura. Su ficha se actualiza sola con el resultado y el QR.
 

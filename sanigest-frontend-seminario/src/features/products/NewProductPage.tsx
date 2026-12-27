@@ -21,7 +21,7 @@ import { ProductsGuard } from './ProductsGuard'
 import styles from './ProductForm.module.css'
 
 const FORBIDDEN = 'No tienes permiso para registrar artículos en esta empresa.'
-const NOT_AVAILABLE = 'El registro de artículos aún no está disponible.'
+const NOT_AVAILABLE = 'El registro de artículos no está disponible en este momento.'
 const UNAVAILABLE = 'El servicio de productos no está disponible. Inténtalo en unos minutos.'
 // Sin SKU propio, repetir el alta no choca: el servidor generaría otro código y el artículo quedaría duplicado.
 const UNCERTAIN = 'No pudimos confirmar si el artículo se registró. Antes de intentarlo otra vez, verifica en el listado que '

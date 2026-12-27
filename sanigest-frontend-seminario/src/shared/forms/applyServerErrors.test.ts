@@ -35,7 +35,7 @@ describe('applyServerErrors', () => {
   it('otros estados y valores desconocidos dan el mensaje de getErrorMessage', () => {
     const setError = vi.fn()
     expect(applyServerErrors<Form>(toApiError(503, undefined), setError, FIELDS)).toContain('no está disponible')
-    expect(applyServerErrors<Form>(new Error('x'), setError, FIELDS)).toBe('Ocurrió un error inesperado. Intente nuevamente.')
+    expect(applyServerErrors<Form>(new Error('x'), setError, FIELDS)).toBe('Ocurrió un error inesperado. Inténtalo de nuevo.')
     expect(setError).not.toHaveBeenCalled()
   })
 })

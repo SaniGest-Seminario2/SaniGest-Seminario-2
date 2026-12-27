@@ -112,8 +112,11 @@ public final class Report607Policy {
     }
 
     private static PaymentForms paymentForms(Invoice i) {
-        return i.getPaymentCondition() == PaymentCondition.CREDIT ? onCredit(i.getTotal())
-            : collected(i.getPaymentMethod(), i.getTotal());
+        return paymentForms(i.getPaymentCondition(), i.getPaymentMethod(), i.getTotal());
+    }
+
+    static PaymentForms paymentForms(PaymentCondition condition, PaymentMethod method, BigDecimal total) {
+        return condition == PaymentCondition.CREDIT ? onCredit(total) : collected(method, total);
     }
 
     private static PaymentForms onCredit(BigDecimal amount) {

@@ -44,7 +44,7 @@ public class ProductService {
 
     static final String DUPLICATE_SKU = "Ya existe un artículo con ese SKU en la empresa";
     static final String VERSION_CONFLICT =
-        "El artículo fue modificado por otro usuario; recárguelo antes de guardar";
+        "El artículo fue modificado por otro usuario; recárgalo antes de guardar";
     /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
     public static final String NOT_FOUND = "El artículo no existe en la empresa";
 

@@ -35,7 +35,7 @@ public class QuoteService {
 
     /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
     public static final String NOT_FOUND = "La cotización no existe en la empresa";
-    static final String VERSION_CONFLICT = "La cotización fue modificada por otro usuario; recárguela antes de continuar";
+    static final String VERSION_CONFLICT = "La cotización fue modificada por otro usuario; recárgala antes de continuar";
     static final String REJECTED = "La cotización está rechazada; reábrala antes de continuar";
     static final String INVOICED = "La cotización ya se convirtió en factura y no se puede cambiar";
     static final String EXPIRED = "La cotización venció; edítela para ampliar su validez con los precios actuales";

@@ -37,6 +37,7 @@ import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -139,7 +140,7 @@ public class ReconciliationGrpcMapper {
         return ImportRows.map(request.getRowsList(), row -> {
             var errors = new ValidationErrors();
             var line = new StatementRow(date(row.getDate(), "date", errors), row.getDescription(), row.getReference(),
-                decimal(row.getAmount(), "amount", errors), row.getOccurrence());
+                signed(row.getAmount(), errors), row.getOccurrence());
             throwIfInvalid(errors);
             return line;
         });
@@ -178,6 +179,13 @@ public class ReconciliationGrpcMapper {
             builder.setReconciledBy(line.getReconciledByName()).setReconciledAt(timestamp(line.getReconciledAt()));
         }
         return builder.build();
+    }
+
+    /** Lo que sale de la cuenta viene en negativo. */
+    private static BigDecimal signed(String value, ValidationErrors errors) {
+        boolean negative = value.length() > 1 && value.startsWith("-");
+        BigDecimal amount = decimal(negative ? value.substring(1) : value, "amount", errors);
+        return negative && amount != null ? amount.negate() : amount;
     }
 
     private static AccountMovement movement(Movement m, UUID accountId) {

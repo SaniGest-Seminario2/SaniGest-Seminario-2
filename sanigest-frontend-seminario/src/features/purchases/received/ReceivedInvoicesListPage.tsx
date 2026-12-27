@@ -62,7 +62,7 @@ function ReceivedInvoicesListPage() {
       <PageHeader title="Facturas recibidas" description="Facturas electrónicas que te enviaron tus proveedores."
         actions={<>
           <LinkButton to="/purchases">Compras y gastos</LinkButton>
-          {data?.simulated && canRespond && <Button onClick={() => setSimulating(true)}>Simular llegada</Button>}
+          {data?.simulated && canRespond && <Button onClick={() => setSimulating(true)}>Recibir factura de prueba</Button>}
         </>} />
       <ListPanel
         caption="Facturas recibidas"
@@ -82,7 +82,7 @@ function ReceivedInvoicesListPage() {
         onRetry={() => void refetch()}
         onPageChange={list.setPage}
         emptyText={data?.available === false
-          ? 'La recepción de facturas electrónicas todavía no está disponible.' : 'Aún no has recibido facturas electrónicas.'}
+          ? 'La recepción de facturas electrónicas no está disponible en este momento.' : 'Aún no has recibido facturas electrónicas.'}
         noResultsText="No hay facturas recibidas para mostrar"
         filtered={list.hasFilters}
         noun="facturas"

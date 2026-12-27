@@ -120,7 +120,7 @@ describe('FiscalSequencesTab', () => {
     renderTab()
     expect(await screen.findByText(/B01/)).toBeTruthy()
     expect(screen.queryByText(/E31/)).toBeNull()
-    expect(screen.queryByText('DGII simulada')).toBeNull()
+    expect(screen.queryByText(/Ambiente de pruebas/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cargar rango' })).toBeNull()
   })
 })

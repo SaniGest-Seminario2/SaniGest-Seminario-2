@@ -18,8 +18,8 @@ import { toInvoiceRequest } from './model/mappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from './model/schemas'
 
 const FORBIDDEN = 'No tienes permiso para crear facturas en esta empresa.'
-const NOT_AVAILABLE = 'La facturación aún no está disponible.'
-export const UNCERTAIN = 'No sabemos si se guardó la factura: el servidor no respondió a tiempo. Reintenta (no se duplicará) o '
+const NOT_AVAILABLE = 'La facturación no está disponible en este momento.'
+export const UNCERTAIN = 'No sabemos si se guardó la factura: la conexión tardó demasiado. Vuelve a intentarlo (no se duplicará) o '
   + 'revisa el listado.'
 
 export function NewInvoiceRoute() {

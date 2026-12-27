@@ -37,7 +37,7 @@ export const MOCK_BADGE = 'Datos de prueba'
 export const EXPORT_LABEL = 'Exportar CSV'
 export const EXPORT_FAILED = 'No se pudo exportar. Inténtalo de nuevo.'
 const CUSTOM_PERIOD = 'Personalizado'
-const NOT_AVAILABLE = 'El listado de ventas aún no está disponible.'
+const NOT_AVAILABLE = 'El listado de ventas no está disponible en este momento.'
 const PAGE_SIZE = 20
 
 type Filters = { paymentCondition: PaymentCondition; paymentStatus: PaymentStatus }

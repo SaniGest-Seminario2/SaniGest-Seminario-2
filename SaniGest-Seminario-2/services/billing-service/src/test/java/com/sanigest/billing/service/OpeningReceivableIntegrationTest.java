@@ -71,6 +71,7 @@ class OpeningReceivableIntegrationTest {
         for (var table : List.of("invoice_sequences", "ncf_sequences", "payment_sequences", "invoice_usage", "outbox_events")) {
             jdbc.update("DELETE FROM " + table);
         }
+        NcfRanges.load(jdbc);
     }
 
     private static OpeningReceivable row(String number, String balance, String itbis) {
@@ -165,7 +166,7 @@ class OpeningReceivableIntegrationTest {
         assertTrue(january.rows().isEmpty());
         assertEquals(0, new BigDecimal("54").compareTo(january.withheld().itbis()));
         assertEquals(0, invoices.issuedThisMonth(10));
-        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM ncf_sequences", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT sum(last_value) FROM ncf_sequences", Integer.class));
     }
 
     @Test

@@ -35,7 +35,7 @@ public class RecurringInvoiceService {
     /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
     public static final String NOT_FOUND = "La factura recurrente no existe en la empresa";
     static final String VERSION_CONFLICT =
-        "La factura recurrente fue modificada por otro usuario; recárguela antes de continuar";
+        "La factura recurrente fue modificada por otro usuario; recárgala antes de continuar";
     static final String WRONG_STATUS = "El estado de la factura recurrente no permite esta operación";
 
     private final RecurringInvoiceRepository repository;

@@ -18,7 +18,7 @@ import { RecurringForm } from './RecurringForm'
 import { RECURRING_DESCRIPTION, RECURRING_TITLE } from './RecurringListPage'
 
 const FORBIDDEN = 'No tienes permiso para crear facturas recurrentes en esta empresa.'
-const UNCERTAIN = 'No sabemos si se guardó: el servidor no respondió a tiempo. Reintenta (no se duplicará) o revisa el listado.'
+const UNCERTAIN = 'No sabemos si se guardó: la conexión tardó demasiado. Vuelve a intentarlo (no se duplicará) o revisa el listado.'
 
 export function NewRecurringRoute() {
   return <InvoicesGuard need="create"><NewRecurringPage /></InvoicesGuard>

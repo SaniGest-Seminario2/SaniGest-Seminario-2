@@ -54,6 +54,7 @@ class VoidedRangeIntegrationTest {
         for (var table : List.of("invoice_sequences", "ncf_sequences", "ncf_voids", "electronic_simulations", "outbox_events")) {
             jdbc.update("DELETE FROM " + table);
         }
+        NcfRanges.load(jdbc);
     }
 
     private VoidedRange voidRange(String series, long from, long to) {
@@ -83,6 +84,7 @@ class VoidedRangeIntegrationTest {
 
     @Test
     void voidedNumbersAreNeverIssuedNorLoadedAgain() {
+        jdbc.update("DELETE FROM ncf_sequences WHERE company_id = 10");
         assertEquals("from: Carga primero el rango autorizado", rejected("B02", 1, 5));
         sequences.setRange(10, "B02", 1, 100, null);
         assertEquals("B0200000001", issue());

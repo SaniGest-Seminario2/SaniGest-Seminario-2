@@ -1,9 +1,11 @@
 package com.sanigest.purchasing.service;
 
+import com.sanigest.purchasing.dtos.PurchasesIt1;
 import com.sanigest.purchasing.dtos.Report606;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.policy.PurchasesIt1Policy;
 import com.sanigest.purchasing.policy.Report606Policy;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
@@ -19,7 +21,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Lee lo que afecta al 606 de un mes; las reglas están en {@link Report606Policy}. */
+/** Lee lo que afecta al 606 y al IT-1 de un mes; las reglas están en {@link Report606Policy} y {@link PurchasesIt1Policy}. */
 @Service
 public class Report606Service {
 
@@ -38,6 +40,17 @@ public class Report606Service {
 
     @Transactional(readOnly = true)
     public Report606 report(long companyId, YearMonth month, String companyTaxId) {
+        return Report606Policy.build(month, companyTaxId, source(companyId, month));
+    }
+
+    /** @param companyTaxId sin él, los gastos menores no van en el 606 ni se deducen */
+    @Transactional(readOnly = true)
+    public PurchasesIt1 it1(long companyId, YearMonth month, String companyTaxId) {
+        var source = source(companyId, month);
+        return PurchasesIt1Policy.build(Report606Policy.build(month, companyTaxId, source), source);
+    }
+
+    private Report606Policy.Source source(long companyId, YearMonth month) {
         var from = month.atDay(1);
         var to = month.atEndOfMonth();
         var found = purchases.findByCompanyIdAndStatusAndDocumentDateBetween(companyId, PurchaseStatus.REGISTERED, from, to)
@@ -56,7 +69,6 @@ public class Report606Service {
         var bySupplier = suppliers.findByCompanyIdAndIdIn(companyId, supplierIds).stream()
             .collect(Collectors.toMap(Supplier::getId, Function.identity()));
         int drafts = purchases.countByCompanyIdAndStatusAndDocumentDateBetween(companyId, PurchaseStatus.DRAFT, from, to);
-        return Report606Policy.build(month, companyTaxId,
-            new Report606Policy.Source(found.values(), paid, noted, bySupplier, drafts));
+        return new Report606Policy.Source(found.values(), paid, noted, bySupplier, drafts);
     }
 }

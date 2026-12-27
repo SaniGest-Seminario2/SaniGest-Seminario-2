@@ -1,10 +1,14 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.Report607;
 import com.sanigest.billing.dtos.Report608;
+import com.sanigest.billing.dtos.SalesIt1;
+import com.sanigest.billing.entity.It1Draft;
+import com.sanigest.billing.entity.It1Entries;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.billing.policy.Report607Policy;
 import com.sanigest.billing.policy.TaxReportFile;
@@ -18,7 +22,7 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
-/** Autoriza el 607 y el 608 y pide el RNC de la empresa <b>fuera</b> de la transacción. */
+/** Autoriza el 607, el 608 y el IT-1, y hace las llamadas a otros servicios <b>fuera</b> de la transacción. */
 @Component
 public class SalesTaxReportFacade {
 
@@ -34,13 +38,17 @@ public class SalesTaxReportFacade {
     private final CompanyPermissionClient permissions;
     private final InvoiceSenderClient companies;
     private final SalesTaxReportService service;
+    private final SalesIt1Service it1;
+    private final CurrentUserResolver currentUser;
     private final BusinessCalendar calendar;
 
     public SalesTaxReportFacade(CompanyPermissionClient permissions, InvoiceSenderClient companies,
-            SalesTaxReportService service, BusinessCalendar calendar) {
+            SalesTaxReportService service, SalesIt1Service it1, CurrentUserResolver currentUser, BusinessCalendar calendar) {
         this.permissions = permissions;
         this.companies = companies;
         this.service = service;
+        this.it1 = it1;
+        this.currentUser = currentUser;
         this.calendar = calendar;
     }
 
@@ -65,12 +73,26 @@ public class SalesTaxReportFacade {
         return TaxReportFile.of(report);
     }
 
+    public SalesIt1 it1(long companyId, YearMonth month, String authorization) {
+        require(companyId, month, READ, authorization);
+        return it1.sales(companyId, month);
+    }
+
+    public It1Draft saveIt1(long companyId, YearMonth month, It1Entries entries, String authorization) {
+        require(companyId, month, EXPORT, authorization);
+        return it1.save(companyId, month, entries, currentUser.resolve(authorization).userId());
+    }
+
     /** @return el RNC de la empresa; {@code null} si no tiene */
     private String authorize(long companyId, YearMonth month, Set<String> required, String authorization) {
+        require(companyId, month, required, authorization);
+        return Report607Policy.taxId(companies.get(companyId, authorization).taxId());
+    }
+
+    private void require(long companyId, YearMonth month, Set<String> required, String authorization) {
         var granted = permissions.grantedPermissions(companyId, required, authorization);
         required.forEach(permission -> CompanyPermissionClient.require(granted, permission));
         if (month.isAfter(YearMonth.from(calendar.today()))) throw invalid(FUTURE_MONTH);
-        return Report607Policy.taxId(companies.get(companyId, authorization).taxId());
     }
 
     private static void requireRecords(String taxId, long records, int max) {

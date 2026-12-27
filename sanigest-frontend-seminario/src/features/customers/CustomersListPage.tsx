@@ -20,7 +20,7 @@ import {
 } from './model/types'
 
 export const CUSTOMERS_PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de clientes aún no está disponible.'
+const NOT_AVAILABLE = 'El listado de clientes no está disponible en este momento.'
 const EMPTY = '—'
 
 const STATUS_OPTIONS = [

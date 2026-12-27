@@ -26,7 +26,7 @@ import styles from './SupplierNotes.module.css'
 export const NOTE_TITLE = 'Registrar nota del proveedor'
 export const NOTE_WITH_TAXES = 'Si la nota incluye propina, selectivo u otros impuestos, súmalos en bienes o servicios.'
 export const NOTE_CHANGED = 'La operación cambió mientras registrabas la nota. Revisa los importes y vuelve a intentarlo.'
-export const NOTE_UNCERTAIN = 'No sabemos si la nota se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
+export const NOTE_UNCERTAIN = 'No sabemos si la nota se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
 
 const KIND_OPTIONS = NOTE_KINDS.map((value) => ({ value, label: NOTE_KIND_LABELS[value] }))
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))

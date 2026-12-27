@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Comandos válidos de compras, gastos y activos para las pruebas. */
 public final class PurchaseCommands {
@@ -28,7 +29,14 @@ public final class PurchaseCommands {
     /** Pagado en efectivo. */
     public static final CashPayment PAID = new CashPayment(SupplierPaymentMethod.CASH, ACCOUNT, null);
 
+    private static final AtomicInteger NCF = new AtomicInteger();
+
     private PurchaseCommands() {}
+
+    /** Distinto cada vez: un proveedor no repite un NCF. */
+    private static String nextNcf() {
+        return "B01%08d".formatted(NCF.incrementAndGet());
+    }
 
     /** 2 × 100.00 con 10 % de descuento y 18 % de ITBIS: subtotal 200.00, descuento 20.00, ITBIS 32.40, total 212.40. */
     public static PurchaseCommand purchase(long companyId, UUID supplierId, PurchaseStatus status,
@@ -40,7 +48,7 @@ public final class PurchaseCommands {
     public static PurchaseCommand purchase(long companyId, UUID supplierId, PurchaseStatus status,
             PaymentCondition condition, ReceptionStatus reception) {
         return new PurchaseCommand(companyId, PurchaseType.PURCHASE, supplierId, DATE, "F-001",
-            ReceiptType.CREDITO_FISCAL, "B0100000001", condition,
+            ReceiptType.CREDITO_FISCAL, nextNcf(), condition,
             condition == PaymentCondition.CREDIT ? DATE.plusDays(30) : null, null, status,
             List.of(new PurchaseLineCommand(PRODUCT, null, new BigDecimal("2"), new BigDecimal("100.00"),
                 new BigDecimal("10"), new BigDecimal("18"))),

@@ -20,7 +20,7 @@ import { ProductsGuard } from './ProductsGuard'
 import styles from './ProductsListPage.module.css'
 
 const PRODUCTS_PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de productos y servicios aún no está disponible.'
+const NOT_AVAILABLE = 'El listado de productos y servicios no está disponible en este momento.'
 const EMPTY = '—'
 const STOCK_CLASSES: Readonly<Record<StockStatus, string>> = {
   AVAILABLE: styles.ok, AT_MINIMUM: styles.minimum, LOW: styles.low, OUT_OF_STOCK: styles.low,

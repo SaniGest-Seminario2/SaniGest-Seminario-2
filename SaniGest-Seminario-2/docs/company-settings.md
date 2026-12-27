@@ -54,7 +54,7 @@ Los errores de validación devuelven 400 "Error de validación" con `details` `"
 
 - Sin fila guardada, GET devuelve los valores por defecto con `version: 0` (el nombre en facturas es el de la empresa).
 - PUT exige la `version` leída. Si otro usuario guardó antes: 409 "La configuración fue modificada por otro usuario;
-  recárguela antes de guardar". Guardar valores idénticos no crea versión ni auditoría.
+  recárgala antes de guardar". Guardar valores idénticos no crea versión ni auditoría.
 - Autorización (`requirePermissionLocked`) y escritura van en la misma transacción, con la fila bloqueada
   (`SELECT ... FOR UPDATE`). Cada cambio se audita como `COMPANY_SETTINGS_UPDATED` (solo `version=N`).
 - Tabla `company_settings` (PK `company_id`, FK con `ON DELETE CASCADE`); restricciones en `db/company-settings.sql`.

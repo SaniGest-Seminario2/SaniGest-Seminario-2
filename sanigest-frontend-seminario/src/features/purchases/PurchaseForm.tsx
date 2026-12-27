@@ -324,7 +324,7 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
           <Alert variant="info">La factura del proveedor suma {formatMoney(received.total)}. Revisa los importes antes de registrar.</Alert>
         )}
         <p className={styles.notice}>{isCredit ? CREDIT_NOTICE : CASH_NOTICE}</p>
-        <p className={styles.hint}>Los importes son una vista previa: los definitivos los calcula el servidor al guardar.</p>
+        <p className={styles.hint}>Los importes son una vista previa: los definitivos se calculan al guardar.</p>
 
         <div className={styles.actions}>
           <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>

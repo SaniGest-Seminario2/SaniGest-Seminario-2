@@ -1,0 +1,16 @@
+package com.sanigest.billing.service;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Carga en las empresas de los tests el rango de las series tradicionales: sin él no se emite. */
+final class NcfRanges {
+
+    private NcfRanges() {}
+
+    static void load(JdbcTemplate jdbc) {
+        jdbc.update("""
+            INSERT INTO ncf_sequences (company_id, series, last_value, range_end)
+            SELECT company, series, 0, 99999999
+            FROM generate_series(1, 100) company, unnest(ARRAY['B01', 'B02', 'B04']) series""");
+    }
+}

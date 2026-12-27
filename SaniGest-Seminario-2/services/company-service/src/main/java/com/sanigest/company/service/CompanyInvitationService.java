@@ -50,7 +50,7 @@ import com.sanigest.company.utils.EmailNormalizer;
 public class CompanyInvitationService {
 
     static final String PENDING_EXISTS = "Ya existe una invitación pendiente para este correo en la empresa";
-    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; intente nuevamente";
+    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; inténtalo de nuevo";
     static final String SELF_INVITATION = "No puede invitarse a sí mismo";
 
     private static final Logger log = LoggerFactory.getLogger(CompanyInvitationService.class);

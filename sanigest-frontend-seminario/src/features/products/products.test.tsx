@@ -330,7 +330,7 @@ describe('alta', () => {
     expect(await screen.findByText('No tienes permiso para registrar artículos en esta empresa.')).toBeTruthy()
     respondWith(() => fail(404))
     await save()
-    expect(await screen.findByText('El registro de artículos aún no está disponible.')).toBeTruthy()
+    expect(await screen.findByText('El registro de artículos no está disponible en este momento.')).toBeTruthy()
     calls = 0
     respondWith(() => fail(504))
     await save()

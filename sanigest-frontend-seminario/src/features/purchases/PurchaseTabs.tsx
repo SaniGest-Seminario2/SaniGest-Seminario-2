@@ -10,7 +10,6 @@ import type { PurchaseDetail } from './model/types'
 export const DRAFT_PAYMENTS = 'Un borrador no genera pagos ni deuda. Regístralo para que cuente.'
 export const CASH_PAYMENTS = 'Operación de contado: quedó pagada al registrarla.'
 export const NO_PAYABLES_ACCESS = 'No tienes acceso a los pagos a proveedores.'
-export const DOCUMENTS_TEXT = 'Todavía no se pueden adjuntar archivos. El número de factura y el NCF están en Detalle.'
 
 /** Pagos hechos en Cuentas por pagar: solo los tiene un registro a crédito. */
 export function Payments({ purchase: p }: { purchase: PurchaseDetail }) {

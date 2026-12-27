@@ -37,10 +37,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlatformPanel {
 
-    static final String REASON_LENGTH = "reason: Escriba el motivo, de 5 a 200 caracteres";
+    static final String REASON_LENGTH = "reason: Escribe el motivo, de 5 a 200 caracteres";
     static final String NOT_EXTENDABLE = "Solo se extiende la prueba de una empresa sin plan pagado, sin Pro sin costo y sin suspender";
     static final int MAX_TRIAL_DAYS = 90;
-    static final String TRIAL_END = "endsOn: Elija una fecha posterior al fin actual de la prueba y a no más de "
+    static final String TRIAL_END = "endsOn: Elige una fecha posterior al fin actual de la prueba y a no más de "
         + MAX_TRIAL_DAYS + " días de hoy";
     private static final int MIN_REASON = 5;
     private static final int MAX_REASON = 200;
