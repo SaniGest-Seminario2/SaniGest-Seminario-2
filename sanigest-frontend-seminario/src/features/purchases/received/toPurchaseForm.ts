@@ -1,6 +1,7 @@
 import { subtractMoney } from '@/shared/lib/decimal'
 import { trimPercent } from '@/shared/lib/businessDate'
 import { CONCEPT_MAX, DESCRIPTION_MAX, MAX_LINES, purchaseFormDefaults, type PurchaseFormValues } from '../model/schemas'
+import { NO_TAXES, taxesFormValues } from '../model/taxes'
 import type { PurchaseType } from '../model/types'
 import type { ReceivedInvoice } from './types'
 
@@ -17,6 +18,7 @@ export function receivedToForm(invoice: ReceivedInvoice, type: PurchaseType, itb
     ncf: invoice.ncf,
     paymentCondition: invoice.paymentCondition,
     dueDate: invoice.dueDate ?? '',
+    taxes: taxesFormValues({ ...NO_TAXES, ...invoice.taxes }, invoice.itbis),
     lines: invoice.lines.slice(0, MAX_LINES).map((line) => ({
       productId: '', description: line.description.slice(0, DESCRIPTION_MAX), quantity: line.quantity, unitCost: line.unitPrice,
       discountPercent: trimPercent(line.discountPercent), itbisRate: line.itbisRate,

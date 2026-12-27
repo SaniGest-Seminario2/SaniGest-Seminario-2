@@ -7,6 +7,7 @@ import com.sanigest.contract.purchasing.v1.ListReceivedInvoicesRequest;
 import com.sanigest.contract.purchasing.v1.ReceivedInvoiceStatus;
 import com.sanigest.contract.purchasing.v1.RespondReceivedInvoiceRequest;
 import com.sanigest.contract.purchasing.v1.SimulateReceivedInvoiceRequest;
+import com.sanigest.contract.purchasing.v1.SimulatedInvoiceKind;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReceivedInvoiceRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -45,7 +46,7 @@ public class ReceivedInvoiceGatewayController {
     static final String RESPONDED_MESSAGE = "Respuesta registrada";
     static final String SIMULATED_MESSAGE = "Factura recibida";
     static final Set<String> RESPONSE_PROPERTIES = Set.of("decision", "reason");
-    static final Set<String> SIMULATION_PROPERTIES = Set.of("supplierId");
+    static final Set<String> SIMULATION_PROPERTIES = Set.of("supplierId", "kind");
 
     private final ReceivedInvoiceServiceClient client;
 
@@ -129,6 +130,9 @@ public class ReceivedInvoiceGatewayController {
             var request = SimulateReceivedInvoiceRequest.newBuilder()
                 .setCompanyId(shape.companyId(companyId))
                 .setSupplierId(shape.optionalUuid(json, "supplierId"))
+                .setKind(shape.enumParam("kind", shape.optionalText(json, "kind"),
+                    ReceivedInvoiceRestMapper::parseSimulatedKind, SimulatedInvoiceKind.SIMULATED_INVOICE_KIND_UNSPECIFIED,
+                    ReceivedInvoiceRestMapper.SIMULATED_KINDS))
                 .build();
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             return unary("SimulateReceivedInvoice",

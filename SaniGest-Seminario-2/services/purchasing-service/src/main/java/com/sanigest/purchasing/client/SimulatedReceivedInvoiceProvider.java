@@ -1,9 +1,11 @@
 package com.sanigest.purchasing.client;
 
+import com.sanigest.purchasing.dtos.AdditionalTax;
 import com.sanigest.purchasing.dtos.IncomingInvoice;
 import com.sanigest.purchasing.entity.ReceivedInvoice;
 import com.sanigest.purchasing.entity.ReceivedInvoiceLine;
 import com.sanigest.purchasing.enums.PaymentCondition;
+import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
 import com.sanigest.purchasing.policy.PurchaseCalculator;
 import com.sanigest.purchasing.policy.PurchaseCalculator.Amounts;
 
@@ -15,7 +17,6 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Solo desarrollo: no se recibe ni se envía nada. Inventa una factura a crédito a 30 días. */
 public class SimulatedReceivedInvoiceProvider implements ReceivedInvoiceProvider {
 
-    static final String UNKNOWN_ISSUER = "Papelería Arcoíris SRL";
     private static final int[] RNC_WEIGHTS = {7, 9, 8, 6, 5, 4, 3, 2};
     private static final BigDecimal ITBIS = new BigDecimal("18.00");
 
@@ -30,18 +31,38 @@ public class SimulatedReceivedInvoiceProvider implements ReceivedInvoiceProvider
     }
 
     /** De un emisor que la empresa no tiene registrado. */
-    public static IncomingInvoice fromUnknownIssuer(LocalDate today) {
-        return invoice(randomRnc(), UNKNOWN_ISSUER, today);
+    public static IncomingInvoice fromUnknownIssuer(SimulatedInvoiceKind kind, LocalDate today) {
+        return invoice(kind, randomRnc(), switch (kind) {
+            case SUPPLIES -> "Papelería Arcoíris SRL";
+            case RESTAURANT -> "Restaurante Brisas del Ozama SRL";
+            case TELECOM -> "Telecomunicaciones Cibao Norte SRL";
+        }, today);
     }
 
-    public static IncomingInvoice invoice(String issuerTaxId, String issuerName, LocalDate today) {
-        var paper = line("Resma de papel bond 8 1/2 x 11", "5", "285.00", "0.00");
-        var toner = line("Tóner negro para impresora láser", "1", "3450.00", "5.00");
-        var lines = List.of(paper, toner);
-        var amounts = PurchaseCalculator.sum(lines.stream().map(SimulatedReceivedInvoiceProvider::amounts).toList());
+    public static IncomingInvoice invoice(SimulatedInvoiceKind kind, String issuerTaxId, String issuerName, LocalDate today) {
+        var lines = switch (kind) {
+            case SUPPLIES -> List.of(line("Resma de papel bond 8 1/2 x 11", "5", "285.00", "0.00"),
+                line("Tóner negro para impresora láser", "1", "3450.00", "5.00"));
+            case RESTAURANT -> List.of(line("Almuerzo de trabajo", "6", "850.00", "0.00"));
+            case TELECOM -> List.of(line("Internet empresarial de 300 Mbps", "1", "4500.00", "0.00"),
+                line("Línea móvil con datos", "3", "950.00", "0.00"));
+        };
+        var sum = PurchaseCalculator.sum(lines.stream().map(SimulatedReceivedInvoiceProvider::amounts).toList());
+        var net = sum.subtotal().subtract(sum.discount());
+        var taxes = switch (kind) {
+            case SUPPLIES -> List.<AdditionalTax>of();
+            case RESTAURANT -> List.of(tax(AdditionalTax.LEGAL_TIP, net, "0.10"));
+            case TELECOM -> List.of(tax(AdditionalTax.CDT, net, "0.02"), tax(AdditionalTax.SELECTIVE_TELECOM, net, "0.10"));
+        };
+        var amounts = new Amounts(sum.subtotal(), sum.discount(), sum.itbis(),
+            sum.total().add(AdditionalTax.classify(taxes).total()));
         String ncf = "E31" + String.format("%010d", ThreadLocalRandom.current().nextLong(1, 10_000_000_000L));
         return new IncomingInvoice(issuerTaxId, issuerName, ncf, today, PaymentCondition.CREDIT, today.plusDays(30),
-            amounts, lines);
+            amounts, taxes, lines);
+    }
+
+    private static AdditionalTax tax(String code, BigDecimal net, String rate) {
+        return new AdditionalTax(code, PurchaseCalculator.round2(net.multiply(new BigDecimal(rate))));
     }
 
     private static ReceivedInvoiceLine line(String description, String quantity, String price, String discountPercent) {

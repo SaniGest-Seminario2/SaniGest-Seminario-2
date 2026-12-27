@@ -2,6 +2,7 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.purchasing.v1.AddedTaxes;
 import com.sanigest.contract.purchasing.v1.AssetCategory;
 import com.sanigest.contract.purchasing.v1.CostType;
 import com.sanigest.contract.purchasing.v1.CreatePurchaseRequest;
@@ -95,7 +96,8 @@ public class PurchaseGatewayController {
     static final Set<String> RECEPTION_PROPERTIES = Set.of("receptionDate", "notes", "lines", "purchaseVersion");
     static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity");
     static final Set<String> NOTE_PROPERTIES = Set.of("kind", "ncf", "noteDate", "reason", "goodsAmount",
-        "servicesAmount", "itbis", "returned", "paymentMethod", "paymentAccount", "paymentReference", "purchaseVersion");
+        "servicesAmount", "itbis", "taxes", "returned", "paymentMethod", "paymentAccount", "paymentReference", "purchaseVersion");
+    static final Set<String> NOTE_TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip");
     static final Set<String> TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip", "itbisToCost",
         "itbisProportional");
     static final Set<String> EXPENSE_PROPERTIES = Set.of("category", "concept", "amount", "itbisRate");
@@ -344,6 +346,7 @@ public class PurchaseGatewayController {
                 .setGoodsAmount(shape.optionalText(json, "goodsAmount"))
                 .setServicesAmount(shape.optionalText(json, "servicesAmount"))
                 .setItbis(shape.optionalText(json, "itbis"))
+                .setTaxes(noteTaxes(json, shape))
                 .addAllReturned(quantities(json, "returned", shape))
                 .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
                     PayableRestMapper::parseMethod, SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED,
@@ -359,6 +362,18 @@ public class PurchaseGatewayController {
             return unary("RegisterSupplierNote", observer -> client.registerSupplierNote(request, authorization, observer),
                 HttpStatus.CREATED, NOTED_MESSAGE, PurchaseRestMapper::note);
         });
+    }
+
+    private static AddedTaxes noteTaxes(Map<String, Object> json, RequestShape shape) {
+        var taxes = shape.optionalObject(json, "taxes");
+        if (taxes == null) return AddedTaxes.getDefaultInstance();
+        var nested = shape.nested("taxes");
+        nested.onlyAllowed(taxes, NOTE_TAX_PROPERTIES);
+        return AddedTaxes.newBuilder()
+            .setSelectiveTax(nested.optionalText(taxes, "selectiveTax"))
+            .setOtherTaxes(nested.optionalText(taxes, "otherTaxes"))
+            .setLegalTip(nested.optionalText(taxes, "legalTip"))
+            .build();
     }
 
     /** Productos con su cantidad: lo recibido en una recepción o lo devuelto con una nota. */

@@ -13,9 +13,11 @@ import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceQuery;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
+import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.entity.ReceivedInvoice;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.ReceivedInvoiceStatus;
+import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.ReceivedInvoiceRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
@@ -62,7 +64,8 @@ class ReceivedInvoiceIntegrationTest {
     }
 
     private ReceivedInvoiceView received(long companyId) {
-        return service.receive(companyId, SimulatedReceivedInvoiceProvider.invoice(RNC, "Distribuidora Sol SRL", TODAY));
+        return service.receive(companyId,
+            SimulatedReceivedInvoiceProvider.invoice(SimulatedInvoiceKind.SUPPLIES, RNC, "Distribuidora Sol SRL", TODAY));
     }
 
     private List<ReceivedInvoiceView> list(String text, ReceivedInvoiceStatus status) {
@@ -78,7 +81,7 @@ class ReceivedInvoiceIntegrationTest {
 
     @Test
     void theSameInvoiceArrivesOnceWithItsAmountsAndLines() {
-        var document = SimulatedReceivedInvoiceProvider.fromUnknownIssuer(TODAY);
+        var document = SimulatedReceivedInvoiceProvider.fromUnknownIssuer(SimulatedInvoiceKind.SUPPLIES, TODAY);
         var first = service.receive(10, document);
         assertEquals(first.invoice().getId(), service.receive(10, document).invoice().getId());
         assertNotEquals(first.invoice().getId(), service.receive(11, document).invoice().getId());
@@ -94,6 +97,24 @@ class ReceivedInvoiceIntegrationTest {
         // El emisor inventado tiene un RNC válido: se puede registrar.
         assertDoesNotThrow(() -> suppliers.create(cash(10, document.issuerTaxId()), ACTOR));
         assertNotNull(service.get(10, first.invoice().getId()).supplierId());
+    }
+
+    @Test
+    void theTaxesOfTheDocumentAreStoredByColumnOfThe606() {
+        // 6 x 850.00 con ITBIS y 10 % de propina; 7,350.00 con ITBIS, 10 % de selectivo y 2 % de CDT.
+        assertTaxes(SimulatedInvoiceKind.RESTAURANT, "0.00", "0.00", "510.00", "6528.00");
+        assertTaxes(SimulatedInvoiceKind.TELECOM, "735.00", "147.00", "0.00", "9555.00");
+        var id = received(10).invoice().getId();
+        jdbc.update("UPDATE received_invoices SET selective_tax = NULL, other_taxes = NULL, legal_tip = NULL");
+        assertEquals(AddedTaxes.NONE, service.get(10, id).invoice().getTaxes());
+    }
+
+    private void assertTaxes(SimulatedInvoiceKind kind, String selective, String other, String tip, String total) {
+        var id = service.receive(10, SimulatedReceivedInvoiceProvider.fromUnknownIssuer(kind, TODAY)).invoice().getId();
+        var stored = service.get(10, id).invoice();
+        assertEquals(new AddedTaxes(new BigDecimal(selective), new BigDecimal(other), new BigDecimal(tip)),
+            stored.getTaxes());
+        assertEquals(new BigDecimal(total), stored.getTotal());
     }
 
     @Test
@@ -150,7 +171,8 @@ class ReceivedInvoiceIntegrationTest {
     @Test
     void filtersByCompanyStatusAndText() {
         var mine = received(10).invoice();
-        var unknown = service.receive(10, SimulatedReceivedInvoiceProvider.fromUnknownIssuer(TODAY)).invoice();
+        var unknown = service.receive(10,
+            SimulatedReceivedInvoiceProvider.fromUnknownIssuer(SimulatedInvoiceKind.SUPPLIES, TODAY)).invoice();
         var foreign = received(11).invoice();
         service.respond(10, unknown.getId(), null, ACTOR, "Ana");
 

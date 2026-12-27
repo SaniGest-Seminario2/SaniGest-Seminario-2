@@ -789,6 +789,7 @@ def drafts_and_received(rec: Recorder, today: date) -> None:
         return
     approved, rejected = (rec.buyer.call("POST", f"{inbox}/simulation", {"supplierId": rec.suppliers["sol"]}) for _ in range(2))
     rec.buyer.call("POST", f"{inbox}/simulation", {"supplierId": rec.suppliers["tecno"]})
+    rec.buyer.call("POST", f"{inbox}/simulation", {"supplierId": rec.suppliers["telefono"], "kind": "TELECOM"})
     rec.buyer.call("POST", f"{inbox}/{approved['id']}/response", {"decision": "APPROVED"})
     reason = "No pedimos esta mercancía: la factura está repetida"
     rec.buyer.call("POST", f"{inbox}/{rejected['id']}/response", {"decision": "REJECTED", "reason": reason})

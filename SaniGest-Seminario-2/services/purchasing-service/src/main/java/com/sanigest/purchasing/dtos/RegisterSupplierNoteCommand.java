@@ -1,5 +1,6 @@
 package com.sanigest.purchasing.dtos;
 
+import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
 
 import java.math.BigDecimal;
@@ -23,6 +24,7 @@ public record RegisterSupplierNoteCommand(
     BigDecimal goodsAmount,
     BigDecimal servicesAmount,
     BigDecimal itbis,
+    AddedTaxes taxes,
     List<ReceptionLineCommand> returned,
     CashPayment settlement,
     UUID idempotencyKey
@@ -34,6 +36,10 @@ public record RegisterSupplierNoteCommand(
 
     public BigDecimal net() {
         return goodsAmount.add(servicesAmount);
+    }
+
+    public BigDecimal total() {
+        return net().add(itbis).add(taxes.total());
     }
 
     /** Sin NCF ni motivo. */

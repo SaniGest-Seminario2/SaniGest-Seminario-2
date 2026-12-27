@@ -1,5 +1,5 @@
 import { baseApi, companyPath } from '@/shared/api'
-import type { ReceivedInvoice, ReceivedInvoicesPage, ReceivedInvoicesParams, ReceivedResponse } from './types'
+import type { ReceivedInvoice, ReceivedInvoicesPage, ReceivedInvoicesParams, ReceivedResponse, SimulatedKind } from './types'
 
 type Key = { companyId: number; id: string }
 const path = ({ companyId, id }: Key) => companyPath(companyId, `/received-invoices/${encodeURIComponent(id)}`)
@@ -22,9 +22,9 @@ export const receivedInvoicesApi = baseApi.injectEndpoints({
       invalidatesTags: ['ReceivedInvoice'],
     }),
     /** Solo desarrollo. Sin `supplierId`, la emite alguien que no está registrado. */
-    simulateReceivedInvoice: build.mutation<ReceivedInvoice, { companyId: number; supplierId?: string }>({
-      query: ({ companyId, supplierId }) => ({
-        url: companyPath(companyId, '/received-invoices/simulation'), method: 'POST', body: supplierId ? { supplierId } : {},
+    simulateReceivedInvoice: build.mutation<ReceivedInvoice, { companyId: number; supplierId?: string; kind: SimulatedKind }>({
+      query: ({ companyId, supplierId, kind }) => ({
+        url: companyPath(companyId, '/received-invoices/simulation'), method: 'POST', body: { kind, ...(supplierId ? { supplierId } : {}) },
       }),
       invalidatesTags: ['ReceivedInvoice'],
     }),

@@ -13,6 +13,7 @@ import java.util.List;
  *
  * @param issuerTaxId RNC o cédula, solo dígitos
  * @param dueDate {@code null} si el documento no lo trae
+ * @param amounts con los {@code additionalTaxes} dentro del total
  */
 public record IncomingInvoice(
     String issuerTaxId,
@@ -22,6 +23,7 @@ public record IncomingInvoice(
     PaymentCondition paymentCondition,
     LocalDate dueDate,
     Amounts amounts,
+    List<AdditionalTax> additionalTaxes,
     List<ReceivedInvoiceLine> lines
 ) {
 

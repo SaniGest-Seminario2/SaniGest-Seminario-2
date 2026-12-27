@@ -15,6 +15,7 @@ public record ReceivedInvoiceBody(
     String subtotal,
     String discount,
     String itbis,
+    AddedTaxesBody taxes,
     String total,
     Instant receivedAt,
     String status,

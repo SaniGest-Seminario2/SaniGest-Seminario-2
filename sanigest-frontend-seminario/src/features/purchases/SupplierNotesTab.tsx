@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { getErrorMessage } from '@/shared/api'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
@@ -23,6 +24,7 @@ const COLUMNS: readonly Column<SupplierNote>[] = [
   { key: 'date', header: 'Fecha', render: (n) => formatBusinessDate(n.noteDate) },
   { key: 'reason', header: 'Motivo', render: (n) => n.reason },
   { key: 'returned', header: 'Devuelto', render: (n) => n.returned.map((l) => `${formatQuantity(l.quantity)} × ${l.productName}`).join(', ') || '—' },
+  { key: 'taxes', header: 'Otros impuestos', render: (n) => usedTaxes(n.taxes).map((t) => `${t.short} ${formatMoney(n.taxes[t.name])}`).join(', ') || '—' },
   { key: 'total', header: 'Total', render: (n) => formatMoney(n.total) },
   { key: 'settled', header: 'Dinero movido', render: (n) => (toCents(n.settled) === 0n ? '—' : `${formatMoney(n.settled)} ${n.kind === 'CREDIT' ? 'recibidos' : 'pagados'}`) },
 ]

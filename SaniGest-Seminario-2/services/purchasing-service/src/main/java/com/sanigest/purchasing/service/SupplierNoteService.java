@@ -6,6 +6,7 @@ import com.sanigest.purchasing.dtos.PurchaseReceptions;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.dtos.SupplierNotes;
 import com.sanigest.purchasing.dtos.SupplierNotes.Returnable;
+import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseReceptionLine;
 import com.sanigest.purchasing.entity.SupplierNote;
@@ -50,6 +51,7 @@ public class SupplierNoteService {
     static final String DUPLICATE_NCF = "Ya está registrado en la nota ";
     static final String OVER_TOTAL = "La nota supera lo que queda de la operación: ";
     static final String OVER_ITBIS = "Supera el ITBIS que queda de la operación: ";
+    static final String OVER_TAX = "Supera lo que queda de este impuesto en la operación: ";
     static final String MONEY_REQUIRED = "Es obligatorio: la nota mueve dinero";
     static final String NO_MONEY = "No aplica: la nota solo cambia el saldo pendiente";
     static final String NOT_RECEIVED = "El producto no se ha recibido en esta compra";
@@ -109,7 +111,7 @@ public class SupplierNoteService {
         var returned = returned(command, returnable(purchase, previous), errors);
         if (errors.hasErrors()) throw invalid(errors.details());
 
-        BigDecimal settled = purchase.applyNote(command.kind(), command.net().add(command.itbis()));
+        BigDecimal settled = purchase.applyNote(command.kind(), command.total());
         checkSettlement(command, settled, errors);
         if (errors.hasErrors()) throw invalid(errors.details());
 
@@ -141,12 +143,24 @@ public class SupplierNoteService {
         BigDecimal itbisLeft = previous.stream()
             .map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getItbis() : n.getItbis().negate())
             .reduce(purchase.getItbis(), BigDecimal::add);
-        if (command.net().add(command.itbis()).compareTo(purchase.getNetTotal()) > 0) {
+        if (command.total().compareTo(purchase.getNetTotal()) > 0) {
             errors.reject(command.goodsAmount().signum() > 0 ? "goodsAmount" : "servicesAmount",
                 OVER_TOTAL + purchase.getNetTotal().toPlainString());
-        } else if (command.itbis().compareTo(itbisLeft) > 0) {
+            return;
+        }
+        if (command.itbis().compareTo(itbisLeft) > 0) {
             errors.reject("itbis", OVER_ITBIS + itbisLeft.toPlainString());
         }
+        var left = previous.stream()
+            .map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getTaxes() : n.getTaxes().negate())
+            .reduce(purchase.getTaxes().addedTaxes(), AddedTaxes::plus);
+        checkTax("selectiveTax", command.taxes().selectiveTax(), left.selectiveTax(), errors);
+        checkTax("otherTaxes", command.taxes().otherTaxes(), left.otherTaxes(), errors);
+        checkTax("legalTip", command.taxes().legalTip(), left.legalTip(), errors);
+    }
+
+    private static void checkTax(String field, BigDecimal amount, BigDecimal left, ValidationErrors errors) {
+        if (amount.compareTo(left) > 0) errors.reject("taxes." + field, OVER_TAX + left.toPlainString());
     }
 
     /** Con dinero de por medio hay que decir cómo se movió; sin él, no se admite. */

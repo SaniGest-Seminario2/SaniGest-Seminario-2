@@ -453,6 +453,14 @@ message RegisterSupplierNoteRequest {
   string payment_reference = 13;              // Obligatoria con TRANSFER y CHECK (máx. 50)
   int64 purchase_version = 14;                // La de la última lectura
   string idempotency_key = 15;                // UUID obligatorio, uno por intento de formulario
+  AddedTaxes taxes = 16;                      // Vacío = 0. Una de crédito no supera lo que queda de cada uno
+}
+
+// Lo que un documento suma a su total además del importe y su ITBIS, en las columnas del 606.
+message AddedTaxes {
+  string selective_tax = 1;                   // Impuesto selectivo al consumo
+  string other_taxes = 2;                     // Otros impuestos o tasas
+  string legal_tip = 3;                       // Propina legal
 }
 
 // Inmutable.
@@ -474,6 +482,7 @@ message SupplierNote {
   repeated ReceptionLine returned = 15;
   string created_by = 16;                     // Nombre visible del autor
   google.protobuf.Timestamp created_at = 17;
+  AddedTaxes taxes = 18;                      // Dentro de total
 }
 
 message ReturnableProduct {

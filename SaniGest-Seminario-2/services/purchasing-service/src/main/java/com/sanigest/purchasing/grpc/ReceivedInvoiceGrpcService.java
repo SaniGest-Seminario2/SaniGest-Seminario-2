@@ -72,7 +72,8 @@ public class ReceivedInvoiceGrpcService extends ReceivedInvoiceServiceGrpc.Recei
             StreamObserver<ReceivedInvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, SIMULATE, observer, () -> {
             var supplierId = mapper.toSupplierId(request);
-            return mapper.toResponse(invoices.simulate(request.getCompanyId(), supplierId, bearer()));
+            var kind = mapper.toKind(request);
+            return mapper.toResponse(invoices.simulate(request.getCompanyId(), supplierId, kind, bearer()));
         }, listener(SIMULATE));
     }
 

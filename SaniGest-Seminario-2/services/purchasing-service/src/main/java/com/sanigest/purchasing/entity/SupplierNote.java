@@ -8,6 +8,7 @@ import com.sanigest.purchasing.policy.PurchaseCalculator;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -76,6 +77,10 @@ public class SupplierNote {
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal itbis;
 
+    /** {@code null}: una nota anterior a separarlos, que los lleva dentro de bienes o servicios. */
+    @Embedded
+    private AddedTaxes taxes;
+
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal total;
 
@@ -132,7 +137,8 @@ public class SupplierNote {
         note.goodsAmount = PurchaseCalculator.round2(command.goodsAmount());
         note.servicesAmount = PurchaseCalculator.round2(command.servicesAmount());
         note.itbis = PurchaseCalculator.round2(command.itbis());
-        note.total = note.goodsAmount.add(note.servicesAmount).add(note.itbis);
+        note.taxes = command.taxes();
+        note.total = PurchaseCalculator.round2(command.total());
         note.settled = PurchaseCalculator.round2(settled);
         if (settled.signum() > 0) {
             note.paymentMethod = command.settlement().method();
@@ -164,6 +170,7 @@ public class SupplierNote {
     public BigDecimal getGoodsAmount() { return goodsAmount; }
     public BigDecimal getServicesAmount() { return servicesAmount; }
     public BigDecimal getItbis() { return itbis; }
+    public AddedTaxes getTaxes() { return taxes == null ? AddedTaxes.NONE : taxes; }
     public BigDecimal getTotal() { return total; }
     public BigDecimal getSettled() { return settled; }
     public SupplierPaymentMethod getPaymentMethod() { return paymentMethod; }

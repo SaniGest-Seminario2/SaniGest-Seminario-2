@@ -447,6 +447,10 @@ Son los campos que casi ninguna operación usa, pero que cambian el total. Todo 
    Anexo A y en la 5 del formulario.
 9. **Gubernamental.** Factura a Ayuntamiento de Prueba, a crédito a 30 días: `1` instalación. **Resultado:** el tipo **Gubernamental** no se ofrece. Guárdala como
    borrador, marca B15 en Configuración → Fiscal, vuelve al borrador y elígelo: `E450000000001`, **RD$1,770.00**.
+10. **Nota del proveedor con sus impuestos.** En el gasto 2 (TeleCaribe), **Notas del proveedor**: crédito, NCF `E340000000077`, motivo `Días sin servicio`,
+    servicios `1,000`, ITBIS `180`. Marca **La nota trae propina legal, selectivo u otros impuestos**: selectivo `301`, otros `20`. **Resultado:** dice que
+    solo quedan RD$300.00 de selectivo. Con selectivo `100`: total **RD$1,300.00**, que el proveedor devuelve por transferencia a Banco Popular, referencia
+    `000705`. En el 606 la nota sale con selectivo 100 y otros 20.
 
 ### 9.2 Cotizaciones, avisos y consulta
 
@@ -463,6 +467,10 @@ Son los campos que casi ninguna operación usa, pero que cambian el total. Todo 
 4. **Antigüedad.** Cuentas por cobrar y por pagar → **Antigüedad por cliente** y **por proveedor**. Hotel Costa Azul sale vencido.
 5. **Factura electrónica recibida.** Compras y gastos → Facturas recibidas → **Recibir factura de prueba**, de Distribuidora Ferretera Central.
    **Aprobar** y **Registrar compra**: el formulario llega lleno y falta elegir el producto de cada línea. Recibe otra y usa **Rechazar** con un motivo.
+   Prueba también con **Qué factura** (op.):
+   - `Restaurante, con propina legal`, de una empresa no registrada: propina 510.00, total **RD$6,528.00**.
+   - `Internet y teléfono, con selectivo y CDT`, de TeleCaribe: selectivo 735.00, otros 147.00, total **RD$9,555.00**. En **Registrar compra** elige
+     **Gasto operativo**: los impuestos ya vienen escritos y el total coincide.
 6. **Ventas.** Filtra el mes, abre una venta y usa **Exportar CSV**. Haz lo mismo en Ingresos y egresos.
 7. **Dashboard.** Mes anterior: 3 ventas por RD$39,558.00 y compras por RD$54,150.00. Mira también existencias bajas, por cobrar, alertas y
    proyección; con tan poca historia, estas dos pueden no tener qué mostrar.

@@ -155,7 +155,8 @@ public final class Report606Policy {
         boolean paid = !credit && n.getPaymentMethod() != null;
         return new Row(Kind.NOTE, p.getId(), n.getNumber(), p.getSupplierId(), p.getSupplierName(), taxId,
             p.getCostType().code(), n.getNcf(), p.getNcf(), n.getNoteDate(), paid ? n.getNoteDate() : null,
-            n.getServicesAmount(), n.getGoodsAmount(), n.getItbis(), p.getTaxes().ofNote(n.getItbis(), p.getItbis()),
+            n.getServicesAmount(), n.getGoodsAmount(), n.getItbis(),
+            p.getTaxes().ofNote(n.getTaxes(), n.getItbis(), p.getItbis()),
             PurchaseCalculator.ZERO, null, PurchaseCalculator.ZERO,
             credit ? CREDIT_NOTE : paid ? form(List.of(n.getPaymentMethod())) : ON_CREDIT, List.of());
     }

@@ -65,7 +65,7 @@ public class PurchaseRecordedOutbox {
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), name(purchase.getExpenseCategory()),
             amount(note.getGoodsAmount().add(note.getServicesAmount())), amount(note.getItbis()),
             amount(note.getTotal()),
-            amount(purchase.getTaxes().ofNote(note.getItbis(), purchase.getItbis()).itbisToCost())));
+            amount(purchase.getTaxes().ofNote(note.getTaxes(), note.getItbis(), purchase.getItbis()).extraCost())));
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             event.aggregateType(), event.aggregateId(), topic, event.partitionKey(), event));
     }

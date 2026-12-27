@@ -17,6 +17,7 @@ public record SupplierNoteBody(
     String goodsAmount,
     String servicesAmount,
     String itbis,
+    AddedTaxesBody taxes,
     String total,
     String settled,
     String paymentMethod,

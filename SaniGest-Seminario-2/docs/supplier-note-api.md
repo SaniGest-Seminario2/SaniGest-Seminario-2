@@ -11,8 +11,9 @@ proveedor" de `/purchases/{purchaseId}`. Las que emite la empresa a sus clientes
 - `CREDIT` lleva un NCF `B04` o `E34`; `DEBIT`, `B03` o `E33`. Un proveedor no repite un NCF en la empresa.
 - Los importes son los **que trae el documento**: bienes, servicios (ambos sin ITBIS) e ITBIS. El total lo suma el servidor.
   - El ITBIS no puede superar el 18 % del importe, con RD$1 de margen por el redondeo del proveedor.
-  - Si trae selectivo, otros impuestos o propina legal, se suman en bienes o servicios: no van aparte.
-  - Una de crédito no supera lo que queda de la operación, ni en total ni en ITBIS.
+  - Selectivo, otros impuestos y propina legal (`taxes`) van aparte y se suman al total. El [606](tax-report-606.md) los pide
+    por separado. Las notas anteriores a separarlos los llevan dentro de bienes o servicios y se quedan así, con `taxes` en 0.
+  - Una de crédito no supera lo que queda de la operación: ni en total, ni en ITBIS, ni en cada uno de esos impuestos.
 - La fecha no es anterior a la del documento, posterior a hoy ni de un [mes cerrado](month-close.md).
 - La nota es inmutable y lleva su número por empresa (`NPR-000001`).
 
@@ -44,16 +45,17 @@ Los permisos por tipo son los de [purchase-api.md](purchase-api.md#permisos-por-
 ```json
 { "kind": "CREDIT", "ncf": "B0400000001", "noteDate": "2026-12-20", "reason": "Mercancía dañada",
   "goodsAmount": "750.00", "servicesAmount": "0.00", "itbis": "135.00",
+  "taxes": { "selectiveTax": "0.00", "otherTaxes": "0.00", "legalTip": "0.00" },
   "returned": [{ "productId": "…", "quantity": "3" }],
   "paymentMethod": "TRANSFER", "paymentAccount": "<id de la cuenta>", "paymentReference": "TRX-9",
   "purchaseVersion": 2 }
 ```
 
-`goodsAmount`, `servicesAmount` e `itbis` valen 0 si faltan; la suma de los dos primeros es mayor que 0. `reason` ≤ 500.
+`goodsAmount`, `servicesAmount`, `itbis`, `taxes` y cada uno de sus campos valen 0 si faltan; la suma de los dos primeros es mayor que 0. `reason` ≤ 500.
 `paymentReference` es obligatoria con `TRANSFER` y `CHECK`.
 
 `GET`: `{ purchaseId, purchaseVersion, notes[], returnable[] { productId, productName, quantity } }`. Cada nota: `id, number,
-kind, ncf, noteDate, reason, goodsAmount, servicesAmount, itbis, total, settled, paymentMethod, paymentAccount,
+kind, ncf, noteDate, reason, goodsAmount, servicesAmount, itbis, taxes, total, settled, paymentMethod, paymentAccount,
 paymentReference, returned[] { productId, productName, quantity }, createdBy, createdAt`.
 
 | Situación | HTTP |

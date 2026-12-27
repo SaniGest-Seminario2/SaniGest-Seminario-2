@@ -1,5 +1,6 @@
 package com.sanigest.purchasing.entity;
 
+import com.sanigest.purchasing.dtos.AdditionalTax;
 import com.sanigest.purchasing.dtos.IncomingInvoice;
 import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.ReceivedInvoiceStatus;
@@ -8,6 +9,7 @@ import com.sanigest.purchasing.utils.SearchText;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -71,6 +73,10 @@ public class ReceivedInvoice {
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal itbis;
 
+    /** {@code null}: una factura anterior a leerlos. */
+    @Embedded
+    private AddedTaxes taxes;
+
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal total;
 
@@ -126,6 +132,7 @@ public class ReceivedInvoice {
         subtotal = document.amounts().subtotal();
         discount = document.amounts().discount();
         itbis = document.amounts().itbis();
+        taxes = AdditionalTax.classify(document.additionalTaxes());
         total = document.amounts().total();
         lines.addAll(document.lines());
         searchText = SearchText.join(Stream.of(issuerName, issuerTaxId, ncf));
@@ -165,6 +172,7 @@ public class ReceivedInvoice {
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }
     public BigDecimal getItbis() { return itbis; }
+    public AddedTaxes getTaxes() { return taxes == null ? AddedTaxes.NONE : taxes; }
     public BigDecimal getTotal() { return total; }
     public List<ReceivedInvoiceLine> getLines() { return Collections.unmodifiableList(lines); }
     public Instant getReceivedAt() { return receivedAt; }

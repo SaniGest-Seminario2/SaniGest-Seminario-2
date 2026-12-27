@@ -4,6 +4,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission } from '@/features/company/usePermission'
 import { POLL_MS } from '@/features/invoices/model/types'
+import { usedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
 import { getErrorMessage } from '@/shared/api'
 import { RecordStatus } from '@/shared/components/RecordStatus'
@@ -107,6 +108,7 @@ function ReceivedCard({ companyId, invoice: r, listPath }: { companyId: number; 
         <div><dt>Subtotal</dt><dd>{formatMoney(r.subtotal)}</dd></div>
         <div><dt>Descuentos</dt><dd>{formatMoney(r.discount)}</dd></div>
         <div><dt>ITBIS</dt><dd>{formatMoney(r.itbis)}</dd></div>
+        {usedTaxes(r.taxes).map(({ name, label }) => <div key={name}><dt>{label}</dt><dd>{formatMoney(r.taxes[name])}</dd></div>)}
         <div className={styles.total}><dt>Total</dt><dd>{formatMoney(r.total)}</dd></div>
       </dl>
       <div className={styles.actions}>

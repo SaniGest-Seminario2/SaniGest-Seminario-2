@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.purchasing.dtos.CashPayment;
 import com.sanigest.purchasing.dtos.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.validation.ValidationErrors;
@@ -25,7 +26,8 @@ class SupplierNotePolicyTest {
             ReceptionLineCommand... returned) {
         var errors = new ValidationErrors();
         SupplierNotePolicy.validate(new RegisterSupplierNoteCommand(10, ID, 0, kind, ncf, LocalDate.of(2026, 3, 10),
-            "Dañada", new BigDecimal(goods), BigDecimal.ZERO, new BigDecimal(itbis), List.of(returned), settlement, ID),
+            "Dañada", new BigDecimal(goods), BigDecimal.ZERO, new BigDecimal(itbis), AddedTaxes.NONE, List.of(returned),
+            settlement, ID),
             errors);
         return errors.hasErrors() ? errors.details() : "";
     }

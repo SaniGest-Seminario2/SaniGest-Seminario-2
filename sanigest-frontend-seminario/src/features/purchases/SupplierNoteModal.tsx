@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch, type Control } from 'react-hook-form'
 import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
 import { AccountField } from '@/features/shared-ledger/AccountField'
+import { AddedTaxesFields } from '@/features/shared-ledger/AddedTaxesFields'
+import { addedTaxesFormValues, addedTaxesOf, type AddedTaxesFormValues } from '@/features/shared-ledger/model/addedTaxes'
 import { REFERENCE_MAX } from '@/features/shared-ledger/model/schemas'
 import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from '@/features/shared-ledger/model/types'
 import { isApiError, isUncertainWrite } from '@/shared/api'
@@ -10,7 +12,7 @@ import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { todayIso } from '@/shared/lib/businessDate'
-import { toCents } from '@/shared/lib/decimal'
+import { addMoney, toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, Modal, MoneyInput, SelectField, TextAreaField, TextField } from '@/shared/ui'
@@ -19,18 +21,18 @@ import {
   NOTE_KIND_LABELS, NOTE_KINDS, notePreview, REASON_MAX, supplierNoteSchema, toSupplierNoteRequest,
   type CreateSupplierNoteRequest, type SupplierNoteFormValues, type SupplierNotes,
 } from './model/supplierNotes'
-import { addedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { PurchaseDetail } from './model/types'
 import styles from './SupplierNotes.module.css'
 
 export const NOTE_TITLE = 'Registrar nota del proveedor'
-export const NOTE_WITH_TAXES = 'Si la nota incluye propina, selectivo u otros impuestos, súmalos en bienes o servicios.'
+export const NOTE_TAXES_LABEL = 'La nota trae propina legal, selectivo u otros impuestos'
 export const NOTE_CHANGED = 'La operación cambió mientras registrabas la nota. Revisa los importes y vuelve a intentarlo.'
 export const NOTE_UNCERTAIN = 'No sabemos si la nota se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
 
 const KIND_OPTIONS = NOTE_KINDS.map((value) => ({ value, label: NOTE_KIND_LABELS[value] }))
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
-const FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis', 'paymentMethod', 'paymentAccount', 'paymentReference'] as const
+const FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis',
+  'taxes.selectiveTax', 'taxes.otherTaxes', 'taxes.legalTip', 'paymentMethod', 'paymentAccount', 'paymentReference'] as const
 const AMOUNTS = [
   { name: 'goodsAmount', label: 'Bienes sin ITBIS (RD$)' }, { name: 'servicesAmount', label: 'Servicios sin ITBIS (RD$)' }, { name: 'itbis', label: 'ITBIS (RD$)' },
 ] as const
@@ -58,16 +60,17 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
   const { control, register, handleSubmit, setError, setValue, formState: { errors } } = useForm<SupplierNoteFormValues>({
     resolver: zodResolver(supplierNoteSchema({ purchase: p, data, quantityDecimals, today })),
     defaultValues: {
-      kind: 'CREDIT', ncf: '', noteDate: today, reason: '', goodsAmount: '0.00', servicesAmount: '0.00', itbis: '0.00', returned: {},
+      kind: 'CREDIT', ncf: '', noteDate: today, reason: '', goodsAmount: '0.00', servicesAmount: '0.00', itbis: '0.00',
+      taxes: addedTaxesFormValues(), returned: {},
       paymentMethod: 'CASH', paymentAccount: '', paymentReference: '',
     },
     mode: 'onTouched',
   })
-  const [kind, goodsAmount, servicesAmount, itbis, method] = useWatch({
-    control, name: ['kind', 'goodsAmount', 'servicesAmount', 'itbis', 'paymentMethod'],
+  const [kind, goodsAmount, servicesAmount, itbis, taxes, method] = useWatch({
+    control, name: ['kind', 'goodsAmount', 'servicesAmount', 'itbis', 'taxes', 'paymentMethod'],
   })
   const credit = kind === 'CREDIT'
-  const { total, balance, settled } = notePreview(p, { kind, goodsAmount, servicesAmount, itbis })
+  const { total, balance, settled } = notePreview(p, { kind, goodsAmount, servicesAmount, itbis, taxes: addedTaxesOf(taxes) })
   const needsReference = METHODS_WITH_REFERENCE.includes(method)
 
   async function send(body: CreateSupplierNoteRequest) {
@@ -121,7 +124,6 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
         </Alert>
       )}
       <p>Escribe los importes tal como vienen en la nota del proveedor.</p>
-      {toCents(addedTaxes(p.taxes)) > 0n && <p>{NOTE_WITH_TAXES}</p>}
       <div className={styles.grid}>
         <SelectField label="Tipo de nota" required options={KIND_OPTIONS} error={errors.kind?.message} {...register('kind')} />
         <TextField label="NCF o e-NCF de la nota" required autoComplete="off" placeholder={credit ? 'Ej.: B0400000001' : 'Ej.: B0300000001'}
@@ -133,6 +135,8 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
           )} />
         ))}
       </div>
+      <AddedTaxesFields control={control as unknown as Control<{ taxes: AddedTaxesFormValues }>} label={NOTE_TAXES_LABEL}
+        net={addMoney(goodsAmount, servicesAmount)} className={styles.grid} />
       <TextAreaField label="Motivo" required maxLength={REASON_MAX} rows={2} placeholder={credit ? 'Ej.: mercancía defectuosa' : 'Ej.: diferencia de precio'}
         error={errors.reason?.message} {...register('reason')} />
       {credit && data.returnable.length > 0 && (

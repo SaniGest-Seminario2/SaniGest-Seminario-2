@@ -11,7 +11,7 @@ import {
   addMoney, calculateExpense, calculateLine, halfOf, subtractMoney, sumAmounts, toCents,
 } from '@/features/purchases/model/totals'
 import { NO_TAXES, taxesFormValues, type PurchaseTaxes } from '@/features/purchases/model/taxes'
-import { withTaxes } from '@/features/shared-ledger/model/addedTaxes'
+import { addedTaxesFormValues, NO_ADDED_TAXES, withTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import {
   PURCHASE_TYPES, STATUS_FILTERS, type CreatePurchaseRequest, type ExpenseCategory, type PaymentStatus, type PurchaseDetail, type PurchaseLine,
   type PurchaseReceptions, type Reception, type ReceptionStatus,
@@ -59,7 +59,7 @@ const LINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   PURCHASE: ['productId', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'],
   ASSET: ['description', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'],
 }
-const NOTE_FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis', 'returned', 'purchaseVersion', ...CASH_PAYMENT_FIELDS]
+const NOTE_FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis', 'taxes', 'returned', 'purchaseVersion', ...CASH_PAYMENT_FIELDS]
 const EXPENSE_FIELDS = ['category', 'concept', 'amount', 'itbisRate']
 
 type Stored = {
@@ -218,6 +218,8 @@ function toNotes(companyId: number, s: Stored): SupplierNotes {
   return { purchaseId: s.id, purchaseVersion: s.version, notes, returnable }
 }
 
+const noteTaxes = (body: { taxes?: unknown }): AddedTaxes => ({ ...NO_ADDED_TAXES, ...body.taxes as Partial<AddedTaxes> | undefined })
+
 /** Errores `campo: mensaje` del cuerpo de una nota del proveedor. */
 function validateNote(raw: unknown, purchase: PurchaseDetail, data: SupplierNotes, sameSupplier: readonly SupplierNote[]): string[] {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return ['body: Debe ser un objeto JSON']
@@ -234,17 +236,20 @@ function validateNote(raw: unknown, purchase: PurchaseDetail, data: SupplierNote
   const repeated = sameSupplier.find((n) => n.ncf === body.ncf)
   if (repeated) errors.push(`ncf: Ya está registrado en la nota ${repeated.number}`)
   const text = (key: string, fallback = '') => (typeof body[key] === 'string' ? body[key] : fallback)
+  const taxes = noteTaxes(body)
+  errors.push(...Object.keys(body.taxes ?? {}).filter((k) => !(k in NO_ADDED_TAXES)).map((k) => `taxes.${k}: ${NOT_ALLOWED}`))
   const values = {
     kind: body.kind as SupplierNoteKind, ncf: text('ncf'), noteDate: text('noteDate'), reason: text('reason'),
     goodsAmount: text('goodsAmount', '0.00'), servicesAmount: text('servicesAmount', '0.00'), itbis: text('itbis', '0.00'),
+    taxes: addedTaxesFormValues(taxes),
     returned: Object.fromEntries(returned.map((l) => [l.productId, l.quantity])),
     paymentMethod: text('paymentMethod', 'CASH') as PaymentMethod, paymentAccount: text('paymentAccount'), paymentReference: text('paymentReference'),
   }
   const parsed = supplierNoteSchema({ purchase, data, quantityDecimals: QUANTITY_MAX_DECIMALS, today: todayIso() }).safeParse(values)
   for (const { path, message } of parsed.error?.issues ?? []) {
-    errors.push(`${path[0] === 'returned' ? `returned[${returned.findIndex((l) => l.productId === path[1])}].quantity` : String(path[0])}: ${message}`)
+    errors.push(`${path[0] === 'returned' ? `returned[${returned.findIndex((l) => l.productId === path[1])}].quantity` : path.join('.')}: ${message}`)
   }
-  if (parsed.success && toCents(notePreview(purchase, parsed.data).settled) === 0n) {
+  if (parsed.success && toCents(notePreview(purchase, { ...parsed.data, taxes }).settled) === 0n) {
     for (const key of CASH_PAYMENT_FIELDS) if (body[key] !== undefined) errors.push(`${key}: No aplica: la nota solo cambia el saldo pendiente`)
   }
   return errors
@@ -542,7 +547,7 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const data = toNotes(companyId, found)
       const errors = validateNote(body, purchase, data, all.filter((n) => n.s.request.supplierId === purchase.supplierId).map((n) => n.note))
       if (errors.length > 0 || !body) return invalid(errors)
-      const amounts = { kind: body.kind, goodsAmount: body.goodsAmount ?? '0.00', servicesAmount: body.servicesAmount ?? '0.00', itbis: body.itbis ?? '0.00' }
+      const amounts = { kind: body.kind, goodsAmount: body.goodsAmount ?? '0.00', servicesAmount: body.servicesAmount ?? '0.00', itbis: body.itbis ?? '0.00', taxes: noteTaxes(body) }
       const { total, balance, settled } = notePreview(purchase, amounts)
       const note: SupplierNote = {
         id: crypto.randomUUID(), number: `NPR-${String(all.length + 1).padStart(6, '0')}`, ...amounts, ncf: body.ncf, noteDate: body.noteDate,
