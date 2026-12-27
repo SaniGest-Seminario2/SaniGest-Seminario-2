@@ -27,7 +27,6 @@ export function initialCompanySettings(companyId: number, companyName = ''): Com
       language: 'es-DO',
       timezone: 'America/Santo_Domingo',
       fiscalYearStartMonth: 1,
-      dateFormat: 'DD/MM/YYYY',
       quantityDecimals: 2,
     },
     fiscal: {
@@ -36,25 +35,16 @@ export function initialCompanySettings(companyId: number, companyName = ''): Com
       enabledReceiptTypes: [],
     },
     finance: {
-      openingDate: null,
-      openingCash: '0.00',
-      openingPettyCash: '0.00',
-      openingBank: '0.00',
-      openingCardsReceivable: '0.00',
       defaultCreditTermDays: 30,
     },
     inventory: {
-      mainWarehouseName: 'Almacén general',
-      valuationMethod: 'UNSET',
       lowStockAlert: true,
-      blockSalesWithoutStock: true,
     },
     documents: {
       invoiceDisplayName: companyName,
       invoiceFooter: 'Gracias por su compra.',
       quotePrefix: 'COT-',
       receiptPrefix: 'REC-',
-      showLogo: true,
       showContact: true,
       emailInvoiceOnIssue: false,
     },

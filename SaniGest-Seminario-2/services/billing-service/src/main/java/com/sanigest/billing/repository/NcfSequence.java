@@ -29,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class NcfSequence {
 
     /** Tradicionales ({@code B}, 8 dígitos) y electrónicas ({@code E}, 10 dígitos). */
-    public static final List<String> SERIES = List.of("B01", "B02", "B04", "E31", "E32", "E34");
+    public static final List<String> SERIES = List.of("B01", "B02", "B04", "B14", "B15", "E31", "E32", "E34", "E44",
+        "E45");
 
     static final String RANGE_REQUIRED = "receiptType: Carga el rango %s autorizado por la DGII en Empresa y equipo, "
         + "Comprobantes, para emitir este comprobante";

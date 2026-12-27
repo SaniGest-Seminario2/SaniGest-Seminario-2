@@ -1,5 +1,6 @@
 package com.sanigest.billing.service;
 
+import com.sanigest.billing.entity.CashSession;
 import com.sanigest.billing.dtos.AssignedNcf;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
@@ -86,11 +87,12 @@ public class InvoiceService {
     private final ElectronicInvoiceRepository electronicRepository;
     private final Clock clock;
     private final MoneyAccountService accounts;
+    private final CashSessionService cash;
 
     public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs,
             InvoiceQuota quota, InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox, SaleRecordedOutbox saleOutbox,
             ElectronicInvoiceService electronicInvoices, ElectronicInvoiceRepository electronicRepository, Clock clock,
-            MoneyAccountService accounts) {
+            MoneyAccountService accounts, CashSessionService cash) {
         this.repository = repository;
         this.numbers = numbers;
         this.ncfs = ncfs;
@@ -102,6 +104,7 @@ public class InvoiceService {
         this.electronicRepository = electronicRepository;
         this.clock = clock;
         this.accounts = accounts;
+        this.cash = cash;
     }
 
     /** Sin correo al cliente. Transaccional también: la llamada interna no pasa por el proxy. */
@@ -113,8 +116,9 @@ public class InvoiceService {
 
     /** Sin correo al cliente. */
     @Transactional
-    public Invoice update(UpdateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
-        return update(command, customer, products, null);
+    public Invoice update(UpdateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
+            UUID actorId) {
+        return update(command, customer, products, actorId, null);
     }
 
     /**
@@ -132,6 +136,7 @@ public class InvoiceService {
         var values = command.values();
         requireActiveAccount(values);
         useQuotaIfIssued(values, command.invoicesPerMonth());
+        var session = sessionForCash(values, actorId);
         String number = numbers.next(values.companyId());
         var ncf = ncfIfIssued(values, command.electronicIssuer());
         var invoice = Invoice.create(command.invoiceId(), values, number, ncf.value(), customer, products,
@@ -139,6 +144,7 @@ public class InvoiceService {
         invoice.ncfExpiresOn(ncf.expiresOn());
         setIssuerIfIssued(invoice, command.issuer());
         requireBuyerIfLarge(invoice);
+        session.ifPresent(s -> cash.cashSale(s, invoice));
         Invoice saved;
         try {
             saved = repository.saveAndFlush(invoice);
@@ -211,7 +217,8 @@ public class InvoiceService {
      */
     @Transactional
     public Invoice update(UpdateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
-            InvoiceMailing mailing) {
+            UUID actorId, InvoiceMailing mailing) {
+        var session = sessionForCash(command.values(), actorId);
         var invoice = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
             .orElseThrow(InvoiceService::notFound);
         if (invoice.getVersion() != command.expectedVersion()) {
@@ -228,6 +235,7 @@ public class InvoiceService {
         invoice.ncfExpiresOn(ncf.expiresOn());
         setIssuerIfIssued(invoice, command.issuer());
         requireBuyerIfLarge(invoice);
+        session.ifPresent(s -> cash.cashSale(s, invoice));
         var saved = repository.saveAndFlush(invoice);
         issued(saved, mailing, command.electronicIssuer());
         return loaded(saved);
@@ -288,6 +296,12 @@ public class InvoiceService {
     private void requireActiveAccount(InvoiceCommand values) {
         var accountId = values.cashPayment().accountId();
         if (accountId != null) accounts.requireActive(values.companyId(), accountId, "paymentAccount");
+    }
+
+    /** El turno abierto de quien emite, si la venta es de contado y en efectivo. Sin turno, solo entra a la cuenta. */
+    private Optional<CashSession> sessionForCash(InvoiceCommand values, UUID actorId) {
+        return values.status() == InvoiceStatus.ISSUED
+            ? cash.openForCash(values.companyId(), actorId, values.cashPayment().method()) : Optional.empty();
     }
 
     private void useQuotaIfIssued(InvoiceCommand values, int invoicesPerMonth) {

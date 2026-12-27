@@ -144,7 +144,7 @@ function seedRows(companyId: number): SeedRow[] {
 
 const numberOf = (n: number) => `FAC-${String(n).padStart(6, '0')}`
 
-/** Asigna el siguiente NCF de la serie del comprobante: `B01` + 8 dígitos o `B02` + 8 dígitos. */
+/** Asigna el siguiente NCF de la serie del comprobante: `B01`, `B02`, `B14` o `B15` más 8 dígitos. */
 function nextNcf(current: CompanyStore, receiptType: ReceiptType): string {
   current.ncf[receiptType] += 1
   return `${NCF_SERIES[receiptType]}${String(current.ncf[receiptType]).padStart(8, '0')}`
@@ -152,7 +152,7 @@ function nextNcf(current: CompanyStore, receiptType: ReceiptType): string {
 
 function seed(companyId: number): CompanyStore {
   const current: CompanyStore = {
-    rows: [], nextNumber: 1, ncf: { CREDITO_FISCAL: 0, CONSUMIDOR_FINAL: 0 }, ncfRangeEnd: {}, idempotency: new Map(), creditNotes: 0,
+    rows: [], nextNumber: 1, ncf: { CREDITO_FISCAL: 0, CONSUMIDOR_FINAL: 0, REGIMEN_ESPECIAL: 0, GUBERNAMENTAL: 0 }, ncfRangeEnd: {}, idempotency: new Map(), creditNotes: 0,
   }
   seedRows(companyId).forEach(({ request, partial }, i) => {
     const at = new Date(SEED_BASE_TIME + i * 3 * DAY_MS).toISOString()
@@ -202,7 +202,7 @@ const exhausted = () => invalid([`receiptType: ${NCF_EXHAUSTED}`])
 /** Quién emite las facturas de ejemplo. */
 export const MOCK_ISSUER = { name: 'Ferretería Central', taxId: '131000009' }
 export const MOCK_ISSUER_DETAILS: IssuerDetails = {
-  legalName: 'Ferretería Central SRL', address: 'Av. Duarte 10', municipality: 'Santiago de los Caballeros', province: 'Santiago',
+  legalName: 'Ferretería Central SRL', address: 'Av. Duarte 10', municipality: 'Santiago de los Caballeros', province: 'Santiago', email: 'ventas@central.example',
 }
 
 function toDetail(companyId: number, s: Stored): InvoiceDetail {
@@ -232,7 +232,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     id: s.id, companyId, number: s.number, status: r.status, receiptType: r.receiptType, ncf: s.ncf,
     customerId: r.customerId, customerName: s.customerName, customerTaxId: s.customerTaxId,
     issuerName: issued ? MOCK_ISSUER.name : null, issuerTaxId: issued ? MOCK_ISSUER.taxId : null,
-    issuer: issued ? MOCK_ISSUER_DETAILS : null, ncfExpiresOn: issued && r.receiptType === 'CREDITO_FISCAL' ? '2027-12-31' : null,
+    issuer: issued ? MOCK_ISSUER_DETAILS : null, ncfExpiresOn: issued && r.receiptType !== 'CONSUMIDOR_FINAL' ? '2027-12-31' : null,
     paymentCondition: r.paymentCondition, issueDate: r.issueDate, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines, incomeType: r.incomeType ?? 'OPERATIONS', taxes, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,

@@ -128,7 +128,7 @@ describe('NewCustomerPage', () => {
     await userEvent.type(field(/^Nombre completo/), 'Ana')
     await save()
     expect(await screen.findByText('Es obligatorio en el servidor')).toBeTruthy()
-    expect(screen.getByText('body: Propiedad no permitida')).toBeTruthy()
+    expect(screen.getByText(/esta pantalla no coincide/)).toBeTruthy()
   })
 
   it('409: documento duplicado en el campo', async () => {

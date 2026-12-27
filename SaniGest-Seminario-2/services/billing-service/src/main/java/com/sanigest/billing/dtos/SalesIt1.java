@@ -16,8 +16,8 @@ import java.util.Map;
  * @param draft           {@code null} si no se ha guardado
  * @param carriedCredit   saldo a favor del borrador del mes anterior; {@code null} si no hay
  */
-public record SalesIt1(YearMonth month, Counted fiscalCredit, Counted consumer, Counted creditNotes, Counted lateCreditNotes,
-    Report607.PaymentForms paymentForms, Map<IncomeType, BigDecimal> income, Bases bases, BigDecimal itbisWithheld, int drafts,
+public record SalesIt1(YearMonth month, Counted fiscalCredit, Counted consumer, Counted specialRegime, Counted government,
+    Counted creditNotes, Counted lateCreditNotes, Report607.PaymentForms paymentForms, Map<IncomeType, BigDecimal> income, Bases bases, BigDecimal itbisWithheld, int drafts,
     It1Draft draft, BigDecimal carriedCredit) {
 
     public record Counted(int count, BigDecimal amount) {
@@ -29,9 +29,12 @@ public record SalesIt1(YearMonth month, Counted fiscalCredit, Counted consumer, 
         }
     }
 
-    /** {@code taxed18} no incluye {@code assetSales}, los activos depreciables vendidos al 18 %. */
-    public record Bases(BigDecimal taxed18, BigDecimal taxed16, BigDecimal assetSales, BigDecimal exempt, boolean mostlyServices,
-        BigDecimal itbis) {}
+    /**
+     * {@code taxed18} no incluye {@code assetSales}, los activos depreciables vendidos al 18 %. {@code byDestination}: lo gravado
+     * que se vendió sin ITBIS a un régimen especial; no está en {@code exempt}.
+     */
+    public record Bases(BigDecimal taxed18, BigDecimal taxed16, BigDecimal assetSales, BigDecimal exempt,
+        BigDecimal byDestination, boolean mostlyServices, BigDecimal itbis) {}
 
     /** Sin importes. */
     @Override

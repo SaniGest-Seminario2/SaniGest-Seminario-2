@@ -6,7 +6,7 @@ Es una función fiscal: va en los dos planes ([subscriptions.md](subscriptions.m
 
 ## Cuándo una factura es electrónica
 
-Hacen falta las dos cosas; si falta alguna, se emite con B01/B02 como siempre:
+Hacen falta las dos cosas; si falta alguna, se emite con la serie B como siempre:
 
 1. La empresa tiene `fiscal.invoicingMode = ELECTRONIC` ([company-settings.md](company-settings.md)).
 2. El servicio tiene proveedor: `ECF_PROVIDER` (`billing.electronic.provider`).
@@ -21,6 +21,8 @@ Hacen falta las dos cosas; si falta alguna, se emite con B01/B02 como siempre:
 |---|---|---|
 | Crédito fiscal | `B01` + 8 dígitos | `E31` + 10 dígitos |
 | Consumidor final | `B02` + 8 dígitos | `E32` + 10 dígitos |
+| Regímenes especiales | `B14` + 8 dígitos | `E44` + 10 dígitos |
+| Gubernamental | `B15` + 8 dígitos | `E45` + 10 dígitos |
 | [Nota de crédito](credit-note-api.md) | `B04` + 8 dígitos | `E34` + 10 dígitos |
 
 - Las series E exigen un rango autorizado cargado (400 en `receiptType` si falta, se agotó o venció).

@@ -349,7 +349,7 @@ public class InvoiceGrpcMapper {
     static com.sanigest.contract.billing.v1.IssuerDetails issuer(IssuerDetails d) {
         return com.sanigest.contract.billing.v1.IssuerDetails.newBuilder().setLegalName(orEmpty(d.legalName()))
             .setAddress(orEmpty(d.address())).setMunicipality(orEmpty(d.municipality()))
-            .setProvince(orEmpty(d.province())).build();
+            .setProvince(orEmpty(d.province())).setEmail(orEmpty(d.email())).build();
     }
 
     static com.sanigest.contract.billing.v1.InvoiceLine line(InvoiceLine line) {

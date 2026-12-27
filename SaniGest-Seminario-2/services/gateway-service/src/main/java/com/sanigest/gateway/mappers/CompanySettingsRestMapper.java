@@ -19,22 +19,19 @@ import java.util.Set;
 /**
  * Configuración de empresa entre JSON y Protobuf. Solo valida la <b>forma</b> del cuerpo (secciones presentes, tipos
  * JSON, propiedades permitidas): rangos, catálogos y formatos los valida Company Service y responde 400 con las rutas
- * anidadas ({@code finance.openingCash: ...}). Los problemas de forma usan las mismas rutas.
+ * anidadas ({@code finance.defaultCreditTermDays: ...}). Los problemas de forma usan las mismas rutas.
  * <p>
- * El dinero y la tasa de ITBIS deben llegar como texto: un número JSON se rechaza, porque pasarlo a {@code double}
- * podría alterar el monto.
+ * La tasa de ITBIS debe llegar como texto: un número JSON se rechaza, porque pasarlo a {@code double} podría alterarla.
  */
 public final class CompanySettingsRestMapper {
 
     static final Set<String> ROOT = Set.of("version", "general", "fiscal", "finance", "inventory", "documents");
-    static final Set<String> GENERAL = Set.of("language", "timezone", "fiscalYearStartMonth", "dateFormat", "quantityDecimals");
+    static final Set<String> GENERAL = Set.of("language", "timezone", "fiscalYearStartMonth", "quantityDecimals");
     static final Set<String> FISCAL = Set.of("itbisRate", "invoicingMode", "enabledReceiptTypes");
-    static final Set<String> FINANCE = Set.of("openingDate", "openingCash", "openingPettyCash", "openingBank",
-        "openingCardsReceivable", "defaultCreditTermDays");
-    static final Set<String> INVENTORY = Set.of("mainWarehouseName", "valuationMethod", "lowStockAlert",
-        "blockSalesWithoutStock");
+    static final Set<String> FINANCE = Set.of("defaultCreditTermDays");
+    static final Set<String> INVENTORY = Set.of("lowStockAlert");
     static final Set<String> DOCUMENTS = Set.of("invoiceDisplayName", "invoiceFooter", "quotePrefix", "receiptPrefix",
-        "showLogo", "showContact", "emailInvoiceOnIssue");
+        "showContact", "emailInvoiceOnIssue");
     static final int MAX_RECEIPT_TYPES = 10;
 
     private CompanySettingsRestMapper() {}
@@ -52,7 +49,6 @@ public final class CompanySettingsRestMapper {
             builder.setGeneral(GeneralSettings.newBuilder()
                 .setLanguage(s.text(g, "language")).setTimezone(s.text(g, "timezone"))
                 .setFiscalYearStartMonth(s.integer(g, "fiscalYearStartMonth"))
-                .setDateFormat(s.text(g, "dateFormat"))
                 .setQuantityDecimals(s.integer(g, "quantityDecimals")));
         }
         var f = body.section(json, "fiscal", FISCAL);
@@ -65,19 +61,12 @@ public final class CompanySettingsRestMapper {
         var fin = body.section(json, "finance", FINANCE);
         if (fin != null) {
             var s = new Json(shape, "finance.");
-            builder.setFinance(FinanceSettings.newBuilder()
-                .setOpeningDate(s.optionalText(fin, "openingDate"))
-                .setOpeningCash(s.text(fin, "openingCash")).setOpeningPettyCash(s.text(fin, "openingPettyCash"))
-                .setOpeningBank(s.text(fin, "openingBank"))
-                .setOpeningCardsReceivable(s.text(fin, "openingCardsReceivable"))
-                .setDefaultCreditTermDays(s.integer(fin, "defaultCreditTermDays")));
+            builder.setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(s.integer(fin, "defaultCreditTermDays")));
         }
         var i = body.section(json, "inventory", INVENTORY);
         if (i != null) {
             var s = new Json(shape, "inventory.");
-            builder.setInventory(InventorySettings.newBuilder()
-                .setMainWarehouseName(s.text(i, "mainWarehouseName")).setValuationMethod(s.text(i, "valuationMethod"))
-                .setLowStockAlert(s.bool(i, "lowStockAlert")).setBlockSalesWithoutStock(s.bool(i, "blockSalesWithoutStock")));
+            builder.setInventory(InventorySettings.newBuilder().setLowStockAlert(s.bool(i, "lowStockAlert")));
         }
         var d = body.section(json, "documents", DOCUMENTS);
         if (d != null) {
@@ -86,7 +75,7 @@ public final class CompanySettingsRestMapper {
                 .setInvoiceDisplayName(s.optionalText(d, "invoiceDisplayName"))
                 .setInvoiceFooter(s.optionalText(d, "invoiceFooter"))
                 .setQuotePrefix(s.text(d, "quotePrefix")).setReceiptPrefix(s.text(d, "receiptPrefix"))
-                .setShowLogo(s.bool(d, "showLogo")).setShowContact(s.bool(d, "showContact"))
+                .setShowContact(s.bool(d, "showContact"))
                 // Opcional: un cliente anterior a este campo no lo envía y el envío queda desactivado.
                 .setEmailInvoiceOnIssue(s.optionalBool(d, "emailInvoiceOnIssue")));
         }
@@ -96,20 +85,15 @@ public final class CompanySettingsRestMapper {
     public static CompanySettingsBody settings(CompanySettingsResponse r) {
         var g = r.getGeneral();
         var f = r.getFiscal();
-        var fin = r.getFinance();
-        var i = r.getInventory();
         var d = r.getDocuments();
         return new CompanySettingsBody(r.getCompanyId(), r.getVersion(),
             new CompanySettingsBody.General(g.getLanguage(), g.getTimezone(), g.getFiscalYearStartMonth(),
-                g.getDateFormat(), g.getQuantityDecimals()),
+                g.getQuantityDecimals()),
             new CompanySettingsBody.Fiscal(f.getItbisRate(), f.getInvoicingMode(), List.copyOf(f.getEnabledReceiptTypesList())),
-            new CompanySettingsBody.Finance(blankToNull(fin.getOpeningDate()), fin.getOpeningCash(),
-                fin.getOpeningPettyCash(), fin.getOpeningBank(), fin.getOpeningCardsReceivable(),
-                fin.getDefaultCreditTermDays()),
-            new CompanySettingsBody.Inventory(i.getMainWarehouseName(), i.getValuationMethod(), i.getLowStockAlert(),
-                i.getBlockSalesWithoutStock()),
+            new CompanySettingsBody.Finance(r.getFinance().getDefaultCreditTermDays()),
+            new CompanySettingsBody.Inventory(r.getInventory().getLowStockAlert()),
             new CompanySettingsBody.Documents(d.getInvoiceDisplayName(), d.getInvoiceFooter(), d.getQuotePrefix(),
-                d.getReceiptPrefix(), d.getShowLogo(), d.getShowContact(), d.getEmailInvoiceOnIssue()),
+                d.getReceiptPrefix(), d.getShowContact(), d.getEmailInvoiceOnIssue()),
             r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
             blankToNull(r.getUpdatedBy()));
     }

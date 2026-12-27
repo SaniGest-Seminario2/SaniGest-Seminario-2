@@ -26,7 +26,8 @@ public class It1SalesQuery {
     /** @param late de más de 30 días; {@code null}, que no, en las anteriores a la regla */
     public record Notes(Boolean late, IncomeType incomeType, long count, BigDecimal net) {}
 
-    public record Lines(BigDecimal rate, ProductType productType, IncomeType incomeType, BigDecimal net, BigDecimal itbis) {}
+    public record Lines(InvoiceReceiptType receiptType, BigDecimal rate, boolean itbisExempt, ProductType productType,
+        IncomeType incomeType, BigDecimal net, BigDecimal itbis) {}
 
     private final EntityManager entityManager;
 
@@ -54,10 +55,10 @@ public class It1SalesQuery {
 
     public List<Lines> soldLines(long companyId, LocalDate from, LocalDate to) {
         return entityManager.createQuery("""
-                SELECT l.itbisRate, l.productType, i.incomeType, SUM(l.subtotal - l.discount), SUM(l.itbis)
+                SELECT i.receiptType, l.itbisRate, l.itbisExempt, l.productType, i.incomeType, SUM(l.subtotal - l.discount), SUM(l.itbis)
                 FROM Invoice i JOIN i.lines l
                 WHERE i.companyId = :companyId AND i.status = :status AND i.issueDate BETWEEN :from AND :to
-                GROUP BY l.itbisRate, l.productType, i.incomeType""", Lines.class)
+                GROUP BY i.receiptType, l.itbisRate, l.itbisExempt, l.productType, i.incomeType""", Lines.class)
             .setParameter("companyId", companyId).setParameter("status", InvoiceStatus.ISSUED)
             .setParameter("from", from).setParameter("to", to).getResultList();
     }
@@ -65,12 +66,12 @@ public class It1SalesQuery {
     /** Sin las notas de más de 30 días. */
     public List<Lines> creditedLines(long companyId, LocalDate from, LocalDate to) {
         return entityManager.createQuery("""
-                SELECT l.credited.itbisRate, l.credited.productType, n.incomeType, SUM(l.credited.subtotal - l.credited.discount),
-                       SUM(l.credited.itbis)
-                FROM CreditNote n JOIN n.lines l
+                SELECT i.receiptType, l.credited.itbisRate, l.credited.itbisExempt, l.credited.productType, n.incomeType,
+                       SUM(l.credited.subtotal - l.credited.discount), SUM(l.credited.itbis)
+                FROM CreditNote n JOIN n.lines l JOIN Invoice i ON i.id = n.invoiceId
                 WHERE n.companyId = :companyId AND n.issueDate BETWEEN :from AND :to
                   AND (n.itbisExcluded IS NULL OR n.itbisExcluded = FALSE)
-                GROUP BY l.credited.itbisRate, l.credited.productType, n.incomeType""", Lines.class)
+                GROUP BY i.receiptType, l.credited.itbisRate, l.credited.itbisExempt, l.credited.productType, n.incomeType""", Lines.class)
             .setParameter("companyId", companyId).setParameter("from", from).setParameter("to", to).getResultList();
     }
 }

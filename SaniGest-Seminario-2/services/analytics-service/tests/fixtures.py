@@ -127,5 +127,15 @@ def supplier_note(purchase_id: str, kind: str = "CREDIT", *, purchase_type: str 
     }
 
 
+def product_cost(unit_cost: str, opening_stock: str = "0", *, product: str = PRODUCT, version: int = 0) -> dict:
+    return {
+        "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"product-cost:{product}:{version}")),
+        "eventType": "catalog.product.cost",
+        "eventVersion": 1,
+        "occurredAt": "2026-12-01T12:00:00Z",
+        "data": {"productId": product, "companyId": COMPANY, "openingStock": opening_stock, "unitCost": unit_cost},
+    }
+
+
 def encode(payload: dict) -> bytes:
     return json.dumps(payload).encode()

@@ -88,14 +88,14 @@ class ReceivableServiceIntegrationTest {
         var invoice = credit(10);
 
         var first = service.register(pay(invoice, invoice.getVersion(), "1000.00", UUID.randomUUID()), ACTOR,
-            "Ana Cajera", TODAY);
+            "Ana Cajera", TODAY, "REC-");
         assertEquals("REC-000001", first.payment().getNumber());
         assertEquals("Ana Cajera", first.payment().getCreatedByName());
         assertEquals(PaymentStatus.PARTIAL, first.invoice().getPaymentStatus());
         assertEquals(new BigDecimal("1624.00"), first.invoice().getBalance());
 
         var second = service.register(pay(invoice, first.invoice().getVersion(), "1624.00", UUID.randomUUID()),
-            ACTOR, "Ana Cajera", TODAY);
+            ACTOR, "Ana Cajera", TODAY, "REC-");
         assertEquals("REC-000002", second.payment().getNumber());
         assertEquals(PaymentStatus.PAID, second.invoice().getPaymentStatus());
         assertEquals(0, second.invoice().getBalance().signum());
@@ -113,7 +113,7 @@ class ReceivableServiceIntegrationTest {
         create(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT));
         UUID debtor = invoice.getCustomerId();
         UUID other = UUID.randomUUID();
-        service.register(pay(invoice, invoice.getVersion(), "1000.00", UUID.randomUUID()), ACTOR, "Ana", TODAY);
+        service.register(pay(invoice, invoice.getVersion(), "1000.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
 
         assertEquals(java.util.List.of(new CustomerBalance(other, new BigDecimal("0.00")),
                 new CustomerBalance(debtor, new BigDecimal("1624.00"))),
@@ -126,19 +126,19 @@ class ReceivableServiceIntegrationTest {
         var invoice = credit(10);
 
         var stale = assertThrows(ServiceException.class, () -> service.register(
-            pay(invoice, invoice.getVersion() + 1, "10.00", UUID.randomUUID()), ACTOR, "Ana", TODAY));
+            pay(invoice, invoice.getVersion() + 1, "10.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-"));
         assertEquals(ErrorCode.ALREADY_EXISTS, stale.getCode());
         assertEquals(ReceivableService.VERSION_CONFLICT, stale.getMessage());
 
         var tooMuch = assertThrows(ServiceException.class, () -> service.register(
-            pay(invoice, invoice.getVersion(), "2624.01", UUID.randomUUID()), ACTOR, "Ana", TODAY));
+            pay(invoice, invoice.getVersion(), "2624.01", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-"));
         assertEquals(ErrorCode.INVALID_ARGUMENT, tooMuch.getCode());
         assertTrue(tooMuch.getMessage().contains("Supera el saldo pendiente"));
 
         var paid = service.register(pay(invoice, invoice.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana",
-            TODAY);
+            TODAY, "REC-");
         var again = assertThrows(ServiceException.class, () -> service.register(
-            pay(invoice, paid.invoice().getVersion(), "1.00", UUID.randomUUID()), ACTOR, "Ana", TODAY));
+            pay(invoice, paid.invoice().getVersion(), "1.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-"));
         assertEquals(ReceivableService.ALREADY_PAID, again.getMessage());
     }
 
@@ -171,7 +171,7 @@ class ReceivableServiceIntegrationTest {
     void theSameKeyReturnsTheSamePayment() {
         var invoice = credit(10);
         var key = UUID.randomUUID();
-        var first = service.register(pay(invoice, invoice.getVersion(), "100.00", key), ACTOR, "Ana", TODAY);
+        var first = service.register(pay(invoice, invoice.getVersion(), "100.00", key), ACTOR, "Ana", TODAY, "REC-");
 
         var found = service.findByIdempotencyKey(10, key).orElseThrow();
 
@@ -183,7 +183,7 @@ class ReceivableServiceIntegrationTest {
     void listsFiltersByStatusAndAgingAndSumsTotals() {
         var overdue = credit(10);
         var paid = credit(10);
-        service.register(pay(paid, paid.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana", TODAY);
+        service.register(pay(paid, paid.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
 
         var open = service.list(query(null, null, false), i -> i);
         assertEquals(1, open.page().totalElements());
@@ -206,7 +206,7 @@ class ReceivableServiceIntegrationTest {
     @Test
     void agingByCustomerGroupsOpenBalances() {
         var partial = credit(10);
-        service.register(pay(partial, partial.getVersion(), "1000.00", UUID.randomUUID()), ACTOR, "Ana", TODAY);
+        service.register(pay(partial, partial.getVersion(), "1000.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
         // Vencida hace 30 y 31 días (límite de tramo), 91 días, y una que vence hoy: el mismo cliente.
         dueOn(credit(10), TODAY.minusDays(30));
         dueOn(credit(10), TODAY.minusDays(31));
@@ -219,7 +219,7 @@ class ReceivableServiceIntegrationTest {
                 dueOn(credit(10), TODAY.minusDays(75)));
         }
         var paid = credit(10);
-        service.register(pay(paid, paid.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana", TODAY);
+        service.register(pay(paid, paid.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
         create(cash(10, InvoiceStatus.ISSUED));
         create(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT));
         credit(11);

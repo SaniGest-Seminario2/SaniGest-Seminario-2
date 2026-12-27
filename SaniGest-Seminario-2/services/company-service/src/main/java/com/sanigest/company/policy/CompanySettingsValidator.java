@@ -25,7 +25,6 @@ public final class CompanySettingsValidator {
     public static final List<BigDecimal> ITBIS_RATES =
         List.of(new BigDecimal("18"), new BigDecimal("16"), BigDecimal.ZERO);
     public static final String ITBIS_RATE_MESSAGE = "Debe ser 18, 16 o 0";
-    public static final int MAX_WAREHOUSE_NAME = 100;
     public static final int MAX_INVOICE_DISPLAY_NAME = 150;
     public static final int MAX_INVOICE_FOOTER = 300;
     public static final int MAX_PREFIX = 10;
@@ -59,9 +58,6 @@ public final class CompanySettingsValidator {
         if (fin.defaultCreditTermDays() < MIN_CREDIT_TERM_DAYS || fin.defaultCreditTermDays() > MAX_CREDIT_TERM_DAYS) {
             errors.putIfAbsent("finance.defaultCreditTermDays", "Debe ser un número entero entre 1 y 365");
         }
-
-        var i = values.inventory();
-        text(errors, "inventory.mainWarehouseName", i.mainWarehouseName(), true, MAX_WAREHOUSE_NAME);
 
         var d = values.documents();
         text(errors, "documents.invoiceDisplayName", d.invoiceDisplayName(), false, MAX_INVOICE_DISPLAY_NAME);

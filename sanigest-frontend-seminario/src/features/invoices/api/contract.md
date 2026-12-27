@@ -25,6 +25,8 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 - **ITBIS por defecto**: el del producto (su ficha, `taxRate` y `taxExempt`) o, si no se puede leer,
   `itbisRate` de la configuración. Cuatro opciones: 18%, 16%, 0% y Exento. Exento envía `itbisRate: "0.00"` +
   `itbisExempt: true`; 0% no envía `itbisExempt`.
+- **Tipo de comprobante**: se ofrecen los de `enabledReceiptTypes` (todos si está vacía) y se propone el habitual del cliente (su ficha). Al
+  elegir régimen especial, las líneas pasan a 0 %; al volver, recuperan la tasa del producto.
 - **Payload** (`model/mappers.ts#toInvoiceRequest`): nunca envía `ncf`; no envía `dueDate` con `CASH`, ni `notes`
   vacías, ni un `discountPercent` vacío.
 - **Borradores con datos inactivos**: si el cliente o un producto guardados ya no están activos (o ya no existen), el

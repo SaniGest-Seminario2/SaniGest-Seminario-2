@@ -29,4 +29,11 @@ public interface CashSessionRepository extends JpaRepository<CashSession, UUID>,
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM CashSession s WHERE s.companyId = :companyId AND s.id = :id")
     Optional<CashSession> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
+
+    /** {@code FOR UPDATE}: el turno abierto del cajero, para sumarle una venta o una devolución en efectivo. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT s FROM CashSession s WHERE s.companyId = :companyId AND s.cashierId = :cashierId
+          AND s.status = com.sanigest.billing.enums.CashSessionStatus.OPEN""")
+    Optional<CashSession> findOpenForUpdate(@Param("companyId") long companyId, @Param("cashierId") UUID cashierId);
 }

@@ -61,7 +61,7 @@ El alta exige `Idempotency-Key: <UUID>`; repetirla devuelve la misma nota.
 `line` es la posición en la factura, desde 0. `reason` ≤ 500. `refundReference` es obligatoria con `TRANSFER` y `CHECK`.
 
 Respuesta: `id, number (NC-000001), ncf, invoiceId, invoiceNumber, invoiceNcf, customerName, customerTaxId, issuerName,
-issuerTaxId, issuer { legalName, address, municipality, province }, issueDate, reason, restocked, itbisExcluded,
+issuerTaxId, issuer { legalName, address, municipality, province, email }, issueDate, reason, restocked, itbisExcluded,
 lines[] { line, productName, productType, unit, quantity, unitPrice, discountPercent,
 itbisRate, itbisExempt, subtotal, discount, itbis, total }, totals, taxes, refunded, refundMethod, refundAccount, refundReference,
 createdBy, createdAt, electronic`.

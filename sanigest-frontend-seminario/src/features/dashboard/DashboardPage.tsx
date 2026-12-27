@@ -14,6 +14,7 @@ import { DashboardGuard } from './DashboardGuard'
 import { bucketize, changeOf, granularityOf, GRANULARITY_LABELS } from './model/days'
 import { DEFAULT_DASHBOARD_PERIOD, previousRange } from './model/period'
 import type { AnalyticsSummary, PurchaseTotals } from './model/types'
+import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { useRangeParams } from './model/useRangeParams'
 import { bucketTitle, SERIES } from './chartSeries'
 import { LowStockCard } from './LowStockCard'
@@ -100,6 +101,7 @@ function Dashboard() {
   const companyId = useAppSelector(selectActiveCompanyId) ?? 0
   const { canRead: canReadReceivables } = useReceivablesAccess()
   const { canRead: canReadProducts } = useProductsAccess()
+  const showLowStock = useDocumentDefaults(companyId).lowStockAlert && canReadProducts
   const canReadInsights = usePermission('INSIGHTS_READ')
   const params = useRangeParams(DEFAULT_DASHBOARD_PERIOD)
   const { from, to, error, range } = params
@@ -127,10 +129,10 @@ function Dashboard() {
     <div className={styles.dashboard}>
       <PageHeader title={DASHBOARD_TITLE} description="Resumen de ventas y compras de la empresa." />
 
-      {(canReadReceivables || canReadProducts) && (
+      {(canReadReceivables || showLowStock) && (
         <div className={styles.columns}>
           {canReadReceivables && <ReceivablesCard companyId={companyId} />}
-          {canReadProducts && <LowStockCard companyId={companyId} />}
+          {showLowStock && <LowStockCard companyId={companyId} />}
         </div>
       )}
       {canReadInsights

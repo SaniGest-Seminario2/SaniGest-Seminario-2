@@ -83,10 +83,11 @@ notas de crédito, en la fecha de la factura.
 ### Ficha
 
 `id, companyId, number, status (DRAFT | ISSUED), receiptType, ncf, customerId, customerName, customerTaxId, issuerName, issuerTaxId,
-issuer { legalName, address, municipality, province }, ncfExpiresOn, paymentCondition, issueDate, dueDate, notes, paymentMethod, paymentAccount, paymentReference, lines[], totals { subtotal, discount, itbis, total }, balance,
+issuer { legalName, address, municipality, province, email }, ncfExpiresOn, paymentCondition, issueDate, dueDate, notes, paymentMethod, paymentAccount, paymentReference, lines[], totals { subtotal, discount, itbis, total }, balance,
 credited, paymentStatus, version, createdAt, updatedAt`. `credited` es la suma de sus notas de crédito.
 `isrWithheld` e `itbisWithheld`, lo que retuvo el cliente al pagar ([withholdings.md](withholdings.md)).
 
+`issuer.email` solo viene si la empresa marca "Mostrar el correo de la empresa en los documentos".
 `issuer` y `ncfExpiresOn` (vencimiento de la secuencia, si la tiene) se guardan al emitir para la factura impresa. Son `null`
 en los borradores y en las facturas emitidas antes de guardarlos.
 
@@ -105,7 +106,7 @@ se pidieran.
 | Campo | Regla |
 |---|---|
 | `customerId` | UUID de un cliente **ACTIVE** de la empresa |
-| `receiptType` | `CONSUMIDOR_FINAL` o `CREDITO_FISCAL`. Crédito fiscal exige que el cliente tenga RNC o cédula (400 en `receiptType`) |
+| `receiptType` | `CONSUMIDOR_FINAL`, `CREDITO_FISCAL`, `REGIMEN_ESPECIAL` o `GUBERNAMENTAL`. Salvo el primero, exigen que el cliente tenga RNC o cédula (400 en `receiptType`). Al emitir debe ser uno de los que la empresa marcó en Configuración, Fiscal |
 | `paymentCondition` | `CASH` o `CREDIT` |
 | `issueDate` | `AAAA-MM-DD`. Al emitir, no posterior a hoy ni de un [mes cerrado](month-close.md) (400 en `issueDate`) |
 | `dueDate` | Obligatoria con `CREDIT` y ≥ `issueDate`; con `CASH`, 400 `dueDate: Solo aplica con pago a crédito` |
@@ -129,6 +130,8 @@ se pidieran.
 - **Exento frente a tasa 0**: una línea exenta envía `itbisRate: "0.00"` e `itbisExempt: true`. `itbisExempt: true`
   con otra tasa → 400 `lines[i].itbisRate: Una línea exenta debe tener tasa 0`. El importe es el mismo; la marca sirve
   a los reportes fiscales (606/607).
+- **Régimen especial**: no lleva ITBIS. Todas las líneas van con tasa 0; con otra, 400 en `lines[i].itbisRate`. `itbisExempt` sigue marcando solo
+  los artículos que son exentos para todos.
 - **`ncf` no se admite** (400 `ncf: campo no permitido`), como cualquier otra propiedad desconocida.
 - Los borradores se validan igual que las emitidas, salvo las existencias, la fecha futura y el mes cerrado. Errores 400 con `data: "campo: mensaje; ..."`.
 
@@ -154,14 +157,15 @@ qué artículos se aplican. Forman parte del total y del saldo, pero no son ingr
 - **Número interno** `FAC-000001`, correlativo por empresa (`invoice_sequences`); se asigna también a los borradores
   y no cambia.
 - **NCF**: se asigna al emitir (alta con `ISSUED` o edición de un borrador a `ISSUED`) con el siguiente valor de la
-  serie del comprobante, por empresa (`ncf_sequences`): `B01` (crédito fiscal) o `B02` (consumidor final) + 8 dígitos.
+  serie del comprobante, por empresa (`ncf_sequences`): `B01` (crédito fiscal), `B02` (consumidor final), `B14` (regímenes
+  especiales) o `B15` (gubernamental) + 8 dígitos.
   Un borrador tiene `ncf: null`. Índice único `(company_id, ncf)` como garantía final.
 - **Rango autorizado (DGII)**: `ncf_sequences.range_end` y `expires_on` limitan la serie. Sin rango cargado, o fuera de él, la
   emisión es 400 en `receiptType` (falta el rango, secuencia agotada o vencida) y no se consume nada; el borrador se puede
   guardar. Se carga en Empresa y equipo, Comprobantes.
 - **Emisor**: `issuerName` e `issuerTaxId` son el nombre y RNC de la empresa al emitir; no cambian después. `null` en un
   borrador y en las emitidas antes de guardarlos.
-- **e-NCF**: con modalidad electrónica la serie es `E31`/`E32` y la factura se envía a la DGII; estados, reenvío y API de
+- **e-NCF**: con modalidad electrónica la serie es `E31`, `E32`, `E44` o `E45` y la factura se envía a la DGII; estados, reenvío y API de
   rangos en [electronic-invoicing.md](electronic-invoicing.md).
 - Al emitir: `CASH` → `PAID`, `balance = 0.00`; `CREDIT` → `PENDING`, `balance = total`. Un borrador tiene
   `paymentStatus: null` y `balance: "0.00"`. `PARTIAL` y `PAID` de las de crédito los mueven los cobros ([receivable-api.md](receivable-api.md)).

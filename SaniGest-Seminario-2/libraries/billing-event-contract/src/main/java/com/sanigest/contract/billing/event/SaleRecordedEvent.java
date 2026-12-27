@@ -38,8 +38,8 @@ public record SaleRecordedEvent(
 
     public enum PaymentCondition { CASH, CREDIT }
 
-    /** Comprobante fiscal: {@code CONSUMIDOR_FINAL} (B02) o {@code CREDITO_FISCAL} (B01). */
-    public enum ReceiptType { CONSUMIDOR_FINAL, CREDITO_FISCAL }
+    /** Comprobante fiscal: B02, B01, B14 y B15, o sus equivalentes electrónicos. */
+    public enum ReceiptType { CONSUMIDOR_FINAL, CREDITO_FISCAL, REGIMEN_ESPECIAL, GUBERNAMENTAL }
 
     public enum ItemType { PRODUCT, SERVICE }
 

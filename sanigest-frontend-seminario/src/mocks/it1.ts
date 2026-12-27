@@ -10,10 +10,11 @@ import { companyOf, MOCK_LATENCY_MS, respond } from './support'
 
 export const mockSalesIt1 = (month: string): SalesIt1 => ({
   month, fiscalCredit: { count: 12, amount: '400000.00' }, consumer: { count: 38, amount: '100000.00' },
+  specialRegime: { count: 0, amount: '0.00' }, government: { count: 0, amount: '0.00' },
   creditNotes: { count: 2, amount: '30000.00' }, lateCreditNotes: { count: 1, amount: '10000.00' },
   paymentForms: { ...NO_FORMS, cash: '118000.00', transfer: '236000.00', card: '59000.00', credit: '147000.00' },
   income: [{ incomeType: 'OPERATIONS', amount: '460000.00' }, { incomeType: 'ASSET_SALE', amount: '20000.00' }],
-  taxed18: '300000.00', taxed16: '40000.00', assetSales: '20000.00', exempt: '120000.00', mostlyServices: false,
+  taxed18: '300000.00', taxed16: '40000.00', assetSales: '20000.00', exempt: '120000.00', exemptByDestination: '0.00', mostlyServices: false,
   itbis: '64000.00', itbisWithheld: '1080.00', drafts: 1, draft: null, carriedCredit: null,
 })
 

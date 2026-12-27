@@ -45,16 +45,17 @@ Es **devengado** y **sin ITBIS**: cuenta la factura y la compra en su fecha, se 
 | Línea | De dónde sale |
 |---|---|
 | Ventas y descuentos | Facturas emitidas por `issueDate`, menos las notas de crédito por **su propia** fecha |
-| Costo de ventas | Cantidad vendida × costo promedio de compra (abajo) |
+| Costo de ventas | Cantidad vendida × costo promedio (abajo) |
 | Gastos operativos | Compras de tipo `EXPENSE` por fecha del documento, con las [notas del proveedor](supplier-note-api.md) por **su propia** fecha; `category` es el código de compras |
 | Otros ingresos y egresos | Movimientos manuales de operación (tabla del flujo), por su fecha |
 
-- **Costo de un producto vendido:** promedio ponderado, con descuento y sin el ITBIS que se recupera, de todo lo comprado **hasta el día de la
-  venta**. Una compra posterior no cambia el costo de ventas anteriores. Si se vendió antes de su primera compra, se usa el
-  costo de esa primera compra.
+- **Costo de un producto vendido:** promedio ponderado de su existencia inicial, al costo de su ficha, y de todo lo comprado **hasta el
+  día de la venta**, con descuento y sin el ITBIS que se recupera. Una compra posterior no cambia el costo de ventas anteriores.
+- Si no tenía existencia inicial y se vendió antes de su primera compra, se usa el costo de esa compra; si nunca se compró, el de su
+  ficha.
 - **Nota de crédito:** resta la venta y el costo con que se vendió en la fecha de la nota, no en la de la factura: un mes
   cerrado no cambia ([month-close.md](month-close.md)). Un mes con más devoluciones que ventas puede salir negativo.
-- **Sin costo conocido** (`uncosted`): productos vendidos que nunca se compraron en el sistema. Su venta cuenta y su costo
+- **Sin costo conocido** (`uncosted`): productos vendidos que nunca se compraron y tienen costo 0 en su ficha. Su venta cuenta y su costo
   no, así que la utilidad queda sobrestimada. Los servicios no llevan costo y no entran aquí.
 
 Criterios por defecto (los reportes de gestión no tienen formato de la DGII):

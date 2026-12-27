@@ -167,7 +167,7 @@ function Amount({ name, label, hint, control, disabled }: Field & { control: Con
 type WarningsProps = { month: string; sales: SalesIt1; purchases: PurchasesIt1; negative: boolean; due: string }
 
 function Warnings({ month, sales, purchases, negative, due }: WarningsProps) {
-  const mixed = Number(sales.exempt) > 0 && Number(sales.taxed18) + Number(sales.taxed16) + Number(sales.assetSales) > 0
+  const mixed = Number(sales.exempt) > 0 && Number(sales.taxed18) + Number(sales.taxed16) + Number(sales.assetSales) + Number(sales.exemptByDestination) > 0
   const noProportional = Number(purchases.proportional.goods) + Number(purchases.proportional.services) === 0
   return (
     <>

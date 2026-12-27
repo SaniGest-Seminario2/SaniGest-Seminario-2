@@ -109,7 +109,8 @@ public class CompanySettingsService {
             values.fiscal().invoicingMode() == InvoicingMode.ELECTRONIC, company.getLegalName(), company.getAddress(),
             company.getMunicipality(), company.getProvince(), documents.quotePrefix(),
             access.plan() == null || access.plan().includesCollectionReminders(),
-            access.plan() == null || access.plan().includesBankReconciliation());
+            access.plan() == null || access.plan().includesBankReconciliation(),
+            documents.receiptPrefix(), values.fiscal().enabledReceiptTypes(), documents.showContact());
     }
 
     /**

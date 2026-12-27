@@ -102,7 +102,7 @@ class InvoiceFacadeTest {
             PaymentCondition.CASH)), TOKEN);
 
         var saved = org.mockito.ArgumentCaptor.forClass(UpdateInvoiceCommand.class);
-        verify(service).update(saved.capture(), any(), any(), any());
+        verify(service).update(saved.capture(), any(), any(), any(), any());
         assertEquals(new java.math.BigDecimal("900.00"), saved.getValue().values().lines().get(0).unitPrice());
         assertEquals(new java.math.BigDecimal("500"), saved.getValue().values().lines().get(1).unitPrice());
     }
@@ -122,7 +122,7 @@ class InvoiceFacadeTest {
             PaymentCondition.CASH)), TOKEN);
 
         var saved = org.mockito.ArgumentCaptor.forClass(UpdateInvoiceCommand.class);
-        verify(service).update(saved.capture(), any(), any(), any());
+        verify(service).update(saved.capture(), any(), any(), any(), any());
         assertEquals(new java.math.BigDecimal("1000.00"), saved.getValue().values().lines().get(0).unitPrice());
     }
 
@@ -159,6 +159,18 @@ class InvoiceFacadeTest {
         facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
 
         verify(service).create(any(), eq(WITH_EMAIL), eq(ITEMS), eq(ACTOR), isNull());
+    }
+
+    @Test
+    void aReceiptTheCompanyDoesNotIssueIsRejectedOnlyWhenIssuing() {
+        when(senders.get(10, TOKEN)).thenReturn(
+            new InvoiceSender("Ferretería Central", null, false, null, null, false, null, java.util.Set.of("B02", "B15")));
+
+        assertEquals("receiptType: " + InvoiceFacade.RECEIPT_NOT_ENABLED, invalid(InvoiceReceiptType.CREDITO_FISCAL).getMessage());
+        facade.create(create(InvoiceReceiptType.GUBERNAMENTAL), TOKEN);
+        facade.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CASH), KEY), TOKEN);
+        verify(service, times(2)).create(any(), any(), any(), any(), any());
     }
 
     @Test

@@ -20,7 +20,8 @@ import java.util.UUID;
 
 /**
  * Turno de caja de un usuario ({@code CAJ-000001}). Lleva los totales acumulados de sus cobros, que mueve
- * {@link #registerCollection} en la transacción del cobro con el turno bloqueado. Se cierra una sola vez con el arqueo:
+ * {@link #registerCollection} en la transacción del cobro con el turno bloqueado, y los de las ventas de contado y
+ * devoluciones en efectivo que registra el cajero. Se cierra una sola vez con el arqueo:
  * desde entonces es inmutable. Pertenece a un único {@code companyId}: toda consulta filtra por él.
  */
 @Entity
@@ -76,6 +77,14 @@ public class CashSession {
 
     @Column(name = "collections_count", nullable = false)
     private int collectionsCount;
+
+    /** Efectivo de las facturas de contado que emitió el cajero durante el turno; {@code null} si no hay. */
+    @Column(name = "cash_sales", precision = 18, scale = 2)
+    private BigDecimal cashSales;
+
+    /** Efectivo que devolvió con notas de crédito; {@code null} si no hay. */
+    @Column(name = "cash_refunds", precision = 18, scale = 2)
+    private BigDecimal cashRefunds;
 
     @Column(name = "counted_cash", precision = 18, scale = 2)
     private BigDecimal countedCash;
@@ -149,13 +158,26 @@ public class CashSession {
         collectionsCount++;
     }
 
+    /** Venta de contado en efectivo. También en un turno vencido: ese dinero está en la caja que se va a contar. */
+    public void registerCashSale(BigDecimal amount) {
+        if (!isOpen()) throw new IllegalStateException("El turno está cerrado");
+        cashSales = getCashSales().add(amount);
+    }
+
+    /** Devolución en efectivo. Como las ventas, también en un turno vencido. */
+    public void registerCashRefund(BigDecimal amount) {
+        if (!isOpen()) throw new IllegalStateException("El turno está cerrado");
+        cashRefunds = getCashRefunds().add(amount);
+    }
+
+    /** Efectivo de los cobros, sin las ventas de contado. */
     public BigDecimal netCash() {
         return cashReceived.subtract(cashChange);
     }
 
-    /** Fondo inicial + efectivo recibido − cambio entregado. */
+    /** Fondo inicial + efectivo de los cobros + ventas en efectivo − devoluciones en efectivo. */
     public BigDecimal expectedCash() {
-        return openingFloat.add(netCash());
+        return openingFloat.add(netCash()).add(getCashSales()).subtract(getCashRefunds());
     }
 
     /** Arqueo: fija contado, diferencia y autor del cierre. */
@@ -186,6 +208,8 @@ public class CashSession {
     public BigDecimal getCashChange() { return cashChange; }
     public BigDecimal getOtherMethods() { return otherMethods; }
     public int getCollectionsCount() { return collectionsCount; }
+    public BigDecimal getCashSales() { return cashSales == null ? InvoiceCalculator.ZERO : cashSales; }
+    public BigDecimal getCashRefunds() { return cashRefunds == null ? InvoiceCalculator.ZERO : cashRefunds; }
     public BigDecimal getCountedCash() { return countedCash; }
     public BigDecimal getDifference() { return difference; }
     public Instant getClosedAt() { return closedAt; }

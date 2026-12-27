@@ -37,13 +37,13 @@ export const invoicesApi = baseApi.injectEndpoints({
         url: companyPath(companyId, '/invoices'), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
       }),
       transformErrorResponse: toFormFieldErrors,
-      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice', 'Receivable', 'Product', 'Movement']),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice', 'Receivable', 'Product', 'Movement', 'CashSession']),
     }),
     /** Solo borradores: una factura `ISSUED` responde 409. */
     updateInvoice: build.mutation<InvoiceDetail, InvoiceKey & { body: UpdateInvoiceRequest }>({
       query: ({ body, ...key }) => ({ url: invoicePath(key), method: 'PUT', body }),
       transformErrorResponse: toFormFieldErrors,
-      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice', 'Receivable', 'Product', 'Movement']),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Invoice', 'Receivable', 'Product', 'Movement', 'CashSession']),
       // La ficha se abre con lo guardado, sin mostrar un instante los datos anteriores.
       async onQueryStarted({ companyId, id }, { dispatch, queryFulfilled }) {
         try {
@@ -71,7 +71,7 @@ export const invoicesApi = baseApi.injectEndpoints({
       }),
       transformErrorResponse: toFormFieldErrors,
       invalidatesTags: (_result, error) =>
-        (error && !isUncertainWrite(error) ? [] : ['Invoice', 'Receivable', 'Customer', 'Product', 'Movement']),
+        (error && !isUncertainWrite(error) ? [] : ['Invoice', 'Receivable', 'Customer', 'Product', 'Movement', 'CashSession']),
     }),
     /** Solo rechazadas por la DGII (409 si no). Gasta otro e-NCF. */
     resendCreditNote: build.mutation<CreditNote, InvoiceKey & { creditNoteId: string }>({

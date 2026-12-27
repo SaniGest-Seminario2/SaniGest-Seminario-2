@@ -124,7 +124,8 @@ public class ReceivableService {
      * versión vieja, 409), porque con una factura ya pagada el motivo no es el monto; después saldo y fechas (400).
      */
     @Transactional
-    public PaymentResult register(RegisterPaymentCommand command, UUID actorId, String actorName, LocalDate today) {
+    public PaymentResult register(RegisterPaymentCommand command, UUID actorId, String actorName, LocalDate today,
+            String receiptPrefix) {
         var existing = payments.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
             return new PaymentResult(existing.get(),
@@ -161,7 +162,7 @@ public class ReceivableService {
 
         if (!command.onlyWithheld()) accounts.requireActive(command.companyId(), command.accountId(), "account");
 
-        var payment = Payment.create(invoice, numbers.next(command.companyId()), command, actorId, actorName);
+        var payment = Payment.create(invoice, numbers.next(command.companyId(), receiptPrefix), command, actorId, actorName);
         invoice.applyPayment(payment);
         try {
             payments.saveAndFlush(payment);

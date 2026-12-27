@@ -1,3 +1,4 @@
+import type { FiscalReceiptType } from '@/features/customers/model/types'
 import type { AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import type { Amounts } from '@/shared/lib/decimal'
@@ -11,7 +12,7 @@ import type { ProductType, ProductUnit } from '@/features/products/model/types'
 export type InvoiceStatus = 'DRAFT' | 'ISSUED'
 /** Lo mueve Cuentas por cobrar; `null` en los borradores, que no generan cuenta por cobrar. */
 export type PaymentStatus = 'PAID' | 'PENDING' | 'PARTIAL'
-export type ReceiptType = 'CONSUMIDOR_FINAL' | 'CREDITO_FISCAL'
+export type ReceiptType = 'CONSUMIDOR_FINAL' | 'CREDITO_FISCAL' | 'REGIMEN_ESPECIAL' | 'GUBERNAMENTAL'
 export type PaymentCondition = 'CASH' | 'CREDIT'
 /** Tipo de ingreso que se declara en el 607, en el orden de los códigos de la DGII. */
 export const INCOME_TYPES = ['OPERATIONS', 'FINANCIAL', 'EXTRAORDINARY', 'RENTAL', 'ASSET_SALE', 'OTHER'] as const
@@ -69,8 +70,10 @@ export type InvoiceLine = Amounts & {
   itbisExempt: boolean
 }
 
-/** Lo que la DGII exige de la empresa en el documento impreso, además del nombre y el RNC. */
-export type IssuerDetails = { legalName: string | null; address: string | null; municipality: string | null; province: string | null }
+/** Lo que la DGII exige de la empresa en el documento impreso, además del nombre y el RNC; `email`, si la empresa lo muestra. */
+export type IssuerDetails = {
+  legalName: string | null; address: string | null; municipality: string | null; province: string | null; email: string | null
+}
 
 export type InvoiceDetail = CashPaymentDetail & {
   id: string
@@ -182,17 +185,20 @@ export type InvoiceListParams = {
 export const PAYMENT_STATUSES = ['PAID', 'PENDING', 'PARTIAL'] as const satisfies readonly PaymentStatus[]
 /** En el orden del filtro "Estado". */
 export const STATUS_FILTERS = ['DRAFT', ...PAYMENT_STATUSES] as const satisfies readonly InvoiceStatusFilter[]
-export const RECEIPT_TYPES = ['CONSUMIDOR_FINAL', 'CREDITO_FISCAL'] as const satisfies readonly ReceiptType[]
+export const RECEIPT_TYPES = ['CONSUMIDOR_FINAL', 'CREDITO_FISCAL', 'REGIMEN_ESPECIAL', 'GUBERNAMENTAL'] as const satisfies readonly ReceiptType[]
 export const PAYMENT_CONDITIONS = ['CASH', 'CREDIT'] as const satisfies readonly PaymentCondition[]
 
 export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = { PAID: 'Pagada', PENDING: 'Pendiente', PARTIAL: 'Parcial' }
 /** Una factura acreditada entera. */
 export const ANNULLED_LABEL = 'Anulada'
 export const STATUS_FILTER_LABELS: Readonly<Record<InvoiceStatusFilter, string>> = { DRAFT: 'Borrador', ...PAYMENT_STATUS_LABELS }
-export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = { CONSUMIDOR_FINAL: 'Consumidor final', CREDITO_FISCAL: 'Crédito fiscal' }
+export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = {
+  CONSUMIDOR_FINAL: 'Consumidor final', CREDITO_FISCAL: 'Crédito fiscal', REGIMEN_ESPECIAL: 'Regímenes especiales', GUBERNAMENTAL: 'Gubernamental',
+}
 /** Título del documento impreso; la DGII exige el tipo de comprobante en palabras. */
 export const DOCUMENT_TITLES: Readonly<Record<ReceiptType, string>> = {
   CREDITO_FISCAL: 'Factura de Crédito Fiscal', CONSUMIDOR_FINAL: 'Factura de Consumo',
+  REGIMEN_ESPECIAL: 'Factura para Regímenes Especiales', GUBERNAMENTAL: 'Factura Gubernamental',
 }
 export const ELECTRONIC_STATUS_LABELS: Readonly<Record<ElectronicStatus, string>> = {
   PENDING: 'Pendiente de envío', IN_PROCESS: 'En proceso', ACCEPTED: 'Aceptada', ACCEPTED_CONDITIONAL: 'Aceptada con observaciones',
@@ -206,6 +212,12 @@ export const INCOME_TYPE_LABELS: Readonly<Record<IncomeType, string>> = {
 export const INCOME_TYPE_OPTIONS = INCOME_TYPES.map((value) => ({ value, label: INCOME_TYPE_LABELS[value] }))
 export const INCOME_TYPE_HINT = 'Va en el 607. Cámbialo si cobras un alquiler, vendes un activo o no es una venta normal del negocio.'
 /** Serie del NCF de cada comprobante (Norma General 06-2018 de la DGII). */
-export const NCF_SERIES: Readonly<Record<ReceiptType, string>> = { CREDITO_FISCAL: 'B01', CONSUMIDOR_FINAL: 'B02' }
+export const NCF_SERIES: Readonly<Record<ReceiptType, string>> = {
+  CREDITO_FISCAL: 'B01', CONSUMIDOR_FINAL: 'B02', REGIMEN_ESPECIAL: 'B14', GUBERNAMENTAL: 'B15',
+}
+/** El comprobante habitual de la ficha del cliente. */
+export const RECEIPT_TYPE_OF_CUSTOMER: Readonly<Record<FiscalReceiptType, ReceiptType>> = {
+  FINAL_CONSUMER: 'CONSUMIDOR_FINAL', TAX_CREDIT: 'CREDITO_FISCAL', SPECIAL_REGIME: 'REGIMEN_ESPECIAL', GOVERNMENTAL: 'GUBERNAMENTAL',
+}
 
 export type InvoiceUsage = { used: number; max: number | null }

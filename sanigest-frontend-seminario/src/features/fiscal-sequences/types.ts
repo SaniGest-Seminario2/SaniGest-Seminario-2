@@ -1,7 +1,7 @@
 import type { ElectronicStatus } from '@/features/invoices/model/types'
 
 /** Contrato: docs/electronic-invoicing.md del backend. */
-export type FiscalSeries = 'B01' | 'B02' | 'B04' | 'E31' | 'E32' | 'E34'
+export type FiscalSeries = 'B01' | 'B02' | 'B04' | 'B14' | 'B15' | 'E31' | 'E32' | 'E34' | 'E44' | 'E45'
 
 export type FiscalSequence = {
   series: FiscalSeries
@@ -51,8 +51,8 @@ export type VoidRequest = { from: number; to: number; reason: string; dgiiType?:
 export type SequenceRange = { from: number; to: number; expiresOn?: string }
 
 export const SERIES_LABELS: Readonly<Record<FiscalSeries, string>> = {
-  B01: 'Crédito fiscal', B02: 'Consumidor final', B04: 'Nota de crédito', E31: 'Crédito fiscal electrónico', E32: 'Consumo electrónico',
-  E34: 'Nota de crédito electrónica',
+  B01: 'Crédito fiscal', B02: 'Consumidor final', B04: 'Nota de crédito', B14: 'Regímenes especiales', B15: 'Gubernamental', E31: 'Crédito fiscal electrónico', E32: 'Consumo electrónico',
+  E34: 'Nota de crédito electrónica', E44: 'Regímenes especiales electrónico', E45: 'Gubernamental electrónico',
 }
 export const isElectronic = (series: FiscalSeries) => series.startsWith('E')
 

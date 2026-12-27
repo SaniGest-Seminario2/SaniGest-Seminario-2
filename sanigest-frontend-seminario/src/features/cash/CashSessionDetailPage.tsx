@@ -9,6 +9,7 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, LinkButton, PageHeader, Panel, Spinner } from '@/shared/ui'
 import { useGetCurrentSessionQuery, useGetSessionQuery } from './api/cashApi'
+import { CashDocuments } from './CashDocuments'
 import { CashGuard } from './CashGuard'
 import { differenceTone } from './model/cashMath'
 import { useCashAccess } from './model/cashAccess'
@@ -82,6 +83,7 @@ function CashSessionDetailPage() {
             ))}
           </ul>
         )}
+        <CashDocuments session={data} />
       </Panel>
       {toast}
     </>
@@ -96,7 +98,9 @@ function SessionSummary({ session: s }: { session: CashSessionDetail }) {
     ...(s.expiresAt ? [['Vencimiento', formatDateTime(s.expiresAt)] as [string, React.ReactNode]] : []),
     ['Fondo', formatMoney(s.openingFloat)],
     ['Cobrado', formatMoney(s.totals.collected)],
-    ['Efectivo neto', formatMoney(s.totals.netCash)],
+    ['Efectivo de cobros', formatMoney(s.totals.netCash)],
+    ['Ventas en efectivo', formatMoney(s.totals.cashSales)],
+    ['Devoluciones en efectivo', formatMoney(s.totals.cashRefunds)],
     ['Otros medios', formatMoney(s.totals.otherMethods)],
     ['Esperado', formatMoney(s.totals.expectedCash)],
   ]

@@ -127,6 +127,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(name = "payment_reference", length = 50)
     private String paymentReference;
 
+    /** Turno de caja que recibió el efectivo de una venta de contado; {@code null} si no entró en ninguno. */
+    @Column(name = "cash_session_id")
+    private UUID cashSessionId;
+
     /** Cotización de la que salió; {@code null} si se facturó directamente. */
     @Column(name = "quote_id")
     private UUID quoteId;
@@ -320,6 +324,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         searchText = SearchText.join(Stream.of(number, ncf, customerName));
     }
 
+    public void receivedIn(CashSession session) {
+        cashSessionId = session.getId();
+    }
+
     /** Fija la cotización de la que sale: sus precios se respetan al editarla y emitirla. */
     public void fromQuote(Quote quote) {
         quoteId = quote.getId();
@@ -466,6 +474,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public BigDecimal getNet() { return subtotal.subtract(discount); }
     public BigDecimal getTotal() { return total; }
     public BigDecimal getBalance() { return balance; }
+    public UUID getCashSessionId() { return cashSessionId; }
     public BigDecimal getCredited() { return credited == null ? InvoiceCalculator.ZERO : credited; }
     public BigDecimal getIsrWithheld() { return isrWithheld == null ? InvoiceCalculator.ZERO : isrWithheld; }
     public BigDecimal getItbisWithheld() { return itbisWithheld == null ? InvoiceCalculator.ZERO : itbisWithheld; }

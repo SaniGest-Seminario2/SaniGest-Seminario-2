@@ -143,9 +143,9 @@ class OpeningReceivableIntegrationTest {
             null, false, null, TODAY)).totals().d31To60());
         assertEquals(List.of(new CustomerBalance(CUSTOMER, new BigDecimal("1180.00"))), receivables.balances(10, List.of(CUSTOMER)));
 
-        var partial = receivables.register(pay(opening, "180.00", "0", "0"), ACTOR, "Ana", TODAY);
+        var partial = receivables.register(pay(opening, "180.00", "0", "0"), ACTOR, "Ana", TODAY, "REC-");
         assertEquals(PaymentStatus.PARTIAL, partial.invoice().getPaymentStatus());
-        assertEquals(PaymentStatus.PAID, receivables.register(pay(opening, "1000.00", "0", "0"), ACTOR, "Ana", TODAY)
+        assertEquals(PaymentStatus.PAID, receivables.register(pay(opening, "1000.00", "0", "0"), ACTOR, "Ana", TODAY, "REC-")
             .invoice().getPaymentStatus());
         assertEquals(2, receivables.get(10, opening.getId(), true, TODAY).payments().size());
     }
@@ -154,7 +154,7 @@ class OpeningReceivableIntegrationTest {
     void isNeitherAnInvoiceNorASale() {
         var opening = opening("A-1");
         // El cliente retiene el ITBIS al pagar: no hay factura que reenviar en el 607, pero sí es crédito de la empresa.
-        receivables.register(pay(opening, "1180.00", "0", "54.00"), ACTOR, "Ana", TODAY);
+        receivables.register(pay(opening, "1180.00", "0", "54.00"), ACTOR, "Ana", TODAY, "REC-");
 
         assertEquals(0, invoices.list(new InvoiceQuery(10, 0, 20, "", null, null, null, null, null), true, i -> i).page().totalElements());
         assertEquals(0, sales.list(new SaleQuery(10, 0, 20, "", null, null, null, null, null, null), i -> i).page().totalElements());
@@ -173,7 +173,7 @@ class OpeningReceivableIntegrationTest {
     void onlyAnOpeningBalanceWithoutPaymentsIsDeleted() {
         var opening = opening("A-1");
         var paid = opening("A-2");
-        receivables.register(pay(paid, "1.00", "0", "0"), ACTOR, "Ana", TODAY);
+        receivables.register(pay(paid, "1.00", "0", "0"), ACTOR, "Ana", TODAY, "REC-");
         var normal = invoices.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL,
             PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 

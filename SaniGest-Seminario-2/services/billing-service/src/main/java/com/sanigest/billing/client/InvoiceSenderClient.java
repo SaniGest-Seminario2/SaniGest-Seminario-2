@@ -10,6 +10,7 @@ import io.grpc.StatusRuntimeException;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -32,6 +33,12 @@ public class InvoiceSenderClient {
     public String quotePrefix(long companyId, String authorization) {
         String prefix = blankToNull(response(companyId, authorization).getQuotePrefix());
         return prefix == null ? "COT-" : prefix;
+    }
+
+    /** Prefijo del número de los recibos de cobro, de la configuración de la empresa. */
+    public String receiptPrefix(long companyId, String authorization) {
+        String prefix = blankToNull(response(companyId, authorization).getReceiptPrefix());
+        return prefix == null ? "REC-" : prefix;
     }
 
     /** @throws com.sanigest.errors.ServiceException si Company Service deniega, no responde o falla */
@@ -59,7 +66,9 @@ public class InvoiceSenderClient {
                 response.getEmailInvoiceOnIssue(), blankToNull(response.getInvoiceFooter()),
                 blankToNull(response.getTaxId()), response.getElectronicInvoicing(),
                 new IssuerDetails(blankToNull(response.getLegalName()), blankToNull(response.getAddress()),
-                    blankToNull(response.getMunicipality()), blankToNull(response.getProvince())));
+                    blankToNull(response.getMunicipality()), blankToNull(response.getProvince()),
+                    response.getShowContact() ? blankToNull(response.getEmail()) : null),
+                Set.copyOf(response.getEnabledReceiptTypesList()));
     }
 
     private InvoiceSenderResponse response(long companyId, String authorization) {

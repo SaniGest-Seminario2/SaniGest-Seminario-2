@@ -102,7 +102,7 @@ class InvoiceMailOutboxIntegrationTest {
         assertTrue(mails().isEmpty());
 
         service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED)),
-            WITH_TAX_ID, ITEMS, MAILING);
+            WITH_TAX_ID, ITEMS, ACTOR, MAILING);
         assertEquals(1, mails().size());
     }
 

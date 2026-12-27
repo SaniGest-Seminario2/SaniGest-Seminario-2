@@ -91,7 +91,7 @@ function totalsOf(s: Session): SessionTotals {
   return {
     collected: addMoney(...s.collections.map((c) => c.applied)), cash, cashChange, netCash,
     otherMethods: addMoney(...tenders.filter((t) => t.method !== 'CASH').map((t) => t.amount)),
-    expectedCash: addMoney(s.openingFloat, netCash), count: s.collections.length,
+    expectedCash: addMoney(s.openingFloat, netCash), count: s.collections.length, cashSales: '0.00', cashRefunds: '0.00',
   }
 }
 
@@ -100,7 +100,7 @@ const toSession = (session: Session, now: Date): CashSession => {
   const { collections, ...s } = session
   return { ...s, expired: isExpired(session, now), totals: totalsOf({ ...s, collections }) }
 }
-const toDetail = (s: Session, now: Date): CashSessionDetail => ({ ...toSession(s, now), collections: [...s.collections].reverse() })
+const toDetail = (s: Session, now: Date): CashSessionDetail => ({ ...toSession(s, now), collections: [...s.collections].reverse(), sales: [], refunds: [] })
 
 const sessionNumber = (n: number) => `CAJ-${pad(n, 6)}`
 

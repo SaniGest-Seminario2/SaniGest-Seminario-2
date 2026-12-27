@@ -21,11 +21,13 @@ Declaración mensual del ITBIS: qué escribir en cada casilla del Anexo A y del 
 
 A diferencia del 607, incluye los e-CF.
 
-- **Comprobantes (Anexo A, 1 a 11):** crédito fiscal (01 y 31), consumo (02 y 32) y notas de crédito (04 y 34), sin impuestos.
+- **Comprobantes (Anexo A, 1 a 11):** crédito fiscal (01 y 31), consumo (02 y 32), notas de crédito (04 y 34), regímenes especiales (14 y 44, casilla
+  6) y gubernamentales (15 y 45, casilla 7), sin impuestos.
 - **Notas de más de 30 días desde la factura:** no reducen el ITBIS. Restan en la 4, se suman de vuelta en la 9 y se informan en la 43.
 - **Tipo de venta (12 a 19):** con impuestos y sin restar notas.
 - **Tipo de ingreso (20 a 26):** el de la factura, menos las notas de hasta 30 días; así la 26 coincide con la 11.
-- **IT-1, 4 a 15:** lo vendido al 0 % va como exento (4), al 18 % en la 11 y al 16 % en la 12. Los activos depreciables al 18 % van en la 15.
+- **IT-1, 4 a 15:** lo vendido al 0 % va como exento (4); lo gravado que se vendió sin ITBIS a un régimen especial, como exento por
+  destino (5). La 9 las suma. Al 18 % va en la 11 y al 16 %, en la 12. Los activos depreciables al 18 % van en la 15.
 
 ## Compras (Anexo A, 47 a 56)
 
@@ -33,7 +35,8 @@ Solo cuenta el ITBIS de los registros que van en el archivo del 606; el del rest
 bienes y servicios según el importe.
 
 - Llevado al costo: 47. Deducible: 50, o 51 si la empresa vende sobre todo servicios gravados (`mostlyServices`).
-- Sujeto a proporcionalidad: 53. Se admite (55) en la proporción de ventas gravadas sobre el total, sin redondear el coeficiente.
+- Sujeto a proporcionalidad: 53. Se admite (55) en la proporción de ventas gravadas y exentas por destino sobre el total, sin redondear
+  el coeficiente.
 
 ## Retenido a proveedores (IT-1, 39 a 60)
 
@@ -61,7 +64,7 @@ retenido por tarjetas y por el Estado, saldos compensables, saldo a favor anteri
 
 ## Límites actuales
 
-- No cubre exportaciones, constructoras, comisionistas, regímenes especiales, notas de débito, ni recargos e intereses.
+- No cubre exportaciones, constructoras, comisionistas, notas de débito, ni recargos e intereses.
 - Si las notas de crédito superan lo vendido o lo comprado hay casillas negativas, que la Oficina Virtual no admite: la pantalla avisa.
 - **No se ha contrastado** con una declaración real.
 

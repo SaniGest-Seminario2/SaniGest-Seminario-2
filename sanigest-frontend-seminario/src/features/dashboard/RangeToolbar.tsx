@@ -1,11 +1,17 @@
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { Panel } from '@/shared/ui'
-import { DASHBOARD_PERIOD_LABELS, DASHBOARD_PERIODS, dashboardRange, MAX_RANGE_DAYS, MIN_DATE } from './model/period'
+import { DASHBOARD_PERIOD_LABELS, DASHBOARD_PERIODS, dashboardRange, fiscalYearRange, MAX_RANGE_DAYS, MIN_DATE } from './model/period'
 import type { RangeParams } from './model/useRangeParams'
 import styles from './Dashboard.module.css'
 
-/** Períodos rápidos y fechas "Desde"/"Hasta" del dashboard y de los reportes financieros. */
-export function RangeToolbar({ from, to, error, range, period, setRange }: RangeParams) {
+export const FISCAL_YEAR = 'Ejercicio fiscal'
+
+/**
+ * Períodos rápidos y fechas "Desde"/"Hasta" del dashboard y de los reportes financieros. `fiscalYearStartMonth` añade el ejercicio
+ * fiscal en curso si no empieza en enero: ese es "Este año".
+ */
+export function RangeToolbar({ from, to, error, range, period, setRange, fiscalYearStartMonth = 1 }: RangeParams & { fiscalYearStartMonth?: number }) {
+  const fiscalYear = fiscalYearRange(fiscalYearStartMonth)
   return (
     <Panel className={styles.toolbar}>
       <div className={styles.periods} role="group" aria-label="Período">
@@ -15,6 +21,12 @@ export function RangeToolbar({ from, to, error, range, period, setRange }: Range
             {DASHBOARD_PERIOD_LABELS[p]}
           </button>
         ))}
+        {fiscalYearStartMonth !== 1 && (
+          <button type="button" className={styles.period} aria-pressed={range?.from === fiscalYear.from && range.to === fiscalYear.to}
+            onClick={() => setRange(fiscalYear)}>
+            {FISCAL_YEAR}
+          </button>
+        )}
       </div>
       <div className={styles.dates}>
         <label>Desde

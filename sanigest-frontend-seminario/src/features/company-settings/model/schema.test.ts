@@ -52,8 +52,8 @@ describe('companySettingsSchema (contrato)', () => {
 
   it('rechaza comprobantes desconocidos o repetidos', () => {
     const data = contract() as unknown as { fiscal: { enabledReceiptTypes: string[] } }
-    data.fiscal.enabledReceiptTypes = ['B03']
-    expect(errorsOf(companySettingsSchema, data)['fiscal.enabledReceiptTypes.0']).toBe('Valores permitidos: B01, B02, B04, B14, B15')
+    data.fiscal.enabledReceiptTypes = ['B04']
+    expect(errorsOf(companySettingsSchema, data)['fiscal.enabledReceiptTypes.0']).toBe('Valores permitidos: B01, B02, B14, B15')
     data.fiscal.enabledReceiptTypes = ['B01', 'B01']
     expect(errorsOf(companySettingsSchema, data)['fiscal.enabledReceiptTypes']).toBe('No repitas comprobantes')
   })
@@ -71,28 +71,11 @@ describe('companySettingsSchema (contrato)', () => {
 
   it('limita las longitudes de los textos', () => {
     const data = contract()
-    data.inventory.mainWarehouseName = 'a'.repeat(101)
     data.documents.invoiceDisplayName = 'a'.repeat(151)
     data.documents.invoiceFooter = 'a'.repeat(301)
     const errors = errorsOf(companySettingsSchema, data)
-    expect(errors['inventory.mainWarehouseName']).toBe('Debe tener como máximo 100 caracteres')
     expect(errors['documents.invoiceDisplayName']).toBe('Debe tener como máximo 150 caracteres')
     expect(errors['documents.invoiceFooter']).toBe('Debe tener como máximo 300 caracteres')
-  })
-
-  it('exige dinero ≥ 0 con 2 decimales', () => {
-    const data = contract()
-    data.finance.openingCash = '-1.00'
-    data.finance.openingBank = '12.5'
-    const errors = errorsOf(companySettingsSchema, data)
-    expect(errors['finance.openingCash']).toBe('No puede ser negativo')
-    expect(errors['finance.openingBank']).toBe('Debe ser un monto válido con 2 decimales')
-  })
-
-  it('valida la fecha de apertura', () => {
-    const data = contract()
-    data.finance.openingDate = '2026-02-30'
-    expect(errorsOf(companySettingsSchema, data)['finance.openingDate']).toBe('Debe ser una fecha válida')
   })
 })
 
@@ -118,19 +101,19 @@ describe('valores de la pantalla', () => {
 describe('utilidades', () => {
 
   it('sectionOf toma la sección del campo anidado', () => {
-    expect(sectionOf('finance.openingCash')).toBe('finance')
+    expect(sectionOf('finance.defaultCreditTermDays')).toBe('finance')
     expect(sectionOf('desconocido')).toBe('general')
   })
 
   it('toValidationDetail produce el formato del backend', () => {
     const data = contract()
     data.documents.quotePrefix = 'cot'
-    data.finance.openingCash = '-5.00'
+    data.finance.defaultCreditTermDays = 400
     const result = companySettingsSchema.safeParse(data)
     expect(result.success).toBe(false)
     if (!result.success) {
       expect(toValidationDetail(result.error)).toBe(
-        'finance.openingCash: No puede ser negativo; documents.quotePrefix: Solo letras mayúsculas, números y guion')
+        'finance.defaultCreditTermDays: Debe ser un número entero entre 1 y 365; documents.quotePrefix: Solo letras mayúsculas, números y guion')
     }
   })
 })

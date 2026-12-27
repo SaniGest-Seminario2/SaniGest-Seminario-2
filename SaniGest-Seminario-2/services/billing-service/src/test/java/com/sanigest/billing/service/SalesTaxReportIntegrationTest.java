@@ -126,7 +126,7 @@ class SalesTaxReportIntegrationTest {
     private void collect(Invoice invoice, String amount, String date, String isr, String itbis) {
         receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal(amount), LocalDate.parse(date),
             PaymentMethod.TRANSFER, account(10), "TRX-1", null, repository.findById(invoice.getId()).orElseThrow().getVersion(),
-            UUID.randomUUID(), new BigDecimal(isr), new BigDecimal(itbis)), ACTOR, "Ana", TODAY);
+            UUID.randomUUID(), new BigDecimal(isr), new BigDecimal(itbis)), ACTOR, "Ana", TODAY, "REC-");
     }
 
     private static List<String> lines(Report607 report) {
@@ -287,11 +287,20 @@ class SalesTaxReportIntegrationTest {
     }
 
     private Invoice sell(String date, String price, String rate, IncomeType incomeType) {
+        return sell(InvoiceReceiptType.CREDITO_FISCAL, date, price, rate, rate.equals("0"), incomeType);
+    }
+
+    private Invoice sell(InvoiceReceiptType type, String date, String price, String rate, boolean exempt) {
+        return sell(type, date, price, rate, exempt, null);
+    }
+
+    private Invoice sell(InvoiceReceiptType type, String date, String price, String rate, boolean exempt,
+            IncomeType incomeType) {
         var issueDate = LocalDate.parse(date);
-        return invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, CUSTOMER, InvoiceReceiptType.CREDITO_FISCAL,
+        return invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, CUSTOMER, type,
             PaymentCondition.CREDIT, issueDate, issueDate.plusDays(30), null, InvoiceStatus.ISSUED,
             List.of(new InvoiceLineCommand(PRODUCT, BigDecimal.ONE, new BigDecimal(price), BigDecimal.ZERO, new BigDecimal(rate),
-                rate.equals("0"))), null, incomeType, null), UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
+                exempt)), null, incomeType, null), UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
     }
 
     @Test
@@ -319,6 +328,37 @@ class SalesTaxReportIntegrationTest {
         assertMoney("300", sales.income().get(IncomeType.RENTAL));
         assertEquals(3, sales.income().size());
         assertEquals(0, it1.sales(11, DECEMBER).fiscalCredit().count());
+    }
+
+    @Test
+    void theIt1SeparatesSpecialRegimesAndTheState() {
+        sell("2026-12-02", "1000", "18", null);
+        sell(InvoiceReceiptType.GUBERNAMENTAL, "2026-12-03", "400", "18", false);
+        var special = sell(InvoiceReceiptType.REGIMEN_ESPECIAL, "2026-12-04", "300", "0", false);
+        sell(InvoiceReceiptType.REGIMEN_ESPECIAL, "2026-12-05", "50", "0", true);
+        assertTrue(special.getNcf().startsWith("B14"));
+
+        var sales = it1.sales(10, DECEMBER);
+        assertEquals(1, sales.fiscalCredit().count());
+        assertEquals(2, sales.specialRegime().count());
+        assertMoney("350", sales.specialRegime().amount());
+        assertMoney("400", sales.government().amount());
+        assertMoney("1400", sales.bases().taxed18());
+        assertMoney("300", sales.bases().byDestination());
+        assertMoney("50", sales.bases().exempt());
+        assertEquals(4, reports.sales(10, DECEMBER, RNC).rows().size());
+
+        credit(special, CashPayment.NONE);
+        assertMoney("0", it1.sales(10, DECEMBER).bases().byDestination());
+    }
+
+    @Test
+    void aSpecialRegimeIsInvoicedWithoutItbis() {
+        var errors = new com.sanigest.validation.ValidationErrors();
+        var c = com.sanigest.billing.support.Invoices.invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.REGIMEN_ESPECIAL,
+            PaymentCondition.CREDIT);
+        com.sanigest.billing.policy.InvoicePolicy.validate(c, errors);
+        assertTrue(errors.details().startsWith("lines[0].itbisRate: Con el comprobante de regímenes especiales"));
     }
 
     @Test

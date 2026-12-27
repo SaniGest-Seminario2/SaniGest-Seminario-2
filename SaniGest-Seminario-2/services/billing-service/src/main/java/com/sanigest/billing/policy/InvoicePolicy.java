@@ -2,6 +2,7 @@ package com.sanigest.billing.policy;
 
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceLineCommand;
+import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.validation.ValidationErrors;
@@ -34,6 +35,7 @@ public final class InvoicePolicy {
     static final String ITBIS_RATE = "Debe ser 18, 16 o 0";
     static final String TAXES_WITHOUT_NET = "Solo se admiten si la factura tiene un importe mayor que 0";
     static final String TOTAL_TOO_LARGE = "El total excede el máximo permitido";
+    static final String SPECIAL_REGIME_RATE = "Con el comprobante de regímenes especiales no se cobra ITBIS: debe ser 0";
     static final String EXEMPT_RATE = "Una línea exenta debe tener tasa 0";
 
     private InvoicePolicy() {}
@@ -57,7 +59,14 @@ public final class InvoicePolicy {
         cashPayment(c, errors);
 
         var amounts = lines(c.lines(), errors);
+        if (amounts != null && c.receiptType() == InvoiceReceiptType.REGIMEN_ESPECIAL) withoutItbis(c.lines(), errors);
         if (amounts != null) taxes(c, amounts, errors);
+    }
+
+    private static void withoutItbis(List<InvoiceLineCommand> lines, ValidationErrors errors) {
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).itbisRate().signum() != 0) errors.reject("lines[" + i + "].itbisRate", SPECIAL_REGIME_RATE);
+        }
     }
 
     /** Los escribe quien factura: SaniGest no calcula a qué artículos se aplican. */

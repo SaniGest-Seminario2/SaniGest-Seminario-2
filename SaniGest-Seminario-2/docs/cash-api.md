@@ -28,6 +28,10 @@ factura, aparecen en su historial y tienen `tenders[].paymentId`.
 - El cambio sale del efectivo, empezando por el último medio en efectivo. Si supera el efectivo recibido, el cobro se
   rechaza con 400.
 
+Las **facturas de contado en efectivo** que el cajero emite con su turno abierto y sin vencer, y lo que devuelve en efectivo con una
+[nota de crédito](credit-note-api.md), también cuentan en su turno (`invoices.cash_session_id`, `credit_notes.cash_session_id`). No
+crean un cobro. Sin turno abierto se registran igual, pero solo entran a la cuenta de dinero.
+
 El turno lleva totales acumulados:
 
 | Total | Cálculo |
@@ -37,7 +41,9 @@ El turno lleva totales acumulados:
 | `cashChange` | Cambio entregado |
 | `netCash` | `cash − cashChange` |
 | `otherMethods` | Lo recibido por otros medios |
-| `expectedCash` | `openingFloat + netCash` |
+| `cashSales` | Efectivo de las facturas de contado emitidas en el turno |
+| `cashRefunds` | Efectivo devuelto con notas de crédito en el turno |
+| `expectedCash` | `openingFloat + netCash + cashSales − cashRefunds` |
 | `count` | Número de cobros |
 
 Al cerrar, `difference = countedCash − expectedCash` (negativa si falta efectivo). Si la diferencia no es cero,
@@ -93,7 +99,7 @@ decimales. Los cuerpos rechazan propiedades desconocidas (400).
 |---|---|
 | `GET /companies/{companyId}/cash-sessions/current` | 200 con el turno abierto del usuario, o 404 (`No tienes un turno de caja abierto`) |
 | `GET /companies/{companyId}/cash-sessions?status=&from=&to=&cashierId=&page=&size=` | Página de turnos, del más reciente al más antiguo |
-| `GET /companies/{companyId}/cash-sessions/{sessionId}` | Turno más `collections[]` |
+| `GET /companies/{companyId}/cash-sessions/{sessionId}` | Turno más `collections[]`, `sales[]` y `refunds[]` (`{ invoiceId, number, customerName, amount }`; en `refunds`, `number` es la nota e `invoiceId` su factura) |
 | `POST /companies/{companyId}/cash-sessions` | 201 |
 | `POST /companies/{companyId}/cash-sessions/{sessionId}/extend` | 200 |
 | `POST /companies/{companyId}/cash-sessions/{sessionId}/close` | 200 |

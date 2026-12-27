@@ -63,11 +63,13 @@ public class CreditNoteService {
     private final InvoiceStockOutbox stockOutbox;
     private final SaleRecordedOutbox saleOutbox;
     private final MoneyAccountService accounts;
+    private final CashSessionService cash;
     private final Clock clock;
 
     public CreditNoteService(CreditNoteRepository repository, InvoiceRepository invoices, CreditNoteNumberSequence numbers,
             NcfSequence ncfs, ElectronicInvoiceRepository electronicRepository, ElectronicInvoiceService electronicInvoices,
-            InvoiceStockOutbox stockOutbox, SaleRecordedOutbox saleOutbox, MoneyAccountService accounts, Clock clock) {
+            InvoiceStockOutbox stockOutbox, SaleRecordedOutbox saleOutbox, MoneyAccountService accounts,
+            CashSessionService cash, Clock clock) {
         this.repository = repository;
         this.invoices = invoices;
         this.numbers = numbers;
@@ -77,6 +79,7 @@ public class CreditNoteService {
         this.stockOutbox = stockOutbox;
         this.saleOutbox = saleOutbox;
         this.accounts = accounts;
+        this.cash = cash;
         this.clock = clock;
     }
 
@@ -103,6 +106,7 @@ public class CreditNoteService {
             LocalDate today) {
         var existing = findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
+        var session = cash.openForCash(command.companyId(), actorId, command.refund().method());
         var invoice = invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
             .filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteService::invoiceNotFound);
         if (invoice.getStatus() != InvoiceStatus.ISSUED) throw invalid(DRAFT);
@@ -126,6 +130,10 @@ public class CreditNoteService {
         if (refund.signum() > 0) {
             accounts.requireActive(command.companyId(), command.refund().accountId(), "refundAccount");
             note.refund(refund, command.refund());
+            session.ifPresent(s -> {
+                s.registerCashRefund(refund);
+                note.refundedFrom(s);
+            });
         }
         // Una factura electrónica solo se corrige con otro comprobante electrónico.
         boolean electronic = issuer.electronic() || sent.isPresent();

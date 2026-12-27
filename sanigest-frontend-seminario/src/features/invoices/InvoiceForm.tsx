@@ -4,7 +4,8 @@ import {
   Controller, FormProvider, useForm, useWatch, type Control, type Resolver, type UseFormSetError, type UseFormSetValue,
 } from 'react-hook-form'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
-import { CustomerPicker } from '@/features/customers/CustomerPicker'
+import { useLazyGetCustomerQuery } from '@/features/customers/api/customersApi'
+import { CustomerPicker, type PickedCustomer } from '@/features/customers/CustomerPicker'
 import { AddedTaxesFields } from '@/features/shared-ledger/AddedTaxesFields'
 import { CashPaymentFields } from '@/features/shared-ledger/CashPaymentFields'
 import { addedTaxesOf, usedTaxes, withTaxes, type AddedTaxesFormValues } from '@/features/shared-ledger/model/addedTaxes'
@@ -27,7 +28,8 @@ import {
   type InvoiceFormOutput, type InvoiceFormValues,
 } from './model/schemas'
 import {
-  INCOME_TYPE_HINT, INCOME_TYPE_OPTIONS, PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, RECEIPT_TYPE_LABELS, RECEIPT_TYPES,
+  INCOME_TYPE_HINT, INCOME_TYPE_OPTIONS, PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, RECEIPT_TYPE_LABELS, RECEIPT_TYPE_OF_CUSTOMER,
+  RECEIPT_TYPES,
   type InvoiceDetail, type InvoiceStatus, type PaymentCondition,
 } from './model/types'
 import { insufficientStock, linesOverStock, type StockByProduct } from './model/stock'
@@ -39,7 +41,8 @@ import styles from './InvoiceForm.module.css'
 export const PRELIMINARY_NOTE = 'Cálculos preliminares: los importes se confirman al guardar.'
 export const SERVER_TOTALS_NOTE = 'Importes calculados al guardar el borrador.'
 export const ADDED_TAXES_LABEL = 'La factura cobra propina legal, selectivo u otros impuestos'
-export const NO_TAX_ID_HINT = 'Crédito fiscal no disponible: el cliente no tiene RNC ni cédula registrados.'
+export const NO_TAX_ID_HINT = 'Solo consumidor final: el cliente no tiene RNC ni cédula registrados.'
+export const SPECIAL_REGIME_HINT = 'Se factura sin ITBIS. El cliente debe estar acogido a una ley de incentivo.'
 export const ISSUE_WARNING = 'Se asignará un NCF y la factura no podrá editarse.'
 
 export type InvoiceSubmit = { values: InvoiceFormOutput; status: InvoiceStatus }
@@ -59,7 +62,7 @@ type InvoiceFormProps = {
 
 /** `#editor-factura` de la maqueta (pages/facturacion.html): alta y edición de borradores. */
 export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agreed }: InvoiceFormProps) {
-  const { itbisRate, creditTermDays, quantityDecimals } = useDocumentDefaults(companyId)
+  const { itbisRate, creditTermDays, quantityDecimals, receiptTypes } = useDocumentDefaults(companyId)
   // Se fijan al abrir: una configuración que llega después no cambia lo que ya se ve.
   const [initialValues] = useState(() => (draft
     ? toInvoiceFormValues(draft, itbisRate)
@@ -71,11 +74,12 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
   const form = useForm<InvoiceFormValues, unknown, InvoiceFormOutput>({ resolver, defaultValues: initialValues })
   const { control, register, handleSubmit, setError, setValue, getValues, clearErrors, formState: { errors, isDirty } } = form
   const [send, saving] = useSingleSubmit((submit: InvoiceSubmit) => onSubmit(submit, setError))
+  const [fetchCustomer] = useLazyGetCustomerQuery()
   const [toIssue, setToIssue] = useState<InvoiceFormOutput | null>(null)
   const [savingAs, setSavingAs] = useState<InvoiceStatus | null>(null)
 
-  const [customerId, customerTaxId, paymentCondition, issueDate] = useWatch({
-    control, name: ['customerId', 'customerTaxId', 'paymentCondition', 'issueDate'],
+  const [customerId, customerTaxId, paymentCondition, issueDate, receiptType] = useWatch({
+    control, name: ['customerId', 'customerTaxId', 'paymentCondition', 'issueDate', 'receiptType'],
   })
   const watchedLines = useWatch({ control, name: 'lines' })
   const watchedTaxes = useWatch({ control, name: 'taxes' })
@@ -111,9 +115,26 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
   const totals = showServerTotals ? draft.totals : withTaxes(previewTotals(watchedLines), taxes)
   const lineAmounts = watchedLines.map((line, i) => (showServerTotals && draft.lines[i] ? draft.lines[i] : previewLine(line)))
 
-  const receiptOptions = RECEIPT_TYPES.map((value) => ({
-    value, label: RECEIPT_TYPE_LABELS[value], disabled: value === 'CREDITO_FISCAL' && noTaxId,
+  // El elegido sigue a la vista aunque la empresa ya no lo emita.
+  const receiptOptions = RECEIPT_TYPES.filter((value) => receiptTypes.includes(value) || value === receiptType).map((value) => ({
+    value, label: RECEIPT_TYPE_LABELS[value], disabled: value !== 'CONSUMIDOR_FINAL' && noTaxId,
   }))
+
+  /** El comprobante habitual de la ficha del cliente. Sin documento, o si no se pudo leer, consumidor final o el que ya estaba. */
+  async function proposeReceiptType(customer: PickedCustomer) {
+    clearErrors('receiptType')
+    if (!customer.taxId) {
+      setValue('receiptType', 'CONSUMIDOR_FINAL', { shouldDirty: true })
+      return
+    }
+    try {
+      const { fiscalReceiptType } = await fetchCustomer({ companyId, id: customer.id }, true).unwrap()
+      const usual = fiscalReceiptType && RECEIPT_TYPE_OF_CUSTOMER[fiscalReceiptType]
+      if (usual && getValues('customerId') === customer.id && receiptTypes.includes(usual)) setValue('receiptType', usual, { shouldDirty: true })
+    } catch {
+      // Se queda el que estaba.
+    }
+  }
 
   /** Con crédito se propone el vencimiento; con contado se vacía (no se admite). */
   function changePaymentCondition(next: PaymentCondition) {
@@ -160,18 +181,15 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
                 field.onChange(id)
                 if (customer === undefined) return
                 setValue('customerTaxId', customer?.taxId ?? '', { shouldDirty: true })
-                // Sin documento no hay crédito fiscal: se pasa a consumidor final (el aviso explica por qué).
-                if (customer && !customer.taxId && getValues('receiptType') === 'CREDITO_FISCAL') {
-                  setValue('receiptType', 'CONSUMIDOR_FINAL', { shouldDirty: true })
-                }
-                clearErrors('receiptType')
+                if (customer) void proposeReceiptType(customer)
+                else clearErrors('receiptType')
               }} />
           )} />
           {draft && customerId === draft.customerId && (
             <InactiveCustomerNote companyId={companyId} id={draft.customerId} name={draft.customerName} />
           )}
           <SelectField label="Tipo de comprobante" required options={receiptOptions} {...register('receiptType')}
-            hint={noTaxId ? NO_TAX_ID_HINT : undefined} error={errors.receiptType?.message} />
+            hint={noTaxId ? NO_TAX_ID_HINT : receiptType === 'REGIMEN_ESPECIAL' ? SPECIAL_REGIME_HINT : undefined} error={errors.receiptType?.message} />
           <SelectField label="Condición de pago" required options={PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] }))}
             {...register('paymentCondition', { onChange: (event: { target: { value: string } }) => changePaymentCondition(event.target.value as PaymentCondition) })}
             error={errors.paymentCondition?.message} />
@@ -184,7 +202,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
           )}
         </div>
 
-        <SaleLinesFields companyId={companyId} itbisRate={itbisRate} savedLines={draft?.lines} amounts={lineAmounts}
+        <SaleLinesFields companyId={companyId} itbisRate={itbisRate} withoutItbis={receiptType === 'REGIMEN_ESPECIAL'} savedLines={draft?.lines} amounts={lineAmounts}
           stocks={stocks} onStocks={setStocks} fixedPrices={agreed?.prices} fixedPriceHint={agreed?.hint} />
 
         <div className={styles.section}><h3>Datos para el 607</h3></div>

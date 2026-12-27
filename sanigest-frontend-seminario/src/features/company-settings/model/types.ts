@@ -6,11 +6,9 @@ import { TAX_RATES, type TaxRate } from '@/features/products/model/types'
  */
 
 export const FISCAL_YEAR_START_MONTHS = [1, 4, 7, 10] as const
-export const DATE_FORMATS = ['DD/MM/YYYY', 'YYYY-MM-DD'] as const
 export const QUANTITY_DECIMALS = [0, 1, 2, 3, 4] as const
 export const INVOICING_MODES = ['UNSET', 'ELECTRONIC', 'TRADITIONAL'] as const
-export const RECEIPT_TYPES = ['B01', 'B02', 'B04', 'B14', 'B15'] as const
-export const VALUATION_METHODS = ['UNSET', 'WEIGHTED_AVERAGE', 'FIFO'] as const
+export const RECEIPT_TYPES = ['B01', 'B02', 'B14', 'B15'] as const
 
 export type ReceiptType = (typeof RECEIPT_TYPES)[number]
 
@@ -19,8 +17,8 @@ export const ITBIS_RATES = TAX_RATES
 export type GeneralSettings = {
   language: 'es-DO'
   timezone: 'America/Santo_Domingo'
+  /** Período "Ejercicio fiscal" de los reportes. */
   fiscalYearStartMonth: (typeof FISCAL_YEAR_START_MONTHS)[number]
-  dateFormat: (typeof DATE_FORMATS)[number]
   /** El dinero siempre usa 2 decimales; esto aplica solo a cantidades (inventario, ventas). */
   quantityDecimals: (typeof QUANTITY_DECIMALS)[number]
 }
@@ -29,26 +27,18 @@ export type FiscalSettings = {
   /** Tasa general en %; los exentos se marcan en el catálogo. */
   itbisRate: TaxRate
   invoicingMode: (typeof INVOICING_MODES)[number]
+  /** Los que se ofrecen al facturar; vacío, todos. La nota de crédito no se elige. */
   enabledReceiptTypes: ReceiptType[]
 }
 
 export type FinanceSettings = {
-  /** Fecha de negocio `YYYY-MM-DD`, interpretada en America/Santo_Domingo. */
-  openingDate: string | null
-  /** Dinero: string decimal con 2 decimales, ≥ 0 (el backend usa BigDecimal). */
-  openingCash: string
-  openingPettyCash: string
-  openingBank: string
-  openingCardsReceivable: string
   /** Días, entero 1–365. */
   defaultCreditTermDays: number
 }
 
 export type InventorySettings = {
-  mainWarehouseName: string
-  valuationMethod: (typeof VALUATION_METHODS)[number]
+  /** La tarjeta "Stock bajo" del inicio. */
   lowStockAlert: boolean
-  blockSalesWithoutStock: boolean
 }
 
 export type DocumentSettings = {
@@ -57,7 +47,7 @@ export type DocumentSettings = {
   invoiceFooter: string
   quotePrefix: string
   receiptPrefix: string
-  showLogo: boolean
+  /** El correo de la empresa en los documentos impresos. */
   showContact: boolean
   emailInvoiceOnIssue: boolean
 }

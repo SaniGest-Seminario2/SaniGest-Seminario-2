@@ -400,7 +400,7 @@ describe('nuevo movimiento', () => {
     await user.click(submit())
     expect(await within(dialog()).findByText('Ya existe hoy')).toBeTruthy()
     expect(field('Concepto*').getAttribute('aria-invalid')).toBe('true')
-    expect(within(dialog()).getByText('body: Revisa los datos')).toBeTruthy()
+    expect(within(dialog()).getByText('Revisa los datos')).toBeTruthy()
     await user.type(field('Concepto*'), ' 2')
     await user.click(submit())
     await screen.findByText(/^Movimiento MOV-/)

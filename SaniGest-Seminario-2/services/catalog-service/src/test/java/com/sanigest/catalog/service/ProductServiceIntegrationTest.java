@@ -46,10 +46,45 @@ class ProductServiceIntegrationTest {
 
     @Autowired private ProductService service;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.sanigest.catalog.messaging.ProductCostBackfill backfill;
 
     @BeforeEach
     void clean() {
-        jdbc.update("TRUNCATE products, product_sku_counters");
+        jdbc.update("TRUNCATE products, product_sku_counters, stock_movements, outbox_events");
+    }
+
+    // === Costo hacia Analytics ===
+
+    /** Existencia inicial y costo de cada evento, en orden. */
+    private List<String> costs() {
+        return jdbc.queryForList("SELECT payload->'data'->>'openingStock' || ' a ' || (payload->'data'->>'unitCost') "
+            + "FROM outbox_events WHERE topic = 'catalog.product-costs.v1' AND partition_key = '10' "
+            + "ORDER BY created_at, (payload->>'occurredAt')", String.class);
+    }
+
+    @Test
+    void publishesTheOpeningCostAndItsChanges() {
+        var product = service.create(tracked(10, "Tinta", "TIN-1", "3", "5"), ACTOR);
+        service.create(service(10, "Consultoría", null), ACTOR);
+        assertEquals(List.of("3 a 850"), costs());
+
+        var renamed = service.update(new UpdateProductCommand(product.getId(), product.getVersion(),
+            withCost(tracked(10, "Tinta negra", "TIN-1", null, "5"), "850.00")));
+        assertEquals(1, costs().size());
+        service.update(new UpdateProductCommand(product.getId(), renamed.getVersion(),
+            withCost(tracked(10, "Tinta negra", "TIN-1", null, "5"), "900.50")));
+        assertEquals(List.of("3 a 850", "3 a 900.5"), costs());
+    }
+
+    @Test
+    void theBackfillPublishesEachOlderProductOnce() {
+        service.create(tracked(10, "Tinta", "TIN-1", "3", "5"), ACTOR);
+        service.create(untracked(10, "Sin control", null), ACTOR);
+        jdbc.update("DELETE FROM outbox_events");
+
+        assertEquals(2, backfill.run());
+        assertEquals(0, backfill.run());
+        assertEquals(List.of("0 a 10", "3 a 850"), costs().stream().sorted().toList());
     }
 
     // === Alta ===

@@ -60,7 +60,8 @@ public final class SalesIt1Policy {
         BigDecimal services = net(sold, credited, l -> l.rate().signum() > 0 && l.productType() == ProductType.SERVICE);
         BigDecimal goods = net(sold, credited, l -> l.rate().signum() > 0 && l.productType() == ProductType.PRODUCT);
         return new Bases(net(sold, credited, l -> is(l, GENERAL) && !isAsset(l)), net(sold, credited, l -> is(l, REDUCED)),
-            assets, net(sold, credited, l -> l.rate().signum() == 0), services.compareTo(goods) > 0,
+            assets, net(sold, credited, l -> l.rate().signum() == 0 && !isByDestination(l)),
+            net(sold, credited, SalesIt1Policy::isByDestination), services.compareTo(goods) > 0,
             sold.stream().map(Lines::itbis).reduce(BigDecimal.ZERO, BigDecimal::add)
                 .subtract(credited.stream().map(Lines::itbis).reduce(BigDecimal.ZERO, BigDecimal::add)));
     }
@@ -88,6 +89,11 @@ public final class SalesIt1Policy {
     /** El formulario grava los activos solo al 18 %; uno al 16 % va con las demás operaciones a esa tasa. */
     private static boolean isAsset(Lines l) {
         return l.incomeType() == IncomeType.ASSET_SALE && is(l, GENERAL);
+    }
+
+    /** Un producto exento lo es también para un régimen especial: va con los demás exentos. */
+    private static boolean isByDestination(Lines l) {
+        return l.receiptType() == InvoiceReceiptType.REGIMEN_ESPECIAL && !l.itbisExempt();
     }
 
     private static boolean is(Lines l, BigDecimal rate) {

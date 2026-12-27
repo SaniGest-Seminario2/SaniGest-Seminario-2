@@ -94,6 +94,20 @@ class CashSessionGatewayControllerTest {
     }
 
     @Test
+    void readsTheCashSalesAndRefundsOfASession() {
+        web.get().uri("/companies/10/cash-sessions/" + SESSION).header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.totals.cashSales").isEqualTo("118.00")
+            .jsonPath("$.data.totals.cashRefunds").isEqualTo("18.00")
+            .jsonPath("$.data.collections.length()").isEqualTo(0)
+            .jsonPath("$.data.sales[0].number").isEqualTo("FAC-000002")
+            .jsonPath("$.data.sales[0].amount").isEqualTo("118.00")
+            .jsonPath("$.data.refunds[0].invoiceId").isEqualTo(INVOICE)
+            .jsonPath("$.data.refunds[0].number").isEqualTo("NC-000001");
+    }
+
+    @Test
     void listsTranslatingFilters() {
         web.get().uri("/companies/10/cash-sessions?status=CLOSED&from=2027-01-01&to=2027-01-31&page=1&size=5")
             .header("Authorization", TOKEN).exchange()
@@ -190,7 +204,8 @@ class CashSessionGatewayControllerTest {
 
     private static CashSessionTotals totals() {
         return CashSessionTotals.newBuilder().setCollected("2624.00").setCash("3000.00").setCashChange("376.00")
-            .setNetCash("2624.00").setOtherMethods("0.00").setExpectedCash("2624.00").setCount(1).build();
+            .setNetCash("2624.00").setOtherMethods("0.00").setExpectedCash("2624.00").setCount(1)
+            .setCashSales("118.00").setCashRefunds("18.00").build();
     }
 
     private static CashSession session(CashSessionStatus status) {
@@ -220,6 +235,19 @@ class CashSessionGatewayControllerTest {
         @Override
         public void getCurrentSession(GetCurrentSessionRequest request, StreamObserver<CashSessionResponse> observer) {
             reply(observer, CashSessionStatus.CASH_SESSION_STATUS_OPEN);
+        }
+
+        @Override
+        public void getSession(GetSessionRequest request, StreamObserver<CashSessionDetailResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(CashSessionDetailResponse.newBuilder()
+                .setSession(session(CashSessionStatus.CASH_SESSION_STATUS_OPEN))
+                .addSales(CashDocument.newBuilder().setInvoiceId(INVOICE).setNumber("FAC-000002")
+                    .setCustomerName("Ana Pérez").setAmount("118.00"))
+                .addRefunds(CashDocument.newBuilder().setInvoiceId(INVOICE).setNumber("NC-000001")
+                    .setCustomerName("Ana Pérez").setAmount("18.00"))
+                .build());
+            observer.onCompleted();
         }
 
         @Override

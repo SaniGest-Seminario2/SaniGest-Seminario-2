@@ -72,6 +72,10 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=2592000000
+        # Costo y existencia inicial de los productos (Catalog -> Analytics). Clave = companyId.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${CATALOG_PRODUCT_COSTS_TOPIC:-catalog.product-costs.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=2592000000
         # Pagos a proveedores para ingresos y egresos (Purchasing -> Billing). Clave = companyId; 7 dias de retencion
         # porque llevan nombres, referencias bancarias y notas.
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
@@ -634,6 +638,8 @@ services:
       # Movimientos de stock por Kafka (docs/stock-movements.md). Sin depends_on: el broker no es necesario para arrancar.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
+      # Costo de los productos hacia Analytics (docs/analytics-events.md).
+      CATALOG_PRODUCT_COSTS_TOPIC: ${CATALOG_PRODUCT_COSTS_TOPIC:-catalog.product-costs.v1}
       # Cache Redis (libraries/cache): fail-open, no bloquea el arranque ni readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
@@ -907,6 +913,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
       PURCHASING_PURCHASES_TOPIC: ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1}
+      CATALOG_PRODUCT_COSTS_TOPIC: ${CATALOG_PRODUCT_COSTS_TOPIC:-catalog.product-costs.v1}
       # gRPC (gateway -> analytics). Validacion de los dos JWT como los servicios Java (docs/service-to-service-auth.md).
       ANALYTICS_GRPC_PORT: 50057
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}

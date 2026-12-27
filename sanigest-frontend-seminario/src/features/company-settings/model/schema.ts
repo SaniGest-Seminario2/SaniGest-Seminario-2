@@ -1,9 +1,8 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
-import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
-  DATE_FORMATS, FISCAL_YEAR_START_MONTHS, INVOICING_MODES, ITBIS_RATES, QUANTITY_DECIMALS, RECEIPT_TYPES, SETTINGS_SECTIONS,
-  VALUATION_METHODS, type CompanySettingsBody, type CompanySettingsSections, type SettingsSection,
+  FISCAL_YEAR_START_MONTHS, INVOICING_MODES, ITBIS_RATES, QUANTITY_DECIMALS, RECEIPT_TYPES, SETTINGS_SECTIONS,
+  type CompanySettingsBody, type CompanySettingsSections, type SettingsSection,
 } from './types'
 
 /**
@@ -24,55 +23,30 @@ const ITBIS_MESSAGE = 'Debe ser 18, 16 o 0'
 const DECIMALS_MESSAGE = 'Debe estar entre 0 y 4'
 const CREDIT_TERM_MESSAGE = 'Debe ser un número entero entre 1 y 365'
 
-const money = z.string()
-  .refine((v) => !v.trim().startsWith('-'), 'No puede ser negativo')
-  .refine((v) => v.trim().startsWith('-') || NORMALIZED_MONEY.test(v), 'Debe ser un monto válido con 2 decimales')
-
 // Vacío solo informa "Es obligatorio", no también el patrón.
 const prefix = z.string().min(1, REQUIRED).max(10, max(10))
   .refine((v) => v === '' || PREFIX_PATTERN.test(v), PREFIX_MESSAGE)
-
-/** Fecha de calendario real en formato `YYYY-MM-DD` (sin hora ni zona: es una fecha de negocio). */
-function isCalendarDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return false
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-}
 
 const general = z.object({
   language: z.literal('es-DO', { error: OPTION }),
   timezone: z.literal('America/Santo_Domingo', { error: OPTION }),
   fiscalYearStartMonth: z.literal(FISCAL_YEAR_START_MONTHS, { error: OPTION }),
-  dateFormat: z.enum(DATE_FORMATS, { error: OPTION }),
   // Un input numérico vacío llega como NaN: también es "fuera de rango".
   quantityDecimals: z.literal(QUANTITY_DECIMALS, { error: DECIMALS_MESSAGE }),
 })
 
 const finance = z.object({
-  openingDate: z.string().refine(isCalendarDate, 'Debe ser una fecha válida').nullable(),
-  openingCash: money,
-  openingPettyCash: money,
-  openingBank: money,
-  openingCardsReceivable: money,
   defaultCreditTermDays: z.number({ error: CREDIT_TERM_MESSAGE }).int(CREDIT_TERM_MESSAGE)
     .min(1, CREDIT_TERM_MESSAGE).max(365, CREDIT_TERM_MESSAGE),
 })
 
-const inventory = z.object({
-  mainWarehouseName: z.string().trim().min(1, REQUIRED).max(100, max(100)),
-  valuationMethod: z.enum(VALUATION_METHODS, { error: OPTION }),
-  lowStockAlert: z.boolean(),
-  blockSalesWithoutStock: z.boolean(),
-})
+const inventory = z.object({ lowStockAlert: z.boolean() })
 
 const documents = z.object({
   invoiceDisplayName: z.string().trim().max(150, max(150)),
   invoiceFooter: z.string().trim().max(300, max(300)),
   quotePrefix: prefix,
   receiptPrefix: prefix,
-  showLogo: z.boolean(),
   showContact: z.boolean(),
   emailInvoiceOnIssue: z.boolean(),
 })
@@ -111,13 +85,12 @@ export function toFormValues(settings: CompanySettingsBody): CompanySettingsForm
  * qué errores del servidor se pueden asignar a un campo.
  */
 export const SETTINGS_FIELDS = [
-  'general.language', 'general.timezone', 'general.fiscalYearStartMonth', 'general.dateFormat', 'general.quantityDecimals',
+  'general.language', 'general.timezone', 'general.fiscalYearStartMonth', 'general.quantityDecimals',
   'fiscal.itbisRate', 'fiscal.invoicingMode', 'fiscal.enabledReceiptTypes',
-  'finance.openingDate', 'finance.openingCash', 'finance.openingPettyCash', 'finance.openingBank',
-  'finance.openingCardsReceivable', 'finance.defaultCreditTermDays',
-  'inventory.mainWarehouseName', 'inventory.valuationMethod', 'inventory.lowStockAlert', 'inventory.blockSalesWithoutStock',
+  'finance.defaultCreditTermDays',
+  'inventory.lowStockAlert',
   'documents.invoiceDisplayName', 'documents.invoiceFooter', 'documents.quotePrefix', 'documents.receiptPrefix',
-  'documents.showLogo', 'documents.showContact', 'documents.emailInvoiceOnIssue',
+  'documents.showContact', 'documents.emailInvoiceOnIssue',
 ] as const satisfies readonly Path<CompanySettingsForm>[]
 
 export type SettingsField = (typeof SETTINGS_FIELDS)[number]
@@ -128,7 +101,7 @@ export function sectionOf(field: string): SettingsSection {
 }
 
 /**
- * Errores en el formato del backend (`"finance.openingCash: mensaje; ..."`): lo usa el mock para responder 400 como
+ * Errores en el formato del backend (`"finance.defaultCreditTermDays: mensaje; ..."`): lo usa el mock para responder 400 como
  * lo haría el servidor. Un error en un elemento de lista (`enabledReceiptTypes.0`) se informa en la lista.
  */
 export function toValidationDetail(error: z.ZodError): string {

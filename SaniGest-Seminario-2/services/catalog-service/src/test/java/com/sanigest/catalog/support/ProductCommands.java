@@ -37,6 +37,13 @@ public final class ProductCommands {
             ProductStatus.ACTIVE, true, false);
     }
 
+    public static CreateProductCommand withCost(CreateProductCommand c, String cost) {
+        return new CreateProductCommand(c.companyId(), c.type(), c.name(), c.sku(), c.category(), c.barcode(), c.unit(),
+            c.description(), dec(cost), c.price(), c.taxRate(), c.taxExempt(), c.trackInventory(), c.initialStock(),
+            c.minStock(), c.maxStock(), c.location(), c.mainSupplierId(), c.status(), c.availableForSale(),
+            c.availableForPurchase());
+    }
+
     public static CreateProductCommand withSupplier(CreateProductCommand c, UUID supplierId) {
         return new CreateProductCommand(c.companyId(), c.type(), c.name(), c.sku(), c.category(), c.barcode(), c.unit(),
             c.description(), c.cost(), c.price(), c.taxRate(), c.taxExempt(), c.trackInventory(), c.initialStock(), c.minStock(),

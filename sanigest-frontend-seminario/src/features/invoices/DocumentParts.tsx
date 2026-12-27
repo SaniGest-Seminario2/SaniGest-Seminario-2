@@ -24,6 +24,7 @@ export function DocumentHeader({ title, name, taxId, details }: HeaderProps) {
       {details?.legalName && details.legalName !== name && <span>{details.legalName}</span>}
       {taxId && <span>{taxIdLabel(taxId)} {formatTaxId(taxId)}</span>}
       {address && <span>{address}</span>}
+      {details?.email && <span>{details.email}</span>}
       {title && <p className={styles.documentTitle}>{title}</p>}
     </div>
   )

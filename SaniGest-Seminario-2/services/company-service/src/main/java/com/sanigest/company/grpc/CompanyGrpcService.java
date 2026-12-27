@@ -301,7 +301,9 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 .setMunicipality(orEmpty(sender.municipality())).setProvince(orEmpty(sender.province()))
                 .setQuotePrefix(orEmpty(sender.quotePrefix()))
                 .setCollectionReminders(sender.collectionReminders())
-                .setBankReconciliation(sender.bankReconciliation()).build();
+                .setBankReconciliation(sender.bankReconciliation())
+                .setReceiptPrefix(sender.receiptPrefix()).setShowContact(sender.showContact())
+                .addAllEnabledReceiptTypes(sender.receiptTypes().stream().map(Enum::name).toList()).build();
         });
     }
 
@@ -309,7 +311,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
         return value == null ? "" : value;
     }
 
-    /** No registra el mensaje: trae saldos de apertura y datos de la empresa. Solo la versión resultante. */
+    /** No registra el mensaje: trae datos de la empresa. Solo la versión resultante. */
     @Override
     public void updateCompanySettings(UpdateCompanySettingsRequest request,
             StreamObserver<CompanySettingsResponse> observer) {

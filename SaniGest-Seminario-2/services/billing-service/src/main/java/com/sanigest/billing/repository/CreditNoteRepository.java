@@ -23,6 +23,9 @@ public interface CreditNoteRepository extends JpaRepository<CreditNote, UUID> {
     /** Las de una factura, de la primera a la última. */
     List<CreditNote> findByCompanyIdAndInvoiceIdOrderByNumberAsc(long companyId, UUID invoiceId);
 
+    /** Las que devolvieron efectivo de un turno de caja. */
+    List<CreditNote> findByCompanyIdAndCashSessionIdOrderByNumberDesc(long companyId, UUID cashSessionId);
+
     /** Las de una serie ({@code B} o {@code E}) en un rango de fechas, inclusivo. */
     List<CreditNote> findByCompanyIdAndNcfStartingWithAndIssueDateBetween(long companyId, String series, LocalDate from, LocalDate to);
 

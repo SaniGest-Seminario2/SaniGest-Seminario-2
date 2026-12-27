@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
+import { initialCompanySettings } from '@/features/company-settings/support/companySettingsBackend'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, EXEMPT_RATE, exhaustNcfSequence, MOCK_ISSUER, NCF_EXHAUSTED, resetInvoicesMock } from '@/mocks/invoices'
@@ -18,7 +19,7 @@ import { OUT_OF_STOCK_SUFFIX } from '@/features/products/ProductPicker'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { ALREADY_ISSUED } from './EditInvoicePage'
 import { DRAFT_NOTE, NCF_PENDING } from './InvoiceDetailPage'
-import { ADDED_TAXES_LABEL, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE } from './InvoiceForm'
+import { ADDED_TAXES_LABEL, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE, SPECIAL_REGIME_HINT } from './InvoiceForm'
 import { EMPTY_CATALOG } from './SaleLinesFields'
 import { DRAFTS_DONT_COUNT, EMPTY, MOCK_BADGE, RANGE_ERROR } from './InvoicesListPage'
 import { NEEDS_CUSTOMERS_AND_PRODUCTS } from './model/invoicesAccess'
@@ -298,7 +299,7 @@ describe('formulario', () => {
     const heading = screen.getByRole('heading', { level: 2, name: 'Nueva factura' })
     expect(within(heading.parentElement as HTMLElement).getByText('Borrador')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Información general' })).toBeTruthy()
-    expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Consumidor final', 'Crédito fiscal'])
+    expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Consumidor final', 'Crédito fiscal', 'Regímenes especiales', 'Gubernamental'])
     expect(optionsOf(select(/^Condición de pago/))).toEqual(['Contado', 'Crédito'])
     expect(field(/^Fecha de emisión/).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(field(/^Fecha de vencimiento/).disabled).toBe(true)
@@ -342,6 +343,32 @@ describe('formulario', () => {
     const creditOption = [...select(/^Tipo de comprobante/).options].find((o) => o.value === 'CREDITO_FISCAL')
     expect(creditOption?.disabled).toBe(true)
     expect(screen.getByText(NO_TAX_ID_HINT)).toBeTruthy()
+  })
+
+  it('propone el comprobante habitual del cliente; con regímenes especiales no se cobra ITBIS', async () => {
+    await openNew()
+    server.use(http.get(apiUrl(`/companies/1/customers/${JOAN}`), () => ok({ id: JOAN, fiscalReceiptType: 'SPECIAL_REGIME' })))
+    await chooseProduct(1, 'Cartucho de tinta')
+    const itbis = () => within(line(1)).getByLabelText(/^ITBIS\*?$/) as HTMLSelectElement
+    await waitFor(() => expect(itbis().value).toBe('18.00'))
+    await chooseCustomer(JOAN, 'joan')
+    await waitFor(() => expect(select(/^Tipo de comprobante/).value).toBe('REGIMEN_ESPECIAL'))
+    expect(screen.getByText(SPECIAL_REGIME_HINT)).toBeTruthy()
+    await waitFor(() => expect(itbis().value).toBe('0.00'))
+    expect(optionsOf(itbis())).toEqual(['0%', 'Exento'])
+    expect(totalOf('ITBIS')).toBe('RD$ 0.00')
+
+    // Con otro comprobante, la línea recupera la tasa de su artículo.
+    await userEvent.selectOptions(select(/^Tipo de comprobante/), 'Gubernamental')
+    await waitFor(() => expect(itbis().value).toBe('18.00'))
+  })
+
+  it('solo ofrece los comprobantes que la empresa emite', async () => {
+    const settings = initialCompanySettings(1, 'Empresa 1')
+    server.use(http.get(apiUrl('/companies/1/settings'), () => (
+      ok({ ...settings, fiscal: { ...settings.fiscal, enabledReceiptTypes: ['B02', 'B15'] } }))))
+    await openNew({ permissions: [...BILLER, 'COMPANY_SETTINGS_READ'] })
+    await waitFor(() => expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Consumidor final', 'Gubernamental']))
   })
 
   it('el producto propone su precio de venta y su ITBIS; importes de la línea y totales', async () => {
@@ -656,7 +683,7 @@ describe('ficha', () => {
     const issuer = async () => (await screen.findByRole('group', { name: 'Emisor' })).textContent
     setup(FIRST)
     expect(await issuer()).toBe(`${MOCK_ISSUER.name}Ferretería Central SRLRNC 131-00000-9`
-      + 'Av. Duarte 10, Santiago de los Caballeros, SantiagoFactura de Crédito Fiscal')
+      + 'Av. Duarte 10, Santiago de los Caballeros, Santiagoventas@central.exampleFactura de Crédito Fiscal')
     expect(detail('Vencimiento de la secuencia')).toBe('31/12/2027')
     expect(asked).toBe(0)
     cleanup()

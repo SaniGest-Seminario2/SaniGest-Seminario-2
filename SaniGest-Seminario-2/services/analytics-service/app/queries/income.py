@@ -61,8 +61,9 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
     )
     sales, discounts = await cur.fetchone()
 
-    # Costo unitario: promedio ponderado de lo comprado hasta el día de la venta. Así el costo de un día no depende del
-    # rango pedido ni de las compras posteriores. Si se vendió antes de la primera compra, el de esa primera compra.
+    # Costo unitario: promedio ponderado de la existencia inicial y de lo comprado hasta el día de la venta. Así el
+    # costo de un día no depende del rango pedido ni de las compras posteriores. Si se vendió sin existencia inicial y
+    # antes de la primera compra, el de esa primera compra; si nunca se compró, el de su ficha.
     # Lo devuelto sale con el mismo costo con que se vendió. Las notas de proveedores no cambian el costo unitario:
     # traen un importe, no los productos a los que corresponde.
     cur = await conn.execute(
@@ -82,13 +83,19 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
             SELECT product_id, issue_date, sum(quantity) AS quantity, sum(net) AS net
             FROM parts GROUP BY product_id, issue_date HAVING sum(quantity) <> 0
         ), costed AS (
-            SELECT sold.*, coalesce(prior.unit_cost, later.unit_cost) AS unit_cost
+            SELECT sold.*, coalesce(prior.unit_cost, later.unit_cost, card.unit_cost) AS unit_cost
             FROM sold
+            LEFT JOIN product_costs card
+                   ON card.product_id = sold.product_id AND card.company_id = %(company)s AND card.unit_cost > 0
             LEFT JOIN LATERAL (
-                SELECT sum(p.subtotal - p.discount + p.extra_cost) / sum(p.quantity) AS unit_cost
-                FROM purchase_lines p
-                WHERE p.company_id = %(company)s AND p.product_id = sold.product_id
-                  AND p.document_date <= sold.issue_date AND p.quantity > 0
+                SELECT sum(cost) / nullif(sum(quantity), 0) AS unit_cost
+                FROM (
+                    SELECT card.opening_stock * card.unit_cost AS cost, card.opening_stock AS quantity
+                    UNION ALL
+                    SELECT p.subtotal - p.discount + p.extra_cost, p.quantity FROM purchase_lines p
+                    WHERE p.company_id = %(company)s AND p.product_id = sold.product_id
+                      AND p.document_date <= sold.issue_date AND p.quantity > 0
+                ) stock
             ) prior ON TRUE
             LEFT JOIN LATERAL (
                 SELECT sum(p.subtotal - p.discount + p.extra_cost) / sum(p.quantity) AS unit_cost

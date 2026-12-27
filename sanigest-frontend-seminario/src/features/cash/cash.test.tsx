@@ -20,7 +20,9 @@ import { CLOSING_TITLE, RECEIPT_TITLE } from './CashPage'
 import { CONFIRM_COLLECTION } from './CollectionEditor'
 import { EXCESS_OVER_CASH } from './model/cashMath'
 import { CASHIER_FILTER } from './CashSessionsPage'
+import { CASH_REFUNDS_TITLE, CASH_SALES_TITLE, CashDocuments } from './CashDocuments'
 import { GO_TO_CASH } from './CashSessionDetailPage'
+import type { CashSessionDetail } from './model/types'
 import {
   ALREADY_OPEN, ALREADY_PAID, COUNT_FIRST, COUNT_LABEL, EXPIRED_NOTICE, EXTEND_LABEL, INVOICE_CHANGED, MOCK_BADGE, NO_COLLECTIONS, OPEN_FIRST,
   OPENING_PROMPT, SESSION_CHANGED, SESSION_EXPIRED, SESSION_NOT_FOUND, SESSION_NOT_OPEN, UNCERTAIN,
@@ -647,5 +649,14 @@ describe('contrato con el backend', () => {
     expect(await screen.findByRole('article', { name: RECEIPT_TITLE })).toBeTruthy()
     expect(keys[1]).not.toBe(keys[0])
     expect(bodies[1].invoiceVersion).toBe(bodies[0].invoiceVersion + 1)
+  })
+})
+
+describe('ventas y devoluciones de contado', () => {
+  it('lista las que cambiaron el efectivo del turno y nada si no hay', () => {
+    const session = { sales: [{ number: 'FAC-000009', customerName: 'Ana', amount: '590.00' }], refunds: [] } as unknown as CashSessionDetail
+    render(<CashDocuments session={session} />)
+    expect(screen.getByRole('list', { name: CASH_SALES_TITLE }).textContent).toBe('FAC-000009AnaRD$ 590.00')
+    expect(screen.queryByText(CASH_REFUNDS_TITLE)).toBeNull()
   })
 })
