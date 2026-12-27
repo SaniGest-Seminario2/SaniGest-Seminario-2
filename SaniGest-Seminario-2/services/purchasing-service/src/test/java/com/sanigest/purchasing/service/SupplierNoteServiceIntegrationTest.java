@@ -16,7 +16,9 @@ import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.entity.PurchaseTaxes;
 import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.PaymentStatus;
 import com.sanigest.purchasing.enums.PurchaseStatus;
@@ -106,9 +108,18 @@ class SupplierNoteServiceIntegrationTest {
 
     private RegisterSupplierNoteCommand note(Purchase p, SupplierNoteKind kind, String ncf, String goods, String itbis,
             CashPayment settlement, ReceptionLineCommand... returned) {
+        return note(p, kind, ncf, goods, itbis, AddedTaxes.NONE, settlement, returned);
+    }
+
+    private RegisterSupplierNoteCommand note(Purchase p, SupplierNoteKind kind, String ncf, String goods, String itbis,
+            AddedTaxes taxes, CashPayment settlement, ReceptionLineCommand... returned) {
         return new RegisterSupplierNoteCommand(p.getCompanyId(), p.getId(), reload(p).getVersion(), kind, ncf,
             DATE.plusDays(5), "Mercancía dañada", new BigDecimal(goods), new BigDecimal("0.00"), new BigDecimal(itbis),
-            List.of(returned), settlement, UUID.randomUUID());
+            taxes, List.of(returned), settlement, UUID.randomUUID());
+    }
+
+    private static AddedTaxes taxes(String selective, String other, String tip) {
+        return new AddedTaxes(new BigDecimal(selective), new BigDecimal(other), new BigDecimal(tip));
     }
 
     private com.sanigest.purchasing.entity.SupplierNote register(RegisterSupplierNoteCommand command) {
@@ -249,6 +260,36 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals(PaymentStatus.PAID, reload(purchase).getPaymentStatus());
     }
 
+    /** Van aparte del importe pero dentro del total, y una de crédito no devuelve más de lo que trajo la compra. */
+    @Test
+    void theAddedTaxesAreInTheTotalUpToWhatIsLeftOfEach() {
+        var p = purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT, ReceptionStatus.COMPLETE);
+        var purchase = create(new PurchaseCommand(p.companyId(), p.type(), p.supplierId(), p.documentDate(),
+            p.supplierInvoiceNumber(), p.receiptType(), p.ncf(), p.paymentCondition(), p.dueDate(), p.notes(), p.status(),
+            p.lines(), p.receptionStatus(), p.warehouse(), p.assetCategory(), p.expense(), p.cashPayment(), p.costType(),
+            p.servicesAmount(), p.withholding(), new PurchaseTaxes(new BigDecimal("18.00"), new BigDecimal("3.60"),
+                BigDecimal.ZERO, null, null)));
+        assertMoney("234.00", purchase.getTotal());
+
+        var note = register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "100.00", "18.00",
+            taxes("10", "2", "0"), NO_MONEY));
+        assertMoney("130.00", note.getTotal());
+        assertMoney("104.00", reload(purchase).getBalance());
+        var read = service.list(10, purchase.getId()).notes().getFirst();
+        assertMoney("10.00", read.getTaxes().selectiveTax());
+        // Los reportes restan lo mismo que cuando iban dentro del importe.
+        assertEquals("12.00", events(SupplierNoteRecordedEvent.EVENT_TYPE, SupplierNoteRecordedEvent.class).getFirst()
+            .data().extraCost());
+
+        assertEquals("taxes.legalTip: " + SupplierNoteService.OVER_TAX + "0.00; taxes.selectiveTax: "
+            + SupplierNoteService.OVER_TAX + "8.00", rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002",
+                "10.00", "1.80", taxes("8.01", "1.60", "1"), NO_MONEY)));
+        // Una de débito puede traer lo que la factura no tenía, y deja más por devolver.
+        register(note(purchase, SupplierNoteKind.DEBIT, "B0300000001", "10.00", "1.80", taxes("0", "0", "1.00"), NO_MONEY));
+        register(note(purchase, SupplierNoteKind.CREDIT, "B0400000002", "90.00", "16.20", taxes("8", "1.60", "1"), NO_MONEY));
+        assertMoney("0.00", reload(purchase).getNetTotal());
+    }
+
     @Test
     void theSameKeyRegistersOnceAndAStaleVersionConflicts() {
         var purchase = registered(PaymentCondition.CREDIT);
@@ -258,7 +299,7 @@ class SupplierNoteServiceIntegrationTest {
 
         var stale = new RegisterSupplierNoteCommand(10, purchase.getId(), command.purchaseVersion(),
             SupplierNoteKind.CREDIT, "B0400000002", DATE, "Otra", BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO,
-            List.of(), NO_MONEY, UUID.randomUUID());
+            AddedTaxes.NONE, List.of(), NO_MONEY, UUID.randomUUID());
         assertEquals(ErrorCode.ALREADY_EXISTS,
             assertThrows(ServiceException.class, () -> register(stale)).getCode());
     }

@@ -13,6 +13,7 @@ import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.CashPayment;
 import com.sanigest.purchasing.dtos.CurrentUserIdentity;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
@@ -35,6 +36,7 @@ class SupplierNoteFacadeTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 3, 10);
     private static final RegisterSupplierNoteCommand COMMAND = new RegisterSupplierNoteCommand(10, ID, 0,
         SupplierNoteKind.CREDIT, "B0400000001", TODAY, "Dañada", BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO,
+        AddedTaxes.NONE,
         List.of(), new CashPayment(null, null, null), ID);
 
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);

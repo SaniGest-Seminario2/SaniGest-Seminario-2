@@ -21,12 +21,12 @@ import { RANGE_ERROR } from './PurchasesListPage'
 import { CASH_PAYMENTS, DRAFT_PAYMENTS, NO_PAYABLES_ACCESS } from './PurchaseTabs'
 import { COMPLETE_RECEPTION, DRAFT_RECEPTION, NO_RECEPTIONS } from './PurchaseReceptions'
 import { RECEPTION_CHANGED, RECEPTION_UNCERTAIN } from './ReceptionModal'
-import { NOTE_CHANGED, NOTE_TITLE, NOTE_WITH_TAXES } from './SupplierNoteModal'
+import { NOTE_CHANGED, NOTE_TAXES_LABEL, NOTE_TITLE } from './SupplierNoteModal'
 import { DRAFT_NOTES, NO_NOTES, NOTES_WITHOUT_NCF } from './SupplierNotesTab'
 import { NCF_REQUIRED } from './model/schemas'
 import { ADDED_TAXES_LABEL } from './TaxesFields'
 import { OVER_ITBIS } from './model/taxes'
-import { ITBIS_OVER_RATE, NCF_MESSAGES } from './model/supplierNotes'
+import { ITBIS_OVER_RATE, NCF_MESSAGES, overTax } from './model/supplierNotes'
 import { NOTHING_RECEIVED } from './model/receptionSchema'
 
 /** Pantallas de compras y gastos sobre las rutas reales, con el menú y los mocks de proveedores y productos. */
@@ -414,7 +414,26 @@ describe('formulario', () => {
     expect(screen.queryByText('ITBIS sujeto a proporcionalidad')).toBeNull()
     await userEvent.click(screen.getByRole('tab', { name: /^Notas/ }))
     await userEvent.click(await screen.findByRole('button', { name: NOTE_TITLE }))
-    expect(await screen.findByText(NOTE_WITH_TAXES)).toBeTruthy()
+    const dialog = within(await screen.findByRole('dialog', { name: NOTE_TITLE }))
+    const type = async (label: RegExp, text: string) => {
+      await userEvent.clear(dialog.getByLabelText(label))
+      await userEvent.type(dialog.getByLabelText(label), text)
+    }
+    for (const [label, text] of [[/^NCF/, 'B0400000001'], [/^Servicios/, '500'], [/^ITBIS/, '90'], [/^Motivo/, 'Menos comensales']] as const) await type(label, text)
+    await userEvent.click(dialog.getByLabelText(NOTE_TAXES_LABEL))
+    await type(/^Propina legal/, '100.01')
+    await type(/^Otros impuestos/, '1')
+    await userEvent.selectOptions(dialog.getByLabelText(/^Cuenta/), accountIdOf(1, 'PETTY_CASH'))
+    await userEvent.click(dialog.getByRole('button', { name: 'Registrar nota' }))
+    expect(await dialog.findByText(overTax('100.00'))).toBeTruthy()
+    expect(dialog.getByText(overTax('0.00'))).toBeTruthy()
+    await type(/^Otros impuestos/, '0')
+    await type(/^Propina legal/, '50')
+    expect(dialog.getByText('Total de la nota').nextElementSibling?.textContent).toBe('RD$ 640.00')
+    await userEvent.click(dialog.getByRole('button', { name: 'Registrar nota' }))
+    expect(await screen.findByText('Nota NPR-000001 registrada.')).toBeTruthy()
+    const row = within((await screen.findByText('B0400000001')).closest('tr') as HTMLElement)
+    expect(row.getByText('Propina legal RD$ 50.00')).toBeTruthy()
   })
 
   it('gasto de contado con retención: solo se envía al registrar, y la ficha la muestra', async () => {
@@ -874,7 +893,7 @@ describe('notas del proveedor', () => {
     expect(sent).toMatchObject({
       goodsAmount: '750.00', itbis: '135.00', returned: [{ quantity: '3' }], paymentMethod: 'TRANSFER', paymentReference: 'TRX-9', purchaseVersion: 0,
     })
-    await waitFor(() => expect(notes()[0].slice(-3)).toEqual(['3 × Papel bond A4', 'RD$ 885.00', 'RD$ 885.00 recibidos']))
+    await waitFor(() => expect(notes()[0].slice(-4)).toEqual(['3 × Papel bond A4', '—', 'RD$ 885.00', 'RD$ 885.00 recibidos']))
     await waitFor(() => expect(valueOf('Pagado')).toBe('RD$ 2,065.00'))
     await userEvent.click(button(NOTE_TITLE))
     expect(dialog().getByText('Recibido y sin devolver: 7')).toBeTruthy()

@@ -40,7 +40,11 @@ public record PurchaseTaxes(
 
     /** Lo que se suma al total de la factura. */
     public BigDecimal added() {
-        return selectiveTax.add(otherTaxes).add(legalTip);
+        return addedTaxes().total();
+    }
+
+    public AddedTaxes addedTaxes() {
+        return new AddedTaxes(selectiveTax, otherTaxes, legalTip);
     }
 
     /** Lo que cuesta la operación además de su importe sin ITBIS: no se recupera de la DGII. */
@@ -49,15 +53,19 @@ public record PurchaseTaxes(
     }
 
     /**
-     * Los de una nota del proveedor, que no los trae: su ITBIS se reparte como el de la factura que modifica. Sin esto, la
-     * nota de una factura con el ITBIS al costo restaría un adelanto que nunca se hizo.
+     * Los de una nota del proveedor: los que suma son los suyos ({@code added}) y su ITBIS se reparte como el de la factura
+     * que modifica. Sin esto, la nota de una factura con el ITBIS al costo restaría un adelanto que nunca se hizo.
      */
-    public PurchaseTaxes ofNote(BigDecimal noteItbis, BigDecimal invoiceItbis) {
-        if (invoiceItbis.signum() == 0) return NONE;
+    public PurchaseTaxes ofNote(AddedTaxes added, BigDecimal noteItbis, BigDecimal invoiceItbis) {
+        if (invoiceItbis.signum() == 0) return of(added, null, null);
         BigDecimal toCost = share(itbisToCost, noteItbis, invoiceItbis);
         // Dos mitades redondeadas hacia arriba no pueden sumar más que el ITBIS de la nota.
         BigDecimal proportional = share(itbisProportional, noteItbis, invoiceItbis).min(noteItbis.subtract(toCost));
-        return new PurchaseTaxes(null, null, null, toCost, proportional);
+        return of(added, toCost, proportional);
+    }
+
+    private static PurchaseTaxes of(AddedTaxes added, BigDecimal itbisToCost, BigDecimal itbisProportional) {
+        return new PurchaseTaxes(added.selectiveTax(), added.otherTaxes(), added.legalTip(), itbisToCost, itbisProportional);
     }
 
     public PurchaseTaxes plus(PurchaseTaxes other) {

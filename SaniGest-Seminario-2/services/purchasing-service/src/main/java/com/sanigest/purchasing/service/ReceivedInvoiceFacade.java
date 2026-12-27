@@ -11,6 +11,7 @@ import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceQuery;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
 import com.sanigest.purchasing.enums.PurchasingPermission;
+import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
 
 import java.util.UUID;
 import java.util.function.Function;
@@ -64,15 +65,16 @@ public class ReceivedInvoiceFacade {
      *
      * @param supplierId quien la emite; {@code null} para un emisor que no está registrado
      */
-    public ReceivedInvoiceView simulate(long companyId, UUID supplierId, String authorization) {
+    public ReceivedInvoiceView simulate(long companyId, UUID supplierId, SimulatedInvoiceKind kind,
+            String authorization) {
         permissions.requirePermission(companyId, PurchasingPermission.PURCHASES_CREATE.name(), authorization);
         if (!reception.simulated()) throw new ServiceException(ErrorCode.NOT_FOUND, NOT_SIMULATED);
         if (supplierId == null) {
-            return service.receive(companyId, SimulatedReceivedInvoiceProvider.fromUnknownIssuer(calendar.today()));
+            return service.receive(companyId, SimulatedReceivedInvoiceProvider.fromUnknownIssuer(kind, calendar.today()));
         }
         var issuer = service.issuer(companyId, supplierId);
         return service.receive(companyId,
-            SimulatedReceivedInvoiceProvider.invoice(issuer.getTaxId(), issuer.getName(), calendar.today()));
+            SimulatedReceivedInvoiceProvider.invoice(kind, issuer.getTaxId(), issuer.getName(), calendar.today()));
     }
 
     public ElectronicReception reception() {

@@ -26,6 +26,7 @@ import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
 import com.sanigest.purchasing.entity.ReceivedInvoice;
 import com.sanigest.purchasing.entity.ReceivedInvoiceLine;
 import com.sanigest.purchasing.enums.ReceivedInvoiceStatus;
+import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
 import com.sanigest.purchasing.service.ReceivedInvoiceService;
 import com.sanigest.validation.ValidationErrors;
 
@@ -96,6 +97,14 @@ public class ReceivedInvoiceGrpcMapper {
         return id;
     }
 
+    public SimulatedInvoiceKind toKind(SimulateReceivedInvoiceRequest request) {
+        var errors = new ValidationErrors();
+        var kind = toDomain(SimulatedInvoiceKind.class, request.getKind(), "SIMULATED_INVOICE_KIND_",
+            SimulatedInvoiceKind.SUPPLIES, "kind", errors);
+        throwIfInvalid(errors);
+        return kind;
+    }
+
     /** Sin líneas: son perezosas y el listado no las muestra. */
     public ReceivedInvoiceResponse toSummary(ReceivedInvoiceView view) {
         return builder(view).build();
@@ -131,6 +140,7 @@ public class ReceivedInvoiceGrpcMapper {
             .setSubtotal(money(r.getSubtotal()))
             .setDiscount(money(r.getDiscount()))
             .setItbis(money(r.getItbis()))
+            .setTaxes(PurchaseGrpcMapper.toProto(r.getTaxes()))
             .setTotal(money(r.getTotal()))
             .setReceivedAt(timestamp(r.getReceivedAt()))
             .setStatus(proto(com.sanigest.contract.purchasing.v1.ReceivedInvoiceStatus.class, STATUS, r.getStatus()))

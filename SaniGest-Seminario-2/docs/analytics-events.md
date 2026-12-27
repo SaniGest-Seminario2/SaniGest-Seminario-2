@@ -76,7 +76,7 @@ evento lo descarta.
 | `kind` | `CREDIT` baja el costo; `DEBIT` lo sube |
 | `purchaseType`, `expenseCategory` | los de la compra |
 | `net`, `itbis`, `total` | en positivo; `net` es sin ITBIS |
-| `extraCost` | su parte del ITBIS llevado al costo. Falta en eventos anteriores: 0 |
+| `extraCost` | sus propios selectivo, otros impuestos y propina, y su parte del ITBIS llevado al costo. Falta en eventos anteriores: 0 |
 
 ## `catalog.product.cost` v1 — `ProductCostEvent`
 

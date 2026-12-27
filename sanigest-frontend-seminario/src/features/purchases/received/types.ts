@@ -1,3 +1,4 @@
+import type { AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { Page } from '@/shared/api'
 import type { Amounts } from '@/shared/lib/decimal'
 import type { PaymentCondition } from '../model/types'
@@ -32,6 +33,8 @@ export type ReceivedInvoice = Amounts & {
   issueDate: string
   paymentCondition: PaymentCondition
   dueDate: string | null
+  /** Dentro del total. */
+  taxes: AddedTaxes
   receivedAt: string
   status: ReceivedStatus
   /** Motivo, si se rechazó. */
@@ -52,6 +55,13 @@ export type ReceivedInvoice = Amounts & {
 export type ReceivedInvoicesPage = Page<ReceivedInvoice> & { available: boolean; simulated: boolean }
 export type ReceivedInvoicesParams = { companyId: number; page?: number; size?: number; search?: string; status?: ReceivedStatus }
 export type ReceivedResponse = { decision: 'APPROVED' } | { decision: 'REJECTED'; reason: string }
+
+/** Solo desarrollo: qué factura inventa el simulador. */
+export const SIMULATED_KINDS = ['SUPPLIES', 'RESTAURANT', 'TELECOM'] as const
+export type SimulatedKind = (typeof SIMULATED_KINDS)[number]
+export const SIMULATED_KIND_LABELS: Readonly<Record<SimulatedKind, string>> = {
+  SUPPLIES: 'Material de oficina', RESTAURANT: 'Restaurante, con propina legal', TELECOM: 'Internet y teléfono, con selectivo y CDT',
+}
 
 export const REASON_MAX = 250
 export const receivedPath = (id: string) => `/purchases/received/${id}`

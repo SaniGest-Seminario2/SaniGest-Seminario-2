@@ -14,6 +14,7 @@ import com.sanigest.purchasing.client.SimulatedReceivedInvoiceProvider;
 import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.config.ElectronicReception;
 import com.sanigest.purchasing.dtos.CurrentUserIdentity;
+import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
 import com.sanigest.purchasing.mappers.ReceivedInvoiceGrpcMapper;
 
 import java.time.Clock;
@@ -48,7 +49,7 @@ class ReceivedInvoiceFacadeTest {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "no")).when(permissions)
             .requirePermission(10, "PURCHASES_CREATE", TOKEN);
         assertThrows(ServiceException.class, () -> facade.respond(10, ID, null, TOKEN));
-        assertThrows(ServiceException.class, () -> facade.simulate(10, null, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.simulate(10, null, SimulatedInvoiceKind.SUPPLIES, TOKEN));
         verify(service, never()).respond(10, ID, null, ACTOR, "Usuario");
         verify(service, never()).receive(anyLong(), any());
     }
@@ -56,9 +57,10 @@ class ReceivedInvoiceFacadeTest {
     @Test
     void simulatesOnlyWithTheSimulatedProvider() {
         var e = assertThrows(ServiceException.class,
-            () -> facade(new ElectronicReception(null)).simulate(10, null, TOKEN));
+            () -> facade(new ElectronicReception(null)).simulate(10, null, SimulatedInvoiceKind.SUPPLIES, TOKEN));
         assertEquals(ErrorCode.NOT_FOUND, e.getCode());
-        facade(new ElectronicReception(new SimulatedReceivedInvoiceProvider())).simulate(10, null, TOKEN);
+        facade(new ElectronicReception(new SimulatedReceivedInvoiceProvider()))
+            .simulate(10, null, SimulatedInvoiceKind.SUPPLIES, TOKEN);
         verify(service).receive(eq(10L), any());
     }
 

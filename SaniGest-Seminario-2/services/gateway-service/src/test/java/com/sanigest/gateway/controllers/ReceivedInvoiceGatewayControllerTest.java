@@ -75,6 +75,7 @@ class ReceivedInvoiceGatewayControllerTest {
             .jsonPath("$.data.totalElements").isEqualTo(1)
             .jsonPath("$.data.items[0].paymentCondition").isEqualTo("CREDIT")
             .jsonPath("$.data.items[0].status").isEqualTo("PENDING")
+            .jsonPath("$.data.items[0].taxes.otherTaxes").isEqualTo("5.70")
             .jsonPath("$.data.items[0].supplierId").doesNotExist()
             .jsonPath("$.data.items[0].purchase").doesNotExist()
             .jsonPath("$.data.items[0].respondedAt").doesNotExist();
@@ -103,6 +104,11 @@ class ReceivedInvoiceGatewayControllerTest {
         post("/simulation", Map.of()).expectStatus().isCreated();
         post("/simulation", Map.of("supplierId", SUPPLIER)).expectStatus().isCreated();
         post("/simulation", Map.of("supplierId", "x")).expectStatus().isBadRequest();
+        post("/simulation", Map.of("kind", "LUZ")).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("kind: Valor no permitido. Valores: SUPPLIES, RESTAURANT, TELECOM");
+        post("/simulation", Map.of("kind", "TELECOM")).expectStatus().isCreated();
+        assertEquals(SimulatedInvoiceKind.SIMULATED_INVOICE_KIND_TELECOM,
+            ((SimulateReceivedInvoiceRequest) requests.removeLast()).getKind());
         assertEquals(List.of("", SUPPLIER),
             requests.stream().map(r -> ((SimulateReceivedInvoiceRequest) r).getSupplierId()).toList());
     }
@@ -110,7 +116,8 @@ class ReceivedInvoiceGatewayControllerTest {
     private static ReceivedInvoiceResponse.Builder invoice() {
         return ReceivedInvoiceResponse.newBuilder().setId(ID).setIssuerTaxId("401007551").setIssuerName("Sol SRL")
             .setNcf("E310000000001").setIssueDate("2026-12-20").setPaymentCondition(PaymentCondition.PAYMENT_CONDITION_CREDIT)
-            .setSubtotal("285.00").setDiscount("0.00").setItbis("51.30").setTotal("336.30")
+            .setSubtotal("285.00").setDiscount("0.00").setItbis("51.30").setTotal("342.00")
+            .setTaxes(AddedTaxes.newBuilder().setSelectiveTax("0.00").setOtherTaxes("5.70").setLegalTip("0.00"))
             .setReceivedAt(Timestamp.newBuilder().setSeconds(1))
             .setStatus(ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_PENDING);
     }

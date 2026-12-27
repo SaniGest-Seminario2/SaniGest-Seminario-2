@@ -57,7 +57,10 @@ public final class SupplierNotePolicy {
     private static void amounts(RegisterSupplierNoteCommand c, ValidationErrors errors) {
         boolean ok = PurchasePolicy.money(c.goodsAmount(), "goodsAmount", errors)
             & PurchasePolicy.money(c.servicesAmount(), "servicesAmount", errors)
-            & PurchasePolicy.money(c.itbis(), "itbis", errors);
+            & PurchasePolicy.money(c.itbis(), "itbis", errors)
+            & PurchasePolicy.money(c.taxes().selectiveTax(), "taxes.selectiveTax", errors)
+            & PurchasePolicy.money(c.taxes().otherTaxes(), "taxes.otherTaxes", errors)
+            & PurchasePolicy.money(c.taxes().legalTip(), "taxes.legalTip", errors);
         if (!ok) return;
         if (c.net().signum() == 0) {
             errors.reject("goodsAmount", PurchasePolicy.POSITIVE);

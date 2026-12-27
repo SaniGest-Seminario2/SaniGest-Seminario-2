@@ -50,6 +50,14 @@ message RespondReceivedInvoiceRequest {
 message SimulateReceivedInvoiceRequest {
   int64 company_id = 1;
   string supplier_id = 2;                     // Vacío: un emisor que no está registrado
+  SimulatedInvoiceKind kind = 3;
+}
+
+enum SimulatedInvoiceKind {
+  SIMULATED_INVOICE_KIND_UNSPECIFIED = 0;     // Equivale a SUPPLIES
+  SIMULATED_INVOICE_KIND_SUPPLIES = 1;
+  SIMULATED_INVOICE_KIND_RESTAURANT = 2;      // Con propina legal
+  SIMULATED_INVOICE_KIND_TELECOM = 3;         // Con selectivo y CDT
 }
 
 message ReceivedInvoiceLine {
@@ -83,6 +91,7 @@ message ReceivedInvoiceResponse {
   string purchase_id = 19;                    // Registro con ese e-NCF; vacío si no lo hay
   string purchase_number = 20;
   repeated ReceivedInvoiceLine lines = 21;    // Vacío en el listado
+  AddedTaxes taxes = 22;                      // Dentro de total
 }
 
 message ListReceivedInvoicesResponse {

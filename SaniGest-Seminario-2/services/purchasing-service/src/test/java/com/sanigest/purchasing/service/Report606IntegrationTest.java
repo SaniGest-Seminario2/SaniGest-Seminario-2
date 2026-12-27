@@ -18,6 +18,7 @@ import com.sanigest.purchasing.dtos.Report606.Problem;
 import com.sanigest.purchasing.dtos.Report606.Reason;
 import com.sanigest.purchasing.dtos.Report606.Row;
 import com.sanigest.purchasing.dtos.WithholdingCommand;
+import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseTaxes;
 import com.sanigest.purchasing.entity.Supplier;
@@ -128,9 +129,13 @@ class Report606IntegrationTest {
     }
 
     private void note(Purchase p, SupplierNoteKind kind, String ncf, String date, CashPayment settlement) {
+        note(p, kind, ncf, date, AddedTaxes.NONE, settlement);
+    }
+
+    private void note(Purchase p, SupplierNoteKind kind, String ncf, String date, AddedTaxes taxes, CashPayment settlement) {
         long version = purchases.get(10, p.getId()).getVersion();
         notes.register(new RegisterSupplierNoteCommand(10, p.getId(), version, kind, ncf, LocalDate.parse(date), "Ajuste",
-            BigDecimal.ZERO, new BigDecimal("100.00"), new BigDecimal("18.00"), List.of(), settlement, UUID.randomUUID()),
+            BigDecimal.ZERO, new BigDecimal("100.00"), new BigDecimal("18.00"), taxes, List.of(), settlement, UUID.randomUUID()),
             ACTOR, "Ana", TODAY);
     }
 
@@ -174,18 +179,19 @@ class Report606IntegrationTest {
         assertEquals(new BigDecimal("1350.00"), purchase.getTotal());
         assertEquals(new BigDecimal("1350.00"), purchase.getBalance());
         // 18.00 de ITBIS: un tercio al costo y un sexto proporcional, como en la factura.
-        note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "2026-11-08", CashPayment.NONE);
+        note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "2026-11-08", new AddedTaxes(new BigDecimal("5"),
+            new BigDecimal("2.00"), new BigDecimal("10.00")), CashPayment.NONE);
 
         var report = report(NOVEMBER);
 
         assertEquals("606|401007551|202611|2\r\n"
             + "00100000001|2|02|B0100000001||20261105||1000.00|0.00|1000.00|180.00||30.00|60.00|120.00|||||50.00|20.00|100.00|04\r\n"
-            + "00100000001|2|02|B0400000001|B0100000001|20261108||100.00|0.00|100.00|18.00||3.00|6.00|12.00||||||||06",
+            + "00100000001|2|02|B0400000001|B0100000001|20261108||100.00|0.00|100.00|18.00||3.00|6.00|12.00|||||5.00|2.00|10.00|06",
             Report606File.content(report));
-        assertEquals(new PurchaseTaxes(new BigDecimal("50.00"), new BigDecimal("20.00"), new BigDecimal("100.00"),
+        assertEquals(new PurchaseTaxes(new BigDecimal("45.00"), new BigDecimal("18.00"), new BigDecimal("90.00"),
             new BigDecimal("54.00"), new BigDecimal("27.00")), report.totals().taxes());
-        // Lo que cuestan de más llega a los reportes: 50 + 20 + 100 + 60, y 6 de la nota.
-        assertEquals(List.of("230.00", "6.00"), jdbc.queryForList("""
+        // Lo que cuestan de más llega a los reportes: 50 + 20 + 100 + 60, y 5 + 2 + 10 + 6 de la nota.
+        assertEquals(List.of("230.00", "23.00"), jdbc.queryForList("""
             SELECT (payload::jsonb) -> 'data' ->> 'extraCost' FROM outbox_events
             WHERE topic = 'purchasing.purchases.v1' ORDER BY created_at""", String.class));
     }

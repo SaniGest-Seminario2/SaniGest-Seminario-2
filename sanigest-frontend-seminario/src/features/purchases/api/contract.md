@@ -16,7 +16,8 @@ Este archivo solo recoge las notas propias del frontend.
   "Reintentar" usa la misma `Idempotency-Key`.
 - **Notas del proveedor** (`SupplierNotesTab.tsx`, `SupplierNoteModal.tsx`; [`supplier-note-api.md`](../../../../../SaniGest-Seminario-2/docs/supplier-note-api.md)):
   `model/supplierNotes.ts#notePreview` calcula el saldo y el dinero que se mueve como `Purchase.applyNote`, y solo pide medio y
-  cuenta si hay dinero. Tras un 409 se relee la compra y se conserva lo escrito.
+  cuenta si hay dinero. Tras un 409 se relee la compra y se conserva lo escrito. Propina, selectivo y otros impuestos usan los mismos campos que la
+  compra; si son 0, no se envía `taxes`.
 - **Retenciones** ([reglas](../../../../../SaniGest-Seminario-2/docs/withholdings.md)): solo al registrar de contado y con acceso a
   Cuentas por pagar, que es quien puede leer las tasas. No se guardan en un borrador.
 - **Otros impuestos** (`TaxesFields.tsx`, `model/taxes.ts`): el formulario pregunta el uso del ITBIS y de ahí salen

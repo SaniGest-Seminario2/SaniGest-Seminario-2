@@ -211,11 +211,21 @@ class PurchaseGatewayControllerTest {
 
         note(body, null).expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
+        body.put("taxes", Map.of("legalTip", "5.00"));
+        note(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.taxes.legalTip").isEqualTo("5.00")
+            .jsonPath("$.data.taxes.selectiveTax").isEqualTo("0.00");
+        assertEquals("5.00", noted.getLast().getTaxes().getLegalTip());
+        assertEquals("", noted.getLast().getTaxes().getOtherTaxes());
+        body.put("taxes", Map.of("itbisToCost", "1.00"));
+        note(body, KEY).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("taxes.itbisToCost: campo no permitido");
+        body.remove("taxes");
         body.put("kind", "REFUND");
         body.put("total", "59.00");
         note(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
             .isEqualTo("total: campo no permitido; kind: Valor no permitido. Valores: CREDIT, DEBIT");
-        assertEquals(1, noted.size());
+        assertEquals(2, noted.size());
     }
 
     @Test
@@ -442,7 +452,8 @@ class PurchaseGatewayControllerTest {
             return SupplierNote.newBuilder().setId(KEY).setNumber("NPR-000001")
                 .setKind(SupplierNoteKind.SUPPLIER_NOTE_KIND_CREDIT).setNcf("B0400000001").setNoteDate("2026-03-15")
                 .setReason("Dañada").setGoodsAmount("50.00").setServicesAmount("0.00").setItbis("9.00")
-                .setTotal("59.00").setSettled("0.00").setCreatedBy("Luis Gómez")
+                .setTotal("59.00").setSettled("0.00")
+                .setTaxes(AddedTaxes.newBuilder().setSelectiveTax("0.00").setOtherTaxes("0.00").setLegalTip("5.00")).setCreatedBy("Luis Gómez")
                 .addReturned(ReceptionLine.newBuilder().setProductId(PRODUCT).setProductName("Papel bond")
                     .setQuantity("0.5")).build();
         }

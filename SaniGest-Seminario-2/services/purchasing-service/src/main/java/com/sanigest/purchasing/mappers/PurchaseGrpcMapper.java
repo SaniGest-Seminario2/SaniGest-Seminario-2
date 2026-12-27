@@ -35,6 +35,7 @@ import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.dtos.SupplierNotes;
 import com.sanigest.purchasing.dtos.WithholdingCommand;
+import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.entity.PurchaseReception;
 import com.sanigest.purchasing.entity.PurchaseReceptionLine;
 import com.sanigest.purchasing.entity.PurchaseTaxes;
@@ -209,6 +210,18 @@ public class PurchaseGrpcMapper {
             decimal(t.getLegalTip(), "taxes.legalTip", errors),
             decimal(t.getItbisToCost(), "taxes.itbisToCost", errors),
             decimal(t.getItbisProportional(), "taxes.itbisProportional", errors));
+    }
+
+    private static AddedTaxes addedTaxes(com.sanigest.contract.purchasing.v1.AddedTaxes t, ValidationErrors errors) {
+        return new AddedTaxes(
+            decimal(t.getSelectiveTax(), "taxes.selectiveTax", errors),
+            decimal(t.getOtherTaxes(), "taxes.otherTaxes", errors),
+            decimal(t.getLegalTip(), "taxes.legalTip", errors));
+    }
+
+    static com.sanigest.contract.purchasing.v1.AddedTaxes toProto(AddedTaxes t) {
+        return com.sanigest.contract.purchasing.v1.AddedTaxes.newBuilder().setSelectiveTax(money(t.selectiveTax()))
+            .setOtherTaxes(money(t.otherTaxes())).setLegalTip(money(t.legalTip())).build();
     }
 
     static com.sanigest.contract.purchasing.v1.PurchaseTaxes toProto(PurchaseTaxes t) {
@@ -450,6 +463,7 @@ public class PurchaseGrpcMapper {
             zeroIfBlank(request.getGoodsAmount(), "goodsAmount", errors),
             zeroIfBlank(request.getServicesAmount(), "servicesAmount", errors),
             zeroIfBlank(request.getItbis(), "itbis", errors),
+            addedTaxes(request.getTaxes(), errors),
             returned,
             new CashPayment(
                 toDomain(SupplierPaymentMethod.class, request.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
@@ -488,6 +502,7 @@ public class PurchaseGrpcMapper {
             .setGoodsAmount(money(n.getGoodsAmount()))
             .setServicesAmount(money(n.getServicesAmount()))
             .setItbis(money(n.getItbis()))
+            .setTaxes(toProto(n.getTaxes()))
             .setTotal(money(n.getTotal()))
             .setSettled(money(n.getSettled()))
             .setPaymentAccountId(n.getPaymentAccountId() == null ? "" : n.getPaymentAccountId().toString())

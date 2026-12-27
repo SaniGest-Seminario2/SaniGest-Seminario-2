@@ -1,6 +1,7 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.purchasing.v1.AddedTaxes;
 import com.sanigest.contract.purchasing.v1.AssetCategory;
 import com.sanigest.contract.purchasing.v1.CostType;
 import com.sanigest.contract.purchasing.v1.ExpenseCategory;
@@ -24,6 +25,7 @@ import com.sanigest.contract.purchasing.v1.SupplierNote;
 import com.sanigest.contract.purchasing.v1.SupplierNoteKind;
 import com.sanigest.contract.purchasing.v1.SupplierNotes;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
+import com.sanigest.gateway.dtos.AddedTaxesBody;
 import com.sanigest.gateway.dtos.PurchaseBody;
 import com.sanigest.gateway.dtos.PurchaseExpenseBody;
 import com.sanigest.gateway.dtos.PurchaseLineBody;
@@ -212,6 +214,10 @@ public final class PurchaseRestMapper {
             t.getItbisProportional());
     }
 
+    static AddedTaxesBody taxes(AddedTaxes t) {
+        return new AddedTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip());
+    }
+
     public static PurchaseReceptionsBody receptions(PurchaseReceptions r) {
         return new PurchaseReceptionsBody(r.getPurchaseId(), domainName(r.getReceptionStatus(), RECEPTION_STATUS),
             r.getPurchaseVersion(),
@@ -240,8 +246,8 @@ public final class PurchaseRestMapper {
 
     public static SupplierNoteBody note(SupplierNote n) {
         return new SupplierNoteBody(n.getId(), n.getNumber(), domainName(n.getKind(), NOTE_KIND), n.getNcf(),
-            n.getNoteDate(), n.getReason(), n.getGoodsAmount(), n.getServicesAmount(), n.getItbis(), n.getTotal(),
-            n.getSettled(), paymentMethod(n.getPaymentMethod()), emptyToNull(n.getPaymentAccountId()),
+            n.getNoteDate(), n.getReason(), n.getGoodsAmount(), n.getServicesAmount(), n.getItbis(),
+            taxes(n.getTaxes()), n.getTotal(), n.getSettled(), paymentMethod(n.getPaymentMethod()), emptyToNull(n.getPaymentAccountId()),
             emptyToNull(n.getPaymentReference()),
             n.getReturnedList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
                 l.getQuantity())).toList(),

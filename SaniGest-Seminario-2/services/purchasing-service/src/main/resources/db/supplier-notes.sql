@@ -25,7 +25,10 @@ ALTER TABLE supplier_notes ADD CONSTRAINT fk_supplier_notes_purchase
 ALTER TABLE supplier_notes DROP CONSTRAINT IF EXISTS ck_supplier_notes_values;
 ALTER TABLE supplier_notes ADD CONSTRAINT ck_supplier_notes_values
     CHECK (company_id > 0 AND goods_amount >= 0 AND services_amount >= 0 AND itbis >= 0
-        AND goods_amount + services_amount > 0 AND total = goods_amount + services_amount + itbis
+        AND coalesce(selective_tax, 0) >= 0 AND coalesce(other_taxes, 0) >= 0 AND coalesce(legal_tip, 0) >= 0
+        AND goods_amount + services_amount > 0
+        AND total = goods_amount + services_amount + itbis
+            + coalesce(selective_tax, 0) + coalesce(other_taxes, 0) + coalesce(legal_tip, 0)
         AND settled BETWEEN 0 AND total
         AND ((kind = 'CREDIT' AND ncf ~ '^(B04[0-9]{8}|E34[0-9]{10})$')
             OR (kind = 'DEBIT' AND ncf ~ '^(B03[0-9]{8}|E33[0-9]{10})$')));

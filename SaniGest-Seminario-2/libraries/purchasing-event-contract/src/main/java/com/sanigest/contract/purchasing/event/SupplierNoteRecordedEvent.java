@@ -34,8 +34,8 @@ public record SupplierNoteRecordedEvent(
     /**
      * @param net             importe sin ITBIS
      * @param expenseCategory categoría del gasto; {@code null} fuera de {@code EXPENSE}
-     * @param extraCost       parte del ITBIS de la nota que la factura había llevado al costo; {@code null} en los eventos
-     *                        anteriores, que equivale a cero
+     * @param extraCost       selectivo, otros impuestos y propina de la nota, y la parte de su ITBIS que la factura había
+     *                        llevado al costo; {@code null} en los eventos anteriores, que equivale a cero
      */
     public record Data(
         UUID noteId,

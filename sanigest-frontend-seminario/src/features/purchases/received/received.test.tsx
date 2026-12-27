@@ -37,7 +37,7 @@ const URL = apiUrl('/companies/1/received-invoices')
 const INVOICE: ReceivedInvoice = {
   id: 'r1', issuerTaxId: '131000002', issuerName: 'Papelera del Sol SRL', ncf: 'E310000000042', issueDate: '2026-12-20',
   paymentCondition: 'CREDIT', dueDate: '2027-01-19', subtotal: '4875.00', discount: '172.50', itbis: '846.45', total: '5548.95',
-  receivedAt: '2026-12-20T15:00:00Z', status: 'PENDING', reason: null, respondedBy: null, respondedAt: null, responseSent: false,
+  taxes: { selectiveTax: '0.00', otherTaxes: '0.00', legalTip: '0.00' }, receivedAt: '2026-12-20T15:00:00Z', status: 'PENDING', reason: null, respondedBy: null, respondedAt: null, responseSent: false,
   supplierId: null, purchase: null,
   lines: [
     { description: 'Resma de papel', quantity: '5', unitPrice: '285.00', discountPercent: '0.00', itbisRate: '18.00', total: '1681.50' },
@@ -98,9 +98,10 @@ describe('facturas recibidas', () => {
     expect(row.getByText('Por responder')).toBeTruthy()
     expect(row.getByText('Sin registrar')).toBeTruthy()
     await click('button', 'Recibir factura de prueba')
+    await userEvent.selectOptions(within(screen.getByRole('dialog')).getByLabelText('Qué factura'), 'Restaurante, con propina legal')
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Recibir factura' }))
     expect(await screen.findByText('Llegó la factura E310000000042')).toBeTruthy()
-    expect(sent).toEqual([{}])
+    expect(sent).toEqual([{ kind: 'RESTAURANT' }])
   })
 
   it('sin simulador ni permiso de crear, solo se consulta', async () => {
@@ -170,6 +171,29 @@ describe('facturas recibidas', () => {
       type: 'EXPENSE', supplierId, ncf: 'E310000000042', receiptType: 'CREDITO_FISCAL', paymentCondition: 'CREDIT', dueDate: '2027-01-19',
       documentDate: '2026-12-20', status: 'REGISTERED', expense: { amount: '4702.50', itbisRate: '18.00' },
     })
+  })
+
+  it('la propina, el selectivo y los otros impuestos se ven y llegan escritos a la compra', async () => {
+    setup('/purchases')
+    const supplierId = await firstSupplierId()
+    document.body.innerHTML = ''
+    const invoice: ReceivedInvoice = {
+      ...INVOICE, supplierId, subtotal: '7350.00', discount: '0.00', itbis: '1323.00', total: '9565.00',
+      taxes: { selectiveTax: '735.00', otherTaxes: '147.00', legalTip: '10.00' },
+      lines: [{ description: 'Internet', quantity: '1', unitPrice: '7350.00', discountPercent: '0.00', itbisRate: '18.00', total: '8673.00' }],
+    }
+    const { router, sent } = setup('/purchases/received/r1', { invoice })
+    const totals = within(await screen.findByLabelText('Totales'))
+    expect(totals.getAllByRole('definition').map((d) => d.textContent))
+      .toEqual(['RD$ 7,350.00', 'RD$ 0.00', 'RD$ 1,323.00', 'RD$ 735.00', 'RD$ 147.00', 'RD$ 10.00', 'RD$ 9,565.00'])
+    await click('link', 'Registrar compra')
+    await userEvent.selectOptions(await screen.findByLabelText(/Tipo de operación/), 'EXPENSE')
+    expect((screen.getByLabelText(/^Impuesto selectivo/) as HTMLInputElement).value).toBe('735.00')
+    expect(screen.queryByText(/La factura del proveedor suma/)).toBeNull()
+    await click('button', 'Registrar operación')
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Registrar operación' }))
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/purchases\/(?!new)[^/]+$/))
+    expect(sent[0]).toMatchObject({ taxes: { selectiveTax: '735.00', otherTaxes: '147.00', legalTip: '10.00', itbisToCost: '0.00' } })
   })
 
   it('una que ya tiene compra no se registra otra vez', async () => {
