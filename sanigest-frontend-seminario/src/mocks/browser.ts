@@ -30,7 +30,7 @@ export async function startMocks(): Promise<void> {
     handlers.push(...(await import('./reports')).createReportsHandlers(), ...(await import('./monthClosing')).createMonthClosingHandlers(),
       ...(await import('./report606')).createReport606Handlers(),
       ...(await import('./salesTaxReports')).createSalesTaxReportHandlers(),
-      ...(await import('./it1')).createIt1Handlers())
+      ...(await import('./it1')).createIt1Handlers(), ...(await import('./taxFilings')).createTaxFilingHandlers())
   }
   if (featureFlags.mockAssistant) handlers.push(...(await import('./assistant')).createAssistantHandlers())
   if (handlers.length === 0) return

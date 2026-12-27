@@ -7,6 +7,7 @@ import { formatMoney, formatMoneyAmount } from '@/shared/lib/money'
 import { Alert, Badge, DataTable, Panel, type Column } from '@/shared/ui'
 import { useGetReport607Query, useLazyGetFile607Query } from './api/salesTaxReportsApi'
 import { PAYMENT_FORM_LABELS, PROBLEM_607_LABELS, usedPaymentForms, type Report607, type Row607 } from './model/salesTaxReports'
+import { FilingPanel } from './FilingPanel'
 import { useReportMonth } from './model/useReportMonth'
 import styles from './Reports.module.css'
 import { MissingTaxId, MonthPicker, TaxReportFilePanel, TaxReportResult } from './TaxReport'
@@ -65,6 +66,7 @@ export function Report607Panel({ companyId }: { companyId: number }) {
   return (
     <>
       <MonthPicker month={month} onChange={selectMonth} />
+      <FilingPanel key={month} companyId={companyId} month={month} form="607" />
       <TaxReportResult format={REPORT_607} query={query}>
         {(report) => <Report key={month} companyId={companyId} report={report} />}
       </TaxReportResult>

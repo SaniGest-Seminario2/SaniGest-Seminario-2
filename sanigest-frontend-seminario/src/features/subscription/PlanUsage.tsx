@@ -25,7 +25,7 @@ export function PlanUsage({ subscription }: { subscription: SubscriptionBody }) 
   if (!plan) return null
   return (
     <div className={styles.usages}>
-      <Usage label="Usuarios activos" used={subscription.activeUsers} max={plan.maxUsers} />
+      <Usage label="Usuarios activos, sin contar un contador" used={subscription.activeUsers} max={plan.maxUsers} />
       {invoices && <Usage label="Facturas este mes" used={invoices.used} max={plan.maxInvoicesPerMonth} />}
       <Usage label="Preguntas al asistente este mes" used={subscription.assistantQuestionsUsed} max={plan.assistantQuestionsPerMonth} />
     </div>

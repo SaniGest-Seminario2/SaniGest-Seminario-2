@@ -4,6 +4,8 @@ import com.sanigest.company.dtos.CompanySettingsView;
 import com.sanigest.company.dtos.InvoiceSenderView;
 import com.sanigest.company.dtos.DeclinedInvitation;
 import com.sanigest.company.dtos.MonthClosing;
+import com.sanigest.company.dtos.TaxFilings;
+import com.sanigest.company.enums.TaxForm;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 
 import com.sanigest.company.client.CurrentUserResolver;
@@ -33,11 +35,13 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,14 +77,17 @@ public class CompanyManagementFacade {
     private final SubscriptionBilling subscriptions;
     private final CompanyActivity activity;
     private final MonthClosingService monthClosing;
+    private final TaxFilingService taxFilings;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
             CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings,
-            SubscriptionBilling subscriptions, CompanyActivity activity, MonthClosingService monthClosing) {
+            SubscriptionBilling subscriptions, CompanyActivity activity, MonthClosingService monthClosing,
+            TaxFilingService taxFilings) {
         this.subscriptions = subscriptions;
         this.activity = activity;
         this.monthClosing = monthClosing;
+        this.taxFilings = taxFilings;
         this.profiles = profiles;
         this.settings = settings;
         this.currentUser = currentUser;
@@ -243,6 +250,29 @@ public class CompanyManagementFacade {
             var profile = found.get(e.actorId());
             return profile == null ? e : e.withActorName((profile.firstName() + " " + profile.lastName()).strip());
         }).toList());
+    }
+
+    public TaxFilings getTaxFilings(Long companyId, YearMonth month) {
+        return run("get_tax_filings", actor -> withActorNames(taxFilings.get(companyId, actor.userId(), month)));
+    }
+
+    public TaxFilings markTaxFiling(Long companyId, YearMonth month, TaxForm form, LocalDate filedOn) {
+        return run("mark_tax_filing",
+            actor -> withActorNames(taxFilings.mark(companyId, actor.userId(), month, form, filedOn)));
+    }
+
+    public TaxFilings undoTaxFiling(Long companyId, YearMonth month, TaxForm form) {
+        return run("undo_tax_filing", actor -> withActorNames(taxFilings.undo(companyId, actor.userId(), month, form)));
+    }
+
+    /** {@code filings} son también eventos del mes: basta con los nombres de ambos. */
+    private TaxFilings withActorNames(TaxFilings filings) {
+        var found = optionalProfiles(Stream.concat(filings.filings().stream(), filings.events().stream())
+            .map(TaxFilings.Event::actorId).distinct().toList());
+        return filings.map(e -> {
+            var profile = found.get(e.actorId());
+            return profile == null ? e : e.withActorName((profile.firstName() + " " + profile.lastName()).strip());
+        });
     }
 
     public SubscriptionView getSubscription(Long companyId) {

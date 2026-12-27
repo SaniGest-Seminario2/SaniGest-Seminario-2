@@ -19,6 +19,7 @@ import com.sanigest.company.enums.CompanyType;
 import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.enums.InvitationStatus;
 import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.TaxForm;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.policy.MembershipManagementPolicy;
@@ -87,6 +88,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
     MonthClosingService.class, com.sanigest.company.repository.MonthClosingRepository.class,
+    TaxFilingService.class, com.sanigest.company.repository.TaxFilingRepository.class,
     CompanyManagementIntegrationTest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -115,6 +117,7 @@ class CompanyManagementIntegrationTest {
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private CompanyQueryService queries;
     @Autowired private MonthClosingService months;
+    @Autowired private TaxFilingService filings;
     @Autowired private CompanyInvitationService invitations;
     @Autowired private AcceptInvitationService acceptance;
     @Autowired private CompanyRepository companies;
@@ -170,6 +173,57 @@ class CompanyManagementIntegrationTest {
         assertCode(ErrorCode.PERMISSION_DENIED,
             () -> months.get(f.id(), member(f.company, CompanyRole.CASHIER)));
         months.reopen(f.id(), member(f.company, CompanyRole.ADMIN), month, "Un motivo");
+    }
+
+    // --- Declaraciones presentadas -------------------------------------------------------------------------------
+
+    @Test
+    void aFilingIsMarkedOnceUndoneAndKeptInTheHistory() {
+        // En Santo Domingo aún es 15 de diciembre.
+        clock.set(Instant.parse("2026-12-16T03:00:00Z"));
+        var f = fixture();
+        UUID accountant = member(f.company, CompanyRole.ACCOUNTANT);
+        var november = java.time.YearMonth.of(2026, 11);
+        var today = java.time.LocalDate.of(2026, 12, 15);
+
+        assertCode(ErrorCode.INVALID_ARGUMENT, () -> filings.mark(f.id(), accountant, november.plusMonths(1), TaxForm.F606, today));
+        assertCode(ErrorCode.INVALID_ARGUMENT, () -> filings.mark(f.id(), accountant, november, TaxForm.F606, today.plusDays(1)));
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> filings.mark(f.id(), accountant, november, TaxForm.F606, november.atEndOfMonth()));
+
+        filings.mark(f.id(), accountant, november, TaxForm.F606, today);
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> filings.mark(f.id(), f.owner, november, TaxForm.F606, today));
+        var both = filings.mark(f.id(), f.owner, november, TaxForm.IT1, today.minusDays(1));
+        assertEquals(List.of(TaxForm.F606, TaxForm.IT1), both.filings().stream().map(e -> e.form()).toList());
+        assertEquals(accountant, both.filings().getFirst().actorId());
+
+        var undone = filings.undo(f.id(), accountant, november, TaxForm.F606);
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> filings.undo(f.id(), accountant, november, TaxForm.F606));
+        assertEquals(List.of(TaxForm.IT1), undone.filings().stream().map(e -> e.form()).toList());
+        assertEquals(3, undone.events().size());
+        assertEquals(null, undone.events().getFirst().filedOn());
+        assertTrue(filings.get(f.id(), f.owner, november.minusMonths(1)).events().isEmpty(), "Cada mes, lo suyo");
+        // Se puede volver a marcar, con otra fecha.
+        filings.mark(f.id(), accountant, november, TaxForm.F606, today.minusDays(3));
+        assertEquals(List.of("TAX_FILED form=606,filedOn=2026-12-12", "TAX_FILED form=606,filedOn=2026-12-15",
+                "TAX_FILED form=IT1,filedOn=2026-12-14", "TAX_FILING_UNDONE form=606"),
+            jdbc.queryForList("SELECT action || ' ' || details FROM audit_events WHERE company_id = ? "
+                + "AND target_type = 'MONTH' ORDER BY action, details", String.class, f.id()));
+    }
+
+    @Test
+    void whoOnlyReadsReportsSeesTheFilingsButDoesNotMarkThem() {
+        clock.set(Instant.parse("2026-12-16T03:00:00Z"));
+        var f = fixture();
+        var month = java.time.YearMonth.of(2026, 11);
+        var day = java.time.LocalDate.of(2026, 12, 10);
+        UUID viewer = member(f.company, CompanyRole.VIEWER);
+        filings.mark(f.id(), f.owner, month, TaxForm.F608, day);
+        assertEquals(1, filings.get(f.id(), viewer, month).filings().size());
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.mark(f.id(), viewer, month, TaxForm.F606, day));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.undo(f.id(), viewer, month, TaxForm.F608));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.get(f.id(), member(f.company, CompanyRole.CASHIER), month));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.get(f.id(), UUID.randomUUID(), month));
     }
 
     // --- Miembros ------------------------------------------------------------------------------------------------

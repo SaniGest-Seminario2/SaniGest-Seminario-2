@@ -12,6 +12,7 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { createReport606Handlers, mockReport606 } from '@/mocks/report606'
 import { respond } from '@/mocks/support'
 import { downloadFile } from '@/shared/lib/download'
+import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { costTypeLabel } from './model/report606'
 import { defaultMonth, dueDate, offeredMonths } from './model/taxReport'
@@ -46,7 +47,7 @@ function setup(permissions: string[] = ALL, path = '/reports/606') {
     http.get(apiUrl('/users/me/companies'), () => ok([
       { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'OWNER', membershipStatus: 'ACTIVE', joinedAt: null },
     ])),
-    ...createReport606Handlers({ latencyMs: 0 }),
+    ...createReport606Handlers({ latencyMs: 0 }), ...createTaxFilingHandlers({ latencyMs: 0 }),
   )
   const store = makeStore()
   store.dispatch(tokenReceived('t'))

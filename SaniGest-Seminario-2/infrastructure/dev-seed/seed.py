@@ -717,6 +717,12 @@ def extras(rec: Recorder, plans: list, today: date) -> None:
     last_closed = add_months(today, -2)
     if last_closed >= rec.business.start:
         rec.accountant.call("POST", f"{base}/month-closing/close", {"month": f"{last_closed:%Y-%m}"}, ok=(200, 201, 409))
+    # Todo presentado salvo el mes anterior: es lo que le queda pendiente al contador.
+    for month in (add_months(today, n) for n in range(-MONTHS_BACK, -1)):
+        due = add_months(month, 1)
+        for form, day in (("606", 12), ("607", 12), ("608", 13), ("IT1", 18)):
+            filing = {"month": f"{month:%Y-%m}", "form": form, "filedOn": due.replace(day=day).isoformat()}
+            rec.accountant.call("POST", f"{base}/tax-filings/mark", filing, ok=(200, 201, 409))
     overdue = [r for r in rec.accountant.all(f"{base}/receivables?status=OVERDUE") if r["customerName"].startswith("Constructora")]
     if overdue:
         rec.accountant.call("POST", f"{base}/receivables/{overdue[0]['invoiceId']}/reminders", {"includeOverdue": True}, ok=(200, 400))

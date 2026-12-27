@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { Assistant } from '@/features/assistant/Assistant'
 import { logout } from '@/features/auth/keycloak'
+import { CLIENTS_PATH, useHasClients } from '@/features/clients/model/useClients'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { selectCompany } from '@/features/company/lastCompany'
 import { useRole } from '@/features/company/usePermission'
@@ -13,6 +14,7 @@ import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessio
 import { ROLE_LABELS } from '@/shared/types/session'
 import { recordListPath } from '@/shared/lib/recordNavigation'
 import { LEAVE_CONFIRMED, runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
+import type { LayoutArea } from './AppLayout'
 import type { AppModule } from './modules'
 import styles from './AppLayout.module.css'
 
@@ -23,7 +25,7 @@ type HeaderProps = {
   onToggleMenu: () => void
   /** El layout devuelve el foco a este botón al cerrar el menú (Escape o fondo). */
   menuButtonRef?: Ref<HTMLButtonElement>
-  area?: 'company' | 'platform'
+  area?: LayoutArea
 }
 
 /** Barra superior de la maqueta (`components/header.js`), sin campana: no hay backend de notificaciones. */
@@ -85,14 +87,15 @@ function initials(first: string | undefined, last: string | undefined): string {
   return value || '?'
 }
 
-function UserMenu({ area }: { area: 'company' | 'platform' }) {
+function UserMenu({ area }: { area: LayoutArea }) {
   const { data: me } = useGetMeQuery()
   const role = useRole()
   const platform = usePlatformAccess() !== 'none'
   // Una cuenta de SaniGest solo tiene empresas si la invitaron a alguna.
   const { data: companies } = useGetMyCompaniesQuery(undefined, { skip: !platform })
   const showCompanies = !platform || (companies?.length ?? 0) > 0
-  const position = area === 'platform' ? 'Plataforma' : role && ROLE_LABELS[role]
+  const hasClients = useHasClients()
+  const position = area === 'platform' ? 'Plataforma' : area === 'clients' ? ROLE_LABELS.ACCOUNTANT : role && ROLE_LABELS[role]
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -134,6 +137,7 @@ function UserMenu({ area }: { area: 'company' | 'platform' }) {
             <strong>{fullName || 'Mi cuenta'}</strong>
             {me?.email && <><br /><small>{me.email}</small></>}
           </div>
+          {hasClients && area !== 'clients' && <Link className={styles.menuItem} to={CLIENTS_PATH} onClick={() => setOpen(false)}>Mis clientes</Link>}
           {showCompanies && <Link className={styles.menuItem} to="/welcome" onClick={() => setOpen(false)}>Mis empresas</Link>}
           {area === 'company' && <Link className={styles.menuItem} to="/profile" onClick={() => setOpen(false)}>Mi perfil</Link>}
           {area === 'company' && platform && (

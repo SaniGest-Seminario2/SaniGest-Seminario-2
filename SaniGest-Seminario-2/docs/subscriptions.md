@@ -12,7 +12,7 @@ algo que ya existe.
 | | Básico | Pro |
 |---|---|---|
 | Precio mensual (provisional) | RD$1,500 | RD$3,500 |
-| Usuarios activos | 3 | 15 |
+| Usuarios activos, sin contar un contador | 3 | 15 |
 | Facturas emitidas al mes | 300 | 2,000 |
 | Preguntas al asistente al mes | 30 | 500 |
 | Ventas, facturación con NCF, caja, inventario, compras, cobros y pagos | ✓ | ✓ |
@@ -31,7 +31,7 @@ Responde 429 con el motivo en `data`. Los meses son calendario, en hora dominica
 
 | Límite | Cuenta | Al llegar |
 |---|---|---|
-| Usuarios | Miembros activos; al invitar, también las invitaciones vigentes. Un suspendido no cuenta | No se puede invitar, aceptar ni reactivar. Nadie pierde el acceso, aunque se baje de plan |
+| Usuarios | Miembros activos; al invitar, también las invitaciones vigentes. No cuentan los suspendidos ni un contador (ACCOUNTANT): el segundo sí | No se puede invitar, aceptar, reactivar ni pasar a otro rol al contador que no contaba. Nadie pierde el acceso, aunque se baje de plan |
 | Facturas | Las emitidas en el mes (`invoice_usage`, billing-service). Los borradores no cuentan | No se emite, pero se guarda como borrador. No gasta NCF ni existencias |
 | Asistente | Las respondidas (`assistant_usage`, company-service). Una que falla se devuelve | Espera al próximo mes. No responde con la suscripción vencida |
 

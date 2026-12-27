@@ -147,6 +147,9 @@ public class MembershipManagementService {
         if (previous == newRole) {
             return MembershipView.of(target, companyId);
         }
+        if (target.getStatus() == MembershipStatus.ACTIVE) {
+            subscriptions.requireSeatToChangeRole(companyId, previous, newRole);
+        }
         target.changeRole(newRole);
         memberships.saveAndFlush(target);
         audit.record(AuditAction.MEMBER_ROLE_CHANGED, actorId, companyId, targetUserId, "MEMBERSHIP", target.getId(),
@@ -176,7 +179,7 @@ public class MembershipManagementService {
         if (target.getStatus() == MembershipStatus.ACTIVE) {
             return MembershipView.of(target, companyId);
         }
-        subscriptions.requireSeatToActivate(companyId);
+        subscriptions.requireSeatToActivate(companyId, target.getRole());
         target.reactivate();
         return saveAndAudit(target, companyId, actorId, AuditAction.MEMBER_REACTIVATED);
     }
