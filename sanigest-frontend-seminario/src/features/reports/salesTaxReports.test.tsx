@@ -11,6 +11,7 @@ import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { createSalesTaxReportHandlers, mockReport607, mockReport608 } from '@/mocks/salesTaxReports'
 import { downloadFile } from '@/shared/lib/download'
+import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { CONSUMER_SUMMARY, ONLY_CONSUMER } from './Report607Panel'
 import { DOWNLOAD_TXT } from './TaxReport'
@@ -43,7 +44,7 @@ function setup(path: string, permissions: string[] = ALL) {
     http.get(apiUrl('/users/me/companies'), () => ok([
       { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'OWNER', membershipStatus: 'ACTIVE', joinedAt: null },
     ])),
-    ...createSalesTaxReportHandlers({ latencyMs: 0 }),
+    ...createSalesTaxReportHandlers({ latencyMs: 0 }), ...createTaxFilingHandlers({ latencyMs: 0 }),
   )
   const store = makeStore()
   store.dispatch(tokenReceived('t'))

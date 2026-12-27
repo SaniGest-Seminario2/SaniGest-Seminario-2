@@ -84,6 +84,16 @@ service CompanyService {
   // Reabre un mes y todos los posteriores. Exige MONTHS_REOPEN y un motivo. ALREADY_EXISTS si no estaba cerrado.
   rpc ReopenMonth(ReopenMonthRequest) returns (MonthClosingResponse);
 
+  // ---- Declaraciones presentadas a la DGII (docs/tax-filings.md). ----
+
+  // Qué formatos de un mes se marcaron como presentados, y el historial de ese mes. Exige REPORTS_READ.
+  rpc GetTaxFilings(GetTaxFilingsRequest) returns (TaxFilingsResponse);
+  // Anota que un formato se presentó en la Oficina Virtual; no envía nada. Exige REPORTS_EXPORT, también en solo
+  // lectura. ALREADY_EXISTS si ya estaba marcado.
+  rpc MarkTaxFiling(MarkTaxFilingRequest) returns (TaxFilingsResponse);
+  // Quita la marca. Exige REPORTS_EXPORT. ALREADY_EXISTS si no estaba marcado.
+  rpc UndoTaxFiling(UndoTaxFilingRequest) returns (TaxFilingsResponse);
+
   // ---- Suscripción de la empresa a SaniGest (docs/subscriptions.md). ----
 
   // Exige SUBSCRIPTION_READ (OWNER, ADMIN). Incluye los planes disponibles y los últimos cobros.
@@ -547,6 +557,35 @@ message MonthClosingResponse {
   string closed_through = 2;                  // último día cerrado, AAAA-MM-DD; vacío si nada está cerrado
   string last_closable_month = 3;             // AAAA-MM: el último mes terminado
   repeated MonthClosingEvent events = 4;      // los más recientes primero
+}
+
+message GetTaxFilingsRequest {
+  int64 company_id = 1;
+  string month = 2;                           // AAAA-MM
+}
+message MarkTaxFilingRequest {
+  int64 company_id = 1;
+  string month = 2;                           // AAAA-MM, ya terminado
+  string form = 3;                            // 606, 607, 608 o IT1
+  string filed_on = 4;                        // AAAA-MM-DD: después del mes y no futura
+}
+message UndoTaxFilingRequest {
+  int64 company_id = 1;
+  string month = 2;
+  string form = 3;
+}
+message TaxFilingEvent {
+  string form = 1;
+  bool filed = 2;                             // false = se quitó la marca
+  string filed_on = 3;                        // vacío si se quitó la marca
+  string actor_name = 4;                      // vacío si no se pudo obtener de User Service
+  google.protobuf.Timestamp occurred_at = 5;
+}
+message TaxFilingsResponse {
+  int64 company_id = 1;
+  string month = 2;
+  repeated TaxFilingEvent filings = 3;        // los vigentes, a lo sumo uno por formato
+  repeated TaxFilingEvent events = 4;         // historial del mes, los más recientes primero
 }
 
 message UseAssistantQuestionRequest { int64 company_id = 1; }

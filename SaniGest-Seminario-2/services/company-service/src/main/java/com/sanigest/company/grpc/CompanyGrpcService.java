@@ -384,6 +384,32 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     @Override
+    public void getTaxFilings(GetTaxFilingsRequest request, StreamObserver<TaxFilingsResponse> observer) {
+        unary("GetTaxFilings", observer, () -> {
+            var filing = managementMapper.filing(request);
+            return managementMapper.toResponse(management.getTaxFilings(filing.companyId(), filing.month()));
+        });
+    }
+
+    @Override
+    public void markTaxFiling(MarkTaxFilingRequest request, StreamObserver<TaxFilingsResponse> observer) {
+        unary("MarkTaxFiling", observer, () -> {
+            var filing = managementMapper.filing(request);
+            return managementMapper.toResponse(
+                management.markTaxFiling(filing.companyId(), filing.month(), filing.form(), filing.filedOn()));
+        });
+    }
+
+    @Override
+    public void undoTaxFiling(UndoTaxFilingRequest request, StreamObserver<TaxFilingsResponse> observer) {
+        unary("UndoTaxFiling", observer, () -> {
+            var filing = managementMapper.filing(request);
+            return managementMapper.toResponse(
+                management.undoTaxFiling(filing.companyId(), filing.month(), filing.form()));
+        });
+    }
+
+    @Override
     public void contactSupport(ContactSupportRequest request, StreamObserver<ContactSupportResponse> observer) {
         unary("ContactSupport", observer, () -> {
             management.contactSupport(managementMapper.companyId(request.getCompanyId()), request.getMessage());

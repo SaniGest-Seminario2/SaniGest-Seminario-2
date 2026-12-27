@@ -118,7 +118,7 @@ public class CompanyInvitationService {
 
         invitations.findByCompanyIdAndEmailAndStatus(company.getId(), email, InvitationStatus.PENDING)
             .ifPresent(pending -> expireOrReject(pending, now));
-        subscriptions.requireSeatToInvite(company.getId());
+        subscriptions.requireSeatToInvite(company.getId(), role);
 
         var token = tokenGenerator.generate();
         var invitation = new CompanyInvitation(company, email, role, token.tokenHash(), currentUser.userId(), now,

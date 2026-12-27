@@ -4,6 +4,7 @@ import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { Alert, Badge, DataTable, type Column } from '@/shared/ui'
 import { useGetReport608Query, useLazyGetFile608Query } from './api/salesTaxReportsApi'
 import type { Range608, Report608 } from './model/salesTaxReports'
+import { FilingPanel } from './FilingPanel'
 import { useReportMonth } from './model/useReportMonth'
 import styles from './Reports.module.css'
 import { MissingTaxId, MonthPicker, TaxReportFilePanel, TaxReportResult } from './TaxReport'
@@ -38,6 +39,7 @@ export function Report608Panel({ companyId }: { companyId: number }) {
   return (
     <>
       <MonthPicker month={month} onChange={selectMonth} />
+      <FilingPanel key={month} companyId={companyId} month={month} form="608" />
       <TaxReportResult format={REPORT_608} query={query}>
         {(report) => <Report key={month} companyId={companyId} report={report} />}
       </TaxReportResult>

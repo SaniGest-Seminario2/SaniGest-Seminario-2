@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 import { logout } from '@/features/auth/keycloak'
+import { CLIENTS_PATH, clientsOf } from '@/features/clients/model/useClients'
 import { InvitationItem, type InvitationNotice } from '@/features/invitations/InvitationItem'
 import { usePlatformAccess } from '@/features/platform/platformAccess'
 import { useGetMyCompaniesQuery, useGetMyInvitationsQuery } from '@/features/session/sessionApi'
@@ -45,6 +46,9 @@ export function WelcomePage() {
           <p>{getErrorMessage(error)}</p>
           <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
         </Alert>
+      )}
+      {clientsOf(data).length > 0 && (
+        <ChoiceCard to={CLIENTS_PATH} title="Mis clientes" description="Qué falta por declarar en cada empresa que llevas como contador." />
       )}
       {hasCompanies && <CompanyList companies={companies} />}
       {!isLoading && (

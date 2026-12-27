@@ -313,6 +313,39 @@ class SubscriptionIntegrationTest {
     }
 
     @Test
+    void oneAccountantDoesNotTakeASeat() {
+        long id = company();
+        var company = companies.findById(id).orElseThrow();
+        pay(id, SubscriptionPlan.BASIC);
+        memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
+        memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.ACCOUNTANT));
+
+        assertEquals(2, billing.get(id, OWNER).activeUsers());
+        seat(id);
+        memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> seat(id));
+        // El segundo contador sí ocupa plaza, y el primero también si cambia de rol.
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED,
+            () -> transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.ACCOUNTANT)));
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> transaction.executeWithoutResult(
+            s -> access.requireSeatToChangeRole(id, CompanyRole.ACCOUNTANT, CompanyRole.ADMIN)));
+        transaction.executeWithoutResult(s -> access.requireSeatToChangeRole(id, CompanyRole.CASHIER, CompanyRole.ADMIN));
+    }
+
+    @Test
+    void aCompanyOverItsPlanCanStillInviteItsAccountant() {
+        long id = company();
+        var company = companies.findById(id).orElseThrow();
+        for (int i = 0; i < 4; i++) {
+            memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
+        }
+        pay(id, SubscriptionPlan.BASIC);
+        transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.ACCOUNTANT));
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED,
+            () -> transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.CASHIER)));
+    }
+
+    @Test
     void upgradingChargesOnlyTheDifferenceForTheTimeLeftAndKeepsTheRenewalDate() {
         long id = company();
         clock.advance(Duration.ofDays(60));
@@ -552,7 +585,7 @@ class SubscriptionIntegrationTest {
 
     /** Como al reactivar a un miembro: exige una plaza libre dentro de una transacción. */
     private void seat(long id) {
-        transaction.executeWithoutResult(status -> access.requireSeatToActivate(id));
+        transaction.executeWithoutResult(status -> access.requireSeatToActivate(id, CompanyRole.CASHIER));
     }
 
     private com.sanigest.company.dtos.CheckoutResult pay(long id, String card) {

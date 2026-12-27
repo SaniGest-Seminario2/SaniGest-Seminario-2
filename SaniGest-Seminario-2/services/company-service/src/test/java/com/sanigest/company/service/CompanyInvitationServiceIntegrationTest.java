@@ -268,7 +268,7 @@ class CompanyInvitationServiceIntegrationTest {
         // audit_events solo guarda IDs internos y códigos (ver AuditTrail), nunca el correo del invitado.
         assertEquals(List.of("assistant_usage", "audit_events", "companies", "company_activity", "company_invitations", "company_memberships", "company_settings", "company_subscriptions", "month_closings",
             "outbox_events", "platform_accesses",
-            "subscription_checkouts", "subscription_payments", "subscription_trials"),
+            "subscription_checkouts", "subscription_payments", "subscription_trials", "tax_filings"),
             jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1", String.class));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM audit_events a WHERE a::text LIKE ?", Integer.class,

@@ -125,7 +125,7 @@ describe('SubscriptionTab', () => {
     mockActorBackend('OWNER', OWNER)
     mockSubscription(TRIAL)
     renderTab()
-    expect(await screen.findByText(/límites se aplican desde hoy.*5 usuarios: nadie pierde el acceso/)).toBeTruthy()
+    expect(await screen.findByText(/límites se aplican desde hoy.*5 usuarios sin contar a tu contador: nadie pierde el acceso/)).toBeTruthy()
   })
 
   it('un administrador la ve, pero no puede pagar', async () => {

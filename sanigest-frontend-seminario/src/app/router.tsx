@@ -37,6 +37,8 @@ import { EditRecurringRoute } from '@/features/recurring-invoices/EditRecurringP
 import { NewRecurringRoute } from '@/features/recurring-invoices/NewRecurringPage'
 import { RecurringDetailRoute } from '@/features/recurring-invoices/RecurringDetailPage'
 import { RecurringListRoute } from '@/features/recurring-invoices/RecurringListPage'
+import { ClientsArea } from '@/features/clients/ClientsArea'
+import { ClientsPage } from '@/features/clients/ClientsPage'
 import { DashboardRoute } from '@/features/dashboard/DashboardPage'
 import { It1Route, Report606Route, ReportsIndexRoute, ReportsRoute, SalesFormatRoute } from '@/features/reports/ReportsPage'
 import { SaleDetailRoute } from '@/features/sales/SaleDetailPage'
@@ -99,6 +101,8 @@ export const routes: RouteObject[] = [
           { path: 'accesses', element: <PlatformAccessesPage /> },
         ],
       },
+      // Contador de dos o más empresas: tampoco depende de la activa. Quien no lo es vuelve a la bienvenida.
+      { path: 'clients', element: <ClientsArea />, children: [{ index: true, element: <ClientsPage /> }] },
       // Con empresa activa: AppLayout. (AuthLayout: solo lo previo a la sesión, en SessionGate.)
       {
         element: <RequireCompany />,

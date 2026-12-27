@@ -6,10 +6,12 @@ import { APP_MODULES, type AppModule } from './modules'
 import { Sidebar } from './Sidebar'
 import styles from './AppLayout.module.css'
 
+export type LayoutArea = 'company' | 'platform' | 'clients'
+
 type AppLayoutProps = {
   modules?: readonly AppModule[]
-  /** `platform`: el panel de los dueños de SaniGest, sin nada de la empresa activa (selector, asistente, avisos). */
-  area?: 'company' | 'platform'
+  /** `platform` (dueños de SaniGest) y `clients` (contador de varias empresas): sin nada de la empresa activa (selector, asistente, avisos). */
+  area?: LayoutArea
 }
 
 /** Layout de las pantallas de la aplicación (las de onboarding usan OnboardingLayout). */
@@ -43,7 +45,7 @@ export function AppLayout({ modules = APP_MODULES, area = 'company' }: AppLayout
 
   return (
     <div className={styles.app}>
-      <Sidebar id={sidebarId} modules={modules} home={area === 'platform' ? '/platform' : undefined} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
+      <Sidebar id={sidebarId} modules={modules} home={area === 'company' ? undefined : `/${area}`} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
       {menuOpen && <button type="button" className={styles.scrim} aria-label="Cerrar menú" onClick={closeMenu} />}
       <div className={styles.workspace}>
         <Header modules={modules} area={area} sidebarId={sidebarId} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)}

@@ -1,6 +1,7 @@
 package com.sanigest.company.service;
 
 import com.sanigest.company.entity.CompanySubscription;
+import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.InvitationStatus;
 import com.sanigest.company.enums.MembershipStatus;
 import com.sanigest.company.enums.SubscriptionPlan;
@@ -26,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 public class SubscriptionAccess {
+
+    private static final String FULL = "El plan de la empresa incluye hasta %d usuarios activos y ya están ocupados";
 
     private final CompanySubscriptionRepository subscriptions;
     private final CompanyRepository companies;
@@ -59,9 +62,21 @@ public class SubscriptionAccess {
         return enforced;
     }
 
-    /** Miembros activos, incluido el propietario. Uno suspendido no ocupa plaza. */
+    /** Miembros activos que ocupan plaza, incluido el propietario. No cuentan los suspendidos ni un contador. */
     public long activeUsers(Long companyId) {
-        return memberships.countByCompanyIdAndStatus(companyId, MembershipStatus.ACTIVE);
+        return seats(companyId, false).taken();
+    }
+
+    /** El primer contador de la empresa no ocupa plaza: suele ser externo y llevar varias empresas. */
+    private record Seats(long users, long accountants) {
+
+        long taken() {
+            return users - Math.min(1, accountants);
+        }
+
+        Seats with(CompanyRole role) {
+            return new Seats(users + 1, accountants + (role == CompanyRole.ACCOUNTANT ? 1 : 0));
+        }
     }
 
     /**
@@ -69,28 +84,55 @@ public class SubscriptionAccess {
      * después no cabría. Quien ya está dentro nunca se expulsa, aunque la empresa baje de plan.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void requireSeatToInvite(Long companyId) {
-        requireSeat(companyId, true, "Su plan incluye hasta %d usuarios, contando las invitaciones pendientes. "
+    public void requireSeatToInvite(Long companyId, CompanyRole role) {
+        requireSeat(companyId, role, true, "Su plan incluye hasta %d usuarios, contando las invitaciones pendientes. "
             + "Amplíe el plan, suspenda a alguien o revoque una invitación");
     }
 
     /** Exige una plaza libre para activar a un miembro que ya se invitó o que estaba suspendido. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void requireSeatToActivate(Long companyId) {
-        requireSeat(companyId, false, "El plan de la empresa incluye hasta %d usuarios activos y ya están ocupados");
+    public void requireSeatToActivate(Long companyId, CompanyRole role) {
+        requireSeat(companyId, role, false, FULL);
     }
 
-    private void requireSeat(Long companyId, boolean countInvitations, String message) {
+    /** Un contador que pasa a otro rol empieza a ocupar plaza si era el que no contaba. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireSeatToChangeRole(Long companyId, CompanyRole from, CompanyRole to) {
+        if (from != CompanyRole.ACCOUNTANT || to == CompanyRole.ACCOUNTANT) return;
+        var plan = planOf(companyId);
+        if (plan == null) return;
+        companies.findByIdForUpdate(companyId);
+        var now = seats(companyId, false);
+        requireFits(now, new Seats(now.users(), now.accountants() - 1), plan, FULL);
+    }
+
+    private void requireSeat(Long companyId, CompanyRole role, boolean countInvitations, String message) {
         var plan = planOf(companyId);
         if (plan == null) {
             return;
         }
         // Dos altas simultáneas no pueden ocupar la misma plaza.
         companies.findByIdForUpdate(companyId);
-        long taken = activeUsers(companyId) + (countInvitations
-            ? invitations.countByCompanyIdAndStatusAndExpiresAtAfter(companyId, InvitationStatus.PENDING, clock.instant())
-            : 0);
-        if (taken >= plan.maxUsers()) {
+        var now = seats(companyId, countInvitations);
+        requireFits(now, now.with(role), plan, message);
+    }
+
+    private Seats seats(Long companyId, boolean countInvitations) {
+        long users = memberships.countByCompanyIdAndStatus(companyId, MembershipStatus.ACTIVE);
+        long accountants = memberships.countByCompanyIdAndStatusAndRole(companyId, MembershipStatus.ACTIVE,
+            CompanyRole.ACCOUNTANT);
+        if (countInvitations) {
+            var now = clock.instant();
+            users += invitations.countByCompanyIdAndStatusAndExpiresAtAfter(companyId, InvitationStatus.PENDING, now);
+            accountants += invitations.countByCompanyIdAndStatusAndRoleAndExpiresAtAfter(companyId,
+                InvitationStatus.PENDING, CompanyRole.ACCOUNTANT, now);
+        }
+        return new Seats(users, accountants);
+    }
+
+    /** Lo que no ocupa una plaza más se permite aunque la empresa ya supere su plan (bajó de Pro a Básico). */
+    private static void requireFits(Seats before, Seats after, SubscriptionPlan plan, String message) {
+        if (after.taken() > before.taken() && after.taken() > plan.maxUsers()) {
             throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, message.formatted(plan.maxUsers()));
         }
     }

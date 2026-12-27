@@ -11,7 +11,7 @@ function caution(plan: PlanBody, subscription: SubscriptionBody) {
   return (
     <small>
       {subscription.status === 'TRIAL' && 'Si lo pagas durante la prueba, sus límites se aplican desde hoy. '}
-      {overUsers && `Tienes ${subscription.activeUsers} usuarios: nadie pierde el acceso, pero no podrás agregar más.`}
+      {overUsers && `Tienes ${subscription.activeUsers} usuarios sin contar a tu contador: nadie pierde el acceso, pero no podrás agregar más.`}
     </small>
   )
 }
@@ -27,7 +27,7 @@ export function PlanCards({ subscription, action }: { subscription: Subscription
             <h4>{PLAN_LABELS[plan.code]}</h4>
             <p className={styles.price}>{formatMoney(plan.price)} <small>al mes</small></p>
             <ul>
-              <li>Hasta {plan.maxUsers} usuarios</li>
+              <li>Hasta {plan.maxUsers} usuarios, más tu contador</li>
               <li>Hasta {plan.maxInvoicesPerMonth.toLocaleString('en-US')} facturas al mes</li>
               <li>{plan.assistantQuestionsPerMonth} preguntas al asistente al mes</li>
               {PLAN_EXTRAS[plan.code].map((extra) => <li key={extra}>{extra}</li>)}

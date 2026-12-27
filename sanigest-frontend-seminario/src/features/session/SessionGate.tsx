@@ -5,6 +5,7 @@ import { useAppDispatch, useAppSelector, useAppStore } from '@/app/hooks'
 import { peekAccountAction } from '@/features/auth/accountAction'
 import { selectAuthStatus } from '@/features/auth/authSlice'
 import { initAuth, login, logout } from '@/features/auth/keycloak'
+import { CLIENTS_PATH, startsInClients } from '@/features/clients/model/useClients'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { readLastCompanyId, selectCompany } from '@/features/company/lastCompany'
 import { useGetMyPermissionsQuery } from '@/features/company/permissionsApi'
@@ -16,7 +17,7 @@ import { AuthLayout, Button, LoadingScreen } from '@/shared/ui'
 import { useBootstrapMeMutation, useGetMyCompaniesQuery } from './sessionApi'
 
 /** Rutas usables con sesión pero sin empresa activa: el arranque no redirige desde ellas. */
-const COMPANY_FREE_PATHS = new Set(['/welcome', '/companies/new', '/invitations', '/invitations/accept', '/profile'])
+const COMPANY_FREE_PATHS = new Set(['/welcome', '/clients', '/companies/new', '/invitations', '/invitations/accept', '/profile'])
 
 const isCompanyFree = (path: string) => COMPANY_FREE_PATHS.has(path) || path.startsWith('/platform')
 
@@ -88,11 +89,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
     const pendingInvitation = hasPendingInvitation()
     if (!isActive(companyId)) {
       const remembered = readLastCompanyId()
-      // Ni siquiera con una sola empresa se entra directo: tras iniciar sesión se elige en la bienvenida.
+      // Ni siquiera con una sola empresa se entra directo: tras iniciar sesión se elige en la bienvenida, o en "Mis clientes".
       if (isActive(remembered)) {
         selectCompany(dispatch, remembered as number)
       } else if (!pendingInvitation && !isCompanyFree(location.pathname)) {
-        setRedirectTo('/welcome')
+        setRedirectTo(startsInClients(active) ? CLIENTS_PATH : '/welcome')
       }
     }
     if (pendingInvitation && location.pathname !== ACCEPT_PATH) {

@@ -10,6 +10,7 @@ import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { createIt1Handlers, mockPurchasesIt1, mockSalesIt1 } from '@/mocks/it1'
+import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { SAVE_DRAFT } from './It1Panel'
 import {
@@ -121,7 +122,7 @@ describe('pantalla del IT-1', () => {
       http.get(apiUrl('/users/me/companies'), () => ok([
         { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'OWNER', membershipStatus: 'ACTIVE', joinedAt: null },
       ])),
-      ...createIt1Handlers({ latencyMs: 0 }),
+      ...createIt1Handlers({ latencyMs: 0 }), ...createTaxFilingHandlers({ latencyMs: 0 }),
     )
     const store = makeStore()
     store.dispatch(tokenReceived('t'))

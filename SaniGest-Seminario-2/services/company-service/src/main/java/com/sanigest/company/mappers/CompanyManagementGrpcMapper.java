@@ -18,15 +18,19 @@ import com.sanigest.company.dtos.OwnershipTransfer;
 import com.sanigest.company.dtos.PageQuery;
 import com.sanigest.company.dtos.PageResult;
 import com.sanigest.company.dtos.PermissionCheck;
+import com.sanigest.company.dtos.TaxFilings;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.InvitationStatus;
 import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.TaxForm;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
@@ -155,6 +159,47 @@ public class CompanyManagementGrpcMapper {
             builder.addEvents(event);
         });
         return builder.build();
+    }
+
+    public FilingRequest filing(GetTaxFilingsRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        errors.throwIfAny();
+        return new FilingRequest(request.getCompanyId(), month, null, null);
+    }
+
+    public FilingRequest filing(MarkTaxFilingRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        TaxForm form = errors.taxForm(request.getForm());
+        LocalDate filedOn = errors.date("filedOn", request.getFiledOn());
+        errors.throwIfAny();
+        return new FilingRequest(request.getCompanyId(), month, form, filedOn);
+    }
+
+    public FilingRequest filing(UndoTaxFilingRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        TaxForm form = errors.taxForm(request.getForm());
+        errors.throwIfAny();
+        return new FilingRequest(request.getCompanyId(), month, form, null);
+    }
+
+    public TaxFilingsResponse toResponse(TaxFilings filings) {
+        return TaxFilingsResponse.newBuilder().setCompanyId(filings.companyId()).setMonth(filings.month().toString())
+            .addAllFilings(filings.filings().stream().map(CompanyManagementGrpcMapper::toEvent).toList())
+            .addAllEvents(filings.events().stream().map(CompanyManagementGrpcMapper::toEvent).toList()).build();
+    }
+
+    private static TaxFilingEvent toEvent(TaxFilings.Event e) {
+        var event = TaxFilingEvent.newBuilder().setForm(e.form().code()).setFiled(e.filedOn() != null)
+            .setOccurredAt(toTimestamp(e.occurredAt()));
+        if (e.filedOn() != null) event.setFiledOn(e.filedOn().toString());
+        if (e.actorName() != null) event.setActorName(e.actorName());
+        return event.build();
     }
 
     public InvitationQuery invitationQuery(ListInvitationsRequest request, Errors errors) {
@@ -332,6 +377,9 @@ public class CompanyManagementGrpcMapper {
     /** {@code reason}: solo al reabrir. */
     public record MonthRequest(Long companyId, YearMonth month, String reason) {}
 
+    /** {@code form} y {@code filedOn}: solo los que pide la operación. */
+    public record FilingRequest(Long companyId, YearMonth month, TaxForm form, LocalDate filedOn) {}
+
     /** Acumula errores de forma, ordenados por campo, y los lanza juntos como INVALID_ARGUMENT. */
     public static final class Errors {
         private static final Pattern MONTH = Pattern.compile("20\\d{2}-(0[1-9]|1[0-2])");
@@ -369,6 +417,28 @@ public class CompanyManagementGrpcMapper {
                 return YearMonth.parse(value);
             }
             return null;
+        }
+
+        TaxForm taxForm(String value) {
+            try {
+                return TaxForm.ofCode(value);
+            } catch (IllegalArgumentException e) {
+                put("form", value.isEmpty() ? "Es obligatorio" : "Debe ser 606, 607, 608 o IT1");
+                return null;
+            }
+        }
+
+        LocalDate date(String field, String value) {
+            if (value.isEmpty()) {
+                put(field, "Es obligatorio");
+                return null;
+            }
+            try {
+                return LocalDate.parse(value);
+            } catch (DateTimeException e) {
+                put(field, "Debe ser una fecha AAAA-MM-DD");
+                return null;
+            }
         }
 
         CompanyRole requiredRole(com.sanigest.contract.company.v1.CompanyRole role) {

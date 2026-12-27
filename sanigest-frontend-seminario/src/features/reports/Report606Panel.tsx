@@ -12,6 +12,7 @@ import {
   costTypeLabel, paymentFormLabel, PROBLEM_LABELS, REASON_LABELS, type Excluded606,
   type Report606, type Row606, type Withheld606,
 } from './model/report606'
+import { FilingPanel } from './FilingPanel'
 import { useReportMonth } from './model/useReportMonth'
 import styles from './Reports.module.css'
 import { MissingTaxId, MonthPicker, TaxReportFilePanel, TaxReportResult } from './TaxReport'
@@ -73,6 +74,7 @@ export function Report606Panel({ companyId }: { companyId: number }) {
   return (
     <>
       <MonthPicker month={month} onChange={selectMonth} />
+      <FilingPanel key={month} companyId={companyId} month={month} form="606" />
       <TaxReportResult format={REPORT_606} query={query}>
         {(report) => <Report key={month} companyId={companyId} report={report} />}
       </TaxReportResult>

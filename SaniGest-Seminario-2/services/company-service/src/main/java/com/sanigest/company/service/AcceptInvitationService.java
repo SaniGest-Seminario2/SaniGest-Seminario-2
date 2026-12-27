@@ -134,7 +134,7 @@ public class AcceptInvitationService {
                 : new ServiceException(ErrorCode.PERMISSION_DENIED, MEMBERSHIP_NOT_ACTIVE);
         }
 
-        subscriptions.requireSeatToActivate(companyId);
+        subscriptions.requireSeatToActivate(companyId, invitation.getRole());
         invitation.markAccepted(userId, now);
         CompanyMembership membership;
         boolean rejoined = existing.isPresent();

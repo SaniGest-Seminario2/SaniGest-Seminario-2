@@ -12,6 +12,7 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney, formatMoneyAmount } from '@/shared/lib/money'
 import { Actions, Alert, Badge, Button, MoneyInput, Panel, TextField } from '@/shared/ui'
 import { useGetPurchasesIt1Query, useGetSalesIt1Query, useSaveIt1DraftMutation } from './api/it1Api'
+import { FilingPanel } from './FilingPanel'
 import {
   calculateIt1, entriesFormValues, entriesOf, IT1_FIELDS, it1DueDate, it1Schema, type Box, type It1FormValues, type PaidBox, type PurchasesIt1,
   type SalesIt1, type Section,
@@ -61,6 +62,7 @@ export function It1Panel({ companyId }: { companyId: number }) {
   return (
     <>
       <MonthPicker month={month} onChange={selectMonth} />
+      <FilingPanel key={month} companyId={companyId} month={month} form="IT1" />
       <TaxReportResult format={REPORT_IT1} query={both}>
         {(data) => <Report key={month} companyId={companyId} month={month} {...data} />}
       </TaxReportResult>

@@ -16,7 +16,7 @@ datos tal cual y deben dar igual. Si algo no coincide, anota el paso y lo que ap
 | [6](#6-banco-reportes-y-cierre-del-mes-anterior) | Conciliación, reportes, declaraciones y cierre | 20 min |
 | [7](#7-el-mes-actual-con-factura-electrónica) | e-CF, caja, nota de crédito, recepciones y devoluciones | 40 min |
 | [8](#8-comprobar-el-mes-actual) | Reportes y saldos del mes | 10 min |
-| [9](#9-lo-demás) | Importes opcionales, cotizaciones, recurrentes, recordatorios, facturas recibidas, dashboard y asistente | 45 min |
+| [9](#9-lo-demás) | Importes opcionales, cotizaciones, recurrentes, recordatorios, facturas recibidas, dashboard, asistente y contador de varias empresas | 55 min |
 | [10](#10-lo-que-debe-rechazar) | Reglas y errores | 15 min |
 | [11](#11-permisos-por-rol) | Qué puede hacer cada rol | 15 min |
 | [12](#12-suscripción-y-panel-de-plataforma) | Pagos, planes, suspensión y panel de SaniGest | 20 min |
@@ -321,6 +321,9 @@ Todas las fechas son del mes pasado. **Opcionales** son los campos que puedes de
 | 608 | Vacío |
 | IT-1 | ITBIS cobrado 5,958.00 · deducible 7,650.00 · nuevo saldo a favor **2,896.20** · retenido a proveedores 3,600.00 |
 
+En el 606, pulsa **Marcar como presentado** con la fecha de hoy. **Resultado:** "Presentado el…" y tu nombre. **Quitar la marca** lo devuelve a pendiente y el
+**Historial** guarda los dos cambios. Déjalo marcado. No envía nada a la DGII.
+
 Usa **Descargar TXT** en el 606 y el 607. En el IT-1, pulsa **Guardar borrador**: el mes siguiente usará ese saldo a favor.
 
 En el estado de resultados pulsa **Ejercicio fiscal**. **Resultado:** el rango va del 1 de julio a hoy.
@@ -475,6 +478,19 @@ Son los campos que casi ninguna operación usa, pero que cambian el total. Todo 
 7. **Dashboard.** Mes anterior: 3 ventas por RD$39,558.00 y compras por RD$54,150.00. Mira también existencias bajas, por cobrar, alertas y
    proyección; con tan poca historia, estas dos pueden no tener qué mostrar.
 8. **Asistente.** Pregunta "¿Quién me debe más?" y "¿Qué productos se venden más?". Si no está encendido, lo dice.
+
+### 9.3 El contador de varias empresas
+
+Necesita que la empresa del [anexo](#anexo-una-empresa-con-cuatro-meses-de-datos) ya esté llena.
+
+1. Con Rosa, invita a `contador@sanigest.local` como **Contador**. Es la contadora de Suministros Faro Este (contraseña `SaniGestDemo2026`).
+2. Entra con ella y acepta la invitación desde **Mis empresas**. Cierra sesión y vuelve a entrar. **Resultado:** empieza en **Mis clientes**, con las dos
+   empresas y el mes anterior.
+3. Mira las filas. **Resultado:** en La Esperanza, el mes cerrado, el 606 presentado y el IT-1 con "A pagar RD$3,600.00" y "Saldo a favor RD$2,896.20". En Faro
+   Este, los cuatro pendientes o vencidos, según el día. Con el mes de antes, los cuatro presentados.
+4. **Marcar como presentado** el 607 de La Esperanza. **Resultado:** cambia sin salir de la lista. Rosa lo ve en Reportes financieros → 607.
+5. **Ver 608** de Faro Este. **Resultado:** abre ese reporte de esa empresa y ese mes. En el menú de su nombre, **Mis clientes** vuelve a la lista.
+6. Con Rosa, quítale el acceso en **Usuarios**. **Resultado:** la empresa desaparece; con una sola, ya no hay **Mis clientes**.
 
 ## 10. Lo que debe rechazar
 

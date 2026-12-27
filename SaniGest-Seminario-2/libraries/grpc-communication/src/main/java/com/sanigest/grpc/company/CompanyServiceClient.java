@@ -209,6 +209,21 @@ public class CompanyServiceClient {
         authenticatedStub(authorization).reopenMonth(request, observer);
     }
 
+    public void getTaxFilings(GetTaxFilingsRequest request, String authorization,
+            StreamObserver<TaxFilingsResponse> observer) {
+        authenticatedStub(authorization).getTaxFilings(request, observer);
+    }
+
+    public void markTaxFiling(MarkTaxFilingRequest request, String authorization,
+            StreamObserver<TaxFilingsResponse> observer) {
+        authenticatedStub(authorization).markTaxFiling(request, observer);
+    }
+
+    public void undoTaxFiling(UndoTaxFilingRequest request, String authorization,
+            StreamObserver<TaxFilingsResponse> observer) {
+        authenticatedStub(authorization).undoTaxFiling(request, observer);
+    }
+
     public void getSubscription(GetSubscriptionRequest request, String authorization,
             StreamObserver<SubscriptionResponse> observer) {
         authenticatedStub(authorization).getSubscription(request, observer);

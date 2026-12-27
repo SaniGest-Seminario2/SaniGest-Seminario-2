@@ -27,6 +27,8 @@ public interface CompanyMembershipRepository extends JpaRepository<CompanyMember
 
     long countByCompanyIdAndStatus(Long companyId, MembershipStatus status);
 
+    long countByCompanyIdAndStatusAndRole(Long companyId, MembershipStatus status, CompanyRole role);
+
     List<CompanyMembership> findByUserIdAndStatus(UUID userId, MembershipStatus status);
 
     Page<CompanyMembership> findByCompanyId(Long companyId, Pageable pageable);

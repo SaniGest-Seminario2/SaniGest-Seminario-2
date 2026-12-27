@@ -110,7 +110,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
     CompanySettingsService.class, com.sanigest.company.service.MonthClosingService.class,
-    com.sanigest.company.repository.MonthClosingRepository.class
+    com.sanigest.company.repository.MonthClosingRepository.class, com.sanigest.company.service.TaxFilingService.class,
+    com.sanigest.company.repository.TaxFilingRepository.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -127,6 +128,7 @@ class CompanyManagementGrpcIntegrationTest {
     @Autowired private CompanyQueryService queries;
     @Autowired private CompanySettingsService settingsService;
     @Autowired private com.sanigest.company.service.MonthClosingService monthClosing;
+    @Autowired private com.sanigest.company.service.TaxFilingService taxFilings;
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private MembershipManagementService members;
     @Autowired private CompanyInvitationService invitations;
@@ -156,7 +158,7 @@ class CompanyManagementGrpcIntegrationTest {
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
             new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
             mock(com.sanigest.company.service.SubscriptionBilling.class), mock(com.sanigest.company.service.CompanyActivity.class),
-            monthClosing);
+            monthClosing, taxFilings);
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
@@ -494,6 +496,31 @@ class CompanyManagementGrpcIntegrationTest {
             ReopenMonthRequest.newBuilder().setCompanyId(company).setMonth("2026-13").setReason("ya").build());
         assertEquals(Status.Code.INVALID_ARGUMENT, shape.getCode());
         assertEquals("month: Debe ser un mes AAAA-MM; reason: Debe tener entre 5 y 300 caracteres", shape.getDescription());
+    }
+
+    @Test
+    void aFilingIsMarkedAndUndoneOverGrpc() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        var today = java.time.LocalDate.now(java.time.ZoneId.of("America/Santo_Domingo"));
+        var month = java.time.YearMonth.from(today).minusMonths(1).toString();
+
+        var marked = call(owner, client::markTaxFiling, MarkTaxFilingRequest.newBuilder().setCompanyId(company)
+            .setMonth(month).setForm("IT1").setFiledOn(today.toString()).build());
+        assertEquals("IT1", marked.getFilings(0).getForm());
+        assertEquals(today.toString(), marked.getFilings(0).getFiledOn());
+        assertFalse(marked.getFilings(0).getActorName().isBlank());
+
+        var undone = call(owner, client::undoTaxFiling,
+            UndoTaxFilingRequest.newBuilder().setCompanyId(company).setMonth(month).setForm("IT1").build());
+        assertEquals(0, undone.getFilingsCount());
+        assertEquals(List.of(false, true), undone.getEventsList().stream().map(TaxFilingEvent::getFiled).toList());
+        assertEquals(undone, call(owner, client::getTaxFilings,
+            GetTaxFilingsRequest.newBuilder().setCompanyId(company).setMonth(month).build()));
+
+        var shape = failure(owner, client::markTaxFiling,
+            MarkTaxFilingRequest.newBuilder().setCompanyId(company).setMonth(month).setForm("609").setFiledOn("ayer").build());
+        assertEquals("filedOn: Debe ser una fecha AAAA-MM-DD; form: Debe ser 606, 607, 608 o IT1", shape.getDescription());
     }
 
     @Test
