@@ -71,5 +71,6 @@ Leer el documento del área antes de modificarla.
 - [product-api.md](product-api.md) — API de productos y servicios (catalog-service).
 
 ## Pruebas manuales
+- [manual-de-usuario.pdf](manual-de-usuario.pdf) — Cómo usar SaniGest desde cero: qué configurar, en qué orden y para qué sirve cada campo. Se genera desde [manual-de-usuario/](manual-de-usuario/manual.md).
 - [manual-de-pruebas.md](manual-de-pruebas.md) — Una empresa desde cero, paso a paso: qué hacer y qué debe verse en cada módulo y rol.
 - [postman.md](postman.md) y [SaniGest.postman_collection.json](SaniGest.postman_collection.json).
