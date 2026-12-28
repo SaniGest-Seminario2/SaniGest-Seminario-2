@@ -1,4 +1,5 @@
 /** Contrato de catalog-service, en docs/api/products.md: si cambia algo, actualizar ambos en el mismo PR. */
+import type { AdjustmentReason } from './adjustments'
 
 export type ProductType = 'PRODUCT' | 'SERVICE'
 export type StockStatus = 'AVAILABLE' | 'AT_MINIMUM' | 'LOW' | 'OUT_OF_STOCK'
@@ -86,7 +87,7 @@ export type ProductListItem = Pick<ProductDetail,
   'id' | 'sku' | 'name' | 'type' | 'category' | 'cost' | 'price' | 'minStock' | 'currentStock' | 'stockStatus' | 'status'>
 
 /** `OPENING`: existencias que ya tenía el producto cuando se activó el historial. */
-export type StockMovementKind = 'INITIAL' | 'OPENING' | 'PURCHASE' | 'SALES_INVOICE'
+export type StockMovementKind = 'INITIAL' | 'OPENING' | 'PURCHASE' | 'SALES_INVOICE' | 'ADJUSTMENT'
 
 /** Fila de `GET /products/{id}/stock-movements`, del más reciente al más antiguo. */
 export type StockMovement = {
@@ -95,14 +96,18 @@ export type StockMovement = {
   /** Con signo: positiva si entra, negativa si sale. */
   quantity: string
   stockAfter: string
-  /** Compra o factura que lo originó; `null` en `INITIAL` y `OPENING`. */
+  /** Compra, factura o ajuste que lo originó; `null` en `INITIAL` y `OPENING`. */
   documentId: string | null
   documentNumber: string | null
   occurredAt: string
+  /** Solo en `ADJUSTMENT`. */
+  reason: AdjustmentReason | null
+  notes: string | null
 }
 
 export const STOCK_MOVEMENT_LABELS: Readonly<Record<StockMovementKind, string>> = {
   INITIAL: 'Existencia inicial', OPENING: 'Saldo al activar el historial', PURCHASE: 'Compra recibida', SALES_INVOICE: 'Venta facturada',
+  ADJUSTMENT: 'Ajuste',
 }
 
 export type ProductSummary = { total: number; products: number; services: number; lowOrOutOfStock: number }

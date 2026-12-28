@@ -77,7 +77,7 @@ export function ProductsListRoute() {
 /** `#listado-articulos` de la maqueta (pages/productos.html): indicadores y listado con los filtros del servidor. */
 function ProductsListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCreate, canUpdate, canSeeCosts } = useProductsAccess()
+  const { canCreate, canUpdate, canSeeCosts, canAdjustStock } = useProductsAccess()
   const location = useLocation()
   const list = useListQueryParams<never, ProductFilters>({ filters: FILTERS })
   const { data, error, isFetching, refetch } = useGetProductsQuery({
@@ -89,10 +89,11 @@ function ProductsListPage() {
   return (
     <>
       <PageHeader title="Productos y servicios" description="Administra el catálogo de tu empresa."
-        actions={canCreate && (
+        actions={(canCreate || canAdjustStock) && (
           <>
-            <LinkButton to="/products/import" state={from}>Importar desde Excel</LinkButton>
-            <LinkButton variant="primary" to="/products/new" state={from}>+ Nuevo artículo</LinkButton>
+            {canAdjustStock && <LinkButton to="/products/count">Conteo físico</LinkButton>}
+            {canCreate && <LinkButton to="/products/import" state={from}>Importar desde Excel</LinkButton>}
+            {canCreate && <LinkButton variant="primary" to="/products/new" state={from}>+ Nuevo artículo</LinkButton>}
           </>
         )} />
       <Summary companyId={companyId} />

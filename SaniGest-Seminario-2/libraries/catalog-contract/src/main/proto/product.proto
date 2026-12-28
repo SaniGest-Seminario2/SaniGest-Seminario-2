@@ -32,6 +32,10 @@ service ProductService {
   // Historial de existencias de un artículo, del más reciente al más antiguo. Exige INVENTORY_READ. Solo lectura.
   // NOT_FOUND como en la ficha. Vacío si no controla existencias.
   rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);
+  // Corrige existencias con lo que se contó: un producto o un conteo de varios. Exige INVENTORY_MANAGE. Todo o nada, e
+  // idempotente por idempotency_key: repetirla devuelve el ajuste ya registrado. INVALID_ARGUMENT en
+  // lines[i].countedStock si las existencias ya no son expected_stock: se vendió o compró mientras se contaba.
+  rpc AdjustStock(AdjustStockRequest) returns (StockAdjustmentResponse);
   // Aparta existencias para una factura que se va a emitir. Exige INVOICES_CREATE. Todo o nada: si algún producto no
   // alcanza, no aparta nada y devuelve los faltantes. Idempotente por reservation_id: repetirla reemplaza la anterior.
   // El movimiento de stock con ese mismo id la consume; si no llega, caduca. Ver docs/stock-movements.md.
@@ -156,6 +160,37 @@ enum StockMovementKind {
   STOCK_MOVEMENT_KIND_OPENING = 2;            // Existencias que ya había al empezar a guardar el historial
   STOCK_MOVEMENT_KIND_PURCHASE = 3;           // Compra registrada con la mercancía recibida
   STOCK_MOVEMENT_KIND_SALES_INVOICE = 4;      // Factura emitida
+  STOCK_MOVEMENT_KIND_ADJUSTMENT = 5;         // Ajuste manual o conteo físico
+}
+
+enum StockAdjustmentReason {
+  STOCK_ADJUSTMENT_REASON_UNSPECIFIED = 0;    // Inválido en escrituras; en un movimiento, no es un ajuste
+  STOCK_ADJUSTMENT_REASON_COUNT = 1;          // Conteo físico
+  STOCK_ADJUSTMENT_REASON_DAMAGE = 2;         // Daño o vencimiento: solo resta
+  STOCK_ADJUSTMENT_REASON_LOSS = 3;           // Pérdida o robo: solo resta
+  STOCK_ADJUSTMENT_REASON_CORRECTION = 4;     // Corrección de un error
+}
+
+message AdjustStockRequest {
+  int64 company_id = 1;
+  string idempotency_key = 2;                 // UUID
+  StockAdjustmentReason reason = 3;
+  string notes = 4;                           // Máx. 500; obligatorio salvo en COUNT
+  repeated StockAdjustmentLine lines = 5;     // 1 a 200, sin productos repetidos
+}
+
+message StockAdjustmentLine {
+  string product_id = 1;                      // UUID de un producto que controla existencias
+  string expected_stock = 2;                  // Las existencias que vio quien contó
+  string counted_stock = 3;                   // Las que hay: pasan a ser las del producto. Iguales, solo en COUNT
+}
+
+message StockAdjustmentResponse {
+  string id = 1;                              // UUID
+  string number = 2;                          // AJU-000001
+  int32 counted_products = 3;
+  int32 changed_products = 4;                 // Los que tenían otra cantidad
+  google.protobuf.Timestamp created_at = 5;
 }
 
 message StockMovement {
@@ -163,9 +198,11 @@ message StockMovement {
   StockMovementKind kind = 2;
   string quantity = 3;                        // Con signo: "3" entrada, "-2.5" salida
   string stock_after = 4;                     // Existencias tras el movimiento (nunca negativas)
-  string document_id = 5;                     // UUID de la compra o factura; vacío en INITIAL y OPENING
-  string document_number = 6;                 // CMP-000001, FAC-000001; vacío si no hay documento
+  string document_id = 5;                     // UUID de la compra, la factura o el ajuste; vacío en INITIAL y OPENING
+  string document_number = 6;                 // CMP-000001, FAC-000001, AJU-000001; vacío si no hay documento
   google.protobuf.Timestamp occurred_at = 7;
+  StockAdjustmentReason adjustment_reason = 8; // Solo en ADJUSTMENT
+  string notes = 9;                           // Solo en ADJUSTMENT; vacío si no tiene
 }
 
 message ListStockMovementsResponse {

@@ -1,0 +1,158 @@
+package com.sanigest.catalog.service;
+
+import com.sanigest.catalog.dtos.AdjustStockCommand;
+import com.sanigest.catalog.dtos.StockAdjustment;
+import com.sanigest.catalog.enums.StockMovementKind;
+import com.sanigest.catalog.policy.StockAdjustmentPolicy;
+import com.sanigest.catalog.repository.ProductRepository;
+import com.sanigest.catalog.repository.StockHistory;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.ValidationErrors;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.IntStream;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Corrige existencias con lo contado (db/stock-adjustments.sql). Todo o nada.
+ * <ul>
+ *   <li>Bloquea los productos en orden de id, igual que {@link StockMovementService} y {@link StockReservationService}.</li>
+ *   <li>Si las existencias ya no son las que vio quien contó, rechaza la línea: escribir lo contado borraría la venta o la
+ *       compra que ocurrió mientras tanto.</li>
+ *   <li>También la rechaza si hay una factura cuyo movimiento aún no llega: esas unidades ya salieron, pero
+ *       {@code current_stock} todavía las cuenta, y se descontarían dos veces.</li>
+ *   <li>Sube {@code version}: una edición simultánea de la ficha falla en vez de pisar las existencias.</li>
+ * </ul>
+ */
+@Service
+public class StockAdjustmentService {
+
+    static final String NOT_TRACKED = "El producto no existe o no controla existencias";
+    static final String PENDING_SALE = "Hay una factura de este producto en proceso; espera unos segundos y vuelve a intentarlo";
+
+    private final JdbcClient jdbc;
+    private final ProductRepository products;
+    private final StockHistory history;
+
+    public StockAdjustmentService(JdbcClient jdbc, ProductRepository products, StockHistory history) {
+        this.jdbc = jdbc;
+        this.products = products;
+        this.history = history;
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT con {@code lines[i].countedStock: mensaje; ...} */
+    @Transactional
+    public StockAdjustment adjust(AdjustStockCommand command, UUID actorId) {
+        long companyId = command.companyId();
+        // Los ajustes de una empresa van de uno en uno: dos envíos con la misma clave no se cruzan.
+        products.lock("stock-adjustment-" + companyId);
+        var existing = find(companyId, command.idempotencyKey());
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        checkStock(command, now);
+
+        UUID id = UUID.randomUUID();
+        String number = nextNumber(companyId);
+        jdbc.sql("""
+                INSERT INTO stock_adjustments (id, company_id, number, reason, notes, idempotency_key, created_by, created_at)
+                VALUES (:id, :companyId, :number, :reason, :notes, :key, :actor, :now)
+                """)
+            .param("id", id).param("companyId", companyId).param("number", number)
+            .param("reason", command.reason().name())
+            .param("notes", command.notes(), java.sql.Types.VARCHAR)
+            .param("key", command.idempotencyKey()).param("actor", actorId).param("now", utc(now))
+            .update();
+        int changed = 0;
+        for (var line : command.lines()) {
+            jdbc.sql("""
+                    INSERT INTO stock_adjustment_lines (adjustment_id, product_id, expected_stock, counted_stock)
+                    VALUES (:id, :productId, :expected, :counted)
+                    """)
+                .param("id", id).param("productId", line.productId())
+                .param("expected", line.expected()).param("counted", line.counted())
+                .update();
+            BigDecimal difference = line.counted().subtract(line.expected());
+            if (difference.signum() == 0) continue;
+            jdbc.sql("UPDATE products SET current_stock = :stock, updated_at = :now, version = version + 1 WHERE id = :id")
+                .param("stock", line.counted()).param("now", utc(now)).param("id", line.productId()).update();
+            history.append(companyId, line.productId(), StockMovementKind.ADJUSTMENT, difference, line.counted(), id, number,
+                now);
+            changed++;
+        }
+        return new StockAdjustment(id, number, command.lines().size(), changed, now);
+    }
+
+    /** Bloquea los productos y comprueba que lo contado siga siendo comparable. Informa todas las líneas a la vez. */
+    private void checkStock(AdjustStockCommand command, Instant now) {
+        var errors = new ValidationErrors();
+        var lines = command.lines();
+        IntStream.range(0, lines.size()).boxed().sorted(Comparator.comparing(i -> lines.get(i).productId())).forEach(i -> {
+            var line = lines.get(i);
+            var stock = jdbc.sql("""
+                    SELECT current_stock FROM products
+                    WHERE id = :id AND company_id = :companyId AND track_inventory AND current_stock IS NOT NULL
+                    FOR UPDATE
+                    """)
+                .param("id", line.productId()).param("companyId", command.companyId())
+                .query(BigDecimal.class).optional();
+            if (stock.isEmpty()) {
+                errors.reject(StockAdjustmentPolicy.field(i), NOT_TRACKED);
+            } else if (stock.get().compareTo(line.expected()) != 0) {
+                errors.reject(StockAdjustmentPolicy.field(i), "Las existencias cambiaron a "
+                    + stock.get().stripTrailingZeros().toPlainString() + " mientras contabas; vuelve a contar");
+            } else if (hasPendingSale(line.productId(), now)) {
+                errors.reject(StockAdjustmentPolicy.field(i), PENDING_SALE);
+            }
+        });
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+    }
+
+    private boolean hasPendingSale(UUID productId, Instant now) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM stock_reservations WHERE product_id = :id AND expires_at > :now)")
+            .param("id", productId).param("now", utc(now)).query(Boolean.class).single();
+    }
+
+    private Optional<StockAdjustment> find(long companyId, UUID idempotencyKey) {
+        return jdbc.sql("""
+                SELECT a.id, a.number, a.created_at, count(*) AS counted,
+                       count(*) FILTER (WHERE l.counted_stock <> l.expected_stock) AS changed
+                FROM stock_adjustments a JOIN stock_adjustment_lines l ON l.adjustment_id = a.id
+                WHERE a.company_id = :companyId AND a.idempotency_key = :key
+                GROUP BY a.id
+                """)
+            .param("companyId", companyId).param("key", idempotencyKey)
+            .query((rs, row) -> new StockAdjustment(rs.getObject("id", UUID.class), rs.getString("number"),
+                rs.getInt("counted"), rs.getInt("changed"), rs.getObject("created_at", OffsetDateTime.class).toInstant()))
+            .optional();
+    }
+
+    /** {@code AJU-000001}. Si la transacción se revierte, el número no se consume. */
+    private String nextNumber(long companyId) {
+        long value = jdbc.sql("""
+                INSERT INTO stock_adjustment_sequences (company_id, last_value) VALUES (:companyId, 1)
+                ON CONFLICT (company_id) DO UPDATE SET last_value = stock_adjustment_sequences.last_value + 1
+                RETURNING last_value
+                """)
+            .param("companyId", companyId).query(Long.class).single();
+        return "AJU-" + String.format("%06d", value);
+    }
+
+    private static OffsetDateTime utc(Instant instant) {
+        return instant.atOffset(ZoneOffset.UTC);
+    }
+}

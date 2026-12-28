@@ -12,6 +12,8 @@ export type ProductsAccess = {
   canSeeCosts: boolean
   /** Además de leer, tiene `INVENTORY_READ`: historial de existencias. */
   canSeeHistory: boolean
+  /** Además de leer, tiene `INVENTORY_MANAGE` (OWNER, ADMIN y PURCHASING_MANAGER): ajustes y conteo físico. */
+  canAdjustStock: boolean
   /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
   isLoading: boolean
 }
@@ -27,6 +29,7 @@ export function useProductsAccess(): ProductsAccess {
   const canUpdateProducts = usePermission('PRODUCTS_UPDATE')
   const canReadCosts = usePermission('PRODUCTS_COST_READ')
   const canReadInventory = usePermission('INVENTORY_READ')
+  const canManageInventory = usePermission('INVENTORY_MANAGE')
   const { isLoading } = useActivePermissions()
   return {
     canRead: featureFlags.products && canReadProducts,
@@ -34,6 +37,7 @@ export function useProductsAccess(): ProductsAccess {
     canUpdate: featureFlags.products && canUpdateProducts,
     canSeeCosts: featureFlags.products && canReadProducts && canReadCosts,
     canSeeHistory: featureFlags.products && canReadProducts && canReadInventory,
+    canAdjustStock: featureFlags.products && canReadProducts && canManageInventory,
     isLoading,
   }
 }

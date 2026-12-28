@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { faBox, faBriefcase } from '@fortawesome/free-solid-svg-icons'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { Link, useLocation, useParams } from 'react-router'
@@ -12,7 +13,8 @@ import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { BackLink, Alert, Icon, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { BackLink, Alert, Button, Icon, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { AdjustStockModal } from './AdjustStockModal'
 import { useGetProductQuery } from './api/productsApi'
 import { formatMargin } from './model/pricing'
 import { useProductsAccess } from './model/productsAccess'
@@ -103,6 +105,7 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
       if (!p.trackInventory) return <p>Este artículo no controla existencias.</p>
       return (
         <>
+          <StockAdjustment product={p} />
           <Field label="Existencias" value={quantity(p.currentStock)} />
           <Field label="Stock mínimo" value={quantity(p.minStock)} />
           <Field label="Stock máximo" value={quantity(p.maxStock)} />
@@ -131,6 +134,21 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
         </>
       )
   }
+}
+
+/** "Ajustar existencias", para quien tiene `INVENTORY_MANAGE`. */
+function StockAdjustment({ product }: { product: ProductDetail }) {
+  const { canAdjustStock } = useProductsAccess()
+  const [open, setOpen] = useState(false)
+  const [adjusted, setAdjusted] = useState<string | null>(null)
+  if (!canAdjustStock) return null
+  return (
+    <div className={record.wide}>
+      {adjusted && <Alert variant="success">Ajuste {adjusted} registrado</Alert>}
+      <Button variant="secondary" onClick={() => setOpen(true)}>Ajustar existencias</Button>
+      <AdjustStockModal open={open} product={product} onClose={() => setOpen(false)} onAdjusted={setAdjusted} />
+    </div>
+  )
 }
 
 /** El nombre lo da la API de productos; si no lo trae (el mock no conoce los proveedores), se pide a la de proveedores. */

@@ -436,7 +436,27 @@ SaniGest muestra el precio final con ITBIS y tu margen antes de guardar. Pulsa *
 
 > **Si tu precio ya incluye el ITBIS del 18%,** divídelo entre 1.18. Ejemplo: 708.00 ÷ 1.18 = 600.00.
 
-**Las existencias no se cambian a mano.** Suben con las compras recibidas y las devoluciones, y bajan con las ventas. En la ficha, la pestaña **Historial** muestra cada movimiento. Por eso conviene contar bien antes de escribir la existencia inicial.
+**Las existencias cambian solas.** Suben con las compras recibidas y las devoluciones, y bajan con las ventas. En la ficha, la pestaña **Historial** muestra cada movimiento.
+
+**Si lo que hay no coincide con SaniGest,** corrígelo. Pueden hacerlo el propietario, el administrador y quien tenga el rol Compras.
+
+Un solo producto:
+
+1. Abre la ficha del producto y pulsa **Inventario**.
+2. Pulsa **Ajustar existencias**.
+3. Elige el **Motivo**: conteo físico, daño o vencimiento, pérdida o robo, o corrección de un error.
+4. En **Existencias reales** escribe cuánto hay. Ejemplo: 10.
+5. En **Explicación** escribe qué pasó. Es obligatoria, salvo en un conteo físico.
+6. Pulsa **Guardar ajuste**.
+
+Varios productos a la vez:
+
+1. En **Productos y servicios** pulsa **Conteo físico**.
+2. Escribe en **Contado** cuánto hay de cada producto. Los que dejes vacíos no cambian.
+3. Revisa las diferencias en **Resumen del conteo**.
+4. Pulsa **Registrar conteo**.
+
+> **Si alguien vende o compra un producto mientras cuentas,** SaniGest no registra el conteo y marca ese producto. Cuéntalo de nuevo y vuelve a pulsar **Registrar conteo**.
 
 ## 7.4 Subir datos desde Excel
 
@@ -943,7 +963,6 @@ Para que no lo busques:
 - Emitir facturas solo, sin que una persona las confirme.
 - Avisar cuando se crea un borrador recurrente.
 - Enviar cotizaciones por correo.
-- Corregir existencias por conteo físico, pérdida o daño.
 - Editar los datos de la empresa después de registrarla.
 - Nómina, contabilidad completa, varios almacenes o sucursales.
 

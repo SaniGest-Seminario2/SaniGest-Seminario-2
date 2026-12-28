@@ -12,6 +12,11 @@ CREATE TABLE IF NOT EXISTS stock_movements (
     occurred_at     TIMESTAMPTZ NOT NULL
 );
 
+-- Una tabla creada antes de los ajustes conserva su lista de valores: se reemplaza.
+ALTER TABLE stock_movements DROP CONSTRAINT IF EXISTS stock_movements_kind_check;
+ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_kind_check
+    CHECK (kind IN ('INITIAL', 'OPENING', 'PURCHASE', 'SALES_INVOICE', 'ADJUSTMENT'));
+
 CREATE INDEX IF NOT EXISTS ix_stock_movements_product ON stock_movements (company_id, product_id, id DESC);
 
 -- Productos anteriores a esta tabla: parten de las existencias que tenian. Los nuevos ya registran su existencia

@@ -11,12 +11,15 @@ import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
+import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovement;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.ProductDetailBody;
 import com.sanigest.gateway.dtos.ProductListItemBody;
 import com.sanigest.gateway.dtos.ProductSummaryBody;
+import com.sanigest.gateway.dtos.StockAdjustmentBody;
 import com.sanigest.gateway.dtos.StockMovementBody;
 
 import io.grpc.Status;
@@ -38,6 +41,7 @@ public final class ProductRestMapper {
         + "PROJECT";
     public static final String STATUSES = "ACTIVE, INACTIVE";
     public static final String STOCK_STATUSES = "AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK";
+    public static final String ADJUSTMENT_REASONS = "COUNT, DAMAGE, LOSS, CORRECTION";
     public static final String SORTS = "name,asc, createdAt,desc";
 
     private static final String TYPE = "PRODUCT_TYPE_";
@@ -46,6 +50,7 @@ public final class ProductRestMapper {
     private static final String STATUS = "PRODUCT_STATUS_";
     private static final String STOCK_STATUS = "STOCK_STATUS_";
     private static final String MOVEMENT_KIND = "STOCK_MOVEMENT_KIND_";
+    private static final String ADJUSTMENT_REASON = "STOCK_ADJUSTMENT_REASON_";
     private static final String UNSPECIFIED = "UNSPECIFIED";
 
     private ProductRestMapper() {}
@@ -68,6 +73,15 @@ public final class ProductRestMapper {
 
     public static StockStatus parseStockStatus(String value) {
         return parse(value, STOCK_STATUS, StockStatus.class);
+    }
+
+    public static StockAdjustmentReason parseAdjustmentReason(String value) {
+        return parse(value, ADJUSTMENT_REASON, StockAdjustmentReason.class);
+    }
+
+    public static StockAdjustmentBody adjustment(StockAdjustmentResponse r) {
+        return new StockAdjustmentBody(r.getId(), r.getNumber(), r.getCountedProducts(), r.getChangedProducts(),
+            instant(r.getCreatedAt()));
     }
 
     /** Orden REST ({@code campo,dirección}) → contrato. */
@@ -109,7 +123,7 @@ public final class ProductRestMapper {
     private static StockMovementBody movement(StockMovement m) {
         return new StockMovementBody(m.getId(), domainName(m.getKind(), MOVEMENT_KIND), m.getQuantity(),
             m.getStockAfter(), emptyToNull(m.getDocumentId()), emptyToNull(m.getDocumentNumber()),
-            instant(m.getOccurredAt()));
+            instant(m.getOccurredAt()), optionalName(m.getAdjustmentReason(), ADJUSTMENT_REASON), emptyToNull(m.getNotes()));
     }
 
     public static ProductSummaryBody summary(ProductSummaryResponse r) {

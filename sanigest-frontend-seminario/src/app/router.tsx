@@ -18,6 +18,7 @@ import { ImportProductsRoute } from '@/features/products/ImportProductsPage'
 import { NewProductRoute } from '@/features/products/NewProductPage'
 import { ProductDetailRoute } from '@/features/products/ProductDetailPage'
 import { ProductsListRoute } from '@/features/products/ProductsListPage'
+import { StockCountRoute } from '@/features/products/StockCountPage'
 import { EditPurchaseRoute } from '@/features/purchases/EditPurchasePage'
 import { NewPurchaseRoute } from '@/features/purchases/NewPurchasePage'
 import { PurchaseDetailRoute } from '@/features/purchases/PurchaseDetailPage'
@@ -144,6 +145,7 @@ export const routes: RouteObject[] = [
               // Detrás de VITE_FEATURE_PRODUCTS: con el flag apagado responde "Página no encontrada".
               { path: 'products', element: <ProductsListRoute /> },
               { path: 'products/new', element: <NewProductRoute /> },
+              { path: 'products/count', element: <StockCountRoute /> },
               { path: 'products/import', element: <ImportProductsRoute /> },
               { path: 'products/:productId', element: <ProductDetailRoute /> },
               { path: 'products/:productId/edit', element: <EditProductRoute /> },

@@ -27,6 +27,7 @@ Frontend ─▶ Gateway (REST, solo forma) ─gRPC─▶ Catalog Service
 | `POST /products/import` | `PRODUCTS_CREATE` | 200 "Archivo comprobado" o "Importación completada" |
 | `GET /products/{productId}` | `PRODUCTS_READ` | 200 "Artículo obtenido" |
 | `GET /products/{productId}/stock-movements` | `INVENTORY_READ` | 200 "Movimientos obtenidos" |
+| `POST /products/stock-adjustments` | `INVENTORY_MANAGE` | 201 "Existencias ajustadas" |
 | `PUT /products/{productId}` | `PRODUCTS_UPDATE` | 200 "Artículo actualizado correctamente" |
 
 `PRODUCTS_READ` lo tienen todos los roles; `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER
@@ -113,7 +114,7 @@ Cuerpo: el del alta **sin** `initialStock` y con `version` (entero obligatorio, 
 
 - **Reemplaza** todos los campos editables: un opcional que no se envía queda vacío, y sin `sku` se genera otro.
 - `type` no cambia. `trackInventory` no se desactiva mientras haya existencias; al activarlo se parte de 0.
-- Las existencias no se editan aquí: cambiarán con los movimientos de inventario (pendiente).
+- Las existencias no se editan aquí: cambian con los movimientos de inventario y los [ajustes](#ajustes-y-conteo-físico).
 - La fila se bloquea (`FOR UPDATE`) y cada cambio incrementa `version`. Guardar sin cambios no escribe.
 - `mainSupplierId` solo se comprueba si cambia: conservarlo no depende de Purchasing Service.
 
@@ -141,14 +142,47 @@ totalElements, totalPages}`. Cada item:
 | Campo | Significado |
 |---|---|
 | `id` | Identificador del movimiento |
-| `kind` | `INITIAL` (existencia inicial del alta), `OPENING` (existencias que ya tenía al activarse el historial), `PURCHASE` (compra registrada con recepción completa, o cada recepción posterior), `SALES_INVOICE` (factura emitida) |
+| `kind` | `INITIAL` (existencia inicial del alta), `OPENING` (existencias que ya tenía al activarse el historial), `PURCHASE` (compra registrada con recepción completa, o cada recepción posterior), `SALES_INVOICE` (factura emitida), `ADJUSTMENT` (ajuste o conteo físico) |
 | `quantity` | Cantidad con signo: positiva si entra, negativa si sale |
 | `stockAfter` | Existencias después del movimiento |
-| `documentId`, `documentNumber` | Compra o factura de origen; `null` en `INITIAL` y `OPENING` |
+| `documentId`, `documentNumber` | Compra, factura o ajuste de origen; `null` en `INITIAL` y `OPENING` |
+| `reason`, `notes` | Motivo y explicación de un ajuste; `null` en los demás |
 | `occurredAt` | Instante ISO-8601 en UTC |
 
 404 en los mismos casos que la ficha. Las compras y las facturas llegan por Kafka
 ([stock-movements.md](stock-movements.md)), así que pueden tardar unos segundos en aparecer.
+
+## Ajustes y conteo físico
+
+`POST /products/stock-adjustments`, con `Idempotency-Key` (UUID) obligatoria. Corrige un producto o registra un conteo de
+varios. Todo o nada. Cada ajuste lleva su número por empresa (`AJU-000001`), guarda quién lo hizo y es inmutable: un error se
+corrige con otro ajuste.
+
+```json
+{
+  "reason": "DAMAGE", "notes": "Dos cajas mojadas",
+  "lines": [{ "productId": "…", "expectedStock": "12", "countedStock": "10" }]
+}
+```
+
+| Campo | Regla |
+|---|---|
+| `reason` | `COUNT` (conteo físico), `DAMAGE` (daño o vencimiento), `LOSS` (pérdida o robo) o `CORRECTION` (error de registro) |
+| `notes` | ≤ 500. Obligatorio salvo en `COUNT` |
+| `lines` | 1–200, sin productos repetidos; cada producto controla existencias |
+| `expectedStock` | Las existencias que vio quien contó |
+| `countedStock` | Las que hay: pasan a ser las del producto. Iguales solo en `COUNT`; menores en `DAMAGE` y `LOSS` |
+
+Respuesta: `{ id, number, countedProducts, changedProducts, createdAt }`. Lo que coincide queda guardado como contado, sin
+movimiento en el historial.
+
+400 en `lines[i].countedStock`, sin registrar nada, si:
+
+- las existencias ya no son `expectedStock`: se vendió o compró mientras se contaba, y escribir lo contado borraría ese movimiento;
+- hay una factura del producto cuyo movimiento aún no llega (una [reserva](stock-movements.md#reserva-de-existencias-al-emitir)
+  vigente): esas unidades se descontarían dos veces. Suele durar segundos; una reserva huérfana, hasta 24 h.
+
+Un ajuste no cambia el estado de resultados ni los reportes de la DGII: la pérdida de mercancía no se registra como gasto.
 
 ## Errores
 

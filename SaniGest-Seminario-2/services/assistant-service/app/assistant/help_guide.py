@@ -53,6 +53,12 @@ ARTICLES: tuple[Article, ...] = (
         En "Productos y servicios" pulsa "+ Nuevo artículo". Indica tipo, nombre, costo, precio de venta sin ITBIS y la
         tasa de ITBIS. Si dejas vacío el SKU, se genera solo. Con "Controlar existencias" se pide la existencia inicial
         y el stock mínimo, que es el que activa el aviso de stock bajo."""),
+    _article("ajustar_existencias", "¿Cómo corrijo las existencias o hago un conteo físico?",
+             {"INVENTORY_MANAGE", "PRODUCTS_READ"}, "/products/count", "Conteo físico", """
+        Para varios productos, en "Productos y servicios" pulsa "Conteo físico", escribe cuánto hay de cada uno y pulsa
+        "Registrar conteo". Los que dejes vacíos no cambian. Para uno solo, abre su ficha, entra en "Inventario" y pulsa
+        "Ajustar existencias": pide el motivo y una explicación. Si alguien vende o compra el producto mientras cuentas,
+        SaniGest te pide contarlo de nuevo. El cambio queda en el "Historial" de la ficha."""),
     _article("registrar_movimiento", "¿Cómo registro un ingreso o un gasto manual?", {"FINANCE_READ", "FINANCE_MANAGE"},
              "/movements", "Ingresos y egresos", """
         En "Ingresos y egresos" pulsa "+ Nuevo movimiento". Elige si es ingreso, egreso o transferencia interna e

@@ -3,25 +3,23 @@ import { Link } from 'react-router'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { formatDateTime } from '@/shared/lib/formatDate'
-import { formatQuantity } from '@/shared/lib/quantity'
+import { formatQuantity, formatSignedQuantity } from '@/shared/lib/quantity'
 import { DataTable, Pagination, type Column } from '@/shared/ui'
 import { useGetStockMovementsQuery } from './api/productsApi'
+import { ADJUSTMENT_REASON_LABELS } from './model/adjustments'
 import { STOCK_MOVEMENT_LABELS, type StockMovement } from './model/types'
 
 const PAGE_SIZE = 20
 const NO_MOVEMENTS = 'Aún no hay movimientos de existencias.'
-const HISTORY_HINT = 'Las existencias suben al recibir una compra o la devolución de un cliente, y bajan al emitir una factura o devolver mercancía a un proveedor.'
+const HISTORY_HINT = 'Las existencias suben al recibir una compra o la devolución de un cliente, y bajan al emitir una factura o devolver mercancía a un proveedor. También cambian con los ajustes y los conteos físicos.'
 /** Una nota devuelve existencias con la factura o la compra como documento, en el sentido contrario al habitual. */
-function movementLabel({ kind, quantity }: StockMovement): string {
+function movementLabel({ kind, quantity, reason, notes }: StockMovement): string {
+  if (kind === 'ADJUSTMENT' && reason) return `Ajuste: ${ADJUSTMENT_REASON_LABELS[reason]}${notes ? ` — ${notes}` : ''}`
   const out = quantity.startsWith('-')
   if (kind === 'SALES_INVOICE' && !out) return 'Devolución de venta'
   if (kind === 'PURCHASE' && out) return 'Devolución a proveedor'
   return STOCK_MOVEMENT_LABELS[kind]
 }
-
-/** `"-2.5"` → `"−2.5"`; `"120"` → `"+120"`. */
-const signedQuantity = (value: string) =>
-  (value.startsWith('-') ? `−${formatQuantity(value.slice(1))}` : `+${formatQuantity(value)}`)
 
 /** Movimientos de existencias de un producto, del más reciente al más antiguo. */
 export function StockHistory({ companyId, id }: { companyId: number; id: string }) {
@@ -32,7 +30,7 @@ export function StockHistory({ companyId, id }: { companyId: number; id: string 
     { key: 'date', header: 'Fecha', render: (m) => formatDateTime(m.occurredAt) },
     { key: 'kind', header: 'Movimiento', render: movementLabel },
     { key: 'document', header: 'Documento', render: (m) => <DocumentLink movement={m} /> },
-    { key: 'quantity', header: 'Cantidad', render: (m) => signedQuantity(m.quantity) },
+    { key: 'quantity', header: 'Cantidad', render: (m) => formatSignedQuantity(m.quantity) },
     { key: 'stockAfter', header: 'Existencias', align: 'end', render: (m) => formatQuantity(m.stockAfter) },
   ]
   return (

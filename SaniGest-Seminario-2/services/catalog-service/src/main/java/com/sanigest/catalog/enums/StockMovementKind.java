@@ -9,5 +9,7 @@ public enum StockMovementKind {
     /** Compra registrada con la mercancía recibida. */
     PURCHASE,
     /** Factura emitida. */
-    SALES_INVOICE
+    SALES_INVOICE,
+    /** Ajuste manual o conteo físico. */
+    ADJUSTMENT
 }

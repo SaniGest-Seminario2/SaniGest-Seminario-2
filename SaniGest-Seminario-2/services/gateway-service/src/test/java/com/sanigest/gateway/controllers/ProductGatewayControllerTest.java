@@ -264,6 +264,35 @@ class ProductGatewayControllerTest {
             .expectStatus().isBadRequest();
     }
 
+    @Test
+    void adjustsStockWithItsIdempotencyKey() {
+        var body = Map.<String, Object>of("reason", "LOSS", "notes", " Robo ", "lines",
+            List.of(Map.of("productId", PRODUCT_ID, "expectedStock", "3", "countedStock", "2.5")));
+        web.post().uri(COLLECTION + "/stock-adjustments").header("Authorization", TOKEN).header("Idempotency-Key", SUPPLIER_ID)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
+            .expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.number").isEqualTo("AJU-000001")
+            .jsonPath("$.data.changedProducts").isEqualTo(1);
+        assertEquals(AdjustStockRequest.newBuilder().setCompanyId(10).setIdempotencyKey(SUPPLIER_ID)
+            .setReason(StockAdjustmentReason.STOCK_ADJUSTMENT_REASON_LOSS).setNotes("Robo")
+            .addLines(StockAdjustmentLine.newBuilder().setProductId(PRODUCT_ID).setExpectedStock("3").setCountedStock("2.5"))
+            .build(), received.getLast());
+    }
+
+    @Test
+    void rejectsAMalformedAdjustmentWithoutCallingTheService() {
+        send("POST", COLLECTION + "/stock-adjustments", Map.of("reason", "GIFT", "lines",
+            List.of(Map.of("productId", "x", "expectedStock", "3", "quantity", "2"))))
+            .expectStatus().isBadRequest().expectBody().jsonPath("$.data").value(data -> {
+                var text = data.toString();
+                for (var field : List.of("Idempotency-Key: Es obligatorio", "reason: ", "lines[0].productId: ",
+                        "lines[0].quantity: campo no permitido", "lines[0].countedStock: Es obligatorio")) {
+                    assertTrue(text.contains(field), text);
+                }
+            });
+        assertTrue(received.isEmpty());
+    }
+
     private final class Backend extends ProductServiceGrpc.ProductServiceImplBase {
 
         @Override
@@ -286,6 +315,12 @@ class ProductGatewayControllerTest {
         @Override
         public void updateProduct(UpdateProductRequest request, StreamObserver<ProductResponse> observer) {
             respond(request, detail(request.getProduct(), request.getVersion() + 1), observer);
+        }
+
+        @Override
+        public void adjustStock(AdjustStockRequest request, StreamObserver<StockAdjustmentResponse> observer) {
+            respond(request, StockAdjustmentResponse.newBuilder().setId(PRODUCT_ID).setNumber("AJU-000001")
+                .setCountedProducts(1).setChangedProducts(1).build(), observer);
         }
 
         @Override

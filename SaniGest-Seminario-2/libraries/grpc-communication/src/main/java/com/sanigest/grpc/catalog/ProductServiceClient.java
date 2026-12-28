@@ -1,5 +1,6 @@
 package com.sanigest.grpc.catalog;
 
+import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
@@ -15,6 +16,7 @@ import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockResponse;
+import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
@@ -104,6 +106,12 @@ public class ProductServiceClient {
     public void updateProduct(UpdateProductRequest request, String authorization,
             StreamObserver<ProductResponse> observer) {
         authenticatedStub(authorization).updateProduct(request, observer);
+    }
+
+    /** Escritura idempotente por {@code idempotency_key}. */
+    public void adjustStock(AdjustStockRequest request, String authorization,
+            StreamObserver<StockAdjustmentResponse> observer) {
+        authenticatedStub(authorization).adjustStock(request, observer);
     }
 
     /** Lectura del historial de existencias de un artículo. */

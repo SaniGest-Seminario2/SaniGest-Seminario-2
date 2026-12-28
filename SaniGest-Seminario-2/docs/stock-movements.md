@@ -32,6 +32,9 @@ cantidad del documento y las existencias resultantes. También se guarda la exis
 que ya tenían existencias al activarse el historial parten de un movimiento `OPENING` (`db/stock-history.sql`). Se consulta
 con `GET /products/{productId}/stock-movements` ([product-api.md](product-api.md)).
 
+Los [ajustes y conteos físicos](product-api.md#ajustes-y-conteo-físico) (`ADJUSTMENT`) los registra Catalog Service directamente, sin
+Kafka.
+
 ## Reserva de existencias al emitir
 
 `InvoiceFacade` (Billing) rechaza con `INVALID_ARGUMENT` la emisión de una factura si un producto que controla

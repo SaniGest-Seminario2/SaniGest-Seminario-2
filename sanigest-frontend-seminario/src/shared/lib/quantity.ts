@@ -64,3 +64,7 @@ export function formatQuantity(value: string): string {
   const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   return fraction ? `${grouped}.${fraction}` : grouped
 }
+
+/** `"-2.5"` → `"−2.5"`; `"120"` → `"+120"`; `"0"` → `"0"`. */
+export const formatSignedQuantity = (value: string) =>
+  (value.startsWith('-') ? `−${formatQuantity(value.slice(1))}` : value === '0' ? value : `+${formatQuantity(value)}`)

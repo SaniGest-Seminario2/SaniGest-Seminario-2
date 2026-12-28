@@ -3,12 +3,14 @@ package com.sanigest.catalog.service;
 import com.sanigest.catalog.client.CompanyPermissionClient;
 import com.sanigest.catalog.client.CurrentUserResolver;
 import com.sanigest.catalog.client.SupplierClient;
+import com.sanigest.catalog.dtos.AdjustStockCommand;
 import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductDetail;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
+import com.sanigest.catalog.dtos.StockAdjustment;
 import com.sanigest.catalog.dtos.StockMovement;
 import com.sanigest.catalog.dtos.StockMovementQuery;
 import com.sanigest.catalog.dtos.StockReservation;
@@ -16,6 +18,7 @@ import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.CatalogPermission;
 import com.sanigest.catalog.policy.ProductPolicy;
+import com.sanigest.catalog.policy.StockAdjustmentPolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
@@ -45,14 +48,16 @@ public class ProductFacade {
     private final SupplierClient suppliers;
     private final ProductService service;
     private final StockReservationService reservations;
+    private final StockAdjustmentService adjustments;
 
     public ProductFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions, SupplierClient suppliers,
-            ProductService service, StockReservationService reservations) {
+            ProductService service, StockReservationService reservations, StockAdjustmentService adjustments) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.suppliers = suppliers;
         this.service = service;
         this.reservations = reservations;
+        this.adjustments = adjustments;
     }
 
     public ProductDetail create(CreateProductCommand command, String authorization) {
@@ -129,6 +134,14 @@ public class ProductFacade {
         }
         var product = service.update(command);
         return new ProductDetail(product, displayName(product, authorization), true);
+    }
+
+    /** Ajuste o conteo físico: exige {@code INVENTORY_MANAGE} y guarda quién lo hizo. */
+    public StockAdjustment adjustStock(AdjustStockCommand command, String authorization) {
+        StockAdjustmentPolicy.check(command);
+        var actor = currentUser.resolve(authorization);
+        require(command.companyId(), CatalogPermission.INVENTORY_MANAGE, authorization);
+        return adjustments.adjust(command, actor.userId());
     }
 
     /** @return lo disponible de cada producto que no alcanza; vacío si quedó reservado */

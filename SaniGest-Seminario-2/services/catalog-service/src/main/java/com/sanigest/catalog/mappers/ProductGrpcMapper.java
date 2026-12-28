@@ -11,12 +11,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import com.google.protobuf.Timestamp;
 import com.sanigest.catalog.client.SupplierClient;
+import com.sanigest.catalog.dtos.AdjustStockCommand;
 import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductDetail;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
+import com.sanigest.catalog.dtos.StockAdjustment;
 import com.sanigest.catalog.dtos.StockMovement;
 import com.sanigest.catalog.dtos.StockMovementQuery;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
@@ -26,10 +28,12 @@ import com.sanigest.catalog.enums.ProductSort;
 import com.sanigest.catalog.enums.ProductStatus;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.ProductUnit;
+import com.sanigest.catalog.enums.StockAdjustmentReason;
 import com.sanigest.catalog.enums.StockStatus;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.policy.ProductPricing;
 import com.sanigest.catalog.service.ProductService;
+import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsResponse;
@@ -41,6 +45,7 @@ import com.sanigest.contract.catalog.v1.PageInfo;
 import com.sanigest.contract.catalog.v1.ProductListItem;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.ErrorCode;
@@ -52,6 +57,8 @@ import jakarta.validation.Validator;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -205,6 +212,47 @@ public class ProductGrpcMapper {
         return new StockReservation(request.getCompanyId(), id, quantities);
     }
 
+    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    public AdjustStockCommand toCommand(AdjustStockRequest request) {
+        if (request.getCompanyId() <= 0) {
+            throw CommonErrors.invalidCompanyId();
+        }
+        var errors = new ValidationErrors();
+        UUID key = parseUuid(request.getIdempotencyKey());
+        if (key == null) errors.reject("Idempotency-Key", "Debe ser un UUID");
+        var reason = toDomain(StockAdjustmentReason.class, request.getReason(), "STOCK_ADJUSTMENT_REASON_", null, "reason", errors);
+        if (reason == null && !errors.hasErrors()) errors.reject("reason", REQUIRED);
+        String notes = blankToNull(request.getNotes());
+        if (notes != null && notes.length() > AdjustStockCommand.MAX_NOTES) {
+            errors.reject("notes", "No debe superar " + AdjustStockCommand.MAX_NOTES + " caracteres");
+        }
+        if (request.getLinesCount() == 0 || request.getLinesCount() > AdjustStockCommand.MAX_LINES) {
+            errors.reject("lines", "Debe tener entre 1 y " + AdjustStockCommand.MAX_LINES + " elementos");
+        }
+        var lines = new ArrayList<AdjustStockCommand.Line>();
+        var seen = new HashSet<UUID>();
+        for (int i = 0; i < request.getLinesCount(); i++) {
+            var line = request.getLines(i);
+            String path = "lines[" + i + "].";
+            UUID productId = parseUuid(line.getProductId());
+            if (productId == null) errors.reject(path + "productId", "Debe ser un UUID");
+            else if (!seen.add(productId)) errors.reject(path + "productId", "Está repetido");
+            lines.add(new AdjustStockCommand.Line(productId,
+                requiredQuantity(line.getExpectedStock(), path + "expectedStock", errors),
+                requiredQuantity(line.getCountedStock(), path + "countedStock", errors)));
+        }
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+        return new AdjustStockCommand(request.getCompanyId(), key, reason, notes, lines);
+    }
+
+    public StockAdjustmentResponse toResponse(StockAdjustment adjustment) {
+        return StockAdjustmentResponse.newBuilder().setId(adjustment.id().toString()).setNumber(adjustment.number())
+            .setCountedProducts(adjustment.counted()).setChangedProducts(adjustment.changed())
+            .setCreatedAt(timestamp(adjustment.createdAt())).build();
+    }
+
     public UUID toReservationId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
@@ -237,6 +285,9 @@ public class ProductGrpcMapper {
             .setDocumentId(m.documentId() == null ? "" : m.documentId().toString())
             .setDocumentNumber(orEmpty(m.documentNumber()))
             .setOccurredAt(timestamp(m.occurredAt()))
+            .setAdjustmentReason(com.sanigest.contract.catalog.v1.StockAdjustmentReason.valueOf(
+                "STOCK_ADJUSTMENT_REASON_" + nameOrUnspecified(m.reason())))
+            .setNotes(orEmpty(m.notes()))
             .build();
     }
 
@@ -362,6 +413,11 @@ public class ProductGrpcMapper {
             return null;
         }
         return parsed;
+    }
+
+    private static BigDecimal requiredQuantity(String value, String field, ValidationErrors errors) {
+        if (value.isBlank()) errors.reject(field, REQUIRED);
+        return quantity(value, field, errors);
     }
 
     private static UUID supplierId(String value, ValidationErrors errors) {
