@@ -41,12 +41,12 @@ const ROWS: readonly Column<Row606>[] = [
   { key: 'supplier', header: 'Proveedor', render: (r) => <>{r.supplierName}<small className={styles.detail}>{r.taxId ?? 'Sin RNC'}</small></> },
   { key: 'date', header: 'Fecha', render: (r) => formatBusinessDate(r.documentDate) },
   { key: 'type', header: 'Tipo de gasto', render: (r) => costTypeLabel(r.costType) },
-  { key: 'services', header: 'Servicios', render: (r) => formatMoneyAmount(r.services) },
-  { key: 'goods', header: 'Bienes', render: (r) => formatMoneyAmount(r.goods) },
+  { key: 'services', header: 'Servicios', align: 'end', render: (r) => formatMoneyAmount(r.services) },
+  { key: 'goods', header: 'Bienes', align: 'end', render: (r) => formatMoneyAmount(r.goods) },
   { key: 'itbis', header: 'ITBIS', render: (r) => <>{formatMoneyAmount(r.itbis)}{parts(r, ITBIS_PARTS)}</> },
   { key: 'taxes', header: 'Otros impuestos y propina', render: (r) => <>{formatMoneyAmount(addedTaxes(r.taxes))}{parts(r, ADDED_TAXES)}</> },
-  { key: 'itbisWithheld', header: 'ITBIS retenido', render: (r) => formatMoneyAmount(r.itbisWithheld) },
-  { key: 'isrWithheld', header: 'ISR retenido', render: (r) => formatMoneyAmount(r.isrWithheld) },
+  { key: 'itbisWithheld', header: 'ITBIS retenido', align: 'end', render: (r) => formatMoneyAmount(r.itbisWithheld) },
+  { key: 'isrWithheld', header: 'ISR retenido', align: 'end', render: (r) => formatMoneyAmount(r.isrWithheld) },
   {
     key: 'payment', header: 'Pago',
     render: (r) => <>{paymentFormLabel(r.paymentForm)}{r.paidOn && <small className={styles.detail}>{formatBusinessDate(r.paidOn)}</small>}</>,
@@ -56,15 +56,15 @@ const EXCLUDED: readonly Column<Excluded606>[] = [
   { key: 'number', header: 'Número', render: (e) => <Link to={`/${e.reason === 'OPENING_BALANCE' ? 'payables' : 'purchases'}/${e.purchaseId}`}>{e.number}</Link> },
   { key: 'supplier', header: 'Proveedor', render: (e) => e.supplierName },
   { key: 'date', header: 'Fecha', render: (e) => formatBusinessDate(e.documentDate) },
-  { key: 'total', header: 'Total', render: (e) => formatMoney(e.total) },
+  { key: 'total', header: 'Total', align: 'end', render: (e) => formatMoney(e.total) },
   { key: 'reason', header: 'Motivo', render: (e) => REASON_LABELS[e.reason] },
 ]
 const WITHHELD: readonly Column<Withheld606>[] = [
   { key: 'concept', header: 'Concepto', render: (w) => `${w.concept.startsWith('ISR') ? 'ISR' : 'ITBIS'} · ${CONCEPT_LABELS[w.concept]}` },
   { key: 'form', header: 'Se declara en', render: (w) => (w.concept.startsWith('ISR') ? 'IR-17' : 'IT-1') },
-  { key: 'rate', header: 'Tasa', render: (w) => `${trimPercent(w.rate)} %` },
-  { key: 'base', header: 'Base', render: (w) => formatMoney(w.base) },
-  { key: 'amount', header: 'Retenido', render: (w) => formatMoney(w.amount) },
+  { key: 'rate', header: 'Tasa', align: 'end', render: (w) => `${trimPercent(w.rate)} %` },
+  { key: 'base', header: 'Base', align: 'end', render: (w) => formatMoney(w.base) },
+  { key: 'amount', header: 'Retenido', align: 'end', render: (w) => formatMoney(w.amount) },
 ]
 
 /** Requiere también `PURCHASES_READ` y `EXPENSES_READ`. */

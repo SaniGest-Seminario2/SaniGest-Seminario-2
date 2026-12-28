@@ -26,7 +26,7 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (mon
 
 type Query<T> = { currentData?: T; error?: unknown; isFetching: boolean; refetch: () => unknown }
 
-/** Al cambiar de mes o volver se espera a lo nuevo: nunca se muestra lo de otro mes. */
+/** Al cambiar de mes se espera a lo nuevo (`currentData`): nunca se muestra lo de otro mes. Al volver al mismo se ve lo último mientras se actualiza. */
 export function TaxReportResult<T>({ format, query, children }: { format: string; query: Query<T>; children: (report: T) => ReactNode }) {
   if (query.error && !query.isFetching) {
     return (
@@ -36,7 +36,7 @@ export function TaxReportResult<T>({ format, query, children }: { format: string
       </Alert>
     )
   }
-  return !query.currentData || query.isFetching ? <Spinner /> : <>{children(query.currentData)}</>
+  return !query.currentData ? <Spinner /> : <>{children(query.currentData)}</>
 }
 
 export function MissingTaxId({ taxId }: { taxId: string | null }) {

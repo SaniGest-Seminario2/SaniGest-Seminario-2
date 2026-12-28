@@ -15,7 +15,7 @@ const COLUMNS: readonly Column<PlatformMonth>[] = [
   { key: 'month', header: 'Mes', render: (m) => monthLabel(m.month) },
   { key: 'new', header: 'Empresas nuevas', render: (m) => m.newCompanies },
   { key: 'cancellations', header: 'Cancelaciones', render: (m) => m.cancellations },
-  { key: 'collected', header: 'Cobrado', render: (m) => formatMoney(m.collected) },
+  { key: 'collected', header: 'Cobrado', align: 'end', render: (m) => formatMoney(m.collected) },
 ]
 
 export function PlatformSummaryPage() {

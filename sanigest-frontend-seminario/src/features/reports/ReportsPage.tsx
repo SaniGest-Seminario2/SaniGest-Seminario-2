@@ -68,8 +68,9 @@ function ReportView({ title, fileName, range, rows, indicators, query, children 
       </Alert>
     )
   }
-  // Al cambiar de período se espera al nuevo: un reporte nunca muestra cifras de otras fechas.
-  if (!rows || query.isFetching) return <Spinner />
+  // Al cambiar de período se espera al nuevo (`currentData`): un reporte nunca muestra cifras de otras fechas. Al volver al mismo
+  // período se ve lo último mientras se actualiza, en vez de vaciar la pantalla.
+  if (!rows) return <Spinner />
   return (
     <>
       <Indicators items={indicators.map(({ label, value }) => ({ label, value: value && formatMoney(value) }))} />
@@ -215,5 +216,6 @@ export function It1Route() {
 }
 
 export function ReportsIndexRoute() {
-  return <Navigate to={INCOME_PATH} replace />
+  // Sin nada debajo, la pantalla quedaría en blanco hasta que termina la redirección.
+  return <><Navigate to={INCOME_PATH} replace /><ReportsRoute /></>
 }

@@ -4,12 +4,13 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import type { FromList } from '@/shared/lib/recordNavigation'
-import { LinkButton, PageHeader, type Column } from '@/shared/ui'
+import { Badge, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetProductsQuery, useGetProductsSummaryQuery } from './api/productsApi'
 import { useProductsAccess } from './model/productsAccess'
 import {
@@ -35,15 +36,22 @@ const STOCK_OPTIONS = [
   { value: '', label: 'Todas las existencias' }, ...STOCK_STATUSES.map((value) => ({ value, label: STOCK_STATUS_LABELS[value] })),
 ]
 
+/** Inactivo manda; después, lo que falte de existencias. */
+function statusTone({ status, stockStatus }: ProductListItem) {
+  if (status !== 'ACTIVE') return 'neutral'
+  if (stockStatus === 'LOW' || stockStatus === 'OUT_OF_STOCK') return 'danger'
+  return stockStatus === 'AT_MINIMUM' ? 'warning' : 'success'
+}
+
 const COLUMNS: readonly Column<ProductListItem>[] = [
-  { key: 'sku', header: 'SKU', render: (p) => p.sku },
-  { key: 'name', header: 'Artículo', render: (p) => p.name },
+  { key: 'sku', header: 'SKU', render: (p) => <span className={styles.sku}>{p.sku}</span> },
+  { key: 'name', header: 'Artículo', render: (p) => <RecordLink to={`/products/${p.id}`}>{p.name}</RecordLink> },
   { key: 'type', header: 'Tipo', render: (p) => PRODUCT_TYPE_LABELS[p.type] },
-  { key: 'cost', header: 'Costo', render: (p) => (p.cost === null ? EMPTY : formatMoney(p.cost)) },
-  { key: 'price', header: 'Precio sin ITBIS', render: (p) => formatMoney(p.price) },
-  { key: 'minStock', header: 'Stock mínimo', render: (p) => (p.minStock === null ? EMPTY : formatQuantity(p.minStock)) },
+  { key: 'cost', header: 'Costo', align: 'end', render: (p) => (p.cost === null ? EMPTY : formatMoney(p.cost)) },
+  { key: 'price', header: 'Precio sin ITBIS', align: 'end', render: (p) => formatMoney(p.price) },
+  { key: 'minStock', header: 'Stock mínimo', align: 'end', render: (p) => (p.minStock === null ? EMPTY : formatQuantity(p.minStock)) },
   {
-    key: 'currentStock', header: 'Stock actual',
+    key: 'currentStock', header: 'Stock actual', align: 'end',
     render: (p) => (
       <span className={p.stockStatus ? STOCK_CLASSES[p.stockStatus] : styles.none}>
         {p.currentStock === null ? EMPTY : formatQuantity(p.currentStock)}
@@ -52,7 +60,11 @@ const COLUMNS: readonly Column<ProductListItem>[] = [
   },
   {
     key: 'status', header: 'Estado',
-    render: (p) => [PRODUCT_STATUS_LABELS[p.status], p.stockStatus && STOCK_STATUS_LABELS[p.stockStatus]].filter(Boolean).join(' · '),
+    render: (p) => (
+      <Badge tone={statusTone(p)}>
+        {[PRODUCT_STATUS_LABELS[p.status], p.stockStatus && STOCK_STATUS_LABELS[p.stockStatus]].filter(Boolean).join(' · ')}
+      </Badge>
+    ),
   },
 ]
 

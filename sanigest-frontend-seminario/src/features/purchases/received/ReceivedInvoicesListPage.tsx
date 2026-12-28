@@ -49,7 +49,7 @@ function ReceivedInvoicesListPage() {
     },
     { key: 'ncf', header: 'e-NCF', render: (r) => r.ncf },
     { key: 'date', header: 'Fecha', render: (r) => formatBusinessDate(r.issueDate) },
-    { key: 'total', header: 'Total', render: (r) => formatMoney(r.total) },
+    { key: 'total', header: 'Total', align: 'end', render: (r) => formatMoney(r.total) },
     { key: 'status', header: 'Respuesta', render: (r) => <ReceivedStatusBadge status={r.status} /> },
     {
       key: 'purchase', header: 'Compra', render: (r) => (r.purchase

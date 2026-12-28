@@ -10,7 +10,7 @@ import { useGetRecurringInvoiceQuery, useLazyGetRecurringInvoiceQuery, useUpdate
 import { RECURRING_FORM_FIELDS, toRecurringRequest, type RecurringFormOutput, type RecurringFormValues } from './model/form'
 import { recurringPath, RECURRING_PATH, type RecurringDetail } from './model/types'
 import { RecurringForm } from './RecurringForm'
-import { RECURRING_DESCRIPTION, RECURRING_TITLE } from './RecurringListPage'
+import { RECURRING_TITLE } from './RecurringListPage'
 
 export const RECURRING_NOT_FOUND = 'Esta factura recurrente no existe o ya no está disponible.'
 
@@ -52,7 +52,7 @@ function EditRecurringPage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title={RECURRING_TITLE} description={RECURRING_DESCRIPTION} />
+      <PageHeader nested title={RECURRING_TITLE} />
       {content}
     </>
   )

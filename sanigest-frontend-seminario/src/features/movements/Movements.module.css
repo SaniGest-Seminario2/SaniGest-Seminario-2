@@ -15,9 +15,7 @@
 
 /* === Botón que alterna listado y flujo: tono azul suave, para no competir con "Nuevo movimiento" === */
 button.viewToggle {
-  padding: 11px 16px;
   border-color: var(--color-focus);
-  border-radius: var(--radius-sm);
   background: var(--color-info-bg);
   color: var(--color-info-text);
   font-size: var(--font-size-sm);
@@ -41,7 +39,7 @@ button.viewToggle:hover:not(:disabled) {
 .track {
   height: 12px;
   background: var(--color-bg);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   margin-top: 6px;
 }
@@ -110,6 +108,9 @@ dialog.detailModal {
   width: min(540px, 94vw);
 }
 .details dl {
+  border: 0;
+  background: none;
+  border-radius: 0;
   grid-template-columns: 1fr;
   gap: 12px;
 }
@@ -118,8 +119,8 @@ dialog.detailModal {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   padding: 0;
-  border: 0;
   background: none;
+  box-shadow: none;
 }
 .details dl dt {
   margin: 0;

@@ -14,6 +14,9 @@
 .panel h3 {
   margin: 0;
 }
+.panel > p:not(:last-child) {
+  margin-bottom: 16px;
+}
 .plans {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -26,7 +29,7 @@
   gap: 12px;
   padding: 20px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .plan h4 {
   margin: 0;
@@ -61,8 +64,22 @@
   gap: 4px;
 }
 .usage progress {
+  appearance: none;
   width: 100%;
-  accent-color: var(--color-primary);
+  height: 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--color-border-soft);
+}
+.usage progress::-webkit-progress-bar {
+  background: var(--color-border-soft);
+}
+.usage progress::-webkit-progress-value {
+  background: var(--color-primary);
+}
+.usage progress::-moz-progress-bar {
+  background: var(--color-primary);
 }
 .usage[data-full] strong {
   color: var(--color-error-text);
@@ -86,7 +103,7 @@
   align-items: flex-start;
   padding: 12px;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 .cards small {

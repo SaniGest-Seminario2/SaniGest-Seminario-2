@@ -7,7 +7,7 @@ import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
-import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateCustomerMutation } from './api/customersApi'
 import { CustomerForm } from './CustomerForm'
 import { useCustomersAccess } from './model/customersAccess'
@@ -17,7 +17,6 @@ import {
   CATEGORY_LABELS, CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS, FISCAL_RECEIPT_LABELS, PAYMENT_TERM_LABELS,
   type CustomerBody,
 } from './model/types'
-import styles from './NewCustomerPage.module.css'
 
 const FORBIDDEN = 'No tienes permiso para registrar clientes en esta empresa.'
 const DUPLICATE = 'Ya existe un cliente con este documento en la empresa.'
@@ -31,7 +30,7 @@ export function NewCustomerPage() {
   const [formKey, setFormKey] = useState(0)
   return (
     <>
-      <PageHeader title="Clientes" description="Registra los clientes de tu empresa." />
+      <PageHeader nested title="Clientes" />
       {created
         ? <CreatedCustomer customer={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
         : <NewCustomerForm key={formKey} onCreated={setCreated} />}

@@ -7,6 +7,7 @@ import { RECURRING_PATH } from '@/features/recurring-invoices/model/types'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel } from '@/shared/components/ListPanel'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
@@ -45,10 +46,10 @@ const CONDITION_OPTIONS = [
 ]
 
 const COLUMNS: readonly Column<InvoiceSummary>[] = [
-  { key: 'number', header: 'Número', render: (i) => i.number },
+  { key: 'number', header: 'Número', render: (i) => <RecordLink to={`/invoices/${i.id}`}>{i.number}</RecordLink> },
   { key: 'customer', header: 'Cliente', render: (i) => i.customerName },
   { key: 'issueDate', header: 'Emisión', render: (i) => formatBusinessDate(i.issueDate) },
-  { key: 'total', header: 'Total', render: (i) => formatMoney(i.total) },
+  { key: 'total', header: 'Total', align: 'end', render: (i) => formatMoney(i.total) },
   { key: 'status', header: 'Estado', render: (i) => (
     <>
       <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled(i)} />

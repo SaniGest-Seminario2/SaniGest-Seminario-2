@@ -11,7 +11,7 @@ import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetInvoiceQuery, useLazyGetInvoiceQuery, useUpdateInvoiceMutation } from './api/invoicesApi'
 import { InvoiceForm, type InvoiceSubmit } from './InvoiceForm'
 import { InvoicesGuard } from './InvoicesGuard'
-import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
+import { INVOICES_TITLE } from './InvoicesListPage'
 import { toInvoiceRequest } from './model/mappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from './model/schemas'
 import type { InvoiceDetail, InvoiceLine } from './model/types'
@@ -94,7 +94,7 @@ function EditInvoicePage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION} />
+      <PageHeader nested title={INVOICES_TITLE} />
       {content}
     </>
   )

@@ -7,7 +7,7 @@ import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
-import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateSupplierMutation } from './api/suppliersApi'
 import { toCreateSupplierRequest } from './model/mappers'
 import { SUPPLIER_FORM_DEFAULTS, SUPPLIER_FORM_FIELDS, type SupplierFormInput, type SupplierFormOutput } from './model/schemas'
@@ -18,7 +18,6 @@ import {
 } from './model/types'
 import { SupplierForm } from './SupplierForm'
 import { SuppliersGuard } from './SuppliersGuard'
-import styles from './NewSupplierPage.module.css'
 
 const FORBIDDEN = 'No tienes permiso para registrar proveedores en esta empresa.'
 const DUPLICATE = 'Ya existe un proveedor con este documento en la empresa.'
@@ -43,7 +42,7 @@ export function NewSupplierPage() {
   const [formKey, setFormKey] = useState(0)
   return (
     <>
-      <PageHeader title="Proveedores" description="Consulta la información de proveedores." />
+      <PageHeader nested title="Proveedores" />
       {created
         ? <CreatedSupplier supplier={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
         : <NewSupplierForm key={formKey} onCreated={setCreated} />}

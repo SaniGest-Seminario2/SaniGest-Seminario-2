@@ -54,7 +54,7 @@ function EditProductPage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title="Productos y servicios" description="Administra el catálogo de tu empresa." />
+      <PageHeader nested title="Productos y servicios" />
       {content}
     </>
   )

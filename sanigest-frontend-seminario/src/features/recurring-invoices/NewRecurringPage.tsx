@@ -15,7 +15,7 @@ import { useCreateRecurringInvoiceMutation } from './api/recurringInvoicesApi'
 import { RECURRING_FORM_FIELDS, toRecurringRequest, type RecurringFormOutput, type RecurringFormValues } from './model/form'
 import { recurringPath, RECURRING_PATH } from './model/types'
 import { RecurringForm } from './RecurringForm'
-import { RECURRING_DESCRIPTION, RECURRING_TITLE } from './RecurringListPage'
+import { RECURRING_TITLE } from './RecurringListPage'
 
 const FORBIDDEN = 'No tienes permiso para crear facturas recurrentes en esta empresa.'
 const UNCERTAIN = 'No sabemos si se guardó: la conexión tardó demasiado. Vuelve a intentarlo (no se duplicará) o revisa el listado.'
@@ -60,7 +60,7 @@ function NewRecurringPage() {
 
   return (
     <>
-      <PageHeader title={RECURRING_TITLE} description={RECURRING_DESCRIPTION} />
+      <PageHeader nested title={RECURRING_TITLE} />
       <RecurringForm companyId={companyId} onSubmit={submit} onCancel={leave} notice={notice} />
     </>
   )

@@ -12,10 +12,10 @@ import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
-import { Badge, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Badge, BackLink, Button, DetailList, PageHeader, Panel } from '@/shared/ui'
 import { useGetSaleQuery } from './api/salesApi'
 import { PAYMENT_CONDITION_LABELS, type Sale } from './model/types'
-import { MOCK_BADGE, SALES_DESCRIPTION, SALES_TITLE } from './SalesListPage'
+import { MOCK_BADGE, SALES_TITLE } from './SalesListPage'
 import { SalesGuard } from './SalesGuard'
 import ledger from '@/features/shared-ledger/Ledger.module.css'
 
@@ -39,7 +39,7 @@ function SaleDetailPage({ invoiceId }: { invoiceId: string }) {
   const { data, error, isFetching, refetch } = useGetSaleQuery({ companyId, invoiceId }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader title={SALES_TITLE} description={SALES_DESCRIPTION} />
+      <PageHeader nested title={SALES_TITLE} />
       {data && !error
         ? <SaleCard sale={data} listPath={listPath} />
         : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()} notFoundText={NOT_A_SALE} />}
@@ -51,9 +51,9 @@ function SaleCard({ sale: s, listPath }: { sale: Sale; listPath: string }) {
   const { canRead: canReadInvoices } = useInvoicesAccess()
   return (
     <Panel as="article" className={ledger.panel} aria-label={`Venta ${s.number}`}>
+      <BackLink to={listPath}>{BACK_TO_SALES}</BackLink>
       <div className={ledger.header}>
         <h2>{s.number} · {s.customerName}</h2>
-        <LinkButton to={listPath}>{BACK_TO_SALES}</LinkButton>
       </div>
       <div className={ledger.status}>
         <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} />

@@ -26,12 +26,12 @@ export function PaymentHistory({ title, numberHeader, payments, canRead, emptyTe
     { key: 'date', header: 'Fecha', render: (p) => formatBusinessDate(p.paymentDate) },
     { key: 'method', header: 'Método', render: (p) => (p.method ? PAYMENT_METHOD_LABELS[p.method] : ONLY_WITHHOLDING) },
     { key: 'reference', header: 'Referencia', render: (p) => p.reference ?? '—' },
-    { key: 'amount', header: 'Monto', render: (p) => formatMoney(p.amount) },
-    ...(payments.some(hasWithheld) ? [
-      { key: 'isr', header: 'ISR retenido', render: (p: LedgerPayment) => formatMoney(p.isrWithheld) },
-      { key: 'itbis', header: 'ITBIS retenido', render: (p: LedgerPayment) => formatMoney(p.itbisWithheld) },
-      { key: 'net', header: 'Dinero', render: (p: LedgerPayment) => formatMoney(p.net) },
-    ] : []),
+    { key: 'amount', header: 'Monto', align: 'end', render: (p) => formatMoney(p.amount) },
+    ...(payments.some(hasWithheld) ? ([
+      { key: 'isr', header: 'ISR retenido', align: 'end', render: (p: LedgerPayment) => formatMoney(p.isrWithheld) },
+      { key: 'itbis', header: 'ITBIS retenido', align: 'end', render: (p: LedgerPayment) => formatMoney(p.itbisWithheld) },
+      { key: 'net', header: 'Dinero', align: 'end', render: (p: LedgerPayment) => formatMoney(p.net) },
+    ] satisfies Column<LedgerPayment>[]) : []),
     { key: 'createdBy', header: 'Registrado por', render: (p) => p.createdBy },
   ]
   return (

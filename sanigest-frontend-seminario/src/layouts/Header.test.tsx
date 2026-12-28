@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
@@ -12,12 +12,12 @@ import { Header } from './Header'
 import { APP_MODULES } from './modules'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-afterEach(() => server.resetHandlers())
+afterEach(() => { server.resetHandlers(); vi.unstubAllEnvs() })
 afterAll(() => server.close())
 
-function renderHeader(path = '/team/company') {
+function renderHeader(path = '/team/company', permissions = ['COMPANY_READ']) {
   server.use(
-    permissionsHandler({ 1: ['COMPANY_READ'] }),
+    permissionsHandler({ 1: permissions }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Martínez', email: 'ana@example.com' })),
     http.get(apiUrl('/users/me/companies'), () => ok([{
       companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt: null,
@@ -38,8 +38,8 @@ function renderHeader(path = '/team/company') {
 describe('Header', () => {
   it('muestra el módulo actual, la empresa y el usuario con el rol de la empresa activa', async () => {
     renderHeader()
-    expect(screen.getByText('MÓDULO ACTUAL')).toBeTruthy()
-    expect(screen.getByText('Empresa y equipo')).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Ruta' }).textContent).toBe('Empresa y equipo')
+    expect(document.title).toBe('Empresa y equipo · SaniGest')
     expect(await screen.findByText('Administrador')).toBeTruthy()
     expect(await screen.findByText('Ana Martínez')).toBeTruthy()
     expect(screen.getByText('AM')).toBeTruthy()
@@ -50,6 +50,25 @@ describe('Header', () => {
     renderHeader(path)
     expect(screen.getByText('Caja y cobros')).toBeTruthy()
     await screen.findByText('Ana Martínez')
+  })
+
+  it('dentro de un módulo, la ruta lleva a su listado y nombra la pantalla actual', async () => {
+    vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
+    renderHeader('/customers/7/edit', ['CUSTOMERS_READ'])
+    const trail = within(screen.getByRole('navigation', { name: 'Ruta' }))
+    expect((await trail.findByRole('link', { name: 'Clientes' })).getAttribute('href')).toBe('/customers')
+    expect(trail.getByRole('link', { name: 'Detalle' }).getAttribute('href')).toBe('/customers/7')
+    expect(trail.getByText('Editar').getAttribute('aria-current')).toBe('page')
+    expect(document.title).toBe('Editar · Clientes · SaniGest')
+  })
+
+  it('sin permiso para el listado, el módulo es solo texto', async () => {
+    vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
+    renderHeader('/customers/new', ['CUSTOMERS_CREATE'])
+    await screen.findByText('Ana Martínez')
+    const trail = within(screen.getByRole('navigation', { name: 'Ruta' }))
+    expect(trail.getByText('Clientes')).toBeTruthy()
+    expect(trail.queryByRole('link')).toBeNull()
   })
 
   it('no muestra la campana de notificaciones', async () => {

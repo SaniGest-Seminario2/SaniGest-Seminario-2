@@ -76,7 +76,7 @@ describe('dashboard', () => {
     expect(ranges).toContain('2026-11-24..2026-12-23')
     expect(ranges).toContain('2026-10-25..2026-11-23')
     expect(screen.getByRole('button', { name: '30 días' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(screen.getByRole('navigation')).getAllByRole('link')[0].textContent).toContain('Dashboard')
+    expect(within(screen.getByRole('navigation', { name: 'Módulos' })).getAllByRole('link')[0].textContent).toContain('Dashboard')
     expect(await screen.findByRole('img', { name: /Ventas por período/ })).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Leyenda' })).getAllByRole('listitem').map((li) => li.textContent))
       .toEqual(['Contado', 'Crédito'])
@@ -294,7 +294,7 @@ describe('dashboard', () => {
   it('sin REPORTS_READ: sin acceso y fuera del menú', async () => {
     setup('/dashboard', ['SALES_READ'])
     expect(await screen.findByRole('heading', { name: /sin acceso/i })).toBeTruthy()
-    expect(within(screen.getByRole('navigation')).queryByRole('link', { name: /Dashboard/ })).toBeNull()
+    expect(within(screen.getByRole('navigation', { name: 'Módulos' })).queryByRole('link', { name: /Dashboard/ })).toBeNull()
   })
 
   it('con el flag apagado responde "Página no encontrada"', async () => {

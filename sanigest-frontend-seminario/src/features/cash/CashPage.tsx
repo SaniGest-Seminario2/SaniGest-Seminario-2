@@ -69,8 +69,8 @@ function CashPage() {
   const columns: readonly Column<ReceivableSummary>[] = [
     { key: 'invoice', header: 'Factura', render: (r) => <InvoiceNumber row={r} /> },
     { key: 'customer', header: 'Cliente', render: (r) => r.customerName },
-    { key: 'total', header: 'Total', render: (r) => formatMoney(r.total) },
-    { key: 'balance', header: 'Saldo pendiente', render: (r) => formatMoney(r.balance) },
+    { key: 'total', header: 'Total', align: 'end', render: (r) => formatMoney(r.total) },
+    { key: 'balance', header: 'Saldo pendiente', align: 'end', render: (r) => formatMoney(r.balance) },
   ]
 
   return (

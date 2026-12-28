@@ -1,7 +1,7 @@
 /* Ficha de una factura, con las clases de `#ficha-compra` de la maqueta: `.factura-panel`, `.factura-seccion`,
    `.factura-totales` y `.modal-acciones` (styles/main.css), y su CSS de impresión. */
 .panel {
-  padding: 28px;
+  padding: 24px 28px 28px;
 }
 .header {
   display: flex;
@@ -12,6 +12,7 @@
 }
 .header h2 {
   margin: 0;
+  font-size: 22px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -24,7 +25,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin: 12px 0 20px;
+  margin: 8px 0 20px;
   color: var(--color-text-soft);
   font-size: var(--font-size-sm);
 }
@@ -77,6 +78,11 @@
 .totals {
   max-width: 420px;
   margin: 16px 0 0 auto;
+  padding: 8px 18px;
+  border-radius: var(--radius);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-soft);
+  font-variant-numeric: tabular-nums;
 }
 .totals > div {
   display: flex;

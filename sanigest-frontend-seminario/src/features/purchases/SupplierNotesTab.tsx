@@ -25,7 +25,7 @@ const COLUMNS: readonly Column<SupplierNote>[] = [
   { key: 'reason', header: 'Motivo', render: (n) => n.reason },
   { key: 'returned', header: 'Devuelto', render: (n) => n.returned.map((l) => `${formatQuantity(l.quantity)} × ${l.productName}`).join(', ') || '—' },
   { key: 'taxes', header: 'Otros impuestos', render: (n) => usedTaxes(n.taxes).map((t) => `${t.short} ${formatMoney(n.taxes[t.name])}`).join(', ') || '—' },
-  { key: 'total', header: 'Total', render: (n) => formatMoney(n.total) },
+  { key: 'total', header: 'Total', align: 'end', render: (n) => formatMoney(n.total) },
   { key: 'settled', header: 'Dinero movido', render: (n) => (toCents(n.settled) === 0n ? '—' : `${formatMoney(n.settled)} ${n.kind === 'CREDIT' ? 'recibidos' : 'pagados'}`) },
 ]
 

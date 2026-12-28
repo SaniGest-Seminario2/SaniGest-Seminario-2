@@ -5,6 +5,7 @@ import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
@@ -23,11 +24,11 @@ const FILTERS = { status: QUOTE_STATUSES } as const
 const STATUS_OPTIONS = [{ value: '', label: 'Todas' }, ...QUOTE_STATUSES.map((value) => ({ value, label: QUOTE_STATUS_LABELS[value] }))]
 
 const COLUMNS: readonly Column<QuoteSummary>[] = [
-  { key: 'number', header: 'Número', render: (q) => q.number },
+  { key: 'number', header: 'Número', render: (q) => <RecordLink to={quotePath(q.id)}>{q.number}</RecordLink> },
   { key: 'customer', header: 'Cliente', render: (q) => q.customerName },
   { key: 'issueDate', header: 'Fecha', render: (q) => formatBusinessDate(q.issueDate) },
   { key: 'validUntil', header: 'Válida hasta', render: (q) => formatBusinessDate(q.validUntil) },
-  { key: 'total', header: 'Total', render: (q) => formatMoney(q.total) },
+  { key: 'total', header: 'Total', align: 'end', render: (q) => formatMoney(q.total) },
   { key: 'status', header: 'Estado', render: (q) => <QuoteStatusBadge status={q.status} /> },
 ]
 

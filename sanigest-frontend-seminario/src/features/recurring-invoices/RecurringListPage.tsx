@@ -5,6 +5,7 @@ import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
@@ -25,10 +26,10 @@ const FILTERS = { status: RECURRING_STATUSES } as const
 const STATUS_OPTIONS = [{ value: '', label: 'Todas' }, ...RECURRING_STATUSES.map((value) => ({ value, label: RECURRING_STATUS_LABELS[value] }))]
 
 const COLUMNS: readonly Column<RecurringSummary>[] = [
-  { key: 'customer', header: 'Cliente', render: (r) => r.customerName },
+  { key: 'customer', header: 'Cliente', render: (r) => <RecordLink to={recurringPath(r.id)}>{r.customerName}</RecordLink> },
   { key: 'frequency', header: 'Frecuencia', render: (r) => FREQUENCY_LABELS[r.frequency] },
   { key: 'nextDate', header: 'Próxima factura', render: (r) => (r.status === 'ACTIVE' ? formatBusinessDate(r.nextDate) : '—') },
-  { key: 'total', header: 'Total', render: (r) => formatMoney(r.total) },
+  { key: 'total', header: 'Total', align: 'end', render: (r) => formatMoney(r.total) },
   { key: 'status', header: 'Estado', render: (r) => <RecurringStatusBadge status={r.status} /> },
 ]
 

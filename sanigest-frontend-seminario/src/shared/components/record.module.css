@@ -1,6 +1,6 @@
 /* Ficha de un registro: `.factura-panel`, `.factura-seccion` y `.form-grid` de la maqueta (styles/main.css). */
 .panel {
-  padding: 28px;
+  padding: 24px 28px 28px;
 }
 .header {
   display: flex;
@@ -8,23 +8,50 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-top: 28px;
-  border-top: 1px solid var(--color-border);
-  padding-top: 16px;
 }
 .header > div {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* Iniciales o icono junto al nombre. */
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.identity h2 {
+  margin: 0 0 2px;
+  font-size: 22px;
+}
+.identity p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.initials {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: 18px;
+  font-weight: 700;
 }
 .actions {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
 }
+/* Se ve solo si la espera pasa de 200 ms: un esqueleto de un instante parece un parpadeo. */
 .skeleton {
   display: grid;
   gap: 20px;
+  animation: reveal 0.01s 0.2s backwards;
 }
+@keyframes reveal { from { visibility: hidden; } }
 .skeleton span {
   display: block;
   height: 16px;

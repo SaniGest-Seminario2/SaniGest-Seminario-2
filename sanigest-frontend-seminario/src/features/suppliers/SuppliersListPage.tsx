@@ -3,6 +3,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
@@ -23,11 +24,11 @@ const STATUS_OPTIONS = [
 ] as const
 
 const COLUMNS: readonly Column<SupplierListItem>[] = [
-  { key: 'name', header: 'Proveedor', render: (s) => s.name },
+  { key: 'name', header: 'Proveedor', render: (s) => <RecordLink to={`/suppliers/${s.id}`}>{s.name}</RecordLink> },
   { key: 'contact', header: 'Contacto', render: (s) => s.contactName || EMPTY },
   { key: 'phone', header: 'Teléfono', render: (s) => s.phone || EMPTY },
   // `null` sin permiso para ver Cuentas por pagar.
-  { key: 'balance', header: 'Balance pendiente', render: (s) => (s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY) },
+  { key: 'balance', header: 'Balance pendiente', align: 'end', render: (s) => (s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY) },
 ]
 
 export function SuppliersListRoute() {

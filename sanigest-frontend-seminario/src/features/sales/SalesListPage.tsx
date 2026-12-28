@@ -114,7 +114,7 @@ function SalesListPage() {
     { key: 'customer', header: 'Cliente', render: (s) => s.customerName },
     { key: 'date', header: 'Fecha', render: (s) => formatBusinessDate(s.issueDate) },
     { key: 'condition', header: 'Condición', render: (s) => PAYMENT_CONDITION_LABELS[s.paymentCondition] },
-    { key: 'total', header: 'Total', render: (s) => formatMoney(s.total) },
+    { key: 'total', header: 'Total', align: 'end', render: (s) => formatMoney(s.total) },
     { key: 'status', header: 'Estado de pago', render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} /> },
   ]
   const summary = shown?.summary

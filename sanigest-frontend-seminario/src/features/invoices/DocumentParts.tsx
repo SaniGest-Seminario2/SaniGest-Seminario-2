@@ -32,12 +32,12 @@ export function DocumentHeader({ title, name, taxId, details }: HeaderProps) {
 
 const LINE_COLUMNS: readonly Column<InvoiceLine>[] = [
   { key: 'item', header: 'Producto o servicio', render: (l) => l.productName },
-  { key: 'quantity', header: 'Cantidad', render: (l) => formatQuantity(l.quantity) },
+  { key: 'quantity', header: 'Cantidad', align: 'end', render: (l) => formatQuantity(l.quantity) },
   { key: 'unit', header: 'Unidad', render: (l) => (l.unit ? PRODUCT_UNIT_LABELS[l.unit] : '—') },
-  { key: 'unitPrice', header: 'Precio unitario', render: (l) => formatMoney(l.unitPrice) },
-  { key: 'discount', header: 'Descuento', render: (l) => `${trimPercent(l.discountPercent)}%` },
-  { key: 'rate', header: 'ITBIS', render: (l) => `${itbisLabel(l)} · ${formatMoney(l.itbis)}` },
-  { key: 'total', header: 'Total', render: (l) => formatMoney(l.total) },
+  { key: 'unitPrice', header: 'Precio unitario', align: 'end', render: (l) => formatMoney(l.unitPrice) },
+  { key: 'discount', header: 'Descuento', align: 'end', render: (l) => `${trimPercent(l.discountPercent)}%` },
+  { key: 'rate', header: 'ITBIS', align: 'end', render: (l) => `${itbisLabel(l)} · ${formatMoney(l.itbis)}` },
+  { key: 'total', header: 'Total', align: 'end', render: (l) => formatMoney(l.total) },
 ]
 
 export function DocumentLines({ lines }: { lines: readonly InvoiceLine[] }) {

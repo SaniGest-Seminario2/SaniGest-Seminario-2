@@ -36,8 +36,8 @@ const ROWS: readonly Column<Row607>[] = [
     key: 'amount', header: 'Monto sin ITBIS',
     render: (r) => <>{formatMoneyAmount(r.amount)}{r.incomeType !== 'OPERATIONS' && <small className={styles.detail}>{INCOME_TYPE_LABELS[r.incomeType]}</small>}</>,
   },
-  { key: 'itbis', header: 'ITBIS', render: (r) => formatMoneyAmount(r.itbis) },
-  { key: 'itbisWithheld', header: 'ITBIS retenido', render: (r) => formatMoneyAmount(r.itbisWithheld) },
+  { key: 'itbis', header: 'ITBIS', align: 'end', render: (r) => formatMoneyAmount(r.itbis) },
+  { key: 'itbisWithheld', header: 'ITBIS retenido', align: 'end', render: (r) => formatMoneyAmount(r.itbisWithheld) },
   {
     key: 'isrWithheld', header: 'ISR retenido',
     render: (r) => <>{formatMoneyAmount(r.isrWithheld)}{r.withheldOn && <small className={styles.detail}>{formatBusinessDate(r.withheldOn)}</small>}</>,

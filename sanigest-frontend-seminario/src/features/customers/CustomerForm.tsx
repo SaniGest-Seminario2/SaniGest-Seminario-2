@@ -8,7 +8,7 @@ import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { countryOptions, DEFAULT_COUNTRY } from '@/shared/lib/countries'
 import { municipalityOptions, provinceOptions } from '@/shared/lib/dominicanPlaces'
 import { formatTaxId, isValidRnc, isValidTaxId } from '@/shared/lib/dominicanTaxId'
-import { Button, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
+import { Button, formStyles as form, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import {
   CATEGORIES, CUSTOMER_TYPES, customerSchema, FISCAL_RECEIPT_TYPES, PAYMENT_TERMS, STATUSES, type CustomerFormInput,
   type CustomerFormOutput,
@@ -87,12 +87,12 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
   })
 
   return (
-    <Panel as="article" className={styles.panel}>
-      <h2>{texts.title}</h2>
+    <Panel as="article" className={form.panel}>
       <FormNotice>{notice}</FormNotice>
-      <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
+      <form className={form.sections} onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
+        <h2>{texts.title}</h2>
         <h3>Información general</h3>
-        <div className={styles.grid}>
+        <div className={form.grid}>
           <SelectField label="Tipo de cliente" required options={options(CUSTOMER_TYPES, CUSTOMER_TYPE_LABELS)} {...typeField}
             error={errors.customerType?.message} />
           <TextField label={isLegal ? 'Razón social' : 'Nombre completo'} placeholder={isLegal ? 'Ej.: Distribuidora del Caribe SRL' : 'Ej.: Juan Pérez'} required autoComplete="off" {...register('fullName')}
@@ -107,9 +107,9 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
           <TextField label="Teléfono alternativo" placeholder="829-555-1234" type="tel" autoComplete="off" {...register('secondaryPhone')} error={errors.secondaryPhone?.message} />
         </div>
 
-        <h3 className={styles.section}>Dirección de facturación</h3>
-        <div className={styles.grid}>
-          <div className={styles.wide}>
+        <h3>Dirección de facturación</h3>
+        <div className={form.grid}>
+          <div className={form.wide}>
             <TextField label="Dirección" placeholder="Calle, número y sector" autoComplete="off" {...register('address')} error={errors.address?.message} />
           </div>
           {dominican ? (
@@ -128,26 +128,25 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
           <SelectField label="País" required options={countryOptions(defaultValues.country)} {...countryField} error={errors.country?.message} />
         </div>
 
-        <h3 className={styles.section}>Información fiscal y comercial</h3>
-        <div className={styles.grid}>
+        <h3>Información fiscal y comercial</h3>
+        <div className={form.grid}>
           <SelectField label="Comprobante habitual" required options={options(FISCAL_RECEIPT_TYPES, FISCAL_RECEIPT_LABELS)} {...receiptField}
             error={errors.fiscalReceiptType?.message} />
           <SelectField label="Condición de pago" required options={options(PAYMENT_TERMS, PAYMENT_TERM_LABELS)} {...register('paymentTerm', { onChange: revalidateContact })}
             error={errors.paymentTerm?.message} />
         </div>
 
-        <h3 className={styles.section}>Información adicional</h3>
-        <div className={styles.grid}>
+        <h3>Información adicional</h3>
+        <div className={form.grid}>
           <SelectField label="Categoría" required options={options(CATEGORIES, CATEGORY_LABELS)} {...register('category')} error={errors.category?.message} />
           <SelectField label="Estado" required options={options(STATUSES, CUSTOMER_STATUS_LABELS)} {...register('status')} error={errors.status?.message} />
+          <div className={form.wide}>
+            <TextAreaField label="Observaciones" placeholder="Preferencias, horarios de entrega, información adicional..." rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
+            <p className={styles.counter} aria-live="polite">{notes.length}/{NOTES_MAX}</p>
+          </div>
         </div>
 
-        <div className={styles.notes}>
-          <TextAreaField label="Observaciones" placeholder="Preferencias, horarios de entrega, información adicional..." rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
-          <p className={styles.counter} aria-live="polite">{notes.length}/{NOTES_MAX}</p>
-        </div>
-
-        <div className={styles.actions}>
+        <div className={form.actions}>
           <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
           <Button type="submit" loading={saving} loadingText="Guardando…" disabled={mode === 'edit' && !isDirty}>{texts.submit}</Button>
         </div>

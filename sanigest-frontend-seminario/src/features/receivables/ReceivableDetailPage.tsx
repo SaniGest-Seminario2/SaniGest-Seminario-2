@@ -18,14 +18,14 @@ import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { useGetInvoiceQuery } from '@/features/invoices/api/invoicesApi'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { isApiError } from '@/shared/api'
-import { Actions, Button, DetailList, EmptyState, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Actions, BackLink, Button, DetailList, EmptyState, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useDeleteOpeningReceivableMutation, useGetReceivableQuery } from './api/receivablesApi'
 import { MOCK_LINK_HINT, NO_INVOICES_ACCESS } from './InvoiceLink'
 import { hasBalance } from './model/aging'
 import { useReceivablesAccess } from './model/receivablesAccess'
 import type { ReceivableDetail } from './model/types'
 import { registeredToast } from './model/texts'
-import { RECEIVABLES_DESCRIPTION, RECEIVABLES_TITLE } from './ReceivablesListPage'
+import { RECEIVABLES_TITLE } from './ReceivablesListPage'
 import { ReceivablesGuard } from './ReceivablesGuard'
 import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
 import { SendReminder } from './SendReminder'
@@ -50,7 +50,7 @@ function ReceivableDetailPage({ invoiceId }: { invoiceId: string }) {
   const { data, error, isFetching, refetch } = useGetReceivableQuery({ companyId, invoiceId }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader title={RECEIVABLES_TITLE} description={RECEIVABLES_DESCRIPTION} />
+      <PageHeader nested title={RECEIVABLES_TITLE} />
       {data && !error
         ? <ReceivableCard receivable={data} listPath={listPath} />
         : !isFetching && isApiError(error) && error.status === 404
@@ -91,9 +91,9 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
   const from: FromList = { from: `/receivables/${r.invoiceId}` }
   return (
     <Panel as="article" className={styles.panel}>
+      <BackLink to={listPath} />
       <div className={styles.header}>
         <h2>{r.invoiceNumber} · {r.customerName}</h2>
-        <LinkButton to={listPath}>Volver al listado</LinkButton>
       </div>
       <div className={styles.status}><LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /></div>
       <Indicators items={[

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet, useLocation, useNavigationType } from 'react-router'
 import { SubscriptionBanner } from '@/features/subscription/SubscriptionBanner'
 import { Header } from './Header'
 import { APP_MODULES, type AppModule } from './modules'
@@ -25,6 +25,14 @@ export function AppLayout({ modules = APP_MODULES, area = 'company' }: AppLayout
     menuButtonRef.current?.focus()
   }
   const { pathname } = useLocation()
+
+  // Cada pantalla empieza arriba. Al volver atrás no se toca: el navegador recupera la posición del listado.
+  const navigationType = useNavigationType()
+  useEffect(() => {
+    if (navigationType !== 'POP' && window.scrollY > 0) window.scrollTo(0, 0)
+    // Solo al cambiar de pantalla: los filtros y las pestañas cambian la búsqueda, no la ruta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
 
   // En móvil el menú se cierra al navegar (ajuste durante el render, sin efecto) y con Escape.
   const [lastPathname, setLastPathname] = useState(pathname)

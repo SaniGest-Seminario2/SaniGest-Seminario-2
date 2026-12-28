@@ -10,7 +10,7 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { initials } from '@/shared/lib/initials'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { Alert, DetailList, LinkButton, PageHeader, Panel, StatusBadge, type DetailItem } from '@/shared/ui'
+import { BackLink, Alert, DetailList, LinkButton, PageHeader, Panel, StatusBadge, type DetailItem } from '@/shared/ui'
 import { useGetSupplierQuery } from './api/suppliersApi'
 import { useSuppliersAccess } from './model/suppliersAccess'
 import {
@@ -36,7 +36,7 @@ function SupplierDetailPage({ id }: { id: string }) {
   const { data, error, isFetching, refetch } = useGetSupplierQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader title="Proveedores" description="Consulta la información de proveedores." />
+      <PageHeader nested title="Proveedores" />
       {saved && <Alert variant="success">Cambios guardados</Alert>}
       {data && !error
         ? <SupplierCard supplier={data} listPath={listPath} />
@@ -74,6 +74,7 @@ function SupplierCard({ supplier, listPath }: { supplier: SupplierDetail; listPa
   const from: FromList = { from: listPath }
   return (
     <Panel as="article" className={record.panel}>
+      <BackLink to={listPath} />
       <div className={styles.head}>
         <div className={styles.icon} aria-hidden="true">{initials(supplier.name)}</div>
         <div className={styles.identity}>
@@ -89,7 +90,6 @@ function SupplierCard({ supplier, listPath }: { supplier: SupplierDetail; listPa
         </div>
         <div className={record.actions}>
           {canUpdate && <LinkButton variant="primary" to={`/suppliers/${supplier.id}/edit`} state={from}>Editar</LinkButton>}
-          <LinkButton to={listPath}>Volver al listado</LinkButton>
         </div>
       </div>
       <Section title="Contacto y ubicación"><DetailList items={contactItems(supplier)} /></Section>

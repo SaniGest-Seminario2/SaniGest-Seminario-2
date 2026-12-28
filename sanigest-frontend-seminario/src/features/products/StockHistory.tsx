@@ -33,7 +33,7 @@ export function StockHistory({ companyId, id }: { companyId: number; id: string 
     { key: 'kind', header: 'Movimiento', render: movementLabel },
     { key: 'document', header: 'Documento', render: (m) => <DocumentLink movement={m} /> },
     { key: 'quantity', header: 'Cantidad', render: (m) => signedQuantity(m.quantity) },
-    { key: 'stockAfter', header: 'Existencias', render: (m) => formatQuantity(m.stockAfter) },
+    { key: 'stockAfter', header: 'Existencias', align: 'end', render: (m) => formatQuantity(m.stockAfter) },
   ]
   return (
     <>

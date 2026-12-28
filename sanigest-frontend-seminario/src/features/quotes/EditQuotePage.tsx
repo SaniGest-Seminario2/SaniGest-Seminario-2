@@ -10,7 +10,7 @@ import { useGetQuoteQuery, useLazyGetQuoteQuery, useUpdateQuoteMutation } from '
 import { QUOTE_FORM_FIELDS, toQuoteRequest, type QuoteFormOutput, type QuoteFormValues } from './model/form'
 import { isEditable, quotePath, QUOTES_PATH, type QuoteDetail } from './model/types'
 import { QuoteForm } from './QuoteForm'
-import { QUOTES_DESCRIPTION, QUOTES_TITLE } from './QuotesListPage'
+import { QUOTES_TITLE } from './QuotesListPage'
 
 export const QUOTE_NOT_FOUND = 'Esta cotización no existe o ya no está disponible.'
 export const NOT_EDITABLE = 'Esta cotización ya se facturó o fue rechazada y no puede editarse.'
@@ -62,7 +62,7 @@ function EditQuotePage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title={QUOTES_TITLE} description={QUOTES_DESCRIPTION} />
+      <PageHeader nested title={QUOTES_TITLE} />
       {content}
     </>
   )

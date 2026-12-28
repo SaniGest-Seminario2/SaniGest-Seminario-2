@@ -7,7 +7,7 @@ import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
-import { Button, CheckboxField, FormField, MoneyInput, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
+import { Button, CheckboxField, FormField, formStyles as form, MoneyInput, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import { toProductFormValues } from './model/mappers'
 import { calculatePricing, formatMargin, isBelowCost } from './model/pricing'
 import {
@@ -72,13 +72,13 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
   }
 
   return (
-    <Panel className={styles.panel}>
+    <Panel className={form.panel}>
       <FormNotice>{notice}</FormNotice>
-      <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
+      <form className={form.sections} onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
         <h2>{product ? 'Editar artículo' : 'Nuevo artículo'}</h2>
 
         <h3>Información general</h3>
-        <div className={styles.grid}>
+        <div className={form.grid}>
           {/* En la edición no se registra: react-hook-form descarta el valor de un control deshabilitado. */}
           <SelectField label="Tipo de artículo" required options={options(PRODUCT_TYPES, PRODUCT_TYPE_LABELS)} error={errors.type?.message}
             {...(product ? { value: type, disabled: true }
@@ -94,14 +94,14 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
           )}
           <SelectField label="Unidad de medida" required options={options(unitsOf(type), PRODUCT_UNIT_LABELS)} {...register('unit')} value={unit}
             error={errors.unit?.message} />
-        </div>
-        <div className={styles.notes}>
+          <div className={form.wide}>
           <TextAreaField label="Descripción" placeholder="Marca, medidas, presentación u otros detalles" rows={3} maxLength={DESCRIPTION_MAX} {...register('description')}
             error={errors.description?.message} />
+          </div>
         </div>
 
-        <h3 className={styles.section}>Información financiera</h3>
-        <div className={styles.grid}>
+        <h3>Información financiera</h3>
+        <div className={form.grid}>
           <Controller control={control} name="cost" render={({ field }) => (
             <MoneyInput label="Costo de adquisición o estimado (RD$)" required showPrefix={false} {...field} error={errors.cost?.message} />
           )} />
@@ -123,8 +123,8 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
         </p>
 
         {isProduct && (
-          <section>
-            <h3 className={styles.section}>Control de inventario</h3>
+          <>
+            <h3>Control de inventario</h3>
             <div className={styles.check}>
               {product && product.trackInventory && hasStock
                 ? <CheckboxField label="Controlar existencias" checked disabled readOnly error={errors.trackInventory?.message}
@@ -132,7 +132,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
                 : <CheckboxField label="Controlar existencias" {...register('trackInventory')} error={errors.trackInventory?.message} />}
             </div>
             {trackInventory && (
-              <div className={styles.grid}>
+              <div className={form.grid}>
                 {product
                   ? <TextField label="Existencia actual" value={currentStock} readOnly
                       hint="Solo cambia con movimientos de inventario." />
@@ -145,11 +145,11 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
                 <TextField label="Ubicación" placeholder="Ej.: Pasillo 1, tramo B" autoComplete="off" {...register('location')} error={errors.location?.message} />
               </div>
             )}
-          </section>
+          </>
         )}
 
-        <h3 className={styles.section}>Información comercial</h3>
-        <div className={styles.grid}>
+        <h3>Información comercial</h3>
+        <div className={form.grid}>
           <Controller control={control} name="mainSupplierId" render={({ field }) => (
             <SupplierPicker companyId={companyId} currentName={product?.mainSupplierName ?? null} {...field}
               error={errors.mainSupplierId?.message} />
@@ -164,7 +164,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
           <CheckboxField label="Disponible para compras" {...register('availableForPurchase')} error={errors.availableForPurchase?.message} />
         </div>
 
-        <div className={styles.actions}>
+        <div className={form.actions}>
           <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
           <Button type="submit" loading={saving} loadingText="Guardando…" disabled={product !== undefined && !isDirty}>
             {product ? 'Guardar cambios' : 'Guardar artículo'}

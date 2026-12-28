@@ -3,6 +3,7 @@ import { AGING_SUMMARY_FIELD, hasBalance } from './model/aging'
 import { AGING_LABELS, type AgingBucket, type AgingTotals } from './model/types'
 import styles from './Ledger.module.css'
 
+const PENDING = <span className={styles.pending}>—</span>
 const money = (value: string | undefined) => value && formatMoney(value)
 
 type Props = {
@@ -23,19 +24,19 @@ export function AgingIndicators({ summary, paidLabel, paidInRange, aging, onAgin
   const tramo = (bucket: AgingBucket, label = AGING_LABELS[bucket]) => (
     <button key={bucket} type="button" aria-pressed={aging === bucket} onClick={() => onAging(bucket)}>
       <small>{label}</small>
-      <strong>{money(summary?.[AGING_SUMMARY_FIELD[bucket]]) ?? '—'}</strong>
+      <strong>{money(summary?.[AGING_SUMMARY_FIELD[bucket]]) ?? PENDING}</strong>
     </button>
   )
   return (
     <div className={styles.summary} role="group" aria-label="Indicadores">
-      <div><small>Saldo pendiente</small><strong>{money(summary?.outstanding) ?? '—'}</strong></div>
-      <div><small>Vencido</small><strong className={overdue ? styles.danger : undefined}>{money(summary?.overdue) ?? '—'}</strong></div>
+      <div><small>Saldo pendiente</small><strong>{money(summary?.outstanding) ?? PENDING}</strong></div>
+      <div><small>Vencido</small><strong className={overdue ? styles.danger : undefined}>{money(summary?.overdue) ?? PENDING}</strong></div>
       {tramo('CURRENT')}
       {tramo('D1_30')}
       {tramo('D31_60')}
       {tramo('D61_90')}
       {tramo('D90_PLUS')}
-      <div><small>{paidLabel}</small><strong>{money(paidInRange) ?? '—'}</strong></div>
+      <div><small>{paidLabel}</small><strong>{money(paidInRange) ?? PENDING}</strong></div>
     </div>
   )
 }

@@ -27,7 +27,7 @@
   width: 32px;
   height: 32px;
   transform: rotate(45deg);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-weight: 800;
   flex-shrink: 0;
 }

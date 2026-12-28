@@ -69,12 +69,13 @@ export function AgingReportView({ title, description, party, noun, emptyText, li
     ...AGING_BUCKETS.map((bucket): Column<AgingRow> => ({
       key: bucket,
       header: AGING_LABELS[bucket],
+      align: 'end',
       render: (r) => {
         const amount = r[AGING_SUMMARY_FIELD[bucket]]
         return hasBalance(amount) ? <Link to={hrefOf(r, bucket)}>{formatMoney(amount)}</Link> : '—'
       },
     })),
-    { key: 'outstanding', header: 'Saldo pendiente', render: (r) => <strong>{formatMoney(r.outstanding)}</strong> },
+    { key: 'outstanding', header: 'Saldo pendiente', align: 'end', render: (r) => <strong>{formatMoney(r.outstanding)}</strong> },
   ]
   const summary = data?.summary
 

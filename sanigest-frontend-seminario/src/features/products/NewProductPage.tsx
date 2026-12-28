@@ -8,7 +8,7 @@ import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
-import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateProductMutation } from './api/productsApi'
 import { toCreateProductRequest } from './model/mappers'
 import { useProductsAccess } from './model/productsAccess'
@@ -18,7 +18,6 @@ import {
 } from './model/types'
 import { ProductForm } from './ProductForm'
 import { ProductsGuard } from './ProductsGuard'
-import styles from './ProductForm.module.css'
 
 const FORBIDDEN = 'No tienes permiso para registrar artículos en esta empresa.'
 const NOT_AVAILABLE = 'El registro de artículos no está disponible en este momento.'
@@ -38,7 +37,7 @@ function NewProductPage() {
   const [formKey, setFormKey] = useState(0)
   return (
     <>
-      <PageHeader title="Productos y servicios" description="Administra el catálogo de tu empresa." />
+      <PageHeader nested title="Productos y servicios" />
       {created
         ? <CreatedProduct product={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
         : <NewProductForm key={formKey} onCreated={setCreated} />}

@@ -61,7 +61,7 @@ const COLUMNS: readonly Column<MovementRow>[] = [
   { key: 'category', header: 'Categoría', render: (m) => m.category ?? '—' },
   { key: 'origin', header: 'Origen', render: (m) => ORIGIN_LABELS[m.origin] },
   { key: 'method', header: 'Medio', render: (m) => methodLabel(m) ?? '—' },
-  { key: 'amount', header: 'Importe', render: (m) => (
+  { key: 'amount', header: 'Importe', align: 'end', render: (m) => (
     <span className={m.voided ? styles.voided : styles.nowrap}>{signedAmount(m)}</span>
   ) },
 ]

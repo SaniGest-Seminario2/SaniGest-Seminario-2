@@ -41,11 +41,6 @@
 .search {
   width: 100%;
   margin-bottom: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-white);
-  color: var(--color-text);
 }
 .options {
   max-height: 340px;
@@ -54,7 +49,7 @@
   overflow-y: auto;
   list-style: none;
   border: 1px solid var(--color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .options li + li {
   border-top: 1px solid var(--color-border-soft);

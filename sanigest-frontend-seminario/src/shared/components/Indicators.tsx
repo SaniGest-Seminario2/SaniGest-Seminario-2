@@ -15,7 +15,7 @@ export function Indicators({ items, pair = false }: IndicatorsProps) {
       {items.map(({ label, value }) => (
         <div key={label}>
           <small>{label}</small>
-          <strong>{value ?? '—'}</strong>
+          <strong>{value ?? <span className={styles.pending}>—</span>}</strong>
         </div>
       ))}
     </div>

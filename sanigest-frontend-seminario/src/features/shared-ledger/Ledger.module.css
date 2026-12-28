@@ -12,8 +12,9 @@
 .summary > button {
   background: var(--color-white);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 18px;
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
   text-align: left;
   font: inherit;
   color: inherit;
@@ -36,6 +37,7 @@
 }
 .summary strong {
   display: block;
+  font-variant-numeric: tabular-nums;
   font-size: 22px;
   overflow-wrap: anywhere;
 }
@@ -80,6 +82,7 @@
 }
 .overdue {
   display: block;
+  white-space: nowrap;
   color: var(--color-error-text);
   font-size: 13px;
   font-weight: 600;
@@ -91,7 +94,7 @@
 
 /* Ficha (`.factura-panel`). */
 .panel {
-  padding: 28px;
+  padding: 24px 28px 28px;
 }
 .header {
   display: flex;
@@ -102,6 +105,7 @@
 }
 .header h2 {
   margin: 0;
+  font-size: 22px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -110,7 +114,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin: 12px 0 20px;
+  margin: 8px 0 20px;
 }
 .section {
   margin-top: 24px;
@@ -135,10 +139,10 @@
 /* Modal de cobro. */
 .paymentForm {
   display: grid;
-  gap: 4px;
+  gap: 16px;
 }
 .paymentInvoice {
-  margin: 0 0 12px;
+  margin: 0;
   line-height: 1.6;
 }
 .amountRow {
@@ -150,11 +154,11 @@
   flex: 1;
 }
 .amountRow > button {
-  margin-bottom: 18px;
+  min-height: var(--control-height);
 }
 .after,
 .afterError {
-  margin: 0 0 12px;
+  margin: -6px 0 0;
   font-size: var(--font-size-sm);
 }
 .afterError {
@@ -165,7 +169,7 @@
 .withholding {
   display: grid;
   gap: 8px;
-  margin: 4px 0 12px;
+  margin: 0;
 }
 .withholdingGrid {
   display: grid;
@@ -181,5 +185,14 @@
 @media (max-width: 600px) {
   .withholdingGrid {
     grid-template-columns: 1fr;
+  }
+}
+/* Mientras carga, el guion se ve solo si la espera pasa de 200 ms: antes parecía un parpadeo. */
+.pending {
+  animation: reveal 0.01s 0.2s backwards;
+}
+@keyframes reveal {
+  from {
+    visibility: hidden;
   }
 }

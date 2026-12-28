@@ -53,7 +53,7 @@ function EditCustomerPage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title="Clientes" description="Consulta y administra los clientes de tu empresa." />
+      <PageHeader nested title="Clientes" />
       {content}
     </>
   )

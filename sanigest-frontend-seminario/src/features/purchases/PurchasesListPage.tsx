@@ -5,6 +5,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel } from '@/shared/components/ListPanel'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatMoney } from '@/shared/lib/money'
@@ -42,13 +43,13 @@ const conceptOf = (p: Pick<PurchaseSummary, 'concept' | 'lineCount'>) =>
   (p.lineCount > 1 ? `${p.concept} +${p.lineCount - 1}` : p.concept)
 
 const COLUMNS: readonly Column<PurchaseSummary>[] = [
-  { key: 'number', header: 'Documento', render: (p) => p.number },
+  { key: 'number', header: 'Documento', render: (p) => <RecordLink to={`/purchases/${p.id}`}>{p.number}</RecordLink> },
   { key: 'concept', header: 'Concepto', render: conceptOf },
   { key: 'supplier', header: 'Proveedor', render: (p) => p.supplierName },
   { key: 'date', header: 'Fecha', render: (p) => formatBusinessDate(p.documentDate) },
   { key: 'type', header: 'Tipo', render: (p) => PURCHASE_TYPE_LABELS[p.type] },
-  { key: 'total', header: 'Total', render: (p) => formatMoney(p.total) },
-  { key: 'balance', header: 'Saldo', render: (p) => formatMoney(p.balance) },
+  { key: 'total', header: 'Total', align: 'end', render: (p) => formatMoney(p.total) },
+  { key: 'balance', header: 'Saldo', align: 'end', render: (p) => formatMoney(p.balance) },
   { key: 'status', header: 'Estado', render: (p) => <PurchaseStatusBadge status={p.status} paymentStatus={p.paymentStatus} /> },
 ]
 

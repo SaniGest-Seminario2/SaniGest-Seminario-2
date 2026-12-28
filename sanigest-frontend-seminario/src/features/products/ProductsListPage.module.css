@@ -16,3 +16,6 @@
 .none {
   color: #64748b;
 }
+.sku {
+  white-space: nowrap;
+}

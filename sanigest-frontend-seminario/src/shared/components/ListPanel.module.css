@@ -6,21 +6,28 @@
 .filters {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 14px;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-border-soft);
   flex-wrap: wrap;
 }
 .filters input,
 .filters select {
-  padding: 11px;
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  background: var(--color-white);
   font-size: var(--font-size-sm);
-  color: var(--color-text);
 }
-.filters input {
-  width: min(310px, 55%);
+/* Cada fila se llena de borde a borde: los controles se reparten el sobrante, el buscador más que nadie. Los botones y
+   las casillas conservan su ancho. */
+.filters > select,
+.filters > div,
+.filters > label:has(input[type='date'], input[type='month'], select) {
+  flex: 1 1 auto;
+}
+.filters > input[type='search'] {
+  flex: 4 1 260px;
+  min-width: 0;
+}
+.filters > div select {
+  width: 100%;
 }
 /* `label` con un control dentro ("Desde" y "Hasta" de compras). */
 .filters label {
@@ -33,6 +40,33 @@
 .filters label input {
   width: auto;
 }
+.filters label :is(input[type='date'], input[type='month'], select) {
+  flex: 1;
+}
+/* Sin buscador ni desplegables, el botón (p. ej. "Exportar CSV") va a la derecha y la aclaración a la izquierda. */
+.filters > button:first-child {
+  order: 1;
+  margin-left: auto;
+}
+/* Con muchos filtros, dos filas de columnas iguales: que no caiga uno suelto a la segunda y se estire solo. */
+@media (min-width: 1200px) {
+  .filters:has(> :nth-child(6)) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Un aviso bajo un control no mueve a sus vecinos. */
+    align-items: start;
+  }
+  .filters:has(> :nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .filters:has(> :nth-child(7):last-child) > input[type='search'] {
+    grid-column: span 2;
+  }
+  .filters:has(> :nth-child(6)) > * {
+    min-width: 0;
+    min-height: var(--control-height);
+  }
+}
 .filterNote {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
@@ -43,11 +77,21 @@
 /* `.sin-registros` de la maqueta. */
 .empty {
   margin: 0;
-  padding: 32px 18px;
+  padding: 44px 18px;
   text-align: center;
   color: var(--color-text-soft);
   font-size: var(--font-size-sm);
-  border-top: 1px solid var(--color-border-soft);
+}
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: var(--color-info-bg);
+  color: var(--color-link);
+  font-size: 18px;
 }
 .footer {
   display: flex;
@@ -58,6 +102,10 @@
   color: var(--color-text-soft);
   padding: 13px 16px;
   font-size: var(--font-size-sm);
+}
+.pageButtons button {
+  min-height: 34px;
+  padding: 5px 12px;
 }
 .pageButtons {
   display: flex;
