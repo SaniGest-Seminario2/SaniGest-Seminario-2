@@ -7,6 +7,9 @@ const SIGNS = { INCOME: '+ ', EXPENSE: '− ', INTERNAL_TRANSFER: '' } as const
 /** `"+ RD$ 54,870.00"`, `"− RD$ 21,450.00"`; una transferencia interna va sin signo. */
 export const signedAmount = ({ type, amount }: Pick<MovementRow, 'type' | 'amount'>) => SIGNS[type] + formatMoney(amount)
 
+/** Etiqueta de un movimiento anulado, en el listado y en su detalle. */
+export const VOIDED = 'Anulado'
+
 /** `"340 KB"`, `"1.2 MB"`. */
 export const fileSize = (bytes: number) =>
   (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)

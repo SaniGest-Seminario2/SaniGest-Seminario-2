@@ -21,8 +21,8 @@ import {
 } from './MovementDetailModal'
 import { EXPENSES_TITLE, FILTERED_NOTE, FLOW_TITLE, NO_CHART_DATA } from './MovementsCharts'
 import { ACCOUNTS_TITLE, ADD_ACCOUNT, DUPLICATE_ACCOUNT, NO_ACCOUNT_BALANCE } from './AccountsModal'
-import { ACCOUNTS_LABEL, EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL, VOIDED } from './MovementsPage'
-import { BEFORE_BALANCES, NO_STARTING_BALANCES, ONLY_DATES } from './model/format'
+import { ACCOUNTS_LABEL, EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL } from './MovementsPage'
+import { BEFORE_BALANCES, NO_STARTING_BALANCES, ONLY_DATES, VOIDED } from './model/format'
 import { SAME_ACCOUNT } from './model/schemas'
 import { MANUAL_CATEGORIES, type MovementDetail, type MovementsPageData } from './model/types'
 import { NEW_NOTE, SUBMIT_LABEL, UNCERTAIN } from './NewMovementModal'
@@ -513,16 +513,19 @@ describe('detalle', () => {
   const dd = (label: string) => within(dialog()).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
   const originLink = () => within(dialog()).queryByRole('link', { name: OPEN_ORIGIN })
 
-  it('datos de la maqueta, sin Documento ni Estado; cuenta sin guardar "No especificada" y vacíos "—"', async () => {
+  it('arriba, importe con signo, concepto, número y fecha; debajo, los demás datos, con "—" en los vacíos', async () => {
     await open(COLLECTION)
     expect([...dialog().querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([
-      'Referencia', 'Fecha', 'Concepto', 'Tipo', 'Categoría', 'Origen', 'Medio', 'Cuenta', 'Destino', 'Importe', 'Entidad',
-      'Comprobante', 'Observaciones', 'Registrado por',
+      'Categoría', 'Origen', 'Medio', 'Cuenta', 'Entidad', 'Comprobante', 'Observaciones', 'Registrado por',
     ])
+    const row = rows()[COLLECTION].querySelectorAll('td')
+    const [number, date, concept] = [...row].map((td) => td.textContent)
+    expect(within(dialog()).getByText('+ RD$ 54,870.00')).toBeTruthy()
+    expect(within(dialog()).getByText('Ingreso')).toBeTruthy()
+    expect(within(dialog()).getByText(concept)).toBeTruthy()
+    expect(within(dialog()).getByText(`${number} · ${date}`)).toBeTruthy()
     expect(dd('Origen')).toBe('Caja y cobros')
     expect(dd('Cuenta')).toBe(NO_ACCOUNT)
-    expect(dd('Destino')).toBe('—')
-    expect(dd('Importe')).toBe('RD$ 54,870.00')
     expect(dd('Observaciones')).toBe('—')
   })
 
@@ -571,7 +574,7 @@ describe('detalle', () => {
     cleanup()
     await open(TRANSFER)
     expect(dd('Destino')).toBe('Caja chica')
-    expect(dd('Categoría')).toBe('—')
+    expect(within(dialog()).queryByText('Categoría', { selector: 'dt' })).toBeNull()
     expect(originLink()).toBeNull()
     cleanup()
     await open(COLLECTION, ['FINANCE_READ', 'PAYABLES_READ'])
@@ -673,6 +676,15 @@ describe('anular y soporte', () => {
     await user.click(button('Descargar') as HTMLButtonElement)
     await waitFor(() => expect(names).toEqual(['recibo ñ.pdf']))
     expect(await blobs[0].text()).toBe('%PDF-1.7 prueba')
+  })
+
+  it('cancelar la elección del archivo no cierra el detalle; Escape sí', async () => {
+    await open()
+    // Lo que emite el navegador al cancelar el selector: sube desde el campo hasta el diálogo.
+    fireEvent(field(FILE_LABEL), new Event('cancel', { bubbles: true }))
+    expect(within(dialog()).getByText(NO_SUPPORT)).toBeTruthy()
+    fireEvent(dialog(), new Event('cancel', { cancelable: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('no envía un archivo no admitido y muestra el motivo del servidor sin el campo', async () => {
