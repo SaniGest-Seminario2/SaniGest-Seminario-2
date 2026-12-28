@@ -24,6 +24,17 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Versiones con parches de seguridad de librerías indirectas; se quitan cuando Spring traiga una igual o posterior. -->
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>33.7.2-android</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents</groupId>
+                <artifactId>httpclient</artifactId>
+                <version>4.5.14</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
     <dependencies>
