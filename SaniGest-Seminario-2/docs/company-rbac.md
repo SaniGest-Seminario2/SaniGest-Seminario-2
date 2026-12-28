@@ -150,8 +150,10 @@ Pendiente de decidir por el negocio o al crear cada operación:
   que sus formularios usan 18 % de ITBIS, 30 días de crédito y los decimales por defecto, no los configurados. Hace falta
   una lectura aparte de solo esos valores.
 - **Permisos sin operación**: `COMPANY_UPDATE`, `COMPANY_DELETE`, todos los `*_DELETE` y `*_CANCEL`,
-  `SALES_CREATE`, `SALES_UPDATE` e `INVENTORY_*` están declarados, pero ningún servicio
+  `SALES_CREATE` y `SALES_UPDATE` están declarados, pero ningún servicio
   los comprueba todavía. `SALES_CREATE` duplica `INVOICES_CREATE`: una venta es una factura emitida. Las [cotizaciones](quote-api.md) y las [facturas recurrentes](recurring-invoice-api.md) usan los permisos de facturas.
+- **`INVENTORY_READ` e `INVENTORY_MANAGE`** los comprueba Catalog Service en el historial de existencias y en los
+  [ajustes](product-api.md#ajustes-y-conteo-físico).
 - **`FINANCE_READ` y `FINANCE_MANAGE`** los comprueba Billing Service en ingresos y egresos
   ([movement-api.md](movement-api.md)). El catálogo de cuentas lo lee también quien registra ventas, cobros, compras o
   pagos, sin ver los movimientos.

@@ -2,6 +2,7 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
@@ -14,6 +15,8 @@ import com.sanigest.contract.catalog.v1.ProductSort;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.StockAdjustmentLine;
+import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.ImportRows;
@@ -24,6 +27,8 @@ import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -52,7 +57,8 @@ import reactor.core.publisher.Mono;
  * la forma: tipos, obligatorios, valores de enums y propiedades permitidas. Longitudes, montos, cantidades y las reglas
  * entre campos los valida el servicio.
  * <p>
- * No se reintenta: tras un 504 el artículo pudo haberse registrado, y repetir un alta sin {@code sku} lo duplica.
+ * No se reintenta: tras un 504 el artículo pudo haberse registrado, y repetir un alta sin {@code sku} lo duplica. El
+ * ajuste de existencias sí puede repetirse con la misma {@code Idempotency-Key}.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/products")
@@ -66,6 +72,11 @@ public class ProductGatewayController {
     static final String UPDATED_MESSAGE = "Artículo actualizado correctamente";
     static final String CHECKED_MESSAGE = "Archivo comprobado";
     static final String IMPORTED_MESSAGE = "Importación completada";
+    static final String ADJUSTED_MESSAGE = "Existencias ajustadas";
+    static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+    static final int MAX_ADJUSTMENT_LINES = 200;
+    static final Set<String> ADJUSTMENT_PROPERTIES = Set.of("reason", "notes", "lines");
+    static final Set<String> ADJUSTMENT_LINE_PROPERTIES = Set.of("productId", "expectedStock", "countedStock");
     static final int MAX_QUERY_LENGTH = 100;
     private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "category", "barcode", "unit",
         "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "minStock", "maxStock", "location",
@@ -243,6 +254,59 @@ public class ProductGatewayController {
         }
         return unary("ListStockMovements", observer -> client.listStockMovements(request, authorization, observer),
             HttpStatus.OK, MOVEMENTS_MESSAGE, ProductRestMapper::movements);
+    }
+
+    /**
+     * Corrige existencias con lo contado: un producto o un conteo de varios. Exige {@code INVENTORY_MANAGE} e
+     * {@code Idempotency-Key}. 400 en {@code lines[i].countedStock} si las existencias ya no son {@code expectedStock}.
+     */
+    @PostMapping("/stock-adjustments")
+    public Mono<ResponseEntity<ApiResponse<?>>> adjustStock(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, ADJUSTMENT_PROPERTIES);
+            var builder = AdjustStockRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setReason(shape.enumParam("reason", shape.requiredText(json, "reason"),
+                    ProductRestMapper::parseAdjustmentReason, StockAdjustmentReason.STOCK_ADJUSTMENT_REASON_UNSPECIFIED,
+                    ProductRestMapper.ADJUSTMENT_REASONS))
+                .setNotes(shape.optionalText(json, "notes"))
+                .addAllLines(adjustmentLines(json, shape));
+            if (idempotencyKey == null || idempotencyKey.isBlank()) {
+                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+            } else {
+                builder.setIdempotencyKey(shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
+            }
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            var request = builder.build();
+            return unary("AdjustStock", observer -> client.adjustStock(request, authorization, observer),
+                HttpStatus.CREATED, ADJUSTED_MESSAGE, ProductRestMapper::adjustment);
+        });
+    }
+
+    private static List<StockAdjustmentLine> adjustmentLines(Map<String, Object> json, RequestShape shape) {
+        var result = new ArrayList<StockAdjustmentLine>();
+        var lines = shape.objectList(json, "lines", MAX_ADJUSTMENT_LINES);
+        for (int i = 0; i < lines.size(); i++) {
+            var line = lines.get(i);
+            if (line == null) continue;
+            var lineShape = shape.nested("lines[" + i + "]");
+            lineShape.onlyAllowed(line, ADJUSTMENT_LINE_PROPERTIES);
+            result.add(StockAdjustmentLine.newBuilder()
+                .setProductId(lineShape.requiredUuid(line, "productId"))
+                .setExpectedStock(orEmpty(lineShape.requiredText(line, "expectedStock")))
+                .setCountedStock(orEmpty(lineShape.requiredText(line, "countedStock")))
+                .build());
+        }
+        return result;
     }
 
     /**

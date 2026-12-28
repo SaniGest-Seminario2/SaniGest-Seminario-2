@@ -32,6 +32,8 @@ export const PERMISSIONS = [
   'PRODUCTS_UPDATE',
   // Historial de existencias de un producto: lo tienen todos los roles.
   'INVENTORY_READ',
+  // Ajustes y conteo físico: OWNER, ADMIN y PURCHASING_MANAGER.
+  'INVENTORY_MANAGE',
   // Compras y activos (PURCHASES_*) y gastos (EXPENSES_*): ver src/features/purchases/api/contract.md.
   'PURCHASES_READ',
   'PURCHASES_CREATE',

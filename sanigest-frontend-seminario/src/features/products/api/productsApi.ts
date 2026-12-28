@@ -1,5 +1,7 @@
 import { baseApi, companyPath, isUncertainWrite, type Page } from '@/shared/api'
+import { toFormFieldErrors } from '@/shared/forms/fieldPaths'
 import type { ImportResult } from '@/features/data-import/model/importer'
+import type { AdjustStockRequest, StockAdjustment } from '../model/adjustments'
 import type {
   CreateProductRequest, ProductDetail, ProductListItem, ProductListParams, ProductSummary, StockMovement,
   UpdateProductRequest,
@@ -42,6 +44,14 @@ export const productsApi = baseApi.injectEndpoints({
       query: ({ page, size, ...key }) => ({ url: `${productPath(key)}/stock-movements`, params: { page, size } }),
       providesTags: ['Product'],
     }),
+    /** Con la misma clave no se registra dos veces. Un rechazo suele ser porque las existencias cambiaron: se releen. */
+    adjustStock: build.mutation<StockAdjustment, { companyId: number; body: AdjustStockRequest; idempotencyKey: string }>({
+      query: ({ companyId, body, idempotencyKey }) => ({
+        url: companyPath(companyId, '/products/stock-adjustments'), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
+      }),
+      transformErrorResponse: toFormFieldErrors,
+      invalidatesTags: ['Product'],
+    }),
     updateProduct: build.mutation<ProductDetail, ProductKey & { body: UpdateProductRequest }>({
       query: ({ body, ...key }) => ({ url: productPath(key), method: 'PUT', body }),
       // Un rechazo no cambió nada; tras un 504 sí pudo cambiar.
@@ -60,6 +70,6 @@ export const productsApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateProductMutation, useGetProductQuery, useGetProductsQuery, useGetProductsSummaryQuery, useGetStockMovementsQuery,
+  useAdjustStockMutation, useCreateProductMutation, useGetProductQuery, useGetProductsQuery, useGetProductsSummaryQuery, useGetStockMovementsQuery,
   useImportProductsMutation, useLazyGetProductQuery, useUpdateProductMutation,
 } = productsApi

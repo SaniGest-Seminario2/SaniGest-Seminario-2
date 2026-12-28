@@ -1,4 +1,7 @@
 import { delay, http } from 'msw'
+import {
+  ADJUSTMENT_REASONS, countedProblem, needsDifference, NOTES_REQUIRED, stockDifference, type AdjustStockRequest, type StockAdjustment,
+} from '@/features/products/model/adjustments'
 import { toCreateProductRequest } from '@/features/products/model/mappers'
 import { calculatePricing, calculateStockValue } from '@/features/products/model/pricing'
 import { productSchema, type ProductFormInput } from '@/features/products/model/schemas'
@@ -8,7 +11,7 @@ import {
   type StockStatus,
 } from '@/features/products/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
-import { compareQuantities, QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
+import { compareQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import {
   companyOf, fold, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, splitVersion,
 } from './support'
@@ -46,6 +49,51 @@ type StoredProduct = Omit<CreateProductRequest, 'initialStock' | 'sku'> & {
 }
 
 const store = new Map<number, StoredProduct[]>()
+/** Ajustes por empresa: el resultado por clave de idempotencia y sus movimientos, del más antiguo al más reciente. */
+type Adjustments = { byKey: Map<string, StockAdjustment>; movements: (StockMovement & { productId: string; before: string })[] }
+const adjustments = new Map<number, Adjustments>()
+
+function adjustmentsOf(companyId: number): Adjustments {
+  let current = adjustments.get(companyId)
+  if (!current) adjustments.set(companyId, current = { byKey: new Map(), movements: [] })
+  return current
+}
+
+/** Aplica un ajuste con las reglas del servidor; los errores usan las rutas del contrato. */
+function adjustStock(companyId: number, key: string, body: AdjustStockRequest): { errors: string[] } | { result: StockAdjustment } {
+  const current = adjustmentsOf(companyId)
+  const repeated = current.byKey.get(key)
+  if (repeated) return { result: repeated }
+  if (!ADJUSTMENT_REASONS.includes(body.reason)) return { errors: ['reason: Es obligatorio'] }
+  const errors = needsDifference(body.reason) && !body.notes ? [`notes: ${NOTES_REQUIRED}`] : []
+  const products = productsOf(companyId)
+  body.lines.forEach((line, i) => {
+    const stock = products.find((p) => p.id === line.productId)?.currentStock ?? null
+    const problem = stock === null ? 'El producto no existe o no controla existencias'
+      : compareQuantities(stock, line.expectedStock) !== 0 ? `Las existencias cambiaron a ${stock} mientras contabas; vuelve a contar`
+        : countedProblem(line.countedStock, stock, body.reason, QUANTITY_MAX_DECIMALS)
+    if (problem) errors.push(`lines[${i}].countedStock: ${problem}`)
+  })
+  if (errors.length > 0) return { errors }
+
+  const createdAt = new Date().toISOString()
+  const changed = body.lines.filter((l) => compareQuantities(l.countedStock, l.expectedStock) !== 0)
+  const result: StockAdjustment = {
+    id: crypto.randomUUID(), number: `AJU-${String(current.byKey.size + 1).padStart(6, '0')}`,
+    countedProducts: body.lines.length, changedProducts: changed.length, createdAt,
+  }
+  current.byKey.set(key, result)
+  for (const { productId, expectedStock, countedStock } of changed) {
+    const stockAfter = normalizeQuantity(countedStock) as string
+    current.movements.push({
+      id: crypto.randomUUID(), productId, before: expectedStock, kind: 'ADJUSTMENT', quantity: stockDifference(stockAfter, expectedStock),
+      stockAfter, documentId: result.id, documentNumber: result.number, occurredAt: createdAt, reason: body.reason, notes: body.notes,
+    })
+    store.set(companyId, productsOf(companyId).map((p) => (p.id === productId
+      ? { ...p, currentStock: stockAfter, version: p.version + 1, updatedAt: createdAt } : p)))
+  }
+  return { result }
+}
 
 export function stockStatusOf(currentStock: string, minStock: string | null | undefined): StockStatus {
   if (compareQuantities(currentStock, '0') === 0) return 'OUT_OF_STOCK'
@@ -140,6 +188,7 @@ export function findMockProduct(companyId: number, id: string): Pick<StoredProdu
 /** Vacía la memoria (entre tests). */
 export function resetProductsMock(): void {
   store.clear()
+  adjustments.clear()
 }
 
 // === Respuestas derivadas ===
@@ -316,20 +365,31 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const product = productsOf(companyId).find((p) => p.id === params.id)
       return product ? respond(200, true, 'Artículo obtenido', toDetail(companyId, product)) : respond(404, false, NOT_FOUND, null)
     }),
-    // Sin compras ni facturas reales detrás: solo el movimiento con el que nació el producto.
+    http.post(`${collection}/stock-adjustments`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const key = request.headers.get('Idempotency-Key')
+      if (!key) return invalid(['Idempotency-Key: Es obligatorio'])
+      const outcome = adjustStock(companyId, key, await request.json() as AdjustStockRequest)
+      return 'errors' in outcome ? invalid(outcome.errors) : respond(201, true, 'Existencias ajustadas', outcome.result)
+    }),
+    // Sin compras ni facturas reales detrás: el movimiento con el que nació el producto y sus ajustes.
     http.get(`${collection}/:id/stock-movements`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
       if (typeof companyId !== 'number') return companyId
       const product = productsOf(companyId).find((p) => p.id === params.id)
       if (!product) return respond(404, false, NOT_FOUND, null)
-      const stock = product.currentStock
-      const items: StockMovement[] = stock === null || compareQuantities(stock, '0') === 0 ? [] : [{
+      const adjusted = adjustmentsOf(companyId).movements.filter((m) => m.productId === product.id)
+      const stock = adjusted[0]?.before ?? product.currentStock
+      const initial: StockMovement[] = stock === null || compareQuantities(stock, '0') === 0 ? [] : [{
         id: product.id, kind: 'INITIAL', quantity: stock, stockAfter: stock, documentId: null, documentNumber: null,
-        occurredAt: product.createdAt,
+        occurredAt: product.createdAt, reason: null, notes: null,
       }]
+      const items = [...initial, ...adjusted].reverse()
       return respond(200, true, 'Movimientos obtenidos', {
-        items, page: 0, size: 20, totalElements: items.length, totalPages: items.length,
+        items, page: 0, size: 20, totalElements: items.length, totalPages: Math.min(items.length, 1),
       })
     }),
     http.put(`${collection}/:id`, async ({ params, request }) => {

@@ -3,6 +3,7 @@ package com.sanigest.catalog.grpc;
 import com.sanigest.catalog.mappers.ProductGrpcMapper;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
 import com.sanigest.catalog.service.ProductFacade;
+import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
@@ -19,6 +20,7 @@ import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReleaseStockResponse;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockResponse;
+import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
@@ -51,6 +53,7 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
     private static final String GET = "GetProduct";
     private static final String UPDATE = "UpdateProduct";
     private static final String MOVEMENTS = "ListStockMovements";
+    private static final String ADJUST = "AdjustStock";
     private static final String RESERVE = "ReserveStock";
     private static final String RELEASE = "ReleaseStock";
 
@@ -126,6 +129,16 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             () -> mapper.toResponse(products.update(mapper.toCommand(request), authorization())),
             listener(UPDATE, response ->
                 log.info("UpdateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
+    }
+
+    /** La respuesta se emite después del commit. */
+    @Override
+    public void adjustStock(AdjustStockRequest request, StreamObserver<StockAdjustmentResponse> observer) {
+        GrpcUnaryHandler.unary(log, ADJUST, observer,
+            () -> mapper.toResponse(products.adjustStock(mapper.toCommand(request), authorization())),
+            listener(ADJUST, response -> log.info("AdjustStock: companyId={}, number={}, counted={}, changed={}",
+                request.getCompanyId(), response.getNumber(), response.getCountedProducts(),
+                response.getChangedProducts())));
     }
 
     /** La respuesta se emite después del commit. */

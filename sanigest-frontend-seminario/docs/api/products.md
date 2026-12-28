@@ -103,8 +103,11 @@ indicador de la maqueta (`stock <= mínimo`).
 - **Existencias**: `initialStock` solo se acepta en el `POST`. Después solo cambian con movimientos de inventario. Al
   activar el control en un artículo existente, parte de 0.
 - **Historial**: `GET /products/{id}/stock-movements?page&size` (`INVENTORY_READ`), del más reciente al más antiguo:
-  `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt}`. `quantity` lleva signo; `kind` es `INITIAL`,
-  `OPENING`, `PURCHASE` o `SALES_INVOICE`.
+  `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes}`. `quantity` lleva signo; `kind` es
+  `INITIAL`, `OPENING`, `PURCHASE`, `SALES_INVOICE` o `ADJUSTMENT`. `reason` y `notes` solo vienen en un ajuste.
+- **Ajuste y conteo físico**: `POST /products/stock-adjustments` (`INVENTORY_MANAGE`, con `Idempotency-Key`):
+  `{reason, notes, lines: [{productId, expectedStock, countedStock}]}`. Si las existencias ya no son `expectedStock`, 400 en
+  `lines[i].countedStock` y no se registra nada.
 - `type` no cambia tras el alta. `trackInventory` no puede desactivarse si hay existencias. Ambos responden 400.
 - **SKU**: único por empresa sin distinguir mayúsculas. Si falta, también en el `PUT`, lo genera el servidor
   (`PRO-007`, `SER-008`).

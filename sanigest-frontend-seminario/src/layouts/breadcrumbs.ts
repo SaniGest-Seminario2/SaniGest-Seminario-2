@@ -12,6 +12,7 @@ const SCREENS: Readonly<Record<string, string>> = {
   '/invoices/recurring/new': 'Nueva factura recurrente',
   '/movements/reconciliation': 'Conciliación bancaria',
   '/payables/by-supplier': 'Antigüedad por proveedor',
+  '/products/count': 'Conteo físico',
   '/products/new': 'Nuevo artículo',
   '/purchases/new': 'Nueva compra o gasto',
   '/purchases/received': 'Facturas recibidas',
