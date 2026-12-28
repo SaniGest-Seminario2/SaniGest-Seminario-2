@@ -46,7 +46,6 @@ figure img{max-width:100%;max-height:150mm;border:1px solid #cfd9e2;border-radiu
 figure.dialog img{max-width:105mm;max-height:105mm}
 figcaption{font-size:8.5pt;color:#5d6d7c;margin-top:1mm}`
 
-const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"')
 const page = (pages) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Manual de usuario de SaniGest</title><style>${css}</style></head><body>
 <div class="cover"><b>SaniGest</b><div class="t">Manual de usuario</div><p>Cómo usar el sistema desde cero: qué configurar, en qué orden y para qué sirve cada cosa.</p><p>Diciembre de 2026</p></div>
 <div class="toc"><div class="h">Contenido</div><ol>${headings.map((h, i) => `<li class="l${h.level}"><a href="#${h.id}"><span>${h.text}</span><i></i><span>${pages[i] ?? '00'}</span></a></li>`).join('')}</ol></div>${body}</body></html>`
@@ -67,9 +66,11 @@ async function locate(pdf) {
   const doc = await getDocument({ data: new Uint8Array(pdf) }).promise
   const flat = (items) => items.flatMap((item) => [item, ...flat(item.items)])
   const marks = flat(await doc.getOutline())
+  // El texto de cada título, sin etiquetas ni entidades, tal como lo muestra la página que se acaba de imprimir.
+  const titles = await tab.$$eval('h1, h2', (elements) => elements.map((element) => element.textContent.trim()))
   if (marks.length !== headings.length) throw new Error(`Marcadores: ${marks.length}; títulos: ${headings.length}`)
   return Promise.all(marks.map(async (mark, i) => {
-    if (mark.title.trim() !== plain(headings[i].text).trim()) throw new Error(`No coincide: ${mark.title}`)
+    if (mark.title.trim() !== titles[i]) throw new Error(`No coincide: ${mark.title}`)
     const dest = typeof mark.dest === 'string' ? await doc.getDestination(mark.dest) : mark.dest
     return (await doc.getPageIndex(dest[0])) + 1
   }))
