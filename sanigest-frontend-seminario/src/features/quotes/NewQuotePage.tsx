@@ -15,7 +15,7 @@ import { useCreateQuoteMutation } from './api/quotesApi'
 import { QUOTE_FORM_FIELDS, toQuoteRequest, type QuoteFormOutput, type QuoteFormValues } from './model/form'
 import { quotePath, QUOTES_PATH } from './model/types'
 import { QuoteForm } from './QuoteForm'
-import { QUOTES_DESCRIPTION, QUOTES_TITLE } from './QuotesListPage'
+import { QUOTES_TITLE } from './QuotesListPage'
 
 const FORBIDDEN = 'No tienes permiso para crear cotizaciones en esta empresa.'
 const UNCERTAIN = 'No sabemos si se guardó la cotización: la conexión tardó demasiado. Vuelve a intentarlo (no se duplicará) o revisa el listado.'
@@ -60,7 +60,7 @@ function NewQuotePage() {
 
   return (
     <>
-      <PageHeader title={QUOTES_TITLE} description={QUOTES_DESCRIPTION} />
+      <PageHeader nested title={QUOTES_TITLE} />
       <QuoteForm companyId={companyId} onSubmit={submit} onCancel={leave} notice={notice} />
     </>
   )

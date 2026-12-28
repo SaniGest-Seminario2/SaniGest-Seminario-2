@@ -1,4 +1,6 @@
+import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
+import { Icon } from './Icon'
 import styles from './Modal.module.css'
 
 type ModalProps = {
@@ -60,6 +62,8 @@ export function Modal({ open, title, onClose, busy = false, initialFocusRef, foo
       className={[styles.dialog, wide ? styles.wide : '', className].filter(Boolean).join(' ')}
       aria-labelledby={titleId}
       onCancel={(event) => {
+        // Cancelar el selector de un `<input type="file">` también emite `cancel`, y sube hasta aquí: no es cerrar el diálogo.
+        if (event.target !== event.currentTarget) return
         // Escape del navegador: se decide aquí si se cierra, para respetar `busy` y mantener `open` como fuente de verdad.
         event.preventDefault()
         requestClose()
@@ -75,7 +79,7 @@ export function Modal({ open, title, onClose, busy = false, initialFocusRef, foo
         <>
           <div className={styles.header}>
             <h2 id={titleId}>{title}</h2>
-            <button type="button" className={styles.close} onClick={requestClose} disabled={busy} aria-label="Cerrar">×</button>
+            <button type="button" className={styles.close} onClick={requestClose} disabled={busy} aria-label="Cerrar"><Icon icon={faXmark} /></button>
           </div>
           <div ref={bodyRef} className={styles.body}>{children}</div>
           {footer && <div className={styles.footer}>{footer}</div>}

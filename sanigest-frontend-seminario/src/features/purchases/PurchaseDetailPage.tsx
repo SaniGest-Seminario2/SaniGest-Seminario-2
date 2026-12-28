@@ -9,7 +9,7 @@ import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, Tabs, type Column } from '@/shared/ui'
+import { Alert, BackLink, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, Tabs, type Column } from '@/shared/ui'
 import { useGetPurchaseQuery } from './api/purchasesApi'
 import { formatBusinessDate, trimPercent } from './model/mappers'
 import { usePurchasesAccess } from './model/purchasesAccess'
@@ -23,7 +23,7 @@ import {
 } from './model/types'
 import { Receptions } from './PurchaseReceptions'
 import { PurchasesGuard } from './PurchasesGuard'
-import { PURCHASES_DESCRIPTION, PURCHASES_TITLE } from './PurchasesListPage'
+import { PURCHASES_TITLE } from './PurchasesListPage'
 import { PurchaseStatusBadge } from './PurchaseStatusBadge'
 import { Payments } from './PurchaseTabs'
 import { PurchaseNotes } from './SupplierNotesTab'
@@ -53,7 +53,7 @@ function PurchaseDetailPage({ id }: { id: string }) {
   return (
     <>
       <div className={styles.screenOnly}>
-        <PageHeader title={PURCHASES_TITLE} description={PURCHASES_DESCRIPTION} />
+        <PageHeader nested title={PURCHASES_TITLE} />
       </div>
       {saved && <Alert variant="success">Operación guardada</Alert>}
       {data && !error
@@ -75,9 +75,9 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
   const isDraft = p.status === 'DRAFT'
   return (
     <Panel as="article" className={styles.panel}>
+      <BackLink to={listPath} />
       <div className={styles.header}>
         <h2>{p.number} · {p.supplierName}</h2>
-        <LinkButton to={listPath} className={styles.screenOnly}>Volver al listado</LinkButton>
       </div>
       <div className={styles.status}>
         <PurchaseStatusBadge status={p.status} paymentStatus={p.paymentStatus} />
@@ -118,11 +118,11 @@ function TabContent({ tab, purchase }: { tab: TabId; purchase: PurchaseDetail })
 
 const LINE_COLUMNS: readonly Column<PurchaseLine>[] = [
   { key: 'item', header: 'Artículo', render: (l) => l.productName ?? l.description },
-  { key: 'quantity', header: 'Cantidad', render: (l) => formatQuantity(l.quantity) },
-  { key: 'unitCost', header: 'Costo unitario', render: (l) => formatMoney(l.unitCost) },
-  { key: 'discount', header: 'Descuento', render: (l) => `${trimPercent(l.discountPercent)}%` },
-  { key: 'itbis', header: 'ITBIS', render: (l) => formatMoney(l.itbis) },
-  { key: 'total', header: 'Total', render: (l) => formatMoney(l.total) },
+  { key: 'quantity', header: 'Cantidad', align: 'end', render: (l) => formatQuantity(l.quantity) },
+  { key: 'unitCost', header: 'Costo unitario', align: 'end', render: (l) => formatMoney(l.unitCost) },
+  { key: 'discount', header: 'Descuento', align: 'end', render: (l) => `${trimPercent(l.discountPercent)}%` },
+  { key: 'itbis', header: 'ITBIS', align: 'end', render: (l) => formatMoney(l.itbis) },
+  { key: 'total', header: 'Total', align: 'end', render: (l) => formatMoney(l.total) },
 ]
 
 function Detail({ purchase: p }: { purchase: PurchaseDetail }) {

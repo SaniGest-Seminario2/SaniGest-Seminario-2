@@ -7,7 +7,7 @@ import styles from './platform.module.css'
 export const PAYMENT_COLUMNS: readonly Column<SubscriptionPaymentBody>[] = [
   { key: 'date', header: 'Fecha', render: (p) => formatDateTime(p.createdAt) },
   { key: 'plan', header: 'Plan', render: (p) => PLAN_LABELS[p.plan] },
-  { key: 'amount', header: 'Monto', render: (p) => formatMoney(p.amount) },
+  { key: 'amount', header: 'Monto', align: 'end', render: (p) => formatMoney(p.amount) },
   {
     key: 'result', header: 'Resultado', render: (p) => (p.approved
       ? <Badge tone="success">Aprobado</Badge>

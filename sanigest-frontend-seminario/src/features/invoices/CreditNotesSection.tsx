@@ -12,7 +12,7 @@ const COLUMNS: readonly Column<CreditNote>[] = [
   { key: 'ncf', header: 'NCF', render: (n) => (n.electronic ? `${n.ncf} · ${ELECTRONIC_STATUS_LABELS[n.electronic.status]}` : n.ncf) },
   { key: 'date', header: 'Fecha', render: (n) => formatBusinessDate(n.issueDate) },
   { key: 'reason', header: 'Motivo', render: (n) => n.reason },
-  { key: 'total', header: 'Total', render: (n) => formatMoney(n.totals.total) },
+  { key: 'total', header: 'Total', align: 'end', render: (n) => formatMoney(n.totals.total) },
 ]
 
 /** Notas de crédito de una factura, de la primera a la última. */

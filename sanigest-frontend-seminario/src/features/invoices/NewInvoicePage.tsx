@@ -13,7 +13,7 @@ import { Alert, Button, LinkButton, PageHeader } from '@/shared/ui'
 import { useCreateInvoiceMutation } from './api/invoicesApi'
 import { InvoiceForm, type InvoiceSubmit } from './InvoiceForm'
 import { InvoicesGuard } from './InvoicesGuard'
-import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
+import { INVOICES_TITLE } from './InvoicesListPage'
 import { toInvoiceRequest } from './model/mappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from './model/schemas'
 
@@ -66,7 +66,7 @@ function NewInvoicePage() {
 
   return (
     <>
-      <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION} />
+      <PageHeader nested title={INVOICES_TITLE} />
       <InvoiceForm companyId={companyId} onSubmit={submit} onCancel={leave} notice={notice} />
     </>
   )

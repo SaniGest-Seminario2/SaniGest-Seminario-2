@@ -15,9 +15,9 @@ export const NO_RECEPTIONS = 'Todavía no se ha recibido mercancía de esta comp
 
 const PRODUCT_COLUMNS: readonly Column<ReceptionProduct>[] = [
   { key: 'product', header: 'Producto', render: (p) => p.productName },
-  { key: 'ordered', header: 'Comprado', render: (p) => formatQuantity(p.ordered) },
-  { key: 'received', header: 'Recibido', render: (p) => formatQuantity(p.received) },
-  { key: 'pending', header: 'Pendiente', render: (p) => formatQuantity(p.pending) },
+  { key: 'ordered', header: 'Comprado', align: 'end', render: (p) => formatQuantity(p.ordered) },
+  { key: 'received', header: 'Recibido', align: 'end', render: (p) => formatQuantity(p.received) },
+  { key: 'pending', header: 'Pendiente', align: 'end', render: (p) => formatQuantity(p.pending) },
 ]
 
 const RECEPTION_COLUMNS: readonly Column<Reception>[] = [

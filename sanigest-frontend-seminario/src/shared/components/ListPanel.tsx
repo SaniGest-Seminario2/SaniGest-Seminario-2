@@ -1,7 +1,8 @@
+import { faInbox, faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons'
 import type { ReactNode } from 'react'
 import type { Page } from '@/shared/api'
 import { LIST_SEARCH_MAX } from '@/shared/hooks/useListQueryParams'
-import { Alert, Button, DataTable, Panel, type Column } from '@/shared/ui'
+import { Alert, Button, DataTable, Icon, Panel, type Column } from '@/shared/ui'
 import styles from './ListPanel.module.css'
 
 export type ListFilterOption = { value: string; label: string }
@@ -67,7 +68,12 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
       </div>
     )
   } else if (rows && rows.length === 0) {
-    content = <p className={styles.empty} role="status">{filtered ? noResultsText : emptyText}</p>
+    content = (
+      <div className={styles.empty} role="status">
+        <span className={styles.emptyIcon}><Icon icon={filtered ? faMagnifyingGlass : faInbox} /></span>
+        {filtered ? noResultsText : emptyText}
+      </div>
+    )
   } else {
     content = (
       <DataTable bare caption={caption} columns={columns} rows={rows} rowKey={rowKey} loading={loading}
@@ -88,7 +94,7 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
           </select>
         ))}
         {extraFilters}
-        <span className={styles.filterNote}>{note}</span>
+        {note && <span className={styles.filterNote}>{note}</span>}
       </div>
       {filterError && <div className={styles.state}><Alert variant="error">{filterError}</Alert></div>}
       {content}

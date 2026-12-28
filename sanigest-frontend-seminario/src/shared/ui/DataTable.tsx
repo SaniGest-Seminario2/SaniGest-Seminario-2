@@ -8,6 +8,8 @@ export type Column<T> = {
   key: string
   header: string
   render: (row: T) => ReactNode
+  /** `end`: importes y cantidades, alineados a la derecha. */
+  align?: 'end'
 }
 
 type DataTableProps<T> = {
@@ -59,7 +61,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
   } else {
     body = rows.map((row) => (
       <tr key={rowKey(row)}>
-        {columns.map((column) => <td key={column.key}>{column.render(row)}</td>)}
+        {columns.map((column) => <td key={column.key} className={column.align && styles.end}>{column.render(row)}</td>)}
         {actions && <td className={styles.actionsCell}>{actions(row)}</td>}
       </tr>
     ))
@@ -73,7 +75,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
           <caption className="visually-hidden">{caption}</caption>
           <thead>
             <tr>
-              {columns.map((column) => <th key={column.key} scope="col">{column.header}</th>)}
+              {columns.map((column) => <th key={column.key} scope="col" className={column.align && styles.end}>{column.header}</th>)}
               {actions && <th scope="col" className={styles.actionsCell}>{actionsHeader}</th>}
             </tr>
           </thead>

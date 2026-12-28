@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type Control } from 'react-hook-form'
 import { Link } from 'react-router'
 import { FormNotice } from '@/shared/components/FormNotice'
@@ -42,8 +42,10 @@ const WITHHELD_FIELDS: readonly Field[] = [
 ]
 const CREDIT_FIELDS: readonly Field[] = [
   { name: 'compensable', label: 'Saldos compensables autorizados', hint: 'De otros impuestos.' },
-  { name: 'paymentsOnAccount', label: 'Pagos a cuenta del ITBIS' },
   { name: 'compensations', label: 'Compensaciones o reembolsos autorizados' },
+]
+const ON_ACCOUNT_FIELDS: readonly Field[] = [
+  { name: 'paymentsOnAccount', label: 'Pagos a cuenta del ITBIS' },
   { name: 'withholdingPaymentsOnAccount', label: 'Pagos a cuenta de las retenciones' },
 ]
 
@@ -53,10 +55,12 @@ export function It1Panel({ companyId }: { companyId: number }) {
   const options = { refetchOnMountOrArgChange: true }
   const sales = useGetSalesIt1Query({ companyId, month }, options)
   const purchases = useGetPurchasesIt1Query({ companyId, month }, options)
+  const isFetching = sales.isFetching || purchases.isFetching
   const both = {
-    currentData: sales.currentData && purchases.currentData && { sales: sales.currentData, purchases: purchases.currentData },
+    // El formulario arranca con estos datos: aquí sí se espera a los recién pedidos.
+    currentData: !isFetching && sales.currentData && purchases.currentData ? { sales: sales.currentData, purchases: purchases.currentData } : undefined,
     error: sales.error ?? purchases.error,
-    isFetching: sales.isFetching || purchases.isFetching,
+    isFetching,
     refetch: () => { void sales.refetch(); void purchases.refetch() },
   }
   return (
@@ -113,17 +117,22 @@ function Report({ companyId, month, sales, purchases }: ReportProps) {
         <form onSubmit={(event) => void handleSubmit((form) => save(form))(event)} noValidate className={styles.form}>
           <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
           <p className={styles.note}>Las casillas de abajo se recalculan mientras escribes. Deja en 0 lo que no aplique.</p>
-          <div className={styles.fields}>
-            <Amount name="previousCredit" label="Saldo a favor anterior" control={control} disabled={!canExport || saving}
-              hint={carriedDiffers ? `El borrador de ${monthLabel(addMonths(month, -1))} dio ${formatMoney(sales.carriedCredit ?? '')}.`
-                : 'La casilla 34 de la declaración del mes anterior.'} />
-            {fields(PAID_FIELDS)}
-            {fields(WITHHELD_FIELDS)}
-            {fields(CREDIT_FIELDS)}
-            <TextField label="Retiros, muestras y faltantes: cantidad" inputMode="numeric" disabled={!canExport || saving}
-              hint="Mercancía para uso propio, regalada o que falta en el inventario." error={errors.adjustmentCount?.message} {...register('adjustmentCount')} />
-            <Amount name="adjustmentAmount" label="Retiros, muestras y faltantes: monto" hint="Al costo, sin ITBIS. Se grava al 18 %."
-              control={control} disabled={!canExport || saving} />
+          <div className={styles.groups}>
+            <FieldGroup title="Saldos a favor">
+              <Amount name="previousCredit" label="Saldo a favor anterior" control={control} disabled={!canExport || saving}
+                hint={carriedDiffers ? `El borrador de ${monthLabel(addMonths(month, -1))} dio ${formatMoney(sales.carriedCredit ?? '')}.`
+                  : 'La casilla 34 de la declaración del mes anterior.'} />
+              {fields(CREDIT_FIELDS)}
+            </FieldGroup>
+            <FieldGroup title="Aduanas">{fields(PAID_FIELDS)}</FieldGroup>
+            <FieldGroup title="Lo que te retuvieron">{fields(WITHHELD_FIELDS)}</FieldGroup>
+            <FieldGroup title="Pagos a cuenta">{fields(ON_ACCOUNT_FIELDS)}</FieldGroup>
+            <FieldGroup title="Mercancía que salió sin venderse">
+              <TextField label="Retiros, muestras y faltantes: cantidad" inputMode="numeric" disabled={!canExport || saving}
+                hint="Mercancía para uso propio, regalada o que falta en el inventario." error={errors.adjustmentCount?.message} {...register('adjustmentCount')} />
+              <Amount name="adjustmentAmount" label="Retiros, muestras y faltantes: monto" hint="Al costo, sin ITBIS. Se grava al 18 %."
+                control={control} disabled={!canExport || saving} />
+            </FieldGroup>
           </div>
           {canExport && (
             <Actions>
@@ -155,6 +164,16 @@ function Report({ companyId, month, sales, purchases }: ReportProps) {
         no lucrativa, pasa ese monto a la casilla 40. {NOT_COVERED}
       </p>
     </>
+  )
+}
+
+function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <div role="group" aria-labelledby={id} className={styles.group}>
+      <h3 id={id}>{title}</h3>
+      <div className={styles.fields}>{children}</div>
+    </div>
   )
 }
 

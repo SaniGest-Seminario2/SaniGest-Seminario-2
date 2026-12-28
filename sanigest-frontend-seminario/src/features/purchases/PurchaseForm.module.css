@@ -1,14 +1,16 @@
 /* `.factura-panel`, `.factura-general`, `.factura-seccion`, `.factura-articulo`, `.factura-notas`, `.factura-totales`,
    `.factura-total`, `.proveedor-seccion`, `#aviso-compra` y `.modal-acciones` de la maqueta (styles/main.css). */
 .panel {
-  padding: 28px;
+  --panel-padding: 28px;
+  padding: var(--panel-padding);
 }
 .panel h2 {
   margin: 0 0 6px;
+  font-size: 22px;
 }
 .panel h3 {
   margin: 18px 0 16px;
-  font-size: 17px;
+  font-size: 16px;
 }
 /* `.proveedor-seccion`. */
 .panel h3.section {
@@ -26,11 +28,6 @@
 .grid > div {
   gap: 8px;
 }
-.grid input,
-.grid select,
-.notes textarea {
-  border-radius: 8px;
-}
 /* `.factura-seccion` (con `#editor-compra .factura-seccion { margin-top: 24px }`). */
 .sectionHeader {
   display: flex;
@@ -46,9 +43,10 @@
 /* `.factura-articulo`. */
 .line {
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 18px;
   margin: 14px 0;
+  background: var(--color-bg-subtle);
 }
 .line .sectionHeader {
   margin-top: 0;
@@ -74,7 +72,12 @@
 /* `.factura-totales` y `.factura-total`. */
 .totals {
   max-width: 420px;
-  margin: 0 0 0 auto;
+  margin: 16px 0 0 auto;
+  padding: 8px 18px;
+  border-radius: var(--radius);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-soft);
+  font-variant-numeric: tabular-nums;
 }
 .totals > div {
   display: flex;
@@ -102,17 +105,18 @@
 }
 /* `.modal-acciones`. */
 .actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 26px;
-  flex-wrap: wrap;
+  composes: actions from '../../shared/ui/form.module.css';
 }
 @media (max-width: 600px) {
   .grid {
     grid-template-columns: 1fr;
   }
   .panel {
-    padding: 16px;
+    --panel-padding: 16px;
+  }
+}
+@media (min-width: 1200px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

@@ -15,7 +15,7 @@ import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import {
-  Actions, Alert, Button, ConfirmDialog, DataTable, DetailList, LinkButton, Modal, PageHeader, Panel, TextAreaField, type Column,
+  Actions, Alert, BackLink, Button, ConfirmDialog, DataTable, DetailList, LinkButton, Modal, PageHeader, Panel, TextAreaField, type Column,
 } from '@/shared/ui'
 import { usePurchasesAccess } from '../model/purchasesAccess'
 import { PAYMENT_CONDITION_LABELS } from '../model/types'
@@ -43,7 +43,7 @@ function ReceivedInvoicePage({ id }: { id: string }) {
     { refetchOnMountOrArgChange: true, pollingInterval: waiting ? POLL_MS : 0 })
   return (
     <>
-      <PageHeader title="Factura recibida" description="Factura electrónica que te envió un proveedor." />
+      <PageHeader nested title="Factura recibida" />
       {data && !error
         ? <ReceivedCard companyId={companyId} invoice={data} listPath={listPath} />
         : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
@@ -54,11 +54,11 @@ function ReceivedInvoicePage({ id }: { id: string }) {
 
 const COLUMNS: readonly Column<ReceivedLine>[] = [
   { key: 'description', header: 'Descripción', render: (l) => l.description },
-  { key: 'quantity', header: 'Cantidad', render: (l) => formatQuantity(l.quantity) },
-  { key: 'price', header: 'Precio', render: (l) => formatMoney(l.unitPrice) },
-  { key: 'discount', header: 'Descuento', render: (l) => `${trimPercent(l.discountPercent)}%` },
-  { key: 'itbis', header: 'ITBIS', render: (l) => `${trimPercent(l.itbisRate)}%` },
-  { key: 'total', header: 'Total', render: (l) => formatMoney(l.total) },
+  { key: 'quantity', header: 'Cantidad', align: 'end', render: (l) => formatQuantity(l.quantity) },
+  { key: 'price', header: 'Precio', align: 'end', render: (l) => formatMoney(l.unitPrice) },
+  { key: 'discount', header: 'Descuento', align: 'end', render: (l) => `${trimPercent(l.discountPercent)}%` },
+  { key: 'itbis', header: 'ITBIS', align: 'end', render: (l) => `${trimPercent(l.itbisRate)}%` },
+  { key: 'total', header: 'Total', align: 'end', render: (l) => formatMoney(l.total) },
 ]
 
 function ReceivedCard({ companyId, invoice: r, listPath }: { companyId: number; invoice: ReceivedInvoice; listPath: string }) {
@@ -69,9 +69,9 @@ function ReceivedCard({ companyId, invoice: r, listPath }: { companyId: number; 
   const canRegister = r.status !== 'REJECTED' && r.purchase === null
   return (
     <Panel as="article" className={styles.panel}>
+      <BackLink to={listPath} />
       <div className={styles.header}>
         <h2>{r.ncf} · {r.issuerName}</h2>
-        <LinkButton to={listPath}>Volver al listado</LinkButton>
       </div>
       <div className={styles.status}>
         <ReceivedStatusBadge status={r.status} />

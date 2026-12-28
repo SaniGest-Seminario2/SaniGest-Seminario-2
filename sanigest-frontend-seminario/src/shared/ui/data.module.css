@@ -3,13 +3,14 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: 26px;
+  margin-bottom: 22px;
   flex-wrap: wrap;
 }
 .pageHeading h1 {
   font-size: var(--font-size-title);
-  margin: 0 0 7px;
+  margin: 0 0 4px;
   font-weight: 750;
+  letter-spacing: -0.01em;
 }
 .pageHeading p {
   color: var(--color-text-soft);
@@ -49,29 +50,56 @@
   font-weight: 600;
   letter-spacing: 0.3px;
   text-align: left;
-  padding: 15px 16px;
+  padding: 11px 16px;
+  white-space: nowrap;
 }
 .table td {
   border-top: 1px solid var(--color-border-soft);
-  padding: 16px;
+  padding: 12px 16px;
   font-size: var(--font-size-sm);
   vertical-align: middle;
 }
-.table tbody tr:hover {
-  background: #fafcff;
+.table td:first-child {
+  font-weight: 600;
 }
-.actionsCell {
+.table td a:not([data-variant]) {
+  font-weight: 600;
+  text-decoration: none;
+}
+.table td a:not([data-variant]):hover {
+  text-decoration: underline;
+}
+/* Los botones de una fila son más bajos que los de la página. */
+.table td [data-variant]:not([data-variant='link']) {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+/* Importes y cantidades: a la derecha y con cifras del mismo ancho, para compararlos de un vistazo. */
+.table .end {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table td.end {
+  white-space: nowrap;
+}
+.table tbody tr:hover {
+  background: var(--color-bg-subtle);
+}
+.table .actionsCell {
   text-align: right;
   white-space: nowrap;
 }
+/* Se ve solo si la espera pasa de 200 ms: un esqueleto de un instante parece un parpadeo. */
 .skeleton {
   display: block;
   height: 12px;
   border-radius: 4px;
   background: linear-gradient(90deg, var(--color-border-soft), var(--color-border), var(--color-border-soft));
   background-size: 200% 100%;
-  animation: shimmer 1.2s ease-in-out infinite;
+  animation: shimmer 1.2s ease-in-out infinite, reveal 0.01s 0.2s backwards;
 }
+@keyframes reveal { from { visibility: hidden; } }
 @keyframes shimmer {
   to {
     background-position: -200% 0;
@@ -79,7 +107,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
-    animation: none;
+    animation: reveal 0.01s 0.2s backwards;
   }
 }
 .state {
@@ -103,6 +131,6 @@
   gap: var(--space-2);
 }
 .pageButton {
-  padding: 6px 12px;
-  font-size: var(--font-size-sm);
+  min-height: 34px;
+  padding: 5px 12px;
 }

@@ -1,3 +1,4 @@
+import { faBox, faBriefcase } from '@fortawesome/free-solid-svg-icons'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { Link, useLocation, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
@@ -11,7 +12,7 @@ import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { BackLink, Alert, Icon, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetProductQuery } from './api/productsApi'
 import { formatMargin } from './model/pricing'
 import { useProductsAccess } from './model/productsAccess'
@@ -45,7 +46,7 @@ function ProductDetailPage({ id }: { id: string }) {
   const { data, error, isFetching, refetch } = useGetProductQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader title="Productos y servicios" description="Administra el catálogo de tu empresa." />
+      <PageHeader nested title="Productos y servicios" />
       {saved && <Alert variant="success">Cambios guardados</Alert>}
       {data && !error
         ? <ProductCard product={data} listPath={listPath} />
@@ -67,14 +68,17 @@ function ProductCard({ product, listPath }: { product: ProductDetail; listPath: 
   const category = product.category ? PRODUCT_CATEGORY_LABELS[product.category] : 'Sin categoría'
   return (
     <Panel as="article" className={record.panel}>
+      <BackLink to={listPath} />
       <div className={record.header}>
-        <div>
-          <h2>{product.name}</h2>
-          <p>{product.sku} · {category} · {PRODUCT_STATUS_LABELS[product.status]}</p>
+        <div className={record.identity}>
+          <span className={record.initials}><Icon icon={isService ? faBriefcase : faBox} /></span>
+          <div>
+            <h2>{product.name}</h2>
+            <p>{product.sku} · {category} · {PRODUCT_STATUS_LABELS[product.status]}</p>
+          </div>
         </div>
         <div className={record.actions}>
-          {canUpdate && <LinkButton to={`/products/${product.id}/edit`} state={from}>Editar</LinkButton>}
-          <LinkButton to={listPath}>Volver al listado</LinkButton>
+          {canUpdate && <LinkButton variant="primary" to={`/products/${product.id}/edit`} state={from}>Editar</LinkButton>}
         </div>
       </div>
       <RecordTabs<TabId> label="Ficha del artículo" tabs={tabs}>

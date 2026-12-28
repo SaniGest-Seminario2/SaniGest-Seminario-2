@@ -1,15 +1,10 @@
-import type { ReactNode } from 'react'
-import { config } from '@fortawesome/fontawesome-svg-core'
-import '@fortawesome/fontawesome-svg-core/styles.css'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { useId, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useAnyPermission, usePermission } from '@/features/company/usePermission'
 import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
+import { Icon } from '@/shared/ui'
 import type { AppModule } from './modules'
+import { useCanSee } from './useCanSee'
 import styles from './AppLayout.module.css'
-
-// El CSS de Font Awesome entra con el bundle (import de arriba): sin <style> inyectado en tiempo de ejecución.
-config.autoAddCss = false
 
 type SidebarProps = { id: string; modules: readonly AppModule[]; open: boolean; onNavigate: () => void; home?: string }
 
@@ -30,8 +25,12 @@ export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: Side
         <VisibleModules modules={modules}>
           {(visible) => {
             const active = activeModule(visible, pathname)
-            return visible.map((module) => (
-              <ModuleLink key={module.to} module={module} active={module === active} onNavigate={onNavigate} />
+            return groupsOf(visible).map(({ title, items }) => (
+              <ModuleGroup key={title ?? items[0].to} title={title}>
+                {items.map((module) => (
+                  <ModuleLink key={module.to} module={module} active={module === active} onNavigate={onNavigate} />
+                ))}
+              </ModuleGroup>
             ))
           }}
         </VisibleModules>
@@ -45,6 +44,30 @@ export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: Side
   )
 }
 
+type Group = { title: string | undefined; items: AppModule[] }
+
+/** Junta los módulos seguidos de un mismo grupo; un grupo sin módulos visibles no aparece. */
+function groupsOf(visible: readonly AppModule[]): Group[] {
+  const groups: Group[] = []
+  for (const module of visible) {
+    const last = groups.at(-1)
+    if (last && last.title === module.group) last.items.push(module)
+    else groups.push({ title: module.group, items: [module] })
+  }
+  return groups
+}
+
+function ModuleGroup({ title, children }: { title: string | undefined; children: ReactNode }) {
+  const id = useId()
+  if (!title) return <div className={styles.navGroup}>{children}</div>
+  return (
+    <div className={styles.navGroup} role="group" aria-labelledby={id}>
+      <span id={id} className={styles.navTitle}>{title}</span>
+      {children}
+    </div>
+  )
+}
+
 function matches(to: string, pathname: string): boolean {
   return pathname === to || pathname.startsWith(`${to}/`)
 }
@@ -54,18 +77,6 @@ function activeModule(visible: readonly AppModule[], pathname: string): AppModul
   return visible
     .filter((m) => matches(m.to, pathname))
     .reduce<AppModule | undefined>((best, m) => (best && best.to.length >= m.to.length ? best : m), undefined)
-}
-
-function useCanSee(module: AppModule): boolean {
-  // Ambos hooks se llaman siempre (reglas de hooks); se usa el que corresponda.
-  const single = usePermission(module.permission ? [module.permission] : [])
-  const any = useAnyPermission(module.anyOf ?? [])
-  // El hook propio no cambia entre renders del mismo módulo (las listas de módulos son constantes).
-  const visible = module.useVisible?.() ?? true
-  if (module.useVisible) return visible
-  if (module.permission) return single
-  if (module.anyOf) return any
-  return true
 }
 
 type VisibleModulesProps = {
@@ -96,7 +107,7 @@ function ModuleLink({ module, active, onNavigate }: { module: AppModule; active:
   return (
     <Link to={module.to} className={active ? `${styles.navLink} ${styles.active}` : styles.navLink}
       aria-current={active ? 'page' : undefined} onClick={onNavigate}>
-      {module.icon && <span className={styles.navIcon}><FontAwesomeIcon icon={module.icon} aria-hidden="true" /></span>}
+      {module.icon && <span className={styles.navIcon}><Icon icon={module.icon} /></span>}
       {module.label}
     </Link>
   )

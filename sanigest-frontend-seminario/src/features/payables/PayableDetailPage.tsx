@@ -21,12 +21,12 @@ import { featureFlags } from '@/shared/config/env'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { Actions, Button, DetailList, EmptyState, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Actions, BackLink, Button, DetailList, EmptyState, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useDeleteOpeningPayableMutation, useGetPayableQuery } from './api/payablesApi'
 import { usePayablesAccess } from './model/payablesAccess'
 import { NO_PAYMENTS, registeredToast } from './model/texts'
 import type { PayableDetail } from './model/types'
-import { PAYABLES_DESCRIPTION, PAYABLES_TITLE } from './PayablesListPage'
+import { PAYABLES_TITLE } from './PayablesListPage'
 import { PayablesGuard } from './PayablesGuard'
 import { ViewPurchaseButton } from './PurchaseLink'
 import { ALREADY_PAID, PAY_TITLE, RegisterSupplierPaymentModal } from './RegisterSupplierPaymentModal'
@@ -49,7 +49,7 @@ function PayableDetailPage({ purchaseId }: { purchaseId: string }) {
   const { data, error, isFetching, refetch } = useGetPayableQuery({ companyId, purchaseId }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader title={PAYABLES_TITLE} description={PAYABLES_DESCRIPTION} />
+      <PageHeader nested title={PAYABLES_TITLE} />
       {data && !error
         ? <PayableCard payable={data} listPath={listPath} />
         : !isFetching && isApiError(error) && error.status === 404
@@ -91,9 +91,9 @@ function PayableCard({ payable: p, listPath }: { payable: PayableDetail; listPat
   const from: FromList = { from: `/payables/${p.purchaseId}` }
   return (
     <Panel as="article" className={styles.panel}>
+      <BackLink to={listPath} />
       <div className={styles.header}>
         <h2>{p.purchaseNumber} · {p.supplierName}</h2>
-        <LinkButton to={listPath}>Volver al listado</LinkButton>
       </div>
       <div className={styles.status}><LedgerStatusBadge paymentStatus={p.paymentStatus} daysOverdue={p.daysOverdue} /></div>
       <Indicators items={[

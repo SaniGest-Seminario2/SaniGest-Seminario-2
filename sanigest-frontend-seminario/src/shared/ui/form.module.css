@@ -1,0 +1,87 @@
+/* Formulario largo dentro de un panel: secciones con su título a la izquierda y los campos a la derecha. */
+.panel {
+  --panel-padding: 28px;
+  padding: var(--panel-padding);
+}
+.panel h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.panel h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.intro {
+  margin: 6px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+/* Cada `h3` abre una sección; lo que le sigue, hasta el próximo, son sus campos. */
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 16px;
+}
+.sections > h3 {
+  margin-top: 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border-soft);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+@media (min-width: 1200px) {
+  .sections {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+  .sections > * {
+    grid-column: 1 / -1;
+  }
+  .sections > h3 {
+    grid-column: 1;
+    padding-right: 32px;
+  }
+  .sections > h3 ~ :not(h3, .actions) {
+    grid-column: 2;
+  }
+  /* La línea que separa las secciones sigue sobre los campos. */
+  .sections > h3 + * {
+    margin-top: 12px;
+    padding-top: 24px;
+    border-top: 1px solid var(--color-border-soft);
+  }
+}
+/* Siempre a la vista: en un formulario largo no hay que bajar hasta el final para guardar. */
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 28px calc(-1 * var(--panel-padding)) calc(-1 * var(--panel-padding));
+  padding: 16px var(--panel-padding);
+  border-top: 1px solid var(--color-border-soft);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--color-white);
+}
+@media (min-width: 701px) and (min-height: 600px) {
+  .actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+  }
+}
+@media (max-width: 800px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .panel {
+    --panel-padding: 16px;
+  }
+}

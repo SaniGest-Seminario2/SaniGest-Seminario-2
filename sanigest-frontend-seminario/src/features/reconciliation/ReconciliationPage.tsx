@@ -152,7 +152,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
     { key: 'description', header: 'Línea del banco', render: (l) => (
       <div className={styles.description}>{l.description}{l.reference && <small>{l.reference}</small>}</div>
     ) },
-    { key: 'amount', header: 'Importe', render: (l) => <span className={styles.nowrap}>{signedMoney(l.amount)}</span> },
+    { key: 'amount', header: 'Importe', align: 'end', render: (l) => <span className={styles.nowrap}>{signedMoney(l.amount)}</span> },
     { key: 'match', header: 'Movimiento', render: (l) => <Match line={l} /> },
   ]
   const actions = (l: StatementLine) => (
@@ -277,7 +277,7 @@ const MOVEMENT_COLUMNS: readonly Column<AccountMovement>[] = [
   { key: 'number', header: 'Referencia', render: (m) => <span className={styles.nowrap}>{m.number}</span> },
   { key: 'date', header: 'Fecha', render: (m) => formatBusinessDate(m.date) },
   { key: 'concept', header: 'Concepto', render: (m) => <div className={styles.description}>{m.concept}{m.party && <small>{m.party}</small>}</div> },
-  { key: 'amount', header: 'Importe', render: (m) => <span className={styles.nowrap}>{signedMoney(m.amount)}</span> },
+  { key: 'amount', header: 'Importe', align: 'end', render: (m) => <span className={styles.nowrap}>{signedMoney(m.amount)}</span> },
 ]
 
 function PendingMovements({ scope }: { scope: AccountPeriod }) {

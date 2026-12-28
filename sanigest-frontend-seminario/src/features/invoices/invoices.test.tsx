@@ -669,7 +669,7 @@ describe('ficha', () => {
     expect(screen.getByRole('cell', { name: 'Licencia SaniGest mensual' })).toBeTruthy()
     expect(totalOf('Total de la factura')).toBe('RD$ 11,505.00')
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
-    expect(screen.queryByText(/cobro|anular|nota de crédito/i)).toBeNull()
+    expect(within(screen.getByRole('main')).queryByText(/cobro|anular|nota de crédito/i)).toBeNull()
     await userEvent.click(button('Imprimir'))
     expect(print).toHaveBeenCalledOnce()
   })

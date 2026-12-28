@@ -17,6 +17,7 @@ import { useUuidParam } from '@/features/shared-ledger/useUuidParam'
 import styles from '@/features/shared-ledger/Ledger.module.css'
 import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
 import { getErrorMessage } from '@/shared/api'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
@@ -77,7 +78,7 @@ function PayablesListPage() {
   const typeOptions = [{ value: '', label: 'Todos los tipos' }, ...readableTypes.map((value) => ({ value, label: PURCHASE_TYPE_LABELS[value] }))]
 
   const columns: readonly Column<PayableSummary>[] = [
-    { key: 'supplier', header: 'Proveedor', render: (p) => p.supplierName },
+    { key: 'supplier', header: 'Proveedor', render: (p) => <RecordLink to={`/payables/${p.purchaseId}`}>{p.supplierName}</RecordLink> },
     {
       key: 'concept', header: 'Concepto', render: (p) => (
         <>
@@ -95,8 +96,8 @@ function PayablesListPage() {
         <>{formatBusinessDate(p.dueDate)}{p.daysOverdue > 0 && <span className={styles.overdue}>{overdueText(p.daysOverdue)}</span>}</>
       ),
     },
-    { key: 'total', header: 'Monto original', render: (p) => formatMoney(p.total) },
-    { key: 'balance', header: 'Saldo', render: (p) => formatMoney(p.balance) },
+    { key: 'total', header: 'Monto original', align: 'end', render: (p) => formatMoney(p.total) },
+    { key: 'balance', header: 'Saldo', align: 'end', render: (p) => formatMoney(p.balance) },
     { key: 'status', header: 'Estado', render: (p) => <LedgerStatusBadge paymentStatus={p.paymentStatus} daysOverdue={p.daysOverdue} /> },
   ]
 

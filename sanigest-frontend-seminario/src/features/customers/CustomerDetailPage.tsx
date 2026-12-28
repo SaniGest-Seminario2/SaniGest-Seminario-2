@@ -6,8 +6,9 @@ import { RecordField as Field, RecordTabs } from '@/shared/components/RecordTabs
 import record from '@/shared/components/record.module.css'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
+import { initials } from '@/shared/lib/initials'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { BackLink, Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetCustomerQuery } from './api/customersApi'
 import { CustomerBalanceField, CustomerInvoices, CustomerStatement, PAYMENTS_TEXT } from './CustomerAccount'
 import { CustomersGuard } from './CustomersGuard'
@@ -40,7 +41,7 @@ function CustomerDetailPage({ id }: { id: string }) {
   const { data, error, isFetching, refetch } = useGetCustomerQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader title="Clientes" description="Consulta y administra los clientes de tu empresa." />
+      <PageHeader nested title="Clientes" />
       {saved && <Alert variant="success">Cambios guardados</Alert>}
       {data && !error
         ? <CustomerCard customer={data} listPath={listPath} />
@@ -56,14 +57,17 @@ function CustomerCard({ customer, listPath }: { customer: CustomerDetail; listPa
 
   return (
     <Panel as="article" className={record.panel}>
+      <BackLink to={listPath} />
       <div className={record.header}>
-        <div>
-          <h2>{customer.fullName}</h2>
-          <p>{CUSTOMER_TYPE_LABELS[customer.customerType]} · {CUSTOMER_STATUS_LABELS[customer.status]}</p>
+        <div className={record.identity}>
+          <span className={record.initials} aria-hidden="true">{initials(customer.fullName)}</span>
+          <div>
+            <h2>{customer.fullName}</h2>
+            <p>{CUSTOMER_TYPE_LABELS[customer.customerType]} · {CUSTOMER_STATUS_LABELS[customer.status]}</p>
+          </div>
         </div>
         <div className={record.actions}>
-          {canUpdate && <LinkButton to={`/customers/${customer.id}/edit`} state={from}>Editar</LinkButton>}
-          <LinkButton to={listPath}>Volver al listado</LinkButton>
+          {canUpdate && <LinkButton variant="primary" to={`/customers/${customer.id}/edit`} state={from}>Editar</LinkButton>}
         </div>
       </div>
       <RecordTabs label="Información del cliente" tabs={TABS}>

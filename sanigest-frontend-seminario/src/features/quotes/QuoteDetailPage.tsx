@@ -13,11 +13,11 @@ import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
-import { Alert, Button, ConfirmDialog, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Alert, BackLink, Button, ConfirmDialog, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useChangeQuoteStatusMutation, useConvertQuoteMutation, useGetQuoteQuery } from './api/quotesApi'
 import { QUOTE_NOT_FOUND } from './EditQuotePage'
 import { isEditable, quotePath, QUOTES_PATH, type QuoteDetail } from './model/types'
-import { QUOTES_DESCRIPTION, QUOTES_TITLE } from './QuotesListPage'
+import { QUOTES_TITLE } from './QuotesListPage'
 import { QuoteStatusBadge } from './QuoteStatusBadge'
 
 export const CONVERT_NOTE = 'Se creará un borrador de factura con estos precios. Podrás revisarlo antes de emitirlo.'
@@ -40,7 +40,7 @@ function QuoteDetailPage({ id }: { id: string }) {
   return (
     <>
       <div className={styles.screenOnly}>
-        <PageHeader title={QUOTES_TITLE} description={QUOTES_DESCRIPTION} />
+        <PageHeader nested title={QUOTES_TITLE} />
       </div>
       {saved && <Alert variant="success">Cotización guardada</Alert>}
       {data && !error
@@ -84,9 +84,9 @@ function QuoteCard({ quote: q, listPath }: { quote: QuoteDetail; listPath: strin
     <Panel as="article" className={styles.panel}>
       {problem && <Alert variant="error">{problem}</Alert>}
       <DocumentHeader title="Cotización" name={company?.name} taxId={company?.taxId} details={company} />
+      <BackLink to={listPath} />
       <div className={styles.header}>
         <h2>{q.number} · {q.customerName}</h2>
-        <LinkButton to={listPath} className={styles.screenOnly}>Volver al listado</LinkButton>
       </div>
       <div className={`${styles.status} ${styles.screenOnly}`}>
         <QuoteStatusBadge status={q.status} />

@@ -1,56 +1,57 @@
+/* Pestañas de página: subrayadas, sobre el fondo. */
 .tabs {
   display: flex;
-  gap: 6px;
-  background: var(--color-white);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 6px;
-  overflow: auto;
+  gap: 4px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .tab {
-  flex: 1;
-  text-align: center;
+  flex: 0 0 auto;
+  padding: 11px 14px;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   white-space: nowrap;
-  border-radius: 6px;
-  padding: 12px 18px;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-text-muted);
   text-decoration: none;
+  transition: color 0.15s, background-color 0.15s;
 }
 .tab:hover {
-  background: var(--color-bg);
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-border) 45%, transparent);
+}
+/* Hacia dentro: la lista recorta lo que sobresale. */
+.tab:focus-visible {
+  outline-offset: -2px;
 }
 .active,
 .active:hover {
-  background: var(--color-primary);
-  color: var(--color-white);
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
 }
-@media (max-width: 700px) {
-  .tab {
-    flex: 0 0 auto;
-  }
-}
+
+/* Secciones dentro de una ficha o un formulario: un grupo compacto, para no confundirlas con las de página. */
 .pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 24px 0;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 20px 0;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
 }
 .pills .tab {
-  flex: 0 0 auto;
-  padding: 10px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-white);
-  color: var(--color-text);
-  font-weight: 400;
-}
-.pills .tab:hover {
-  background: var(--color-bg);
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 6px;
 }
 .pills .active,
 .pills .active:hover {
   background: var(--color-primary);
-  border-color: var(--color-primary);
   color: var(--color-white);
 }

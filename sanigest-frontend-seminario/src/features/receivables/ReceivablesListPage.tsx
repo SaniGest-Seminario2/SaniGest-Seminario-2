@@ -7,6 +7,7 @@ import { usePermission } from '@/features/company/usePermission'
 import { CustomerPicker } from '@/features/customers/CustomerPicker'
 import { getErrorMessage } from '@/shared/api'
 import { useToast } from '@/shared/components/Toast'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
@@ -74,7 +75,7 @@ function ReceivablesListPage() {
   const fromList: FromList = { from: location.pathname + location.search }
 
   const columns: readonly Column<ReceivableSummary>[] = [
-    { key: 'customer', header: 'Cliente', render: (r) => r.customerName },
+    { key: 'customer', header: 'Cliente', render: (r) => <RecordLink to={`/receivables/${r.invoiceId}`}>{r.customerName}</RecordLink> },
     {
       key: 'document', header: 'Documento', render: (r) => (
         <>
@@ -88,8 +89,8 @@ function ReceivablesListPage() {
         <>{formatBusinessDate(r.dueDate)}{r.daysOverdue > 0 && <span className={styles.overdue}>{overdueText(r.daysOverdue)}</span>}</>
       ),
     },
-    { key: 'total', header: 'Monto original', render: (r) => formatMoney(r.total) },
-    { key: 'balance', header: 'Saldo', render: (r) => formatMoney(r.balance) },
+    { key: 'total', header: 'Monto original', align: 'end', render: (r) => formatMoney(r.total) },
+    { key: 'balance', header: 'Saldo', align: 'end', render: (r) => formatMoney(r.balance) },
     { key: 'status', header: 'Estado', render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /> },
   ]
 

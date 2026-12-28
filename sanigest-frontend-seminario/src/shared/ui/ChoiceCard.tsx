@@ -1,4 +1,6 @@
+import { faChevronRight } from '@fortawesome/free-solid-svg-icons'
 import { Link } from 'react-router'
+import { Icon } from './Icon'
 import styles from './ChoiceCard.module.css'
 
 type ChoiceCardProps = { title: string; description?: string } & ({ to: string; onClick?: never } | { onClick: () => void; to?: never })
@@ -7,8 +9,11 @@ type ChoiceCardProps = { title: string; description?: string } & ({ to: string; 
 export function ChoiceCard({ title, description, to, onClick }: ChoiceCardProps) {
   const content = (
     <>
-      <span className={styles.title}>{title}</span>
-      {description && <span className={styles.description}>{description}</span>}
+      <span className={styles.text}>
+        <span className={styles.title}>{title}</span>
+        {description && <span className={styles.description}>{description}</span>}
+      </span>
+      <Icon icon={faChevronRight} className={styles.arrow} />
     </>
   )
   return to !== undefined

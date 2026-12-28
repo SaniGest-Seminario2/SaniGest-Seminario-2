@@ -6,10 +6,11 @@ import { useReceivablesAccess } from '@/features/receivables/model/receivablesAc
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
-import { LinkButton, PageHeader, type Column } from '@/shared/ui'
+import { Badge, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetCustomersQuery, useGetCustomersSummaryQuery } from './api/customersApi'
 import { CustomersGuard } from './CustomersGuard'
 import { useCustomersAccess } from './model/customersAccess'
@@ -31,15 +32,15 @@ const STATUS_OPTIONS = [
 
 /** `balances` ausente: el usuario no puede ver Cuentas por cobrar y la columna no se dibuja. */
 const columnsOf = (balances?: ReadonlyMap<string, string>): readonly Column<CustomerListItem>[] => [
-  { key: 'name', header: 'Cliente', render: (c) => c.fullName },
+  { key: 'name', header: 'Cliente', render: (c) => <RecordLink to={`/customers/${c.id}`}>{c.fullName}</RecordLink> },
   { key: 'type', header: 'Tipo', render: (c) => CUSTOMER_TYPE_LABELS[c.customerType] },
   { key: 'phone', header: 'Teléfono', render: (c) => c.primaryPhone || EMPTY },
   { key: 'paymentTerm', header: 'Condición de pago', render: (c) => PAYMENT_TERM_LABELS[c.paymentTerm] },
   ...(balances ? [{
-    key: 'balance', header: 'Balance pendiente',
+    key: 'balance', header: 'Balance pendiente', align: 'end' as const,
     render: (c: CustomerListItem) => { const balance = balances.get(c.id); return balance ? formatMoney(balance) : EMPTY },
   }] : []),
-  { key: 'status', header: 'Estado', render: (c) => CUSTOMER_STATUS_LABELS[c.status] },
+  { key: 'status', header: 'Estado', render: (c) => <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>{CUSTOMER_STATUS_LABELS[c.status]}</Badge> },
 ]
 
 export function CustomersListRoute() {

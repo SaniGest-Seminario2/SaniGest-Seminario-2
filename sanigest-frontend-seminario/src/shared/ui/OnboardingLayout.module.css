@@ -1,18 +1,18 @@
 /* Réplica de `.sg-onboard` y afines (maqueta: styles/auth.css). */
 .page {
-  max-width: 780px;
+  max-width: 640px;
   margin: auto;
   padding: 40px 24px;
 }
 .brand {
-  font-size: 36px;
+  font-size: 28px;
   font-weight: 750;
   text-align: center;
   margin-bottom: 35px;
 }
 .title {
   margin: 0 0 12px;
-  font-size: clamp(26px, 3vw, 34px);
+  font-size: 26px;
   line-height: normal;
 }
 /* `.sg-muted` solo fija el margen inferior: el superior es el de un <p> (1em). */
@@ -22,22 +22,28 @@
 }
 /* `.sg-panel` */
 .panel {
-  margin: 16px 0;
+  margin: 12px 0;
+}
+/* Empresa: nombre y rol a la izquierda, acceso a la derecha. */
+.company {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  padding: 20px 24px;
+}
+.company > button {
+  grid-area: 1 / 2 / span 2;
 }
 /* `.sg-link` */
 .link {
   display: inline-block;
   text-decoration: none;
-  margin: 4px;
+  margin: 0;
 }
 /* `[data-buscar]` */
 .search {
   width: 100%;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-white);
-  color: var(--color-text);
 }
 .search:focus {
   outline: 2px solid var(--color-focus);

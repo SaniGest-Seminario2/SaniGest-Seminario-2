@@ -53,7 +53,7 @@ function EditSupplierPage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title="Proveedores" description="Consulta la información de proveedores." />
+      <PageHeader nested title="Proveedores" />
       {content}
     </>
   )

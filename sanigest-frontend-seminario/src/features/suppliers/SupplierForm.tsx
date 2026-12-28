@@ -6,13 +6,12 @@ import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { CREDIT_CONTACT_HINT } from '@/shared/forms/fieldSchemas'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatTaxId, isValidTaxId } from '@/shared/lib/dominicanTaxId'
-import { Button, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
+import { Button, formStyles as styles, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import { NOTES_MAX, supplierSchema, type SupplierFormInput, type SupplierFormOutput } from './model/schemas'
 import {
   CREDIT_TERM_DAYS, creditTermLabel, SUPPLIER_CATEGORIES, SUPPLIER_CATEGORY_LABELS, SUPPLIER_PAYMENT_TERM_LABELS,
   SUPPLIER_PAYMENT_TERMS, SUPPLIER_STATUS_LABELS, SUPPLIER_STATUSES, SUPPLY_TYPE_LABELS, SUPPLY_TYPES,
 } from './model/types'
-import styles from './NewSupplierPage.module.css'
 
 const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
   values.map((value) => ({ value, label: labels[value] }))
@@ -74,12 +73,12 @@ export function SupplierForm({ mode, defaultValues, onSubmit, onCancel, notice }
   return (
     <Panel className={styles.panel}>
       <FormNotice>{notice}</FormNotice>
-      <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
+      <form className={styles.sections} onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
         <h2>{texts.title}</h2>
         <p className={styles.intro}>{texts.intro}</p>
 
-        <h3 className={styles.section}>Información general</h3>
-        <div className={`${styles.grid} ${styles.general}`}>
+        <h3>Información general</h3>
+        <div className={styles.grid}>
           <div className={styles.wide}>
             <TextField label="Nombre comercial o razón social" placeholder="Ej.: Distribuidora del Caribe SRL" required autoComplete="off" {...register('name')}
               error={errors.name?.message} />
@@ -93,8 +92,8 @@ export function SupplierForm({ mode, defaultValues, onSubmit, onCancel, notice }
           </div>
         </div>
 
-        <h3 className={styles.section}>Información comercial</h3>
-        <div className={`${styles.grid} ${styles.general}`}>
+        <h3>Información comercial</h3>
+        <div className={styles.grid}>
           <SelectField label="Tipo de suministro" required options={options(SUPPLY_TYPES, SUPPLY_TYPE_LABELS)} {...register('supplyType')}
             error={errors.supplyType?.message} />
           <SelectField label="Categoría principal" required options={CATEGORY_OPTIONS} {...register('category')} error={errors.category?.message} />
@@ -104,10 +103,11 @@ export function SupplierForm({ mode, defaultValues, onSubmit, onCancel, notice }
             disabled={!onCredit} required={onCredit} error={errors.creditTermDays?.message} />
         </div>
 
-        <div className={`${styles.grid} ${styles.section}`}>
+        <h3>Información adicional</h3>
+        <div className={styles.grid}>
           <SelectField label="Estado del proveedor" required options={options(SUPPLIER_STATUSES, SUPPLIER_STATUS_LABELS)} {...register('status')}
             error={errors.status?.message} />
-          <div className={styles.notes}>
+          <div className={styles.wide}>
             <TextAreaField label="Observaciones" rows={3} maxLength={NOTES_MAX}
               placeholder="Condiciones comerciales, información adicional..." {...register('notes')} error={errors.notes?.message} />
           </div>

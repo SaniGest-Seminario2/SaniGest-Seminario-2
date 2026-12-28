@@ -68,8 +68,8 @@ function CashSessionsPage() {
     { key: 'cashier', header: 'Cajero', render: (s) => s.openedBy },
     { key: 'openedAt', header: 'Apertura', render: (s) => formatDateTime(s.openedAt) },
     { key: 'closedAt', header: 'Cierre', render: (s) => formatDateTime(s.closedAt) },
-    { key: 'float', header: 'Fondo', render: (s) => formatMoney(s.openingFloat) },
-    { key: 'expected', header: 'Esperado', render: (s) => formatMoney(s.totals.expectedCash) },
+    { key: 'float', header: 'Fondo', align: 'end', render: (s) => formatMoney(s.openingFloat) },
+    { key: 'expected', header: 'Esperado', align: 'end', render: (s) => formatMoney(s.totals.expectedCash) },
     { key: 'counted', header: 'Contado', render: (s) => money(s.countedCash) },
     {
       key: 'difference', header: 'Diferencia',

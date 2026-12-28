@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { faArrowDown, faArrowUp, faRightLeft } from '@fortawesome/free-solid-svg-icons'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { useAppSelector } from '@/app/hooks'
@@ -12,14 +13,14 @@ import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 import { printSection } from '@/shared/lib/printSection'
-import { Actions, Alert, Button, DetailList, LinkButton, Modal, Spinner, TextAreaField } from '@/shared/ui'
+import { Actions, Alert, Badge, Button, DetailList, Icon, LinkButton, Modal, Spinner, TextAreaField } from '@/shared/ui'
 import {
   useAttachSupportMutation, useDownloadSupportMutation, useGetMovementQuery, useVoidMovementMutation,
 } from './api/movementsApi'
 import { useMovementsAccess } from './model/movementsAccess'
-import { fileSize, methodLabel } from './model/format'
+import { fileSize, methodLabel, signedAmount, VOIDED } from './model/format'
 import { supportProblem, VOID_REASON_MAX, voidSchema } from './model/schemas'
-import { ORIGIN_LABELS, SUPPORT_TYPES, TYPE_LABELS, type MovementDetail, type MovementOrigin } from './model/types'
+import { ORIGIN_LABELS, SUPPORT_TYPES, TYPE_LABELS, type MovementDetail, type MovementOrigin, type MovementType } from './model/types'
 import styles from './Movements.module.css'
 
 export const DETAIL_TITLE = 'Detalle del movimiento'
@@ -68,9 +69,10 @@ function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
             <p>{[data.voidedBy, data.voidedAt && formatDateTime(data.voidedAt)].filter(Boolean).join(' · ')}</p>
           </Alert>
         )}
+        <Summary movement={data} />
         <DetailList items={detailItems(data)} />
         {manual && <Support movement={data} companyId={companyId} canAttach={canManage && !data.voided} onBusy={onBusy} />}
-        <div className={`${styles.summary} ${styles.printHidden}`}>
+        <div className={`${styles.detailActions} ${styles.printHidden}`}>
           <Actions>
             <OriginLink movement={data} />
             {/* Se imprime el diálogo entero, con su título. */}
@@ -194,19 +196,41 @@ function VoidForm({ movement, companyId, onBusy, onDone }: ActionProps & { onDon
   )
 }
 
+const TYPE_LOOK = {
+  INCOME: { icon: faArrowDown, tone: 'success', className: styles.isIncome },
+  EXPENSE: { icon: faArrowUp, tone: 'danger', className: styles.isExpense },
+  INTERNAL_TRANSFER: { icon: faRightLeft, tone: 'info', className: styles.isTransfer },
+} as const satisfies Record<MovementType, unknown>
+
+/** Lo principal del movimiento: cuánto, qué fue, cuándo y su número. */
+function Summary({ movement: m }: { movement: MovementDetail }) {
+  const look = TYPE_LOOK[m.type]
+  return (
+    <div className={`${styles.hero} ${look.className}`}>
+      <span className={styles.heroIcon}><Icon icon={look.icon} /></span>
+      <div className={styles.heroText}>
+        <p className={m.voided ? `${styles.heroAmount} ${styles.voided}` : styles.heroAmount}>{signedAmount(m)}</p>
+        <p className={styles.heroConcept}>{m.concept}</p>
+        <p className={styles.heroMeta}>{m.number} · {formatBusinessDate(m.date)}</p>
+      </div>
+      <div className={styles.heroBadges}>
+        <Badge tone={look.tone}>{TYPE_LABELS[m.type]}</Badge>
+        {m.voided && <Badge tone="neutral">{VOIDED}</Badge>}
+      </div>
+    </div>
+  )
+}
+
+/** El resto de los datos. Una transferencia interna tiene cuenta de destino y no lleva categoría; los demás, al revés. */
 function detailItems(m: MovementDetail) {
+  const transfer = m.type === 'INTERNAL_TRANSFER'
   return [
-    { label: 'Referencia', value: m.number },
-    { label: 'Fecha', value: formatBusinessDate(m.date) },
-    { label: 'Concepto', value: m.concept },
-    { label: 'Tipo', value: TYPE_LABELS[m.type] },
-    { label: 'Categoría', value: m.category },
+    ...(transfer ? [] : [{ label: 'Categoría', value: m.category }]),
     { label: 'Origen', value: ORIGIN_LABELS[m.origin] },
     { label: 'Medio', value: methodLabel(m) },
     // Lo registrado antes de pedir la cuenta no la tiene (docs/movement-api.md del backend).
     { label: 'Cuenta', value: m.account?.name ?? NO_ACCOUNT },
-    { label: 'Destino', value: m.destinationAccount?.name ?? null },
-    { label: 'Importe', value: formatMoney(m.amount) },
+    ...(transfer ? [{ label: 'Destino', value: m.destinationAccount?.name }] : []),
     { label: 'Entidad', value: m.party },
     { label: 'Comprobante', value: m.reference },
     { label: 'Observaciones', value: m.notes },

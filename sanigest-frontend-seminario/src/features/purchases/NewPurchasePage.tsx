@@ -17,7 +17,7 @@ import { usePurchasesAccess } from './model/purchasesAccess'
 import { PURCHASE_FORM_FIELDS, type PurchaseFormValues } from './model/schemas'
 import { PurchaseForm, type PurchaseSubmit } from './PurchaseForm'
 import { PurchasesGuard } from './PurchasesGuard'
-import { PURCHASES_DESCRIPTION, PURCHASES_TITLE } from './PurchasesListPage'
+import { PURCHASES_TITLE } from './PurchasesListPage'
 import { useGetReceivedInvoiceQuery } from './received/receivedInvoicesApi'
 import { receivedPath, type ReceivedInvoice } from './received/types'
 
@@ -45,7 +45,7 @@ function FromReceived({ id }: { id: string }) {
   if (invoice) return <NewPurchasePage received={invoice} />
   return (
     <>
-      <PageHeader title={PURCHASES_TITLE} description={PURCHASES_DESCRIPTION} />
+      <PageHeader nested title={PURCHASES_TITLE} />
       {data && !error && !isFetching
         ? (
           <Alert variant="info">
@@ -101,7 +101,7 @@ function NewPurchasePage({ received }: { received?: ReceivedInvoice }) {
 
   return (
     <>
-      <PageHeader title={PURCHASES_TITLE} description={PURCHASES_DESCRIPTION} />
+      <PageHeader nested title={PURCHASES_TITLE} />
       <PurchaseForm companyId={companyId} onSubmit={submit} onCancel={leave} received={received} notice={notice} allowedTypes={creatableTypes} />
     </>
   )

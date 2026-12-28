@@ -81,7 +81,7 @@ describe('reportes financieros', () => {
     expect(await amountOf('Alquiler')).toBe('RD$ -18,400.00')
     expect(await amountOf('Utilidad antes de impuestos')).toBe('RD$ 26,317.75')
     expect(screen.getByText(/2 productos vendidos no tienen/)).toBeTruthy()
-    expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Reportes financieros' }).getAttribute('aria-current')).toBe('page')
+    expect(within(screen.getByRole('navigation', { name: 'Módulos' })).getByRole('link', { name: 'Reportes financieros' }).getAttribute('aria-current')).toBe('page')
     expect(screen.queryByRole('button', { name: 'Exportar CSV' })).toBeNull()
   })
 

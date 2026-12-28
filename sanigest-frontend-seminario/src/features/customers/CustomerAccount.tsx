@@ -51,8 +51,8 @@ function Invoices({ companyId, customerId }: Customer) {
     { key: 'number', header: 'Factura', render: (s) => (canOpenInvoice ? <Link to={`/invoices/${s.invoiceId}`} state={from}>{s.number}</Link> : s.number) },
     { key: 'date', header: 'Fecha', render: (s) => formatBusinessDate(s.issueDate) },
     { key: 'condition', header: 'Condición', render: (s) => PAYMENT_CONDITION_LABELS[s.paymentCondition] },
-    { key: 'total', header: 'Total', render: (s) => formatMoney(s.total) },
-    { key: 'balance', header: 'Saldo', render: (s) => formatMoney(s.balance) },
+    { key: 'total', header: 'Total', align: 'end', render: (s) => formatMoney(s.total) },
+    { key: 'balance', header: 'Saldo', align: 'end', render: (s) => formatMoney(s.balance) },
     { key: 'status', header: 'Estado', render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} /> },
   ]
   return (
@@ -83,9 +83,9 @@ function Accounts({ companyId, customerId }: Customer) {
     { key: 'number', header: 'Factura', render: (r) => <Link to={`/receivables/${r.invoiceId}`} state={from}>{r.invoiceNumber}</Link> },
     { key: 'issueDate', header: 'Emisión', render: (r) => formatBusinessDate(r.issueDate) },
     { key: 'dueDate', header: 'Vencimiento', render: (r) => formatBusinessDate(r.dueDate) },
-    { key: 'total', header: 'Total', render: (r) => formatMoney(r.total) },
-    { key: 'collected', header: 'Cobrado', render: (r) => formatMoney(r.collected) },
-    { key: 'balance', header: 'Saldo', render: (r) => formatMoney(r.balance) },
+    { key: 'total', header: 'Total', align: 'end', render: (r) => formatMoney(r.total) },
+    { key: 'collected', header: 'Cobrado', align: 'end', render: (r) => formatMoney(r.collected) },
+    { key: 'balance', header: 'Saldo', align: 'end', render: (r) => formatMoney(r.balance) },
     { key: 'status', header: 'Estado', render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /> },
   ]
   return (

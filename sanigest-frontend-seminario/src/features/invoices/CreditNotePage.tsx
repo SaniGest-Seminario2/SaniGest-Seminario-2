@@ -12,11 +12,11 @@ import { subtractMoney, toCents } from '@/shared/lib/decimal'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
-import { Alert, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
+import { Alert, BackLink, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
 import { useGetCreditNotesQuery, useResendCreditNoteMutation } from './api/invoicesApi'
 import { ElectronicPanel } from './ElectronicSection'
 import { InvoicesGuard } from './InvoicesGuard'
-import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
+import { INVOICES_TITLE } from './InvoicesListPage'
 import { DocumentHeader, DocumentTotals } from './DocumentParts'
 import { hasItbis, ITBIS_DAYS, type CreditNote, type CreditNoteLine } from './model/creditNotes'
 import { useInvoicesAccess } from './model/invoicesAccess'
@@ -45,7 +45,7 @@ function CreditNotePage({ invoiceId, noteId }: { invoiceId: string; noteId: stri
   const listPath = `/invoices/${invoiceId}`
   return (
     <>
-      <div className={styles.screenOnly}><PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION} /></div>
+      <div className={styles.screenOnly}><PageHeader nested title={INVOICES_TITLE} /></div>
       {saved && <Alert variant="success">Nota de crédito emitida</Alert>}
       {note && <NoteCard note={note} companyId={companyId} invoicePath={listPath} />}
       {!note && (data && !isFetching
@@ -58,12 +58,12 @@ function CreditNotePage({ invoiceId, noteId }: { invoiceId: string; noteId: stri
 
 const COLUMNS: readonly Column<CreditNoteLine>[] = [
   { key: 'item', header: 'Producto o servicio', render: (l) => l.productName },
-  { key: 'quantity', header: 'Cantidad', render: (l) => formatQuantity(l.quantity) },
+  { key: 'quantity', header: 'Cantidad', align: 'end', render: (l) => formatQuantity(l.quantity) },
   { key: 'unit', header: 'Unidad', render: (l) => (l.unit ? PRODUCT_UNIT_LABELS[l.unit] : '—') },
-  { key: 'unitPrice', header: 'Precio unitario', render: (l) => formatMoney(l.unitPrice) },
-  { key: 'discount', header: 'Descuento', render: (l) => `${trimPercent(l.discountPercent)}%` },
-  { key: 'rate', header: 'ITBIS', render: (l) => `${itbisLabel(l)} · ${formatMoney(l.itbis)}` },
-  { key: 'total', header: 'Total', render: (l) => formatMoney(l.total) },
+  { key: 'unitPrice', header: 'Precio unitario', align: 'end', render: (l) => formatMoney(l.unitPrice) },
+  { key: 'discount', header: 'Descuento', align: 'end', render: (l) => `${trimPercent(l.discountPercent)}%` },
+  { key: 'rate', header: 'ITBIS', align: 'end', render: (l) => `${itbisLabel(l)} · ${formatMoney(l.itbis)}` },
+  { key: 'total', header: 'Total', align: 'end', render: (l) => formatMoney(l.total) },
 ]
 
 function NoteCard({ note: n, companyId, invoicePath }: { note: CreditNote; companyId: number; invoicePath: string }) {
@@ -75,9 +75,9 @@ function NoteCard({ note: n, companyId, invoicePath }: { note: CreditNote; compa
   return (
     <Panel as="article" className={styles.panel}>
       <DocumentHeader title={n.electronic ? 'Nota de Crédito Electrónica' : 'Nota de Crédito'} name={n.issuerName} taxId={n.issuerTaxId} details={n.issuer} />
+      <BackLink to={invoicePath}>Volver a la factura</BackLink>
       <div className={styles.header}>
         <h2>Nota de crédito {n.number} · {n.customerName}</h2>
-        <LinkButton to={invoicePath} className={styles.screenOnly}>Volver a la factura</LinkButton>
       </div>
       <div className={styles.status} />
       {n.electronic && (

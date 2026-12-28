@@ -9,7 +9,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--color-success-bg);
   color: var(--color-success-text);
   border: 1px solid var(--color-success);

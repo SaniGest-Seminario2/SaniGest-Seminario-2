@@ -1,6 +1,8 @@
-import { faBars, faBuilding } from '@fortawesome/free-solid-svg-icons'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { useEffect, useId, useRef, useState, type Ref } from 'react'
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
+import {
+  faArrowRightFromBracket, faBars, faBriefcase, faBuilding, faChevronDown, faChevronRight, faTableCellsLarge, faUser,
+} from '@fortawesome/free-solid-svg-icons'
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { Assistant } from '@/features/assistant/Assistant'
@@ -14,8 +16,11 @@ import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessio
 import { ROLE_LABELS } from '@/shared/types/session'
 import { recordListPath } from '@/shared/lib/recordNavigation'
 import { LEAVE_CONFIRMED, runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
+import { Icon } from '@/shared/ui'
 import type { LayoutArea } from './AppLayout'
+import { breadcrumbsOf } from './breadcrumbs'
 import type { AppModule } from './modules'
+import { useCanSee } from './useCanSee'
 import styles from './AppLayout.module.css'
 
 type HeaderProps = {
@@ -37,12 +42,9 @@ export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonR
       <div className={styles.topLeft}>
         <button ref={menuButtonRef} type="button" className={styles.menuButton} aria-expanded={menuOpen}
           aria-controls={sidebarId} aria-label="Menú" onClick={onToggleMenu}>
-          <FontAwesomeIcon icon={faBars} aria-hidden="true" />
+          <Icon icon={faBars} />
         </button>
-        <div className={styles.current}>
-          <small>MÓDULO ACTUAL</small>
-          <strong>{current?.label ?? 'SaniGest'}</strong>
-        </div>
+        <Breadcrumbs module={current} pathname={pathname} />
       </div>
       <div className={styles.topActions}>
         {area === 'company' && <><Assistant /><CompanySelector /></>}
@@ -50,6 +52,41 @@ export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonR
       </div>
     </header>
   )
+}
+
+/** Módulo y pantalla actuales. También dan nombre a la pestaña del navegador. */
+function Breadcrumbs({ module, pathname }: { module: AppModule | undefined; pathname: string }) {
+  const crumbs = module ? breadcrumbsOf(pathname, module.to) : []
+  const fallback = pathname === '/profile' ? 'Mi perfil' : 'SaniGest'
+  const title = [...new Set([crumbs.at(-1)?.label, module?.label ?? fallback, 'SaniGest'])].filter(Boolean).join(' · ')
+  useEffect(() => {
+    document.title = title
+    return () => { document.title = 'SaniGest' }
+  }, [title])
+
+  return (
+    <nav aria-label="Ruta" className={styles.breadcrumbs}>
+      {module?.icon && <span className={styles.breadcrumbIcon}><Icon icon={module.icon} /></span>}
+      <ol>
+        <li>
+          {!module ? <strong aria-current="page">{fallback}</strong>
+            : crumbs.length === 0 ? <strong aria-current="page">{module.label}</strong>
+              : <ModuleCrumb key={module.to} module={module} />}
+        </li>
+        {crumbs.map(({ label, to }) => (
+          <li key={label}>
+            <Icon icon={faChevronRight} className={styles.breadcrumbSeparator} />
+            {to ? <Link to={to}>{label}</Link> : <strong aria-current="page">{label}</strong>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
+/** Sin permiso para el módulo (p. ej. quien solo puede registrar clientes) es texto: el enlace llevaría a "Sin acceso". */
+function ModuleCrumb({ module }: { module: AppModule }) {
+  return useCanSee(module) ? <Link to={module.to}>{module.label}</Link> : <span>{module.label}</span>
 }
 
 function CompanySelector() {
@@ -62,7 +99,7 @@ function CompanySelector() {
   if (companies.length === 0) return null
   return (
     <label className={styles.company}>
-      <FontAwesomeIcon icon={faBuilding} aria-hidden="true" />
+      <Icon icon={faBuilding} />
       <select aria-label="Empresa" title="Empresa" value={companyId ?? ''} onChange={(event) => {
         const next = Number(event.target.value)
         if (Number.isInteger(next) && next > 0 && next !== companyId) {
@@ -120,16 +157,18 @@ function UserMenu({ area }: { area: LayoutArea }) {
     }
   }, [open])
 
+  const close = () => setOpen(false)
   const fullName = me ? `${me.firstName} ${me.lastName}`.trim() : ''
   return (
     <div className={styles.userMenu} ref={containerRef}>
       <button ref={buttonRef} type="button" className={styles.user} aria-expanded={open} aria-controls={menuId}
         aria-label={`Menú de usuario${fullName ? `: ${fullName}` : ''}`} onClick={() => setOpen((v) => !v)}>
         <span className={styles.avatar} aria-hidden="true">{initials(me?.firstName, me?.lastName)}</span>
-        <span>
+        <span className={styles.userName}>
           <strong>{fullName || 'Mi cuenta'}</strong>
           {position && <small>{position}</small>}
         </span>
+        <Icon icon={faChevronDown} className={styles.userChevron} />
       </button>
       {open && (
         <div id={menuId} className={styles.menu}>
@@ -137,15 +176,19 @@ function UserMenu({ area }: { area: LayoutArea }) {
             <strong>{fullName || 'Mi cuenta'}</strong>
             {me?.email && <><br /><small>{me.email}</small></>}
           </div>
-          {hasClients && area !== 'clients' && <Link className={styles.menuItem} to={CLIENTS_PATH} onClick={() => setOpen(false)}>Mis clientes</Link>}
-          {showCompanies && <Link className={styles.menuItem} to="/welcome" onClick={() => setOpen(false)}>Mis empresas</Link>}
-          {area === 'company' && <Link className={styles.menuItem} to="/profile" onClick={() => setOpen(false)}>Mi perfil</Link>}
-          {area === 'company' && platform && (
-            <Link className={styles.menuItem} to="/platform" onClick={() => setOpen(false)}>Panel de plataforma</Link>
-          )}
-          <button type="button" className={styles.menuItem} onClick={() => void logout()}>Cerrar sesión</button>
+          {hasClients && area !== 'clients' && <MenuLink to={CLIENTS_PATH} icon={faBriefcase} onNavigate={close}>Mis clientes</MenuLink>}
+          {showCompanies && <MenuLink to="/welcome" icon={faBuilding} onNavigate={close}>Mis empresas</MenuLink>}
+          {area === 'company' && <MenuLink to="/profile" icon={faUser} onNavigate={close}>Mi perfil</MenuLink>}
+          {area === 'company' && platform && <MenuLink to="/platform" icon={faTableCellsLarge} onNavigate={close}>Panel de plataforma</MenuLink>}
+          <button type="button" className={`${styles.menuItem} ${styles.menuLogout}`} onClick={() => void logout()}>
+            <Icon icon={faArrowRightFromBracket} />Cerrar sesión
+          </button>
         </div>
       )}
     </div>
   )
+}
+
+function MenuLink({ to, icon, onNavigate, children }: { to: string; icon: IconDefinition; onNavigate: () => void; children: ReactNode }) {
+  return <Link className={styles.menuItem} to={to} onClick={onNavigate}><Icon icon={icon} />{children}</Link>
 }

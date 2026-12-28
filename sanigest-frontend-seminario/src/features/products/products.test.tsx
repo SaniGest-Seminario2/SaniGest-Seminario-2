@@ -109,7 +109,7 @@ describe('listado', () => {
     await screen.findByRole('table')
     expect(screen.getByRole('heading', { level: 1, name: 'Productos y servicios' })).toBeTruthy()
     expect(screen.getByText('Administra el catálogo de tu empresa.')).toBeTruthy()
-    expect(screen.getByText('MÓDULO ACTUAL').nextElementSibling?.textContent).toBe('Productos y servicios')
+    expect(screen.getByRole('navigation', { name: 'Ruta' }).textContent).toBe('Productos y servicios')
     const menu = screen.getAllByRole('link').map((a) => a.textContent)
     expect(menu.indexOf('Productos y servicios')).toBe(menu.indexOf('Proveedores') + 1)
     await waitFor(() => expect(valueOf('Total de artículos')).toBe('31'))

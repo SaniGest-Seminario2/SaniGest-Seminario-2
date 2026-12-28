@@ -19,7 +19,7 @@ import { useExportMovementsMutation, useGetAccountBalancesQuery, useGetMovements
 import { MovementDetailModal } from './MovementDetailModal'
 import { FLOW_TITLE, MovementsCharts } from './MovementsCharts'
 import { MovementsGuard } from './MovementsGuard'
-import { balanceNotes, methodLabel, registeredToast, signedAmount } from './model/format'
+import { balanceNotes, methodLabel, registeredToast, signedAmount, VOIDED } from './model/format'
 import { useMovementsAccess } from './model/movementsAccess'
 import {
   METHOD_LABELS, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, TYPE_LABELS,
@@ -37,7 +37,6 @@ export const EMPTY = 'No hay movimientos para mostrar.'
 export const NO_BALANCE = 'Sin datos'
 export const MOCK_BADGE = 'Datos de prueba'
 export const EXPORT_LABEL = 'Exportar CSV'
-export const VOIDED = 'Anulado'
 export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
 const NOT_AVAILABLE = 'El listado de ingresos y egresos no está disponible en este momento.'
 const PAGE_SIZE = 20
@@ -61,7 +60,7 @@ const COLUMNS: readonly Column<MovementRow>[] = [
   { key: 'category', header: 'Categoría', render: (m) => m.category ?? '—' },
   { key: 'origin', header: 'Origen', render: (m) => ORIGIN_LABELS[m.origin] },
   { key: 'method', header: 'Medio', render: (m) => methodLabel(m) ?? '—' },
-  { key: 'amount', header: 'Importe', render: (m) => (
+  { key: 'amount', header: 'Importe', align: 'end', render: (m) => (
     <span className={m.voided ? styles.voided : styles.nowrap}>{signedAmount(m)}</span>
   ) },
 ]

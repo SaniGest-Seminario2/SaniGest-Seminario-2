@@ -19,7 +19,9 @@
 .form {
   display: grid;
   gap: 16px;
-  margin: 0 0 18px;
+  /* Campos cortos: a todo el ancho del panel costaría leerlos. */
+  max-width: 640px;
+  margin: 0;
 }
 .fieldset {
   border: 0;
@@ -36,15 +38,6 @@
 .grid {
   display: grid;
   gap: 16px;
-}
-.grid input,
-.grid select {
-  font: inherit;
-}
-.grid input:focus,
-.grid select:focus {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }
 /* `.sg-form label` con una casilla: el texto arriba y la casilla debajo, centrada (como en la maqueta). */
 .checkLabel {

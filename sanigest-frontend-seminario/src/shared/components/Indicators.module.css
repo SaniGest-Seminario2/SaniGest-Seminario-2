@@ -8,17 +8,48 @@
 .summary > div {
   background: var(--color-white);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 18px;
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
 }
 .summary small {
   display: block;
+  font-size: 13px;
   color: var(--color-text-muted);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .summary strong {
   font-size: 22px;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+/* Sin tarjetas sueltas en una segunda fila: 3 y 6 van de tres en tres; 5, en una sola fila si cabe. */
+@media (min-width: 901px) {
+  .summary:has(> :nth-child(3):last-child),
+  .summary:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1201px) {
+  .summary:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+/* Cinco que no caben en una fila: tres columnas, con la primera ocupando dos. */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .summary:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .summary:has(> :nth-child(5):last-child) > :first-child {
+    grid-column: span 2;
+  }
+}
+/* Siete: la primera, el total, ocupa dos columnas y completa las filas. */
+@media (min-width: 601px) {
+  .summary:has(> :nth-child(7):last-child) > :first-child {
+    grid-column: span 2;
+  }
 }
 @media (max-width: 900px) {
   .summary {
@@ -38,5 +69,14 @@
 @media (max-width: 600px) {
   .summary.pair {
     grid-template-columns: 1fr;
+  }
+}
+/* Mientras carga, el guion se ve solo si la espera pasa de 200 ms: antes parecía un parpadeo. */
+.pending {
+  animation: reveal 0.01s 0.2s backwards;
+}
+@keyframes reveal {
+  from {
+    visibility: hidden;
   }
 }

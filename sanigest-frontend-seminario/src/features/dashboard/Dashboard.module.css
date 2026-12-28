@@ -9,13 +9,47 @@
   gap: var(--space-5);
 }
 
+/* El espacio entre bloques lo da `gap`. */
+.dashboard > header { margin-bottom: 0; }
+
 /* Filtros: mismos controles que `.filters` de los listados. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-5);
+  gap: var(--space-3) var(--space-4);
   padding: 14px 16px;
+  container-type: inline-size;
+}
+/* El rango elegido a la izquierda, los controles a la derecha. */
+.rangeSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.rangeSummary strong,
+.rangeSummary small {
+  display: block;
+}
+.rangeSummary strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rangeSummary small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+.rangeIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  background: var(--color-info-bg);
+  color: var(--color-link);
 }
 .periods {
   display: inline-flex;
@@ -32,7 +66,7 @@
   font: inherit;
   font-size: var(--font-size-sm);
   padding: 7px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .period:hover { color: var(--color-text); }
@@ -55,18 +89,19 @@
   color: var(--color-text-soft);
 }
 .dates input {
-  padding: 9px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-white);
-  font: inherit;
   font-size: var(--font-size-sm);
-  color: var(--color-text);
 }
 .dates input[aria-invalid='true'] { border-color: var(--color-error); }
-.rangeNote, .fieldError { margin: 0; font-size: var(--font-size-xs); flex-basis: 100%; }
-.rangeNote { color: var(--color-text-muted); }
-.fieldError { color: var(--color-error-text); }
+/* Si no cabe en una fila, los períodos bajan a una propia y la llenan. Con "Ejercicio fiscal" (6 botones) hace falta más ancho. */
+@container (max-width: 1060px) {
+  .periods { order: 1; flex: 1 0 100%; min-width: 0; overflow-x: auto; }
+  .period { flex: 1 0 auto; }
+}
+@container (max-width: 1200px) {
+  .periods:has(> :nth-child(6)) { order: 1; flex: 1 0 100%; min-width: 0; overflow-x: auto; }
+  .periods > .period:nth-child(6), .period:has(~ :nth-child(6)) { flex: 1 0 auto; }
+}
+.fieldError { margin: 0; font-size: var(--font-size-xs); color: var(--color-error-text); }
 
 /* Indicadores. */
 .kpis { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
@@ -76,8 +111,8 @@
   align-content: start;
   background: var(--color-white);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 18px;
+  border-radius: var(--radius);
+  padding: 16px 18px;
   box-shadow: var(--shadow-card);
 }
 .kpi small { color: var(--color-text-muted); font-size: var(--font-size-sm); }
@@ -88,13 +123,14 @@
 .changeNone { color: var(--color-text-muted); }
 
 /* Tarjetas. */
-.card { padding: 20px 22px; min-width: 0; }
+.card { display: flex; flex-direction: column; padding: 20px 22px; min-width: 0; }
 .cardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); }
 .cardHead h2 { margin: 0; font-size: var(--font-size-subtitle); color: var(--color-text); }
 .subtitle { margin: 4px 0 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .columns { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
 .empty {
-  margin: 0;
+  /* Centrado en lo que sobra: la tarjeta de al lado puede ser más alta. */
+  margin: auto;
   padding: 40px 16px;
   text-align: center;
   color: var(--color-text-soft);
@@ -181,21 +217,22 @@
 .projection .hbarHead { margin-bottom: 6px; }
 
 /* Cargando. */
+/* Se ve solo si la espera pasa de 200 ms: un esqueleto de un instante parece un parpadeo. */
 .skeleton, .chartSkeleton, .listSkeleton {
   display: block;
   background: linear-gradient(90deg, var(--color-bg) 25%, var(--color-border-soft) 50%, var(--color-bg) 75%);
   background-size: 200% 100%;
-  animation: shimmer 1.2s infinite linear;
-  border-radius: 6px;
+  animation: shimmer 1.2s infinite linear, reveal 0.01s 0.2s backwards;
+  border-radius: var(--radius-sm);
 }
 .skeleton { width: 70%; height: 26px; }
 .chartSkeleton { height: 260px; }
 .listSkeleton { height: 180px; }
+@keyframes reveal { from { visibility: hidden; } }
 @keyframes shimmer { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .skeleton, .chartSkeleton, .listSkeleton { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .skeleton, .chartSkeleton, .listSkeleton { animation: reveal 0.01s 0.2s backwards; } }
 
 @media (max-width: 640px) {
-  .periods { width: 100%; overflow-x: auto; }
   .dates, .dates label { width: 100%; }
   .dates input { flex: 1; }
   .columns { grid-template-columns: 1fr; }

@@ -11,7 +11,7 @@ import { PURCHASE_FORM_FIELDS, type PurchaseFormValues } from './model/schemas'
 import type { PurchaseDetail } from './model/types'
 import { PurchaseForm, type PurchaseSubmit } from './PurchaseForm'
 import { PurchasesGuard } from './PurchasesGuard'
-import { PURCHASES_DESCRIPTION, PURCHASES_TITLE } from './PurchasesListPage'
+import { PURCHASES_TITLE } from './PurchasesListPage'
 import { usePurchasesAccess } from './model/purchasesAccess'
 import { UNCERTAIN } from './NewPurchasePage'
 
@@ -77,7 +77,7 @@ function EditPurchasePage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title={PURCHASES_TITLE} description={PURCHASES_DESCRIPTION} />
+      <PageHeader nested title={PURCHASES_TITLE} />
       {content}
     </>
   )

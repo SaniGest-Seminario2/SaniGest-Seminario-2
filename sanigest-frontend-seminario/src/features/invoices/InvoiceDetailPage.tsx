@@ -14,14 +14,14 @@ import { subtractMoney, toCents } from '@/shared/lib/decimal'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
-import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Alert, BackLink, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetInvoiceQuery } from './api/invoicesApi'
 import { CREDIT_NOTE_TITLE, CreditNoteModal } from './CreditNoteModal'
 import { CreditNotesSection } from './CreditNotesSection'
 import { DocumentHeader, DocumentLines, DocumentTotals } from './DocumentParts'
 import { ElectronicSection } from './ElectronicSection'
 import { InvoicesGuard } from './InvoicesGuard'
-import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
+import { INVOICES_TITLE } from './InvoicesListPage'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import { canBeCredited, creditNotePath, isAnnulled } from './model/creditNotes'
@@ -50,7 +50,7 @@ function InvoiceDetailPage({ id }: { id: string }) {
   return (
     <>
       <div className={styles.screenOnly}>
-        <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION} />
+        <PageHeader nested title={INVOICES_TITLE} />
       </div>
       {saved && <Alert variant="success">Factura guardada</Alert>}
       {data && !error
@@ -87,9 +87,9 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
   return (
     <Panel as="article" className={styles.panel}>
       <Issuer invoice={i} />
+      <BackLink to={listPath}>{backLabel}</BackLink>
       <div className={styles.header}>
         <h2>{i.number} · {i.customerName}</h2>
-        <LinkButton to={listPath} className={styles.screenOnly}>{backLabel}</LinkButton>
       </div>
       <div className={styles.status}>
         <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled({ credited: i.credited, total: i.totals.total })} />

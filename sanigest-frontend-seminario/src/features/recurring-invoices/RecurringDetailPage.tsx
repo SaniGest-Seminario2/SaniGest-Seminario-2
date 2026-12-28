@@ -13,11 +13,11 @@ import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
-import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Alert, BackLink, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useChangeRecurringInvoiceStatusMutation, useGetRecurringInvoiceQuery } from './api/recurringInvoicesApi'
 import { RECURRING_NOT_FOUND } from './EditRecurringPage'
 import { FREQUENCY_LABELS, RECURRING_PATH, recurringPath, STATUS_NOTES, type RecurringDetail } from './model/types'
-import { RECURRING_DESCRIPTION, RECURRING_TITLE } from './RecurringListPage'
+import { RECURRING_TITLE } from './RecurringListPage'
 import { RecurringStatusBadge } from './RecurringStatusBadge'
 
 export const CHANGED = 'La factura recurrente cambió mientras la veías. Revisa su estado e inténtalo de nuevo.'
@@ -35,7 +35,7 @@ function RecurringDetailPage({ id }: { id: string }) {
   const { data, error, isFetching, refetch } = useGetRecurringInvoiceQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader title={RECURRING_TITLE} description={RECURRING_DESCRIPTION} />
+      <PageHeader nested title={RECURRING_TITLE} />
       {saved && <Alert variant="success">Factura recurrente guardada</Alert>}
       {data && !error
         ? <RecurringCard recurring={data} listPath={listPath} />
@@ -61,9 +61,9 @@ function RecurringCard({ recurring: r, listPath }: { recurring: RecurringDetail;
   return (
     <Panel as="article" className={styles.panel}>
       {problem && <Alert variant="error">{problem}</Alert>}
+      <BackLink to={listPath} />
       <div className={styles.header}>
         <h2>{r.customerName}</h2>
-        <LinkButton to={listPath}>Volver al listado</LinkButton>
       </div>
       <div className={styles.status}>
         <RecurringStatusBadge status={r.status} />

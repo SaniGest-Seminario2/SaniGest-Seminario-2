@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -26,32 +26,40 @@ function renderSidebar(permissions: string[], path = '/', modules: readonly AppM
   )
 }
 
-/** Maqueta (`components/sidebar.js`): ruta, texto e icono (`data-icon` de Font Awesome), en orden. */
-const MOCKUP = [
-  ['/dashboard', 'Dashboard', 'table-cells-large'],
-  ['/invoices', 'Facturación', 'receipt'],
-  ['/cash', 'Caja y cobros', 'wallet'],
-  ['/team', 'Empresa y equipo', 'building'],
-  ['/customers', 'Clientes', 'users'],
-  ['/suppliers', 'Proveedores', 'truck'],
-  ['/products', 'Productos y servicios', 'box'],
-  ['/sales', 'Ventas', 'cart-shopping'],
-  ['/purchases', 'Compras y gastos', 'bag-shopping'],
-  ['/receivables', 'Cuentas por cobrar', 'arrow-down'],
-  ['/payables', 'Cuentas por pagar', 'arrow-up'],
-  ['/movements', 'Ingresos y egresos', 'right-left'],
-  ['/reports', 'Reportes financieros', 'chart-line'],
+/** Ruta, texto, icono (`data-icon` de Font Awesome) y grupo, en orden. */
+const MENU = [
+  ['/dashboard', 'Dashboard', 'table-cells-large', undefined],
+  ['/invoices', 'Facturación', 'receipt', 'Ventas y cobros'],
+  ['/sales', 'Ventas', 'cart-shopping', 'Ventas y cobros'],
+  ['/cash', 'Caja y cobros', 'wallet', 'Ventas y cobros'],
+  ['/receivables', 'Cuentas por cobrar', 'arrow-down', 'Ventas y cobros'],
+  ['/purchases', 'Compras y gastos', 'bag-shopping', 'Compras y pagos'],
+  ['/payables', 'Cuentas por pagar', 'arrow-up', 'Compras y pagos'],
+  ['/customers', 'Clientes', 'users', 'Catálogo'],
+  ['/suppliers', 'Proveedores', 'truck', 'Catálogo'],
+  ['/products', 'Productos y servicios', 'box', 'Catálogo'],
+  ['/movements', 'Ingresos y egresos', 'right-left', 'Finanzas'],
+  ['/reports', 'Reportes financieros', 'chart-line', 'Finanzas'],
+  ['/team', 'Empresa y equipo', 'building', 'Administración'],
 ]
 
 const activeLinks = () => screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
 
 describe('Sidebar', () => {
-  it('APP_MODULES sigue el orden, los textos y los iconos de la maqueta; los ítems especiales van tras su módulo', () => {
+  it('APP_MODULES define el orden, los textos, los iconos y los grupos; los ítems especiales van tras su módulo', () => {
     const special = ['/cash/sessions', '/customers/new']
-    expect(APP_MODULES.filter((m) => !special.includes(m.to)).map((m) => [m.to, m.label, m.icon?.iconName])).toEqual(MOCKUP)
+    expect(APP_MODULES.filter((m) => !special.includes(m.to)).map((m) => [m.to, m.label, m.icon?.iconName, m.group])).toEqual(MENU)
     const after = (to: string) => APP_MODULES[APP_MODULES.findIndex((m) => m.to === to) + 1]
     expect(after('/cash')).toMatchObject({ to: '/cash/sessions', label: 'Caja y cobros', icon: { iconName: 'wallet' } })
     expect(after('/customers')).toMatchObject({ to: '/customers/new', label: 'Nuevo cliente', icon: { iconName: 'user-plus' } })
+  })
+
+  it('agrupa los módulos y no muestra los grupos vacíos', async () => {
+    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
+    renderSidebar(['COMPANY_READ', 'SUPPLIERS_READ'])
+    const catalog = await screen.findByRole('group', { name: 'Catálogo' })
+    expect(within(catalog).getAllByRole('link').map((a) => a.textContent)).toEqual(['Proveedores'])
+    expect(screen.getAllByRole('group')).toHaveLength(2)
   })
 
   it('oculta los módulos sin permiso', async () => {
@@ -117,7 +125,7 @@ describe('Sidebar', () => {
   it('cada módulo visible muestra su icono, oculto para lectores de pantalla', async () => {
     // Sin `useVisible` ni permisos: se ven todos.
     renderSidebar([], '/', APP_MODULES.map(({ to, label, icon }) => ({ to, label, icon })).filter((m) => m.to !== '/cash/sessions'))
-    for (const [, name, icon] of MOCKUP) {
+    for (const [, name, icon] of MENU) {
       const svg = screen.getByRole('link', { name }).querySelector('svg')
       expect(svg?.getAttribute('data-icon')).toBe(icon)
       expect(svg?.getAttribute('aria-hidden')).toBe('true')

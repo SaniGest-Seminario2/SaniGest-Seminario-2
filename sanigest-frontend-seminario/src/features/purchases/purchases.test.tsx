@@ -133,7 +133,7 @@ describe('listado', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Compras y gastos' })).toBeTruthy()
     expect(screen.getByText('Control de adquisiciones y obligaciones comerciales.')).toBeTruthy()
     expect(screen.getByRole('link', { name: '+ Registrar compra o gasto' })).toBeTruthy()
-    expect(screen.getByText('MÓDULO ACTUAL').nextElementSibling?.textContent).toBe('Compras y gastos')
+    expect(screen.getByRole('navigation', { name: 'Ruta' }).textContent).toBe('Compras y gastos')
     await waitFor(() => expect(valueOf('Gastos operativos')).toBe('RD$ 54,116.00'))
     for (const label of ['Compras', 'Activos', 'Saldo pendiente', 'Importe pagado de estas operaciones', 'Total de operaciones']) {
       expect(valueOf(label)).toMatch(/^RD\$ [\d,]+\.\d{2}$/)

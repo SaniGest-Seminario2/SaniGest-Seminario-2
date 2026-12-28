@@ -288,7 +288,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
 
   return (
     <>
-      <Tabs label="Configuración" items={subtabs}>
+      <Tabs label="Configuración" variant="pills" items={subtabs}>
         <form className={styles.form} onSubmit={(event) => void handleSubmit(onValid, onInvalid)(event)} noValidate>
           <fieldset className={styles.fieldset} disabled={!canUpdate || !editing || reloading}>
             <section {...sectionProps('general')}>
