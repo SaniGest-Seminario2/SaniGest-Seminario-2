@@ -11,8 +11,10 @@ import { clearAccountAction, recordAccountAction } from '@/features/auth/account
 import { tokenReceived } from '@/features/auth/authSlice'
 import { initAuth, logout, signIn } from '@/features/auth/keycloak'
 import type { MembershipStatus, MyCompanyBody } from '@/shared/types/session'
+import { switchLanguage } from '@/shared/i18n'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 
+vi.mock('@/shared/i18n', async (original) => ({ ...await original<typeof import('@/shared/i18n')>(), switchLanguage: vi.fn(() => false) }))
 vi.mock('@/features/auth/keycloak', () => ({
   initAuth: vi.fn(async (store: { dispatch: (action: unknown) => unknown }) => {
     store.dispatch(tokenReceived('token'))
@@ -72,6 +74,15 @@ describe('SessionGate', () => {
     expect(await screen.findByText('Tu nombre se actualizó.')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/profile')
     clearAccountAction()
+  })
+
+  it('aplica el idioma del usuario y, mientras recarga, no sigue con el arranque', async () => {
+    useBackend([])
+    vi.mocked(switchLanguage).mockReturnValueOnce(true)
+    const { router } = renderApp('/')
+    await waitFor(() => expect(switchLanguage).toHaveBeenCalledWith('es-DO'))
+    expect(await screen.findByText('Iniciando sesión…')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/')
   })
 
   it('sin empresas va a /welcome', async () => {

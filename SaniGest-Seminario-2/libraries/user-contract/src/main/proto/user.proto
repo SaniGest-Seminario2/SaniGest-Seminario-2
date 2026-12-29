@@ -25,7 +25,9 @@ message GetCurrentUserRequest {}
 
 // SENSIBLE: datos personales. No loguear.
 message UpdateCurrentUserRequest {
-  string phone = 1;                           // vacío = quitar el teléfono
+  // Un campo ausente no cambia.
+  optional string phone = 1;                  // vacío = quitar el teléfono
+  optional string locale = 2;                 // "es-DO" o "en-US"
 }
 
 // SECRETO: contraseñas en claro. No loguear.
@@ -44,7 +46,7 @@ message UserResponse {
   optional string phone = 5;
   optional string avatar_url = 6;
   bool email_verified = 7;
-  string locale = 8;
+  string locale = 8;                          // idioma de la interfaz; vacío si aún no eligió
   string timezone = 9;
   UserStatus status = 10;
   google.protobuf.Timestamp created_at = 11;

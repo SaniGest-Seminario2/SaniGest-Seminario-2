@@ -2,6 +2,9 @@ import { z } from 'zod'
 import { toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY, normalizeMoney } from '@/shared/lib/money'
 import { normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 /**
  * Campos numéricos de los documentos comerciales, con los límites de los contratos (compras, facturas): números como
@@ -9,15 +12,15 @@ import { normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
  * con hasta 2.
  */
 
-export const MONEY_MESSAGE = 'Debe ser un monto válido, mayor o igual que 0, con 2 decimales'
-export const PERCENT_MESSAGE = 'Debe estar entre 0 y 100, con hasta 2 decimales'
-export const QUANTITY_MESSAGE = 'Debe ser una cantidad mayor que 0'
-export const DATE_MESSAGE = 'Debe ser una fecha válida'
+export const MONEY_MESSAGE = t('invalidMoney')
+export const PERCENT_MESSAGE = t('invalidPercent')
+export const QUANTITY_MESSAGE = t('invalidQuantity')
+export const DATE_MESSAGE = t('invalidDate')
 /** Mismos textos que el 400 del servidor. */
-export const AMOUNT_POSITIVE = 'Debe ser mayor que 0'
-export const DATE_IN_FUTURE = 'No puede ser posterior a hoy'
+export const AMOUNT_POSITIVE = t('amountPositive')
+export const DATE_IN_FUTURE = t('dateInFuture')
 export const decimalsMessage = (n: number) =>
-  n === 0 ? 'Debe ser un número entero' : `Debe tener como máximo ${n} ${n === 1 ? 'decimal' : 'decimales'}`
+  n === 0 ? t('wholeNumber') : t('maxDecimals', { count: n })
 
 const PERCENT = /^\d{1,3}(?:\.\d{1,2})?$/
 

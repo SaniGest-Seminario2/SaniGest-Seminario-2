@@ -19,6 +19,7 @@ export const baseApi = createApi({
  */
 export function companyPath(companyId: number, path: string): string {
   if (!Number.isInteger(companyId) || companyId <= 0) {
+    // eslint-disable-next-line no-restricted-syntax -- para quien programa, no se muestra
     throw new Error('companyPath: el id de empresa debe ser un entero positivo')
   }
   const suffix = path === '' ? '' : path.startsWith('/') ? path : `/${path}`

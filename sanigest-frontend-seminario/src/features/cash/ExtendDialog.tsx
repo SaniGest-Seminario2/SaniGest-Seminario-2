@@ -11,6 +11,10 @@ import { EXTEND_LABEL, EXTEND_UNCERTAIN, SESSION_CHANGED } from './model/texts'
 import type { CashSession } from './model/types'
 import { useNow } from './model/useNow'
 import styles from './Cash.module.css'
+import { translator } from '@/shared/i18n'
+
+const common = translator('common')
+const t = translator('cash')
 
 /** Un turno con vencimiento. */
 export type ExpiringSession = CashSession & { expiresAt: string }
@@ -64,15 +68,15 @@ function ExtendForm({ session, onClose, onExtended, onBusy }: FormProps) {
       event.preventDefault()
       if (hours !== null) void submit({ hours, version: session.version })
     }}>
-      <p>El turno vence {relativeTime(session.expiresAt, now)}</p>
+      <p>{t('expires', { when: relativeTime(session.expiresAt, now) })}</p>
       {notice && <Alert variant="info"><p>{notice}</p></Alert>}
-      {max < 1 ? <p>Aún no se puede extender más.</p> : (
-        <DurationField label="Horas adicionales" value={value} max={max} from={Date.parse(session.expiresAt)} now={now}
+      {max < 1 ? <p>{t('extendLimit')}</p> : (
+        <DurationField label={t('extraHours')} value={value} max={max} from={Date.parse(session.expiresAt)} now={now}
           error={hours === null ? hoursRange(max) : undefined} onChange={setValue} />
       )}
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Extendiendo…" disabled={hours === null}>Extender</Button>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving} loadingText={t('extending')} disabled={hours === null}>{t('extendAction')}</Button>
       </div>
     </form>
   )

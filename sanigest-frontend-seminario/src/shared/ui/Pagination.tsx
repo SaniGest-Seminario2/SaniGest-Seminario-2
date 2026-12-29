@@ -1,6 +1,9 @@
 import type { Page } from '@/shared/api'
 import { Button } from './Button'
 import styles from './data.module.css'
+import { locale, translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 type PaginationProps = {
   page: Pick<Page<unknown>, 'page' | 'size' | 'totalElements' | 'totalPages'>
@@ -8,7 +11,7 @@ type PaginationProps = {
   disabled?: boolean
 }
 
-const number = new Intl.NumberFormat('es-DO')
+const number = new Intl.NumberFormat(locale)
 
 /** Paginación de `Page<T>` del backend (base 0). */
 export function Pagination({ page, onPageChange, disabled = false }: PaginationProps) {
@@ -20,13 +23,14 @@ export function Pagination({ page, onPageChange, disabled = false }: PaginationP
   return (
     <footer className={styles.pagination}>
       <span aria-live="polite">
-        {totalElements === 0 ? 'Sin resultados' : `Mostrando ${number.format(from)}–${number.format(to)} de ${number.format(totalElements)} registros`}
+        {totalElements === 0 ? t('noResults')
+          : t('showingRange', { from: number.format(from), to: number.format(to), total: number.format(totalElements) })}
       </span>
       {/* Con una sola página los botones no aportan nada. */}
       {totalPages > 1 && (
-        <nav className={styles.pageButtons} aria-label="Paginación">
-          <Button variant="secondary" className={styles.pageButton} onClick={() => onPageChange(current - 1)} disabled={disabled || isFirst}>Anterior</Button>
-          <Button variant="secondary" className={styles.pageButton} onClick={() => onPageChange(current + 1)} disabled={disabled || isLast}>Siguiente</Button>
+        <nav className={styles.pageButtons} aria-label={t('pagination')}>
+          <Button variant="secondary" className={styles.pageButton} onClick={() => onPageChange(current - 1)} disabled={disabled || isFirst}>{t('previous')}</Button>
+          <Button variant="secondary" className={styles.pageButton} onClick={() => onPageChange(current + 1)} disabled={disabled || isLast}>{t('next')}</Button>
         </nav>
       )}
     </footer>

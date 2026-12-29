@@ -1,11 +1,14 @@
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { formatDate, formatDateTime } from '@/shared/lib/formatDate'
 import { SESSION_STATUS_LABELS, type CashSession } from './types'
+import { translator } from '@/shared/i18n'
+
+const t = translator('cash')
 
 /** Duración del turno: los mismos límites que `CashPolicy` del backend. */
 export const MAX_HOURS = 12
 export const DEFAULT_HOURS = 8
-export const hoursRange = (max: number) => `Debe estar entre 1 y ${max} horas`
+export const hoursRange = (max: number) => t('hoursRange', { max })
 const HOUR = 3_600_000
 /** Con cuánta antelación se avisa del vencimiento. */
 export const WARNING_MS = 15 * 60_000
@@ -27,13 +30,16 @@ export function relativeTime(iso: string, now: number): string {
   const date = new Date(iso)
   const day = todayIso(date)
   const today = todayIso(new Date(now))
-  const when = day === today ? 'hoy' : day === addDays(today, 1) ? 'mañana' : day === addDays(today, -1) ? 'ayer' : `el ${formatDate(date)}`
   const time = formatDateTime(date).split(' ').slice(1).join(' ')
-  return `${when} ${time.startsWith('1:') ? 'a la' : 'a las'} ${time}`
+  const at = time.startsWith('1:') ? t('atOne', { time }) : t('atHour', { time })
+  if (day === today) return t('whenToday', { at })
+  if (day === addDays(today, 1)) return t('whenTomorrow', { at })
+  if (day === addDays(today, -1)) return t('whenYesterday', { at })
+  return t('whenDate', { date: formatDate(date), at })
 }
 
 /** Etiqueta del turno en el historial. "Vencido" es un turno abierto que solo admite el arqueo. */
 export function sessionBadge(s: Pick<CashSession, 'status' | 'expired'>): { label: string; tone: 'success' | 'warning' | 'neutral' } {
-  if (s.expired) return { label: 'Vencido', tone: 'warning' }
+  if (s.expired) return { label: t('statusExpiredLabel'), tone: 'warning' }
   return { label: SESSION_STATUS_LABELS[s.status], tone: s.status === 'OPEN' ? 'success' : 'neutral' }
 }

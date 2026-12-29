@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { useBlocker } from 'react-router'
 import { isLeaveConfirmed, registerUnsavedGuard } from '@/shared/lib/unsavedChanges'
 import { ConfirmDialog } from '@/shared/ui'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 /** Con `when`, pide confirmación antes de salir de la ruta: "Cancelar", el menú, atrás o cambiar de empresa. */
 export function UnsavedChangesDialog({ when }: { when: boolean }) {
@@ -16,9 +19,9 @@ export function UnsavedChangesDialog({ when }: { when: boolean }) {
   }, [when])
 
   return (
-    <ConfirmDialog open={blocker.state === 'blocked' || pending !== null} title="¿Descartar los cambios?" danger
-      description={<p>Los datos que escribiste no se guardarán.</p>}
-      confirmLabel="Descartar" cancelLabel="Seguir editando"
+    <ConfirmDialog open={blocker.state === 'blocked' || pending !== null} title={t('discardTitle')} danger
+      description={<p>{t('discardDescription')}</p>}
+      confirmLabel={t('discard')} cancelLabel={t('keepEditing')}
       onConfirm={() => {
         setPending(null)
         if (pending) pending()

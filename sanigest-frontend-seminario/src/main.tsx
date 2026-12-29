@@ -6,6 +6,7 @@ import './styles/global.css'
 import { createAppRouter } from './app/router'
 import { store } from './app/store'
 import { capturePendingInvitation } from './features/invitations/pendingInvitation'
+import { locale } from './shared/i18n'
 
 // Antes de iniciar Keycloak (lo hace SessionGate al montar): el login vuelve siempre a `/` y perdería el enlace.
 capturePendingInvitation()
@@ -20,6 +21,8 @@ async function startMocksIfEnabled(): Promise<void> {
     await startMocks()
   }
 }
+
+document.documentElement.lang = locale
 
 void startMocksIfEnabled().finally(() => {
   const router = createAppRouter()

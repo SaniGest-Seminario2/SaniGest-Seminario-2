@@ -3,6 +3,9 @@ import { getErrorMessage } from '@/shared/api'
 import { Alert } from './Alert'
 import { Button } from './Button'
 import styles from './data.module.css'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 export type Column<T> = {
   key: string
@@ -33,7 +36,7 @@ type DataTableProps<T> = {
 const SKELETON_ROWS = 3
 
 export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, error, onRetry, emptyState, actions,
-  actionsHeader = 'Acciones', footer, bare = false }: DataTableProps<T>) {
+  actionsHeader = t('actions'), footer, bare = false }: DataTableProps<T>) {
   const wrapper = bare ? styles.bare : styles.wrapper
   const columnCount = columns.length + (actions ? 1 : 0)
   const showSkeleton = loading && rows === undefined
@@ -45,7 +48,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
         <div className={styles.state}>
           <Alert variant="error">
             <p>{getErrorMessage(error)}</p>
-            {onRetry && <Button variant="link" onClick={onRetry}>Reintentar</Button>}
+            {onRetry && <Button variant="link" onClick={onRetry}>{t('retry')}</Button>}
           </Alert>
         </div>
       </div>
@@ -57,7 +60,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
       </tr>
     ))
   } else if (!rows || rows.length === 0) {
-    return <div className={wrapper}><div className={styles.state}>{emptyState ?? <p>No hay registros.</p>}</div></div>
+    return <div className={wrapper}><div className={styles.state}>{emptyState ?? <p>{t('noRecords')}</p>}</div></div>
   } else {
     body = rows.map((row) => (
       <tr key={rowKey(row)}>
@@ -82,7 +85,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
           <tbody>{body}</tbody>
         </table>
       </div>
-      {showSkeleton && <span className="visually-hidden" role="status">Cargando…</span>}
+      {showSkeleton && <span className="visually-hidden" role="status">{t('loading')}</span>}
       {footer}
     </div>
   )

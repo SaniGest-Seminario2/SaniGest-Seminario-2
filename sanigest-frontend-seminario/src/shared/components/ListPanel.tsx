@@ -4,6 +4,9 @@ import type { Page } from '@/shared/api'
 import { LIST_SEARCH_MAX } from '@/shared/hooks/useListQueryParams'
 import { Alert, Button, DataTable, Icon, Panel, type Column } from '@/shared/ui'
 import styles from './ListPanel.module.css'
+import { locale, translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 export type ListFilterOption = { value: string; label: string }
 export type ListFilter = { value: string; onChange: (value: string) => void; options: readonly ListFilterOption[]; label?: string }
@@ -45,13 +48,13 @@ type ListPanelProps<T> = {
   filtered: boolean
 }
 
-const number = new Intl.NumberFormat('es-DO')
+const number = new Intl.NumberFormat(locale)
 
 /**
  * Listado de la maqueta (`.panel.table-panel`): buscador y filtro de estado, tabla y pie con el conteo. La paginación
  * y el filtrado son del servidor; este componente solo pinta y avisa los cambios.
  */
-export function ListPanel<T>({ caption, search, filter, note, extraFilters, filterError, showTotal = false, noun = 'registros', footerAction, columns, rowKey, actions, actionsHeader, data, loading, errorMessage,
+export function ListPanel<T>({ caption, search, filter, note, extraFilters, filterError, showTotal = false, noun = t('records'), footerAction, columns, rowKey, actions, actionsHeader, data, loading, errorMessage,
   onRetry, onPageChange, emptyText, noResultsText, filtered }: ListPanelProps<T>) {
   const rows = data?.items
   const filters = 'options' in filter ? [filter] : filter
@@ -63,7 +66,7 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
       <div className={styles.state}>
         <Alert variant="error">
           <p>{errorMessage}</p>
-          <Button variant="link" onClick={onRetry}>Reintentar</Button>
+          <Button variant="link" onClick={onRetry}>{t('retry')}</Button>
         </Alert>
       </div>
     )
@@ -85,11 +88,11 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
     <Panel as="article" className={styles.panel}>
       <div className={styles.filters}>
         {search && (
-          <input type="search" placeholder={search.placeholder ?? 'Buscar registros...'} aria-label={search.label ?? 'Buscar registros'}
+          <input type="search" placeholder={search.placeholder ?? t('searchRecordsPlaceholder')} aria-label={search.label ?? t('searchRecords')}
             maxLength={LIST_SEARCH_MAX} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
         )}
         {filters.map((f, i) => (
-          <select key={f.label ?? i} aria-label={f.label ?? 'Filtrar registros'} value={f.value} onChange={(e) => f.onChange(e.target.value)}>
+          <select key={f.label ?? i} aria-label={f.label ?? t('filterRecords')} value={f.value} onChange={(e) => f.onChange(e.target.value)}>
             {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         ))}
@@ -102,14 +105,14 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
         <footer className={styles.footer}>
           <span aria-live="polite">
             {showTotal
-              ? `Mostrando ${number.format(data.items.length)} de ${number.format(data.totalElements)} ${noun}`
-              : `Mostrando ${number.format(data.items.length)} ${noun}`}
+              ? t('showingOf', { shown: number.format(data.items.length), total: number.format(data.totalElements), noun })
+              : t('showing', { shown: number.format(data.items.length), noun })}
           </span>
           {footerAction}
           {data.totalPages > 1 && (
-            <nav className={styles.pageButtons} aria-label="Paginación">
-              <Button variant="secondary" onClick={() => onPageChange(data.page - 1)} disabled={loading || data.page <= 0}>Anterior</Button>
-              <Button variant="secondary" onClick={() => onPageChange(data.page + 1)} disabled={loading || data.page >= data.totalPages - 1}>Siguiente</Button>
+            <nav className={styles.pageButtons} aria-label={t('pagination')}>
+              <Button variant="secondary" onClick={() => onPageChange(data.page - 1)} disabled={loading || data.page <= 0}>{t('previous')}</Button>
+              <Button variant="secondary" onClick={() => onPageChange(data.page + 1)} disabled={loading || data.page >= data.totalPages - 1}>{t('next')}</Button>
             </nav>
           )}
         </footer>

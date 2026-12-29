@@ -3,8 +3,8 @@ import type { UserBody } from '@/shared/types/session'
 
 export const profileApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** Solo el teléfono (docs/user-profile.md del backend); `null` lo quita. */
-    updateMe: build.mutation<UserBody, { phone: string | null }>({
+    /** Solo cambia lo que se envía (docs/user-profile.md del backend); `phone: null` quita el teléfono. */
+    updateMe: build.mutation<UserBody, { phone?: string | null; locale?: string }>({
       query: (body) => ({ url: '/users/me', method: 'PATCH', body }),
       invalidatesTags: (_result, error) => (error ? [] : ['Me']),
     }),

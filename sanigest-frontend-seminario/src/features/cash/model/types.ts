@@ -1,4 +1,7 @@
 import type { Page } from '@/shared/api'
+import { translator } from '@/shared/i18n'
+
+const t = translator('cash')
 
 /**
  * Caja y cobros de billing-service (docs/cash-api.md del backend; notas en ../api/contract.md). Si cambia algo, se
@@ -12,9 +15,9 @@ export type SessionStatus = 'OPEN' | 'CLOSED'
 export const TENDER_METHODS = ['CASH', 'CARD', 'TRANSFER', 'CHECK'] as const satisfies readonly TenderMethod[]
 export const SESSION_STATUSES = ['OPEN', 'CLOSED'] as const satisfies readonly SessionStatus[]
 export const TENDER_METHOD_LABELS: Readonly<Record<TenderMethod, string>> = {
-  CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia', CHECK: 'Cheque',
+  CASH: t('methodCash'), CARD: t('methodCard'), TRANSFER: t('methodTransfer'), CHECK: t('methodCheck'),
 }
-export const SESSION_STATUS_LABELS: Readonly<Record<SessionStatus, string>> = { OPEN: 'Abierto', CLOSED: 'Cerrado' }
+export const SESSION_STATUS_LABELS: Readonly<Record<SessionStatus, string>> = { OPEN: t('statusOpenLabel'), CLOSED: t('statusClosedLabel') }
 /** Medios que exigen referencia (número de la transferencia o del cheque). */
 export const TENDERS_WITH_REFERENCE: readonly TenderMethod[] = ['TRANSFER', 'CHECK']
 

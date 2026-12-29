@@ -1,0 +1,38 @@
+import type es from '../es/profile'
+import type { Translation } from '../translation'
+
+export default {
+  title: 'My profile',
+  loading: 'Loading profile…',
+  nameUpdated: 'Your name was updated.',
+  actionFailed: 'The change couldn’t be completed. Try again.',
+  authUnavailable: 'We couldn’t connect to the authentication service. Try again.',
+  changeName: 'Change name',
+  accountInfo: 'Account information',
+  email: 'Email',
+  verified: 'Verified',
+  activeCompany: 'Active company',
+  companyRole: 'Role in the company',
+  memberSince: 'Member since',
+  emailNote: 'You sign in with your email, so it can’t be changed.',
+  security: 'Security',
+  securityNote: 'We’ll ask for your current password to confirm it’s you.',
+  changePassword: 'Change password',
+  passwordUpdated: 'Password updated',
+  contact: 'Contact',
+  phone: 'Phone',
+  phoneHint: 'Optional. Leave it empty to remove it.',
+  phoneUpdated: 'Phone updated',
+  language: 'Language',
+  languageNote: 'This only changes your account. Tax receipts and tax reports stay in Spanish.',
+  languageBlocked: 'Your language was saved, but this browser won’t let us apply it. Check that it allows site data.',
+
+  passwordUncertain: 'We couldn’t confirm the change. Try signing in with the new password before doing it again.',
+  passwordMin: 'Must be at least {{min}} characters',
+  passwordSame: 'Must be different from the current one',
+  passwordMismatch: 'The passwords don’t match',
+  currentPassword: 'Current password',
+  newPassword: 'New password',
+  newPasswordHint: 'At least {{min}} characters.',
+  confirmPassword: 'Confirm password',
+} satisfies Translation<typeof es>

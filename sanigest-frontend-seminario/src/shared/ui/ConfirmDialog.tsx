@@ -4,6 +4,9 @@ import { Alert } from './Alert'
 import { Button } from './Button'
 import { Modal } from './Modal'
 import { TextField } from './TextField'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 type ConfirmDialogProps = {
   open: boolean
@@ -33,7 +36,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   )
 }
 
-function ConfirmBody({ description, confirmLabel, cancelLabel = 'Cancelar', danger = false, loading = false, error,
+function ConfirmBody({ description, confirmLabel, cancelLabel = t('cancel'), danger = false, loading = false, error,
   confirmText, onConfirm, onCancel }: ConfirmDialogProps) {
   const [typed, setTyped] = useState('')
   const matches = confirmText === undefined || typed.trim() === confirmText.trim()
@@ -43,7 +46,7 @@ function ConfirmBody({ description, confirmLabel, cancelLabel = 'Cancelar', dang
       <div>{description}</div>
       {confirmText !== undefined && (
         <div style={{ margin: '16px 0' }}>
-          <TextField label={`Escribe «${confirmText}» para confirmar`} required placeholder="Escribe el texto indicado" value={typed} autoComplete="off"
+          <TextField label={t('typeToConfirm', { text: confirmText })} required placeholder={t('typeToConfirmPlaceholder')} value={typed} autoComplete="off"
             spellCheck={false} onChange={(event) => setTyped(event.target.value)} disabled={loading} />
         </div>
       )}

@@ -29,6 +29,13 @@ function flag(value: string | undefined, fallback = false): boolean {
  * Vite sustituye cada variable por su valor literal.
  */
 export const featureFlags = {
+  /**
+   * Selector de idioma en Mi perfil. Apagado por defecto hasta que todos los módulos estén traducidos (docs/i18n.md):
+   * con él apagado la interfaz siempre está en español.
+   */
+  get english(): boolean {
+    return flag(import.meta.env.VITE_FEATURE_ENGLISH)
+  },
   /** Pestaña "Configuración" en Empresa y equipo. Encendida por defecto: el backend ya la implementa. */
   get companySettings(): boolean {
     return flag(import.meta.env.VITE_FEATURE_COMPANY_SETTINGS, true)

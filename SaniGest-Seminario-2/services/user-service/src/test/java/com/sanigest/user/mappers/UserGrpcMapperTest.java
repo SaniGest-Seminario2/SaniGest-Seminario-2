@@ -52,6 +52,7 @@ class UserGrpcMapperTest {
             phone,
             avatarUrl,
             emailVerified,
+            "en-US",
             status,
             createdAt,
             updatedAt

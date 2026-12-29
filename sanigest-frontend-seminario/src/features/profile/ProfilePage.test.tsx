@@ -5,10 +5,12 @@ import { http } from 'msw'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccountAction, recordAccountAction } from '@/features/auth/accountAction'
 import { startAccountAction } from '@/features/auth/keycloak'
+import { switchLanguage } from '@/shared/i18n'
 import { renderPage } from '@/test/renderPage'
 import { apiUrl, fail, ok, server } from '@/test/server'
 import { ProfilePage } from './ProfilePage'
 
+vi.mock('@/shared/i18n', async (original) => ({ ...await original<typeof import('@/shared/i18n')>(), switchLanguage: vi.fn(() => true) }))
 vi.mock('@/features/auth/keycloak', () => ({ startAccountAction: vi.fn(async () => {}) }))
 
 let me: Record<string, unknown>
@@ -34,6 +36,7 @@ afterEach(() => {
   server.resetHandlers()
   clearAccountAction()
   vi.clearAllMocks()
+  vi.unstubAllEnvs()
 })
 afterAll(() => server.close())
 
@@ -97,6 +100,29 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('Contraseña actualizada')).toBeTruthy()
     expect(screen.queryByLabelText(/Contraseña actual/)).toBeNull()
     expect(startAccountAction).not.toHaveBeenCalled()
+  })
+
+  it('el selector de idioma no aparece mientras esté apagado', async () => {
+    renderPage('/profile', <ProfilePage />)
+    await phoneInput()
+    expect(screen.queryByLabelText('Idioma')).toBeNull()
+  })
+
+  it('guarda el idioma en el usuario, sin tocar el teléfono, y lo aplica', async () => {
+    vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
+    renderPage('/profile', <ProfilePage />)
+    await userEvent.selectOptions(await screen.findByLabelText('Idioma'), 'English')
+    await waitFor(() => expect(switchLanguage).toHaveBeenCalledWith('en-US'))
+    expect(bodies).toEqual([{ locale: 'en-US' }])
+  })
+
+  it('si no se guarda el idioma lo avisa y no lo aplica', async () => {
+    vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
+    server.use(http.patch(apiUrl('/users/me'), () => fail(503)))
+    renderPage('/profile', <ProfilePage />)
+    await userEvent.selectOptions(await screen.findByLabelText('Idioma'), 'English')
+    expect(await screen.findByText(/El servicio no está disponible/)).toBeTruthy()
+    expect(switchLanguage).not.toHaveBeenCalled()
   })
 
   it('con el teléfono sin guardar pide confirmación antes de ir a Keycloak', async () => {

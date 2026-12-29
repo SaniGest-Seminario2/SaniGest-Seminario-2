@@ -2,6 +2,9 @@ import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { Icon } from './Icon'
 import styles from './Modal.module.css'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 type ModalProps = {
   open: boolean
@@ -79,7 +82,7 @@ export function Modal({ open, title, onClose, busy = false, initialFocusRef, foo
         <>
           <div className={styles.header}>
             <h2 id={titleId}>{title}</h2>
-            <button type="button" className={styles.close} onClick={requestClose} disabled={busy} aria-label="Cerrar"><Icon icon={faXmark} /></button>
+            <button type="button" className={styles.close} onClick={requestClose} disabled={busy} aria-label={t('close')}><Icon icon={faXmark} /></button>
           </div>
           <div ref={bodyRef} className={styles.body}>{children}</div>
           {footer && <div className={styles.footer}>{footer}</div>}

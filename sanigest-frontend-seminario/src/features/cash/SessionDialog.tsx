@@ -11,15 +11,17 @@ import { DurationField } from './DurationField'
 import {
   cashDifference, closingNotesRequired, COUNTED_REQUIRED, differenceTone, FLOAT_REQUIRED, NOTES_MAX, NOTES_REQUIRED,
 } from './model/cashMath'
-import { ALREADY_OPEN, closingPrompt, OPENING_PROMPT, SESSION_CHANGED, UNCERTAIN } from './model/texts'
+import {
+  ALREADY_OPEN, CLOSE_TITLE, closingPrompt, CONFIRM_CLOSE, OPEN_TITLE, OPENING_PROMPT, SESSION_CHANGED, UNCERTAIN,
+} from './model/texts'
 import { DEFAULT_HOURS, hoursRange, MAX_HOURS, parseHours } from './model/sessionTime'
 import type { CashSession, CloseSessionRequest, OpenSessionRequest } from './model/types'
 import { useNow } from './model/useNow'
 import styles from './Cash.module.css'
+import { translator } from '@/shared/i18n'
 
-export const OPEN_TITLE = 'Apertura de caja'
-export const CLOSE_TITLE = 'Arqueo y cierre de caja'
-export const CONFIRM_CLOSE = 'Confirmar cierre'
+const common = translator('common')
+const t = translator('cash')
 
 type Props = {
   /** `null` = cerrado; `'open'` abre la caja; un turno, su arqueo. */
@@ -89,15 +91,15 @@ function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onC
     }}>
       <p>{OPENING_PROMPT}</p>
       {notice && <Notice text={notice.text} onRetry={notice.retry !== undefined ? () => void submit(notice.retry as OpenSessionRequest) : undefined} saving={saving} />}
-      <MoneyInput label="Efectivo (RD$)" showPrefix={false} required allowEmpty value={amount} error={errors.openingFloat}
+      <MoneyInput label={t('cashAmount')} showPrefix={false} required allowEmpty value={amount} error={errors.openingFloat}
         onChange={(value) => { setAmount(value); setErrors((e) => ({ ...e, openingFloat: undefined })) }} />
       <div className={styles.notes}>
-        <DurationField label="Duración (horas)" value={duration} max={MAX_HOURS} from={now} now={now} error={errors.durationHours}
+        <DurationField label={t('duration')} value={duration} max={MAX_HOURS} from={now} now={now} error={errors.durationHours}
           onChange={(value) => { setDuration(value); setErrors((e) => ({ ...e, durationHours: undefined })) }} />
       </div>
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Abriendo…">Confirmar</Button>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving} loadingText={t('opening')}>{common('confirm')}</Button>
       </div>
     </form>
   )
@@ -107,7 +109,7 @@ function Notice({ text, onRetry, saving }: { text: string; onRetry?: () => void;
   return (
     <Alert variant={onRetry || text === SESSION_CHANGED || text === ALREADY_OPEN ? 'info' : 'error'}>
       <p>{text}</p>
-      {onRetry && <Button variant="link" onClick={onRetry} disabled={saving}>Reintentar</Button>}
+      {onRetry && <Button variant="link" onClick={onRetry} disabled={saving}>{common('retry')}</Button>}
     </Alert>
   )
 }
@@ -179,29 +181,29 @@ function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
       {notice && <Notice text={notice.text} onRetry={notice.retry ? () => void submit(notice.retry as CloseSessionRequest) : undefined} saving={saving} />}
       {step === 'form' ? (
         <>
-          <MoneyInput label="Efectivo (RD$)" showPrefix={false} required allowEmpty value={counted} error={errors.countedCash}
+          <MoneyInput label={t('cashAmount')} showPrefix={false} required allowEmpty value={counted} error={errors.countedCash}
             onChange={(value) => { setCounted(value); setErrors((e) => ({ ...e, countedCash: undefined })) }} />
           <p className={`${styles.difference} ${tone ? styles[tone] : ''}`} aria-live="polite">
-            Diferencia: {difference === null ? '—' : formatMoney(difference)}
+            {t('differenceValue', { amount: difference === null ? '—' : formatMoney(difference) })}
           </p>
           <div className={styles.notes}>
-            <TextAreaField label="Notas del arqueo" placeholder="Ej.: Faltan RD$ 50.00 por un cambio mal entregado" required={needsNotes} maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
-              hint={needsNotes ? 'Obligatorias si el contado no cuadra con el esperado.' : undefined}
+            <TextAreaField label={t('countNotes')} placeholder={t('countNotesPlaceholder')} required={needsNotes} maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
+              hint={needsNotes ? t('countNotesHint') : undefined}
               onChange={(event) => { setNotes(event.target.value); setErrors((e) => ({ ...e, notes: undefined })) }} />
           </div>
         </>
       ) : (
         <dl className={styles.receipt}>
-          <dt>Esperado</dt><dd>{formatMoney(expected)}</dd>
-          <dt>Contado</dt><dd>{formatMoney(counted)}</dd>
-          <dt>Diferencia</dt><dd className={tone ? styles[tone] : undefined}>{formatMoney(difference ?? '0.00')}</dd>
+          <dt>{t('expected')}</dt><dd>{formatMoney(expected)}</dd>
+          <dt>{t('counted')}</dt><dd>{formatMoney(counted)}</dd>
+          <dt>{t('difference')}</dt><dd className={tone ? styles[tone] : undefined}>{formatMoney(difference ?? '0.00')}</dd>
         </dl>
       )}
       <div className={styles.actions}>
         <Button variant="secondary" disabled={saving} onClick={step === 'confirm' ? () => setStep('form') : onClose}>
-          {step === 'confirm' ? 'Volver' : 'Cancelar'}
+          {step === 'confirm' ? common('back') : common('cancel')}
         </Button>
-        <Button type="submit" loading={saving} loadingText="Cerrando…">{step === 'confirm' ? CONFIRM_CLOSE : 'Confirmar'}</Button>
+        <Button type="submit" loading={saving} loadingText={t('closing')}>{step === 'confirm' ? CONFIRM_CLOSE : common('confirm')}</Button>
       </div>
     </form>
   )

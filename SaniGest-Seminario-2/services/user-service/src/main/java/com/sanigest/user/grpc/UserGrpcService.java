@@ -62,7 +62,8 @@ public class UserGrpcService
     @Override
     public void updateCurrentUser(UpdateCurrentUserRequest request, StreamObserver<UserResponse> observer) {
         GrpcUnaryHandler.unary(log, "UpdateCurrentUser", observer,
-            () -> UserGrpcMapper.toProto(service.updateCurrentUser(getAuthenticatedIdentity(), request.getPhone())));
+            () -> UserGrpcMapper.toProto(service.updateCurrentUser(getAuthenticatedIdentity(),
+                request.hasPhone() ? request.getPhone() : null, request.hasLocale() ? request.getLocale() : null)));
     }
 
     @Override

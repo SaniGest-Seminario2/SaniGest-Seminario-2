@@ -29,6 +29,10 @@ public final class UserGrpcMapper {
             builder.setPhone(user.phone());
         }
 
+        if (user.locale() != null) {
+            builder.setLocale(user.locale());
+        }
+
         if (user.avatarUrl() != null) {
             builder.setAvatarUrl(user.avatarUrl());
         }

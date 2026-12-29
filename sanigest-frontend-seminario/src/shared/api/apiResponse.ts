@@ -1,3 +1,6 @@
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 /**
  * Capa base para interpretar las respuestas del gateway de SaniGest.
  *
@@ -54,22 +57,22 @@ export type UnwrapResult<T> = { data: T } | { error: ApiError }
  * (no revela si el recurso existe), y las respuestas que no son ApiResponse no traen ninguno confiable.
  */
 const GENERIC_MESSAGES: Readonly<Record<string, string>> = {
-  FETCH_ERROR: 'No hay conexión. Verifica tu internet e inténtalo de nuevo.',
-  PARSE_ERROR: 'Ocurrió un error inesperado. Inténtalo de nuevo.',
-  TIMEOUT_ERROR: 'La operación tardó demasiado en responder.',
-  400: 'Los datos enviados no son válidos.',
-  401: 'Tu sesión expiró. Inicia sesión de nuevo.',
-  403: 'No tienes permiso para realizar esta acción.',
-  404: 'No se encontró el recurso solicitado.',
-  409: 'La operación entra en conflicto con el estado actual de los datos.',
-  415: 'Tipo de contenido no soportado.',
-  429: 'Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.',
-  502: 'El servicio no está disponible en este momento. Inténtalo más tarde.',
-  503: 'El servicio no está disponible en este momento. Inténtalo más tarde.',
-  504: 'La operación tardó demasiado en responder.',
+  FETCH_ERROR: t('errorOffline'),
+  PARSE_ERROR: t('errorUnexpected'),
+  TIMEOUT_ERROR: t('errorTimeout'),
+  400: t('error400'),
+  401: t('error401'),
+  403: t('error403'),
+  404: t('error404'),
+  409: t('error409'),
+  415: t('error415'),
+  429: t('error429'),
+  502: t('errorUnavailable'),
+  503: t('errorUnavailable'),
+  504: t('errorTimeout'),
 }
 
-const UNEXPECTED_MESSAGE = 'Ocurrió un error inesperado. Inténtalo de nuevo.'
+const UNEXPECTED_MESSAGE = t('errorUnexpected')
 
 /** Estados en los que el detalle del backend es específico y apto para el usuario. */
 const DETAILED_STATUSES: ReadonlySet<number> = new Set([400, 415, 429])
@@ -172,8 +175,7 @@ export function isApiError(value: unknown): value is ApiError {
   return validStatus && (detail === null || typeof detail === 'string') && isRecord(fieldErrors)
 }
 
-export const MISMATCH_MESSAGE =
-  'No se pudo completar: esta pantalla no coincide con lo que espera el servidor. Recarga la página y, si sigue igual, avisa a soporte.'
+export const MISMATCH_MESSAGE = t('errorMismatch')
 
 /** Mensajes que no dicen nada sin el nombre del campo. */
 const NEEDS_FIELD = /^(es obligatori[oa]|(campo|propiedad|valor) no permitid[oa]|valores permitidos)/i

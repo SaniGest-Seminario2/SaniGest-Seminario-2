@@ -1,0 +1,78 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resources } from './index'
+
+const variables = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort()
+
+describe('traducciones', () => {
+  const { es, en } = resources
+  for (const ns of Object.keys(es) as (keyof typeof es)[]) {
+    it(`${ns}: el inglés tiene las mismas claves y variables, y ninguna vacía`, () => {
+      const [from, to] = [es[ns], en[ns]] as Record<string, string>[]
+      expect(Object.keys(to).sort()).toEqual(Object.keys(from).sort())
+      for (const key of Object.keys(from)) {
+        expect(to[key].trim(), key).not.toBe('')
+        expect(variables(to[key]), key).toEqual(variables(from[key]))
+      }
+    })
+  }
+})
+
+describe('idioma', () => {
+  const store = new Map<string, string>()
+  const reload = vi.fn()
+  beforeEach(() => {
+    store.clear()
+    vi.resetModules()
+    vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) })
+    vi.stubGlobal('window', { location: { reload } })
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+    reload.mockClear()
+  })
+
+  it('sin elección previa es español', async () => {
+    const { language, translator } = await import('./index')
+    expect(language).toBe('es')
+    expect(translator('cash')('hours', { count: 1 })).toBe('1 hora')
+    expect(translator('cash')('hours', { count: 1_000_000 })).toBe('1000000 horas')
+  })
+
+  it('cambia una vez, recarga y arranca en inglés', async () => {
+    const before = await import('./index')
+    expect(before.switchLanguage('en-US')).toBe(true)
+    expect(reload).toHaveBeenCalledTimes(1)
+    vi.resetModules()
+    const after = await import('./index')
+    expect(after.translator('cash')('hours', { count: 2 })).toBe('2 hours')
+    expect(after.switchLanguage('en-US')).toBe(false)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('no recarga sin idioma, con uno desconocido o si no se puede guardar', async () => {
+    const { switchLanguage } = await import('./index')
+    for (const value of ['', null, undefined, 'fr-FR']) expect(switchLanguage(value)).toBe(false)
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('bloqueado') } })
+    expect(switchLanguage('en-US')).toBe(false)
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    expect(switchLanguage('en-US')).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('con el selector apagado siempre es español', async () => {
+    store.set('sanigest.language', 'en-US')
+    vi.stubEnv('VITE_FEATURE_ENGLISH', 'false')
+    const { language, switchLanguage } = await import('./index')
+    expect(language).toBe('es')
+    expect(switchLanguage('en-US')).toBe(false)
+  })
+
+  it('en inglés las fechas siguen siendo DD/MM/AAAA', async () => {
+    store.set('sanigest.language', 'en-US')
+    const { formatDate, formatDateTime } = await import('@/shared/lib/formatDate')
+    expect(formatDate('2026-04-03T12:00:00Z')).toBe('03/04/2026')
+    expect(formatDateTime('2026-04-03T22:00:00Z')).toBe('03/04/2026 6:00 PM')
+  })
+})

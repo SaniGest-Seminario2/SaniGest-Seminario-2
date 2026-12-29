@@ -2,6 +2,9 @@ import { fromCents, signedCents, toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { TENDERS_WITH_REFERENCE, type TenderInput, type TenderMethod } from './types'
+import { translator } from '@/shared/i18n'
+
+const t = translator('cash')
 
 /**
  * Reglas del cobro en caja y del arqueo (las de `caja.js` de la maqueta), con aritmética decimal exacta en centavos.
@@ -13,14 +16,14 @@ export const REFERENCE_MAX = 50
 export const NOTES_MAX = 500
 
 /** Mismo texto que el 400 del servidor (`tenders: …`). */
-export const EXCESS_OVER_CASH = 'El excedente no puede superar el efectivo recibido'
-export const AMOUNT_POSITIVE = 'Debe ser mayor que 0'
-export const AMOUNT_REQUIRED = 'Escribe el monto recibido'
-export const REFERENCE_REQUIRED = 'Es obligatoria con transferencia o cheque'
-export const TENDERS_RANGE = `Entre 1 y ${MAX_TENDERS} medios de pago`
-export const NOTES_REQUIRED = 'Explica la diferencia del arqueo'
-export const COUNTED_REQUIRED = 'Escribe el efectivo contado'
-export const FLOAT_REQUIRED = 'Escribe el fondo inicial'
+export const EXCESS_OVER_CASH = t('excessOverCash')
+export const AMOUNT_POSITIVE = t('amountPositive')
+export const AMOUNT_REQUIRED = t('amountRequired')
+export const REFERENCE_REQUIRED = t('referenceRequired')
+export const TENDERS_RANGE = t('tendersRange', { max: MAX_TENDERS })
+export const NOTES_REQUIRED = t('notesRequired')
+export const COUNTED_REQUIRED = t('countedRequired')
+export const FLOAT_REQUIRED = t('floatRequired')
 
 /** Un medio en el formulario: `account` es el id de la cuenta, o vacío; `amount`, normalizado (`"1234.50"`) o vacío. */
 export type TenderDraft = { method: TenderMethod; account: string; amount: string; reference: string }
@@ -58,14 +61,14 @@ export type CollectionErrors = { tenders?: string; lines: TenderErrors[]; notes?
 export function validateCollection(balance: string, tenders: readonly TenderDraft[], notes: string):
   { valid: boolean; errors: CollectionErrors; totals: CollectionTotals } {
   const totals = collectionTotals(balance, tenders)
-  const lines = tenders.map((t): TenderErrors => {
+  const lines = tenders.map((tender): TenderErrors => {
     const e: TenderErrors = {}
-    if (t.account === '') e.account = REQUIRED
-    if (t.amount === '') e.amount = AMOUNT_REQUIRED
-    else if (!NORMALIZED_MONEY.test(t.amount)) e.amount = 'Debe ser un monto válido con 2 decimales'
-    else if (toCents(t.amount) <= 0n) e.amount = AMOUNT_POSITIVE
-    const ref = t.reference.trim()
-    if (TENDERS_WITH_REFERENCE.includes(t.method) && ref === '') e.reference = REFERENCE_REQUIRED
+    if (tender.account === '') e.account = REQUIRED
+    if (tender.amount === '') e.amount = AMOUNT_REQUIRED
+    else if (!NORMALIZED_MONEY.test(tender.amount)) e.amount = t('amountInvalid')
+    else if (toCents(tender.amount) <= 0n) e.amount = AMOUNT_POSITIVE
+    const ref = tender.reference.trim()
+    if (TENDERS_WITH_REFERENCE.includes(tender.method) && ref === '') e.reference = REFERENCE_REQUIRED
     else if (ref.length > REFERENCE_MAX) e.reference = maxLengthMessage(REFERENCE_MAX)
     return e
   })

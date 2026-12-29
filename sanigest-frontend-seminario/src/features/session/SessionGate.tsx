@@ -15,6 +15,7 @@ import { isInPlatform, usePlatformAccess } from '@/features/platform/platformAcc
 import { getErrorMessage } from '@/shared/api'
 import { AuthLayout, Button, LoadingScreen } from '@/shared/ui'
 import { useBootstrapMeMutation, useGetMyCompaniesQuery } from './sessionApi'
+import { switchLanguage } from '@/shared/i18n'
 
 /** Rutas usables con sesión pero sin empresa activa: el arranque no redirige desde ellas. */
 const COMPANY_FREE_PATHS = new Set(['/welcome', '/clients', '/companies/new', '/invitations', '/invitations/accept', '/profile'])
@@ -60,7 +61,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
     bootStarted.current = true
     setBoot({ status: 'pending' })
     bootstrapMe().unwrap().then(
-      () => setBoot({ status: 'done' }),
+      (me) => {
+        // Otro dispositivo pudo cambiar el idioma. Al volver de Keycloak no se recarga: se perdería el resultado de la acción.
+        if (peekAccountAction() === null && switchLanguage(me.locale)) return
+        setBoot({ status: 'done' })
+      },
       (error: unknown) => setBoot({ status: 'error', error }),
     )
   }, [bootstrapMe])
