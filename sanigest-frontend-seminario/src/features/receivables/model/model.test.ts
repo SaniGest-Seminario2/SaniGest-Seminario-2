@@ -28,7 +28,7 @@ describe('esquema del cobro', () => {
     expect(issues(valid({ amount: '1500.51' }))).toEqual([{ path: 'amount', message: AMOUNT_OVER_BALANCE }])
   })
 
-  it('referencia: obligatoria con transferencia y cheque; opcional con efectivo y tarjeta; ≤ 50', () => {
+  it('referencia: obligatoria con transferencia y cheque; opcional con tarjeta; ≤ 50', () => {
     expect(issues(valid({ method: 'TRANSFER' }))).toEqual([{ path: 'reference', message: REFERENCE_REQUIRED }])
     expect(issues(valid({ method: 'CHECK', reference: '   ' }))).toEqual([{ path: 'reference', message: REFERENCE_REQUIRED }])
     expect(issues(valid({ method: 'CHECK', reference: 'CHK-001' }))).toEqual([])
@@ -73,6 +73,8 @@ describe('esquema del cobro', () => {
     expect(toPaymentRequest(parsed, 3)).toEqual({
       amount: '1500.50', paymentDate: TODAY, method: 'CASH', account: 'c1', reference: null, notes: null, invoiceVersion: 3,
     })
+    // La que se escribió antes de cambiar a efectivo no viaja.
+    expect(toPaymentRequest(paymentSchema(context).parse(valid({ reference: 'TRX-1' })), 3).reference).toBeNull()
     const withReference = paymentSchema(context).parse(valid({ method: 'TRANSFER', reference: ' TRX-1 ', notes: 'ok' }))
     expect(toPaymentRequest(withReference, 4)).toEqual({
       amount: '1500.50', paymentDate: TODAY, method: 'TRANSFER', account: 'c1', reference: 'TRX-1', notes: 'ok', invoiceVersion: 4,

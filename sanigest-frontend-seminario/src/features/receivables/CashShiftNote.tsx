@@ -1,0 +1,19 @@
+import { skipToken } from '@reduxjs/toolkit/query'
+import { Link } from 'react-router'
+import { useAppSelector } from '@/app/hooks'
+import { useGetCurrentSessionQuery } from '@/features/cash/api/cashApi'
+import { useCashAccess } from '@/features/cash/model/cashAccess'
+import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { todayIso } from '@/shared/lib/businessDate'
+import { Alert } from '@/shared/ui'
+import { BEFORE_SHIFT, inShift, NO_SHIFT } from './model/texts'
+
+/** Si el efectivo de un cobro contará en el arqueo de quien lo registra (docs/cash-api.md del backend). */
+export function CashShiftNote({ paymentDate }: { paymentDate: string }) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { canOperate } = useCashAccess()
+  const { data: session } = useGetCurrentSessionQuery(canOperate ? { companyId } : skipToken)
+  if (!canOperate || session === undefined) return null
+  if (session === null) return <Alert>{NO_SHIFT} <Link to="/cash">Abrir turno</Link></Alert>
+  return <Alert>{paymentDate < todayIso(new Date(session.openedAt)) ? BEFORE_SHIFT : inShift(session.number)}</Alert>
+}

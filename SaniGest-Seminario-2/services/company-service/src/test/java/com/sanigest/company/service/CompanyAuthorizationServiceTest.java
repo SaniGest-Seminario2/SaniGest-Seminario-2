@@ -36,10 +36,10 @@ class CompanyAuthorizationServiceTest {
 
     @ParameterizedTest(name = "{0} + {1} → {2}")
     @CsvSource({
-        "OWNER,   COMPANY_DELETE,  true",
+        "OWNER,   COMPANY_OWNERSHIP_TRANSFER,  true",
         "OWNER,   MEMBERS_INVITE,  true",
         "ADMIN,   MEMBERS_INVITE,  true",
-        "ADMIN,   COMPANY_DELETE,  false",
+        "ADMIN,   COMPANY_OWNERSHIP_TRANSFER,  false",
         "CASHIER, PAYMENTS_CREATE, true",
         "CASHIER, MEMBERS_INVITE,  false",
         "VIEWER,  PRODUCTS_READ,   true",
@@ -168,7 +168,7 @@ class CompanyAuthorizationServiceTest {
 
         var missing = assertThrows(ServiceException.class, () -> service.requirePermission(99L, USER, COMPANY_READ));
         var forbidden = assertThrows(ServiceException.class,
-            () -> service.requirePermission(COMPANY, USER, COMPANY_UPDATE));
+            () -> service.requirePermission(COMPANY, USER, COMPANY_SETTINGS_UPDATE));
         assertEquals(missing.getMessage(), forbidden.getMessage());
     }
 

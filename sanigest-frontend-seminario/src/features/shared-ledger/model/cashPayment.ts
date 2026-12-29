@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { REFERENCE_MAX, REFERENCE_REQUIRED } from './schemas'
-import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, type PaymentMethod } from './types'
+import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, takesReference, type PaymentMethod } from './types'
 
 /**
  * Medio de pago y cuenta de una venta o compra de contado. Son obligatorios al emitir o registrar; un borrador puede
@@ -51,6 +51,6 @@ export function toCashPayment(values: WithCondition): CashPaymentInput {
   return {
     paymentMethod: values.paymentMethod,
     ...(values.paymentAccount ? { paymentAccount: values.paymentAccount } : {}),
-    ...(values.paymentReference ? { paymentReference: values.paymentReference } : {}),
+    ...(takesReference(values.paymentMethod) && values.paymentReference ? { paymentReference: values.paymentReference } : {}),
   }
 }

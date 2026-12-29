@@ -50,8 +50,6 @@ Generada a partir de `CompanyRolePermissions`.
 | Permiso | OWNER | ADMIN | BILLER | CASHIER | SELLER | PURCHASING_MANAGER | ACCOUNTANT | VIEWER |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | `COMPANY_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `COMPANY_UPDATE` | ✔ | ✔ |  |  |  |  |  |  |
-| `COMPANY_DELETE` | ✔ |  |  |  |  |  |  |  |
 | `COMPANY_OWNERSHIP_TRANSFER` | ✔ |  |  |  |  |  |  |  |
 | `COMPANY_SETTINGS_READ` | ✔ | ✔ |  |  |  |  | ✔ |  |
 | `COMPANY_SETTINGS_UPDATE` | ✔ | ✔ |  |  |  |  |  |  |
@@ -68,35 +66,26 @@ Generada a partir de `CompanyRolePermissions`.
 | `CUSTOMERS_READ` | ✔ | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
 | `CUSTOMERS_CREATE` | ✔ | ✔ | ✔ |  | ✔ |  |  |  |
 | `CUSTOMERS_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |  |
-| `CUSTOMERS_DELETE` | ✔ | ✔ |  |  |  |  |  |  |
 | `PRODUCTS_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `PRODUCTS_COST_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ | ✔ |
 | `PRODUCTS_CREATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
 | `PRODUCTS_UPDATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
-| `PRODUCTS_DELETE` | ✔ | ✔ |  |  |  |  |  |  |
 | `SUPPLIERS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ | ✔ |
 | `SUPPLIERS_CREATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
 | `SUPPLIERS_UPDATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
-| `SUPPLIERS_DELETE` | ✔ | ✔ |  |  |  |  |  |  |
 | `SALES_READ` | ✔ | ✔ | ✔ |  |  |  | ✔ | ✔ |
-| `SALES_CREATE` | ✔ | ✔ | ✔ |  |  |  |  |  |
-| `SALES_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |  |
-| `SALES_CANCEL` | ✔ | ✔ |  |  |  |  |  |  |
 | `INVOICES_READ` | ✔ | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
 | `INVOICES_CREATE` | ✔ | ✔ | ✔ |  | ✔ |  |  |  |
 | `INVOICES_CANCEL` | ✔ | ✔ |  |  |  |  |  |  |
 | `INVOICES_RESEND` | ✔ | ✔ | ✔ |  |  |  |  |  |
 | `PAYMENTS_READ` | ✔ | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
 | `PAYMENTS_CREATE` | ✔ | ✔ |  | ✔ | ✔ |  |  |  |
-| `PAYMENTS_CANCEL` | ✔ | ✔ |  |  |  |  |  |  |
 | `PURCHASES_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ | ✔ |
 | `PURCHASES_CREATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
 | `PURCHASES_UPDATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
-| `PURCHASES_CANCEL` | ✔ | ✔ |  |  |  | ✔ |  |  |
 | `EXPENSES_READ` | ✔ | ✔ |  |  |  |  | ✔ | ✔ |
 | `EXPENSES_CREATE` | ✔ | ✔ |  |  |  |  | ✔ |  |
 | `EXPENSES_UPDATE` | ✔ | ✔ |  |  |  |  | ✔ |  |
-| `EXPENSES_CANCEL` | ✔ | ✔ |  |  |  |  |  |  |
 | `INVENTORY_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `INVENTORY_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |  |
 | `FINANCE_READ` | ✔ | ✔ |  |  |  |  | ✔ | ✔ |
@@ -112,14 +101,15 @@ Generada a partir de `CompanyRolePermissions`.
 | `INSIGHTS_READ` | ✔ | ✔ |  |  |  |  | ✔ | ✔ |
 | `REPORTS_EXPORT` | ✔ | ✔ |  |  |  |  | ✔ |  |
 
-Totales: OWNER 62, ADMIN 59, BILLER 14, CASHIER 8, SELLER 10, PURCHASING_MANAGER 15, ACCOUNTANT 25, VIEWER 16.
+Totales: OWNER 51, ADMIN 49, BILLER 12, CASHIER 8, SELLER 10, PURCHASING_MANAGER 14, ACCOUNTANT 25, VIEWER 16.
 
 `INSIGHTS_READ` (proyección y alertas) exige además el plan Pro ([subscriptions.md](subscriptions.md)).
 
 Notas sobre la política:
 
-- **OWNER** = ADMIN + `COMPANY_DELETE` + `COMPANY_OWNERSHIP_TRANSFER` + `SUBSCRIPTION_MANAGE`, asignados explícitamente. Son exclusivos de OWNER (una prueba lo exige).
-- **ADMIN** incluye borrar y cancelar en los dominios operativos ("gestión" completa de clientes, productos, proveedores, ventas, facturas, pagos, compras y gastos). Si se prefiere reservar `*_DELETE` o `*_CANCEL` a OWNER, se ajusta en un único lugar.
+- **OWNER** = ADMIN + `COMPANY_OWNERSHIP_TRANSFER` + `SUBSCRIPTION_MANAGE`, asignados explícitamente. Son exclusivos de OWNER (una prueba lo exige).
+- **Solo existen permisos que algún servicio comprueba.** El de una operación nueva se agrega junto con ella, y entonces se
+  decide qué roles lo reciben. Por eso no hay permisos para borrar fichas ni para anular cobros, compras o gastos.
 - **VIEWER** no ve la información de otros miembros (`MEMBERS_READ`) ni exporta reportes.
 - Solo OWNER y ADMIN administran miembros e invitaciones.
 - **`PRODUCTS_COST_READ`**: BILLER, CASHIER y SELLER consultan el catálogo (precio, existencias), pero Catalog Service les omite
@@ -151,13 +141,15 @@ Pendiente de decidir por el negocio o al crear cada operación:
 - **Descuentos**: BILLER y SELLER pueden aplicar hasta 100 % por línea en **Facturación** (el punto de venta no lo ofrece). Falta un tope por rol o una aprobación.
 - **Arqueo**: el cajero ve el efectivo esperado antes de contar. Un cierre ciego se lo mostraría después.
 - **Precio de venta**: `PRODUCTS_UPDATE` permite a PURCHASING_MANAGER cambiarlo, no solo el costo.
-- **`PURCHASES_CANCEL`** en PURCHASING_MANAGER: al existir la anulación, no debería anular sus propias compras registradas.
-- **Valores por defecto de documentos**: BILLER y PURCHASING_MANAGER no tienen `COMPANY_SETTINGS_READ` (expone saldos), así
-  que sus formularios usan 18 % de ITBIS, 30 días de crédito y los decimales por defecto, no los configurados. Hace falta
-  una lectura aparte de solo esos valores.
-- **Permisos sin operación**: `COMPANY_UPDATE`, `COMPANY_DELETE`, todos los `*_DELETE` y `*_CANCEL`,
-  `SALES_CREATE` y `SALES_UPDATE` están declarados, pero ningún servicio
-  los comprueba todavía. `SALES_CREATE` duplica `INVOICES_CREATE`: una venta es una factura emitida. Las [cotizaciones](quote-api.md) y las [facturas recurrentes](recurring-invoice-api.md) usan los permisos de facturas.
+- **Contado sin turno**: BILLER emite facturas de contado en efectivo y no puede abrir caja, así que ese dinero no pasa por
+  ningún arqueo. PURCHASING_MANAGER registra compras de contado, que ya salen pagadas, aunque no pueda pagar una cuenta.
+  Las dos cosas debilitan la segregación de arriba; cerrarlas es dejarles solo el crédito.
+
+Dónde se comprueban algunos permisos:
+
+- **`COMPANY_SETTINGS_READ`** abre la pantalla de configuración y los rangos de comprobantes. Los valores (ITBIS, plazo de
+  crédito, decimales, comprobantes) los lee cualquier miembro con `COMPANY_READ`, porque los usan los formularios.
+- Una venta es una factura emitida: vender exige `INVOICES_CREATE`. Las [cotizaciones](quote-api.md) y las [facturas recurrentes](recurring-invoice-api.md) usan los permisos de facturas.
 - **`INVENTORY_READ` e `INVENTORY_MANAGE`** los comprueba Catalog Service en el historial de existencias y en los
   [ajustes](product-api.md#ajustes-y-conteo-físico).
 - **`FINANCE_READ` y `FINANCE_MANAGE`** los comprueba Billing Service en ingresos y egresos

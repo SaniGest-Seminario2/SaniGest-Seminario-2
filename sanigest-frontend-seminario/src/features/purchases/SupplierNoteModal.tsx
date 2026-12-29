@@ -6,7 +6,7 @@ import { AccountField } from '@/features/shared-ledger/AccountField'
 import { AddedTaxesFields } from '@/features/shared-ledger/AddedTaxesFields'
 import { addedTaxesFormValues, addedTaxesOf, type AddedTaxesFormValues } from '@/features/shared-ledger/model/addedTaxes'
 import { REFERENCE_MAX } from '@/features/shared-ledger/model/schemas'
-import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from '@/features/shared-ledger/model/types'
+import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, takesReference } from '@/features/shared-ledger/model/types'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
@@ -18,8 +18,9 @@ import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, Modal, MoneyInput, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import { useCreateSupplierNoteMutation, useGetPurchaseQuery, useGetSupplierNotesQuery } from './api/purchasesApi'
 import {
-  NOTE_KIND_LABELS, NOTE_KINDS, notePreview, REASON_MAX, supplierNoteSchema, toSupplierNoteRequest,
-  type CreateSupplierNoteRequest, type SupplierNoteFormValues, type SupplierNotes,
+  itbisRateOf, NOTE_ITBIS_LABELS, NOTE_ITBIS_RATES, NOTE_KIND_LABELS, NOTE_KINDS, noteItbis, notePreview, REASON_MAX,
+  supplierNoteSchema, toSupplierNoteRequest,
+  type CreateSupplierNoteRequest, type NoteItbisRate, type SupplierNoteFormValues, type SupplierNotes,
 } from './model/supplierNotes'
 import type { PurchaseDetail } from './model/types'
 import styles from './SupplierNotes.module.css'
@@ -30,11 +31,12 @@ export const NOTE_CHANGED = 'La operación cambió mientras registrabas la nota.
 export const NOTE_UNCERTAIN = 'No sabemos si la nota se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
 
 const KIND_OPTIONS = NOTE_KINDS.map((value) => ({ value, label: NOTE_KIND_LABELS[value] }))
+const RATE_OPTIONS = NOTE_ITBIS_RATES.map((value) => ({ value, label: NOTE_ITBIS_LABELS[value] }))
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
 const FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis',
   'taxes.selectiveTax', 'taxes.otherTaxes', 'taxes.legalTip', 'paymentMethod', 'paymentAccount', 'paymentReference'] as const
 const AMOUNTS = [
-  { name: 'goodsAmount', label: 'Bienes sin ITBIS (RD$)' }, { name: 'servicesAmount', label: 'Servicios sin ITBIS (RD$)' }, { name: 'itbis', label: 'ITBIS (RD$)' },
+  { name: 'goodsAmount', label: 'Bienes sin ITBIS (RD$)' }, { name: 'servicesAmount', label: 'Servicios sin ITBIS (RD$)' },
 ] as const
 
 type Props = { purchase: PurchaseDetail; data: SupplierNotes; onClose: () => void; onRegistered: (number: string) => void }
@@ -69,6 +71,11 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
   const [kind, goodsAmount, servicesAmount, itbis, taxes, method] = useWatch({
     control, name: ['kind', 'goodsAmount', 'servicesAmount', 'itbis', 'taxes', 'paymentMethod'],
   })
+  const [rate, setRate] = useState<NoteItbisRate>(() => itbisRateOf(p))
+  /** Con «Otro monto» se conserva lo escrito. */
+  const updateItbis = (goods: string, services: string, next: NoteItbisRate) => {
+    if (next !== 'OTHER') setValue('itbis', noteItbis(goods, services, next), { shouldDirty: true, shouldValidate: errors.itbis !== undefined })
+  }
   const credit = kind === 'CREDIT'
   const { total, balance, settled } = notePreview(p, { kind, goodsAmount, servicesAmount, itbis, taxes: addedTaxesOf(taxes) })
   const needsReference = METHODS_WITH_REFERENCE.includes(method)
@@ -131,9 +138,23 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
         <TextField label="Fecha de la nota" type="date" required min={p.documentDate} max={today} error={errors.noteDate?.message} {...register('noteDate')} />
         {AMOUNTS.map(({ name, label }) => (
           <Controller key={name} control={control} name={name} render={({ field }) => (
-            <MoneyInput label={label} showPrefix={false} {...field} error={errors[name]?.message} />
+            <MoneyInput label={label} showPrefix={false} {...field} error={errors[name]?.message}
+              onChange={(value) => {
+                field.onChange(value)
+                updateItbis(name === 'goodsAmount' ? value : goodsAmount, name === 'servicesAmount' ? value : servicesAmount, rate)
+              }} />
           )} />
         ))}
+        <SelectField label="Tasa de ITBIS" options={RATE_OPTIONS} value={rate}
+          onChange={(event) => {
+            const next = event.target.value as NoteItbisRate
+            setRate(next)
+            updateItbis(goodsAmount, servicesAmount, next)
+          }} />
+        <Controller control={control} name="itbis" render={({ field }) => (
+          <MoneyInput label="ITBIS (RD$)" showPrefix={false} {...field} disabled={rate !== 'OTHER'} error={errors.itbis?.message}
+            hint={rate === 'OTHER' ? 'Escríbelo tal como viene en la nota.' : 'Se calcula solo. Si la nota trae otro, elige «Otro monto».'} />
+        )} />
       </div>
       <AddedTaxesFields control={control as unknown as Control<{ taxes: AddedTaxesFormValues }>} label={NOTE_TAXES_LABEL}
         net={addMoney(goodsAmount, servicesAmount)} className={styles.grid} />
@@ -166,9 +187,11 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
               <AccountField method={method} {...field} error={fieldState.error?.message}
                 onSuggest={(id) => setValue('paymentAccount', id, { shouldValidate: id !== '' })} />
             )} />
-            <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
-              hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.paymentReference?.message}
-              {...register('paymentReference')} />
+            {takesReference(method) && (
+              <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
+                hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.paymentReference?.message}
+                {...register('paymentReference')} />
+            )}
           </div>
         </fieldset>
       )}

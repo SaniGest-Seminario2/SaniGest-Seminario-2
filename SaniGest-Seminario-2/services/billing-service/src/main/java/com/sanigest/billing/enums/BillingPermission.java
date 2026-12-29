@@ -11,7 +11,6 @@ package com.sanigest.billing.enums;
  * <p>
  * Cuentas por cobrar: {@code RECEIVABLES_READ} (listado y ficha), {@code PAYMENTS_READ} (historial de cobros) y
  * {@code PAYMENTS_CREATE} (registrar un cobro). {@code RECEIVABLES_MANAGE}: importar y eliminar saldos iniciales.
- * {@code PAYMENTS_CANCEL} aún no tiene operaciones.
  * <p>
  * Ventas: {@code SALES_READ} (consulta de las facturas emitidas; docs/sale-api.md).
  * <p>

@@ -276,7 +276,7 @@ describe('alta', () => {
 
   it('decimales de las cantidades: los de la configuración si se puede leer; si falla, 2', async () => {
     server.use(http.get(apiUrl('/companies/1/settings'), () => fail(503)))
-    const permissions = [...ALL, 'COMPANY_SETTINGS_READ']
+    const permissions = [...ALL, 'COMPANY_READ']
     await openNew({ permissions })
     await retype(/^Stock mínimo/, '1.255')
     await userEvent.click(button('Guardar artículo'))

@@ -47,4 +47,4 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 
 ## Pendiente en el backend
 
-- Anular un cobro (`PAYMENTS_CANCEL`).
+- Anular un cobro.

@@ -5,7 +5,7 @@ import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
-import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, type LedgerPaymentFields, type PaymentMethod } from './types'
+import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, takesReference, type LedgerPaymentFields, type PaymentMethod } from './types'
 import {
   overBase, toWithholding, WITHHOLDING_FIELDS, withholdingDefaults, withholdingIssues, withholdingShape, type Bases, type WithholdingValues,
 } from './withholding'
@@ -96,10 +96,12 @@ export const paymentFormDefaults = ({ balance, today }: { balance: string; today
 /** Formulario validado → campos del `POST` (sin la versión): la referencia y las notas vacías van `null`. */
 export function toLedgerPaymentFields(values: PaymentFormOutput): LedgerPaymentFields {
   const withholding = toWithholding(values)
+  const onlyWithheld = isOnlyWithheld(values)
   return {
     amount: values.amount, paymentDate: values.paymentDate,
-    ...(isOnlyWithheld(values) ? {} : { method: values.method, account: values.account }),
-    reference: values.reference || null,
+    ...(onlyWithheld ? {} : { method: values.method, account: values.account }),
+    // Solo con la constancia, la referencia es su número.
+    reference: ((onlyWithheld || takesReference(values.method)) && values.reference) || null,
     notes: values.notes || null,
     ...(toCents(withheldByCustomer(values)) > 0n ? { isrWithheld: values.isrWithheld || '0.00', itbisWithheld: values.itbisWithheld || '0.00' } : {}),
     ...(withholding ? { withholding } : {}),

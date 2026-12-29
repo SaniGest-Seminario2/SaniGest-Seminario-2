@@ -35,7 +35,7 @@ import { PurchaseLink } from './PurchaseLink'
 import { ALREADY_PAID, PAY_TITLE, RegisterSupplierPaymentModal } from './RegisterSupplierPaymentModal'
 
 export const PAYABLES_TITLE = 'Cuentas por pagar'
-export const PAYABLES_DESCRIPTION = 'Consulta la información de cuentas por pagar.'
+export const PAYABLES_DESCRIPTION = 'A quién le debes, cuánto y cuándo vence. Registra aquí los pagos a proveedores.'
 export const MOCK_BADGE = 'Datos de prueba'
 export const EMPTY = 'No hay cuentas por pagar pendientes'
 export const NO_RESULTS = 'No hay cuentas por pagar para mostrar'

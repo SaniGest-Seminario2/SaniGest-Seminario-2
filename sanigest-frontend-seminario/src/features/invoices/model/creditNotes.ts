@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ADDED_TAXES, NO_ADDED_TAXES, withTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { PaymentMethod } from '@/features/shared-ledger/model/types'
-import { METHODS_WITH_REFERENCE, PAYMENT_METHODS } from '@/features/shared-ledger/model/types'
+import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, takesReference } from '@/features/shared-ledger/model/types'
 import { REFERENCE_MAX, REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
 import { refundable } from '@/features/shared-ledger/model/withholding'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
@@ -182,7 +182,7 @@ export function toCreditNoteRequest(invoice: InvoiceDetail, left: readonly strin
     restock: v.restock && lines.some(({ line }) => invoice.lines[line].productType === 'PRODUCT'),
     ...(toCents(refund) > 0n ? {
       refundMethod: v.refundMethod, refundAccount: v.refundAccount,
-      ...(v.refundReference ? { refundReference: v.refundReference } : {}),
+      ...(takesReference(v.refundMethod) && v.refundReference ? { refundReference: v.refundReference } : {}),
     } : {}),
   }
 }

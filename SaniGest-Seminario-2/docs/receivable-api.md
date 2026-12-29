@@ -171,6 +171,6 @@ Para corregir una importación. Mismo permiso. 404 si no es un saldo inicial; 40
 
 ## Pendientes
 
-- Anular un cobro (`PAYMENTS_CANCEL`) y gestión de cartera (notas, promesas de pago).
+- Anular un cobro y gestión de cartera (notas, promesas de pago).
 - Recordatorios por WhatsApp, y excluir a un cliente de los automáticos.
 - Exportar el listado y el estado de cuenta.

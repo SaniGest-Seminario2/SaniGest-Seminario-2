@@ -28,7 +28,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * Configuración de la empresa (docs/company-settings.md). No autentica ni autoriza: reenvía el header
- * {@code Authorization} a Company Service, que exige {@code COMPANY_SETTINGS_READ} / {@code COMPANY_SETTINGS_UPDATE}.
+ * {@code Authorization} a Company Service, que exige {@code COMPANY_READ} / {@code COMPANY_SETTINGS_UPDATE}.
  * Aquí solo se valida la forma del cuerpo.
  * <p>
  * El PUT no se reintenta: tras un 504 el cambio pudo confirmarse y repetirlo con la misma versión recibirá 409.

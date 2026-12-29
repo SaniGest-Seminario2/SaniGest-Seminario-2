@@ -28,11 +28,12 @@ ARTICLES: tuple[Article, ...] = (
         En "Cuentas por cobrar" busca la factura por número o cliente y pulsa "Registrar cobro". Indica el monto, que
         no puede superar el saldo, la fecha y el método. Transferencia y cheque exigen una referencia. Si el
         cliente retuvo ITBIS o ISR, indícalo ahí: el monto incluye lo retenido y a la cuenta entra el
-        resto. Para cobrar dentro de un turno de caja se usa "Caja y cobros"."""),
+        resto. Si cobras en efectivo con tu turno de caja abierto, ese dinero cuenta en el arqueo. Si el cliente paga en
+        el mostrador, con varios medios o con cambio, cobra desde "Caja"."""),
     _article("abrir_caja", "¿Cómo abro y cierro la caja?", {"PAYMENTS_CREATE", "RECEIVABLES_READ"},
-             "/cash", "Caja y cobros", """
-        En "Caja y cobros" pulsa "Abrir caja" e introduce el fondo inicial y la duración del turno. Cada persona
-        tiene un solo turno abierto a la vez, y las ventas en efectivo que haga cuentan en él. Para cobrar una
+             "/cash", "Caja", """
+        En "Caja" pulsa "Abrir caja" e introduce el fondo inicial y la duración del turno. Cada persona
+        tiene un solo turno abierto a la vez, y las ventas y cobros en efectivo que haga cuentan en él. Para cobrar una
         factura pendiente, búscala ahí y pulsa "Cobrar". Al terminar, usa "Arqueo y cierre" e introduce el efectivo
         contado."""),
     _article("crear_factura", "¿Cómo creo una factura?", {"INVOICES_CREATE", "CUSTOMERS_READ", "PRODUCTS_READ"},
@@ -50,7 +51,7 @@ ARTICLES: tuple[Article, ...] = (
              "/pos", "Punto de venta", """
         En "Punto de venta" agrega los artículos y pulsa "Fiar". Elige al cliente, o pulsa "Cliente nuevo" y escribe su
         nombre, revisa la fecha en que pagará y pulsa "Confirmar fiado". A "Consumidor final" no se le puede fiar. La
-        deuda queda en "Cuentas por cobrar". Cuando pague, completo o una parte, se cobra en "Caja y cobros"."""),
+        deuda queda en "Cuentas por cobrar". Cuando pague, completo o una parte, se cobra en "Caja"."""),
     _article("factura_no_se_emite", "¿Por qué no puedo emitir una factura?",
              {"INVOICES_CREATE", "CUSTOMERS_READ", "PRODUCTS_READ"}, "/invoices", "Facturación", """
         Causas habituales: no hay existencias suficientes de un producto que controla inventario; el comprobante es de

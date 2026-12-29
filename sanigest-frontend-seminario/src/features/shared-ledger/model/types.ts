@@ -82,3 +82,5 @@ export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
 }
 /** Métodos que exigen referencia (número de transferencia o de cheque). */
 export const METHODS_WITH_REFERENCE: readonly PaymentMethod[] = ['TRANSFER', 'CHECK']
+/** El efectivo no tiene número que anotar: ni se pide ni se envía. Con tarjeta es opcional. */
+export const takesReference = (method: PaymentMethod) => method !== 'CASH'

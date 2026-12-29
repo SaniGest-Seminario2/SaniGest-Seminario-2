@@ -88,9 +88,9 @@ class CompanyAuthorizationIntegrationTest {
     void ownerAndAdminCanInviteInCompanyOne() {
         assertTrue(authorization.hasPermission(company1, A, MEMBERS_INVITE));
         assertTrue(authorization.hasPermission(company1, B, MEMBERS_INVITE));
-        assertTrue(authorization.hasPermission(company1, A, COMPANY_DELETE));
-        assertFalse(authorization.hasPermission(company1, B, COMPANY_DELETE));
-        assertDenied(() -> authorization.requirePermission(company1, B, COMPANY_DELETE));
+        assertTrue(authorization.hasPermission(company1, A, COMPANY_OWNERSHIP_TRANSFER));
+        assertFalse(authorization.hasPermission(company1, B, COMPANY_OWNERSHIP_TRANSFER));
+        assertDenied(() -> authorization.requirePermission(company1, B, COMPANY_OWNERSHIP_TRANSFER));
     }
 
     @Test
@@ -138,8 +138,8 @@ class CompanyAuthorizationIntegrationTest {
         var ofC = companies.create(request("Empresa de C"), C).getId();
         var ofA = companies.create(request("Otra de A"), A).getId();
 
-        assertTrue(authorization.hasPermission(ofC, C, COMPANY_DELETE));
-        assertTrue(authorization.hasPermission(ofA, A, COMPANY_DELETE));
+        assertTrue(authorization.hasPermission(ofC, C, COMPANY_OWNERSHIP_TRANSFER));
+        assertTrue(authorization.hasPermission(ofA, A, COMPANY_OWNERSHIP_TRANSFER));
         // Ser OWNER de su nueva empresa no amplía nada en las demás.
         assertFalse(authorization.hasPermission(company1, C, COMPANY_READ));
         assertFalse(authorization.hasPermission(company3, A, COMPANY_READ));

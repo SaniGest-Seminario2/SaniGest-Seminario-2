@@ -46,9 +46,9 @@ describe('Header', () => {
     expect(((await screen.findByLabelText('Empresa')) as HTMLSelectElement).value).toBe('1')
   })
 
-  it.each(['/cash', '/cash/sessions'])('el título de %s es el texto del menú: Caja y cobros', async (path) => {
+  it.each(['/cash', '/cash/sessions'])('el título de %s es el texto del menú: Caja', async (path) => {
     renderHeader(path)
-    expect(screen.getByText('Caja y cobros')).toBeTruthy()
+    expect(screen.getByText('Caja')).toBeTruthy()
     await screen.findByText('Ana Martínez')
   })
 

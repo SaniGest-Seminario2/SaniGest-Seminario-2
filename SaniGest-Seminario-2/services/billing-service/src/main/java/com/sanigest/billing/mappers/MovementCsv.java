@@ -22,7 +22,7 @@ public final class MovementCsv {
         "Importe", "Cuenta", "Cuenta de destino", "Estado");
     private static final Map<MovementType, String> TYPES = Map.of(MovementType.INCOME, "Ingreso",
         MovementType.EXPENSE, "Egreso", MovementType.INTERNAL_TRANSFER, "Transferencia interna");
-    private static final Map<MovementOrigin, String> ORIGINS = Map.of(MovementOrigin.COLLECTION, "Caja y cobros",
+    private static final Map<MovementOrigin, String> ORIGINS = Map.of(MovementOrigin.COLLECTION, "Cobros de clientes",
         MovementOrigin.CASH_SALE, "Ventas de contado", MovementOrigin.SUPPLIER_PAYMENT, "Cuentas por pagar",
         MovementOrigin.CASH_PURCHASE, "Compras de contado",
         MovementOrigin.CREDIT_NOTE_REFUND, "Notas de crédito",

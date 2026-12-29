@@ -7,7 +7,7 @@ Pantalla: `/team/settings?section=general|fiscal|finance|inventory|documents` de
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/companies/{companyId}/settings` | `COMPANY_SETTINGS_READ` (OWNER, ADMIN, ACCOUNTANT) | 200 "Configuración obtenida" |
+| GET | `/companies/{companyId}/settings` | `COMPANY_READ` (cualquier miembro; la pantalla exige `COMPANY_SETTINGS_READ`) | 200 "Configuración obtenida" |
 | PUT | `/companies/{companyId}/settings` | `COMPANY_SETTINGS_UPDATE` (OWNER, ADMIN) | 200 "Configuración actualizada" |
 
 gRPC: `CompanyService.GetCompanySettings` / `UpdateCompanySettings` (`company.proto`). El gateway solo valida la forma

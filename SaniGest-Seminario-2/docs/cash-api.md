@@ -28,9 +28,14 @@ factura, aparecen en su historial y tienen `tenders[].paymentId`.
 - El cambio sale del efectivo, empezando por el último medio en efectivo. Si supera el efectivo recibido, el cobro se
   rechaza con 400.
 
-Las **facturas de contado en efectivo** que el cajero emite con su turno abierto y sin vencer, y lo que devuelve en efectivo con una
+Las **facturas de contado en efectivo** que el cajero emite con su turno abierto, y lo que devuelve en efectivo con una
 [nota de crédito](credit-note-api.md), también cuentan en su turno (`invoices.cash_session_id`, `credit_notes.cash_session_id`). No
-crean un cobro. Sin turno abierto se registran igual, pero solo entran a la cuenta de dinero.
+crean un cobro. Sin turno abierto se registran igual, pero solo entran a la cuenta de dinero. Un turno vencido sigue contándolas
+hasta su arqueo: ese dinero está en la gaveta.
+
+Un **cobro en efectivo hecho desde Cuentas por cobrar** ([receivable-api.md](receivable-api.md)) también cuenta en el turno de quien lo
+registra, como un cobro en caja (`RCJ-…`) de un solo medio y por lo que entró, sin lo retenido. No cuenta si su fecha es anterior a la
+apertura, ni los demás medios.
 
 El turno lleva totales acumulados:
 

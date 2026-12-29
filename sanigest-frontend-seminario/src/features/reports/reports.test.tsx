@@ -65,7 +65,7 @@ describe('reportes financieros', () => {
   it('ofrece el ejercicio fiscal de la empresa si no empieza en enero', async () => {
     const settings = initialCompanySettings(1)
     server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ ...settings, general: { ...settings.general, fiscalYearStartMonth: 7 } })))
-    const { urls, user } = setup('/reports', [...READ, 'COMPANY_SETTINGS_READ'])
+    const { urls, user } = setup('/reports', [...READ, 'COMPANY_READ'])
     await user.click(await screen.findByRole('button', { name: FISCAL }))
     await waitFor(() => expect(urls.at(-1)!.searchParams.get('from')).toBe('2026-07-01'))
     expect(screen.getByRole('button', { name: FISCAL }).getAttribute('aria-pressed')).toBe('true')

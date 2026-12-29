@@ -35,7 +35,7 @@ import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
 import styles from '@/features/shared-ledger/Ledger.module.css'
 
 export const RECEIVABLES_TITLE = 'Cuentas por cobrar'
-export const RECEIVABLES_DESCRIPTION = 'Consulta la información de cuentas por cobrar.'
+export const RECEIVABLES_DESCRIPTION = 'Quién te debe, cuánto y desde cuándo. Registra aquí transferencias, cheques y retenciones.'
 export const MOCK_BADGE = 'Datos de prueba'
 export const EMPTY = 'No hay cuentas por cobrar pendientes'
 export const NO_RESULTS = 'No hay cuentas por cobrar para mostrar'

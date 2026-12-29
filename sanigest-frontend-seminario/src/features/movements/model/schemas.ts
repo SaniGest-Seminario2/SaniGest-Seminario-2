@@ -1,7 +1,7 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
 import { NOTES_MAX, REFERENCE_MAX, REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
-import { METHODS_WITH_REFERENCE } from '@/features/shared-ledger/model/types'
+import { METHODS_WITH_REFERENCE, takesReference } from '@/features/shared-ledger/model/types'
 import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
@@ -105,8 +105,9 @@ export const movementFormDefaults = (today: string): MovementFormValues => ({
 
 /** Formulario validado → cuerpo del `POST`: sin los campos que el tipo oculta y con `null` en lo opcional vacío. */
 export function toMovementRequest(v: MovementFormOutput): CreateMovementRequest {
+  const hasReference = v.type === 'INTERNAL_TRANSFER' || takesReference(v.method)
   const common = {
-    date: v.date, concept: v.concept, account: v.account, reference: v.reference || null,
+    date: v.date, concept: v.concept, account: v.account, reference: (hasReference && v.reference) || null,
     amount: v.amount, notes: v.notes || null,
   }
   return v.type === 'INTERNAL_TRANSFER'

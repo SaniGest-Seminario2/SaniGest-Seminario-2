@@ -29,18 +29,19 @@ function renderSidebar(permissions: string[], path = '/', modules: readonly AppM
 /** Ruta, texto, icono (`data-icon` de Font Awesome) y grupo, en orden. */
 const MENU = [
   ['/dashboard', 'Dashboard', 'table-cells-large', undefined],
-  ['/pos', 'Punto de venta', 'cash-register', 'Ventas y cobros'],
-  ['/invoices', 'Facturación', 'receipt', 'Ventas y cobros'],
-  ['/sales', 'Ventas', 'cart-shopping', 'Ventas y cobros'],
-  ['/cash', 'Caja y cobros', 'wallet', 'Ventas y cobros'],
-  ['/receivables', 'Cuentas por cobrar', 'arrow-down', 'Ventas y cobros'],
-  ['/purchases', 'Compras y gastos', 'bag-shopping', 'Compras y pagos'],
-  ['/payables', 'Cuentas por pagar', 'arrow-up', 'Compras y pagos'],
+  ['/pos', 'Punto de venta', 'cash-register', 'Vender'],
+  ['/invoices', 'Facturación', 'receipt', 'Vender'],
+  ['/cash', 'Caja', 'wallet', 'Cobrar'],
+  ['/receivables', 'Cuentas por cobrar', 'arrow-down', 'Cobrar'],
+  ['/purchases', 'Compras y gastos', 'bag-shopping', 'Comprar y pagar'],
+  ['/payables', 'Cuentas por pagar', 'arrow-up', 'Comprar y pagar'],
   ['/customers', 'Clientes', 'users', 'Catálogo'],
   ['/suppliers', 'Proveedores', 'truck', 'Catálogo'],
   ['/products', 'Productos y servicios', 'box', 'Catálogo'],
-  ['/movements', 'Ingresos y egresos', 'right-left', 'Finanzas'],
-  ['/reports', 'Reportes financieros', 'chart-line', 'Finanzas'],
+  ['/movements', 'Ingresos y egresos', 'right-left', 'Dinero'],
+  ['/movements/reconciliation', 'Conciliación bancaria', 'building-columns', 'Dinero'],
+  ['/sales', 'Ventas', 'cart-shopping', 'Reportes'],
+  ['/reports', 'Reportes financieros', 'chart-line', 'Reportes'],
   ['/team', 'Empresa y equipo', 'building', 'Administración'],
 ]
 
@@ -51,7 +52,7 @@ describe('Sidebar', () => {
     const special = ['/cash/sessions', '/customers/new']
     expect(APP_MODULES.filter((m) => !special.includes(m.to)).map((m) => [m.to, m.label, m.icon?.iconName, m.group])).toEqual(MENU)
     const after = (to: string) => APP_MODULES[APP_MODULES.findIndex((m) => m.to === to) + 1]
-    expect(after('/cash')).toMatchObject({ to: '/cash/sessions', label: 'Caja y cobros', icon: { iconName: 'wallet' } })
+    expect(after('/cash')).toMatchObject({ to: '/cash/sessions', label: 'Caja', icon: { iconName: 'wallet' } })
     expect(after('/customers')).toMatchObject({ to: '/customers/new', label: 'Nuevo cliente', icon: { iconName: 'user-plus' } })
   })
 

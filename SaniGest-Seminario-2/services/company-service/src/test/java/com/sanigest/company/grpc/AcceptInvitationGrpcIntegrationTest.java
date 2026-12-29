@@ -206,7 +206,7 @@ class AcceptInvitationGrpcIntegrationTest {
         assertTrue(authorization.hasPermission(company.getId(), recipient.id, CompanyPermission.COMPANY_READ));
         assertTrue(authorization.hasPermission(company.getId(), recipient.id, CompanyPermission.FINANCE_MANAGE));
         assertFalse(authorization.hasPermission(company.getId(), recipient.id, CompanyPermission.MEMBERS_INVITE));
-        assertFalse(authorization.hasPermission(company.getId(), recipient.id, CompanyPermission.COMPANY_DELETE));
+        assertFalse(authorization.hasPermission(company.getId(), recipient.id, CompanyPermission.COMPANY_OWNERSHIP_TRANSFER));
 
         // La membresía OWNER no cambia y no se publica nada.
         assertEquals("OWNER", roleOf(company, owner));

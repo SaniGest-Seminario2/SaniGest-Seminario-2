@@ -343,7 +343,7 @@ describe('punto de venta', () => {
       () => HttpResponse.json({ success: false, message: 'No tienes un turno de caja abierto', data: null }, { status: 404 })))
     setup({ permissions: ['COMPANY_READ', 'INVOICES_READ', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'CUSTOMERS_CREATE', 'PRODUCTS_READ', 'PAYMENTS_CREATE', 'RECEIVABLES_READ'] })
     expect(await screen.findByRole('link', { name: 'Abrir turno' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Caja y cobros' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Caja' })).toBeTruthy()
   })
 
   it('quien no factura no entra', async () => {

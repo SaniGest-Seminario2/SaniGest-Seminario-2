@@ -4,7 +4,7 @@ import { cashPaymentShape, type CashPaymentDetail, type CashPaymentInput } from 
 import {
   ADDED_TAXES, addedTaxes, addedTaxesOf, addedTaxesShape, hasAddedTaxes, type AddedTaxes, type AddedTaxesFormValues,
 } from '@/features/shared-ledger/model/addedTaxes'
-import { METHODS_WITH_REFERENCE, type PaymentMethod } from '@/features/shared-ledger/model/types'
+import { METHODS_WITH_REFERENCE, takesReference, type PaymentMethod } from '@/features/shared-ledger/model/types'
 import { refundable } from '@/features/shared-ledger/model/withholding'
 import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage, moneyField, QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
@@ -89,6 +89,21 @@ const ITBIS_TOLERANCE = 100n
 const NCF: Readonly<Record<SupplierNoteKind, RegExp>> = { CREDIT: /^(?:B04\d{8}|E34\d{10})$/, DEBIT: /^(?:B03\d{8}|E33\d{10})$/ }
 export const NCF_MESSAGES: Readonly<Record<SupplierNoteKind, string>> = {
   CREDIT: 'Debe ser un B04 con 8 dígitos más o un E34 con 10', DEBIT: 'Debe ser un B03 con 8 dígitos más o un E33 con 10',
+}
+/** El ITBIS se calcula con la tasa; `OTHER` deja escribirlo cuando el documento trae otro monto. */
+export const NOTE_ITBIS_RATES = ['18', '16', '0', 'OTHER'] as const
+export type NoteItbisRate = (typeof NOTE_ITBIS_RATES)[number]
+export const NOTE_ITBIS_LABELS: Readonly<Record<NoteItbisRate, string>> = { 18: '18%', 16: '16%', 0: 'Sin ITBIS', OTHER: 'Otro monto' }
+export const noteItbis = (goods: string, services: string, rate: Exclude<NoteItbisRate, 'OTHER'>) =>
+  fromCents(percentOf(toCents(goods) + toCents(services), rate))
+/** La tasa de la compra, salvo centavos de redondeo; `OTHER` si mezcla varias. */
+export function itbisRateOf(p: Pick<PurchaseDetail, 'goodsAmount' | 'servicesAmount' | 'itbis'>): NoteItbisRate {
+  const itbis = toCents(p.itbis)
+  if (itbis === 0n) return '0'
+  return (['18', '16'] as const).find((rate) => {
+    const gap = toCents(noteItbis(p.goodsAmount, p.servicesAmount, rate)) - itbis
+    return gap <= 5n && gap >= -5n
+  }) ?? 'OTHER'
 }
 export const ITBIS_OVER_RATE = 'No puede superar el 18 % del importe'
 export const overTotal = (left: string) => `La nota supera lo que queda de la operación: ${formatMoney(left)}`
@@ -198,7 +213,7 @@ export function toSupplierNoteRequest(
     ...(returned.length > 0 ? { returned } : {}),
     ...(toCents(notePreview(purchase, { ...v, taxes }).settled) > 0n ? {
       paymentMethod: v.paymentMethod, paymentAccount: v.paymentAccount,
-      ...(v.paymentReference ? { paymentReference: v.paymentReference } : {}),
+      ...(takesReference(v.paymentMethod) && v.paymentReference ? { paymentReference: v.paymentReference } : {}),
     } : {}),
   }
 }

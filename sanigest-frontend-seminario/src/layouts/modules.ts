@@ -1,6 +1,6 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
-  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faCartShopping, faCashRegister, faChartLine, faReceipt, faRightLeft, faTableCellsLarge, faTruck,
+  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faBuildingColumns, faCartShopping, faCashRegister, faChartLine, faReceipt, faRightLeft, faTableCellsLarge, faTruck,
   faUserPlus, faUsers, faWallet,
 } from '@fortawesome/free-solid-svg-icons'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
@@ -58,27 +58,25 @@ const useCashSessionsVisible = () => {
 }
 
 /**
- * Único orden del menú, agrupado por tarea: vender y cobrar, comprar y pagar, los registros que ambas usan, el dinero y
- * la empresa. El header usa estos textos.
+ * Único orden del menú, agrupado por lo que se hace en cada pantalla: vender, cobrar lo que deben, comprar y pagar, los
+ * registros que se usan en todo eso, el dinero, los reportes (solo consulta) y la empresa. El header usa estos textos.
  */
 export const APP_MODULES: readonly AppModule[] = [
   // Detrás de VITE_FEATURE_DASHBOARD y REPORTS_READ (lo decide `useDashboardAccess`).
   { to: '/dashboard', label: 'Dashboard', icon: faTableCellsLarge, useVisible: useDashboardVisible },
   // Detrás de VITE_FEATURE_INVOICES: emite facturas, así que exige lo mismo que crearlas.
-  { to: '/pos', label: 'Punto de venta', icon: faCashRegister, group: 'Ventas y cobros', useVisible: usePosVisible },
+  { to: '/pos', label: 'Punto de venta', icon: faCashRegister, group: 'Vender', useVisible: usePosVisible },
   // Detrás de VITE_FEATURE_INVOICES e INVOICES_READ (lo decide `useInvoicesAccess`).
-  { to: '/invoices', label: 'Facturación', icon: faReceipt, group: 'Ventas y cobros', useVisible: useInvoicesVisible },
-  // Detrás de VITE_FEATURE_SALES y SALES_READ (lo decide `useSalesAccess`).
-  { to: '/sales', label: 'Ventas', icon: faCartShopping, group: 'Ventas y cobros', useVisible: useSalesVisible },
+  { to: '/invoices', label: 'Facturación', icon: faReceipt, group: 'Vender', useVisible: useInvoicesVisible },
   // Detrás de VITE_FEATURE_CASH y PAYMENTS_CREATE o el historial de todos (lo decide `useCashAccess`): nunca se ven las dos.
-  { to: '/cash', label: 'Caja y cobros', icon: faWallet, group: 'Ventas y cobros', useVisible: useCashVisible },
-  { to: '/cash/sessions', label: 'Caja y cobros', icon: faWallet, group: 'Ventas y cobros', useVisible: useCashSessionsVisible },
+  { to: '/cash', label: 'Caja', icon: faWallet, group: 'Cobrar', useVisible: useCashVisible },
+  { to: '/cash/sessions', label: 'Caja', icon: faWallet, group: 'Cobrar', useVisible: useCashSessionsVisible },
   // Detrás de VITE_FEATURE_RECEIVABLES y RECEIVABLES_READ (lo decide `useReceivablesAccess`).
-  { to: '/receivables', label: 'Cuentas por cobrar', icon: faArrowDown, group: 'Ventas y cobros', useVisible: useReceivablesVisible },
+  { to: '/receivables', label: 'Cuentas por cobrar', icon: faArrowDown, group: 'Cobrar', useVisible: useReceivablesVisible },
   // Detrás de VITE_FEATURE_PURCHASES y PURCHASES_READ o EXPENSES_READ (lo decide `usePurchasesAccess`).
-  { to: '/purchases', label: 'Compras y gastos', icon: faBagShopping, group: 'Compras y pagos', useVisible: usePurchasesVisible },
+  { to: '/purchases', label: 'Compras y gastos', icon: faBagShopping, group: 'Comprar y pagar', useVisible: usePurchasesVisible },
   // Detrás de VITE_FEATURE_PAYABLES y PAYABLES_READ (lo decide `usePayablesAccess`).
-  { to: '/payables', label: 'Cuentas por pagar', icon: faArrowUp, group: 'Compras y pagos', useVisible: usePayablesVisible },
+  { to: '/payables', label: 'Cuentas por pagar', icon: faArrowUp, group: 'Comprar y pagar', useVisible: usePayablesVisible },
   // Detrás de VITE_FEATURE_CUSTOMERS (encendido por defecto) y CUSTOMERS_READ. Sin el listado, el menú lleva directo al alta.
   { to: '/customers', label: 'Clientes', icon: faUsers, group: 'Catálogo', useVisible: useCustomersVisible },
   { to: '/customers/new', label: 'Nuevo cliente', icon: faUserPlus, group: 'Catálogo', useVisible: useNewCustomerVisible },
@@ -86,9 +84,12 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/suppliers', label: 'Proveedores', icon: faTruck, group: 'Catálogo', useVisible: useSuppliersVisible },
   // Detrás de VITE_FEATURE_PRODUCTS y PRODUCTS_READ (lo decide `useProductsAccess`).
   { to: '/products', label: 'Productos y servicios', icon: faBox, group: 'Catálogo', useVisible: useProductsVisible },
-  // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ (lo decide `useMovementsAccess`).
-  { to: '/movements', label: 'Ingresos y egresos', icon: faRightLeft, group: 'Finanzas', useVisible: useMovementsVisible },
+  // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ (lo decide `useMovementsAccess`), las dos.
+  { to: '/movements', label: 'Ingresos y egresos', icon: faRightLeft, group: 'Dinero', useVisible: useMovementsVisible },
+  { to: '/movements/reconciliation', label: 'Conciliación bancaria', icon: faBuildingColumns, group: 'Dinero', useVisible: useMovementsVisible },
+  // Detrás de VITE_FEATURE_SALES y SALES_READ (lo decide `useSalesAccess`). Solo consulta: se vende en Vender.
+  { to: '/sales', label: 'Ventas', icon: faCartShopping, group: 'Reportes', useVisible: useSalesVisible },
   // Detrás de VITE_FEATURE_REPORTS, REPORTS_READ y FINANCE_READ (lo decide `useReportsAccess`).
-  { to: '/reports', label: 'Reportes financieros', icon: faChartLine, group: 'Finanzas', useVisible: useReportsVisible },
+  { to: '/reports', label: 'Reportes financieros', icon: faChartLine, group: 'Reportes', useVisible: useReportsVisible },
   { to: '/team', label: 'Empresa y equipo', icon: faBuilding, group: 'Administración', anyOf: ['COMPANY_READ', 'MEMBERS_READ', 'INVITATIONS_READ'] },
 ]

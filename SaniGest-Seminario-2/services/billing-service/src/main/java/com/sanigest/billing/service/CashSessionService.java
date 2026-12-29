@@ -29,12 +29,14 @@ import com.sanigest.errors.ServiceException;
 
 import jakarta.persistence.criteria.Predicate;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -126,6 +128,21 @@ public class CashSessionService {
         if (invoice.getIssueDate().isBefore(session.getOpenedAt().atZone(ZONE).toLocalDate())) return;
         session.registerCashSale(invoice.getTotal());
         invoice.receivedIn(session);
+    }
+
+    /**
+     * Suma al turno un cobro en efectivo hecho desde Cuentas por cobrar: ese dinero también está en la gaveta. Queda como
+     * un cobro en caja de un solo medio, por lo que entró (sin lo que retuvo el cliente). Uno con fecha anterior a la
+     * apertura registra un cobro pasado y no cuenta, como en {@link #cashSale}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cashPayment(CashSession session, Invoice invoice, Payment payment, BigDecimal received, UUID key) {
+        if (payment.getPaymentDate().isBefore(session.getOpenedAt().atZone(ZONE).toLocalDate())) return;
+        var tender = new CashCollection.Tender(PaymentMethod.CASH, received, payment.getReference(), payment.getId());
+        collections.save(CashCollection.create(session, invoice, numbers.nextCollection(invoice.getCompanyId()), received,
+            received, BigDecimal.ZERO.setScale(2), List.of(tender), payment.getNotes(), receivableKey(key),
+            session.getCashierId()));
+        session.registerCollection(received, received, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
     /** Por apertura descendente; orden estable. */
@@ -296,6 +313,11 @@ public class CashSessionService {
     /** Clave del cobro de factura de cada medio: estable para la misma clave del cobro en caja. */
     static UUID paymentKey(UUID collectionKey, int index) {
         return UUID.nameUUIDFromBytes(("cash:" + collectionKey + ":" + index).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Clave del cobro en caja que acompaña a un cobro de Cuentas por cobrar: no choca con las del cobro en caja. */
+    private static UUID receivableKey(UUID paymentKey) {
+        return UUID.nameUUIDFromBytes(("receivable:" + paymentKey).getBytes(StandardCharsets.UTF_8));
     }
 
     /** El turno, bloqueado, solo si es del actor; otro cajero no puede operarlo (responde como inexistente). */

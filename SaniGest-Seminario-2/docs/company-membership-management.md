@@ -90,7 +90,7 @@ Modelo de **un único OWNER** por empresa, garantizado por el índice único par
 3. El OWNER actual pasa a ADMIN (flush) y **después** el destino pasa a OWNER (flush): el índice se comprueba por sentencia y nunca hay dos OWNER.
 4. Se actualiza la proyección `companies.owner_id` y se audita `OWNERSHIP_TRANSFERRED`.
 
-El destino debe ser un miembro ACTIVE (400 si está suspendido o dado de baja; 404 si no es miembro). Tras la transferencia, el antiguo OWNER ya no tiene `COMPANY_DELETE` ni `COMPANY_OWNERSHIP_TRANSFER`.
+El destino debe ser un miembro ACTIVE (400 si está suspendido o dado de baja; 404 si no es miembro). Tras la transferencia, el antiguo OWNER ya no tiene `COMPANY_OWNERSHIP_TRANSFER`.
 
 ## Ciclo de vida de la invitación
 

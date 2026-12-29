@@ -821,16 +821,16 @@ class SaniGestFullStackE2ETest {
     void e2e17_distributedAuthorization() throws Exception {
         // CheckPermissions: consulta real de autorización distribuida
         JsonNode check = gatewayPost(gw(), "/companies/" + companyId + "/permissions/check",
-            ownerTokens.access(), Map.of("permissions", java.util.List.of("MEMBERS_INVITE", "COMPANY_DELETE")));
+            ownerTokens.access(), Map.of("permissions", java.util.List.of("MEMBERS_INVITE", "COMPANY_OWNERSHIP_TRANSFER")));
         assertTrue(check.path("success").asBoolean());
         assertTrue(check.path("data").path("allowed").asBoolean(), "OWNER tiene todos los permisos");
 
         // Aislamiento multiempresa: OWNER de company1 no tiene permisos en company2 (ahora es ADMIN)
         JsonNode crossTenant = gatewayPost(gw(), "/companies/" + company2Id + "/permissions/check",
-            ownerTokens.access(), Map.of("permissions", java.util.List.of("COMPANY_DELETE")));
+            ownerTokens.access(), Map.of("permissions", java.util.List.of("COMPANY_OWNERSHIP_TRANSFER")));
         assertTrue(crossTenant.path("success").asBoolean());
         assertFalse(crossTenant.path("data").path("allowed").asBoolean(),
-            "ADMIN no tiene COMPANY_DELETE en company2");
+            "ADMIN no tiene COMPANY_OWNERSHIP_TRANSFER en company2");
 
         // Fail-closed: usuario sin membresía
         String noMemberEmail = uniqueEmail("nomember17");

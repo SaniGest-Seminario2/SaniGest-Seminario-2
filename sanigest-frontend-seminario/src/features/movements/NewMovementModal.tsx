@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
-import { METHODS_WITH_REFERENCE } from '@/features/shared-ledger/model/types'
+import { METHODS_WITH_REFERENCE, takesReference } from '@/features/shared-ledger/model/types'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
@@ -171,8 +171,10 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
         {!transfer && (
           <TextField label="Persona o entidad" maxLength={PARTY_MAX} autoComplete="off" error={errors.party?.message} {...register('party')} />
         )}
-        <TextField label="Referencia bancaria" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
-          hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.reference?.message} {...register('reference')} />
+        {(transfer || takesReference(method)) && (
+          <TextField label="Referencia bancaria" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
+            hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.reference?.message} {...register('reference')} />
+        )}
         <Controller control={control} name="amount" render={({ field, fieldState }) => (
           <MoneyInput label="Importe (RD$)" showPrefix={false} required allowEmpty value={field.value} onChange={field.onChange}
             onBlur={field.onBlur} name={field.name} ref={field.ref} error={fieldState.error?.message} />
