@@ -1,10 +1,12 @@
 import { baseApi, companyPath, isApiError, isUncertainWrite, type ApiError } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { downloadFile } from '@/shared/lib/download'
+import { localizedCsv } from '../model/exportCsv'
 import type {
   AccountBalance, CreateMovementRequest, MoneyAccount, MovementDetail, MovementListParams, MovementsPageData, StartingBalance,
 } from '../model/types'
 
-export const CSV_FILE = 'movimientos.csv'
+export const CSV_FILE = `${translator('movements')('csvFile')}.csv`
 
 /** Subir o bajar 5 MB con una conexión lenta tarda más que una petición normal. */
 const FILE_TIMEOUT_MS = 60_000
@@ -47,10 +49,12 @@ export const movementsApi = baseApi.injectEndpoints({
       query: ({ companyId, id }) => companyPath(companyId, `/movements/${encodeURIComponent(id)}`),
       providesTags: (_result, _error, { id }) => ['MoneyAccount', { type: 'Movement', id }],
     }),
-    /** CSV de todo el filtro, armado por el servidor. 400 si supera el máximo de filas. */
+    /** CSV de todo el filtro, armado por el servidor en español y traducido al guardarlo. 400 si supera el máximo de filas. */
     exportMovements: build.mutation<null, Omit<MovementListParams, 'page' | 'size'>>({
-      queryFn: async ({ companyId, ...params }, _api, _extra, baseQuery) =>
-        saved(await baseQuery(fileRequest(companyPath(companyId, '/movements/export'), withValue(params))), CSV_FILE),
+      queryFn: async ({ companyId, ...params }, _api, _extra, baseQuery) => {
+        const result = await baseQuery(fileRequest(companyPath(companyId, '/movements/export'), withValue(params)))
+        return saved(result.error ? result : { data: await localizedCsv(result.data as Blob) }, CSV_FILE)
+      },
     }),
     /** Un 409 (ya anulado por otra persona) o un 504 obligan a releer. */
     voidMovement: build.mutation<MovementDetail, { companyId: number; id: string; reason: string }>({

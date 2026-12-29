@@ -92,6 +92,10 @@ export default {
   beforeBalances: 'El período es anterior al saldo de partida de las cuentas.',
   onlyDates: 'Los saldos dependen solo de las fechas, no de los demás filtros.',
   notIncluded: 'Los saldos no incluyen: {{accounts}} (sin saldo de partida en este período).',
+  /** Las columnas del CSV que arma el servidor (`MovementCsv`), en su orden. */
+  csvHeaders: 'Referencia|Fecha|Concepto|Categoría|Tipo|Origen|Medio|Importe|Cuenta|Cuenta de destino|Estado',
+  csvFile: 'movimientos',
+  csvActive: 'Vigente',
   type_INCOME: 'Ingreso',
   type_EXPENSE: 'Egreso',
   type_INTERNAL_TRANSFER: 'Transferencia interna',
