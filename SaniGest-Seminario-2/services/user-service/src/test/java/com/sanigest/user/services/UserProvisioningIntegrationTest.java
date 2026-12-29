@@ -126,7 +126,7 @@ class UserProvisioningIntegrationTest {
                 UUID id = provisioningService.provision(validIdentity()).getId();
                 Instant before = findPersistedUser().getUpdatedAt();
 
-                var updated = userService.updateCurrentUser(validIdentity(), " 809-555-0100 ");
+                var updated = userService.updateCurrentUser(validIdentity(), " 809-555-0100 ", null);
 
                 assertThat(updated.id()).isEqualTo(id);
                 assertThat(updated.phone()).isEqualTo("809-555-0100");
@@ -137,8 +137,27 @@ class UserProvisioningIntegrationTest {
                 assertThat(findPersistedUser().getFirstName()).isEqualTo("Juana");
                 assertThat(findPersistedUser().getPhone()).isEqualTo("809-555-0100");
 
-                assertThat(userService.updateCurrentUser(validIdentity(), "").phone()).isNull();
+                assertThat(userService.updateCurrentUser(validIdentity(), "", null).phone()).isNull();
                 assertThat(findPersistedUser().getPhone()).isNull();
+        }
+
+        @Test
+        @DisplayName("Should update the locale without touching the phone, and the phone without touching the locale")
+        void shouldUpdateLocale() {
+                provisioningService.provision(validIdentity());
+                assertThat(findPersistedUser().getLocale()).isNull();
+                userService.updateCurrentUser(validIdentity(), "809-555-0100", null);
+
+                assertThat(userService.updateCurrentUser(validIdentity(), null, "en-US").locale()).isEqualTo("en-US");
+                assertThat(findPersistedUser().getPhone()).isEqualTo("809-555-0100");
+
+                userService.updateCurrentUser(validIdentity(), "", null);
+                assertThat(findPersistedUser().getLocale()).isEqualTo("en-US");
+
+                assertThatThrownBy(() -> userService.updateCurrentUser(validIdentity(), null, "fr-FR"))
+                                .isInstanceOfSatisfying(ServiceException.class,
+                                                e -> assertThat(e.getCode()).isEqualTo(ErrorCode.INVALID_ARGUMENT));
+                assertThat(findPersistedUser().getLocale()).isEqualTo("en-US");
         }
 
         @Test
@@ -155,7 +174,7 @@ class UserProvisioningIntegrationTest {
         }
 
         private void assertPhoneRejected(String phone, ErrorCode code) {
-                assertThatThrownBy(() -> userService.updateCurrentUser(validIdentity(), phone))
+                assertThatThrownBy(() -> userService.updateCurrentUser(validIdentity(), phone, null))
                                 .isInstanceOfSatisfying(ServiceException.class,
                                                 e -> assertThat(e.getCode()).isEqualTo(code));
         }

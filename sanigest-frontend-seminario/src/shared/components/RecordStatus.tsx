@@ -1,6 +1,9 @@
 import { getErrorMessage, isApiError } from '@/shared/api'
 import { Alert, Button, EmptyState, LinkButton, Panel } from '@/shared/ui'
 import styles from './record.module.css'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 type RecordStatusProps = {
   /** Error de la consulta del detalle, si lo hubo. */
@@ -23,14 +26,14 @@ export function RecordStatus({ error, notFoundText, listPath, onRetry }: RecordS
           <>
             <Alert variant="error">
               <p>{getErrorMessage(error)}</p>
-              <Button variant="link" onClick={onRetry}>Reintentar</Button>
+              <Button variant="link" onClick={onRetry}>{t('retry')}</Button>
             </Alert>
-            <LinkButton to={listPath}>Volver al listado</LinkButton>
+            <LinkButton to={listPath}>{t('backToList')}</LinkButton>
           </>
         )
         : (
           <div role="status">
-            <span className={styles.srOnly}>Cargando…</span>
+            <span className={styles.srOnly}>{t('loading')}</span>
             <div className={styles.skeleton} aria-hidden="true">
               {Array.from({ length: SKELETON_LINES }, (_, i) => <span key={i} />)}
             </div>
@@ -43,7 +46,7 @@ export function RecordStatus({ error, notFoundText, listPath, onRetry }: RecordS
 export function RecordNotFound({ text, listPath }: { text: string; listPath: string }) {
   return (
     <Panel as="article" className={styles.panel}>
-      <EmptyState title={text} action={<LinkButton to={listPath}>Volver al listado</LinkButton>} />
+      <EmptyState title={text} action={<LinkButton to={listPath}>{t('backToList')}</LinkButton>} />
     </Panel>
   )
 }

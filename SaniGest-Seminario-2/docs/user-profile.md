@@ -4,7 +4,7 @@ Cada dato se cambia donde está su fuente de verdad ([auth-architecture.md](auth
 
 | Dato | Se cambia en | Cómo |
 |---|---|---|
-| Teléfono | user-service | `PATCH /users/me` |
+| Teléfono e idioma | user-service | `PATCH /users/me` |
 | Nombre y apellido | Keycloak | Acción `UPDATE_PROFILE` (`kc_action`); se sincronizan en el siguiente `POST /users/me/bootstrap` |
 | Contraseña | Keycloak, desde "Mi perfil" | `POST /users/me/password` |
 | Correo | — | No editable: es el usuario de acceso (`registrationEmailAsUsername`, `editUsernameAllowed=false`) |
@@ -19,17 +19,19 @@ Perfil del usuario del JWT. 404 si todavía no se ejecutó el bootstrap.
 ## `PATCH /users/me`
 
 ```json
-{ "phone": "809-555-0100" }
+{ "phone": "809-555-0100", "locale": "en-US" }
 ```
 
-- `phone` es obligatorio en el cuerpo; `null` o vacío quita el teléfono. Formato: `DominicanPhone` (`libraries/validation`).
+- Al menos uno de los dos; el que no se envía no cambia.
+- `locale`: idioma de la interfaz, `es-DO` o `en-US`. En `GET` llega vacío si el usuario aún no eligió.
+- `phone`: `null` o vacío quita el teléfono. Formato: `DominicanPhone` (`libraries/validation`).
 - Cualquier otro campo es 400 (`campo no permitido`).
 - El usuario sale siempre del JWT. No depende de ninguna empresa ni permiso.
 
 | Situación | HTTP |
 |---|---|
 | Actualizado (devuelve el perfil completo) | 200 |
-| Teléfono inválido, campo ausente o no permitido | 400 |
+| Teléfono o idioma inválido, cuerpo vacío o campo no permitido | 400 |
 | Sin token o token inválido | 401 |
 | Correo sin verificar o cuenta no activa | 403 |
 | Perfil sin inicializar | 404 |

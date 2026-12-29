@@ -101,8 +101,8 @@ public class UserGatewayController {
     }
 
     /**
-     * Datos de contacto del propio usuario (docs/user-profile.md). Cuerpo: {@code {phone}}; {@code null} o vacío quita
-     * el teléfono, pero el campo debe venir. Nombre y correo son de Keycloak: aquí son 400.
+     * Teléfono e idioma del propio usuario (docs/user-profile.md). Cuerpo: {@code {phone, locale}}, al menos uno; el
+     * ausente no cambia. {@code phone} nulo o vacío quita el teléfono. Nombre y correo son de Keycloak: aquí son 400.
      */
     @PatchMapping
     public Mono<ResponseEntity<ApiResponse<?>>> updateCurrentUser(
@@ -114,16 +114,25 @@ public class UserGatewayController {
         }
         return RequestShape.withJsonBody(body, json -> {
             var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("phone"));
-            if (!json.containsKey("phone")) {
-                shape.add("phone: Es obligatorio");
+            shape.onlyAllowed(json, Set.of("phone", "locale"));
+            var request = UpdateCurrentUserRequest.newBuilder();
+            if (json.isEmpty()) {
+                shape.add("body: Debe indicar phone o locale");
             }
-            var request = UpdateCurrentUserRequest.newBuilder().setPhone(shape.optionalText(json, "phone")).build();
+            if (json.containsKey("phone")) {
+                request.setPhone(shape.optionalText(json, "phone"));
+            }
+            if (json.containsKey("locale")) {
+                String locale = shape.requiredText(json, "locale");
+                if (locale != null) {
+                    request.setLocale(locale);
+                }
+            }
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
             return GatewayGrpcCalls.unary("UpdateCurrentUser",
-                observer -> client.updateCurrentUser(request, authorization, observer),
+                observer -> client.updateCurrentUser(request.build(), authorization, observer),
                 HttpStatus.OK, "Perfil actualizado", UserGatewayController::toBody);
         });
     }

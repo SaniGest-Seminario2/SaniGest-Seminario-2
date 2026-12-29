@@ -16,18 +16,14 @@ import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mock
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { CLOSING_TITLE, RECEIPT_TITLE } from './CashPage'
-import { CONFIRM_COLLECTION } from './CollectionEditor'
 import { EXCESS_OVER_CASH } from './model/cashMath'
-import { CASHIER_FILTER } from './CashSessionsPage'
-import { CASH_REFUNDS_TITLE, CASH_SALES_TITLE, CashDocuments } from './CashDocuments'
-import { GO_TO_CASH } from './CashSessionDetailPage'
+import { CashDocuments } from './CashDocuments'
 import type { CashSessionDetail } from './model/types'
 import {
   ALREADY_OPEN, ALREADY_PAID, COUNT_FIRST, COUNT_LABEL, EXPIRED_NOTICE, EXTEND_LABEL, INVOICE_CHANGED, MOCK_BADGE, NO_COLLECTIONS, OPEN_FIRST,
-  OPENING_PROMPT, SESSION_CHANGED, SESSION_EXPIRED, SESSION_NOT_FOUND, SESSION_NOT_OPEN, UNCERTAIN,
+  CASH_REFUNDS_TITLE, CASH_SALES_TITLE, CASHIER_FILTER, CLOSE_TITLE, CLOSING_TITLE, CONFIRM_CLOSE, CONFIRM_COLLECTION, GO_TO_CASH, OPEN_TITLE,
+  OPENING_PROMPT, RECEIPT_TITLE, SESSION_CHANGED, SESSION_EXPIRED, SESSION_NOT_FOUND, SESSION_NOT_OPEN, UNCERTAIN,
 } from './model/texts'
-import { CLOSE_TITLE, CONFIRM_CLOSE, OPEN_TITLE } from './SessionDialog'
 
 /** Caja sobre las rutas reales, con el menú y el mock autónomo de caja (hora fija: 08:03 en Santo Domingo). */
 

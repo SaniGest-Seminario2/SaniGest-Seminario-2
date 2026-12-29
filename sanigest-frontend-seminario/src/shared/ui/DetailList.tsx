@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react'
 import styles from './details.module.css'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 export type DetailItem = { label: string; value: ReactNode }
 
@@ -14,7 +17,7 @@ export function DetailList({ items }: { items: readonly DetailItem[] }) {
       {items.map((item) => (
         <div key={item.label}>
           <dt>{item.label}</dt>
-          <dd>{isEmpty(item.value) ? 'Sin datos' : item.value}</dd>
+          <dd>{isEmpty(item.value) ? t('noData') : item.value}</dd>
         </div>
       ))}
     </dl>

@@ -6,10 +6,13 @@ import type { MoneyAccountType } from '@/features/movements/model/types'
 import { getErrorMessage } from '@/shared/api'
 import { Alert, Button, SelectField } from '@/shared/ui'
 import type { PaymentMethod } from './model/types'
+import { translator } from '@/shared/i18n'
 
-export const ACCOUNT_LABEL = 'Cuenta'
-export const SELECT_ACCOUNT = 'Seleccionar cuenta'
-export const NO_ACCOUNTS = 'No hay cuentas activas. Se crean en Ingresos y egresos.'
+const t = translator('common')
+
+const ACCOUNT_LABEL = t('account')
+const SELECT_ACCOUNT = t('selectAccount')
+const NO_ACCOUNTS = t('noAccounts')
 
 /** El tipo de cuenta donde suele entrar o salir el dinero de cada medio. */
 const TYPE_BY_METHOD: Readonly<Record<PaymentMethod, MoneyAccountType>> = { CASH: 'CASH', CARD: 'CARD', TRANSFER: 'BANK', CHECK: 'BANK' }
@@ -56,18 +59,18 @@ export function AccountField({ method, value, onChange, onSuggest, preferred, re
   if (loadError && !data) {
     return (
       <Alert variant="error">
-        <p>No se pudieron cargar las cuentas. {getErrorMessage(loadError)}</p>
-        <Button variant="link" onClick={() => void refetch()} disabled={isFetching}>Reintentar</Button>
+        <p>{t('accountsFailed', { reason: getErrorMessage(loadError) })}</p>
+        <Button variant="link" onClick={() => void refetch()} disabled={isFetching}>{t('retry')}</Button>
       </Alert>
     )
   }
   // Una cuenta guardada en un borrador pudo desactivarse después: se muestra para que se cambie.
   const options = (data ?? []).filter((a) => a.active || a.id === value)
-    .map((a) => ({ value: a.id, label: a.active ? a.name : `${a.name} (inactiva)` }))
+    .map((a) => ({ value: a.id, label: a.active ? a.name : t('accountInactive', { name: a.name }) }))
   return (
     <SelectField {...rest} ref={ref} label={ACCOUNT_LABEL} required value={value} error={error}
       hint={data && options.length === 0 ? NO_ACCOUNTS : undefined}
-      options={[{ value: '', label: isLoading ? 'Cargando cuentas…' : SELECT_ACCOUNT }, ...options]}
+      options={[{ value: '', label: isLoading ? t('loadingAccounts') : SELECT_ACCOUNT }, ...options]}
       onChange={(event) => onChange(event.target.value)} />
   )
 }

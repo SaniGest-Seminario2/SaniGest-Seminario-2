@@ -22,18 +22,21 @@ import { ExtendDialog, type ExpiringSession } from './ExtendDialog'
 import { useCashAccess } from './model/cashAccess'
 import { WARNING_MS } from './model/sessionTime'
 import {
-  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, collected, COUNT_FIRST, COUNT_LABEL,
-  EXPIRED_NOTICE, expiresSoon, EXTEND_LABEL, extended, formatTime, MOCK_BADGE, NO_COLLECTIONS, NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST,
-  OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER, SESSION_EXPIRED, SESSION_NOT_OPEN,
+  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, CLOSING_TITLE, collected,
+  COUNT_FIRST, COUNT_LABEL, EXPIRED_NOTICE, expiresSoon, EXTEND_LABEL, extended, formatTime, MOCK_BADGE, NO_COLLECTIONS,
+  NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, RECEIPT_TITLE, SEARCH_PLACEHOLDER, SESSION_EXPIRED,
+  SESSION_NOT_OPEN,
 } from './model/texts'
 import { differenceTone } from './model/cashMath'
 import { TENDER_METHOD_LABELS, type CashSession, type CreateCollectionResponse } from './model/types'
 import { useNow } from './model/useNow'
 import { SessionDialog } from './SessionDialog'
 import styles from './Cash.module.css'
+import { translator } from '@/shared/i18n'
 
-export const RECEIPT_TITLE = 'Recibo de caja'
-export const CLOSING_TITLE = 'Cierre de caja'
+const common = translator('common')
+const t = translator('cash')
+
 const PAGE_SIZE = 20
 
 export function CashRoute() {
@@ -67,10 +70,10 @@ function CashPage() {
   )
 
   const columns: readonly Column<ReceivableSummary>[] = [
-    { key: 'invoice', header: 'Factura', render: (r) => <InvoiceNumber row={r} /> },
-    { key: 'customer', header: 'Cliente', render: (r) => r.customerName },
-    { key: 'total', header: 'Total', align: 'end', render: (r) => formatMoney(r.total) },
-    { key: 'balance', header: 'Saldo pendiente', align: 'end', render: (r) => formatMoney(r.balance) },
+    { key: 'invoice', header: t('invoice'), render: (r) => <InvoiceNumber row={r} /> },
+    { key: 'customer', header: t('customer'), render: (r) => r.customerName },
+    { key: 'total', header: t('total'), align: 'end', render: (r) => formatMoney(r.total) },
+    { key: 'balance', header: t('balanceDue'), align: 'end', render: (r) => formatMoney(r.balance) },
   ]
 
   return (
@@ -81,11 +84,11 @@ function CashPage() {
         </Button>
       } />
       <p className={styles.status} role="status">
-        {isLoading ? 'Consultando la caja…' : open ? openStatus(open, now) : CLOSED_STATUS}
+        {isLoading ? t('checking') : open ? openStatus(open, now) : CLOSED_STATUS}
         {featureFlags.mockCash && <Badge tone="info">{MOCK_BADGE}</Badge>}
       </p>
       {sessionError && (
-        <Alert variant="error"><p>{getErrorMessage(sessionError)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
+        <Alert variant="error"><p>{getErrorMessage(sessionError)}</p><Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button></Alert>
       )}
       {open?.expired && (
         <Alert variant="error"><p>{EXPIRED_NOTICE}</p><Button variant="link" onClick={() => setDialog(open)}>{COUNT_LABEL}</Button></Alert>
@@ -94,13 +97,13 @@ function CashPage() {
         <Alert variant="info"><p>{expiresSoon(soon.expiresAt, now)}</p><Button variant="link" onClick={() => setExtending(true)}>{EXTEND_LABEL}</Button></Alert>
       )}
       <Indicators items={[
-        { label: 'Cobros del turno', value: formatMoney(open?.totals.collected ?? '0.00') },
-        { label: 'Facturas pendientes', value: pending.data ? String(pending.data.totalElements) : undefined },
-        { label: 'Efectivo neto', value: formatMoney(open ? subtractMoney(open.totals.expectedCash, open.openingFloat) : '0.00') },
-        { label: 'Otros medios', value: formatMoney(open?.totals.otherMethods ?? '0.00') },
+        { label: t('shiftPayments'), value: formatMoney(open?.totals.collected ?? '0.00') },
+        { label: t('pendingInvoices'), value: pending.data ? String(pending.data.totalElements) : undefined },
+        { label: t('netCash'), value: formatMoney(open ? subtractMoney(open.totals.expectedCash, open.openingFloat) : '0.00') },
+        { label: t('otherMethods'), value: formatMoney(open?.totals.otherMethods ?? '0.00') },
       ]} />
       <SessionDialog mode={dialog} onClose={() => setDialog(null)}
-        onOpened={() => { setDialog(null); setReceipt(null); showToast('Caja abierta') }}
+        onOpened={() => { setDialog(null); setReceipt(null); showToast(t('opened')) }}
         onAlreadyOpen={() => { setDialog(null); setReceipt(null); showToast(ALREADY_OPEN) }}
         onClosed={(result) => { setDialog(null); setEditing(null); setReceipt(null); setClosed(result) }} />
       <ExtendDialog session={extending ? expiring : null} onClose={() => setExtending(false)}
@@ -108,15 +111,15 @@ function CashPage() {
       {closed && <ClosingResult session={closed} onDismiss={() => setClosed(null)} />}
       {canReadReceivables && (
         <ListPanel
-          caption="Facturas pendientes"
-          search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar factura' }}
+          caption={t('pendingInvoices')}
+          search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: t('searchLabel') }}
           filter={[]}
           columns={columns}
           rowKey={(r) => r.invoiceId}
-          actionsHeader="Acción"
+          actionsHeader={t('action')}
           actions={(r) => (
             <Button variant="primary" disabled={blocked !== null} title={blocked ?? undefined} aria-describedby={blocked ? 'cash-blocked' : undefined}
-              onClick={() => { setReceipt(null); setEditing(r.invoiceId) }}>Cobrar</Button>
+              onClick={() => { setReceipt(null); setEditing(r.invoiceId) }}>{t('collect')}</Button>
           )}
           data={pending.data}
           loading={pending.isFetching}
@@ -164,12 +167,12 @@ function Receipt({ result: { collection: c, invoice } }: { result: CreateCollect
   const { data: receivable } = useGetReceivableQuery({ companyId, invoiceId: c.invoiceId }, { skip: !canReadReceivables })
   const numberOf = (paymentId: string) => receivable?.payments.find((p) => p.id === paymentId)?.number ?? null
   const tenders = (
-    <ul className={styles.tenders} aria-label="Medios del cobro">
-      {c.tenders.map((t, i) => (
+    <ul className={styles.tenders} aria-label={t('receiptTendersLabel')}>
+      {c.tenders.map((tender, i) => (
         <li key={i}>
-          {TENDER_METHOD_LABELS[t.method]}: {formatMoney(t.amount)}
-          {t.reference && <span className={styles.muted}> · Ref. {t.reference}</span>}
-          {t.paymentId && <span className={styles.muted}> · Cobro {numberOf(t.paymentId) ?? '…'}</span>}
+          {t('tenderLine', { method: TENDER_METHOD_LABELS[tender.method], amount: formatMoney(tender.amount) })}
+          {tender.reference && <span className={styles.muted}>{t('tenderReference', { reference: tender.reference })}</span>}
+          {tender.paymentId && <span className={styles.muted}>{t('tenderPayment', { number: numberOf(tender.paymentId) ?? '…' })}</span>}
         </li>
       ))}
     </ul>
@@ -178,11 +181,11 @@ function Receipt({ result: { collection: c, invoice } }: { result: CreateCollect
     <div ref={ref}><Panel as="article" className={styles.panel} aria-labelledby="cash-receipt-title">
       <h2 id="cash-receipt-title">{RECEIPT_TITLE}</h2>
       <Pairs items={[
-        ['Recibo', c.number], ['Factura', c.invoiceNumber], ['Cliente', c.customerName],
-        ['Medios', tenders], ['Recibido', formatMoney(c.received)], ['Aplicado', formatMoney(c.applied)],
-        ['Cambio', formatMoney(c.change)], ['Nuevo saldo', formatMoney(invoice.balance)],
+        [t('receipt'), c.number], [t('invoice'), c.invoiceNumber], [t('customer'), c.customerName],
+        [t('receiptTenders'), tenders], [t('received'), formatMoney(c.received)], [t('applied'), formatMoney(c.applied)],
+        [t('change'), formatMoney(c.change)], [t('newBalance'), formatMoney(invoice.balance)],
       ]} />
-      <Button variant="secondary" onClick={() => printSection(ref.current)}>Imprimir recibo</Button>
+      <Button variant="secondary" onClick={() => printSection(ref.current)}>{t('printReceipt')}</Button>
     </Panel></div>
   )
 }
@@ -195,13 +198,13 @@ function ClosingResult({ session: s, onDismiss }: { session: CashSession; onDism
     <div ref={ref}><Panel as="article" className={styles.panel} aria-labelledby="cash-closing-title">
       <h2 id="cash-closing-title">{CLOSING_TITLE}</h2>
       <Pairs items={[
-        ['Turno', s.number], ['Esperado', formatMoney(s.totals.expectedCash)], ['Contado', formatMoney(s.countedCash ?? '0.00')],
-        ['Diferencia', <span className={styles[differenceTone(difference)]}>{formatMoney(difference)}</span>],
-        ...(s.notes ? [['Notas', s.notes] as [string, ReactNode]] : []),
+        [t('shift'), s.number], [t('expected'), formatMoney(s.totals.expectedCash)], [t('counted'), formatMoney(s.countedCash ?? '0.00')],
+        [t('difference'), <span className={styles[differenceTone(difference)]}>{formatMoney(difference)}</span>],
+        ...(s.notes ? [[t('notes'), s.notes] as [string, ReactNode]] : []),
       ]} />
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={onDismiss}>Cerrar</Button>
-        <Button variant="secondary" onClick={() => printSection(ref.current)}>Imprimir cierre</Button>
+        <Button variant="secondary" onClick={onDismiss}>{common('close')}</Button>
+        <Button variant="secondary" onClick={() => printSection(ref.current)}>{t('printClosing')}</Button>
       </div>
     </Panel></div>
   )
@@ -214,12 +217,12 @@ function SessionHistory({ session }: { session: CashSession }) {
   return (
     <Panel as="article" className={styles.panel} aria-labelledby="cash-history-title">
       <div className={styles.section} style={{ marginTop: 0 }}>
-        <h2 id="cash-history-title">Historial del turno</h2>
-        <LinkButton to="/cash/sessions">Ver turnos</LinkButton>
+        <h2 id="cash-history-title">{t('sessionHistory')}</h2>
+        <LinkButton to="/cash/sessions">{t('viewSessions')}</LinkButton>
       </div>
       {data ? (<>
         {data.collections.length === 0 ? <p className={styles.muted}>{NO_COLLECTIONS}</p> : (
-          <ul className={styles.history} aria-label="Cobros del turno">
+          <ul className={styles.history} aria-label={t('shiftPayments')}>
             {data.collections.map((c) => (
               <li key={c.id}>
                 <strong>{c.number}</strong>
@@ -227,14 +230,14 @@ function SessionHistory({ session }: { session: CashSession }) {
                 <span>{c.invoiceNumber}</span>
                 <span>{c.customerName}</span>
                 <strong>{formatMoney(c.applied)}</strong>
-                <span className={styles.muted}>{c.tenders.map((t) => TENDER_METHOD_LABELS[t.method]).join(', ')}</span>
+                <span className={styles.muted}>{c.tenders.map((tender) => TENDER_METHOD_LABELS[tender.method]).join(', ')}</span>
               </li>
             ))}
           </ul>
         )}
         <CashDocuments session={data} />
       </>) : error ? (
-        <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
+        <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button></Alert>
       ) : <Spinner />}
     </Panel>
   )

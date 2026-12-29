@@ -1,3 +1,7 @@
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
+
 /** Tipos del contrato REST del gateway (ver docs/api-reference.md del backend). */
 
 export type Role = 'OWNER' | 'ADMIN' | 'BILLER' | 'CASHIER' | 'SELLER' | 'PURCHASING_MANAGER' | 'ACCOUNTANT' | 'VIEWER'
@@ -12,6 +16,7 @@ export type UserBody = {
   phone: string | null
   avatarUrl: string | null
   emailVerified: boolean
+  /** `es-DO` o `en-US`; vacío si aún no eligió idioma. */
   locale: string
   timezone: string
   status: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
@@ -48,14 +53,14 @@ export type EffectivePermissionsBody = {
 }
 
 export const ROLE_LABELS: Readonly<Record<Role, string>> = {
-  OWNER: 'Propietario',
-  ADMIN: 'Administrador',
-  BILLER: 'Facturador',
-  CASHIER: 'Cajero',
-  SELLER: 'Vendedor de mostrador',
-  PURCHASING_MANAGER: 'Encargado de compras',
-  ACCOUNTANT: 'Contador',
-  VIEWER: 'Consulta',
+  OWNER: t('roleOwner'),
+  ADMIN: t('roleAdmin'),
+  BILLER: t('roleBiller'),
+  CASHIER: t('roleCashier'),
+  SELLER: t('roleSeller'),
+  PURCHASING_MANAGER: t('rolePurchasingManager'),
+  ACCOUNTANT: t('roleAccountant'),
+  VIEWER: t('roleViewer'),
 }
 
 export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED' | 'DECLINED'
@@ -79,7 +84,7 @@ export type DeclinedInvitationBody = {
 }
 
 export const MEMBERSHIP_STATUS_LABELS: Readonly<Record<MembershipStatus, string>> = {
-  ACTIVE: 'Activo',
-  SUSPENDED: 'Suspendido',
-  INACTIVE: 'De baja',
+  ACTIVE: t('membershipActive'),
+  SUSPENDED: t('membershipSuspended'),
+  INACTIVE: t('membershipInactive'),
 }

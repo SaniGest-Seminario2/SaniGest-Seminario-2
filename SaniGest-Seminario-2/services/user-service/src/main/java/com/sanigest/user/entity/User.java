@@ -62,6 +62,9 @@ public class User {
     private String avatarUrl;
     @Column(name = "email_verified", nullable = false)
     private Boolean emailVerified;
+    /** Idioma de la interfaz ({@code es-DO} o {@code en-US}). Nulo si aún no eligió. Es de SaniGest, no de Keycloak. */
+    @Column(length = 10)
+    private String locale;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private UserStatus status;
@@ -159,6 +162,10 @@ public class User {
         phone = hasText(newPhone) ? newPhone.strip() : null;
     }
 
+    public void changeLocale(String newLocale) {
+        locale = newLocale;
+    }
+
     /** Correo normalizado como lo compara el resto de SaniGest (strip + minúsculas, {@code Locale.ROOT}). */
     public static String canonicalEmail(String value) {
         return value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
@@ -177,6 +184,7 @@ public class User {
     public String getEmail() { return email; }
     public String getPhone() { return phone; }
     public String getAvatarUrl() { return avatarUrl; }
+    public String getLocale() { return locale; }
     public Boolean getEmailVerified() { return emailVerified; }
     public UserStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }

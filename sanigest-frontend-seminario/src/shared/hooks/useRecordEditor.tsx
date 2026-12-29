@@ -6,12 +6,15 @@ import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { LEAVE_CONFIRMED } from '@/shared/lib/unsavedChanges'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Actions, Alert, Button, LinkButton } from '@/shared/ui'
+import { translator } from '@/shared/i18n'
 
-const FORBIDDEN = 'No tienes permiso para editar este registro.'
-const DUPLICATE = 'Ya existe un registro con este documento en la empresa.'
-const CONFLICT = 'Otro usuario modificó este registro mientras lo editabas.'
-const CONFLICT_UNKNOWN = 'No pudimos guardar por un conflicto. Inténtalo de nuevo.'
-const UNCERTAIN = 'No pudimos confirmar si se guardó. Revisa la ficha antes de intentarlo otra vez.'
+const t = translator('common')
+
+const FORBIDDEN = t('editForbidden')
+const DUPLICATE = t('editDuplicate')
+const CONFLICT = t('editConflict')
+const CONFLICT_UNKNOWN = t('editConflictUnknown')
+const UNCERTAIN = t('editUncertain')
 
 type Options<Detail, Input extends FieldValues, Output> = {
   /** Consulta del detalle; debe pedirse con `refetchOnMountOrArgChange` para no editar una copia vieja. */
@@ -78,8 +81,8 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
       <Alert variant="error">
         <p>{CONFLICT}</p>
         <Actions>
-          <Button variant="secondary" onClick={() => setNotice(null)}>Seguir editando</Button>
-          <Button onClick={() => { setNotice(null); setRecord(current) }}>Cargar la versión actual</Button>
+          <Button variant="secondary" onClick={() => setNotice(null)}>{t('keepEditing')}</Button>
+          <Button onClick={() => { setNotice(null); setRecord(current) }}>{t('loadCurrentVersion')}</Button>
         </Actions>
       </Alert>,
     )
@@ -96,7 +99,7 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
         setNotice(uncertainNotice ?? (
           <Alert variant="error">
             <p>{UNCERTAIN}</p>
-            <LinkButton to={detailPath} state={from}>Ver ficha</LinkButton>
+            <LinkButton to={detailPath} state={from}>{t('viewRecord')}</LinkButton>
           </Alert>
         ))
       } else if (status === 409) await explainConflict(record, setError)

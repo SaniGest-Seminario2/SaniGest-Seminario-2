@@ -2,6 +2,9 @@ import type { ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { Button } from '@/shared/ui'
 import styles from './RecordTabs.module.css'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 export type RecordTab<Id extends string> = { id: Id; label: string }
 
@@ -37,7 +40,7 @@ export function RecordTabs<Id extends string>({ label, tabs, children }: RecordT
 }
 
 /** Par etiqueta/valor de una pestaña. */
-export function RecordField({ label, value, empty = 'Sin información' }: { label: string; value: ReactNode; empty?: string }) {
+export function RecordField({ label, value, empty = t('noInfo') }: { label: string; value: ReactNode; empty?: string }) {
   return (
     <div>
       <small>{label}</small>

@@ -18,6 +18,7 @@ CREATE TABLE users (
     phone               VARCHAR(20),
     avatar_url          VARCHAR(500),
     email_verified      BOOLEAN       NOT NULL DEFAULT FALSE,
+    locale              VARCHAR(10),
     status              VARCHAR(20)   NOT NULL,
     created_at          TIMESTAMPTZ   NOT NULL,
     updated_at          TIMESTAMPTZ   NOT NULL,

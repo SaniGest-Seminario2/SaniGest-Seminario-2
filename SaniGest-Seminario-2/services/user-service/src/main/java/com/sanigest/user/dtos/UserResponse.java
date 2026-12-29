@@ -13,6 +13,7 @@ public record UserResponse(
     String phone,
     String avatarUrl,
     boolean emailVerified,
+    String locale,
     UserStatus status,
     Instant createdAt,
     Instant updatedAt

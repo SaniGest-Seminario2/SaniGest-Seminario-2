@@ -1,11 +1,14 @@
+import { locale } from '@/shared/i18n'
+
 /**
- * Fechas para mostrar: zona `America/Santo_Domingo` y formato dominicano `DD/MM/AAAA h:mm a. m.` (12 h, `es-DO`).
+ * Fechas para mostrar: zona `America/Santo_Domingo` y formato dominicano `DD/MM/AAAA h:mm a. m.` (12 h).
+ * En inglés solo cambia `a. m.`/`AM`: con `MM/DD`, 03/04 sería otra fecha para dos usuarios de la misma empresa.
  * El backend envía instantes ISO-8601 en UTC; mostrarlos en la zona del navegador daría otra hora si el usuario está
  * de viaje.
  */
 const ZONE = 'America/Santo_Domingo'
 
-const dateTime = new Intl.DateTimeFormat('es-DO', {
+const dateTime = new Intl.DateTimeFormat(locale, {
   timeZone: ZONE,
   day: '2-digit',
   month: '2-digit',
@@ -29,7 +32,7 @@ export function formatDateTime(value: string | Date | null | undefined): string 
   return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute} ${period}`.trim()
 }
 
-const dateOnly = new Intl.DateTimeFormat('es-DO', { timeZone: ZONE, day: '2-digit', month: '2-digit', year: 'numeric' })
+const dateOnly = new Intl.DateTimeFormat(locale, { timeZone: ZONE, day: '2-digit', month: '2-digit', year: 'numeric' })
 
 /** Solo la fecha, `DD/MM/AAAA`, en la zona de Santo Domingo. */
 export function formatDate(value: string | Date | null | undefined): string {

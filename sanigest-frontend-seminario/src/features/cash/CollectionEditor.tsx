@@ -11,16 +11,17 @@ import { formatMoney } from '@/shared/lib/money'
 import { Alert, Button, Modal, MoneyInput, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
 import { useCreateCollectionMutation, useGetCurrentSessionQuery } from './api/cashApi'
 import { MAX_TENDERS, NOTES_MAX, REFERENCE_MAX, toTenders, validateCollection, type TenderDraft } from './model/cashMath'
-import { INVOICE_CHANGED, UNCERTAIN } from './model/texts'
+import { ADD_TENDER, CONFIRM_COLLECTION, EDITOR_TITLE, INVOICE_CHANGED, UNCERTAIN } from './model/texts'
 import {
   TENDER_METHOD_LABELS, TENDER_METHODS, TENDERS_WITH_REFERENCE, type CashSession, type CreateCollectionRequest,
   type CreateCollectionResponse, type TenderMethod,
 } from './model/types'
 import styles from './Cash.module.css'
+import { translator } from '@/shared/i18n'
 
-export const EDITOR_TITLE = 'Registrar cobro'
-export const CONFIRM_COLLECTION = 'Confirmar cobro'
-export const ADD_TENDER = '+ Agregar medio'
+const common = translator('common')
+const t = translator('cash')
+
 const METHOD_OPTIONS = TENDER_METHODS.map((value) => ({ value, label: TENDER_METHOD_LABELS[value] }))
 
 type Line = TenderDraft & { key: number }
@@ -70,7 +71,7 @@ function EditorBody(props: BodyProps) {
   const { data, error, refetch, isFetching } = useGetReceivableQuery({ companyId, invoiceId: props.invoiceId }, { refetchOnMountOrArgChange: true })
   if (data) return <EditorForm {...props} invoice={data} refreshing={isFetching} refetchInvoice={refetch} />
   if (error) {
-    return <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
+    return <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button></Alert>
   }
   return <Spinner />
 }
@@ -135,15 +136,15 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
       setTouched(true)
       if (valid) void submit(body)
     }}>
-      <p>{invoice.invoiceNumber} · {invoice.customerName} · Saldo: {formatMoney(invoice.balance)}</p>
+      <p>{t('invoiceBalance', { invoice: invoice.invoiceNumber, customer: invoice.customerName, balance: formatMoney(invoice.balance) })}</p>
       {notice && (
         <Alert variant={notice.text === INVOICE_CHANGED || notice.retry ? 'info' : 'error'}>
           <p>{notice.text}</p>
-          {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateCollectionRequest)}>Reintentar</Button>}
+          {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateCollectionRequest)}>{common('retry')}</Button>}
         </Alert>
       )}
       <div className={styles.section}>
-        <h3>Medios de pago</h3>
+        <h3>{t('tenders')}</h3>
         <Button variant="secondary" disabled={lines.length >= MAX_TENDERS}
           onClick={() => setLines((all) => [...all, emptyLine(nextKey.current++)])}>
           {ADD_TENDER}
@@ -153,37 +154,37 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
         const e = errors.lines[i] ?? {}
         const needsReference = TENDERS_WITH_REFERENCE.includes(line.method)
         return (
-          <fieldset key={line.key} className={styles.tender} aria-label={`Medio de pago ${i + 1}`} style={{ minInlineSize: 0 }}>
-            <SelectField ref={i === 0 ? firstField : undefined} label="Método" required options={METHOD_OPTIONS} value={line.method}
+          <fieldset key={line.key} className={styles.tender} aria-label={t('tenderNumber', { number: i + 1 })} style={{ minInlineSize: 0 }}>
+            <SelectField ref={i === 0 ? firstField : undefined} label={t('method')} required options={METHOD_OPTIONS} value={line.method}
               onChange={(event) => update(line.key, { method: event.target.value as TenderMethod })} />
             <AccountField method={line.method} value={line.account} error={touched || line.amount !== '' ? e.account : undefined}
               onChange={(account) => update(line.key, { account })} onSuggest={(account) => update(line.key, { account })} />
-            <MoneyInput label="Monto recibido (RD$)" showPrefix={false} required allowEmpty value={line.amount}
+            <MoneyInput label={t('amountReceived')} showPrefix={false} required allowEmpty value={line.amount}
               error={touched || line.amount !== '' ? e.amount : undefined} onChange={(amount) => update(line.key, { amount })} />
             {line.method !== 'CASH' && (
-              <TextField label="Referencia" placeholder="Ej.: 000123456" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off" value={line.reference}
+              <TextField label={t('reference')} placeholder={t('referencePlaceholder')} required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off" value={line.reference}
                 error={touched || line.reference !== '' ? e.reference : undefined}
                 onChange={(event) => update(line.key, { reference: event.target.value })} />
             )}
             <Button variant="secondary" disabled={lines.length === 1}
-              onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>Eliminar</Button>
+              onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>{common('delete')}</Button>
           </fieldset>
         )
       })}
       <div className={styles.notes}>
-        <TextAreaField label="Observaciones" placeholder="Detalle adicional del cobro..." maxLength={NOTES_MAX} rows={2} value={notes} error={errors.notes}
+        <TextAreaField label={t('remarks')} placeholder={t('remarksPlaceholder')} maxLength={NOTES_MAX} rows={2} value={notes} error={errors.notes}
           onChange={(event) => setNotes(event.target.value)} />
       </div>
       <dl className={styles.totals} aria-live="polite">
-        <div><dt>Recibido</dt><dd>{formatMoney(totals.received)}</dd></div>
-        <div><dt>Aplicado</dt><dd>{formatMoney(totals.applied)}</dd></div>
-        <div><dt>Cambio</dt><dd>{formatMoney(totals.change)}</dd></div>
-        <div><dt>Nuevo saldo</dt><dd>{formatMoney(totals.newBalance)}</dd></div>
+        <div><dt>{t('received')}</dt><dd>{formatMoney(totals.received)}</dd></div>
+        <div><dt>{t('applied')}</dt><dd>{formatMoney(totals.applied)}</dd></div>
+        <div><dt>{t('change')}</dt><dd>{formatMoney(totals.change)}</dd></div>
+        <div><dt>{t('newBalance')}</dt><dd>{formatMoney(totals.newBalance)}</dd></div>
       </dl>
       <p className={styles.error} role="status">{errors.tenders ? `${errors.tenders}.` : ''}</p>
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Registrando…" disabled={!valid || refreshing || session.status !== 'OPEN'}>
+        <Button variant="secondary" onClick={onCancel} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving} loadingText={t('collecting')} disabled={!valid || refreshing || session.status !== 'OPEN'}>
           {CONFIRM_COLLECTION}
         </Button>
       </div>

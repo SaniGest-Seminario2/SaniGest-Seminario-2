@@ -20,6 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
+        /** Idiomas de la interfaz: los mismos que {@code LOCALES} del frontend. */
+        private static final List<String> LOCALES = List.of("es-DO", "en-US");
+
         private final UserRepository repository;
         private final UserProvisioningService provisioningService;
 
@@ -81,21 +84,26 @@ public class UserService {
         }
 
         /**
-         * Cambia los datos de contacto del usuario autenticado (hoy, el teléfono; en blanco lo quita). La fila se
-         * bloquea para no pisar una sincronización simultánea de los campos de Keycloak.
+         * Cambia el teléfono (en blanco lo quita) y el idioma del usuario autenticado; un valor nulo no se toca. La
+         * fila se bloquea para no pisar una sincronización simultánea de los campos de Keycloak.
          */
         @Transactional
-        public UserResponse updateCurrentUser(AuthenticatedIdentity identity, String phone) {
+        public UserResponse updateCurrentUser(AuthenticatedIdentity identity, String phone, String locale) {
                 validateIdentity(identity);
                 String newPhone = phone == null ? "" : phone.strip();
                 if (!newPhone.isEmpty() && !newPhone.matches(DominicanPhone.PATTERN)) {
                         throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "phone: " + DominicanPhone.MESSAGE);
                 }
+                if (locale != null && !LOCALES.contains(locale)) {
+                        throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
+                                        "locale: Valores permitidos: " + String.join(", ", LOCALES));
+                }
 
                 User user = repository.findByIdentityForUpdate(identity.issuer(), identity.subject())
                                 .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Usuario no encontrado"));
                 validateStatus(user.getStatus());
-                user.changePhone(newPhone);
+                if (phone != null) user.changePhone(newPhone);
+                if (locale != null) user.changeLocale(locale);
                 // El flush fija updatedAt antes de armar la respuesta.
                 return UserMapper.toResponse(repository.saveAndFlush(user));
         }
