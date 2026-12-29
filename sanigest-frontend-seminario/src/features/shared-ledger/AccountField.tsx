@@ -21,6 +21,8 @@ type Props = {
   onChange: (accountId: string) => void
   /** La cuenta propuesta según el medio: no la eligió el usuario. */
   onSuggest: (accountId: string) => void
+  /** La última que se usó con este medio: se propone antes que ninguna, si sigue activa. */
+  preferred?: string
   onBlur?: () => void
   name?: string
   ref?: Ref<HTMLSelectElement>
@@ -29,10 +31,10 @@ type Props = {
 }
 
 /**
- * La cuenta de dinero de un cobro, un pago o una operación de contado. Solo la propone si es la única activa del tipo que
+ * La cuenta de dinero de un cobro, un pago o una operación de contado. Propone `preferred` o, si no, la única activa del tipo que
  * corresponde al medio: con varias (dos bancos, dos cajas) elige el usuario. Se puede elegir una de otro tipo.
  */
-export function AccountField({ method, value, onChange, onSuggest, ref, error, ...rest }: Props) {
+export function AccountField({ method, value, onChange, onSuggest, preferred, ref, error, ...rest }: Props) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data, error: loadError, isLoading, isFetching, refetch } = useGetMoneyAccountsQuery({ companyId })
   const lastMethod = useRef(method)
@@ -40,7 +42,8 @@ export function AccountField({ method, value, onChange, onSuggest, ref, error, .
     const wanted = TYPE_BY_METHOD[method]
     if (value !== '' && (!methodChanged || data?.find((a) => a.id === value)?.type === wanted)) return
     const candidates = (data ?? []).filter((a) => a.active && a.type === wanted)
-    const next = candidates.length === 1 ? candidates[0].id : ''
+    const usual = data?.find((a) => a.active && a.id === preferred)
+    const next = usual?.id ?? (candidates.length === 1 ? candidates[0].id : '')
     if (next !== value) onSuggest(next)
   })
   useEffect(() => {

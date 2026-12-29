@@ -11,7 +11,7 @@ el mismo PR.
 ## Notas del frontend
 
 - **Acceso** (`model/cashAccess.ts`, el único sitio que lo decide; solo oculta, el servidor autoriza):
-  - `PAYMENTS_CREATE` (OWNER, ADMIN, CASHIER): abrir, cobrar, cerrar y ver los turnos propios en `/cash`.
+  - `PAYMENTS_CREATE` (OWNER, ADMIN, CASHIER, SELLER): abrir, cobrar, cerrar y ver los turnos propios en `/cash`.
   - `CASH_SESSIONS_READ` (OWNER, ADMIN, ACCOUNTANT): ver los turnos de todos. Sustituye a `FINANCE_READ`, que caja ya
     no usa.
   - Menú "Caja" con `PAYMENTS_CREATE` o `CASH_SESSIONS_READ`. Sin `PAYMENTS_CREATE` lleva a `/cash/sessions`, y `/cash`

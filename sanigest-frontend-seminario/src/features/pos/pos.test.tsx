@@ -14,9 +14,10 @@ import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
+import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { addToCart, cartTotals, changeOf, lineProblems, type SaleProduct } from './model/cart'
-import { notFound } from './model/texts'
+import { alreadyRegistered, CREDIT_TITLE, NEEDS_NAME, notFound } from './model/texts'
 
 /** Punto de venta, sobre las rutas reales. */
 
@@ -236,6 +237,113 @@ describe('punto de venta', () => {
     await pay()
     expect(await screen.findByText('Existencias insuficientes: disponibles 0')).toBeTruthy()
     expect(charge().disabled).toBe(true)
+  })
+
+  it('recuerda la cuenta de cada medio al volver a entrar, y en efectivo no pide referencia', async () => {
+    const { sent } = setup()
+    await scan(BINDER)
+    await quantity()
+    expect(screen.queryByLabelText(/^Referencia/)).toBeNull()
+    await pickKnownCustomer()
+    await pay()
+    await screen.findByRole('button', { name: 'Nueva venta' })
+    cleanup()
+    setup()
+    await scanField()
+    await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>(/^Cuenta/).value).toBe(accountIdOf(1, 'GENERAL_CASH')))
+    // Con otro medio no se propone la caja.
+    await userEvent.selectOptions(screen.getByLabelText(/^Medio de pago/), 'TRANSFER')
+    expect(await screen.findByLabelText(/^Referencia/)).toBeTruthy()
+    await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>(/^Cuenta/).value).not.toBe(accountIdOf(1, 'GENERAL_CASH')))
+    expect(sent[0].body).not.toHaveProperty('paymentReference')
+  })
+
+  describe('fiar', () => {
+    const WITH_DEBTS = [...BILLER, 'RECEIVABLES_READ']
+    const balances = (amount: string) => http.get(apiUrl('/companies/1/receivables/customer-balances'), ({ request }) =>
+      ok([{ customerId: new URL(request.url).searchParams.get('customerIds'), outstandingBalance: amount }]))
+    const openDialog = async () => {
+      await scan(BINDER)
+      await quantity()
+      await waitFor(() => expect(charge().disabled).toBe(false))
+      await userEvent.click(screen.getByRole('button', { name: 'Fiar' }))
+      return within(await screen.findByRole('dialog', { name: CREDIT_TITLE }))
+    }
+
+    it('a un cliente registrado: muestra lo que debía y emite a crédito, sin medio ni cuenta', async () => {
+      const { sent } = setup({ permissions: WITH_DEBTS })
+      server.use(balances('100.00'))
+      const dialog = await openDialog()
+      const select = dialog.getByLabelText<HTMLSelectElement>(/^Cliente/)
+      await waitFor(() => expect(select.options.length).toBeGreaterThan(1))
+      const id = select.options[1].value
+      await userEvent.selectOptions(select, id)
+      const debt = within(dialog.getByLabelText('Deuda'))
+      expect(await debt.findByText('RD$ 347.80')).toBeTruthy()
+      await userEvent.click(dialog.getByRole('button', { name: 'Confirmar fiado' }))
+      expect(await screen.findByText(/^Fiado a /)).toBeTruthy()
+      expect(sent[0].body).toMatchObject({ customerId: id, paymentCondition: 'CREDIT', dueDate: addDays(todayIso(), 30), status: 'ISSUED' })
+      for (const field of ['paymentMethod', 'paymentAccount', 'paymentReference']) expect(sent[0].body).not.toHaveProperty(field)
+    })
+
+    it('sin cliente, o a «Consumidor final», no fía', async () => {
+      const { sent } = setup()
+      const dialog = await openDialog()
+      await userEvent.click(dialog.getByRole('button', { name: 'Confirmar fiado' }))
+      expect(dialog.getByText(NEEDS_NAME)).toBeTruthy()
+      await userEvent.click(dialog.getByRole('button', { name: 'Cliente nuevo' }))
+      await userEvent.type(dialog.getByLabelText(/^Nombre/), 'consumidor final')
+      await userEvent.click(dialog.getByRole('button', { name: 'Confirmar fiado' }))
+      expect(dialog.getByText(NEEDS_NAME)).toBeTruthy()
+      expect(sent).toHaveLength(0)
+    })
+
+    it('registra a un cliente nuevo; si el nombre ya existe, no lo repite', async () => {
+      const { sent } = setup()
+      const rows: unknown[] = []
+      server.use(
+        http.post(apiUrl('/companies/1/customers/import'), async ({ request }) => {
+          rows.push(...(await request.json() as { rows: unknown[] }).rows)
+          return rows.length === 1 ? ok({ newCount: 0, existingRows: [0] }) : ok({ newCount: 1, existingRows: [] })
+        }),
+        http.get(apiUrl('/companies/1/customers'), ({ request }) => (new URL(request.url).searchParams.get('q') === 'María Peña'
+          ? ok({ items: [{ id: WALK_IN, fullName: 'María Peña', taxId: null }], page: 0, size: 100, totalElements: 1, totalPages: 1 }) : undefined)),
+      )
+      const dialog = await openDialog()
+      await userEvent.click(dialog.getByRole('button', { name: 'Cliente nuevo' }))
+      await userEvent.type(dialog.getByLabelText(/^Nombre/), 'María Peña')
+      await userEvent.type(dialog.getByLabelText(/^Teléfono/), '123')
+      await userEvent.click(dialog.getByRole('button', { name: 'Confirmar fiado' }))
+      expect(rows).toHaveLength(0)
+      await userEvent.clear(dialog.getByLabelText(/^Teléfono/))
+      await userEvent.type(dialog.getByLabelText(/^Teléfono/), '8095551234')
+      await userEvent.click(dialog.getByRole('button', { name: 'Confirmar fiado' }))
+      expect(await dialog.findByText(alreadyRegistered('María Peña'))).toBeTruthy()
+      expect(sent).toHaveLength(0)
+      await userEvent.click(dialog.getByRole('button', { name: 'Confirmar fiado' }))
+      await waitFor(() => expect(sent).toHaveLength(1))
+      expect(rows[1]).toEqual({ customerType: 'INDIVIDUAL', fullName: 'María Peña', primaryPhone: '8095551234' })
+      expect(sent[0].body).toMatchObject({ customerId: WALK_IN, paymentCondition: 'CREDIT' })
+    })
+
+    it('al elegir a quien debe, lo avisa y lleva a cobrarle', async () => {
+      vi.stubEnv('VITE_FEATURE_CASH', 'true')
+      setup({ permissions: [...WITH_DEBTS, 'PAYMENTS_CREATE'] })
+      server.use(balances('100.00'), http.get(apiUrl('/companies/1/cash-sessions/current'),
+        () => HttpResponse.json({ success: false, message: 'No tienes un turno de caja abierto', data: null }, { status: 404 })))
+      await scanField()
+      await pickKnownCustomer()
+      expect((await screen.findByRole('link', { name: 'Cobrar deuda' })).getAttribute('href')).toMatch(/^\/cash\?q=.+/)
+    })
+  })
+
+  it('el vendedor de mostrador entra, y se le avisa si no abrió su turno', async () => {
+    vi.stubEnv('VITE_FEATURE_CASH', 'true')
+    server.use(http.get(apiUrl('/companies/1/cash-sessions/current'),
+      () => HttpResponse.json({ success: false, message: 'No tienes un turno de caja abierto', data: null }, { status: 404 })))
+    setup({ permissions: ['COMPANY_READ', 'INVOICES_READ', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'CUSTOMERS_CREATE', 'PRODUCTS_READ', 'PAYMENTS_CREATE', 'RECEIVABLES_READ'] })
+    expect(await screen.findByRole('link', { name: 'Abrir turno' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Caja y cobros' })).toBeTruthy()
   })
 
   it('quien no factura no entra', async () => {

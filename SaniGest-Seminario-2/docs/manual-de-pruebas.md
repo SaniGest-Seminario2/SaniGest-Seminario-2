@@ -2137,6 +2137,7 @@ Para ver los módulos llenos sin escribir nada, entra con uno de estos usuarios 
 | `compras@sanigest.local` | Pedro Encarnación | Encargado de compras |
 | `contador@sanigest.local` | Luisa Beltré | Contador |
 | `lector@sanigest.local` | Víctor Abreu | Consulta |
+| `vendedor@sanigest.local` | Nelson Peralta | Vendedor de mostrador |
 | `plataforma@sanigest.local` | Paula Medina | Dueña de SaniGest, sin empresa |
 
 | # | Menú | Qué hacer | Resultado |

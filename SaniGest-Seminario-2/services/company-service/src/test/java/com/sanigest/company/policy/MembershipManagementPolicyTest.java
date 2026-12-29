@@ -24,7 +24,7 @@ class MembershipManagementPolicyTest {
 
     private static final UUID ACTOR = UUID.fromString("a1a1a1a1-0000-4000-8000-000000000001");
     private static final UUID TARGET = UUID.fromString("b2b2b2b2-0000-4000-8000-000000000002");
-    private static final EnumSet<CompanyRole> OPERATIONAL = EnumSet.of(BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
+    private static final EnumSet<CompanyRole> OPERATIONAL = EnumSet.of(BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
 
     private final MembershipManagementPolicy policy = new MembershipManagementPolicy(new CompanyRoleDelegationPolicy());
 
@@ -47,7 +47,7 @@ class MembershipManagementPolicyTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
+    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
     void operationalRolesManageNobody(CompanyRole actor) {
         for (CompanyRole target : CompanyRole.values()) {
             assertFalse(policy.canManageMember(access(actor), TARGET, target), actor + "→" + target);

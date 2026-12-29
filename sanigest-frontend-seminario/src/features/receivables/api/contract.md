@@ -11,7 +11,7 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
 ## Notas del frontend
 
 - **Acceso** (`model/receivablesAccess.ts`): flag + `RECEIVABLES_READ` para la pantalla y el menú; `PAYMENTS_READ` para
-  el historial; `PAYMENTS_CREATE` (OWNER, ADMIN, CASHIER) para "Registrar cobro", y solo con saldo > 0. Sin
+  el historial; `PAYMENTS_CREATE` (OWNER, ADMIN, CASHIER, SELLER) para "Registrar cobro", y solo con saldo > 0. Sin
   `PAYMENTS_READ` el backend envía `payments: []`: la pantalla decide por el permiso ("No tienes acceso al historial de
   cobros"), nunca por la lista vacía. Los enlaces a `/invoices/:id` exigen `INVOICES_READ`.
 - **"Hoy" lo define el servidor** (`America/Santo_Domingo`): `daysOverdue`, vencida y los tramos se muestran tal cual.

@@ -137,6 +137,8 @@ enum CompanyRole {
   COMPANY_ROLE_PURCHASING_MANAGER = 5;
   COMPANY_ROLE_ACCOUNTANT = 6;
   COMPANY_ROLE_VIEWER = 7;
+  // Vendedor de mostrador: vende en el punto de venta y opera su propio turno de caja.
+  COMPANY_ROLE_SELLER = 8;
 }
 
 // Estado de la invitación (no de la entrega del correo).

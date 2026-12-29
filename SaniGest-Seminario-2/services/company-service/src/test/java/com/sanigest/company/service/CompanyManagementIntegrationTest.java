@@ -782,6 +782,32 @@ class CompanyManagementIntegrationTest {
     }
 
     @Test
+    void migrationAdmitsEveryCurrentRoleInAnExistingDatabase() {
+        // Base creada antes de SELLER: los CHECK de Hibernate solo admiten los roles de entonces.
+        for (String table : List.of("company_invitations", "company_memberships")) {
+            jdbc.execute("ALTER TABLE " + table + " DROP CONSTRAINT IF EXISTS ck_" + table + "_role, "
+                + "DROP CONSTRAINT IF EXISTS " + table + "_role_check, ADD CONSTRAINT " + table + "_role_check "
+                + "CHECK (role IN ('OWNER', 'ADMIN', 'BILLER', 'CASHIER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER')) NOT VALID");
+        }
+
+        new ResourceDatabasePopulator(new ClassPathResource("db/company-invitations.sql"),
+            new ClassPathResource("db/company-memberships.sql")).execute(dataSource);
+
+        // Invitar y aceptar escribe en las dos tablas. Un rol nuevo que falte en los scripts falla aquí.
+        var f = fixture();
+        for (CompanyRole role : CompanyRole.values()) {
+            if (role == CompanyRole.OWNER) continue;
+            String email = role.name().toLowerCase() + "@example.com";
+            UUID invitationId = invite(f, email, role);
+            UUID user = UUID.randomUUID();
+            acceptance.acceptInvitation(new AcceptCompanyInvitationCommand(invitationId, latestToken(invitationId)),
+                new CurrentUserIdentity(user, email, true));
+            assertEquals(role.name(), jdbc.queryForObject(
+                "SELECT role FROM company_memberships WHERE company_id = ? AND user_id = ?", String.class, f.id(), user));
+        }
+    }
+
+    @Test
     void concurrentDeclineAcceptRevokeAndResendHaveExactlyOneTerminalWinner() throws Exception {
         for (int round = 0; round < 5; round++) {
             var f = fixture();

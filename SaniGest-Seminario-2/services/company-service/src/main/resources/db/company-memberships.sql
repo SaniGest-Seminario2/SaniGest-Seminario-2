@@ -21,3 +21,12 @@ ALTER TABLE company_memberships
     DROP CONSTRAINT IF EXISTS ck_company_memberships_dates,
     ADD CONSTRAINT ck_company_memberships_dates
         CHECK (updated_at >= created_at);
+
+-- Roles validos. Hibernate genera company_memberships_role_check al CREAR la tabla, pero ddl-auto=update no lo actualiza
+-- cuando el enum crece (SELLER): en una base existente rechazaria el rol nuevo. Este script lo sustituye y lo mantiene.
+-- Un rol nuevo en CompanyRole se agrega tambien aqui y en company-invitations.sql.
+ALTER TABLE company_memberships
+    DROP CONSTRAINT IF EXISTS company_memberships_role_check,
+    DROP CONSTRAINT IF EXISTS ck_company_memberships_role,
+    ADD CONSTRAINT ck_company_memberships_role
+        CHECK (role IN ('OWNER', 'ADMIN', 'BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'));

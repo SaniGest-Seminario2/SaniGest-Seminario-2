@@ -39,6 +39,7 @@ def test_the_documented_matrix_was_read():
     ("OWNER", FULL), ("ADMIN", FULL), ("ACCOUNTANT", FULL), ("VIEWER", FULL),
     ("BILLER", COMMON | BILLING | SALES),
     ("CASHIER", COMMON | BILLING),
+    ("SELLER", COMMON | BILLING),
     ("PURCHASING_MANAGER", COMMON | {"costo_y_margen"}),
 ])
 def test_tools_offered_to_each_role(role, tools):
@@ -66,7 +67,7 @@ async def test_every_offered_tool_works_and_leaks_no_personal_data(role):
         assert "no disponible" not in sent, tool.name
 
 
-@pytest.mark.parametrize("role", ["CASHIER", "BILLER"])
+@pytest.mark.parametrize("role", ["CASHIER", "BILLER", "SELLER"])
 async def test_costs_never_reach_roles_without_the_permission(role):
     for name in ("buscar_productos", "precio_y_existencias", "resumen_del_dia"):
         tool = next(t for t in TOOLS if t.name == name)
@@ -118,7 +119,12 @@ def test_a_denied_cashier_gets_close_alternatives():
 
 
 @pytest.mark.parametrize("role, included, excluded", [
-    ("CASHIER", {"registrar_cobro", "abrir_caja"}, {"crear_factura", "invitar_usuario", "registrar_movimiento"}),
+    (
+        "CASHIER",
+        {"registrar_cobro", "abrir_caja"},
+        {"crear_factura", "fiar", "invitar_usuario", "registrar_movimiento"},
+    ),
+    ("SELLER", {"punto_de_venta", "fiar", "abrir_caja", "registrar_cobro"}, {"crear_producto", "invitar_usuario"}),
     ("BILLER", {"crear_factura", "crear_cliente"}, {"registrar_cobro", "invitar_usuario"}),
     ("VIEWER", set(), {a.id for a in help_guide.ARTICLES}),
 ])

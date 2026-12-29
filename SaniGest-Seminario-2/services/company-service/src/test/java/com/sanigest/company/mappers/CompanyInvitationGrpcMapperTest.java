@@ -43,6 +43,7 @@ class CompanyInvitationGrpcMapperTest {
         "COMPANY_ROLE_ADMIN,              ADMIN",
         "COMPANY_ROLE_BILLER,             BILLER",
         "COMPANY_ROLE_CASHIER,            CASHIER",
+        "COMPANY_ROLE_SELLER,             SELLER",
         "COMPANY_ROLE_PURCHASING_MANAGER, PURCHASING_MANAGER",
         "COMPANY_ROLE_ACCOUNTANT,         ACCOUNTANT",
         "COMPANY_ROLE_VIEWER,             VIEWER",

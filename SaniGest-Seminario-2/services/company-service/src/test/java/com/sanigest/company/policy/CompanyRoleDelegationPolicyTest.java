@@ -32,7 +32,7 @@ class CompanyRoleDelegationPolicyTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CompanyRole.class, names = {"ADMIN", "BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
+    @EnumSource(value = CompanyRole.class, names = {"ADMIN", "BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
     void ownerCanDelegateEveryRoleExceptOwner(CompanyRole target) {
         assertTrue(policy.canDelegate(OWNER, target));
         assertDoesNotThrow(() -> policy.requireDelegableRole(OWNER, target));
@@ -55,14 +55,14 @@ class CompanyRoleDelegationPolicyTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
+    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
     void adminCanDelegateOperationalRoles(CompanyRole target) {
         assertTrue(policy.canDelegate(ADMIN, target));
         assertDoesNotThrow(() -> policy.requireDelegableRole(ADMIN, target));
     }
 
     @ParameterizedTest
-    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
+    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
     void operationalRolesCannotDelegateAnything(CompanyRole actor) {
         assertEquals(Set.of(), policy.getDelegableRoles(actor));
         for (CompanyRole target : EnumSet.complementOf(EnumSet.of(OWNER))) {
@@ -74,8 +74,8 @@ class CompanyRoleDelegationPolicyTest {
 
     @Test
     void exactDelegableSets() {
-        assertEquals(Set.of(ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER), policy.getDelegableRoles(OWNER));
-        assertEquals(Set.of(BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER), policy.getDelegableRoles(ADMIN));
+        assertEquals(Set.of(ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER), policy.getDelegableRoles(OWNER));
+        assertEquals(Set.of(BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER), policy.getDelegableRoles(ADMIN));
     }
 
     @Test

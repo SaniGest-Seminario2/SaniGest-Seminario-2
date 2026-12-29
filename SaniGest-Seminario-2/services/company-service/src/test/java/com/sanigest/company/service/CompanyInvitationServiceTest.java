@@ -155,7 +155,7 @@ class CompanyInvitationServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
+    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
     void rolesWithoutMembersInviteAreDenied(CompanyRole actorRole) {
         givenMembership(COMPANY_ID, actorRole, MembershipStatus.ACTIVE);
         var e = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));

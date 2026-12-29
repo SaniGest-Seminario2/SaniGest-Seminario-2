@@ -80,7 +80,7 @@ Piezas:
 
 | Acción | Permiso | Roles |
 |---|---|---|
-| Abrir, cobrar, cerrar y ver los turnos propios | `PAYMENTS_CREATE` | OWNER, ADMIN, CASHIER |
+| Abrir, cobrar, cerrar y ver los turnos propios | `PAYMENTS_CREATE` | OWNER, ADMIN, CASHIER, SELLER |
 | Arqueo del turno de otro cajero, si venció o no tiene vencimiento | `PAYMENTS_CREATE` y `CASH_SESSIONS_READ` | OWNER, ADMIN |
 | Ver los turnos de todos los cajeros (`/cash/sessions`, filtro `cashierId`) | `CASH_SESSIONS_READ` (nuevo) | OWNER, ADMIN, ACCOUNTANT |
 

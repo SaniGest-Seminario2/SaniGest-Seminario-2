@@ -21,17 +21,17 @@ export function RootRedirect() {
 }
 
 /**
- * Inicio según lo que hace cada rol: dashboard (OWNER, ADMIN, ACCOUNTANT, VIEWER), caja (CASHIER), facturación (BILLER)
- * o compras (PURCHASING_MANAGER). Decide por permisos, no por el nombre del rol. Sin ninguno, "Empresa y equipo".
+ * Inicio según lo que hace cada rol: dashboard (OWNER, ADMIN, ACCOUNTANT, VIEWER), punto de venta (SELLER: vende y cobra), caja
+ * (CASHIER), facturación (BILLER) o compras (PURCHASING_MANAGER). Decide por permisos, no por el nombre del rol. Sin ninguno, "Empresa y equipo".
  */
 function HomeRedirect() {
   const { isLoading } = useActivePermissions()
   const dashboard = useDashboardAccess().canRead
   const cash = useCashAccess().canOperate
-  const invoices = useInvoicesAccess().canRead
+  const { canRead: invoices, canCreate: sells } = useInvoicesAccess()
   const purchases = usePurchasesAccess().canRead
   if (isLoading) return <Spinner />
-  const home = dashboard ? '/dashboard' : cash ? '/cash' : invoices ? '/invoices' : purchases ? '/purchases' : '/team'
+  const home = dashboard ? '/dashboard' : cash && sells ? '/pos' : cash ? '/cash' : invoices ? '/invoices' : purchases ? '/purchases' : '/team'
   return <Navigate to={home} replace />
 }
 

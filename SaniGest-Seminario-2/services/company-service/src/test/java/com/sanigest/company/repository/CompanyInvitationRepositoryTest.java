@@ -397,8 +397,8 @@ class CompanyInvitationRepositoryTest {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
         }
-        // 5 originales + ck_company_invitations_resend + _declined_fields + _status (reemplaza el CHECK de Hibernate).
-        assertEquals(8, jdbc.queryForObject(
+        // 5 originales + ck_company_invitations_resend + _declined_fields + _status y _role (reemplazan los CHECK de Hibernate).
+        assertEquals(9, jdbc.queryForObject(
             "SELECT count(*) FROM pg_constraint WHERE conrelid = 'company_invitations'::regclass AND conname LIKE 'ck_company_invitations_%'",
             Integer.class));
         assertEquals(1, jdbc.queryForObject(

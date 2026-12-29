@@ -81,6 +81,7 @@ gateway (cada servicio aplica sus reglas y analítica se llena por los eventos):
   | `admin@sanigest.local` | ADMIN |
   | `facturador@sanigest.local` | BILLER |
   | `cajero@sanigest.local` | CASHIER |
+  | `vendedor@sanigest.local` | SELLER |
   | `compras@sanigest.local` | PURCHASING_MANAGER |
   | `contador@sanigest.local` | ACCOUNTANT |
   | `lector@sanigest.local` | VIEWER |

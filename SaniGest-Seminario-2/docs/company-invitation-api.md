@@ -28,7 +28,7 @@ Content-Type: application/json
 |---|---|
 | `companyId` (ruta) | Entero positivo de 64 bits. Es la única fuente del identificador de empresa. |
 | `email` | Obligatorio, de tipo texto, con un máximo de 254 caracteres y validado con `@ValidEmail` (la misma regla del resto del sistema). Company Service lo normaliza (recorta espacios y lo pasa a minúsculas). |
-| `role` | Obligatorio y de tipo texto. Uno de `OWNER`, `ADMIN`, `BILLER`, `CASHIER`, `PURCHASING_MANAGER`, `ACCOUNTANT`, `VIEWER`. `OWNER` se reenvía y lo rechaza Company Service con 400. |
+| `role` | Obligatorio y de tipo texto. Uno de `OWNER`, `ADMIN`, `BILLER`, `CASHIER`, `SELLER`, `PURCHASING_MANAGER`, `ACCOUNTANT`, `VIEWER`. `OWNER` se reenvía y lo rechaza Company Service con 400. |
 | Cualquier otra propiedad | Se rechaza con 400 (`<campo>: campo no permitido`). Incluye `companyId`, `invitedBy`, `status`, `token`, `tokenHash`, `expiresAt`, etc. |
 
 **Política de propiedades desconocidas.** El Gateway mantiene la configuración global de Jackson, que ignora propiedades desconocidas, y por eso `POST /companies` no cambia. En este endpoint el cuerpo se decodifica como un objeto JSON y el DTO `CreateInvitationBody` se construye **solo** con `email` y `role`. Cualquier otra clave se rechaza explícitamente, así que no puede haber asignación masiva aunque cambie la configuración de Jackson.
@@ -97,7 +97,7 @@ service CompanyService {
 enum CompanyRole {
   COMPANY_ROLE_UNSPECIFIED = 0;  COMPANY_ROLE_OWNER = 1;  COMPANY_ROLE_ADMIN = 2;
   COMPANY_ROLE_BILLER = 3;       COMPANY_ROLE_CASHIER = 4; COMPANY_ROLE_PURCHASING_MANAGER = 5;
-  COMPANY_ROLE_ACCOUNTANT = 6;   COMPANY_ROLE_VIEWER = 7;
+  COMPANY_ROLE_ACCOUNTANT = 6;   COMPANY_ROLE_VIEWER = 7; COMPANY_ROLE_SELLER = 8;
 }
 
 enum InvitationStatus {
@@ -184,8 +184,8 @@ Toda la autorización ocurre en Company Service, en `CompanyInvitationService`. 
 
 | Actor | Roles delegables |
 |---|---|
-| OWNER | ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER |
-| ADMIN | BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER |
+| OWNER | ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER |
+| ADMIN | BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER |
 | Otros | Ninguno |
 
 - OWNER nunca es asignable (400). La autoinvitación se rechaza (400).

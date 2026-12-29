@@ -202,6 +202,7 @@ describe('inicio según el rol', () => {
   it.each([
     ['ACCOUNTANT', [...READS, 'REPORTS_READ', 'EXPENSES_READ', 'CASH_SESSIONS_READ'], '/dashboard'],
     ['CASHIER', [...READS, 'PAYMENTS_CREATE'], '/cash'],
+    ['SELLER', [...READS, 'PAYMENTS_CREATE', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'PRODUCTS_READ'], '/pos'],
     ['BILLER', [...READS, 'INVOICES_CREATE'], '/invoices'],
     ['PURCHASING_MANAGER', ['COMPANY_READ', 'PURCHASES_READ'], '/purchases'],
     ['sin módulos', ['COMPANY_READ'], '/team/company'],

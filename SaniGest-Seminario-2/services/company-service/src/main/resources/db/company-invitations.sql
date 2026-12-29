@@ -63,3 +63,10 @@ ALTER TABLE company_invitations
 CREATE INDEX IF NOT EXISTS idx_company_invitations_email_pending
     ON company_invitations (email, expires_at)
     WHERE status = 'PENDING';
+
+-- Roles validos: el mismo caso que el estado (company_invitations_role_check). Ver company-memberships.sql.
+ALTER TABLE company_invitations
+    DROP CONSTRAINT IF EXISTS company_invitations_role_check,
+    DROP CONSTRAINT IF EXISTS ck_company_invitations_role,
+    ADD CONSTRAINT ck_company_invitations_role
+        CHECK (role IN ('OWNER', 'ADMIN', 'BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'));

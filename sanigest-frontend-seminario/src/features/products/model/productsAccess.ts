@@ -20,8 +20,8 @@ export type ProductsAccess = {
 
 /**
  * Único lugar que decide el acceso a productos y servicios (Company Service: `PRODUCTS_READ` lo tienen todos los roles;
- * `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER; `PRODUCTS_COST_READ`, todos menos BILLER y
- * CASHIER). Solo oculta: el backend autoriza cada operación y omite los costos.
+ * `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER; `PRODUCTS_COST_READ`, todos menos BILLER,
+ * CASHIER y SELLER). Solo oculta: el backend autoriza cada operación y omite los costos.
  */
 export function useProductsAccess(): ProductsAccess {
   const canReadProducts = usePermission('PRODUCTS_READ')

@@ -33,9 +33,9 @@ Ya existían en Company Service ([company-rbac.md](company-rbac.md)):
 
 | Acción | Permiso | Roles |
 |---|---|---|
-| Listado y ficha | `INVOICES_READ` | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
+| Listado y ficha | `INVOICES_READ` | OWNER, ADMIN, BILLER, CASHIER, SELLER, ACCOUNTANT, VIEWER |
 | Totales del listado (sin él, `summary: null`) | `SALES_READ` | OWNER, ADMIN, BILLER, ACCOUNTANT, VIEWER |
-| Crear | `INVOICES_CREATE` | OWNER, ADMIN, BILLER |
+| Crear | `INVOICES_CREATE` | OWNER, ADMIN, BILLER, SELLER |
 | Editar un borrador (y emitirlo) | `INVOICES_CREATE` | Igual que crear |
 | Corregir o anular una emitida con una [nota de crédito](credit-note-api.md) | `INVOICES_CANCEL` | OWNER, ADMIN |
 
