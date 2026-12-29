@@ -10,6 +10,7 @@ import { ListPanel } from '@/shared/components/ListPanel'
 import { RecordLink } from '@/shared/components/RecordLink'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
@@ -25,32 +26,28 @@ import {
   type InvoicesTotals, type InvoiceStatusFilter, type InvoiceSummary, type PaymentCondition,
 } from './model/types'
 import styles from './InvoicesListPage.module.css'
+import { INVOICES_TITLE, INVOICES_DESCRIPTION, MOCK_BADGE, EMPTY, RANGE_ERROR, SEARCH_PLACEHOLDER, DRAFTS_DONT_COUNT } from './model/texts'
 
-export const INVOICES_TITLE = 'Facturación'
-export const INVOICES_DESCRIPTION = 'Consulta la información de facturación.'
-export const MOCK_BADGE = 'Datos de prueba'
-export const EMPTY = 'No hay facturas para mostrar'
-export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
-/** El servidor busca en el número, el NCF y el nombre del cliente, sin acentos ni mayúsculas. */
-export const SEARCH_PLACEHOLDER = 'Buscar número, NCF o cliente'
-export const DRAFTS_DONT_COUNT = 'Los borradores no suman'
+const t = translator('invoices')
+const common = translator('common')
+const doc = translator('documents')
 const PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de facturas no está disponible en este momento.'
+const NOT_AVAILABLE = t('listUnavailable')
 
 type Filters = { status: InvoiceStatusFilter; paymentCondition: PaymentCondition }
 const FILTERS = { status: STATUS_FILTERS, paymentCondition: PAYMENT_CONDITIONS } as const
 const DATES = ['from', 'to'] as const
-const STATUS_OPTIONS = [{ value: '', label: 'Todos' }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
+const STATUS_OPTIONS = [{ value: '', label: common('all') }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
 const CONDITION_OPTIONS = [
-  { value: '', label: 'Todas las condiciones' }, ...PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] })),
+  { value: '', label: doc('allConditions') }, ...PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] })),
 ]
 
 const COLUMNS: readonly Column<InvoiceSummary>[] = [
-  { key: 'number', header: 'Número', render: (i) => <RecordLink to={`/invoices/${i.id}`}>{i.number}</RecordLink> },
-  { key: 'customer', header: 'Cliente', render: (i) => i.customerName },
-  { key: 'issueDate', header: 'Emisión', render: (i) => formatBusinessDate(i.issueDate) },
-  { key: 'total', header: 'Total', align: 'end', render: (i) => formatMoney(i.total) },
-  { key: 'status', header: 'Estado', render: (i) => (
+  { key: 'number', header: doc('number'), render: (i) => <RecordLink to={`/invoices/${i.id}`}>{i.number}</RecordLink> },
+  { key: 'customer', header: doc('customer'), render: (i) => i.customerName },
+  { key: 'issueDate', header: t('issued'), render: (i) => formatBusinessDate(i.issueDate) },
+  { key: 'total', header: doc('total'), align: 'end', render: (i) => formatMoney(i.total) },
+  { key: 'status', header: doc('status'), render: (i) => (
     <>
       <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled(i)} />
       {/* Aceptada es lo normal: solo se muestra lo que falta o hay que resolver. */}
@@ -81,29 +78,29 @@ function InvoicesListPage() {
     <>
       <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION}
         actions={<>
-          <LinkButton to={QUOTES_PATH}>Cotizaciones</LinkButton>
-          <LinkButton to={RECURRING_PATH}>Recurrentes</LinkButton>
+          <LinkButton to={QUOTES_PATH}>{t('quotes')}</LinkButton>
+          <LinkButton to={RECURRING_PATH}>{t('recurring')}</LinkButton>
           <CreateAction canCreate={canCreate} blockedReason={createBlockedReason} fromList={fromList} />
         </>} />
       {canSeeTotals && <Summary summary={rangeError ? undefined : data?.summary ?? undefined} draftsOnly={list.filters.status === 'DRAFT'} />}
       <ListPanel
-        caption="Facturas"
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar' }}
+        caption={t('invoices')}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: common('search') }}
         filter={[
           {
-            label: 'Estado', value: list.filters.status ?? '', options: STATUS_OPTIONS,
+            label: doc('status'), value: list.filters.status ?? '', options: STATUS_OPTIONS,
             onChange: (value) => list.setFilter('status', value === '' ? undefined : (value as InvoiceStatusFilter)),
           },
           {
-            label: 'Condición', value: list.filters.paymentCondition ?? '', options: CONDITION_OPTIONS,
+            label: doc('condition'), value: list.filters.paymentCondition ?? '', options: CONDITION_OPTIONS,
             onChange: (value) => list.setFilter('paymentCondition', value === '' ? undefined : (value as PaymentCondition)),
           },
         ]}
         extraFilters={(
           <>
-            <label>Desde <input type="date" value={from ?? ''} max={to}
+            <label>{common('from')} <input type="date" value={from ?? ''} max={to}
               onChange={(event) => list.setDate('from', event.target.value || undefined)} /></label>
-            <label>Hasta <input type="date" value={to ?? ''} min={from}
+            <label>{common('to')} <input type="date" value={to ?? ''} min={from}
               onChange={(event) => list.setDate('to', event.target.value || undefined)} /></label>
           </>
         )}
@@ -112,7 +109,7 @@ function InvoicesListPage() {
         note={featureFlags.mockInvoices && <Badge tone="info">{MOCK_BADGE}</Badge>}
         columns={COLUMNS}
         rowKey={(i) => i.id}
-        actions={(i) => <LinkButton to={`/invoices/${i.id}`} state={fromList}>Ver detalle</LinkButton>}
+        actions={(i) => <LinkButton to={`/invoices/${i.id}`} state={fromList}>{common('viewDetail')}</LinkButton>}
         data={rangeError ? undefined : data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error, { 404: NOT_AVAILABLE }) : null}
@@ -132,7 +129,7 @@ function InvoicesListPage() {
  * (el servidor respondería 403 al guardar).
  */
 function CreateAction({ canCreate, blockedReason, fromList }: { canCreate: boolean; blockedReason: string | null; fromList: FromList }) {
-  if (canCreate) return <LinkButton variant="primary" to="/invoices/new" state={fromList}>+ Nueva factura</LinkButton>
+  if (canCreate) return <LinkButton variant="primary" to="/invoices/new" state={fromList}>{t('newInvoiceAction')}</LinkButton>
   return blockedReason ? <p className={styles.blocked} role="note">{blockedReason}</p> : null
 }
 
@@ -146,10 +143,10 @@ function Summary({ summary, draftsOnly }: { summary: InvoicesTotals | undefined;
     <>
       <div className={draftsOnly ? styles.muted : undefined} aria-describedby={draftsOnly ? 'borradores-no-suman' : undefined}>
         <Indicators items={[
-          { label: 'Facturado', value: money(summary?.invoiced) },
-          { label: 'Cobrado', value: money(summary?.collected) },
-          { label: 'Pendiente', value: money(summary?.outstanding) },
-          { label: 'Facturas emitidas', value: summary?.count },
+          { label: t('invoiced'), value: money(summary?.invoiced) },
+          { label: doc('collected'), value: money(summary?.collected) },
+          { label: doc('outstanding'), value: money(summary?.outstanding) },
+          { label: t('issuedInvoices'), value: summary?.count },
         ]} />
       </div>
       {draftsOnly && <p id="borradores-no-suman" className={styles.note}>{DRAFTS_DONT_COUNT}</p>}

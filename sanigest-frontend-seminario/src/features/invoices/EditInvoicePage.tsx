@@ -6,20 +6,21 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useGetQuoteQuery } from '@/features/quotes/api/quotesApi'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetInvoiceQuery, useLazyGetInvoiceQuery, useUpdateInvoiceMutation } from './api/invoicesApi'
 import { InvoiceForm, type InvoiceSubmit } from './InvoiceForm'
 import { InvoicesGuard } from './InvoicesGuard'
-import { INVOICES_TITLE } from './InvoicesListPage'
+import { ALREADY_ISSUED, INVOICES_TITLE, UNCERTAIN } from './model/texts'
 import { toInvoiceRequest } from './model/mappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from './model/schemas'
 import type { InvoiceDetail, InvoiceLine } from './model/types'
-import { UNCERTAIN } from './NewInvoicePage'
 
-const NOT_FOUND = 'Esta factura no existe o ya no está disponible.'
-export const ALREADY_ISSUED = 'Esta factura ya fue emitida y no puede editarse.'
-const USE_DISCOUNT = 'Para rebajarlo, usa el descuento.'
+const t = translator('invoices')
+const common = translator('common')
+
+const NOT_FOUND = t('notFound')
 const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((l) => [l.productId, l.unitPrice]))
 
 export function EditInvoiceRoute() {
@@ -39,7 +40,7 @@ function EditInvoicePage({ id }: { id: string }) {
   const issued = (
     <Alert variant="error">
       <p>{ALREADY_ISSUED}</p>
-      <LinkButton to={detailPath} state={{ from: listPath }}>Ver detalle</LinkButton>
+      <LinkButton to={detailPath} state={{ from: listPath }}>{common('viewDetail')}</LinkButton>
     </Alert>
   )
   const editor = useRecordEditor<InvoiceDetail, InvoiceFormValues, InvoiceSubmit>({
@@ -53,7 +54,7 @@ function EditInvoicePage({ id }: { id: string }) {
     uncertainNotice: (
       <Alert variant="error">
         <p>{UNCERTAIN}</p>
-        <LinkButton to={listPath}>Revisar el listado</LinkButton>
+        <LinkButton to={listPath}>{common('checkList')}</LinkButton>
       </Alert>
     ),
     detailPath,
@@ -64,9 +65,9 @@ function EditInvoicePage({ id }: { id: string }) {
   const quote = useGetQuoteQuery(quoteRef ? { companyId, id: quoteRef.id } : skipToken)
   // Los de la cotización, o los que ya tiene un borrador recurrente (igual que Billing al guardar).
   const agreed = useMemo(() => {
-    if (quote.data) return { prices: pricesOf(quote.data.lines), hint: `Precio cotizado en ${quote.data.number}. ${USE_DISCOUNT}` }
+    if (quote.data) return { prices: pricesOf(quote.data.lines), hint: t('quotedPrice', { number: quote.data.number }) }
     if (!editor.record?.recurringInvoiceId) return undefined
-    return { prices: pricesOf(editor.record.lines), hint: `Precio de la factura recurrente. ${USE_DISCOUNT}` }
+    return { prices: pricesOf(editor.record.lines), hint: t('recurringPrice') }
   }, [quote.data, editor.record])
 
   let content

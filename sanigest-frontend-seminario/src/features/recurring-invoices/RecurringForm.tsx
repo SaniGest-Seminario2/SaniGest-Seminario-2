@@ -14,15 +14,19 @@ import { SaleLinesFields } from '@/features/invoices/SaleLinesFields'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Button, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import { recurringSchema, toRecurringFormValues, type RecurringFormOutput, type RecurringFormValues } from './model/form'
 import { FREQUENCIES, FREQUENCY_LABELS, type RecurringDetail } from './model/types'
+import { PRICES_NOTE } from './model/texts'
 
-export const PRICES_NOTE = 'Al guardar se toman los precios actuales del catálogo. Se mantienen en cada factura hasta que vuelvas a editarla.'
-const NEXT_DATE_HINT = 'Las siguientes se crean el mismo día del mes, o el último si el mes es más corto.'
-const END_DATE_HINT = 'Déjala vacía si no tiene fin.'
+const t = translator('recurring')
+const common = translator('common')
+const doc = translator('documents')
+const NEXT_DATE_HINT = t('nextDateHint')
+const END_DATE_HINT = t('endDateHint')
 
 type Props = {
   companyId: number
@@ -53,9 +57,9 @@ export function RecurringForm({ companyId, recurring, onSubmit, onCancel, notice
         <FormNotice>{notice}</FormNotice>
         <form onSubmit={(event) => void handleSubmit(send)(event)} noValidate>
           <div className={styles.heading}>
-            <h2>{recurring ? 'Editar factura recurrente' : 'Nueva factura recurrente'}</h2>
+            <h2>{recurring ? t('edit') : t('new')}</h2>
           </div>
-          <h3>Información general</h3>
+          <h3>{doc('generalInfo')}</h3>
           <div className={styles.general}>
             <Controller control={control} name="customerId" render={({ field }) => (
               <CustomerPicker companyId={companyId} currentName={recurring?.customerName ?? null} {...field} error={errors.customerId?.message}
@@ -64,19 +68,19 @@ export function RecurringForm({ companyId, recurring, onSubmit, onCancel, notice
             {recurring && customerId === recurring.customerId && (
               <InactiveCustomerNote companyId={companyId} id={recurring.customerId} name={recurring.customerName} />
             )}
-            <SelectField label="Frecuencia" required options={FREQUENCIES.map((value) => ({ value, label: FREQUENCY_LABELS[value] }))}
+            <SelectField label={t('frequency')} required options={FREQUENCIES.map((value) => ({ value, label: FREQUENCY_LABELS[value] }))}
               {...register('frequency')} error={errors.frequency?.message} />
-            <TextField label="Próxima factura" type="date" required min={todayIso()} hint={NEXT_DATE_HINT} {...register('nextDate')}
+            <TextField label={t('nextInvoice')} type="date" required min={todayIso()} hint={NEXT_DATE_HINT} {...register('nextDate')}
               error={errors.nextDate?.message} />
-            <TextField label="Fecha de fin" type="date" min={nextDate || todayIso()} hint={END_DATE_HINT} {...register('endDate')}
+            <TextField label={t('endDate')} type="date" min={nextDate || todayIso()} hint={END_DATE_HINT} {...register('endDate')}
               error={errors.endDate?.message} />
-            <SelectField label="Condición de pago" required options={PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] }))}
+            <SelectField label={doc('paymentCondition')} required options={PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] }))}
               {...register('paymentCondition')} error={errors.paymentCondition?.message} />
             {paymentCondition === 'CREDIT' && (
-              <SelectField label="Días para pagar" required options={creditTermOptions(Number(initialValues.creditDays))} {...register('creditDays')}
+              <SelectField label={t('creditDays')} required options={creditTermOptions(Number(initialValues.creditDays))} {...register('creditDays')}
                 error={errors.creditDays?.message} />
             )}
-            <SelectField label="Tipo de ingreso" required options={INCOME_TYPE_OPTIONS} hint={INCOME_TYPE_HINT} {...register('incomeType')}
+            <SelectField label={doc('incomeType')} required options={INCOME_TYPE_OPTIONS} hint={INCOME_TYPE_HINT} {...register('incomeType')}
               error={errors.incomeType?.message} />
           </div>
 
@@ -84,21 +88,21 @@ export function RecurringForm({ companyId, recurring, onSubmit, onCancel, notice
             stocks={stocks} onStocks={setStocks} />
 
           <div className={styles.notes}>
-            <TextAreaField label="Observaciones" placeholder="Aparecen en cada factura. Ej.: Alquiler del local 2..." rows={3} maxLength={NOTES_MAX}
+            <TextAreaField label={doc('remarks')} placeholder={t('remarksPlaceholder')} rows={3} maxLength={NOTES_MAX}
               {...register('notes')} error={errors.notes?.message} />
           </div>
 
-          <dl className={styles.totals} aria-label="Totales" aria-live="polite">
-            <div><dt>Subtotal bruto</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
-            <div><dt>Descuento</dt><dd>{formatMoney(totals.discount)}</dd></div>
+          <dl className={styles.totals} aria-label={doc('totals')} aria-live="polite">
+            <div><dt>{doc('grossSubtotal')}</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
+            <div><dt>{doc('discount')}</dt><dd>{formatMoney(totals.discount)}</dd></div>
             <div><dt>ITBIS</dt><dd>{formatMoney(totals.itbis)}</dd></div>
-            <div className={styles.total}><dt>Total de cada factura</dt><dd>{formatMoney(totals.total)}</dd></div>
+            <div className={styles.total}><dt>{t('eachTotal')}</dt><dd>{formatMoney(totals.total)}</dd></div>
           </dl>
           <p className={styles.note}>{PRICES_NOTE}</p>
 
           <div className={styles.actions}>
-            <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
-            <Button type="submit" loading={saving} loadingText="Guardando…">Guardar</Button>
+            <Button variant="secondary" onClick={onCancel} disabled={saving}>{common('cancel')}</Button>
+            <Button type="submit" loading={saving} loadingText={common('saving')}>{common('save')}</Button>
           </div>
         </form>
         <UnsavedChangesDialog when={isDirty} />

@@ -8,6 +8,7 @@ import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { LEAVE_CONFIRMED } from '@/shared/lib/unsavedChanges'
 import { Alert, Button, LinkButton, PageHeader } from '@/shared/ui'
@@ -15,10 +16,13 @@ import { useCreateQuoteMutation } from './api/quotesApi'
 import { QUOTE_FORM_FIELDS, toQuoteRequest, type QuoteFormOutput, type QuoteFormValues } from './model/form'
 import { quotePath, QUOTES_PATH } from './model/types'
 import { QuoteForm } from './QuoteForm'
-import { QUOTES_TITLE } from './QuotesListPage'
+import { QUOTES_TITLE } from './model/texts'
 
-const FORBIDDEN = 'No tienes permiso para crear cotizaciones en esta empresa.'
-const UNCERTAIN = 'No sabemos si se guardó la cotización: la conexión tardó demasiado. Vuelve a intentarlo (no se duplicará) o revisa el listado.'
+const t = translator('quotes')
+const common = translator('common')
+
+const FORBIDDEN = t('forbidden')
+const UNCERTAIN = t('uncertain')
 
 export function NewQuoteRoute() {
   return <InvoicesGuard need="create"><NewQuotePage /></InvoicesGuard>
@@ -45,8 +49,8 @@ function NewQuotePage() {
         setNotice(
           <Alert variant="error">
             <p>{UNCERTAIN}</p>
-            <Button onClick={() => void submit(values, setError)}>Reintentar</Button>
-            <LinkButton to={listPath}>Revisar el listado</LinkButton>
+            <Button onClick={() => void submit(values, setError)}>{common('retry')}</Button>
+            <LinkButton to={listPath}>{common('checkList')}</LinkButton>
           </Alert>,
         )
         return

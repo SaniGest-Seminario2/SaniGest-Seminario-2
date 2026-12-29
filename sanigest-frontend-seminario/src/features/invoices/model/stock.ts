@@ -1,4 +1,7 @@
+import { translator } from '@/shared/i18n'
 import { addQuantities, compareQuantities, formatQuantity, normalizeQuantity } from '@/shared/lib/quantity'
+
+const t = translator('invoices')
 
 /**
  * Existencias de los productos de las líneas: `null` si el artículo no las controla (servicios o productos sin
@@ -7,8 +10,8 @@ import { addQuantities, compareQuantities, formatQuantity, normalizeQuantity } f
 export type StockByProduct = Readonly<Record<string, string | null>>
 
 /** Mismo texto que Billing Service (`InvoiceFacade.INSUFFICIENT_STOCK`). */
-export const insufficientStock = (available: string) => `Existencias insuficientes: disponibles ${formatQuantity(available)}`
-export const availableHint = (available: string) => `Disponible: ${formatQuantity(available)}`
+export const insufficientStock = (available: string) => t('insufficientStock', { available: formatQuantity(available) })
+export const availableHint = (available: string) => t('available', { available: formatQuantity(available) })
 
 /** Suma de lo pedido por producto, con todas sus líneas. Las cantidades no válidas no cuentan (las marca el esquema). */
 export function requestedByProduct(lines: readonly { productId: string; quantity: string }[]): Map<string, string> {

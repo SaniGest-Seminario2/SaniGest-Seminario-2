@@ -16,10 +16,9 @@ import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createQuotesHandlers, mockQuoteId, resetQuotesMock } from '@/mocks/quotes'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { NOT_EDITABLE } from './EditQuotePage'
+import { NOT_EDITABLE, CHANGED, EXPIRED_NOTE } from './model/texts'
 import { DEFAULT_VALIDITY_DAYS, PAST_DATE } from './model/form'
 import { quotePath } from './model/types'
-import { CHANGED, EXPIRED_NOTE } from './QuoteDetailPage'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {

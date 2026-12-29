@@ -10,6 +10,7 @@ import { ListPanel } from '@/shared/components/ListPanel'
 import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { usePrintTranslator } from '@/shared/i18n/usePrintTranslator'
 import { subtractMoney } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { printSection } from '@/shared/lib/printSection'
@@ -24,7 +25,7 @@ import { WARNING_MS } from './model/sessionTime'
 import {
   ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, CLOSING_TITLE, collected,
   COUNT_FIRST, COUNT_LABEL, EXPIRED_NOTICE, expiresSoon, EXTEND_LABEL, extended, formatTime, MOCK_BADGE, NO_COLLECTIONS,
-  NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, RECEIPT_TITLE, SEARCH_PLACEHOLDER, SESSION_EXPIRED,
+  NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER, SESSION_EXPIRED,
   SESSION_NOT_OPEN,
 } from './model/texts'
 import { differenceTone } from './model/cashMath'
@@ -161,6 +162,9 @@ function Pairs({ items }: { items: readonly [string, ReactNode][] }) {
  * Los importes son los del servidor.
  */
 function Receipt({ result: { collection: c, invoice } }: { result: CreateCollectionResponse }) {
+  // El recibo se le entrega al cliente: en el papel, español.
+  const t = usePrintTranslator('cash')
+  const doc = usePrintTranslator('documents')
   const ref = useRef<HTMLDivElement>(null)
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canReadReceivables } = useCashAccess()
@@ -170,7 +174,7 @@ function Receipt({ result: { collection: c, invoice } }: { result: CreateCollect
     <ul className={styles.tenders} aria-label={t('receiptTendersLabel')}>
       {c.tenders.map((tender, i) => (
         <li key={i}>
-          {t('tenderLine', { method: TENDER_METHOD_LABELS[tender.method], amount: formatMoney(tender.amount) })}
+          {t('tenderLine', { method: doc(`method_${tender.method}`), amount: formatMoney(tender.amount) })}
           {tender.reference && <span className={styles.muted}>{t('tenderReference', { reference: tender.reference })}</span>}
           {tender.paymentId && <span className={styles.muted}>{t('tenderPayment', { number: numberOf(tender.paymentId) ?? '…' })}</span>}
         </li>
@@ -179,7 +183,7 @@ function Receipt({ result: { collection: c, invoice } }: { result: CreateCollect
   )
   return (
     <div ref={ref}><Panel as="article" className={styles.panel} aria-labelledby="cash-receipt-title">
-      <h2 id="cash-receipt-title">{RECEIPT_TITLE}</h2>
+      <h2 id="cash-receipt-title">{t('receiptTitle')}</h2>
       <Pairs items={[
         [t('receipt'), c.number], [t('invoice'), c.invoiceNumber], [t('customer'), c.customerName],
         [t('receiptTenders'), tenders], [t('received'), formatMoney(c.received)], [t('applied'), formatMoney(c.applied)],

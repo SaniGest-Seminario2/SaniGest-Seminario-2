@@ -3,6 +3,10 @@ import type { AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import type { Amounts } from '@/shared/lib/decimal'
 import type { ProductType, ProductUnit } from '@/features/products/model/types'
+import { translator } from '@/shared/i18n'
+
+const t = translator('invoices')
+const doc = translator('documents')
 
 /**
  * Contrato de facturación (billing-service). Ver ../api/contract.md: si cambia algo, se actualizan este
@@ -188,29 +192,29 @@ export const STATUS_FILTERS = ['DRAFT', ...PAYMENT_STATUSES] as const satisfies 
 export const RECEIPT_TYPES = ['CONSUMIDOR_FINAL', 'CREDITO_FISCAL', 'REGIMEN_ESPECIAL', 'GUBERNAMENTAL'] as const satisfies readonly ReceiptType[]
 export const PAYMENT_CONDITIONS = ['CASH', 'CREDIT'] as const satisfies readonly PaymentCondition[]
 
-export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = { PAID: 'Pagada', PENDING: 'Pendiente', PARTIAL: 'Parcial' }
-/** Una factura acreditada entera. */
-export const ANNULLED_LABEL = 'Anulada'
-export const STATUS_FILTER_LABELS: Readonly<Record<InvoiceStatusFilter, string>> = { DRAFT: 'Borrador', ...PAYMENT_STATUS_LABELS }
-export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = {
-  CONSUMIDOR_FINAL: 'Consumidor final', CREDITO_FISCAL: 'Crédito fiscal', REGIMEN_ESPECIAL: 'Regímenes especiales', GUBERNAMENTAL: 'Gubernamental',
+export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = {
+  PAID: doc('paymentStatus_PAID'), PENDING: doc('paymentStatus_PENDING'), PARTIAL: doc('paymentStatus_PARTIAL'),
 }
-/** Título del documento impreso; la DGII exige el tipo de comprobante en palabras. */
-export const DOCUMENT_TITLES: Readonly<Record<ReceiptType, string>> = {
-  CREDITO_FISCAL: 'Factura de Crédito Fiscal', CONSUMIDOR_FINAL: 'Factura de Consumo',
-  REGIMEN_ESPECIAL: 'Factura para Regímenes Especiales', GUBERNAMENTAL: 'Factura Gubernamental',
+/** Una factura acreditada entera. */
+export const ANNULLED_LABEL = doc('annulled')
+export const STATUS_FILTER_LABELS: Readonly<Record<InvoiceStatusFilter, string>> = { DRAFT: doc('draft'), ...PAYMENT_STATUS_LABELS }
+export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = {
+  CONSUMIDOR_FINAL: doc('receiptType_CONSUMIDOR_FINAL'), CREDITO_FISCAL: doc('receiptType_CREDITO_FISCAL'),
+  REGIMEN_ESPECIAL: doc('receiptType_REGIMEN_ESPECIAL'), GUBERNAMENTAL: doc('receiptType_GUBERNAMENTAL'),
 }
 export const ELECTRONIC_STATUS_LABELS: Readonly<Record<ElectronicStatus, string>> = {
-  PENDING: 'Pendiente de envío', IN_PROCESS: 'En proceso', ACCEPTED: 'Aceptada', ACCEPTED_CONDITIONAL: 'Aceptada con observaciones',
-  REJECTED: 'Rechazada',
+  PENDING: doc('electronic_PENDING'), IN_PROCESS: doc('electronic_IN_PROCESS'), ACCEPTED: doc('electronic_ACCEPTED'),
+  ACCEPTED_CONDITIONAL: doc('electronic_ACCEPTED_CONDITIONAL'), REJECTED: doc('electronic_REJECTED'),
 }
-export const PAYMENT_CONDITION_LABELS: Readonly<Record<PaymentCondition, string>> = { CASH: 'Contado', CREDIT: 'Crédito' }
+export const PAYMENT_CONDITION_LABELS: Readonly<Record<PaymentCondition, string>> = {
+  CASH: doc('condition_CASH'), CREDIT: doc('condition_CREDIT'),
+}
 export const INCOME_TYPE_LABELS: Readonly<Record<IncomeType, string>> = {
-  OPERATIONS: 'Por operaciones (no financieros)', FINANCIAL: 'Ingresos financieros', EXTRAORDINARY: 'Ingresos extraordinarios',
-  RENTAL: 'Ingresos por arrendamientos', ASSET_SALE: 'Venta de activo depreciable', OTHER: 'Otros ingresos',
+  OPERATIONS: doc('income_OPERATIONS'), FINANCIAL: doc('income_FINANCIAL'), EXTRAORDINARY: doc('income_EXTRAORDINARY'),
+  RENTAL: doc('income_RENTAL'), ASSET_SALE: doc('income_ASSET_SALE'), OTHER: doc('income_OTHER'),
 }
 export const INCOME_TYPE_OPTIONS = INCOME_TYPES.map((value) => ({ value, label: INCOME_TYPE_LABELS[value] }))
-export const INCOME_TYPE_HINT = 'Va en el 607. Cámbialo si cobras un alquiler, vendes un activo o no es una venta normal del negocio.'
+export const INCOME_TYPE_HINT = t('incomeTypeHint')
 /** Serie del NCF de cada comprobante (Norma General 06-2018 de la DGII). */
 export const NCF_SERIES: Readonly<Record<ReceiptType, string>> = {
   CREDITO_FISCAL: 'B01', CONSUMIDOR_FINAL: 'B02', REGIMEN_ESPECIAL: 'B14', GUBERNAMENTAL: 'B15',

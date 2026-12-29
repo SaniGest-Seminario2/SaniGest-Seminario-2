@@ -109,4 +109,16 @@ export default {
   benefitFinance: 'Financial control',
   benefitAdmin: 'Business administration',
   benefitAccess: 'Access management',
+
+  edit: 'Edit',
+  print: 'Print',
+  search: 'Search',
+  viewDetail: 'View details',
+  checkList: 'Check the list',
+  exportCsv: 'Export CSV',
+  exporting: 'Exporting…',
+  exportFailed: 'Export failed. Try again.',
+  tooManyRows: 'There are {{total}} {{noun}} and the export limit is {{max}}. Choose a shorter period.',
+  days_one: '{{count}} day',
+  days_other: '{{count}} days',
 } satisfies Translation<typeof es>

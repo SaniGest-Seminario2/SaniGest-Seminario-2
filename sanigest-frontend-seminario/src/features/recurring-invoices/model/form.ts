@@ -9,12 +9,15 @@ import { PAST_DATE } from '@/features/quotes/model/form'
 import { DATE_MESSAGE } from '@/shared/forms/decimalFields'
 import { optionalText } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { FREQUENCIES, type CreateRecurringRequest, type Frequency, type RecurringDetail } from './types'
 
+const t = translator('recurring')
+
 export const MAX_CREDIT_DAYS = 365
-export const CREDIT_DAYS = `Escribe los días para pagar, de 1 a ${MAX_CREDIT_DAYS}`
-export const END_BEFORE_NEXT = 'Debe ser igual o posterior a la próxima factura'
+export const CREDIT_DAYS = t('creditDaysInvalid', { max: MAX_CREDIT_DAYS })
+export const END_BEFORE_NEXT = t('endBeforeNext')
 
 export type RecurringFormValues = {
   customerId: string

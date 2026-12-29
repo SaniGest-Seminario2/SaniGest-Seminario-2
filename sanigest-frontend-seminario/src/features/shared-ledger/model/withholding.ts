@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AMOUNT_POSITIVE } from '@/shared/forms/decimalFields'
 import { REQUIRED } from '@/shared/forms/fieldSchemas'
+import { translator, type DocumentTranslator } from '@/shared/i18n'
 import { fromCents, percentOf, toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 
@@ -103,8 +104,8 @@ export const itbisConceptsFor = (supplier: Supplier) =>
 type Withheld = { isrWithheld: string; itbisWithheld: string }
 export const hasWithheld = (w: Withheld) => toCents(w.isrWithheld) + toCents(w.itbisWithheld) > 0n
 /** Para las fichas: lo retenido está dentro de lo pagado o cobrado. Sin retenciones, nada. */
-export const withheldIndicators = (w: Withheld) => [
-  { label: 'ISR retenido', amount: w.isrWithheld }, { label: 'ITBIS retenido', amount: w.itbisWithheld },
+export const withheldIndicators = (w: Withheld, doc: DocumentTranslator = translator('documents')) => [
+  { label: doc('isrWithheld'), amount: w.isrWithheld }, { label: doc('itbisWithheld'), amount: w.itbisWithheld },
 ].filter((i) => toCents(i.amount) > 0n).map(({ label, amount }) => ({ label, value: formatMoney(amount) }))
 
 /**

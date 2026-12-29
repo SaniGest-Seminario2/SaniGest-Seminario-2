@@ -6,12 +6,15 @@ import { REFERENCE_MAX, REFERENCE_REQUIRED } from '@/features/shared-ledger/mode
 import { refundable } from '@/features/shared-ledger/model/withholding'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
+import { translator } from '@/shared/i18n'
 import {
   addMoney, amountsOf, calculateLineAmounts, divideHalfUp, fromCents, subtractMoney, sumAmounts, taxableOf, toCents, type Amounts,
 } from '@/shared/lib/decimal'
 import { addQuantities, compareQuantities, formatQuantity, normalizeQuantity, subtractQuantities } from '@/shared/lib/quantity'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import type { ElectronicInvoice, InvoiceDetail, InvoiceLine, IssuerDetails } from './types'
+
+const t = translator('invoices')
 
 /** Notas de crédito. Contrato: docs/credit-note-api.md del backend. */
 
@@ -68,9 +71,9 @@ export type CreateCreditNoteRequest = {
 }
 
 export const REASON_MAX = 500
-export const NOTHING_TO_CREDIT = 'Indica la cantidad a acreditar de al menos una línea'
+export const NOTHING_TO_CREDIT = t('nothingToCredit')
 /** Mismo texto que el 400 del servidor. */
-export const onlyLeft = (quantity: string) => `Solo quedan por acreditar ${formatQuantity(quantity)}`
+export const onlyLeft = (quantity: string) => t('onlyLeft', { quantity: formatQuantity(quantity) })
 /** Pasados estos días calendario desde la factura, la nota restituye solo el precio (regla de la DGII; decide el servidor). */
 export const ITBIS_DAYS = 30
 export const excludesItbis = (invoice: Pick<InvoiceDetail, 'issueDate'>) => addDays(invoice.issueDate, ITBIS_DAYS) < todayIso()

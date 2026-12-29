@@ -1,5 +1,8 @@
 import type { InvoiceLine, InvoiceLineInput } from '@/features/invoices/model/types'
+import { translator } from '@/shared/i18n'
 import type { Amounts } from '@/shared/lib/decimal'
+
+const t = translator('quotes')
 
 /** Contrato de cotizaciones (docs/quote-api.md del backend). */
 
@@ -7,7 +10,7 @@ import type { Amounts } from '@/shared/lib/decimal'
 export const QUOTE_STATUSES = ['OPEN', 'EXPIRED', 'REJECTED', 'INVOICED'] as const
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number]
 export const QUOTE_STATUS_LABELS: Readonly<Record<QuoteStatus, string>> = {
-  OPEN: 'Vigente', EXPIRED: 'Vencida', REJECTED: 'Rechazada', INVOICED: 'Facturada',
+  OPEN: t('status_OPEN'), EXPIRED: t('status_EXPIRED'), REJECTED: t('status_REJECTED'), INVOICED: t('status_INVOICED'),
 }
 
 export type CreateQuoteRequest = {

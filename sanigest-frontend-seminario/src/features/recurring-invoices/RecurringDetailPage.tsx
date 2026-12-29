@@ -10,17 +10,19 @@ import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { getErrorMessage } from '@/shared/api'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Alert, BackLink, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useChangeRecurringInvoiceStatusMutation, useGetRecurringInvoiceQuery } from './api/recurringInvoicesApi'
-import { RECURRING_NOT_FOUND } from './EditRecurringPage'
+import { CHANGED, RECURRING_NOT_FOUND, RECURRING_TITLE } from './model/texts'
 import { FREQUENCY_LABELS, RECURRING_PATH, recurringPath, STATUS_NOTES, type RecurringDetail } from './model/types'
-import { RECURRING_TITLE } from './RecurringListPage'
 import { RecurringStatusBadge } from './RecurringStatusBadge'
 
-export const CHANGED = 'La factura recurrente cambió mientras la veías. Revisa su estado e inténtalo de nuevo.'
+const t = translator('recurring')
+const common = translator('common')
+const doc = translator('documents')
 
 export function RecurringDetailRoute() {
   const { recurringId = '' } = useParams()
@@ -36,7 +38,7 @@ function RecurringDetailPage({ id }: { id: string }) {
   return (
     <>
       <PageHeader nested title={RECURRING_TITLE} />
-      {saved && <Alert variant="success">Factura recurrente guardada</Alert>}
+      {saved && <Alert variant="success">{t('saved')}</Alert>}
       {data && !error
         ? <RecurringCard recurring={data} listPath={listPath} />
         : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()} notFoundText={RECURRING_NOT_FOUND} />}
@@ -71,23 +73,23 @@ function RecurringCard({ recurring: r, listPath }: { recurring: RecurringDetail;
       </div>
       <div className={styles.content}>
         <DetailList items={[
-          { label: 'Cliente', value: r.customerTaxId ? `${r.customerName} · RNC/Cédula ${formatTaxId(r.customerTaxId)}` : r.customerName },
-          { label: 'Frecuencia', value: FREQUENCY_LABELS[r.frequency] },
-          { label: 'Próxima factura', value: r.status === 'ACTIVE' ? formatBusinessDate(r.nextDate) : '—' },
-          { label: 'Fecha de fin', value: r.endDate ? formatBusinessDate(r.endDate) : 'Sin fin' },
-          { label: 'Condición de pago', value: r.creditDays > 0 ? `Crédito a ${r.creditDays} ${r.creditDays === 1 ? 'día' : 'días'}` : 'Contado' },
-          { label: 'Tipo de ingreso', value: INCOME_TYPE_LABELS[r.incomeType] },
-          { label: 'Última factura creada', value: r.lastInvoice && <Link to={`/invoices/${r.lastInvoice.id}`}>{r.lastInvoice.number}</Link> },
-          { label: 'Observaciones', value: r.notes },
+          { label: doc('customer'), value: r.customerTaxId ? doc('customerWithTaxId', { name: r.customerName, taxId: formatTaxId(r.customerTaxId) }) : r.customerName },
+          { label: t('frequency'), value: FREQUENCY_LABELS[r.frequency] },
+          { label: t('nextInvoice'), value: r.status === 'ACTIVE' ? formatBusinessDate(r.nextDate) : '—' },
+          { label: t('endDate'), value: r.endDate ? formatBusinessDate(r.endDate) : t('noEnd') },
+          { label: doc('paymentCondition'), value: r.creditDays > 0 ? t('creditFor', { count: r.creditDays }) : doc('condition_CASH') },
+          { label: doc('incomeType'), value: INCOME_TYPE_LABELS[r.incomeType] },
+          { label: t('lastInvoice'), value: r.lastInvoice && <Link to={`/invoices/${r.lastInvoice.id}`}>{r.lastInvoice.number}</Link> },
+          { label: doc('remarks'), value: r.notes },
         ]} />
         <DocumentLines lines={r.lines} />
-        <DocumentTotals lines={r.lines} totals={r.totals} totalLabel="Total de cada factura" />
+        <DocumentTotals lines={r.lines} totals={r.totals} totalLabel={t('eachTotal')} />
       </div>
       {canUpdate && (
         <div className={styles.actions}>
-          {r.status === 'ACTIVE' && <Button variant="secondary" loading={changing.isLoading} onClick={() => void setStatus('PAUSED')}>Pausar</Button>}
-          {r.status === 'PAUSED' && <Button variant="secondary" loading={changing.isLoading} onClick={() => void setStatus('ACTIVE')}>Reanudar</Button>}
-          <LinkButton variant="primary" to={`${recurringPath(r.id)}/edit`} state={{ from: listPath }}>Editar</LinkButton>
+          {r.status === 'ACTIVE' && <Button variant="secondary" loading={changing.isLoading} onClick={() => void setStatus('PAUSED')}>{t('pause')}</Button>}
+          {r.status === 'PAUSED' && <Button variant="secondary" loading={changing.isLoading} onClick={() => void setStatus('ACTIVE')}>{t('resume')}</Button>}
+          <LinkButton variant="primary" to={`${recurringPath(r.id)}/edit`} state={{ from: listPath }}>{common('edit')}</LinkButton>
         </div>
       )}
     </Panel>

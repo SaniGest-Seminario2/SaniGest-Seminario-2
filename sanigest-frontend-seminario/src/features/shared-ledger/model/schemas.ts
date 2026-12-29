@@ -3,12 +3,15 @@ import { z } from 'zod'
 import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, takesReference, type LedgerPaymentFields, type PaymentMethod } from './types'
 import {
   overBase, toWithholding, WITHHOLDING_FIELDS, withholdingDefaults, withholdingIssues, withholdingShape, type Bases, type WithholdingValues,
 } from './withholding'
+
+const doc = translator('documents')
 
 /** Reglas comunes del cobro y del pago a proveedores; los textos que cambian los pone cada módulo. */
 
@@ -18,7 +21,7 @@ export const NOTES_MAX = 500
 export { AMOUNT_POSITIVE, DATE_IN_FUTURE }
 /** Mismo texto que el 400 del servidor (`amount: Supera el saldo pendiente`). */
 export const AMOUNT_OVER_BALANCE = 'Supera el saldo pendiente'
-export const REFERENCE_REQUIRED = 'Es obligatoria con transferencia o cheque'
+export const REFERENCE_REQUIRED = doc('referenceRequired')
 
 export const WITHHELD_REQUIRED = 'Escribe lo que retuvo el cliente'
 export const WITHHELD_OVER_AMOUNT = 'Lo retenido no puede superar el monto del cobro'

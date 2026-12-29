@@ -1,17 +1,21 @@
 import { isAnnulled } from '@/features/invoices/model/creditNotes'
 import { ANNULLED_LABEL } from '@/features/invoices/model/types'
+import { translator } from '@/shared/i18n'
 import { collectPages, csvAmount, csvContent, escapeCsv, tooManyRowsMessage, type CollectResult } from '@/shared/lib/csv'
 import type { Sale, SalesPage } from './types'
 import { PAYMENT_CONDITION_LABELS, PAYMENT_STATUS_LABELS } from './types'
+
+const t = translator('sales')
+const doc = translator('documents')
 
 /** Exportación CSV de ventas. El formato, el límite y la descarga son los comunes de `shared/lib/csv.ts`. */
 
 export { BOM, CSV_MAX_ROWS, CSV_PAGE_SIZE, downloadCsv, escapeCsv } from '@/shared/lib/csv'
 
-export const tooManyRows = (total: number) => tooManyRowsMessage(total, 'ventas')
+export const tooManyRows = (total: number) => tooManyRowsMessage(total, t('exportNoun'))
 
 export const CSV_HEADERS = [
-  'Factura', 'NCF', 'Cliente', 'Fecha', 'Condición', 'Total', 'Acreditado', 'Cobrado', 'Saldo', 'Estado de pago',
+  doc('invoice'), 'NCF', doc('customer'), doc('date'), doc('condition'), doc('total'), doc('credited'), doc('collected'), t('balance'), doc('paymentStatus'),
 ] as const
 
 export const salesCsv = (rows: readonly Sale[]): string => csvContent(CSV_HEADERS, rows.map((s) => [

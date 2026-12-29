@@ -14,6 +14,7 @@ import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { taxableOf } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
@@ -37,13 +38,11 @@ import { InactiveCustomerNote } from './InactiveNotes'
 import { InvoiceQuotaNotice } from './InvoiceQuotaNotice'
 import { SaleLinesFields } from './SaleLinesFields'
 import styles from './InvoiceForm.module.css'
+import { PRELIMINARY_NOTE, SERVER_TOTALS_NOTE, ADDED_TAXES_LABEL, NO_TAX_ID_HINT, SPECIAL_REGIME_HINT, ISSUE_WARNING } from './model/texts'
 
-export const PRELIMINARY_NOTE = 'Cálculos preliminares: los importes se confirman al guardar.'
-export const SERVER_TOTALS_NOTE = 'Importes calculados al guardar el borrador.'
-export const ADDED_TAXES_LABEL = 'La factura cobra propina legal, selectivo u otros impuestos'
-export const NO_TAX_ID_HINT = 'Solo consumidor final: el cliente no tiene RNC ni cédula registrados.'
-export const SPECIAL_REGIME_HINT = 'Se factura sin ITBIS. El cliente debe estar acogido a una ley de incentivo.'
-export const ISSUE_WARNING = 'Se asignará un NCF y la factura no podrá editarse.'
+const t = translator('invoices')
+const common = translator('common')
+const doc = translator('documents')
 
 export type InvoiceSubmit = { values: InvoiceFormOutput; status: InvoiceStatus }
 
@@ -169,11 +168,11 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
         if (!rejected) setToIssue(values)
       })(event)} noValidate>
         <div className={styles.heading}>
-          <h2>{draft ? 'Editar factura' : 'Nueva factura'}</h2>
-          <Badge tone="neutral">Borrador</Badge>
+          <h2>{draft ? t('editInvoice') : t('newInvoice')}</h2>
+          <Badge tone="neutral">{doc('draft')}</Badge>
         </div>
 
-        <h3>Información general</h3>
+        <h3>{doc('generalInfo')}</h3>
         <div className={styles.general}>
           <Controller control={control} name="customerId" render={({ field }) => (
             <CustomerPicker companyId={companyId} currentName={draft?.customerName ?? null} {...field} error={errors.customerId?.message}
@@ -188,13 +187,13 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
           {draft && customerId === draft.customerId && (
             <InactiveCustomerNote companyId={companyId} id={draft.customerId} name={draft.customerName} />
           )}
-          <SelectField label="Tipo de comprobante" required options={receiptOptions} {...register('receiptType')}
+          <SelectField label={doc('receiptType')} required options={receiptOptions} {...register('receiptType')}
             hint={noTaxId ? NO_TAX_ID_HINT : receiptType === 'REGIMEN_ESPECIAL' ? SPECIAL_REGIME_HINT : undefined} error={errors.receiptType?.message} />
-          <SelectField label="Condición de pago" required options={PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] }))}
+          <SelectField label={doc('paymentCondition')} required options={PAYMENT_CONDITIONS.map((value) => ({ value, label: PAYMENT_CONDITION_LABELS[value] }))}
             {...register('paymentCondition', { onChange: (event: { target: { value: string } }) => changePaymentCondition(event.target.value as PaymentCondition) })}
             error={errors.paymentCondition?.message} />
-          <TextField label="Fecha de emisión" type="date" required {...register('issueDate')} error={errors.issueDate?.message} />
-          <TextField label="Fecha de vencimiento" type="date" required={isCredit} disabled={!isCredit} min={isCredit ? issueDate : undefined}
+          <TextField label={doc('issueDate')} type="date" required {...register('issueDate')} error={errors.issueDate?.message} />
+          <TextField label={doc('dueDate')} type="date" required={isCredit} disabled={!isCredit} min={isCredit ? issueDate : undefined}
             {...register('dueDate')} error={isCredit ? errors.dueDate?.message : undefined} />
           {!isCredit && (
             <CashPaymentFields control={control as unknown as Control<CashPaymentValues>}
@@ -205,39 +204,39 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
         <SaleLinesFields companyId={companyId} itbisRate={itbisRate} withoutItbis={receiptType === 'REGIMEN_ESPECIAL'} savedLines={draft?.lines} amounts={lineAmounts}
           stocks={stocks} onStocks={setStocks} fixedPrices={agreed?.prices} fixedPriceHint={agreed?.hint} />
 
-        <div className={styles.section}><h3>Datos para el 607</h3></div>
+        <div className={styles.section}><h3>{t('data607')}</h3></div>
         <div className={styles.taxes}>
-          <SelectField label="Tipo de ingreso" required options={INCOME_TYPE_OPTIONS} hint={INCOME_TYPE_HINT} {...register('incomeType')}
+          <SelectField label={doc('incomeType')} required options={INCOME_TYPE_OPTIONS} hint={INCOME_TYPE_HINT} {...register('incomeType')}
             error={errors.incomeType?.message} />
           <AddedTaxesFields control={control as unknown as Control<{ taxes: AddedTaxesFormValues }>} label={ADDED_TAXES_LABEL} net={taxableOf(totals)}
             className={styles.general} />
         </div>
 
         <div className={styles.notes}>
-          <TextAreaField label="Observaciones" placeholder="Condiciones, garantía o información adicional para el cliente..." rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
+          <TextAreaField label={doc('remarks')} placeholder={t('remarksPlaceholder')} rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
         </div>
 
-        <dl className={styles.totals} aria-label="Totales" aria-live="polite">
-          <div><dt>Subtotal bruto</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
-          <div><dt>Descuento</dt><dd>{formatMoney(totals.discount)}</dd></div>
+        <dl className={styles.totals} aria-label={doc('totals')} aria-live="polite">
+          <div><dt>{doc('grossSubtotal')}</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
+          <div><dt>{doc('discount')}</dt><dd>{formatMoney(totals.discount)}</dd></div>
           <div><dt>ITBIS</dt><dd>{formatMoney(totals.itbis)}</dd></div>
           {usedTaxes(taxes).map(({ name, label }) => <div key={name}><dt>{label}</dt><dd>{formatMoney(taxes[name])}</dd></div>)}
-          <div className={styles.total}><dt>Total de la factura</dt><dd>{formatMoney(totals.total)}</dd></div>
+          <div className={styles.total}><dt>{doc('invoiceTotal')}</dt><dd>{formatMoney(totals.total)}</dd></div>
         </dl>
         <InvoiceQuotaNotice companyId={companyId} />
         <p className={styles.note}>{showServerTotals ? SERVER_TOTALS_NOTE : PRELIMINARY_NOTE}</p>
 
         <div className={styles.actions}>
-          <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
-          <Button variant="secondary" disabled={saving} loading={savingAs === 'DRAFT'} loadingText="Guardando…"
+          <Button variant="secondary" onClick={onCancel} disabled={saving}>{common('cancel')}</Button>
+          <Button variant="secondary" disabled={saving} loading={savingAs === 'DRAFT'} loadingText={common('saving')}
             onClick={() => void handleSubmit((values) => save(values, 'DRAFT'))()}>
-            Guardar borrador
+            {t('saveDraft')}
           </Button>
-          <Button type="submit" disabled={saving} loading={savingAs === 'ISSUED'} loadingText="Emitiendo…">Emitir factura</Button>
+          <Button type="submit" disabled={saving} loading={savingAs === 'ISSUED'} loadingText={t('issuing')}>{t('issueInvoice')}</Button>
         </div>
       </form>
 
-      <ConfirmDialog open={toIssue !== null} title="¿Emitir la factura?" confirmLabel="Emitir factura"
+      <ConfirmDialog open={toIssue !== null} title={t('confirmIssue')} confirmLabel={t('issueInvoice')}
         description={<p>{ISSUE_WARNING}</p>} loading={saving}
         onConfirm={() => {
           const values = toIssue

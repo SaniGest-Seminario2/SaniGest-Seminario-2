@@ -1,5 +1,8 @@
 import type { IncomeType, InvoiceLine, InvoiceLineInput } from '@/features/invoices/model/types'
+import { translator } from '@/shared/i18n'
 import type { Amounts } from '@/shared/lib/decimal'
+
+const t = translator('recurring')
 
 /** Contrato de facturas recurrentes (docs/recurring-invoice-api.md del backend). */
 
@@ -7,18 +10,19 @@ import type { Amounts } from '@/shared/lib/decimal'
 export const RECURRING_STATUSES = ['ACTIVE', 'PAUSED', 'FINISHED'] as const
 export type RecurringStatus = (typeof RECURRING_STATUSES)[number]
 export const RECURRING_STATUS_LABELS: Readonly<Record<RecurringStatus, string>> = {
-  ACTIVE: 'Activa', PAUSED: 'En pausa', FINISHED: 'Terminada',
+  ACTIVE: t('status_ACTIVE'), PAUSED: t('status_PAUSED'), FINISHED: t('status_FINISHED'),
 }
 export const STATUS_NOTES: Readonly<Record<RecurringStatus, string>> = {
-  ACTIVE: 'En la fecha se crea un borrador en Facturación. Revísalo y emítelo: no se emite solo.',
-  PAUSED: 'No se crean facturas. Al reanudarla se saltan las fechas que hayan pasado.',
-  FINISHED: 'Pasó su fecha de fin. Edítala con otra fecha para reactivarla.',
+  ACTIVE: t('note_ACTIVE'),
+  PAUSED: t('note_PAUSED'),
+  FINISHED: t('note_FINISHED'),
 }
 
 export const FREQUENCIES = ['MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMIANNUAL', 'ANNUAL'] as const
 export type Frequency = (typeof FREQUENCIES)[number]
 export const FREQUENCY_LABELS: Readonly<Record<Frequency, string>> = {
-  MONTHLY: 'Mensual', BIMONTHLY: 'Cada 2 meses', QUARTERLY: 'Trimestral', SEMIANNUAL: 'Semestral', ANNUAL: 'Anual',
+  MONTHLY: t('frequency_MONTHLY'), BIMONTHLY: t('frequency_BIMONTHLY'), QUARTERLY: t('frequency_QUARTERLY'),
+  SEMIANNUAL: t('frequency_SEMIANNUAL'), ANNUAL: t('frequency_ANNUAL'),
 }
 
 export type CreateRecurringRequest = {

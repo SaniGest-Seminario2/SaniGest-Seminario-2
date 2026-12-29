@@ -4,16 +4,16 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetQuoteQuery, useLazyGetQuoteQuery, useUpdateQuoteMutation } from './api/quotesApi'
 import { QUOTE_FORM_FIELDS, toQuoteRequest, type QuoteFormOutput, type QuoteFormValues } from './model/form'
 import { isEditable, quotePath, QUOTES_PATH, type QuoteDetail } from './model/types'
 import { QuoteForm } from './QuoteForm'
-import { QUOTES_TITLE } from './QuotesListPage'
+import { QUOTE_NOT_FOUND, NOT_EDITABLE, QUOTES_TITLE } from './model/texts'
 
-export const QUOTE_NOT_FOUND = 'Esta cotización no existe o ya no está disponible.'
-export const NOT_EDITABLE = 'Esta cotización ya se facturó o fue rechazada y no puede editarse.'
+const common = translator('common')
 
 export function EditQuoteRoute() {
   const { quoteId = '' } = useParams()
@@ -31,7 +31,7 @@ function EditQuotePage({ id }: { id: string }) {
   const closed = (
     <Alert variant="error">
       <p>{NOT_EDITABLE}</p>
-      <LinkButton to={detailPath} state={{ from: listPath }}>Ver detalle</LinkButton>
+      <LinkButton to={detailPath} state={{ from: listPath }}>{common('viewDetail')}</LinkButton>
     </Alert>
   )
   const editor = useRecordEditor<QuoteDetail, QuoteFormValues, QuoteFormOutput>({
