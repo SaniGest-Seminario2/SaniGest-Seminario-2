@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { decimalsMessage, MONEY_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { translator } from '@/shared/i18n'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { compareQuantities, normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
 import {
@@ -7,41 +9,42 @@ import {
   type ProductCategory, type ProductUnit,
 } from './types'
 
+const t = translator('products')
+const common = translator('common')
+
 export const NAME_MAX = 200
 export const SKU_MAX = 50
 export const BARCODE_MAX = 50
 export const DESCRIPTION_MAX = 1000
 export const LOCATION_MAX = 150
 
-export const QUANTITY_MESSAGE = 'Debe ser una cantidad válida, mayor o igual que 0'
-export const MAX_BELOW_MIN = 'Debe ser mayor o igual que el stock mínimo'
-export const PRICE_POSITIVE = 'Debe ser mayor que 0'
+export const QUANTITY_MESSAGE = t('invalidStock')
+export const MAX_BELOW_MIN = t('maxBelowMin')
+export const PRICE_POSITIVE = common('amountPositive')
 /** Códigos sin espacios, como `ProductPolicy`. */
 const SKU_PATTERN = /^[A-Za-z0-9._/-]+$/
 const BARCODE_PATTERN = /^[A-Za-z0-9-]+$/
-export const SKU_MESSAGE = 'Solo admite letras, números, punto, guion, guion bajo y /'
-export const BARCODE_MESSAGE = 'Solo admite letras, números y guiones'
-export const TYPE_MISMATCH = 'No corresponde al tipo de artículo'
-export const decimalsMessage = (n: number) =>
-  n === 0 ? 'Debe ser un número entero' : `Debe tener como máximo ${n} ${n === 1 ? 'decimal' : 'decimales'}`
+export const SKU_MESSAGE = t('invalidSku')
+export const BARCODE_MESSAGE = t('invalidBarcode')
+export const TYPE_MISMATCH = t('typeMismatch')
 
 const keysOf = <K extends string>(labels: Readonly<Record<K, string>>) => Object.keys(labels) as [K, ...K[]]
 
 const money = z.string().min(1, REQUIRED)
-  .refine((v) => v === '' || NORMALIZED_MONEY.test(v), 'Debe ser un monto válido, mayor o igual que 0, con 2 decimales')
+  .refine((v) => v === '' || NORMALIZED_MONEY.test(v), MONEY_MESSAGE)
 
 /** Los campos que dependen del tipo o del control de inventario se validan abajo, solo cuando están a la vista. */
 const fieldsSchema = z.object({
   type: z.enum(PRODUCT_TYPES, { error: REQUIRED }),
   name: z.string().trim().min(1, REQUIRED).max(NAME_MAX, maxLengthMessage(NAME_MAX)),
   sku: optionalText(SKU_MAX).refine((v) => v === '' || SKU_PATTERN.test(v), SKU_MESSAGE),
-  category: z.union([z.literal(''), z.enum(keysOf<ProductCategory>(PRODUCT_CATEGORY_LABELS))], { error: 'Categoría no válida' }),
+  category: z.union([z.literal(''), z.enum(keysOf<ProductCategory>(PRODUCT_CATEGORY_LABELS))], { error: common('invalidCategory') }),
   barcode: z.string().trim(),
-  unit: z.enum(keysOf<ProductUnit>(PRODUCT_UNIT_LABELS), { error: 'Unidad no válida' }),
+  unit: z.enum(keysOf<ProductUnit>(PRODUCT_UNIT_LABELS), { error: t('invalidUnit') }),
   description: optionalText(DESCRIPTION_MAX),
   cost: money,
   price: money.refine((v) => !/^0+\.00$/.test(v), PRICE_POSITIVE),
-  taxRate: z.enum(TAX_OPTIONS, { error: 'ITBIS no válido' }),
+  taxRate: z.enum(TAX_OPTIONS, { error: t('invalidTax') }),
   trackInventory: z.boolean(),
   initialStock: z.string().trim(),
   minStock: z.string().trim(),
@@ -105,4 +108,4 @@ export const PRODUCT_FORM_FIELDS = Object.keys(PRODUCT_FORM_DEFAULTS) as (keyof 
 export const PRODUCT_EDIT_FIELDS = PRODUCT_FORM_FIELDS.filter((field) => field !== 'initialStock')
 
 /** 409 por el único campo único; el servidor no lo distingue del de versión. */
-export const DUPLICATE_SKU = 'Ya existe un artículo con este SKU en la empresa.'
+export const DUPLICATE_SKU = t('duplicateSku')

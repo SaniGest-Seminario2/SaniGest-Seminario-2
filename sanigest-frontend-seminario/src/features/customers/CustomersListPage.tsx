@@ -8,6 +8,7 @@ import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { RecordLink } from '@/shared/components/RecordLink'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Badge, LinkButton, PageHeader, type Column } from '@/shared/ui'
@@ -20,27 +21,31 @@ import {
   type CustomerListItem, type CustomerStatus,
 } from './model/types'
 
+const t = translator('customers')
+const common = translator('common')
+const doc = translator('documents')
+
 export const CUSTOMERS_PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de clientes no está disponible en este momento.'
+const NOT_AVAILABLE = t('listUnavailable')
 const EMPTY = '—'
 
 const STATUS_OPTIONS = [
-  { value: '', label: 'Todos' },
-  { value: 'ACTIVE', label: 'Activo' },
-  { value: 'INACTIVE', label: 'Inactivo' },
+  { value: '', label: common('all') },
+  { value: 'ACTIVE', label: common('status_ACTIVE') },
+  { value: 'INACTIVE', label: common('status_INACTIVE') },
 ] as const
 
 /** `balances` ausente: el usuario no puede ver Cuentas por cobrar y la columna no se dibuja. */
 const columnsOf = (balances?: ReadonlyMap<string, string>): readonly Column<CustomerListItem>[] => [
-  { key: 'name', header: 'Cliente', render: (c) => <RecordLink to={`/customers/${c.id}`}>{c.fullName}</RecordLink> },
-  { key: 'type', header: 'Tipo', render: (c) => CUSTOMER_TYPE_LABELS[c.customerType] },
-  { key: 'phone', header: 'Teléfono', render: (c) => c.primaryPhone || EMPTY },
-  { key: 'paymentTerm', header: 'Condición de pago', render: (c) => PAYMENT_TERM_LABELS[c.paymentTerm] },
+  { key: 'name', header: t('customer'), render: (c) => <RecordLink to={`/customers/${c.id}`}>{c.fullName}</RecordLink> },
+  { key: 'type', header: common('type'), render: (c) => CUSTOMER_TYPE_LABELS[c.customerType] },
+  { key: 'phone', header: common('phone'), render: (c) => c.primaryPhone || EMPTY },
+  { key: 'paymentTerm', header: doc('paymentCondition'), render: (c) => PAYMENT_TERM_LABELS[c.paymentTerm] },
   ...(balances ? [{
-    key: 'balance', header: 'Balance pendiente', align: 'end' as const,
+    key: 'balance', header: common('outstandingBalance'), align: 'end' as const,
     render: (c: CustomerListItem) => { const balance = balances.get(c.id); return balance ? formatMoney(balance) : EMPTY },
   }] : []),
-  { key: 'status', header: 'Estado', render: (c) => <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>{CUSTOMER_STATUS_LABELS[c.status]}</Badge> },
+  { key: 'status', header: doc('status'), render: (c) => <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>{CUSTOMER_STATUS_LABELS[c.status]}</Badge> },
 ]
 
 export function CustomersListRoute() {
@@ -67,30 +72,30 @@ function CustomersListPage() {
 
   return (
     <>
-      <PageHeader title="Clientes" description="Consulta y administra los clientes de tu empresa."
+      <PageHeader title={t('title')} description={t('listDescription')}
         actions={canCreate && (
           <>
-            <LinkButton to="/customers/import" state={from}>Importar desde Excel</LinkButton>
-            <LinkButton variant="primary" to="/customers/new" state={from}>+ Nuevo cliente</LinkButton>
+            <LinkButton to="/customers/import" state={from}>{common('importExcel')}</LinkButton>
+            <LinkButton variant="primary" to="/customers/new" state={from}>{t('addNew')}</LinkButton>
           </>
         )} />
       {/* El resumen aún no existe en el backend: solo con datos simulados, para no mezclarlos con los reales. */}
       {showSummary && <Summary companyId={companyId} />}
       <ListPanel
-        caption="Clientes"
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: CUSTOMER_SEARCH_PLACEHOLDER, label: 'Buscar cliente' }}
+        caption={t('title')}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: CUSTOMER_SEARCH_PLACEHOLDER, label: t('searchCustomer') }}
         filter={{
           value: list.status ?? '',
           onChange: (value) => list.setStatus(value === '' ? undefined : (value as CustomerStatus)),
           options: STATUS_OPTIONS,
-          label: 'Estado',
+          label: doc('status'),
         }}
         columns={columns}
         rowKey={(c) => c.id}
         actions={(c) => (
           <ListRowActions>
-            <LinkButton to={`/customers/${c.id}`} state={from}>Ver ficha</LinkButton>
-            {canUpdate && <LinkButton to={`/customers/${c.id}/edit`} state={from}>Editar</LinkButton>}
+            <LinkButton to={`/customers/${c.id}`} state={from}>{common('viewRecord')}</LinkButton>
+            {canUpdate && <LinkButton to={`/customers/${c.id}/edit`} state={from}>{common('edit')}</LinkButton>}
           </ListRowActions>
         )}
         data={data}
@@ -98,8 +103,8 @@ function CustomersListPage() {
         errorMessage={error ? getErrorMessage(error, { 404: NOT_AVAILABLE }) : null}
         onRetry={() => void refetch()}
         onPageChange={list.setPage}
-        emptyText="Todavía no hay clientes registrados."
-        noResultsText="No hay resultados."
+        emptyText={t('noCustomers')}
+        noResultsText={common('nothingFound')}
         filtered={list.hasFilters}
       />
     </>
@@ -111,10 +116,10 @@ function Summary({ companyId }: { companyId: number }) {
   const { data } = useGetCustomersSummaryQuery(companyId)
   return (
     <Indicators items={[
-      { label: 'Total de clientes', value: data?.totalCustomers },
-      { label: 'Clientes activos', value: data?.activeCustomers },
-      { label: 'Con saldo pendiente', value: data?.customersWithBalance },
-      { label: 'Balance pendiente', value: data?.outstandingBalance ? formatMoney(data.outstandingBalance) : null },
+      { label: t('totalCustomers'), value: data?.totalCustomers },
+      { label: t('activeCustomers'), value: data?.activeCustomers },
+      { label: t('withBalance'), value: data?.customersWithBalance },
+      { label: common('outstandingBalance'), value: data?.outstandingBalance ? formatMoney(data.outstandingBalance) : null },
     ]} />
   )
 }

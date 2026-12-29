@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { tokenReceived } from '@/features/auth/authSlice'
 import { selectActiveCompanyId, companySelected } from '@/features/company/activeCompanySlice'
 import { customersApi } from '@/features/customers/api/customersApi'
-import { NO_RECEIVABLES_ACCESS, NO_SALES_ACCESS, PAYMENTS_TEXT } from '@/features/customers/CustomerAccount'
+import { NO_RECEIVABLES_ACCESS, NO_SALES_ACCESS, PAYMENTS_TEXT } from '@/features/customers/model/texts'
 import { suppliersApi } from '@/features/suppliers/api/suppliersApi'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'

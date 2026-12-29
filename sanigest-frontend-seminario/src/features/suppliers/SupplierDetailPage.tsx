@@ -5,6 +5,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import record from '@/shared/components/record.module.css'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
+import { translator } from '@/shared/i18n'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { initials } from '@/shared/lib/initials'
@@ -20,7 +21,11 @@ import {
 import { SuppliersGuard } from './SuppliersGuard'
 import styles from './SupplierDetailPage.module.css'
 
-const EMPTY = <span className={styles.empty}>No registrado</span>
+const t = translator('suppliers')
+const common = translator('common')
+const doc = translator('documents')
+
+const EMPTY = <span className={styles.empty}>{t('notRecorded')}</span>
 
 export function SupplierDetailRoute() {
   const { supplierId = '' } = useParams()
@@ -36,36 +41,36 @@ function SupplierDetailPage({ id }: { id: string }) {
   const { data, error, isFetching, refetch } = useGetSupplierQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader nested title="Proveedores" />
-      {saved && <Alert variant="success">Cambios guardados</Alert>}
+      <PageHeader nested title={t('title')} />
+      {saved && <Alert variant="success">{common('changesSaved')}</Alert>}
       {data && !error
         ? <SupplierCard supplier={data} listPath={listPath} />
         : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
-            notFoundText="Este proveedor no existe o ya no está disponible." />}
+            notFoundText={t('notFound')} />}
     </>
   )
 }
 
 function contactItems(s: SupplierDetail): DetailItem[] {
   return [
-    { label: 'Contacto', value: s.contactName || EMPTY },
-    { label: 'Teléfono', value: s.phone ? <a href={`tel:${s.phone.replace(/[^\d+]/g, '')}`}>{s.phone}</a> : EMPTY },
-    { label: 'Correo', value: s.email ? <a href={`mailto:${s.email}`}>{s.email}</a> : EMPTY },
-    { label: 'Dirección', value: s.address || EMPTY },
+    { label: t('contact'), value: s.contactName || EMPTY },
+    { label: common('phone'), value: s.phone ? <a href={`tel:${s.phone.replace(/[^\d+]/g, '')}`}>{s.phone}</a> : EMPTY },
+    { label: common('emailShort'), value: s.email ? <a href={`mailto:${s.email}`}>{s.email}</a> : EMPTY },
+    { label: common('address'), value: s.address || EMPTY },
   ]
 }
 
 function commercialItems(s: SupplierDetail): DetailItem[] {
   const items: DetailItem[] = [
-    { label: 'Categoría', value: s.category ? SUPPLIER_CATEGORY_LABELS[s.category] : EMPTY },
-    { label: 'Tipo de suministro', value: s.supplyType ? SUPPLY_TYPE_LABELS[s.supplyType] : EMPTY },
-    { label: 'Condición de pago', value: s.paymentTerm ? SUPPLIER_PAYMENT_TERM_LABELS[s.paymentTerm] : EMPTY },
+    { label: common('category'), value: s.category ? SUPPLIER_CATEGORY_LABELS[s.category] : EMPTY },
+    { label: t('supplyType'), value: s.supplyType ? SUPPLY_TYPE_LABELS[s.supplyType] : EMPTY },
+    { label: doc('paymentCondition'), value: s.paymentTerm ? SUPPLIER_PAYMENT_TERM_LABELS[s.paymentTerm] : EMPTY },
   ]
   // Con Contado no hay plazo que mostrar.
   if (s.paymentTerm && s.paymentTerm !== 'CASH') {
-    items.push({ label: 'Plazo de crédito', value: s.creditTermDays ? creditTermLabel(s.creditTermDays) : EMPTY })
+    items.push({ label: t('creditTerm'), value: s.creditTermDays ? creditTermLabel(s.creditTermDays) : EMPTY })
   }
-  items.push({ label: 'Balance pendiente', value: s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY })
+  items.push({ label: common('outstandingBalance'), value: s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY })
   return items
 }
 
@@ -85,18 +90,18 @@ function SupplierCard({ supplier, listPath }: { supplier: SupplierDetail; listPa
                 {SUPPLIER_STATUS_LABELS[supplier.status]}
               </StatusBadge>
             )}
-            <span>RNC o cédula: {formatTaxId(supplier.taxId) || EMPTY}</span>
+            <span>{t('taxIdValue', { taxId: formatTaxId(supplier.taxId) || t('notRecorded') })}</span>
           </div>
         </div>
         <div className={record.actions}>
-          {canUpdate && <LinkButton variant="primary" to={`/suppliers/${supplier.id}/edit`} state={from}>Editar</LinkButton>}
+          {canUpdate && <LinkButton variant="primary" to={`/suppliers/${supplier.id}/edit`} state={from}>{common('edit')}</LinkButton>}
         </div>
       </div>
-      <Section title="Contacto y ubicación"><DetailList items={contactItems(supplier)} /></Section>
-      <Section title="Condiciones comerciales"><DetailList items={commercialItems(supplier)} /></Section>
-      <Section title="Observaciones"><p className={styles.notes}>{supplier.notes || EMPTY}</p></Section>
+      <Section title={t('contactAndLocation')}><DetailList items={contactItems(supplier)} /></Section>
+      <Section title={t('businessTerms')}><DetailList items={commercialItems(supplier)} /></Section>
+      <Section title={doc('remarks')}><p className={styles.notes}>{supplier.notes || EMPTY}</p></Section>
       <footer className={styles.dates}>
-        Registrado: {formatDateTime(supplier.createdAt)} · Última actualización: {formatDateTime(supplier.updatedAt)}
+        {t('recordDates', { created: formatDateTime(supplier.createdAt), updated: formatDateTime(supplier.updatedAt) })}
       </footer>
     </Panel>
   )

@@ -127,4 +127,6 @@ export default {
   taxShort_legalTip: 'Legal tip',
   taxField: '{{tax}} (RD$)',
   tipHint: '10% of the amount before ITBIS is {{amount}}.',
+
+  condition_BOTH: 'Both',
 } satisfies Translation<typeof es>

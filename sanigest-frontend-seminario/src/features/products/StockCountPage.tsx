@@ -7,6 +7,7 @@ import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatQuantity, formatSignedQuantity, normalizeQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, BackLink, Button, DataTable, PageHeader, Panel, TextAreaField, type Column } from '@/shared/ui'
 import { useAdjustStockMutation, useGetProductsQuery } from './api/productsApi'
@@ -18,13 +19,17 @@ import { useQuantityDecimals } from './model/useQuantityDecimals'
 import { ProductsGuard } from './ProductsGuard'
 import styles from './StockAdjustments.module.css'
 
+const t = translator('products')
+const common = translator('common')
+const doc = translator('documents')
+
 const PAGE_SIZE = 50
-const UNCERTAIN = 'No sabemos si el conteo se registró: la conexión tardó demasiado. Vuelve a pulsar "Registrar conteo": no se registrará dos veces.'
-const REJECTED = 'No se registró nada. Vuelve a contar los productos marcados, o quítalos del resumen.'
-const TOO_MANY = `Un conteo admite hasta ${ADJUSTMENT_MAX_LINES} productos. Registra estos y sigue con los demás en otro.`
+const UNCERTAIN = t('countUncertain')
+const REJECTED = t('countRejected')
+const TOO_MANY = t('countTooMany', { max: ADJUSTMENT_MAX_LINES })
 const FILTERS = { stockStatus: STOCK_STATUSES } as const
 const STOCK_OPTIONS = [
-  { value: '', label: 'Todas las existencias' }, ...STOCK_STATUSES.map((value) => ({ value, label: STOCK_STATUS_LABELS[value] })),
+  { value: '', label: t('allStock') }, ...STOCK_STATUSES.map((value) => ({ value, label: STOCK_STATUS_LABELS[value] })),
 ]
 
 /** Lo escrito para un producto. `expected`: las existencias que se veían al empezar a escribir. */
@@ -72,7 +77,7 @@ function StockCountPage() {
       setNotes('')
       setNotice({
         variant: 'success',
-        text: `Conteo ${result.number} registrado. Productos contados: ${result.countedProducts}. Con diferencia: ${result.changedProducts}.`,
+        text: t('countRecorded', { number: result.number, counted: result.countedProducts, changed: result.changedProducts }),
       })
       return
     }
@@ -90,15 +95,15 @@ function StockCountPage() {
 
   const columns: readonly Column<ProductListItem>[] = [
     { key: 'sku', header: 'SKU', render: (p) => p.sku },
-    { key: 'name', header: 'Producto', render: (p) => p.name },
-    { key: 'stock', header: 'En SaniGest', align: 'end', render: (p) => (p.currentStock === null ? '—' : formatQuantity(p.currentStock)) },
+    { key: 'name', header: t('product'), render: (p) => p.name },
+    { key: 'stock', header: t('inSaniGest'), align: 'end', render: (p) => (p.currentStock === null ? '—' : formatQuantity(p.currentStock)) },
     {
-      key: 'counted', header: 'Contado', align: 'end',
+      key: 'counted', header: t('counted'), align: 'end',
       render: (p) => {
-        if (p.currentStock === null) return 'No controla existencias'
+        if (p.currentStock === null) return t('untracked')
         const entry = entries.find((e) => e.id === p.id)
         return (
-          <input className={styles.counted} inputMode="decimal" autoComplete="off" aria-label={`Contado de ${p.name}`} disabled={saving}
+          <input className={styles.counted} inputMode="decimal" autoComplete="off" aria-label={t('countedOf', { name: p.name })} disabled={saving}
             aria-invalid={entry && problemOf(entry) ? true : undefined} value={entry?.text ?? ''} onChange={(e) => write(p, e.target.value)} />
         )
       },
@@ -106,16 +111,16 @@ function StockCountPage() {
   ]
   const reviewColumns: readonly Column<Entry>[] = [
     {
-      key: 'name', header: 'Producto',
+      key: 'name', header: t('product'),
       render: (e) => {
         const problem = problemOf(e)
         return <>{e.sku} · {e.name}{problem && <p className={styles.error}>{problem}</p>}</>
       },
     },
-    { key: 'expected', header: 'En SaniGest', align: 'end', render: (e) => formatQuantity(e.expected) },
-    { key: 'counted', header: 'Contado', align: 'end', render: (e) => formatQuantity(e.text) },
+    { key: 'expected', header: t('inSaniGest'), align: 'end', render: (e) => formatQuantity(e.expected) },
+    { key: 'counted', header: t('counted'), align: 'end', render: (e) => formatQuantity(e.text) },
     {
-      key: 'difference', header: 'Diferencia', align: 'end',
+      key: 'difference', header: t('difference'), align: 'end',
       render: (e) => {
         const counted = normalizeQuantity(e.text)
         return counted === null ? '—' : formatSignedQuantity(stockDifference(counted, e.expected))
@@ -127,33 +132,33 @@ function StockCountPage() {
   return (
     <>
       <BackLink to="/products" />
-      <PageHeader title="Conteo físico"
-        description="Escribe cuánto hay de cada producto. Los que dejes vacíos no cambian. Puedes buscar y cambiar de página sin perder lo escrito." />
+      <PageHeader title={t('stockCount')}
+        description={t('countDescription')} />
       {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
       <ListPanel
-        caption="Productos por contar"
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: 'Buscar nombre, código o categoría', label: 'Buscar producto' }}
+        caption={t('productsToCount')}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: t('searchPlaceholder'), label: t('searchProduct') }}
         filter={{
-          label: 'Existencias', value: list.filters.stockStatus ?? '', options: STOCK_OPTIONS,
+          label: t('stock'), value: list.filters.stockStatus ?? '', options: STOCK_OPTIONS,
           onChange: (value) => list.setFilter('stockStatus', value === '' ? undefined : (value as StockStatus)),
         }}
-        showTotal noun="productos" columns={columns} rowKey={(p) => p.id} data={data} loading={isFetching}
+        showTotal noun={t('nounProducts')} columns={columns} rowKey={(p) => p.id} data={data} loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null} onRetry={() => void refetch()} onPageChange={list.setPage}
-        emptyText="Todavía no hay productos registrados." noResultsText="No hay resultados." filtered={list.hasFilters} />
+        emptyText={t('noProducts')} noResultsText={common('nothingFound')} filtered={list.hasFilters} />
       {entries.length > 0 && (
         <Panel as="section" className={styles.review}>
-          <h2>Resumen del conteo</h2>
-          <DataTable bare caption="Resumen del conteo" columns={reviewColumns} rows={entries} rowKey={(e) => e.id}
-            actions={(e) => <Button variant="link" disabled={saving} onClick={() => remove(e.id)} aria-label={`Quitar ${e.name}`}>Quitar</Button>} />
-          <TextAreaField label="Observaciones" rows={2} maxLength={ADJUSTMENT_NOTES_MAX} placeholder="Ej.: Conteo de fin de mes"
+          <h2>{t('countSummary')}</h2>
+          <DataTable bare caption={t('countSummary')} columns={reviewColumns} rows={entries} rowKey={(e) => e.id}
+            actions={(e) => <Button variant="link" disabled={saving} onClick={() => remove(e.id)} aria-label={t('removeItem', { name: e.name })}>{t('remove')}</Button>} />
+          <TextAreaField label={doc('remarks')} rows={2} maxLength={ADJUSTMENT_NOTES_MAX} placeholder={t('countNotesExample')}
             value={notes} disabled={saving} onChange={(e) => setNotes(e.target.value)} />
           {tooMany && <Alert variant="error">{TOO_MANY}</Alert>}
           <Actions>
-            <Button loading={saving} loadingText="Registrando…" disabled={tooMany || entries.some((e) => problemOf(e) !== null)}
+            <Button loading={saving} loadingText={t('recording')} disabled={tooMany || entries.some((e) => problemOf(e) !== null)}
               onClick={() => void submit({
                 reason: 'COUNT', notes: notes.trim() || null,
                 lines: entries.map((e) => ({ productId: e.id, expectedStock: e.expected, countedStock: normalizeQuantity(e.text) as string })),
-              })}>Registrar conteo</Button>
+              })}>{t('recordCount')}</Button>
           </Actions>
         </Panel>
       )}

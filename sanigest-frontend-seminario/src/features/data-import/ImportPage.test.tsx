@@ -19,7 +19,7 @@ import { IMPORT_OPENING } from '@/features/shared-ledger/model/openingBalance'
 import { writeXlsx, XLSX_TYPE } from '@/shared/lib/xlsx/writeXlsx'
 import { NOT_XLSX } from '@/shared/lib/xlsx/zip'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { CHOOSE, CHOOSE_ANOTHER, FILE_LABEL, INTERRUPTED } from './ImportPage'
+import { CHOOSE, CHOOSE_ANOTHER, FILE_LABEL, INTERRUPTED } from './model/texts'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {

@@ -1,5 +1,9 @@
 import { translator } from '@/shared/i18n'
 
+const t = translator('customers')
+const common = translator('common')
+const doc = translator('documents')
+
 export type CustomerType = 'INDIVIDUAL' | 'LEGAL_ENTITY'
 export type FiscalReceiptType = 'FINAL_CONSUMER' | 'TAX_CREDIT' | 'SPECIAL_REGIME' | 'GOVERNMENTAL'
 export type PaymentTerm = 'CASH' | 'CREDIT' | 'BOTH'
@@ -98,14 +102,14 @@ export type CustomerListParams = {
 export const CUSTOMER_SEARCH_PLACEHOLDER = translator('pickers')('customerSearchPlaceholder')
 
 export const CUSTOMER_TYPE_LABELS: Readonly<Record<CustomerType, string>> = {
-  INDIVIDUAL: 'Persona física',
-  LEGAL_ENTITY: 'Persona jurídica',
+  INDIVIDUAL: t('type_INDIVIDUAL'),
+  LEGAL_ENTITY: t('type_LEGAL_ENTITY'),
 }
 export const FISCAL_RECEIPT_LABELS: Readonly<Record<FiscalReceiptType, string>> = {
-  FINAL_CONSUMER: 'Consumidor final',
-  TAX_CREDIT: 'Crédito fiscal',
-  SPECIAL_REGIME: 'Regímenes especiales',
-  GOVERNMENTAL: 'Gubernamental',
+  FINAL_CONSUMER: t('receipt_FINAL_CONSUMER'),
+  TAX_CREDIT: t('receipt_TAX_CREDIT'),
+  SPECIAL_REGIME: t('receipt_SPECIAL_REGIME'),
+  GOVERNMENTAL: t('receipt_GOVERNMENTAL'),
 }
 /** Serie NCF de cada comprobante; los que exigen el documento del cliente están en `TAX_ID_REQUIRED`. */
 export const FISCAL_RECEIPT_SERIES: Readonly<Record<FiscalReceiptType, string>> = {
@@ -115,11 +119,15 @@ export const FISCAL_RECEIPT_SERIES: Readonly<Record<FiscalReceiptType, string>> 
   GOVERNMENTAL: 'B15',
 }
 export const TAX_ID_REQUIRED: ReadonlySet<FiscalReceiptType> = new Set(['TAX_CREDIT', 'SPECIAL_REGIME', 'GOVERNMENTAL'])
-export const PAYMENT_TERM_LABELS: Readonly<Record<PaymentTerm, string>> = { CASH: 'Contado', CREDIT: 'Crédito', BOTH: 'Ambas' }
-export const CATEGORY_LABELS: Readonly<Record<CustomerCategory, string>> = {
-  REGULAR: 'Regular',
-  FREQUENT: 'Frecuente',
-  WHOLESALE: 'Mayorista',
-  CORPORATE: 'Corporativo',
+export const PAYMENT_TERM_LABELS: Readonly<Record<PaymentTerm, string>> = {
+  CASH: doc('condition_CASH'), CREDIT: doc('condition_CREDIT'), BOTH: doc('condition_BOTH'),
 }
-export const CUSTOMER_STATUS_LABELS: Readonly<Record<CustomerStatus, string>> = { ACTIVE: 'Activo', INACTIVE: 'Inactivo' }
+export const CATEGORY_LABELS: Readonly<Record<CustomerCategory, string>> = {
+  REGULAR: t('category_REGULAR'),
+  FREQUENT: t('category_FREQUENT'),
+  WHOLESALE: t('category_WHOLESALE'),
+  CORPORATE: t('category_CORPORATE'),
+}
+export const CUSTOMER_STATUS_LABELS: Readonly<Record<CustomerStatus, string>> = {
+  ACTIVE: common('status_ACTIVE'), INACTIVE: common('status_INACTIVE'),
+}

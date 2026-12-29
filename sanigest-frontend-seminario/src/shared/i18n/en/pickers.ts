@@ -16,4 +16,18 @@ export default {
   searchFor: 'Search {{what}}',
   searchCatalog: 'Search the catalog...',
   catalogFailed: 'We could not load the catalog.',
+
+  mainSupplier: 'Main supplier',
+  noSupplier: 'No supplier assigned',
+  currentSupplier: 'Current supplier',
+  inactiveSupplier: '{{name}} (inactive)',
+  noSupplierAccess: "You don't have permission to view suppliers.",
+  searchSupplier: 'Search supplier',
+  searchSupplierPlaceholder: 'Search supplier...',
+  suppliersFailed: "We couldn't load the suppliers.",
+  searching: 'Searching…',
+  noActiveSupplier: 'No active supplier matches the search.',
+  suppliersPartly: 'In the list: {{shown}} of {{total}} active suppliers. Search by name to see others.',
+  suppliersListed_one: 'In the list: {{count}} active supplier.',
+  suppliersListed_other: 'In the list: {{count}} active suppliers.',
 } satisfies Translation<typeof es>

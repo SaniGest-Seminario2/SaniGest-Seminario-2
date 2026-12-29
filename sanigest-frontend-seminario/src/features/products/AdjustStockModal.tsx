@@ -4,6 +4,8 @@ import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatQuantity, normalizeQuantity } from '@/shared/lib/quantity'
+import { StrongText } from '@/shared/components/StrongText'
+import { translator } from '@/shared/i18n'
 import { Actions, Alert, Button, Modal, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import { useAdjustStockMutation, useLazyGetProductQuery } from './api/productsApi'
 import {
@@ -14,10 +16,14 @@ import type { ProductDetail } from './model/types'
 import { useQuantityDecimals } from './model/useQuantityDecimals'
 import styles from './StockAdjustments.module.css'
 
-const TITLE = 'Ajustar existencias'
-const UNCERTAIN = 'No sabemos si el ajuste se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
+const t = translator('products')
+const common = translator('common')
+const doc = translator('documents')
+
+const TITLE = t('adjustStock')
+const UNCERTAIN = t('adjustUncertain')
 const REASON_OPTIONS = [
-  { value: '', label: 'Selecciona un motivo' }, ...ADJUSTMENT_REASONS.map((value) => ({ value, label: ADJUSTMENT_REASON_LABELS[value] })),
+  { value: '', label: t('selectReason') }, ...ADJUSTMENT_REASONS.map((value) => ({ value, label: ADJUSTMENT_REASON_LABELS[value] })),
 ]
 
 type Props = {
@@ -89,22 +95,22 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
       reason: values.reason as AdjustmentReason, notes: values.notes.trim() || null,
       lines: [{ productId: id, expectedStock: expected, countedStock: normalizeQuantity(values.counted) as string }],
     }))(event)}>
-      <p>Según SaniGest hay <strong>{formatQuantity(expected)}</strong> de {product.name}. Escribe cuánto hay de verdad.</p>
+      <p><StrongText>{t('stockNow', { quantity: formatQuantity(expected), name: product.name })}</StrongText></p>
       {notice && <Alert variant="error">{notice}</Alert>}
-      <SelectField label="Motivo" required options={REASON_OPTIONS} {...register('reason', { required: 'Selecciona un motivo' })}
+      <SelectField label={doc('reason')} required options={REASON_OPTIONS} {...register('reason', { required: t('selectReason') })}
         error={errors.reason?.message} />
-      <TextField label="Existencias reales" required inputMode="decimal" autoComplete="off"
+      <TextField label={t('realStock')} required inputMode="decimal" autoComplete="off"
         {...register('counted', {
           validate: (text, values) => countedProblem(text, expected, values.reason || 'COUNT', decimals) ?? true,
         })} error={errors.counted?.message} />
-      <TextAreaField label="Explicación" rows={3} maxLength={ADJUSTMENT_NOTES_MAX} required={reason !== '' && needsDifference(reason)}
-        placeholder="Ej.: Dos cajas se mojaron en el almacén"
+      <TextAreaField label={t('explanation')} rows={3} maxLength={ADJUSTMENT_NOTES_MAX} required={reason !== '' && needsDifference(reason)}
+        placeholder={t('explanationExample')}
         {...register('notes', {
           validate: (text, values) => values.reason === '' || !needsDifference(values.reason) || text.trim() !== '' || NOTES_REQUIRED,
         })} error={errors.notes?.message} />
       <Actions>
-        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Guardando…">Guardar ajuste</Button>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving} loadingText={common('saving')}>{t('saveAdjustment')}</Button>
       </Actions>
     </form>
   )

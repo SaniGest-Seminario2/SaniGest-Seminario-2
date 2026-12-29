@@ -1,6 +1,10 @@
 import type { SheetRow } from '@/shared/lib/xlsx/readXlsx'
 import type { TemplateSheet } from '@/shared/lib/xlsx/writeXlsx'
 import { XlsxError } from '@/shared/lib/xlsx/zip'
+import { resources, translator, type Namespace } from '@/shared/i18n'
+
+const t = translator('imports')
+const common = translator('common')
 
 /** Columna del archivo que se importa. `F` son los campos del formulario del alta. */
 export type ImportColumn<F extends string = string> = {
@@ -38,11 +42,11 @@ export type SheetContent<F extends string> = {
 }
 
 export const MAX_ROWS = 2000
-export const EMPTY_FILE = 'El archivo no tiene filas debajo de los encabezados.'
-export const TOO_MANY_ROWS = `El archivo tiene más de ${MAX_ROWS} filas. Divídelo en varios.`
+export const EMPTY_FILE = t('emptyFile')
+export const TOO_MANY_ROWS = t('tooManyRows', { max: MAX_ROWS })
+export const quoted = (name: string) => t('quoted', { text: name })
 export const missingColumns = (names: readonly string[]) =>
-  `No encontramos ${names.length === 1 ? 'la columna' : 'las columnas'} ${names.map((n) => `«${n}»`).join(', ')}. `
-  + 'Descarga la plantilla o cambia los encabezados de tu archivo.'
+  t('missing', { count: names.length, columns: names.map(quoted).join(', ') })
 /** Puede haber un título encima de los encabezados. */
 const HEADER_SEARCH_ROWS = 10
 
@@ -86,7 +90,7 @@ function readRow<F extends string>(row: SheetRow, columns: readonly ImportColumn
     const text = position === undefined ? '' : row.cells[position] ?? ''
     const option = options?.find(({ value, label, aliases = [] }) => [value, label, ...aliases].some((name) => fold(name) === fold(text)))
     if (options && text !== '' && !option) {
-      errors[field] = `«${text.slice(0, 40)}» no es válido. Usa: ${options.map((o) => o.label).join(', ')}`
+      errors[field] = t('invalidOption', { text: text.slice(0, 40), options: options.map((o) => o.label).join(', ') })
     }
     values[field] = options ? option?.value ?? '' : text
   }
@@ -103,13 +107,36 @@ export function templateSheets(name: string, columns: readonly ImportColumn[]): 
       })),
     },
     {
-      name: 'Instrucciones',
-      columns: [{ header: 'Columna', width: 28 }, { header: 'Obligatoria', width: 12 }, { header: 'Qué poner', width: 80 }, { header: 'Ejemplo', width: 34 }],
+      name: t('instructions'),
+      columns: [{ header: t('column'), width: 28 }, { header: t('mandatory'), width: 12 }, { header: t('whatToEnter'), width: 80 }, { header: t('example'), width: 34 }],
       rows: columns.map(({ header, required, help, example, options }) => [
-        header, required ? 'Sí' : 'No', options ? `${help} Valores: ${options.map((o) => o.label).join(', ')}.` : help, example,
+        header, common(required ? 'yes' : 'no'),
+        options ? t('withValues', { help, options: options.map((o) => o.label).join(', ') }) : help, example,
       ]),
     },
   ]
+}
+
+type ColumnKey = Extract<keyof typeof resources.es.imports, `col_${string}`> extends `col_${infer K}` ? K : never
+type HelpKey = Extract<keyof typeof resources.es.imports, `help_${string}`> extends `help_${infer K}` ? K : never
+
+/** Un texto en cada idioma: un archivo hecho en español se importa igual con la pantalla en inglés, y al revés. */
+export const inEveryLanguage = (namespace: Namespace, key: string): string[] => Object.values(resources)
+  .flatMap((language) => (language[namespace] as Readonly<Record<string, string>>)[key]?.split('|') ?? [])
+
+/** Encabezado (`col_`), otros nombres que se reconocen (`alias_`, separados por `|`) y ayuda (`help_`) de una columna. */
+export const columnTexts = (key: ColumnKey, help = key as HelpKey) => ({
+  header: t(`col_${key}`),
+  aliases: [...inEveryLanguage('imports', `col_${key}`), ...inEveryLanguage('imports', `alias_${key}`)],
+  help: t(`help_${help}`),
+})
+
+/** Otras formas de escribir los valores de un enum: su nombre (`prefix_VALOR`) y sus `alias_prefix_VALOR`, en cada idioma. */
+export function optionNames(namespace: Namespace, prefix: string): Record<string, string[]> {
+  const values = Object.keys(resources.es[namespace]).filter((key) => key.startsWith(`${prefix}_`))
+  return Object.fromEntries(values.map((key) => [
+    key.slice(prefix.length + 1), [...inEveryLanguage(namespace, key), ...inEveryLanguage('imports', `alias_${key}`)],
+  ]))
 }
 
 /** Etiquetas de un enum → opciones, con las otras formas de escribir cada una. */

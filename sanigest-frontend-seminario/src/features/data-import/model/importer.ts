@@ -1,7 +1,10 @@
 import { isApiError } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { readXlsx } from '@/shared/lib/xlsx/readXlsx'
 import { XlsxError } from '@/shared/lib/xlsx/zip'
 import { readContent, type ImportColumn, type RawRow } from './columns'
+
+const t = translator('imports')
 
 /** Respuesta de `POST /{recurso}/import`. `existingRows`: posición en el lote de las omitidas porque ya existían. */
 export type ImportResult = { newCount: number; existingRows: number[] }
@@ -28,7 +31,7 @@ export type CheckedRow<F extends string, T> = { number: number; values: Record<F
 export type CheckedFile<F extends string, T> = { rows: CheckedRow<F, T>[]; ignored: string[] }
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024
-export const FILE_TOO_BIG = 'El archivo supera el máximo de 5 MB.'
+export const FILE_TOO_BIG = t('tooBig')
 const BATCH_ROWS = 100
 /** El gateway admite cuerpos de 256 KB. */
 const BATCH_BYTES = 200_000
@@ -78,7 +81,7 @@ function checkRows<F extends string, T>(raw: readonly RawRow<F>[], spec: ImportS
         seen.set(key, number)
         return { number, values, status: 'new', request: parsed.request }
       }
-      Object.assign(problems, { [field]: `Está repetido: es igual al de la fila ${previous}` })
+      Object.assign(problems, { [field]: t('repeated', { row: previous }) })
     }
     return { number, values, status: 'error', errors: named(problems, spec.columns) }
   })

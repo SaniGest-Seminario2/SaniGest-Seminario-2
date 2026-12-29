@@ -124,4 +124,6 @@ export default {
   taxShort_legalTip: 'Propina legal',
   taxField: '{{tax}} (RD$)',
   tipHint: 'El 10 % del importe sin ITBIS son {{amount}}.',
+
+  condition_BOTH: 'Ambas',
 } as const

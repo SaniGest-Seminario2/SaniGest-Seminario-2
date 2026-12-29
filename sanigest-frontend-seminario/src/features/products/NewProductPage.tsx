@@ -6,6 +6,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
@@ -19,12 +20,15 @@ import {
 import { ProductForm } from './ProductForm'
 import { ProductsGuard } from './ProductsGuard'
 
-const FORBIDDEN = 'No tienes permiso para registrar artículos en esta empresa.'
-const NOT_AVAILABLE = 'El registro de artículos no está disponible en este momento.'
-const UNAVAILABLE = 'El servicio de productos no está disponible. Inténtalo en unos minutos.'
+const t = translator('products')
+const common = translator('common')
+const doc = translator('documents')
+
+const FORBIDDEN = t('createForbidden')
+const NOT_AVAILABLE = t('createUnavailable')
+const UNAVAILABLE = t('unavailable')
 // Sin SKU propio, repetir el alta no choca: el servidor generaría otro código y el artículo quedaría duplicado.
-const UNCERTAIN = 'No pudimos confirmar si el artículo se registró. Antes de intentarlo otra vez, verifica en el listado que '
-  + 'no exista; si lo repites y ya se guardó, puede quedar duplicado.'
+const UNCERTAIN = t('uncertain')
 
 export function NewProductRoute() {
   return <ProductsGuard need="create"><NewProductPage /></ProductsGuard>
@@ -37,7 +41,7 @@ function NewProductPage() {
   const [formKey, setFormKey] = useState(0)
   return (
     <>
-      <PageHeader nested title="Productos y servicios" />
+      <PageHeader nested title={t('title')} />
       {created
         ? <CreatedProduct product={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
         : <NewProductForm key={formKey} onCreated={setCreated} />}
@@ -50,24 +54,24 @@ function CreatedProduct({ product, onAnother }: { product: ProductDetail; onAnot
   const { canRead } = useProductsAccess()
   return (
     <Panel as="article" className={styles.panel}>
-      <Alert variant="success">Artículo registrado correctamente</Alert>
+      <Alert variant="success">{t('created')}</Alert>
       <DetailList items={[
-        { label: 'Nombre', value: product.name },
+        { label: t('name'), value: product.name },
         { label: 'SKU', value: product.sku },
-        { label: 'Tipo de artículo', value: PRODUCT_TYPE_LABELS[product.type] },
-        { label: 'Categoría', value: product.category ? PRODUCT_CATEGORY_LABELS[product.category] : null },
-        { label: 'Unidad de medida', value: PRODUCT_UNIT_LABELS[product.unit] },
-        ...(product.cost === null ? [] : [{ label: 'Costo', value: formatMoney(product.cost) }]),
-        { label: 'Precio sin ITBIS', value: formatMoney(product.price) },
+        { label: t('itemType'), value: PRODUCT_TYPE_LABELS[product.type] },
+        { label: common('category'), value: product.category ? PRODUCT_CATEGORY_LABELS[product.category] : null },
+        { label: t('unitOfMeasure'), value: PRODUCT_UNIT_LABELS[product.unit] },
+        ...(product.cost === null ? [] : [{ label: t('cost'), value: formatMoney(product.cost) }]),
+        { label: t('priceBeforeTax'), value: formatMoney(product.price) },
         { label: 'ITBIS', value: TAX_OPTION_LABELS[taxOptionOf(product)] },
-        { label: 'Precio final', value: formatMoney(product.finalPrice) },
-        ...(product.currentStock === null ? [] : [{ label: 'Existencias', value: formatQuantity(product.currentStock) }]),
-        { label: 'Estado', value: PRODUCT_STATUS_LABELS[product.status] },
+        { label: t('finalPrice'), value: formatMoney(product.finalPrice) },
+        ...(product.currentStock === null ? [] : [{ label: t('stock'), value: formatQuantity(product.currentStock) }]),
+        { label: doc('status'), value: PRODUCT_STATUS_LABELS[product.status] },
       ]} />
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={() => navigate('/')}>Ir al inicio</Button>
-        {canRead && <LinkButton to="/products">Ver artículos</LinkButton>}
-        <Button onClick={onAnother}>Registrar otro artículo</Button>
+        <Button variant="secondary" onClick={() => navigate('/')}>{common('goHome')}</Button>
+        {canRead && <LinkButton to="/products">{t('viewItems')}</LinkButton>}
+        <Button onClick={onAnother}>{t('addAnother')}</Button>
       </div>
     </Panel>
   )

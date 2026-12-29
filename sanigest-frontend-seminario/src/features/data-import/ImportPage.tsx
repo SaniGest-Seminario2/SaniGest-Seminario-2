@@ -1,24 +1,24 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { getErrorMessage } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
+import { StrongText } from '@/shared/components/StrongText'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { language, locale, translator } from '@/shared/i18n'
 import { downloadFile } from '@/shared/lib/download'
 import { XLSX_TYPE, writeXlsx } from '@/shared/lib/xlsx/writeXlsx'
 import { XlsxError } from '@/shared/lib/xlsx/zip'
 import { Actions, Alert, Button, DataTable, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
 import styles from './ImportPage.module.css'
-import { MAX_ROWS, templateSheets } from './model/columns'
+import { MAX_ROWS, quoted, templateSheets } from './model/columns'
 import { checkFile, importRows, type CheckedFile, type CheckedRow, type ImportSpec, type SendRows } from './model/importer'
+import { FILE_LABEL, CHOOSE, CHOOSE_ANOTHER, INTERRUPTED } from './model/texts'
 
-export const FILE_LABEL = 'Archivo de Excel'
-export const CHOOSE = 'Elegir archivo'
-export const CHOOSE_ANOTHER = 'Elegir otro archivo'
-export const INTERRUPTED = 'La importación se interrumpió y parte del archivo pudo quedar registrada. Vuelve a pulsar el botón para '
-  + 'completarla: lo que ya se registró no se duplica.'
-const FORBIDDEN = 'No tienes permiso para registrar estos datos en la empresa.'
-const UNREADABLE = 'No pudimos leer el archivo. Guárdalo de nuevo en Excel e inténtalo otra vez.'
+const t = translator('imports')
+const common = translator('common')
+const FORBIDDEN = t('forbidden')
+const UNREADABLE = t('unreadable')
 const SHOWN_ROWS = 100
-const number = new Intl.NumberFormat('es-DO')
+const number = new Intl.NumberFormat(locale)
 
 type Noun = { singular: string; plural: string }
 const count = (n: number, { singular, plural }: Noun) => `${number.format(n)} ${n === 1 ? singular : plural}`
@@ -78,28 +78,27 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
     }
   }
 
-  const template = () => downloadFile(`plantilla-${noun.plural.replaceAll(' ', '-')}.xlsx`,
+  const template = () => downloadFile(t('templateFile', { what: noun.plural.replaceAll(' ', '-') }),
     new Blob([writeXlsx(templateSheets(capitalize(noun.plural), spec.columns))], { type: XLSX_TYPE }))
   const chooseButton = (variant: 'primary' | 'secondary', text: string) => (
-    <Button variant={variant} disabled={state.step === 'importing'} loading={state.step === 'checking'} loadingText="Revisando el archivo…"
+    <Button variant={variant} disabled={state.step === 'importing'} loading={state.step === 'checking'} loadingText={t('checking')}
       onClick={() => input.current?.click()}>{text}</Button>
   )
 
   return (
     <>
-      <PageHeader title={title} description="Registra de una vez los datos que ya tienes en una hoja de cálculo." />
+      <PageHeader title={title} description={t('description')} />
       <input ref={input} type="file" hidden accept={`.xlsx,${XLSX_TYPE}`} aria-label={FILE_LABEL} disabled={busy}
         onChange={(event) => void onFile(event)} />
       <Panel className={styles.panel}>
         {(state.step === 'choose' || state.step === 'checking') && (
           <>
-            <h2>Prepara tu archivo</h2>
+            <h2>{t('prepare')}</h2>
             {note && <p className={styles.note}>{note}</p>}
             <ol className={styles.steps}>
-              <li>Descarga la plantilla y rellénala: su segunda hoja explica cada columna. También sirve tu propio listado si
-                tiene {requiredNames(spec)}.</li>
-              <li>Elige el archivo (.xlsx, hasta {number.format(MAX_ROWS)} filas). Se lee la primera hoja.</li>
-              <li>Revisa el resultado y confirma. Hasta entonces no se guarda nada.</li>
+              <li>{templateStep(spec)}</li>
+              <li>{t('stepChoose', { max: number.format(MAX_ROWS) })}</li>
+              <li>{t('stepReview')}</li>
             </ol>
           </>
         )}
@@ -107,28 +106,28 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
         {'file' in state && state.step === 'done' && <Done rows={state.file.rows} noun={noun} />}
         <FormNotice>{problem && <Alert variant="error">{problem}</Alert>}</FormNotice>
         {state.step === 'importing' && (
-          <p role="status">Registrando {number.format(sent)} de {count(news(state.file), noun)}…</p>
+          <p role="status">{t('progress', { sent: number.format(sent), total: count(news(state.file), noun) })}</p>
         )}
         <Actions>
           {state.step === 'done' ? (
             <>
               {chooseButton('secondary', CHOOSE_ANOTHER)}
-              {listPath && <LinkButton variant="primary" to={listPath}>Ver {noun.plural}</LinkButton>}
+              {listPath && <LinkButton variant="primary" to={listPath}>{t('view', { what: noun.plural })}</LinkButton>}
             </>
           ) : (
             <>
-              <Button variant="secondary" disabled={busy} onClick={leave}>Cancelar</Button>
+              <Button variant="secondary" disabled={busy} onClick={leave}>{common('cancel')}</Button>
               {'file' in state ? (
                 <>
                   {chooseButton('secondary', CHOOSE_ANOTHER)}
                   {news(state.file) > 0 && (
-                    <Button loading={state.step === 'importing'} loadingText="Importando…"
-                      onClick={() => void confirm(state.fileName, state.file)}>Importar {count(news(state.file), noun)}</Button>
+                    <Button loading={state.step === 'importing'} loadingText={t('importing')}
+                      onClick={() => void confirm(state.fileName, state.file)}>{t('importWhat', { what: count(news(state.file), noun) })}</Button>
                   )}
                 </>
               ) : (
                 <>
-                  <Button variant="secondary" disabled={busy} onClick={template}>Descargar plantilla</Button>
+                  <Button variant="secondary" disabled={busy} onClick={template}>{t('downloadTemplate')}</Button>
                   {chooseButton('primary', CHOOSE)}
                 </>
               )}
@@ -145,9 +144,9 @@ const total = <F extends string, T>(rows: readonly CheckedRow<F, T>[], status: C
   rows.filter((row) => row.status === status).length
 const news = <F extends string, T>(file: CheckedFile<F, T>) => total(file.rows, 'new')
 
-function requiredNames<F extends string, T>({ columns }: ImportSpec<F, T>): string {
-  const names = columns.filter((c) => c.required).map((c) => `«${c.header}»`)
-  return names.length === 1 ? `la columna ${names[0]}` : `las columnas ${new Intl.ListFormat('es').format(names)}`
+function templateStep<F extends string, T>({ columns }: ImportSpec<F, T>): string {
+  const names = columns.filter((c) => c.required).map((c) => quoted(c.header))
+  return t('stepTemplate', { count: names.length, columns: new Intl.ListFormat(language).format(names) })
 }
 
 function checkError(error: unknown): string {
@@ -171,31 +170,31 @@ function Review<F extends string, T>({ fileName, file: { rows, ignored }, column
   const existing = total(rows, 'existing')
   const sorted = [...rows].sort((a, b) => ORDER[a.status] - ORDER[b.status]).slice(0, SHOWN_ROWS)
   const table: Column<CheckedRow<F, T>>[] = [
-    { key: 'number', header: 'Fila', render: (row) => row.number },
+    { key: 'number', header: t('row'), render: (row) => row.number },
     ...columns.filter((c) => preview.includes(c.field)).map(({ field, header, options, show }) => ({
       key: field, header,
       render: ({ values }: CheckedRow<F, T>) => options?.find((o) => o.value === values[field])?.label ?? ((show ? show(values[field]) : values[field]) || '—'),
     })),
-    { key: 'result', header: 'Resultado', render: (row) => <Result row={row} /> },
+    { key: 'result', header: t('result'), render: (row) => <Result row={row} /> },
   ]
   return (
     <>
-      <h2>Revisa antes de importar</h2>
+      <h2>{t('reviewTitle')}</h2>
       <p className={styles.file}>{fileName}</p>
       <ul className={styles.summary}>
-        <li><strong>{count(total(rows, 'new'), noun)}</strong> por registrar</li>
-        {existing > 0 && <li><strong>{number.format(existing)}</strong> ya {existing === 1 ? 'existe' : 'existen'}: no se {existing === 1 ? 'modifica' : 'modifican'}</li>}
-        {errors > 0 && <li><strong>{number.format(errors)}</strong> con errores: no se {errors === 1 ? 'importa' : 'importan'}</li>}
+        <li><StrongText>{t('toAdd', { what: count(total(rows, 'new'), noun) })}</StrongText></li>
+        {existing > 0 && <li><StrongText>{t('existing', { count: existing, number: number.format(existing) })}</StrongText></li>}
+        {errors > 0 && <li><StrongText>{t('withErrors', { count: errors, number: number.format(errors) })}</StrongText></li>}
       </ul>
-      {ignored.length > 0 && <Alert>No reconocimos estas columnas y no se importan: {ignored.join(', ')}.</Alert>}
-      <DataTable caption="Contenido del archivo" columns={table} rows={sorted} rowKey={(row) => String(row.number)}
-        footer={rows.length > SHOWN_ROWS && <p className={styles.more}>Se muestran {SHOWN_ROWS} de {number.format(rows.length)} filas.</p>} />
+      {ignored.length > 0 && <Alert>{t('ignored', { columns: ignored.join(', ') })}</Alert>}
+      <DataTable caption={t('content')} columns={table} rows={sorted} rowKey={(row) => String(row.number)}
+        footer={rows.length > SHOWN_ROWS && <p className={styles.more}>{t('shownRows', { shown: SHOWN_ROWS, total: number.format(rows.length) })}</p>} />
     </>
   )
 }
 
 function Result<F extends string, T>({ row }: { row: CheckedRow<F, T> }) {
-  if (row.status !== 'error') return row.status === 'new' ? 'Por registrar' : <span className={styles.muted}>Ya existe</span>
+  if (row.status !== 'error') return row.status === 'new' ? t('willAdd') : <span className={styles.muted}>{t('alreadyExists')}</span>
   return (
     <ul className={styles.errors}>
       {row.errors.map(({ column, message }) => <li key={column}><strong>{column}:</strong> {message}</li>)}
@@ -209,11 +208,10 @@ function Done<F extends string, T>({ rows, noun }: { rows: readonly CheckedRow<F
   const done = total(rows, 'new')
   return (
     <>
-      <Alert variant="success">{done === 1 ? 'Se registró' : 'Se registraron'} {count(done, noun)}.</Alert>
+      <Alert variant="success">{t('added', { count: done, what: count(done, noun) })}</Alert>
       {errors > 0 && (
         <p className={styles.pending}>
-          {errors === 1 ? 'Quedó 1 fila con errores' : `Quedaron ${number.format(errors)} filas con errores`} sin importar. Corrige el
-          archivo e impórtalo de nuevo: lo que ya se registró no se duplica.
+          {t('pending', { count: errors, number: number.format(errors) })}
         </p>
       )}
     </>

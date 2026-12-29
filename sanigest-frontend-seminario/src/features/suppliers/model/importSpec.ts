@@ -1,7 +1,8 @@
-import { optionsOf, type ImportColumn } from '@/features/data-import/model/columns'
+import { columnTexts, inEveryLanguage, optionNames, optionsOf, type ImportColumn } from '@/features/data-import/model/columns'
 import type { ImportSpec } from '@/features/data-import/model/importer'
 import { issuesByField } from '@/features/data-import/model/issues'
 import { restoreZeros } from '@/features/data-import/model/values'
+import { translator } from '@/shared/i18n'
 import { toCreateSupplierRequest } from './mappers'
 import { SUPPLIER_FORM_DEFAULTS, supplierSchema, type SupplierFormInput } from './schemas'
 import {
@@ -9,47 +10,45 @@ import {
   type CreateSupplierRequest,
 } from './types'
 
+const t = translator('suppliers')
+
 type Field = keyof SupplierFormInput
 
-export const ONLY_CREDIT = 'No aplica cuando la condición de pago es de contado'
+export const ONLY_CREDIT = t('onlyCredit')
+
+const text = translator('imports')
 
 export const SUPPLIER_COLUMNS: readonly ImportColumn<Field>[] = [
+  { field: 'name', ...columnTexts('supplierName'), required: true, width: 34, example: text('example_supplier') },
+  { field: 'taxId', ...columnTexts('supplierTaxId'), required: true, width: 18, text: true, example: '401-00755-1' },
+  { field: 'contactName', ...columnTexts('contact'), width: 24, example: text('example_contact') },
+  { field: 'phone', ...columnTexts('phone'), width: 18, text: true, example: '809-555-1234' },
+  { field: 'email', ...columnTexts('email'), width: 28, text: true, example: 'ventas@delcibao.do' },
+  { field: 'address', ...columnTexts('address'), width: 34, example: text('example_address') },
   {
-    field: 'name', header: 'Nombre o razón social', required: true, width: 34, example: 'Suministros del Cibao SRL',
-    aliases: ['Nombre', 'Nombre comercial', 'Razón social', 'Proveedor', 'Suplidor'], help: 'Hasta 200 caracteres.',
+    field: 'supplyType', ...columnTexts('supplyType'), width: 22, example: SUPPLY_TYPE_LABELS.PRODUCTS,
+    options: optionsOf(SUPPLY_TYPE_LABELS, optionNames('suppliers', 'supply')),
   },
   {
-    field: 'taxId', header: 'RNC o cédula', required: true, width: 18, text: true, example: '401-00755-1',
-    aliases: ['RNC', 'Cédula', 'Cédula o RNC', 'RNC/Cédula', 'Cédula/RNC', 'Documento'],
-    help: 'Con o sin guiones. Un proveedor se reconoce por su documento.',
-  },
-  { field: 'contactName', header: 'Persona de contacto', width: 24, example: 'Laura Méndez', aliases: ['Contacto'], help: 'Hasta 150 caracteres.' },
-  {
-    field: 'phone', header: 'Teléfono', width: 18, text: true, example: '809-555-1234', aliases: ['Celular'],
-    help: 'Diez dígitos con 809, 829 u 849; de otro país, con + y su código.',
+    field: 'category', ...columnTexts('category', 'supplierCategory'), width: 26, example: SUPPLIER_CATEGORY_LABELS.MATERIALS_AND_SUPPLIES,
+    options: optionsOf(SUPPLIER_CATEGORY_LABELS, optionNames('suppliers', 'category')),
   },
   {
-    field: 'email', header: 'Correo electrónico', width: 28, text: true, example: 'ventas@delcibao.do', aliases: ['Correo', 'Email', 'E-mail'],
-    help: 'Con crédito es obligatorio un teléfono o un correo.',
-  },
-  { field: 'address', header: 'Dirección', width: 34, example: 'Av. 27 de Febrero 100', help: 'Hasta 300 caracteres.' },
-  {
-    field: 'supplyType', header: 'Tipo de suministro', width: 22, example: 'Productos', aliases: ['Suministro'],
-    options: optionsOf(SUPPLY_TYPE_LABELS, { BOTH: ['Ambos'], PRODUCTS: ['Producto', 'Bienes'], SERVICES: ['Servicio'] }),
-    help: 'Vacía: productos y servicios.',
-  },
-  { field: 'category', header: 'Categoría', width: 26, example: 'Materiales y suministros', options: optionsOf(SUPPLIER_CATEGORY_LABELS), help: 'Vacía: otros.' },
-  {
-    field: 'paymentTerm', header: 'Condición de pago', width: 18, example: 'Crédito', aliases: ['Condición'],
-    options: optionsOf(SUPPLIER_PAYMENT_TERM_LABELS, { CASH: ['Al contado', 'Efectivo'], CREDIT: ['A crédito'] }), help: 'Vacía: contado.',
+    field: 'paymentTerm', ...columnTexts('paymentTerm'), width: 18, example: SUPPLIER_PAYMENT_TERM_LABELS.CREDIT,
+    options: optionsOf(SUPPLIER_PAYMENT_TERM_LABELS, optionNames('documents', 'condition')),
   },
   {
-    field: 'creditTermDays', header: 'Plazo de crédito', width: 16, example: '30 días', aliases: ['Plazo', 'Días de crédito'],
-    options: CREDIT_TERM_DAYS.map((days) => ({ value: String(days), label: creditTermLabel(days), aliases: [String(days)] })),
-    help: 'Obligatoria con crédito o ambas; con contado, vacía.',
+    field: 'creditTermDays', ...columnTexts('creditTerm'), width: 16, example: creditTermLabel(30),
+    options: CREDIT_TERM_DAYS.map((days) => ({
+      value: String(days), label: creditTermLabel(days),
+      aliases: [String(days), ...inEveryLanguage('common', 'days_other').map((name) => name.replace('{{count}}', String(days)))],
+    })),
   },
-  { field: 'status', header: 'Estado', width: 12, example: 'Activo', options: optionsOf(SUPPLIER_STATUS_LABELS), help: 'Vacía: activo.' },
-  { field: 'notes', header: 'Observaciones', width: 34, example: 'Entrega los martes', aliases: ['Notas', 'Comentarios'], help: 'Hasta 1000 caracteres.' },
+  {
+    field: 'status', ...columnTexts('status'), width: 12, example: SUPPLIER_STATUS_LABELS.ACTIVE,
+    options: optionsOf(SUPPLIER_STATUS_LABELS, optionNames('common', 'status')),
+  },
+  { field: 'notes', ...columnTexts('notes'), width: 34, example: text('example_notes') },
 ]
 
 export const supplierImport: ImportSpec<Field, CreateSupplierRequest> = {

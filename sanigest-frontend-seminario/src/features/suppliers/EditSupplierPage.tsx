@@ -3,6 +3,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { PageHeader } from '@/shared/ui'
 import { useGetSupplierQuery, useLazyGetSupplierQuery, useUpdateSupplierMutation } from './api/suppliersApi'
@@ -12,7 +13,9 @@ import type { SupplierDetail } from './model/types'
 import { SupplierForm } from './SupplierForm'
 import { SuppliersGuard } from './SuppliersGuard'
 
-const NOT_FOUND = 'Este proveedor no existe o ya no está disponible.'
+const t = translator('suppliers')
+
+const NOT_FOUND = t('notFound')
 
 export function EditSupplierRoute() {
   const { supplierId = '' } = useParams()
@@ -53,7 +56,7 @@ function EditSupplierPage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader nested title="Proveedores" />
+      <PageHeader nested title={t('title')} />
       {content}
     </>
   )

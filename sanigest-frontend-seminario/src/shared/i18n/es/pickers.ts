@@ -13,4 +13,18 @@ export default {
   searchFor: 'Buscar {{what}}',
   searchCatalog: 'Buscar en el catálogo...',
   catalogFailed: 'No pudimos cargar el catálogo.',
+
+  mainSupplier: 'Proveedor principal',
+  noSupplier: 'Sin proveedor asignado',
+  currentSupplier: 'Proveedor actual',
+  inactiveSupplier: '{{name}} (inactivo)',
+  noSupplierAccess: 'No tienes permiso para consultar los proveedores.',
+  searchSupplier: 'Buscar proveedor',
+  searchSupplierPlaceholder: 'Buscar proveedor...',
+  suppliersFailed: 'No pudimos cargar los proveedores.',
+  searching: 'Buscando…',
+  noActiveSupplier: 'Ningún proveedor activo coincide con la búsqueda.',
+  suppliersPartly: 'En la lista: {{shown}} de {{total}} proveedores activos. Busca por nombre para ver otros.',
+  suppliersListed_one: 'En la lista: {{count}} proveedor activo.',
+  suppliersListed_other: 'En la lista: {{count}} proveedores activos.',
 } as const

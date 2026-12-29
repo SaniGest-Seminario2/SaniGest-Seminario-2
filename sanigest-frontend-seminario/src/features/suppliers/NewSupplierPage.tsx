@@ -6,6 +6,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { translator } from '@/shared/i18n'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateSupplierMutation } from './api/suppliersApi'
@@ -19,12 +20,15 @@ import {
 import { SupplierForm } from './SupplierForm'
 import { SuppliersGuard } from './SuppliersGuard'
 
-const FORBIDDEN = 'No tienes permiso para registrar proveedores en esta empresa.'
-const DUPLICATE = 'Ya existe un proveedor con este documento en la empresa.'
-const NOT_AVAILABLE = 'El registro de proveedores no está disponible en este momento.'
-const UNAVAILABLE = 'El servicio de proveedores no está disponible. Inténtalo en unos minutos.'
-const UNCERTAIN = 'No pudimos confirmar si el proveedor se registró. Antes de intentarlo otra vez, verifica que no exista; '
-  + 'si lo repites y ya se guardó, verás un aviso de documento duplicado.'
+const t = translator('suppliers')
+const common = translator('common')
+const doc = translator('documents')
+
+const FORBIDDEN = t('createForbidden')
+const DUPLICATE = t('duplicate')
+const NOT_AVAILABLE = t('createUnavailable')
+const UNAVAILABLE = t('unavailable')
+const UNCERTAIN = t('uncertain')
 
 /** Detrás de VITE_FEATURE_SUPPLIERS: con el flag apagado responde "Página no encontrada". */
 export function SuppliersRoute() {
@@ -42,7 +46,7 @@ export function NewSupplierPage() {
   const [formKey, setFormKey] = useState(0)
   return (
     <>
-      <PageHeader nested title="Proveedores" />
+      <PageHeader nested title={t('title')} />
       {created
         ? <CreatedSupplier supplier={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
         : <NewSupplierForm key={formKey} onCreated={setCreated} />}
@@ -56,25 +60,25 @@ function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAn
   const { returnTo } = useFromInvoice()
   return (
     <Panel as="article" className={styles.panel}>
-      <Alert variant="success">Proveedor registrado correctamente</Alert>
+      <Alert variant="success">{t('created')}</Alert>
       <DetailList items={[
-        { label: 'Nombre comercial o razón social', value: supplier.name },
-        { label: 'RNC o cédula', value: supplier.taxId ? formatTaxId(supplier.taxId) : null },
-        { label: 'Persona de contacto', value: supplier.contactName },
-        { label: 'Teléfono', value: supplier.phone },
-        { label: 'Correo electrónico', value: supplier.email },
-        { label: 'Tipo de suministro', value: supplier.supplyType ? SUPPLY_TYPE_LABELS[supplier.supplyType] : null },
-        { label: 'Categoría principal', value: supplier.category ? SUPPLIER_CATEGORY_LABELS[supplier.category] : null },
-        { label: 'Condición de pago', value: supplier.paymentTerm ? SUPPLIER_PAYMENT_TERM_LABELS[supplier.paymentTerm] : null },
-        { label: 'Plazo de crédito', value: supplier.creditTermDays ? creditTermLabel(supplier.creditTermDays) : null },
-        { label: 'Estado', value: supplier.status ? SUPPLIER_STATUS_LABELS[supplier.status] : null },
+        { label: t('name'), value: supplier.name },
+        { label: t('taxId'), value: supplier.taxId ? formatTaxId(supplier.taxId) : null },
+        { label: t('contactPerson'), value: supplier.contactName },
+        { label: common('phone'), value: supplier.phone },
+        { label: common('email'), value: supplier.email },
+        { label: t('supplyType'), value: supplier.supplyType ? SUPPLY_TYPE_LABELS[supplier.supplyType] : null },
+        { label: t('mainCategory'), value: supplier.category ? SUPPLIER_CATEGORY_LABELS[supplier.category] : null },
+        { label: doc('paymentCondition'), value: supplier.paymentTerm ? SUPPLIER_PAYMENT_TERM_LABELS[supplier.paymentTerm] : null },
+        { label: t('creditTerm'), value: supplier.creditTermDays ? creditTermLabel(supplier.creditTermDays) : null },
+        { label: doc('status'), value: supplier.status ? SUPPLIER_STATUS_LABELS[supplier.status] : null },
       ]} />
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={() => navigate('/')}>Ir al inicio</Button>
-        {canRead && <LinkButton to="/suppliers">Ver proveedores</LinkButton>}
+        <Button variant="secondary" onClick={() => navigate('/')}>{common('goHome')}</Button>
+        {canRead && <LinkButton to="/suppliers">{t('viewSuppliers')}</LinkButton>}
         {returnTo
-          ? <LinkButton variant="primary" to={returnTo}>Volver a la factura</LinkButton>
-          : <Button onClick={onAnother}>Registrar otro proveedor</Button>}
+          ? <LinkButton variant="primary" to={returnTo}>{t('backToInvoice')}</LinkButton>
+          : <Button onClick={onAnother}>{t('addAnother')}</Button>}
       </div>
     </Panel>
   )

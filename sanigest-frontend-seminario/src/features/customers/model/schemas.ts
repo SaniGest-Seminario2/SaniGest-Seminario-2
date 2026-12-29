@@ -1,10 +1,14 @@
 import { z } from 'zod'
 import { CREDIT_CONTACT_REQUIRED, maxLengthMessage as max, optionalEmail, optionalPhone, optionalText, REQUIRED, RNC_MESSAGE, TAX_ID_MESSAGE } from '@/shared/forms/fieldSchemas'
+import { translator } from '@/shared/i18n'
+import { DEFAULT_COUNTRY } from '@/shared/lib/countries'
 import { isValidRnc, isValidTaxId, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
 import {
   FISCAL_RECEIPT_SERIES, TAX_ID_REQUIRED, type CustomerCategory, type CustomerStatus, type CustomerType,
   type FiscalReceiptType, type PaymentTerm,
 } from './types'
+
+const t = translator('customers')
 
 /** Mismos límites y textos que `CreateCustomerCommand` y `CustomerPolicy` del backend. */
 
@@ -38,7 +42,7 @@ export const customerSchema = z.object({
   const taxId = normalizeTaxId(values.taxId)
   if (taxId === null) {
     if (TAX_ID_REQUIRED.has(values.fiscalReceiptType)) {
-      ctx.addIssue({ code: 'custom', path: ['taxId'], message: `Es obligatorio para el comprobante ${FISCAL_RECEIPT_SERIES[values.fiscalReceiptType]}` })
+      ctx.addIssue({ code: 'custom', path: ['taxId'], message: t('requiredForReceipt', { series: FISCAL_RECEIPT_SERIES[values.fiscalReceiptType] }) })
     }
     return
   }
@@ -55,7 +59,7 @@ export type CustomerFormOutput = z.output<typeof customerSchema>
 
 export const CUSTOMER_FORM_DEFAULTS: CustomerFormInput = {
   customerType: 'INDIVIDUAL', fullName: '', taxId: '', primaryPhone: '', email: '', secondaryPhone: '',
-  address: '', province: '', municipality: '', country: 'República Dominicana',
+  address: '', province: '', municipality: '', country: DEFAULT_COUNTRY,
   fiscalReceiptType: 'FINAL_CONSUMER', paymentTerm: 'CASH', category: 'REGULAR', status: 'ACTIVE', notes: '',
 }
 

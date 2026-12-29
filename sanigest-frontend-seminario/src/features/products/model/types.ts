@@ -1,5 +1,10 @@
 /** Contrato de catalog-service, en docs/api/products.md: si cambia algo, actualizar ambos en el mismo PR. */
+import { translator } from '@/shared/i18n'
 import type { AdjustmentReason } from './adjustments'
+
+const t = translator('products')
+const common = translator('common')
+const doc = translator('documents')
 
 export type ProductType = 'PRODUCT' | 'SERVICE'
 export type StockStatus = 'AVAILABLE' | 'AT_MINIMUM' | 'LOW' | 'OUT_OF_STOCK'
@@ -106,8 +111,8 @@ export type StockMovement = {
 }
 
 export const STOCK_MOVEMENT_LABELS: Readonly<Record<StockMovementKind, string>> = {
-  INITIAL: 'Existencia inicial', OPENING: 'Saldo al activar el historial', PURCHASE: 'Compra recibida', SALES_INVOICE: 'Venta facturada',
-  ADJUSTMENT: 'Ajuste',
+  INITIAL: t('movement_INITIAL'), OPENING: t('movement_OPENING'), PURCHASE: t('movement_PURCHASE'),
+  SALES_INVOICE: t('movement_SALES_INVOICE'), ADJUSTMENT: t('movement_ADJUSTMENT'),
 }
 
 export type ProductSummary = { total: number; products: number; services: number; lowOrOutOfStock: number }
@@ -131,30 +136,33 @@ export const PRODUCT_STATUSES = ['ACTIVE', 'INACTIVE'] as const satisfies readon
 export const TAX_RATES = ['18.00', '16.00', '0.00'] as const satisfies readonly TaxRate[]
 export const TAX_OPTIONS = [...TAX_RATES, EXEMPT] as const satisfies readonly TaxOption[]
 
-export const PRODUCT_TYPE_LABELS: Readonly<Record<ProductType, string>> = { PRODUCT: 'Producto', SERVICE: 'Servicio' }
+export const PRODUCT_TYPE_LABELS: Readonly<Record<ProductType, string>> = { PRODUCT: t('type_PRODUCT'), SERVICE: t('type_SERVICE') }
 export const STOCK_STATUS_LABELS: Readonly<Record<StockStatus, string>> = {
-  AVAILABLE: 'Disponible', AT_MINIMUM: 'En el mínimo', LOW: 'Stock bajo', OUT_OF_STOCK: 'Agotado',
+  AVAILABLE: t('stock_AVAILABLE'), AT_MINIMUM: t('stock_AT_MINIMUM'), LOW: t('stock_LOW'), OUT_OF_STOCK: t('stock_OUT_OF_STOCK'),
 }
-export const PRODUCT_STATUS_LABELS: Readonly<Record<ProductStatus, string>> = { ACTIVE: 'Activo', INACTIVE: 'Inactivo' }
+export const PRODUCT_STATUS_LABELS: Readonly<Record<ProductStatus, string>> = {
+  ACTIVE: common('status_ACTIVE'), INACTIVE: common('status_INACTIVE'),
+}
 export const TAX_OPTION_LABELS: Readonly<Record<TaxOption, string>> = {
-  '18.00': 'Gravado — 18%', '16.00': 'Gravado — 16%', '0.00': 'Gravado — 0% (exportación)', EXEMPT: 'Exento',
+  '18.00': t('taxRate', { rate: '18%' }), '16.00': t('taxRate', { rate: '16%' }), '0.00': t('taxZero'), EXEMPT: doc('exempt'),
 }
 export const taxOptionOf = (p: Pick<ProductDetail, 'taxRate' | 'taxExempt'>): TaxOption => (p.taxExempt ? EXEMPT : p.taxRate)
 /** Opción del desplegable → la tasa que se usa en el cálculo. */
 export const taxRateOf = (option: TaxOption): TaxRate => (option === EXEMPT ? '0.00' : option)
 export const PRODUCT_CATEGORY_LABELS: Readonly<Record<ProductCategory, string>> = {
-  OFFICE_SUPPLIES: 'Materiales de oficina',
-  TECHNOLOGY: 'Tecnología',
-  MERCHANDISE: 'Mercancías',
-  FOOD_AND_BEVERAGES: 'Alimentos y bebidas',
-  CONSULTING: 'Consultoría',
-  MAINTENANCE: 'Mantenimiento',
-  PROFESSIONAL_SERVICES: 'Servicios profesionales',
-  OTHER: 'Otros',
+  OFFICE_SUPPLIES: t('category_OFFICE_SUPPLIES'),
+  TECHNOLOGY: t('category_TECHNOLOGY'),
+  MERCHANDISE: t('category_MERCHANDISE'),
+  FOOD_AND_BEVERAGES: t('category_FOOD_AND_BEVERAGES'),
+  CONSULTING: t('category_CONSULTING'),
+  MAINTENANCE: t('category_MAINTENANCE'),
+  PROFESSIONAL_SERVICES: t('category_PROFESSIONAL_SERVICES'),
+  OTHER: t('category_OTHER'),
 }
 export const PRODUCT_UNIT_LABELS: Readonly<Record<ProductUnit, string>> = {
-  UNIT: 'Unidad', BOX: 'Caja', PACKAGE: 'Paquete', POUND: 'Libra', KILOGRAM: 'Kilogramo', LITER: 'Litro', METER: 'Metro',
-  SERVICE: 'Servicio', HOUR: 'Hora', DAY: 'Día', MONTH: 'Mes', PROJECT: 'Proyecto',
+  UNIT: doc('unit_UNIT'), BOX: doc('unit_BOX'), PACKAGE: doc('unit_PACKAGE'), POUND: doc('unit_POUND'), KILOGRAM: doc('unit_KILOGRAM'),
+  LITER: doc('unit_LITER'), METER: doc('unit_METER'), SERVICE: doc('unit_SERVICE'), HOUR: doc('unit_HOUR'), DAY: doc('unit_DAY'),
+  MONTH: doc('unit_MONTH'), PROJECT: doc('unit_PROJECT'),
 }
 
 export const categoriesOf = (type: ProductType): readonly ProductCategory[] => CATEGORIES_BY_TYPE[type]

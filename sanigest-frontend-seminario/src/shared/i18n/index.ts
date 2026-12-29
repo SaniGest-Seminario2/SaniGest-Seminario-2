@@ -1,37 +1,47 @@
 import { createInstance } from 'i18next'
 import enCash from './en/cash'
 import enCommon from './en/common'
+import enCustomers from './en/customers'
 import enDocuments from './en/documents'
+import enImports from './en/imports'
 import enInvoices from './en/invoices'
 import enLayout from './en/layout'
 import enPickers from './en/pickers'
 import enPos from './en/pos'
+import enProducts from './en/products'
 import enProfile from './en/profile'
 import enQuotes from './en/quotes'
 import enRecurring from './en/recurring'
 import enSales from './en/sales'
+import enSuppliers from './en/suppliers'
 import esCash from './es/cash'
 import esCommon from './es/common'
+import esCustomers from './es/customers'
 import esDocuments from './es/documents'
+import esImports from './es/imports'
 import esInvoices from './es/invoices'
 import esLayout from './es/layout'
 import esPickers from './es/pickers'
 import esPos from './es/pos'
+import esProducts from './es/products'
 import esProfile from './es/profile'
 import esQuotes from './es/quotes'
 import esRecurring from './es/recurring'
 import esSales from './es/sales'
+import esSuppliers from './es/suppliers'
 import { language } from './language'
 
 /** El español es la referencia: `en/*` declara `Translation<typeof es>`, así que una clave que falte no compila. */
 export const resources = {
   es: {
-    common: esCommon, cash: esCash, documents: esDocuments, invoices: esInvoices, layout: esLayout,
-    pickers: esPickers, pos: esPos, profile: esProfile, quotes: esQuotes, recurring: esRecurring, sales: esSales,
+    common: esCommon, cash: esCash, customers: esCustomers, documents: esDocuments, imports: esImports, invoices: esInvoices,
+    layout: esLayout, pickers: esPickers, pos: esPos, products: esProducts, profile: esProfile, quotes: esQuotes,
+    recurring: esRecurring, sales: esSales, suppliers: esSuppliers,
   },
   en: {
-    common: enCommon, cash: enCash, documents: enDocuments, invoices: enInvoices, layout: enLayout,
-    pickers: enPickers, pos: enPos, profile: enProfile, quotes: enQuotes, recurring: enRecurring, sales: enSales,
+    common: enCommon, cash: enCash, customers: enCustomers, documents: enDocuments, imports: enImports, invoices: enInvoices,
+    layout: enLayout, pickers: enPickers, pos: enPos, products: enProducts, profile: enProfile, quotes: enQuotes,
+    recurring: enRecurring, sales: enSales, suppliers: enSuppliers,
   },
 }
 
