@@ -3,9 +3,7 @@ import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { featureFlags } from '@/shared/config/env'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import styles from '@/features/shared-ledger/Ledger.module.css'
-
-export const MOCK_LINK_HINT = 'Factura de prueba: no existe en Facturación'
-export const NO_INVOICES_ACCESS = 'No tienes acceso a Facturación'
+import { MOCK_LINK_HINT } from './model/texts'
 
 /**
  * Enlace a la ficha de la factura, con `INVOICES_READ`. Sin ese permiso, o con el mock autónomo (sus facturas

@@ -5,6 +5,8 @@ import { translator, type DocumentTranslator } from '@/shared/i18n'
 import { fromCents, percentOf, toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 
+const t = translator('ledger')
+
 /**
  * Retenciones de ISR e ITBIS que la empresa hace a un proveedor al pagarle. Se envían el concepto y la base; los importes
  * los calcula el servidor con la tasa de la fecha del pago (`WithholdingService`): aquí son una vista previa.
@@ -17,9 +19,10 @@ export type ItbisConcept = (typeof ITBIS_CONCEPTS)[number]
 export type WithholdingConcept = IsrConcept | ItbisConcept
 
 export const CONCEPT_LABELS: Readonly<Record<WithholdingConcept, string>> = {
-  ISR_FEES: 'Honorarios', ISR_RENT: 'Alquileres', ISR_TECHNICAL: 'Servicios técnicos', ISR_OTHER: 'Otras rentas',
-  ITBIS_INDIVIDUAL: 'Persona física o informal', ITBIS_PROFESSIONAL: 'Servicios profesionales o alquiler de equipos',
-  ITBIS_SECURITY: 'Seguridad y vigilancia',
+  ISR_FEES: t('concept_ISR_FEES'), ISR_RENT: t('concept_ISR_RENT'),
+  ISR_TECHNICAL: t('concept_ISR_TECHNICAL'), ISR_OTHER: t('concept_ISR_OTHER'),
+  ITBIS_INDIVIDUAL: t('concept_ITBIS_INDIVIDUAL'), ITBIS_PROFESSIONAL: t('concept_ITBIS_PROFESSIONAL'),
+  ITBIS_SECURITY: t('concept_ITBIS_SECURITY'),
 }
 
 /** Tasa desde `validFrom`; rige hasta la siguiente del mismo concepto. */
@@ -52,8 +55,8 @@ export const WITHHOLDING_FIELDS = [
   'withholding.isrConcept', 'withholding.isrBase', 'withholding.itbisConcept', 'withholding.itbisBase',
 ] as const
 
-export const CHOOSE_TAX = 'Elige qué impuesto se retiene'
-export const overBase = (left: string) => `Supera lo que falta por retener: ${formatMoney(left)}`
+export const CHOOSE_TAX = t('chooseTax')
+export const overBase = (left: string) => t('overBase', { amount: formatMoney(left) })
 
 /** Problemas de la retención de un proveedor; los límites que dependen de la tasa los comprueba el servidor. */
 export function withholdingIssues({ withholds, withholding: w }: WithholdingValues, available: Bases): { path: (typeof WITHHOLDING_FIELDS)[number]; message: string }[] {

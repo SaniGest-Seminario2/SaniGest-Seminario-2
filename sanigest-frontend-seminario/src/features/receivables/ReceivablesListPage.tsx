@@ -29,27 +29,24 @@ import {
   AGING_BUCKETS, AGING_LABELS, STATUS_FILTER_LABELS, STATUS_FILTERS,
   type AgingBucket, type ReceivableStatusFilter, type ReceivableSummary,
 } from './model/types'
-import { overdueText, registeredToast } from './model/texts'
+import { overdueText, registeredToast, ALREADY_PAID, RECEIVABLES_TITLE, RECEIVABLES_DESCRIPTION, MOCK_BADGE, EMPTY, NO_RESULTS, RANGE_ERROR, SEARCH_PLACEHOLDER, INCLUDE_PAID } from './model/texts'
 import { ReceivablesGuard } from './ReceivablesGuard'
-import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
+import { RegisterPaymentModal } from './RegisterPaymentModal'
 import styles from '@/features/shared-ledger/Ledger.module.css'
+import { translator } from '@/shared/i18n'
 
-export const RECEIVABLES_TITLE = 'Cuentas por cobrar'
-export const RECEIVABLES_DESCRIPTION = 'Quién te debe, cuánto y desde cuándo. Registra aquí transferencias, cheques y retenciones.'
-export const MOCK_BADGE = 'Datos de prueba'
-export const EMPTY = 'No hay cuentas por cobrar pendientes'
-export const NO_RESULTS = 'No hay cuentas por cobrar para mostrar'
-export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
-export const SEARCH_PLACEHOLDER = 'Buscar cliente, factura o NCF'
-export const INCLUDE_PAID = 'Incluir pagadas'
+const t = translator('receivables')
+const common = translator('common')
+const doc = translator('documents')
+
 const PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de cuentas por cobrar no está disponible en este momento.'
+const NOT_AVAILABLE = t('listUnavailable')
 
 type Filters = { status: ReceivableStatusFilter; aging: AgingBucket; includePaid: 'true' }
 const FILTERS = { status: STATUS_FILTERS, aging: AGING_BUCKETS, includePaid: ['true'] } as const
 const DATES = ['from', 'to'] as const
-const STATUS_OPTIONS = [{ value: '', label: 'Todos' }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
-const AGING_OPTIONS = [{ value: '', label: 'Toda la antigüedad' }, ...AGING_BUCKETS.map((value) => ({ value, label: AGING_LABELS[value] }))]
+const STATUS_OPTIONS = [{ value: '', label: common('all') }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
+const AGING_OPTIONS = [{ value: '', label: doc('anyAging') }, ...AGING_BUCKETS.map((value) => ({ value, label: AGING_LABELS[value] }))]
 
 export function ReceivablesListRoute() {
   return <ReceivablesGuard><ReceivablesListPage /></ReceivablesGuard>
@@ -75,9 +72,9 @@ function ReceivablesListPage() {
   const fromList: FromList = { from: location.pathname + location.search }
 
   const columns: readonly Column<ReceivableSummary>[] = [
-    { key: 'customer', header: 'Cliente', render: (r) => <RecordLink to={`/receivables/${r.invoiceId}`}>{r.customerName}</RecordLink> },
+    { key: 'customer', header: doc('customer'), render: (r) => <RecordLink to={`/receivables/${r.invoiceId}`}>{r.customerName}</RecordLink> },
     {
-      key: 'document', header: 'Documento', render: (r) => (
+      key: 'document', header: doc('document'), render: (r) => (
         <>
           {r.openingBalance ? r.invoiceNumber : <InvoiceLink invoiceId={r.invoiceId} state={fromList}>{r.invoiceNumber}</InvoiceLink>}
           <span className={styles.sub}>{r.openingBalance ? OPENING_BALANCE : r.ncf}</span>
@@ -85,13 +82,13 @@ function ReceivablesListPage() {
       ),
     },
     {
-      key: 'dueDate', header: 'Vencimiento', render: (r) => (
+      key: 'dueDate', header: doc('due'), render: (r) => (
         <>{formatBusinessDate(r.dueDate)}{r.daysOverdue > 0 && <span className={styles.overdue}>{overdueText(r.daysOverdue)}</span>}</>
       ),
     },
-    { key: 'total', header: 'Monto original', align: 'end', render: (r) => formatMoney(r.total) },
-    { key: 'balance', header: 'Saldo', align: 'end', render: (r) => formatMoney(r.balance) },
-    { key: 'status', header: 'Estado', render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /> },
+    { key: 'total', header: doc('originalAmount'), align: 'end', render: (r) => formatMoney(r.total) },
+    { key: 'balance', header: doc('balance'), align: 'end', render: (r) => formatMoney(r.balance) },
+    { key: 'status', header: doc('status'), render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /> },
   ]
 
   return (
@@ -101,22 +98,22 @@ function ReceivablesListPage() {
           <>
             {canImport && <LinkButton to="/receivables/import" state={fromList}>{IMPORT_OPENING}</LinkButton>}
             {canManage && <AutomaticReminders companyId={companyId} onSaved={showToast} />}
-            <LinkButton to="/receivables/by-customer">Antigüedad por cliente</LinkButton>
+            <LinkButton to="/receivables/by-customer">{t('agingByCustomer')}</LinkButton>
           </>
         )} />
-      <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel="Cobrado en el período"
+      <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel={t('collectedInPeriod')}
         paidInRange={rangeError ? undefined : data?.summary.collectedInRange} aging={aging}
         onAging={(bucket) => list.setFilter('aging', bucket === aging ? undefined : bucket)} />
       <ListPanel
-        caption="Cuentas por cobrar"
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar' }}
+        caption={t('title')}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: common('search') }}
         filter={[
           {
-            label: 'Estado', value: status ?? '', options: STATUS_OPTIONS,
+            label: doc('status'), value: status ?? '', options: STATUS_OPTIONS,
             onChange: (value) => list.setFilter('status', value === '' ? undefined : (value as ReceivableStatusFilter)),
           },
           {
-            label: 'Antigüedad', value: aging ?? '', options: AGING_OPTIONS,
+            label: doc('agingFilter'), value: aging ?? '', options: AGING_OPTIONS,
             onChange: (value) => list.setFilter('aging', value === '' ? undefined : (value as AgingBucket)),
           },
         ]}
@@ -130,14 +127,14 @@ function ReceivablesListPage() {
             </label>
             {canPickCustomer && (
               <div className={styles.customerFilter}>
-                <CustomerPicker companyId={companyId} value={customerId ?? ''} required={false} emptyLabel="Todos los clientes"
+                <CustomerPicker companyId={companyId} value={customerId ?? ''} required={false} emptyLabel={t('allCustomers')}
                   currentName={data?.items.find((r) => r.customerId === customerId)?.customerName ?? null}
                   onChange={(id) => setCustomerId(id || undefined)} />
               </div>
             )}
-            <label>Desde <input type="date" value={from ?? ''} max={to}
+            <label>{common('from')} <input type="date" value={from ?? ''} max={to}
               onChange={(event) => list.setDate('from', event.target.value || undefined)} /></label>
-            <label>Hasta <input type="date" value={to ?? ''} min={from}
+            <label>{common('to')} <input type="date" value={to ?? ''} min={from}
               onChange={(event) => list.setDate('to', event.target.value || undefined)} /></label>
           </>
         )}
@@ -148,9 +145,9 @@ function ReceivablesListPage() {
         rowKey={(r) => r.invoiceId}
         actions={(r) => (
           <ListRowActions>
-            <LinkButton to={`/receivables/${r.invoiceId}`} state={fromList}>Ver detalle</LinkButton>
+            <LinkButton to={`/receivables/${r.invoiceId}`} state={fromList}>{common('viewDetail')}</LinkButton>
             {canCollect && hasBalance(r.balance) && (
-              <Button variant="primary" onClick={() => setPaying(r.invoiceId)}>Registrar cobro</Button>
+              <Button variant="primary" onClick={() => setPaying(r.invoiceId)}>{t('collect')}</Button>
             )}
           </ListRowActions>
         )}

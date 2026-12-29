@@ -3,13 +3,16 @@ import {
 } from '@/features/shared-ledger/model/schemas'
 import type { Bases } from '@/features/shared-ledger/model/withholding'
 import { netTotal } from '@/features/purchases/model/supplierNotes'
+import { translator } from '@/shared/i18n'
 import { addMoney, fromCents, toCents } from '@/shared/lib/decimal'
 import type { CreateSupplierPaymentRequest, PayableDetail } from './types'
 
+const t = translator('payables')
+
 /** Reglas del pago a proveedores: las comunes de `features/shared-ledger`, con los textos y la versión de la compra. */
 
-export const AMOUNT_REQUIRED = 'Escribe el monto del pago'
-export const DATE_BEFORE_DOCUMENT = 'No puede ser anterior a la fecha del documento'
+export const AMOUNT_REQUIRED = t('amountRequired')
+export const DATE_BEFORE_DOCUMENT = t('dateBeforeDocument')
 export const PAYABLE_PAYMENT_MESSAGES: LedgerPaymentMessages = { amountRequired: AMOUNT_REQUIRED, dateBeforeMin: DATE_BEFORE_DOCUMENT }
 
 export const supplierPaymentSchema = ({ balance, documentDate, today, available }: { balance: string; documentDate: string; today: string; available: Bases }) =>

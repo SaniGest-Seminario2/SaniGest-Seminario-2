@@ -3,6 +3,8 @@ import { Controller, useWatch, type Control, type UseFormSetValue } from 'react-
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
+import { StrongText } from '@/shared/components/StrongText'
+import { translator } from '@/shared/i18n'
 import { subtractMoney, toCents } from '@/shared/lib/decimal'
 import { trimPercent } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
@@ -13,13 +15,10 @@ import {
 } from './model/withholding'
 import { useGetWithholdingRatesQuery } from './withholdingApi'
 import styles from './Ledger.module.css'
+import { WITHHOLD_LABEL, RATES_HINT, NO_SERVICES, NO_ITBIS, ELECTRONIC_HINT, PERSON_HINT } from './model/texts'
 
-export const WITHHOLD_LABEL = 'Retener impuestos al proveedor'
-export const RATES_HINT = 'Las tasas son las de la fecha del pago. Confirma con tu contador si dudas.'
-export const NO_SERVICES = 'No quedan servicios a los que retenerles: el ISR no se retiene sobre bienes.'
-export const NO_ITBIS = 'No queda ITBIS facturado por retener.'
-export const ELECTRONIC_HINT = 'Es una empresa y facturó con e-CF: no se le retiene ITBIS por servicios (Norma 02-2026).'
-export const PERSON_HINT = 'El proveedor tiene cédula: es una persona física.'
+const t = translator('ledger')
+const common = translator('common')
 
 type Props = {
   /** El formulario del pago o de la compra, visto solo por estos campos. */
@@ -59,11 +58,11 @@ function Fields(props: Omit<Props, 'hint' | 'disabled'>) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data, error, refetch, isFetching } = useGetWithholdingRatesQuery({ companyId })
   if (data) return <Taxes {...props} rates={data} />
-  if (!error || isFetching) return <Spinner label="Cargando tasas" />
+  if (!error || isFetching) return <Spinner label={t('loadingRates')} />
   return (
     <Alert variant="error">
-      <p>No se pudieron cargar las tasas. {getErrorMessage(error)}</p>
-      <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+      <p>{t('ratesFailed', { reason: getErrorMessage(error) })}</p>
+      <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
     </Alert>
   )
 }
@@ -96,30 +95,30 @@ function Taxes({ control, setValue, date, amount, proposed, available, usedIsrCo
     <>
       <div className={styles.withholdingGrid}>
         <Controller control={control} name="withholding.isrConcept" render={({ field, fieldState }) => (
-          <SelectField label="Retención de ISR" disabled={noIsr} hint={noIsr ? NO_SERVICES : undefined} {...field} error={fieldState.error?.message}
-            options={[{ value: '', label: 'No retener' }, ...(usedIsrConcept ? [usedIsrConcept] : ISR_CONCEPTS).map(option)]} />
+          <SelectField label={t('isrWithholding')} disabled={noIsr} hint={noIsr ? NO_SERVICES : undefined} {...field} error={fieldState.error?.message}
+            options={[{ value: '', label: t('noWithholding') }, ...(usedIsrConcept ? [usedIsrConcept] : ISR_CONCEPTS).map(option)]} />
         )} />
         {isrConcept !== '' && (
           <Controller control={control} name="withholding.isrBase" render={({ field, fieldState }) => (
-            <MoneyInput label="Servicios sin ITBIS" required allowEmpty {...field} error={fieldState.error?.message} />
+            <MoneyInput label={t('servicesBase')} required allowEmpty {...field} error={fieldState.error?.message} />
           )} />
         )}
       </div>
       <div className={styles.withholdingGrid}>
         <Controller control={control} name="withholding.itbisConcept" render={({ field, fieldState }) => (
-          <SelectField label="Retención de ITBIS" disabled={noItbis} {...field} error={fieldState.error?.message}
+          <SelectField label={t('itbisWithholding')} disabled={noItbis} {...field} error={fieldState.error?.message}
             hint={noItbis ? NO_ITBIS : isElectronicCompany(supplier) ? ELECTRONIC_HINT : supplierTaxId?.length === 11 ? PERSON_HINT : undefined}
-            options={[{ value: '', label: 'No retener' }, ...itbisConcepts.map(option)]} />
+            options={[{ value: '', label: t('noWithholding') }, ...itbisConcepts.map(option)]} />
         )} />
         {itbisConcept !== '' && (
           <Controller control={control} name="withholding.itbisBase" render={({ field, fieldState }) => (
-            <MoneyInput label="ITBIS facturado" required allowEmpty {...field} error={fieldState.error?.message} />
+            <MoneyInput label={t('itbisBase')} required allowEmpty {...field} error={fieldState.error?.message} />
           )} />
         )}
       </div>
       <p className={styles.after} aria-live="polite">
-        ISR retenido: <strong>{formatMoney(isr?.amount ?? '0.00')}</strong> · ITBIS retenido: <strong>{formatMoney(itbis?.amount ?? '0.00')}</strong><br />
-        El proveedor recibe: <strong>{formatMoney(subtractMoney(subtractMoney(amount, isr?.amount ?? '0.00'), itbis?.amount ?? '0.00'))}</strong>
+        <StrongText>{t('withheldPreview', { isr: formatMoney(isr?.amount ?? '0.00'), itbis: formatMoney(itbis?.amount ?? '0.00') })}</StrongText><br />
+        <StrongText>{t('supplierGets', { amount: formatMoney(subtractMoney(subtractMoney(amount, isr?.amount ?? '0.00'), itbis?.amount ?? '0.00')) })}</StrongText>
       </p>
       <p className={styles.withholdingHint}>{RATES_HINT}</p>
     </>

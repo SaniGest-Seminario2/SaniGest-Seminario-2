@@ -1,31 +1,33 @@
 import { useState } from 'react'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Alert, Button, DataTable, Spinner, type Column } from '@/shared/ui'
 import { useGetReceptionsQuery } from './api/purchasesApi'
 import { formatBusinessDate } from './model/mappers'
 import { usePurchasesAccess } from './model/purchasesAccess'
 import { RECEPTION_STATUS_LABELS, type PurchaseDetail, type Reception, type ReceptionProduct } from './model/types'
-import { RECEPTION_TITLE, ReceptionModal } from './ReceptionModal'
+import { DRAFT_RECEPTION, COMPLETE_RECEPTION, NO_RECEPTIONS, RECEPTION_TITLE } from './model/texts'
+import { ReceptionModal } from './ReceptionModal'
 import styles from './PurchaseReceptions.module.css'
 
-export const DRAFT_RECEPTION = 'Un borrador no suma existencias. Al registrar la compra podrás anotar aquí lo que vaya llegando.'
-export const COMPLETE_RECEPTION = 'Mercancía recibida completa al registrar la compra: sus cantidades se sumaron a las existencias de cada producto con control de inventario.'
-export const NO_RECEPTIONS = 'Todavía no se ha recibido mercancía de esta compra.'
+const t = translator('purchases')
+const common = translator('common')
+const doc = translator('documents')
 
 const PRODUCT_COLUMNS: readonly Column<ReceptionProduct>[] = [
-  { key: 'product', header: 'Producto', render: (p) => p.productName },
-  { key: 'ordered', header: 'Comprado', align: 'end', render: (p) => formatQuantity(p.ordered) },
-  { key: 'received', header: 'Recibido', align: 'end', render: (p) => formatQuantity(p.received) },
-  { key: 'pending', header: 'Pendiente', align: 'end', render: (p) => formatQuantity(p.pending) },
+  { key: 'product', header: t('product'), render: (p) => p.productName },
+  { key: 'ordered', header: t('ordered'), align: 'end', render: (p) => formatQuantity(p.ordered) },
+  { key: 'received', header: t('receivedQuantity'), align: 'end', render: (p) => formatQuantity(p.received) },
+  { key: 'pending', header: t('pendingQuantity'), align: 'end', render: (p) => formatQuantity(p.pending) },
 ]
 
 const RECEPTION_COLUMNS: readonly Column<Reception>[] = [
-  { key: 'number', header: 'Recepción', render: (r) => r.number },
-  { key: 'date', header: 'Fecha', render: (r) => formatBusinessDate(r.receptionDate) },
-  { key: 'lines', header: 'Recibido', render: (r) => r.lines.map((l) => `${formatQuantity(l.quantity)} × ${l.productName}`).join(', ') },
-  { key: 'notes', header: 'Observaciones', render: (r) => r.notes ?? '—' },
-  { key: 'createdBy', header: 'Registrado por', render: (r) => r.createdBy },
+  { key: 'number', header: t('reception'), render: (r) => r.number },
+  { key: 'date', header: doc('date'), render: (r) => formatBusinessDate(r.receptionDate) },
+  { key: 'lines', header: t('receivedQuantity'), render: (r) => r.lines.map((l) => `${formatQuantity(l.quantity)} × ${l.productName}`).join(', ') },
+  { key: 'notes', header: doc('remarks'), render: (r) => r.notes ?? '—' },
+  { key: 'createdBy', header: doc('recordedBy'), render: (r) => r.createdBy },
 ]
 
 /** Lo recibido y lo pendiente de una compra. Cada recepción suma existencias (docs/stock-movements.md del backend). */
@@ -41,24 +43,24 @@ function RegisteredReceptions({ purchase: p }: { purchase: PurchaseDetail }) {
   const [open, setOpen] = useState(false)
   const [registered, setRegistered] = useState<string | null>(null)
   if (!data) {
-    if (isFetching || !error) return <Spinner label="Cargando recepciones" />
+    if (isFetching || !error) return <Spinner label={t('loadingReceptions')} />
     return (
       <Alert variant="error">
         <p>{getErrorMessage(error)}</p>
-        <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+        <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
       </Alert>
     )
   }
   const complete = data.receptionStatus === 'COMPLETE'
   return (
     <div className={styles.section}>
-      {registered && <Alert variant="success">Recepción {registered} registrada. Las existencias se actualizan en unos segundos.</Alert>}
-      <p>{complete && data.receptions.length === 0 ? COMPLETE_RECEPTION : `Estado: ${RECEPTION_STATUS_LABELS[data.receptionStatus]}.`}</p>
-      <DataTable caption="Productos de la compra" columns={PRODUCT_COLUMNS} rows={data.products} rowKey={(r) => r.productId} />
+      {registered && <Alert variant="success">{t('receptionRecorded', { number: registered })}</Alert>}
+      <p>{complete && data.receptions.length === 0 ? COMPLETE_RECEPTION : t('receptionState', { status: RECEPTION_STATUS_LABELS[data.receptionStatus] })}</p>
+      <DataTable caption={t('purchaseProducts')} columns={PRODUCT_COLUMNS} rows={data.products} rowKey={(r) => r.productId} />
       {!(complete && data.receptions.length === 0) && (
         <>
-          <h3>Entregas recibidas</h3>
-          <DataTable caption="Entregas recibidas" columns={RECEPTION_COLUMNS} rows={data.receptions} rowKey={(r) => r.id}
+          <h3>{t('deliveries')}</h3>
+          <DataTable caption={t('deliveries')} columns={RECEPTION_COLUMNS} rows={data.receptions} rowKey={(r) => r.id}
             emptyState={<p>{NO_RECEPTIONS}</p>} />
         </>
       )}

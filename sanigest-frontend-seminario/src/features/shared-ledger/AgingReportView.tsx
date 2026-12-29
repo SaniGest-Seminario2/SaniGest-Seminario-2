@@ -4,6 +4,7 @@ import { usePermission } from '@/features/company/usePermission'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { collectPages, downloadCsv, tooManyRowsMessage } from '@/shared/lib/csv'
 import { formatMoney } from '@/shared/lib/money'
@@ -11,10 +12,11 @@ import { Alert, Badge, Button, LinkButton, PageHeader, type Column } from '@/sha
 import { AGING_SUMMARY_FIELD, hasBalance } from './model/aging'
 import { agingCsv, type AgingReport, type AgingRow } from './model/agingReport'
 import { AGING_BUCKETS, AGING_LABELS, type AgingBucket } from './model/types'
+import { EXPORT_LABEL, EXPORT_FAILED, MOCK_BADGE } from './model/texts'
 
-export const EXPORT_LABEL = 'Exportar CSV'
-export const EXPORT_FAILED = 'No se pudo exportar. Inténtalo de nuevo.'
-export const MOCK_BADGE = 'Datos de prueba'
+const t = translator('ledger')
+const common = translator('common')
+const doc = translator('documents')
 
 type Props = {
   title: string
@@ -75,7 +77,7 @@ export function AgingReportView({ title, description, party, noun, emptyText, li
         return hasBalance(amount) ? <Link to={hrefOf(r, bucket)}>{formatMoney(amount)}</Link> : '—'
       },
     })),
-    { key: 'outstanding', header: 'Saldo pendiente', align: 'end', render: (r) => <strong>{formatMoney(r.outstanding)}</strong> },
+    { key: 'outstanding', header: doc('balanceDue'), align: 'end', render: (r) => <strong>{formatMoney(r.outstanding)}</strong> },
   ]
   const summary = data?.summary
 
@@ -83,8 +85,8 @@ export function AgingReportView({ title, description, party, noun, emptyText, li
     <>
       <PageHeader title={title} description={description} actions={<LinkButton to={list.path}>{list.label}</LinkButton>} />
       <Indicators items={[
-        { label: 'Saldo pendiente', value: summary && formatMoney(summary.outstanding) },
-        { label: 'Vencido', value: summary && formatMoney(summary.overdue) },
+        { label: doc('balanceDue'), value: summary && formatMoney(summary.outstanding) },
+        { label: t('overdueTotal'), value: summary && formatMoney(summary.overdue) },
         ...AGING_BUCKETS.map((bucket) => ({
           label: AGING_LABELS[bucket], value: summary && formatMoney(summary[AGING_SUMMARY_FIELD[bucket]]),
         })),
@@ -93,13 +95,13 @@ export function AgingReportView({ title, description, party, noun, emptyText, li
         caption={title}
         filter={[]}
         extraFilters={canExport && (
-          <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} loadingText="Exportando…"
+          <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} loadingText={common('exporting')}
             disabled={!data || data.totalElements === 0}>{EXPORT_LABEL}</Button>
         )}
-        note={<>{data && `Saldos al ${formatBusinessDate(data.asOf)}`}{mocked && <> <Badge tone="info">{MOCK_BADGE}</Badge></>}</>}
+        note={<>{data && t('balancesAsOf', { date: formatBusinessDate(data.asOf) })}{mocked && <> <Badge tone="info">{MOCK_BADGE}</Badge></>}</>}
         columns={columns}
         rowKey={(r) => r.id}
-        actions={(r) => <ListRowActions><LinkButton to={hrefOf(r)}>Ver cuentas</LinkButton></ListRowActions>}
+        actions={(r) => <ListRowActions><LinkButton to={hrefOf(r)}>{t('viewAccounts')}</LinkButton></ListRowActions>}
         data={data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}

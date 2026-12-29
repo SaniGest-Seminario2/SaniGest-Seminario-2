@@ -2,9 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState, type ComponentType } from 'react'
 import { Controller, useForm, useWatch, type Control, type UseFormSetValue } from 'react-hook-form'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
+import { StrongText } from '@/shared/components/StrongText'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
@@ -18,10 +20,11 @@ import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, takesRe
 import { WithholdingFields } from './WithholdingFields'
 import type { Bases, IsrConcept, WithholdingValues } from './model/withholding'
 import styles from './Ledger.module.css'
+import { CUSTOMER_WITHHELD, CUSTOMER_WITHHELD_HINT, ONLY_WITHHELD } from './model/texts'
 
-export const CUSTOMER_WITHHELD = 'El cliente retuvo impuestos'
-export const CUSTOMER_WITHHELD_HINT = 'Si descontó ISR o ITBIS y te entregó la constancia. Ese importe también salda la factura.'
-export const ONLY_WITHHELD = 'Todo el monto es retención: la factura se salda sin que entre dinero.'
+const t = translator('ledger')
+const common = translator('common')
+const doc = translator('documents')
 
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
 
@@ -127,7 +130,7 @@ function PaymentBody<D, B>({ config, accountId, ...rest }: BodyProps<D, B>) {
     return (
       <Alert variant="error">
         <p>{getErrorMessage(error)}</p>
-        <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+        <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
       </Alert>
     )
   }
@@ -204,29 +207,29 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
     <form onSubmit={(event) => void onSubmit(event)} noValidate className={styles.paymentForm}>
       <p className={styles.paymentInvoice}>
         <strong>{a.number}</strong> · {a.party}<br />
-        Saldo pendiente: <strong>{formatMoney(a.balance)}</strong>
+        <StrongText>{t('accountBalance', { amount: formatMoney(a.balance) })}</StrongText>
       </p>
       {paid && <Alert variant="info">{texts.alreadyPaid}</Alert>}
       {notice && (
         <Alert variant={notice.text === texts.changed ? 'info' : 'error'}>
           <p>{notice.text}</p>
           {notice.retry !== undefined && (
-            <Button variant="link" onClick={() => void submit(notice.retry as B)} disabled={saving}>Reintentar</Button>
+            <Button variant="link" onClick={() => void submit(notice.retry as B)} disabled={saving}>{common('retry')}</Button>
           )}
         </Alert>
       )}
       <div className={styles.amountRow}>
         <Controller control={control} name="amount" render={({ field, fieldState }) => (
-          <MoneyInput label="Monto" required allowEmpty value={field.value} onChange={field.onChange} onBlur={field.onBlur}
+          <MoneyInput label={t('amount')} required allowEmpty value={field.value} onChange={field.onChange} onBlur={field.onBlur}
             name={field.name} ref={field.ref} error={fieldState.error?.message} disabled={paid} />
         )} />
         <Button variant="link" disabled={paid}
-          onClick={() => setValue('amount', a.balance, { shouldValidate: true, shouldDirty: true })}>Saldo completo</Button>
+          onClick={() => setValue('amount', a.balance, { shouldValidate: true, shouldDirty: true })}>{t('fullBalance')}</Button>
       </div>
       <p className={after?.negative ? styles.afterError : styles.after} aria-live="polite">
         {texts.afterLabel}: <strong>{after ? formatMoney(after.value) : '—'}</strong>
       </p>
-      <TextField label="Fecha" type="date" required min={a.minDate} max={today} disabled={paid}
+      <TextField label={doc('date')} type="date" required min={a.minDate} max={today} disabled={paid}
         hint={texts.dateHint(formatBusinessDate(a.minDate))} error={errors.paymentDate?.message} {...register('paymentDate')} />
       {canWithhold && w.by === 'company' && (
         <WithholdingFields control={control as unknown as Control<WithholdingValues>} setValue={setValue as unknown as UseFormSetValue<WithholdingValues>}
@@ -240,14 +243,14 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
             <>
               <div className={styles.withholdingGrid}>
                 <Controller control={control} name="isrWithheld" render={({ field, fieldState }) => (
-                  <MoneyInput label="ISR retenido" {...field} error={fieldState.error?.message} />
+                  <MoneyInput label={doc('isrWithheld')} {...field} error={fieldState.error?.message} />
                 )} />
                 <Controller control={control} name="itbisWithheld" render={({ field, fieldState }) => (
-                  <MoneyInput label="ITBIS retenido" {...field} error={fieldState.error?.message} />
+                  <MoneyInput label={doc('itbisWithheld')} {...field} error={fieldState.error?.message} />
                 )} />
               </div>
               <p className={styles.after} aria-live="polite">
-                {onlyWithheld ? ONLY_WITHHELD : <>Dinero que entra: <strong>{formatMoney(receivedOf(byCustomer))}</strong></>}
+                {onlyWithheld ? ONLY_WITHHELD : <StrongText>{t('moneyIn', { amount: formatMoney(receivedOf(byCustomer)) })}</StrongText>}
               </p>
             </>
           )}
@@ -255,7 +258,7 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
       )}
       {!onlyWithheld && (
         <>
-          <SelectField label="Método" required options={METHOD_OPTIONS} disabled={paid} error={errors.method?.message} {...register('method')} />
+          <SelectField label={doc('methodLabel')} required options={METHOD_OPTIONS} disabled={paid} error={errors.method?.message} {...register('method')} />
           <Controller control={control} name="account" render={({ field, fieldState }) => (
             <AccountField method={method} {...field} disabled={paid} error={fieldState.error?.message}
               onSuggest={(id) => setValue('account', id, { shouldValidate: id !== '' })} />
@@ -264,13 +267,13 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
         </>
       )}
       {(onlyWithheld || takesReference(method)) && (
-        <TextField label="Referencia" placeholder="Ej.: 000123456" required={needsReference} maxLength={REFERENCE_MAX} disabled={paid} autoComplete="off"
-          hint={needsReference ? 'Número de la transferencia o del cheque.' : onlyWithheld ? 'Número de la constancia de retención.' : undefined} error={errors.reference?.message} {...register('reference')} />
+        <TextField label={doc('reference')} placeholder={doc('referencePlaceholder')} required={needsReference} maxLength={REFERENCE_MAX} disabled={paid} autoComplete="off"
+          hint={needsReference ? doc('referenceHint') : onlyWithheld ? t('certificateHint') : undefined} error={errors.reference?.message} {...register('reference')} />
       )}
-      <TextAreaField label="Notas" placeholder="Información adicional..." maxLength={NOTES_MAX} rows={3} disabled={paid} error={errors.notes?.message} {...register('notes')} />
+      <TextAreaField label={t('notes')} placeholder={t('notesPlaceholder')} maxLength={NOTES_MAX} rows={3} disabled={paid} error={errors.notes?.message} {...register('notes')} />
       <Actions>
-        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Registrando…"
+        <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving} loadingText={common('recording')}
           disabled={paid || refreshing || errors.amount?.message === AMOUNT_OVER_BALANCE || after?.negative === true}>
           {texts.title}
         </Button>

@@ -145,4 +145,6 @@ export default {
   importExcel: 'Import from Excel',
   nothingFound: 'No results.',
   companyExample: 'E.g. Distribuidora del Caribe SRL',
+
+  recording: 'Recording…',
 } satisfies Translation<typeof es>

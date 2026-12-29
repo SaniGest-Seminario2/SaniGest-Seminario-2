@@ -2,15 +2,18 @@ import { z } from 'zod'
 import { DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage } from '@/shared/forms/decimalFields'
 import { optionalText } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { compareQuantities, formatQuantity, normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
 import type { CreateReceptionRequest, PurchaseReceptions, ReceptionProduct } from './types'
+
+const t = translator('purchases')
 
 /** Reglas de `ReceptionPolicy` y `ReceptionService`, compartidas por el formulario y el mock. */
 
 export const RECEPTION_NOTES_MAX = 500
-export const QUANTITY_INVALID = 'Debe ser una cantidad válida, mayor o igual que 0'
-export const NOTHING_RECEIVED = 'Indica la cantidad recibida de al menos un producto'
-export const overPending = (pending: string) => `Supera lo pendiente: ${formatQuantity(pending)}`
+export const QUANTITY_INVALID = t('quantityInvalid')
+export const NOTHING_RECEIVED = t('nothingReceived')
+export const overPending = (pending: string) => t('overPending', { quantity: formatQuantity(pending) })
 
 export type ReceptionFormValues = {
   receptionDate: string

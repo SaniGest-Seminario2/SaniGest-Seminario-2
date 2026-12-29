@@ -1,19 +1,19 @@
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { PaymentModal, type PaymentModalConfig } from '@/features/shared-ledger/PaymentModal'
+import { translator } from '@/shared/i18n'
 import { CashShiftNote } from './CashShiftNote'
 import { useCreatePaymentMutation, useGetReceivableQuery } from './api/receivablesApi'
 import { RECEIVABLE_PAYMENT_MESSAGES } from './model/schemas'
 import type { CreatePaymentRequest, ReceivableDetail } from './model/types'
+import { CHANGED, ALREADY_PAID, UNCERTAIN } from './model/texts'
 
-export const CHANGED = 'La factura cambió; revisa el saldo.'
-export const ALREADY_PAID = 'Esta factura ya está pagada.'
-export const UNCERTAIN = 'No sabemos si el cobro se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
+const t = translator('receivables')
 
 const CONFIG: PaymentModalConfig<ReceivableDetail, CreatePaymentRequest> = {
   texts: {
-    title: 'Registrar cobro', afterLabel: 'Saldo después del cobro', changed: CHANGED, alreadyPaid: ALREADY_PAID, uncertain: UNCERTAIN,
-    dateHint: (issueDate) => `Entre la emisión (${issueDate}) y hoy.`, messages: RECEIVABLE_PAYMENT_MESSAGES,
+    title: t('collect'), afterLabel: t('balanceAfter'), changed: CHANGED, alreadyPaid: ALREADY_PAID, uncertain: UNCERTAIN,
+    dateHint: (issueDate) => t('dateRange', { date: issueDate }), messages: RECEIVABLE_PAYMENT_MESSAGES,
   },
   useAccount: function useAccount(invoiceId) {
     const companyId = useAppSelector(selectActiveCompanyId) as number

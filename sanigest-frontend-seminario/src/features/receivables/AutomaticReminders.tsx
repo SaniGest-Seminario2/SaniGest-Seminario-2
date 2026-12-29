@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import { getErrorMessage, isApiError } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { Actions, Alert, Button, CheckboxField, Modal } from '@/shared/ui'
 import { useGetReminderScheduleQuery, useUpdateReminderScheduleMutation } from './api/receivablesApi'
 import { REMINDER_DAYS, type ReminderDay, type ReminderSchedule } from './model/types'
 
-const AUTOMATIC_REMINDERS = 'Recordatorios automáticos'
-const NOT_INCLUDED = 'Los recordatorios de cobro por correo son del plan Pro.'
+const t = translator('receivables')
+const common = translator('common')
+
+const AUTOMATIC_REMINDERS = t('automaticReminders')
+const NOT_INCLUDED = t('remindersNotIncluded')
 const LABELS: Readonly<Record<ReminderDay, string>> = {
-  [-3]: '3 días antes de vencer', 0: 'El día que vence', 3: '3 días después', 7: '7 días después', 15: '15 días después', 30: '30 días después',
+  [-3]: t('daysBefore', { count: 3 }), 0: t('dueDay'), 3: t('daysAfter', { count: 3 }), 7: t('daysAfter', { count: 7 }),
+  15: t('daysAfter', { count: 15 }), 30: t('daysAfter', { count: 30 }),
 }
 
 /** Qué días se recuerda el pago por correo sin que nadie lo pida. Es una configuración de toda la empresa. */
@@ -29,12 +34,12 @@ type ScheduleProps = { companyId: number; onBusy: (busy: boolean) => void; onClo
 
 function Schedule(props: ScheduleProps) {
   const { data, error, isFetching, refetch } = useGetReminderScheduleQuery({ companyId: props.companyId }, { refetchOnMountOrArgChange: true })
-  if (isFetching) return <p role="status">Cargando…</p>
+  if (isFetching) return <p role="status">{common('loading')}</p>
   if (error || !data) {
     return (
       <>
         <Alert variant="error">{getErrorMessage(error)}</Alert>
-        <Actions><Button variant="secondary" onClick={() => void refetch()}>Reintentar</Button></Actions>
+        <Actions><Button variant="secondary" onClick={() => void refetch()}>{common('retry')}</Button></Actions>
       </>
     )
   }
@@ -53,7 +58,7 @@ function ScheduleForm({ companyId, schedule, onBusy, onClose, onSaved }: Schedul
     try {
       const saved = await update({ companyId, days: REMINDER_DAYS.filter((d) => days.includes(d)) }).unwrap()
       onBusy(false)
-      onSaved(saved.days.length > 0 ? 'Recordatorios automáticos guardados' : 'Recordatorios automáticos desactivados')
+      onSaved(saved.days.length > 0 ? t('remindersSaved') : t('remindersOff'))
     } catch (e) {
       onBusy(false)
       const [reason] = isApiError(e) ? Object.values(e.fieldErrors) : []
@@ -65,8 +70,8 @@ function ScheduleForm({ companyId, schedule, onBusy, onClose, onSaved }: Schedul
     <form noValidate onSubmit={(event) => { event.preventDefault(); void save() }}>
       {!schedule.included && <Alert>{NOT_INCLUDED}</Alert>}
       {error && <Alert variant="error">{error}</Alert>}
-      <p>Elige cuándo recordar el pago por correo. Cada cliente recibe un solo correo al día, a partir de las 8:00 a. m., con las cuentas a las que les toca.</p>
-      <fieldset style={{ border: 0, margin: '16px 0', padding: 0 }} aria-label="Cuándo enviarlos">
+      <p>{t('remindersIntro')}</p>
+      <fieldset style={{ border: 0, margin: '16px 0', padding: 0 }} aria-label={t('remindersWhen')}>
         {REMINDER_DAYS.map((day) => (
           // Sin el plan solo se pueden quitar.
           <CheckboxField key={day} label={LABELS[day]} checked={days.includes(day)}
@@ -74,10 +79,10 @@ function ScheduleForm({ companyId, schedule, onBusy, onClose, onSaved }: Schedul
             onChange={(e) => setDays(e.target.checked ? [...days, day] : days.filter((d) => d !== day))} />
         ))}
       </fieldset>
-      {schedule.days.length === 0 && schedule.included && <p>Empiezan al día siguiente de guardarlos.</p>}
+      {schedule.days.length === 0 && schedule.included && <p>{t('remindersStart')}</p>}
       <Actions>
-        <Button variant="secondary" onClick={onClose} disabled={isLoading}>Cancelar</Button>
-        <Button type="submit" loading={isLoading} disabled={unchanged}>Guardar</Button>
+        <Button variant="secondary" onClick={onClose} disabled={isLoading}>{common('cancel')}</Button>
+        <Button type="submit" loading={isLoading} disabled={unchanged}>{common('save')}</Button>
       </Actions>
     </form>
   )

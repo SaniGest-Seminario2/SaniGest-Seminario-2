@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { getErrorMessage, isApiError } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Button, CheckboxField, ConfirmDialog } from '@/shared/ui'
 import { useSendCollectionReminderMutation } from './api/receivablesApi'
 import type { ReceivableDetail, SentReminder } from './model/types'
 
-const SEND_REMINDER = 'Enviar recordatorio'
-const SENT_TODAY = 'Ya se envió un recordatorio de esta cuenta hoy'
+const t = translator('receivables')
+
+const SEND_REMINDER = t('sendReminder')
+const SENT_TODAY = t('sentToday')
 
 /** Correo al cliente que le recuerda el pago. Uno al día por cuenta: lo garantiza el servidor. */
 export function SendReminder({ receivable: r, companyId, onSent }: {
@@ -36,11 +39,11 @@ export function SendReminder({ receivable: r, companyId, onSent }: {
     <>
       <Button variant="secondary" disabled={sentToday} title={sentToday ? SENT_TODAY : undefined}
         onClick={() => { setError(null); setIncludeOverdue(false); setOpen(true) }}>{SEND_REMINDER}</Button>
-      <ConfirmDialog open={open} title="Enviar recordatorio de pago" confirmLabel="Enviar" loading={isLoading} error={error}
+      <ConfirmDialog open={open} title={t('reminderTitle')} confirmLabel={t('send')} loading={isLoading} error={error}
         description={<>
-          <p>{r.customerName} recibirá un correo con la cuenta {r.invoiceNumber} y su saldo de {formatMoney(r.balance)}.</p>
+          <p>{t('reminderText', { customer: r.customerName, number: r.invoiceNumber, balance: formatMoney(r.balance) })}</p>
           <div style={{ marginBottom: 16 }}>
-            <CheckboxField label="Incluir todo lo que tiene vencido" checked={includeOverdue} disabled={isLoading}
+            <CheckboxField label={t('includeOverdue')} checked={includeOverdue} disabled={isLoading}
               onChange={(e) => setIncludeOverdue(e.target.checked)} />
           </div>
         </>}

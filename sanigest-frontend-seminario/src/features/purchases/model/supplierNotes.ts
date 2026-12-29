@@ -9,11 +9,15 @@ import { refundable } from '@/features/shared-ledger/model/withholding'
 import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage, moneyField, QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { translator, type DocumentTranslator } from '@/shared/i18n'
 import { addMoney, fromCents, percentOf, subtractMoney, toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { compareQuantities, formatQuantity, normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
 import { DUE_BEFORE_DOCUMENT } from './schemas'
 import type { PurchaseDetail, ReceptionLine } from './types'
+
+const t = translator('purchases')
+const doc = translator('documents')
 
 /**
  * Notas de crédito y débito de un proveedor (docs/supplier-note-api.md del backend). Las reglas son las de
@@ -22,7 +26,7 @@ import type { PurchaseDetail, ReceptionLine } from './types'
 
 export const NOTE_KINDS = ['CREDIT', 'DEBIT'] as const
 export type SupplierNoteKind = (typeof NOTE_KINDS)[number]
-export const NOTE_KIND_LABELS: Readonly<Record<SupplierNoteKind, string>> = { CREDIT: 'Nota de crédito', DEBIT: 'Nota de débito' }
+export const NOTE_KIND_LABELS: Readonly<Record<SupplierNoteKind, string>> = { CREDIT: doc('creditNote'), DEBIT: doc('debitNote') }
 
 export type SupplierNote = CashPaymentDetail & {
   id: string
@@ -88,12 +92,12 @@ export const REASON_MAX = 500
 const ITBIS_TOLERANCE = 100n
 const NCF: Readonly<Record<SupplierNoteKind, RegExp>> = { CREDIT: /^(?:B04\d{8}|E34\d{10})$/, DEBIT: /^(?:B03\d{8}|E33\d{10})$/ }
 export const NCF_MESSAGES: Readonly<Record<SupplierNoteKind, string>> = {
-  CREDIT: 'Debe ser un B04 con 8 dígitos más o un E34 con 10', DEBIT: 'Debe ser un B03 con 8 dígitos más o un E33 con 10',
+  CREDIT: t('noteNcf_CREDIT'), DEBIT: t('noteNcf_DEBIT'),
 }
 /** El ITBIS se calcula con la tasa; `OTHER` deja escribirlo cuando el documento trae otro monto. */
 export const NOTE_ITBIS_RATES = ['18', '16', '0', 'OTHER'] as const
 export type NoteItbisRate = (typeof NOTE_ITBIS_RATES)[number]
-export const NOTE_ITBIS_LABELS: Readonly<Record<NoteItbisRate, string>> = { 18: '18%', 16: '16%', 0: 'Sin ITBIS', OTHER: 'Otro monto' }
+export const NOTE_ITBIS_LABELS: Readonly<Record<NoteItbisRate, string>> = { 18: '18%', 16: '16%', 0: t('noItbis'), OTHER: t('otherAmount') }
 export const noteItbis = (goods: string, services: string, rate: Exclude<NoteItbisRate, 'OTHER'>) =>
   fromCents(percentOf(toCents(goods) + toCents(services), rate))
 /** La tasa de la compra, salvo centavos de redondeo; `OTHER` si mezcla varias. */
@@ -105,18 +109,18 @@ export function itbisRateOf(p: Pick<PurchaseDetail, 'goodsAmount' | 'servicesAmo
     return gap <= 5n && gap >= -5n
   }) ?? 'OTHER'
 }
-export const ITBIS_OVER_RATE = 'No puede superar el 18 % del importe'
-export const overTotal = (left: string) => `La nota supera lo que queda de la operación: ${formatMoney(left)}`
-export const overItbis = (left: string) => `Supera el ITBIS que queda de la operación: ${formatMoney(left)}`
-export const overTax = (left: string) => `Supera lo que queda de este impuesto en la operación: ${formatMoney(left)}`
-export const overReceived = (left: string) => `Solo se pueden devolver ${formatQuantity(left)}`
+export const ITBIS_OVER_RATE = t('itbisOverRate')
+export const overTotal = (left: string) => t('noteOverTotal', { amount: formatMoney(left) })
+export const overItbis = (left: string) => t('noteOverItbis', { amount: formatMoney(left) })
+export const overTax = (left: string) => t('noteOverTax', { amount: formatMoney(left) })
+export const overReceived = (left: string) => t('overReceived', { quantity: formatQuantity(left) })
 
 /** Total de la operación con sus notas. */
 export const netTotal = (p: Pick<PurchaseDetail, 'total' | 'credited' | 'debited'>) => subtractMoney(addMoney(p.total, p.debited), p.credited)
 
 /** Lo que suman sus notas, para la ficha de la compra y la de la cuenta por pagar. Sin notas, nada. */
-export const noteIndicators = (p: Pick<PurchaseDetail, 'credited' | 'debited'>) => [
-  { label: 'Notas de crédito', amount: p.credited, sign: '−' }, { label: 'Notas de débito', amount: p.debited, sign: '+' },
+export const noteIndicators = (p: Pick<PurchaseDetail, 'credited' | 'debited'>, d: DocumentTranslator = doc) => [
+  { label: d('creditNotes'), amount: p.credited, sign: '−' }, { label: d('debitNotes'), amount: p.debited, sign: '+' },
 ].filter((n) => toCents(n.amount) > 0n).map(({ label, amount, sign }) => ({ label, value: `${sign}${formatMoney(amount)}` }))
 
 type Balance = Pick<PurchaseDetail, 'balance' | 'paymentCondition' | 'total' | 'credited' | 'debited' | 'isrWithheld' | 'itbisWithheld'>

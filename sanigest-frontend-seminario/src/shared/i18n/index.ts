@@ -6,11 +6,15 @@ import enDocuments from './en/documents'
 import enImports from './en/imports'
 import enInvoices from './en/invoices'
 import enLayout from './en/layout'
+import enLedger from './en/ledger'
+import enPayables from './en/payables'
 import enPickers from './en/pickers'
 import enPos from './en/pos'
 import enProducts from './en/products'
 import enProfile from './en/profile'
+import enPurchases from './en/purchases'
 import enQuotes from './en/quotes'
+import enReceivables from './en/receivables'
 import enRecurring from './en/recurring'
 import enSales from './en/sales'
 import enSuppliers from './en/suppliers'
@@ -21,11 +25,15 @@ import esDocuments from './es/documents'
 import esImports from './es/imports'
 import esInvoices from './es/invoices'
 import esLayout from './es/layout'
+import esLedger from './es/ledger'
+import esPayables from './es/payables'
 import esPickers from './es/pickers'
 import esPos from './es/pos'
 import esProducts from './es/products'
 import esProfile from './es/profile'
+import esPurchases from './es/purchases'
 import esQuotes from './es/quotes'
+import esReceivables from './es/receivables'
 import esRecurring from './es/recurring'
 import esSales from './es/sales'
 import esSuppliers from './es/suppliers'
@@ -35,13 +43,13 @@ import { language } from './language'
 export const resources = {
   es: {
     common: esCommon, cash: esCash, customers: esCustomers, documents: esDocuments, imports: esImports, invoices: esInvoices,
-    layout: esLayout, pickers: esPickers, pos: esPos, products: esProducts, profile: esProfile, quotes: esQuotes,
-    recurring: esRecurring, sales: esSales, suppliers: esSuppliers,
+    layout: esLayout, ledger: esLedger, payables: esPayables, pickers: esPickers, pos: esPos, products: esProducts, profile: esProfile,
+    purchases: esPurchases, quotes: esQuotes, receivables: esReceivables, recurring: esRecurring, sales: esSales, suppliers: esSuppliers,
   },
   en: {
     common: enCommon, cash: enCash, customers: enCustomers, documents: enDocuments, imports: enImports, invoices: enInvoices,
-    layout: enLayout, pickers: enPickers, pos: enPos, products: enProducts, profile: enProfile, quotes: enQuotes,
-    recurring: enRecurring, sales: enSales, suppliers: enSuppliers,
+    layout: enLayout, ledger: enLedger, payables: enPayables, pickers: enPickers, pos: enPos, products: enProducts, profile: enProfile,
+    purchases: enPurchases, quotes: enQuotes, receivables: enReceivables, recurring: enRecurring, sales: enSales, suppliers: enSuppliers,
   },
 }
 
@@ -64,7 +72,8 @@ export type Namespace = keyof typeof resources.es
 export const translator = <N extends Namespace>(namespace: N) => i18n.getFixedT(null, namespace)
 /** Siempre en español: lo que se imprime para un cliente (ver `usePrintTranslator`). */
 export const spanishTranslator = <N extends Namespace>(namespace: N) => i18n.getFixedT('es', namespace)
-/** `t` de los documentos: el de la pantalla o el del papel. */
-export type DocumentTranslator = ReturnType<typeof translator<'documents'>>
+/** `t` de un módulo como parámetro: el de la pantalla o el del papel. */
+export type Translator<N extends Namespace> = ReturnType<typeof translator<N>>
+export type DocumentTranslator = Translator<'documents'>
 
 export { language, languageOf, locale, LOCALES, switchLanguage, type Language } from './language'

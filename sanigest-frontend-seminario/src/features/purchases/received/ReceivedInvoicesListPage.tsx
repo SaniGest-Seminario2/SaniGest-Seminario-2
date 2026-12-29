@@ -8,6 +8,7 @@ import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
 import { useToast } from '@/shared/components/Toast'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
@@ -19,9 +20,13 @@ import { ReceivedStatusBadge } from './ReceivedStatusBadge'
 import { SimulateReceivedModal } from './SimulateReceivedModal'
 import { RECEIVED_STATUS_LABELS, RECEIVED_STATUSES, receivedPath, type ReceivedInvoice, type ReceivedStatus } from './types'
 
+const t = translator('purchases')
+const common = translator('common')
+const doc = translator('documents')
+
 const PAGE_SIZE = 20
 const STATUS_OPTIONS = [
-  { value: '', label: 'Todas' }, ...RECEIVED_STATUSES.map((value) => ({ value, label: RECEIVED_STATUS_LABELS[value] })),
+  { value: '', label: t('allInvoices') }, ...RECEIVED_STATUSES.map((value) => ({ value, label: RECEIVED_STATUS_LABELS[value] })),
 ]
 
 export function ReceivedInvoicesRoute() {
@@ -43,54 +48,54 @@ function ReceivedInvoicesListPage() {
 
   const columns: readonly Column<ReceivedInvoice>[] = [
     {
-      key: 'issuer', header: 'Proveedor', render: (r) => (
+      key: 'issuer', header: doc('supplier'), render: (r) => (
         <>{r.issuerName}<span className={styles.sub}>{formatTaxId(r.issuerTaxId)}</span></>
       ),
     },
     { key: 'ncf', header: 'e-NCF', render: (r) => r.ncf },
-    { key: 'date', header: 'Fecha', render: (r) => formatBusinessDate(r.issueDate) },
-    { key: 'total', header: 'Total', align: 'end', render: (r) => formatMoney(r.total) },
-    { key: 'status', header: 'Respuesta', render: (r) => <ReceivedStatusBadge status={r.status} /> },
+    { key: 'date', header: doc('date'), render: (r) => formatBusinessDate(r.issueDate) },
+    { key: 'total', header: doc('total'), align: 'end', render: (r) => formatMoney(r.total) },
+    { key: 'status', header: t('response'), render: (r) => <ReceivedStatusBadge status={r.status} /> },
     {
-      key: 'purchase', header: 'Compra', render: (r) => (r.purchase
-        ? <Link to={`/purchases/${r.purchase.id}`} state={from}>{r.purchase.number}</Link> : 'Sin registrar'),
+      key: 'purchase', header: t('purchase'), render: (r) => (r.purchase
+        ? <Link to={`/purchases/${r.purchase.id}`} state={from}>{r.purchase.number}</Link> : t('notRecorded')),
     },
   ]
 
   return (
     <>
-      <PageHeader title="Facturas recibidas" description="Facturas electrónicas que te enviaron tus proveedores."
+      <PageHeader title={t('receivedInvoices')} description={t('receivedDescription')}
         actions={<>
-          <LinkButton to="/purchases">Compras y gastos</LinkButton>
-          {data?.simulated && canRespond && <Button onClick={() => setSimulating(true)}>Recibir factura de prueba</Button>}
+          <LinkButton to="/purchases">{t('title')}</LinkButton>
+          {data?.simulated && canRespond && <Button onClick={() => setSimulating(true)}>{t('receiveTest')}</Button>}
         </>} />
       <ListPanel
-        caption="Facturas recibidas"
+        caption={t('receivedInvoices')}
         search={{
-          value: list.searchText, onChange: list.setSearchText, placeholder: 'Buscar proveedor, RNC o e-NCF', label: 'Buscar',
+          value: list.searchText, onChange: list.setSearchText, placeholder: t('receivedSearch'), label: common('search'),
         }}
         filter={{
-          label: 'Respuesta', value: list.status ?? '', options: STATUS_OPTIONS,
+          label: t('response'), value: list.status ?? '', options: STATUS_OPTIONS,
           onChange: (value) => list.setStatus(value === '' ? undefined : (value as ReceivedStatus)),
         }}
         columns={columns}
         rowKey={(r) => r.id}
-        actions={(r) => <LinkButton to={receivedPath(r.id)} state={from}>Ver detalle</LinkButton>}
+        actions={(r) => <LinkButton to={receivedPath(r.id)} state={from}>{common('viewDetail')}</LinkButton>}
         data={data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}
         onRetry={() => void refetch()}
         onPageChange={list.setPage}
         emptyText={data?.available === false
-          ? 'La recepción de facturas electrónicas no está disponible en este momento.' : 'Aún no has recibido facturas electrónicas.'}
-        noResultsText="No hay facturas recibidas para mostrar"
+          ? t('receivedUnavailable') : t('receivedEmpty')}
+        noResultsText={t('receivedNoResults')}
         filtered={list.hasFilters}
-        noun="facturas"
+        noun={t('invoicesNoun')}
         showTotal
       />
       {simulating && (
         <SimulateReceivedModal companyId={companyId} onClose={() => setSimulating(false)}
-          onReceived={(invoice) => { setSimulating(false); showToast(`Llegó la factura ${invoice.ncf}`) }} />
+          onReceived={(invoice) => { setSimulating(false); showToast(t('invoiceArrived', { ncf: invoice.ncf })) }} />
       )}
       {toast}
     </>

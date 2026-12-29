@@ -1,11 +1,14 @@
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, DataTable, type Column } from '@/shared/ui'
 import { PAYMENT_METHOD_LABELS, type LedgerPayment } from './model/types'
 import { hasWithheld } from './model/withholding'
 import styles from './Ledger.module.css'
+import { ONLY_WITHHOLDING } from './model/texts'
 
-export const ONLY_WITHHOLDING = 'Solo retención'
+const t = translator('ledger')
+const doc = translator('documents')
 
 type Props = {
   /** "Historial de cobros" o "Historial de pagos": título y nombre de la región. */
@@ -23,16 +26,16 @@ type Props = {
 export function PaymentHistory({ title, numberHeader, payments, canRead, emptyText, noAccessText }: Props) {
   const columns: readonly Column<LedgerPayment>[] = [
     { key: 'number', header: numberHeader, render: (p) => p.number },
-    { key: 'date', header: 'Fecha', render: (p) => formatBusinessDate(p.paymentDate) },
-    { key: 'method', header: 'Método', render: (p) => (p.method ? PAYMENT_METHOD_LABELS[p.method] : ONLY_WITHHOLDING) },
-    { key: 'reference', header: 'Referencia', render: (p) => p.reference ?? '—' },
-    { key: 'amount', header: 'Monto', align: 'end', render: (p) => formatMoney(p.amount) },
+    { key: 'date', header: doc('date'), render: (p) => formatBusinessDate(p.paymentDate) },
+    { key: 'method', header: doc('methodLabel'), render: (p) => (p.method ? PAYMENT_METHOD_LABELS[p.method] : ONLY_WITHHOLDING) },
+    { key: 'reference', header: doc('reference'), render: (p) => p.reference ?? '—' },
+    { key: 'amount', header: t('amount'), align: 'end', render: (p) => formatMoney(p.amount) },
     ...(payments.some(hasWithheld) ? ([
-      { key: 'isr', header: 'ISR retenido', align: 'end', render: (p: LedgerPayment) => formatMoney(p.isrWithheld) },
-      { key: 'itbis', header: 'ITBIS retenido', align: 'end', render: (p: LedgerPayment) => formatMoney(p.itbisWithheld) },
-      { key: 'net', header: 'Dinero', align: 'end', render: (p: LedgerPayment) => formatMoney(p.net) },
+      { key: 'isr', header: doc('isrWithheld'), align: 'end', render: (p: LedgerPayment) => formatMoney(p.isrWithheld) },
+      { key: 'itbis', header: doc('itbisWithheld'), align: 'end', render: (p: LedgerPayment) => formatMoney(p.itbisWithheld) },
+      { key: 'net', header: t('netMoney'), align: 'end', render: (p: LedgerPayment) => formatMoney(p.net) },
     ] satisfies Column<LedgerPayment>[]) : []),
-    { key: 'createdBy', header: 'Registrado por', render: (p) => p.createdBy },
+    { key: 'createdBy', header: doc('recordedBy'), render: (p) => p.createdBy },
   ]
   return (
     <div className={styles.section}>

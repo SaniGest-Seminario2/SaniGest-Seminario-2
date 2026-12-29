@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { Button, ConfirmDialog } from '@/shared/ui'
+import { DELETE_OPENING } from './model/texts'
 
-export const DELETE_OPENING = 'Eliminar saldo inicial'
+const t = translator('ledger')
+const common = translator('common')
 
 /** Para corregir una importación. El servidor solo lo admite mientras no tenga cobros ni pagos. */
 export function DeleteOpeningBalance({ number, party, conflict, listPath, onDelete }: {
@@ -34,8 +37,8 @@ export function DeleteOpeningBalance({ number, party, conflict, listPath, onDele
   return (
     <>
       <Button variant="secondary" onClick={() => { setError(null); setOpen(true) }}>{DELETE_OPENING}</Button>
-      <ConfirmDialog open={open} danger title="¿Eliminar el saldo inicial?" confirmLabel="Eliminar" loading={loading} error={error}
-        description={<p>Se quitará el saldo {number} de {party}. Si fue un error, puedes importarlo de nuevo ya corregido.</p>}
+      <ConfirmDialog open={open} danger title={t('confirmDeleteOpening')} confirmLabel={common('delete')} loading={loading} error={error}
+        description={<p>{t('deleteOpeningText', { number, party })}</p>}
         onConfirm={() => void confirm()} onCancel={() => setOpen(false)} />
     </>
   )

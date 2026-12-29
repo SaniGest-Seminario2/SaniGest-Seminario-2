@@ -8,6 +8,7 @@ import { RecordStatus } from '@/shared/components/RecordStatus'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { LEAVE_CONFIRMED } from '@/shared/lib/unsavedChanges'
 import { Alert, Button, LinkButton, PageHeader } from '@/shared/ui'
@@ -17,14 +18,15 @@ import { usePurchasesAccess } from './model/purchasesAccess'
 import { PURCHASE_FORM_FIELDS, type PurchaseFormValues } from './model/schemas'
 import { PurchaseForm, type PurchaseSubmit } from './PurchaseForm'
 import { PurchasesGuard } from './PurchasesGuard'
-import { PURCHASES_TITLE } from './PurchasesListPage'
+import { UNCERTAIN, PURCHASES_TITLE } from './model/texts'
 import { useGetReceivedInvoiceQuery } from './received/receivedInvoicesApi'
 import { receivedPath, type ReceivedInvoice } from './received/types'
 
-const FORBIDDEN = 'No tienes permiso para registrar compras ni gastos en esta empresa.'
-const NOT_AVAILABLE = 'El registro de compras y gastos no está disponible en este momento.'
-export const UNCERTAIN = 'No sabemos si se guardó la operación: la conexión tardó demasiado. Revisa el listado antes de '
-  + 'intentarlo otra vez.'
+const t = translator('purchases')
+const common = translator('common')
+
+const FORBIDDEN = t('forbidden')
+const NOT_AVAILABLE = t('unavailable')
 
 export function NewPurchaseRoute() {
   const receivedId = useSearchParams()[0].get('received')
@@ -49,13 +51,13 @@ function FromReceived({ id }: { id: string }) {
       {data && !error && !isFetching
         ? (
           <Alert variant="info">
-            <p>{data.purchase ? `Esta factura ya está registrada como ${data.purchase.number}.`
-              : data.status === 'REJECTED' ? 'Esta factura fue rechazada: no se puede registrar.' : 'Registra primero al proveedor.'}</p>
-            <LinkButton to={receivedPath(id)}>Ver la factura</LinkButton>
+            <p>{data.purchase ? t('receivedAlready', { number: data.purchase.number })
+              : data.status === 'REJECTED' ? t('receivedRejected') : t('supplierFirst')}</p>
+            <LinkButton to={receivedPath(id)}>{t('seeInvoice')}</LinkButton>
           </Alert>
         )
         : <RecordStatus error={isFetching ? undefined : error} listPath="/purchases/received" onRetry={() => void refetch()}
-            notFoundText="Esta factura no existe o ya no está disponible." />}
+            notFoundText={t('invoiceNotFound')} />}
     </>
   )
 }
@@ -84,8 +86,8 @@ function NewPurchasePage({ received }: { received?: ReceivedInvoice }) {
         setNotice(
           <Alert variant="error">
             <p>{UNCERTAIN}</p>
-            <Button onClick={() => void submit(input, setError)}>Reintentar</Button>
-            <LinkButton to={listPath}>Revisar el listado</LinkButton>
+            <Button onClick={() => void submit(input, setError)}>{common('retry')}</Button>
+            <LinkButton to={listPath}>{common('checkList')}</LinkButton>
           </Alert>,
         )
         return

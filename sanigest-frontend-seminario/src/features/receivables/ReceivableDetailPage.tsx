@@ -20,23 +20,20 @@ import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { isApiError } from '@/shared/api'
 import { Actions, BackLink, Button, DetailList, EmptyState, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useDeleteOpeningReceivableMutation, useGetReceivableQuery } from './api/receivablesApi'
-import { MOCK_LINK_HINT, NO_INVOICES_ACCESS } from './InvoiceLink'
+import { registeredToast, MOCK_LINK_HINT, NO_INVOICES_ACCESS, RECEIVABLES_TITLE, ALREADY_PAID, NO_PAYMENTS, NO_PAYMENTS_ACCESS, NOT_A_RECEIVABLE, HAS_COLLECTIONS } from './model/texts'
 import { hasBalance } from './model/aging'
 import { useReceivablesAccess } from './model/receivablesAccess'
 import type { ReceivableDetail } from './model/types'
-import { registeredToast } from './model/texts'
-import { RECEIVABLES_TITLE } from './ReceivablesListPage'
 import { ReceivablesGuard } from './ReceivablesGuard'
-import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
+import { RegisterPaymentModal } from './RegisterPaymentModal'
 import { SendReminder } from './SendReminder'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import styles from '@/features/shared-ledger/Ledger.module.css'
+import { translator } from '@/shared/i18n'
 
-export const NO_PAYMENTS = 'Aún no hay cobros registrados'
-export const NO_PAYMENTS_ACCESS = 'No tienes acceso al historial de cobros.'
-/** 404 del backend: no existe, es borrador, de contado o de otra empresa. */
-export const NOT_A_RECEIVABLE = 'No es una cuenta por cobrar'
-export const HAS_COLLECTIONS = 'Ya tiene cobros registrados y no se puede eliminar.'
+const t = translator('receivables')
+const common = translator('common')
+const doc = translator('documents')
 
 export function ReceivableDetailRoute() {
   const { invoiceId = '' } = useParams()
@@ -70,8 +67,8 @@ function NotAReceivable({ invoiceId, listPath }: { invoiceId: string; listPath: 
     <Panel as="article" className={styles.panel}>
       <EmptyState title={NOT_A_RECEIVABLE} action={
         <Actions>
-          {invoice && <LinkButton to={`/invoices/${invoiceId}`}>Ver factura</LinkButton>}
-          <LinkButton to={listPath}>Volver al listado</LinkButton>
+          {invoice && <LinkButton to={`/invoices/${invoiceId}`}>{t('viewInvoice')}</LinkButton>}
+          <LinkButton to={listPath}>{common('backToList')}</LinkButton>
         </Actions>
       } />
     </Panel>
@@ -97,25 +94,25 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
       </div>
       <div className={styles.status}><LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /></div>
       <Indicators items={[
-        { label: 'Total', value: formatMoney(r.total) },
-        ...(toCents(r.credited) > 0n ? [{ label: 'Acreditado', value: formatMoney(r.credited) }] : []),
-        { label: 'Cobrado', value: formatMoney(r.collected) },
+        { label: doc('total'), value: formatMoney(r.total) },
+        ...(toCents(r.credited) > 0n ? [{ label: doc('credited'), value: formatMoney(r.credited) }] : []),
+        { label: doc('collected'), value: formatMoney(r.collected) },
         ...withheldIndicators(r),
-        { label: 'Saldo', value: formatMoney(r.balance) },
+        { label: doc('balance'), value: formatMoney(r.balance) },
       ]} />
       <DetailList items={[
-        ...(r.openingBalance ? [{ label: 'Origen', value: OPENING_BALANCE }] : [{ label: 'NCF', value: r.ncf }]),
-        { label: 'Fecha de emisión', value: formatBusinessDate(r.issueDate) },
-        { label: 'Fecha de vencimiento', value: formatBusinessDate(r.dueDate) },
-        { label: 'Días de atraso', value: String(r.daysOverdue) },
-        ...(r.lastReminderOn ? [{ label: 'Último recordatorio', value: formatBusinessDate(r.lastReminderOn) }] : []),
+        ...(r.openingBalance ? [{ label: doc('origin'), value: OPENING_BALANCE }] : [{ label: 'NCF', value: r.ncf }]),
+        { label: doc('issueDate'), value: formatBusinessDate(r.issueDate) },
+        { label: doc('dueDate'), value: formatBusinessDate(r.dueDate) },
+        { label: doc('daysOverdue'), value: String(r.daysOverdue) },
+        ...(r.lastReminderOn ? [{ label: t('lastReminder'), value: formatBusinessDate(r.lastReminderOn) }] : []),
         ...(r.openingBalance ? [] : [{
-          label: 'Factura', value: featureFlags.mockReceivables || !canReadInvoices
-            ? <Button variant="link" disabled title={featureFlags.mockReceivables ? MOCK_LINK_HINT : NO_INVOICES_ACCESS}>Ver factura</Button>
-            : <LinkButton to={`/invoices/${r.invoiceId}`} state={from}>Ver factura</LinkButton>,
+          label: doc('invoice'), value: featureFlags.mockReceivables || !canReadInvoices
+            ? <Button variant="link" disabled title={featureFlags.mockReceivables ? MOCK_LINK_HINT : NO_INVOICES_ACCESS}>{t('viewInvoice')}</Button>
+            : <LinkButton to={`/invoices/${r.invoiceId}`} state={from}>{t('viewInvoice')}</LinkButton>,
         }]),
       ]} />
-      <PaymentHistory title="Historial de cobros" numberHeader="Recibo" payments={r.payments} canRead={canReadPayments}
+      <PaymentHistory title={t('collectionHistory')} numberHeader={t('receipt')} payments={r.payments} canRead={canReadPayments}
         emptyText={NO_PAYMENTS} noAccessText={NO_PAYMENTS_ACCESS} />
       {(canCollectIt || canDelete || canRemindIt) && (
         <div className={styles.actions}>
@@ -125,9 +122,9 @@ function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDet
           )}
           {canRemindIt && (
             <SendReminder receivable={r} companyId={companyId}
-              onSent={({ recipientEmail }) => showToast(`Recordatorio enviado a ${recipientEmail}`)} />
+              onSent={({ recipientEmail }) => showToast(t('reminderSent', { email: recipientEmail }))} />
           )}
-          {canCollectIt && <Button onClick={() => setPaying(true)}>Registrar cobro</Button>}
+          {canCollectIt && <Button onClick={() => setPaying(true)}>{t('collect')}</Button>}
         </div>
       )}
       <RegisterPaymentModal invoiceId={paying ? r.invoiceId : null} onClose={() => setPaying(false)}

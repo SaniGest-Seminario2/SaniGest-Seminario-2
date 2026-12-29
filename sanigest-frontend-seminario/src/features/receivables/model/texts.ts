@@ -1,8 +1,35 @@
+import { translator } from '@/shared/i18n'
+
+const common = translator('common')
+const doc = translator('documents')
+const t = translator('receivables')
+
 export { overdueText } from '@/features/shared-ledger/model/texts'
 /** Toast tras registrar un cobro. */
-export const registeredToast = (number: string) => `Cobro ${number} registrado`
+export const registeredToast = (number: string) => t('collectionRecorded', { number })
 
 /** A dónde va el efectivo de un cobro. */
-export const inShift = (number: string) => `Este efectivo se sumará a tu turno de caja ${number}.`
-export const NO_SHIFT = 'No tienes un turno de caja abierto: este efectivo no entrará en ningún arqueo.'
-export const BEFORE_SHIFT = 'La fecha es anterior a tu turno de caja: este efectivo no entrará en su arqueo.'
+export const inShift = (number: string) => t('inShift', { number })
+export const NO_SHIFT = t('noShift')
+export const BEFORE_SHIFT = t('beforeShift')
+
+export const MOCK_LINK_HINT = t('mockLink')
+export const NO_INVOICES_ACCESS = t('noInvoicesAccess')
+export const NO_PAYMENTS = t('noPayments')
+export const NO_PAYMENTS_ACCESS = t('noPaymentsAccess')
+/** 404 del backend: no existe, es borrador, de contado o de otra empresa. */
+export const NOT_A_RECEIVABLE = t('notAReceivable')
+export const HAS_COLLECTIONS = t('hasCollections')
+export const AGING_TITLE = t('agingByCustomer')
+export const AGING_EMPTY = t('agingEmpty')
+export const RECEIVABLES_TITLE = t('title')
+export const RECEIVABLES_DESCRIPTION = t('description')
+export const MOCK_BADGE = common('mockBadge')
+export const EMPTY = t('empty')
+export const NO_RESULTS = t('noResults')
+export const RANGE_ERROR = common('rangeError')
+export const SEARCH_PLACEHOLDER = t('searchPlaceholder')
+export const INCLUDE_PAID = doc('includePaid')
+export const CHANGED = t('changed')
+export const ALREADY_PAID = t('alreadyPaid')
+export const UNCERTAIN = t('uncertain')

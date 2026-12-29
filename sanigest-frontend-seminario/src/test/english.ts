@@ -9,8 +9,9 @@ const textsOf = (language: keyof typeof resources) => new Set(Object.values(reso
 const [allSpanish, allEnglish] = [textsOf('es'), textsOf('en')]
 
 export const english = new Set([...allEnglish].filter((text) => !allSpanish.has(text)))
-/** `Consumidor final` es también el nombre de un cliente. */
-const spanish = new Set([...allSpanish].filter((text) => !allEnglish.has(text) && !text.includes('{{') && text !== 'Consumidor final'))
+/** También son datos de prueba: el nombre de un cliente y el de un almacén. */
+const DATA = ['Consumidor final', 'Almacén principal']
+const spanish = new Set([...allSpanish].filter((text) => !allEnglish.has(text) && !text.includes('{{') && !DATA.includes(text)))
 
 /** Textos y etiquetas de la pantalla que son, tal cual, los del español. Lo impreso (`Emisor`) no se ve. */
 export function leftInSpanish(): string[] {

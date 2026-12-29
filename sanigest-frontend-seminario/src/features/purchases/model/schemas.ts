@@ -12,6 +12,7 @@ import { toCents } from '@/shared/lib/decimal'
 import {
   AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, moneyField, PERCENT_MESSAGE, percentField, QUANTITY_MESSAGE, quantityField,
 } from '@/shared/forms/decimalFields'
+import { translator } from '@/shared/i18n'
 import {
   ASSET_CATEGORIES, COST_TYPES, EXPENSE_CATEGORIES, PAYMENT_CONDITIONS, RECEIPT_TYPES, REGISTRABLE_RECEPTIONS,
   type AssetCategory, type CostType, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type RegistrableReception,
@@ -19,6 +20,8 @@ import {
 import { defaultCostType, defaultNature, NATURES, type Nature } from './costType'
 import { itbisExceeded, OVER_ITBIS, taxesFormValues, taxesOf, taxesShape, type TaxesFormValues } from './taxes'
 import { calculateExpense, calculateLine, netAmount, sumAmounts, type LineValues } from './totals'
+
+const t = translator('purchases')
 
 export const MAX_LINES = 200
 export const INVOICE_MAX = 50
@@ -28,16 +31,16 @@ export const DESCRIPTION_MAX = 200
 export const CONCEPT_MAX = 200
 
 export { DATE_MESSAGE, decimalsMessage, isPercent, MONEY_MESSAGE, PERCENT_MESSAGE, QUANTITY_MESSAGE }
-export const DUE_DATE_REQUIRED = 'Es obligatorio con pago a crédito'
-export const DUE_BEFORE_DOCUMENT = 'Debe ser igual o posterior a la fecha del documento'
-export const NCF_MESSAGE = 'Debe ser un NCF (B + 2 dígitos + 8 dígitos) o un e-NCF (E + 2 dígitos + 10 dígitos)'
-export const NCF_REQUIRED = 'Es obligatorio con este tipo de comprobante'
-export const RECEPTION_INVALID = 'Regístrala pendiente y anota lo recibido en Recepciones'
-export const LINES_MIN = 'Agrega al menos un artículo'
-export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
-export const ITBIS_MESSAGE = 'Debe estar entre 0 y 18, con hasta 2 decimales'
-export const SERVICES_OVER_NET = 'No puede superar el importe sin ITBIS'
-export const PRODUCT_REQUIRED = 'Selecciona un producto'
+export const DUE_DATE_REQUIRED = t('dueDateRequired')
+export const DUE_BEFORE_DOCUMENT = t('dueBeforeDocument')
+export const NCF_MESSAGE = t('ncfInvalid')
+export const NCF_REQUIRED = t('ncfRequired')
+export const RECEPTION_INVALID = t('receptionInvalid')
+export const LINES_MIN = t('linesMin')
+export const LINES_MAX = t('linesMax', { max: MAX_LINES })
+export const ITBIS_MESSAGE = t('itbisInvalid')
+export const SERVICES_OVER_NET = t('servicesOverNet')
+export const PRODUCT_REQUIRED = t('productRequired')
 
 /** NCF tradicional (`B01` + 8) o electrónico (`E31` + 10). */
 export const NCF_PATTERN = /^(?:B\d{2}\d{8}|E\d{2}\d{10})$/
@@ -102,7 +105,7 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
     }),
     ...nature,
   }),
-], { error: 'Tipo de operación no válido' }).superRefine((v, ctx) => {
+], { error: t('typeInvalid') }).superRefine((v, ctx) => {
   const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
   if (v.paymentCondition === 'CREDIT') {
     if (v.dueDate === '') fail('dueDate', DUE_DATE_REQUIRED)
