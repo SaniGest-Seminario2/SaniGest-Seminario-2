@@ -224,6 +224,21 @@ class EventValidatorTest {
 
     // 19
     @Test
+    void theLanguageIsOptionalAndPartOfTheFingerprintOnlyWhenPresent() {
+        var without = validator.validate(fixture.json(), null);
+        assertNull(((CompanyInvitationCreatedEvent) without.payload()).data().language());
+        assertEquals(without.fingerprint(),
+            validator.validate(mutate(fixture.json(), r -> data(r).putNull("language")), null).fingerprint());
+        var english = validator.validate(mutate(fixture.json(), r -> data(r).put("language", "en-US")), null);
+        assertEquals("en-US", ((CompanyInvitationCreatedEvent) english.payload()).data().language());
+        assertNotEquals(without.fingerprint(), english.fingerprint());
+        for (String bad : new String[] {"", "EN", "en_US", "../en"}) {
+            assertThrows(InvalidEventException.class,
+                () -> validator.validate(mutate(fixture.json(), r -> data(r).put("language", bad)), null), bad);
+        }
+    }
+
+    @Test
     void fingerprintIsDeterministic() {
         assertEquals(validator.validate(fixture.json(), null).fingerprint(), validator.validate(fixture.json(), null).fingerprint());
         var other = new EventValidator(EventValidator.DEFAULT_MAX_MESSAGE_BYTES);

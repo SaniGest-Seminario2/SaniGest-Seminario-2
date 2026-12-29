@@ -140,10 +140,32 @@ class CompanyInvitationEmailRendererTest {
         assertEquals(new TemplateIdentifier("company-invitation", 1, TemplateTestSupport.ES_DO), email.template());
 
         // Locale sin plantillas propias: respaldo documentado a es, misma versión.
-        var en = renderer(NOW, new NotificationTemplateProperties("en-US", "America/Santo_Domingo", false), links, templates);
-        RenderedEmail fallback = en.render(data(), null);
+        var fr = renderer(NOW, new NotificationTemplateProperties("fr-FR", "America/Santo_Domingo", false), links, templates);
+        RenderedEmail fallback = fr.render(data(), null);
         assertEquals(new TemplateIdentifier("company-invitation", 1, java.util.Locale.forLanguageTag("es")), fallback.template());
         assertTrue(fallback.textBody().contains(EXPECTED_EXPIRATION));
+    }
+
+    @Test
+    void theInvitationIsWrittenInTheLanguageOfTheEvent() {
+        consumed = ConsumedInvitations.consume(InvitationEventFixtures.mutate(
+            withCompanyName(fixture.json(), "Comercial del Caribe SRL"),
+            root -> InvitationEventFixtures.data(root).put("language", "en-US")), NOW);
+        stack(consumed, InvitationEventFixtures.TEST_KEY_ID, InvitationEventFixtures.TEST_KEY_BASE64);
+
+        RenderedEmail email = renderer(NOW).render(data(), null);
+
+        assertEquals("You’ve been invited to Comercial del Caribe SRL on SaniGest", email.subject());
+        String expiration = "December 16, 2026 at 10:30 AM (Atlantic Time, GMT-4)";
+        assertTrue(email.textBody().contains(expiration), email.textBody());
+        assertTrue(email.htmlBody().contains(expiration));
+        assertTrue(email.textBody().contains("Assigned role: Accountant"));
+        assertTrue(email.htmlBody().contains("<html lang=\"en\">"));
+        assertTrue(email.textBody().contains(fixture.rawToken()), "el idioma no forma parte del AAD del token");
+        String visible = email.subject() + email.textBody() + email.htmlBody();
+        for (String spanish : List.of("invitación", "empresa", "correo", "Hola", "enlace")) {
+            assertFalse(visible.contains(spanish), spanish);
+        }
     }
 
     @Test

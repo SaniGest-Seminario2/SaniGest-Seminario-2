@@ -18,8 +18,10 @@ export type ReceiptType = (typeof RECEIPT_TYPES)[number]
 
 export const ITBIS_RATES = TAX_RATES
 
+export const COMPANY_LANGUAGES = ['es-DO', 'en-US'] as const
+
 export type GeneralSettings = {
-  language: 'es-DO'
+  language: (typeof COMPANY_LANGUAGES)[number]
   timezone: 'America/Santo_Domingo'
   /** Período "Ejercicio fiscal" de los reportes. */
   fiscalYearStartMonth: (typeof FISCAL_YEAR_START_MONTHS)[number]

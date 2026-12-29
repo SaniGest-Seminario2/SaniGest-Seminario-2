@@ -32,7 +32,7 @@ La respuesta añade `companyId`, `updatedAt` (ISO-8601 UTC o `null`) y `updatedB
 
 | Campo | Regla |
 |---|---|
-| `language` | Solo `es-DO` por ahora |
+| `language` | `es-DO` o `en-US`. Es el idioma de los correos de invitación y de la suscripción. No cambia la interfaz (la elige cada usuario en su perfil) ni las facturas y los recordatorios de cobro, que salen en español |
 | `timezone` | Zona IANA válida |
 | `fiscalYearStartMonth` | 1, 4, 7 o 10 (enero, abril, julio, octubre). Si no es enero, los reportes ofrecen el rango "Ejercicio fiscal" |
 | `quantityDecimals` | 0–4 (defecto 2) |

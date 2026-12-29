@@ -209,6 +209,9 @@ it('registrar una empresa: errores en inglés y los valores de siempre', async (
 it('la configuración: opciones, pestañas con cambios y errores en inglés', async () => {
   open('/team/settings?section=general')
   await click('Edit')
+  const language = screen.getByRole('combobox', { name: /Language/ })
+  expect(within(language).getAllByRole('option').map((o) => o.textContent)).toEqual(['Spanish', 'English'])
+  expect(screen.getByText(/^For invitation and subscription emails/)).toBeTruthy()
   const start = screen.getByRole('combobox', { name: /Fiscal year start/ })
   expect(within(start).getAllByRole('option').map((o) => o.textContent)).toEqual(['January', 'April', 'July', 'October'])
   expect(within(screen.getByRole('combobox', { name: /Decimals/ })).getAllByRole('option').map((o) => o.textContent))

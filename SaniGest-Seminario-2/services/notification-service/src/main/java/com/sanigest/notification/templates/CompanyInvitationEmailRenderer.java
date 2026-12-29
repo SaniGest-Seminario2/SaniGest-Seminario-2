@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -47,9 +48,9 @@ import com.sanigest.notification.validation.EventValidator;
  *   <li>Tipo, canal, estado (PENDING sin {@code claimId}; PROCESSING con el {@code claimId} del lease) y vigencia
  *       ({@code now >= expiresAt} → {@link RenderingFailure#NOTIFICATION_EXPIRED}: no se descifra ni se renderiza, y el
  *       estado no se cambia aquí; lo hará el futuro worker).</li>
- *   <li>Plantilla: {@code templateKey}/{@code templateVersion} contra el catálogo (sin sustituir versiones).</li>
  *   <li>Datos de plantilla: lectura estricta del snapshot persistido del evento y consistencia con la notificación
  *       (invitación, empresa, destinatario, expiración). Rol invitable y traducido; nombre de empresa válido.</li>
+ *   <li>Plantilla: {@code templateKey}/{@code templateVersion} contra el catálogo (sin sustituir versiones).</li>
  *   <li>Asunto validado ({@link EmailSubjectPolicy}).</li>
  *   <li>Token con {@link NotificationSecretResolver} (vuelve a comprobar elegibilidad, vigencia y la integridad AES-GCM
  *       del material). El token se cierra en cuanto se construye el enlace.</li>
@@ -148,11 +149,12 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
             throw failure(RenderingFailure.NOTIFICATION_EXPIRED);
         }
 
-        // 2. Plantilla autorizada.
-        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), properties.locale());
-
-        // 3. Datos del snapshot, validados y consistentes con la notificación.
+        // 2. Datos del snapshot, validados y consistentes con la notificación.
         InvitationFacts facts = readFacts(n);
+
+        // 3. Plantilla autorizada, en el idioma del evento o en el predeterminado si no lo trae.
+        Locale requested = facts.language() == null ? properties.locale() : Locale.forLanguageTag(facts.language());
+        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), requested);
         String language = template.language();
         String roleDisplayName = CompanyInvitationLocalization.roleDisplayName(facts.role(), language)
             .orElseThrow(() -> failure(RenderingFailure.INVALID_TEMPLATE_DATA));
@@ -205,7 +207,7 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
     // ---------- datos de plantilla (snapshot del evento) ----------
 
     /** Campos del snapshot que usa la plantilla. {@code toString()} sin correo ni nombre de empresa. */
-    record InvitationFacts(UUID invitationId, String companyName, String role) {
+    record InvitationFacts(UUID invitationId, String companyName, String role, String language) {
         @Override
         public String toString() {
             return "InvitationFacts[invitationId=" + invitationId + ", role=" + role + "]";
@@ -244,7 +246,8 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
             || !EmailSubjectPolicy.isSafeFragment(companyName)) {
             throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
-        return new InvitationFacts(invitationId, companyName.strip(), role);
+        return new InvitationFacts(invitationId, companyName.strip(), role,
+            t.hasNonNull("language") ? text(t, "language") : null);
     }
 
     private static boolean recipientMatches(String snapshotRecipient, String notificationRecipient) {

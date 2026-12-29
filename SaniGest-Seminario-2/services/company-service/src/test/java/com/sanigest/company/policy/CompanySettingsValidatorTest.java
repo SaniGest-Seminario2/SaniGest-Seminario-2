@@ -63,14 +63,23 @@ class CompanySettingsValidatorTest {
     }
 
     @Test
+    void theCompanyEmailsCanBeInEnglish() {
+        var d = CompanySettingsValues.defaults("");
+        var g = d.general();
+        assertTrue(errorsOf(new CompanySettingsValues(
+            new CompanySettingsValues.General("en-US", g.timezone(), g.fiscalYearStartMonth(), g.quantityDecimals()),
+            d.fiscal(), d.finance(), d.inventory(), d.documents())).isEmpty());
+    }
+
+    @Test
     void unsupportedLanguageAndTimezoneAreRejected() {
         var d = CompanySettingsValues.defaults("");
         var g = d.general();
         var values = new CompanySettingsValues(
-            new CompanySettingsValues.General("en-US", "UTC", g.fiscalYearStartMonth(), g.quantityDecimals()),
+            new CompanySettingsValues.General("fr-FR", "UTC", g.fiscalYearStartMonth(), g.quantityDecimals()),
             d.fiscal(), d.finance(), d.inventory(), d.documents());
         var errors = errorsOf(values);
-        assertTrue(errors.containsKey("general.language"));
+        assertEquals("Idioma no soportado. Valores: es-DO, en-US", errors.get("general.language"));
         assertTrue(errors.containsKey("general.timezone"));
     }
 }

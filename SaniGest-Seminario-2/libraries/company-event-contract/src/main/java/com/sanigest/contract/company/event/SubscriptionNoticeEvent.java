@@ -53,9 +53,12 @@ public record SubscriptionNoticeEvent(
      * @param declineReason motivo apto para mostrar; solo en rechazos
      * @param message       lo que escribió la empresa, con saltos de línea; solo en {@link Kind#SUPPORT_REQUEST}
      * @param replyTo       correo de quien lo escribió; solo en {@link Kind#SUPPORT_REQUEST}
+     * @param language      idioma del correo ({@code es-DO}, {@code en-US}): el de la configuración de la empresa;
+     *                      {@code null} en {@link Kind#SUPPORT_REQUEST} y en los eventos anteriores a este campo
      */
     public record Data(long companyId, Kind kind, String companyName, String recipientEmail, String plan, Instant date,
-                       String amount, String card, String declineReason, String message, String replyTo) {
+                       String amount, String card, String declineReason, String message, String replyTo,
+                       String language) {
         public Data {
             Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(companyName, "companyName");
@@ -64,10 +67,16 @@ public record SubscriptionNoticeEvent(
             Objects.requireNonNull(date, "date");
         }
 
+        /** Sin idioma: el predeterminado de Notification Service. */
+        public Data(long companyId, Kind kind, String companyName, String recipientEmail, String plan, Instant date,
+                    String amount, String card, String declineReason, String message, String replyTo) {
+            this(companyId, kind, companyName, recipientEmail, plan, date, amount, card, declineReason, message, replyTo, null);
+        }
+
         /** Aviso para la empresa. */
         public Data(long companyId, Kind kind, String companyName, String recipientEmail, String plan, Instant date,
                     String amount, String card, String declineReason) {
-            this(companyId, kind, companyName, recipientEmail, plan, date, amount, card, declineReason, null, null);
+            this(companyId, kind, companyName, recipientEmail, plan, date, amount, card, declineReason, null, null, null);
         }
 
         /** Sin nombres, correos, importes ni mensajes. */

@@ -81,6 +81,7 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
 
         String message = optional(data, "message", 1000, eventId);
         String replyTo = optional(data, "replyTo", 1000, eventId);
+        String language = EventValidator.language(data, eventId);
 
         var fields = new ArrayList<>(List.of(eventId.toString(), eventType,
             Integer.toString(eventVersion), EventValidator.iso(occurredAt), aggregateType, aggregateId,
@@ -89,6 +90,9 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
         // Solo si llegan: los avisos anteriores conservan su huella.
         if (message != null || replyTo != null) {
             fields.addAll(List.of(empty(message), empty(replyTo)));
+        }
+        if (language != null) {
+            fields.add(language);
         }
         String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, fields);
         var identified = new InvalidEventException.Identified(eventId, eventType, eventVersion, occurredAt,
@@ -136,7 +140,7 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
 
         var event = new SubscriptionNoticeEvent(eventId, eventType, eventVersion, occurredAt, aggregateType, aggregateId,
             new SubscriptionNoticeEvent.Data(companyId, kind, companyName, recipient, plan, date, amount, card,
-                declineReason, message, replyTo));
+                declineReason, message, replyTo, language));
         return new ValidatedEvent(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE, aggregateType,
             aggregateId, fingerprint, event);
     }

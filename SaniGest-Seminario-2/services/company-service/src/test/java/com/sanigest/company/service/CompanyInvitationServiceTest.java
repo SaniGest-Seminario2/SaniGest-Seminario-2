@@ -20,6 +20,7 @@ import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.dtos.OutboxMessage;
 import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
@@ -70,6 +71,7 @@ class CompanyInvitationServiceTest {
     private final Company company = mock(Company.class);
     private final OutboxEventService outbox = mock(OutboxEventService.class);
     private final AuditTrail audit = mock(AuditTrail.class);
+    private final CompanySettingsRepository settings = mock(CompanySettingsRepository.class);
 
     /** Clave SOLO DE PRUEBA (bytes 0..31). */
     static final String TEST_KEY_BASE64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
@@ -82,7 +84,7 @@ class CompanyInvitationServiceTest {
         org.mockito.Mockito.mock(SubscriptionAccess.class), new CompanyRoleDelegationPolicy(),
         tokens, new InvitationProperties(Duration.ofHours(48)),
         new InvitationDeliveryOutbox(encryption, outbox,
-            new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1", "company.subscription-notifications.v1"))),
+            new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1", "company.subscription-notifications.v1")), settings),
         audit, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
@@ -426,11 +428,24 @@ class CompanyInvitationServiceTest {
             "InvitationTokenGenerator", "SubscriptionAccess"), dependencies);
         var outboxDependencies = Arrays.stream(InvitationDeliveryOutbox.class.getConstructors()[0].getParameterTypes())
             .map(Class::getSimpleName).sorted().toList();
-        assertEquals(List.of("InvitationTokenEncryptionService", "OutboxEventService", "OutboxProperties"),
-            outboxDependencies);
+        assertEquals(List.of("CompanySettingsRepository", "InvitationTokenEncryptionService", "OutboxEventService",
+            "OutboxProperties"), outboxDependencies);
     }
 
     // --- Outbox ---
+
+    @Test
+    void theInvitationTravelsInTheLanguageOfTheCompanySettings() {
+        givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
+        when(settings.languageOf(COMPANY_ID)).thenReturn("en-US");
+
+        service.createInvitation(command("nuevo@example.com", CompanyRole.CASHIER), IDENTITY);
+
+        var captor = org.mockito.ArgumentCaptor.forClass(com.sanigest.company.dtos.OutboxMessage.class);
+        verify(outbox).append(captor.capture());
+        var event = (com.sanigest.contract.company.event.CompanyInvitationCreatedEvent) captor.getValue().payload();
+        assertEquals("en-US", event.data().language());
+    }
 
     @Test
     void appendsInvitationCreatedEventWithStableIdTopicAndPartitionKey() {

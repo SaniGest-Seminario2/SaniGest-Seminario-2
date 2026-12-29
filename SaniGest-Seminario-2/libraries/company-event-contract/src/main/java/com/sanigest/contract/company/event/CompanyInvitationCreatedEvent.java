@@ -39,7 +39,12 @@ public record CompanyInvitationCreatedEvent(
     public static final Set<String> INVITABLE_ROLES =
         Set.of("ADMIN", "BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER");
 
-    /** Datos de negocio necesarios para la notificación. Sin secretos. */
+    /**
+     * Datos de negocio necesarios para la notificación. Sin secretos.
+     *
+     * @param language idioma del correo ({@code es-DO}, {@code en-US}): el de la configuración de la empresa. {@code null}
+     *                 en los eventos anteriores a este campo. No forma parte del AAD del token.
+     */
     public record Data(
         UUID invitationId,
         long companyId,
@@ -47,7 +52,8 @@ public record CompanyInvitationCreatedEvent(
         String recipientEmail,
         String role,
         UUID invitedBy,
-        Instant expiresAt
+        Instant expiresAt,
+        String language
     ) {
         public Data {
             Objects.requireNonNull(invitationId, "invitationId");
@@ -56,6 +62,12 @@ public record CompanyInvitationCreatedEvent(
             Objects.requireNonNull(role, "role");
             Objects.requireNonNull(invitedBy, "invitedBy");
             Objects.requireNonNull(expiresAt, "expiresAt");
+        }
+
+        /** Sin idioma: el predeterminado de Notification Service. */
+        public Data(UUID invitationId, long companyId, String companyName, String recipientEmail, String role,
+                    UUID invitedBy, Instant expiresAt) {
+            this(invitationId, companyId, companyName, recipientEmail, role, invitedBy, expiresAt, null);
         }
 
         /** Sin el correo del destinatario. */

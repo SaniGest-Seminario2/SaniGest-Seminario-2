@@ -35,7 +35,19 @@ final class CompanyInvitationLocalization {
                 "VIEWER", "Usuario de solo lectura"),
             "Has sido invitado a ", " en SaniGest",
             // 16 de diciembre de 2026 a las 10:30 a. m. (hora del Atlántico, GMT-4)
-            "d 'de' MMMM 'de' yyyy 'a las' h:mm a '('vvvv', 'O')'"));
+            "d 'de' MMMM 'de' yyyy 'a las' h:mm a '('vvvv', 'O')'"),
+        "en", new Texts(
+            Map.of(
+                "ADMIN", "Administrator",
+                "BILLER", "Biller",
+                "CASHIER", "Cashier",
+                "SELLER", "Counter seller",
+                "PURCHASING_MANAGER", "Purchasing manager",
+                "ACCOUNTANT", "Accountant",
+                "VIEWER", "Viewer"),
+            "You’ve been invited to ", " on SaniGest",
+            // December 16, 2026 at 10:30 AM (Atlantic Time, GMT-4)
+            "MMMM d, yyyy 'at' h:mm a '('vvvv', 'O')'"));
 
     private CompanyInvitationLocalization() {}
 

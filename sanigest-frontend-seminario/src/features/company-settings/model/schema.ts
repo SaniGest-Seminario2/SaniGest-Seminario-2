@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { maxLengthMessage as max, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { translator } from '@/shared/i18n'
 import {
-  FISCAL_YEAR_START_MONTHS, INVOICING_MODES, ITBIS_RATES, QUANTITY_DECIMALS, RECEIPT_TYPES, SETTINGS_SECTIONS,
+  COMPANY_LANGUAGES, FISCAL_YEAR_START_MONTHS, INVOICING_MODES, ITBIS_RATES, QUANTITY_DECIMALS, RECEIPT_TYPES, SETTINGS_SECTIONS,
   type CompanySettingsBody, type CompanySettingsSections, type SettingsSection,
 } from './types'
 
@@ -31,7 +31,7 @@ const prefix = z.string().min(1, REQUIRED).max(10, max(10))
   .refine((v) => v === '' || PREFIX_PATTERN.test(v), PREFIX_MESSAGE)
 
 const general = z.object({
-  language: z.literal('es-DO', { error: OPTION }),
+  language: z.literal(COMPANY_LANGUAGES, { error: OPTION }),
   timezone: z.literal('America/Santo_Domingo', { error: OPTION }),
   fiscalYearStartMonth: z.literal(FISCAL_YEAR_START_MONTHS, { error: OPTION }),
   // Un input numérico vacío llega como NaN: también es "fuera de rango".

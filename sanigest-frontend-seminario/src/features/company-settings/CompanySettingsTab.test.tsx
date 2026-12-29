@@ -57,6 +57,13 @@ function renderSettings(path = '/team/settings') {
   return { router }
 }
 
+it('con el inglés apagado, el único idioma es el español', async () => {
+  setup()
+  renderSettings('/team/settings?section=general')
+  await loaded()
+  expect(within(screen.getByRole('combobox', { name: /Idioma/ })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Español'])
+})
+
 const LOW_STOCK = 'Avisar en el inicio cuando un producto llegue a su mínimo'
 const CONTACT = 'Mostrar el correo de la empresa en los documentos'
 const subtab = (name: RegExp) => screen.getByRole('tab', { name })

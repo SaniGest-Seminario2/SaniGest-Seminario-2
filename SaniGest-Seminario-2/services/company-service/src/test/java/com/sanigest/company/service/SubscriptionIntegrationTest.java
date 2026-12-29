@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.config.SubscriptionConfig;
 import com.sanigest.company.dtos.CompanyRequest;
+import com.sanigest.company.dtos.CompanySettingsValues;
 import com.sanigest.company.entity.CompanyMembership;
+import com.sanigest.company.entity.CompanySettings;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.CompanyType;
@@ -15,6 +17,7 @@ import com.sanigest.company.enums.SubscriptionStatus;
 import com.sanigest.company.payment.SimulatedPaymentGateway;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.company.support.MutableClock;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -87,6 +90,7 @@ class SubscriptionIntegrationTest {
     @Autowired private CompanyAuthorizationService authorization;
     @Autowired private CompanyQueryService queries;
     @Autowired private CompanySettingsService settings;
+    @Autowired private CompanySettingsRepository settingsRows;
     @Autowired private CompanyMembershipRepository memberships;
     @Autowired private CompanyRepository companies;
     @Autowired private MutableClock clock;
@@ -509,8 +513,10 @@ class SubscriptionIntegrationTest {
         }
         assertEquals(List.of("PAYMENT_APPROVED", "RENEWAL_DECLINED", "READ_ONLY"), notices(id));
         var declined = jdbc.queryForMap("SELECT payload #>> '{data,amount}' AS amount, payload #>> '{data,card}' AS card, "
+            + "payload #>> '{data,language}' AS language, "
             + "payload #>> '{data,declineReason}' AS reason FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
             + "AND aggregate_id = ? AND payload #>> '{data,kind}' = 'RENEWAL_DECLINED'", String.valueOf(id));
+        assertEquals("es-DO", declined.get("language"), "sin configuración guardada");
         assertEquals("3500.00", declined.get("amount"));
         assertEquals("Mastercard terminada en 0341", declined.get("card"));
         assertEquals("Fondos insuficientes", declined.get("reason"));
@@ -521,6 +527,24 @@ class SubscriptionIntegrationTest {
         notifyTwice();
         assertEquals(List.of("PAYMENT_APPROVED", "RENEWAL_DECLINED", "READ_ONLY", "PAYMENT_APPROVED", "PAYMENT_APPROVED"),
             notices(id));
+    }
+
+    @Test
+    void theNoticesAreInTheLanguageOfTheCompanySettings() {
+        long id = company();
+        var d = CompanySettingsValues.defaults("Empresa");
+        settingsRows.saveAndFlush(CompanySettings.create(id, new CompanySettingsValues(
+            new CompanySettingsValues.General("en-US", "America/Santo_Domingo", 1, 2), d.fiscal(), d.finance(), d.inventory(),
+            d.documents()), OWNER));
+        pay(id, "RENEWAL_FAILS");
+        clock.set(billing.get(id, OWNER).periodEnd());
+        billing.renewDue();
+        var declined = jdbc.queryForMap("SELECT payload #>> '{data,language}' AS language, payload #>> '{data,card}' AS card, "
+            + "payload #>> '{data,declineReason}' AS reason FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
+            + "AND aggregate_id = ? AND payload #>> '{data,kind}' = 'RENEWAL_DECLINED'", String.valueOf(id));
+        assertEquals("en-US", declined.get("language"));
+        assertEquals("Mastercard ending in 0341", declined.get("card"));
+        assertEquals("Insufficient funds", declined.get("reason"));
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.sanigest.company.config.OutboxProperties;
 import com.sanigest.company.dtos.OutboxMessage;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyInvitation;
+import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
 import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
@@ -33,12 +34,14 @@ public class InvitationDeliveryOutbox {
     private final InvitationTokenEncryptionService encryption;
     private final OutboxEventService outbox;
     private final OutboxProperties outboxProperties;
+    private final CompanySettingsRepository settings;
 
     public InvitationDeliveryOutbox(InvitationTokenEncryptionService encryption, OutboxEventService outbox,
-            OutboxProperties outboxProperties) {
+            OutboxProperties outboxProperties, CompanySettingsRepository settings) {
         this.encryption = encryption;
         this.outbox = outbox;
         this.outboxProperties = outboxProperties;
+        this.settings = settings;
     }
 
     /** @return el {@code eventId} registrado */
@@ -46,7 +49,8 @@ public class InvitationDeliveryOutbox {
     public UUID append(CompanyInvitation invitation, Company company, String rawToken, Instant now) {
         UUID eventId = UUID.randomUUID();
         var data = new CompanyInvitationCreatedEvent.Data(invitation.getId(), company.getId(), company.getName(),
-            invitation.getEmail(), invitation.getRole().name(), invitation.getInvitedBy(), invitation.getExpiresAt());
+            invitation.getEmail(), invitation.getRole().name(), invitation.getInvitedBy(), invitation.getExpiresAt(),
+            settings.languageOf(company.getId()));
         var protectedToken = encryption.encrypt(rawToken, InvitationEncryptionContext.forCreatedEvent(eventId, data));
         var event = CompanyInvitationCreatedEvent.of(eventId, now, data, protectedToken);
         String invitationId = invitation.getId().toString();
