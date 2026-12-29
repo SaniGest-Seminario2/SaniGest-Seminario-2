@@ -16,16 +16,10 @@ import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
 import { tooManyRowsMessage } from '@/shared/lib/csv'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { CSV_FILE } from './api/movementsApi'
-import {
-  ALREADY_VOIDED, ATTACH, FILE_LABEL, MOCK_ORIGIN_HINT, NO_ACCOUNT, NO_SUPPORT, OPEN_ORIGIN, REPLACE, VOID_LABEL, VOID_UNCERTAIN,
-} from './MovementDetailModal'
-import { EXPENSES_TITLE, FILTERED_NOTE, FLOW_TITLE, NO_CHART_DATA } from './MovementsCharts'
-import { ACCOUNTS_TITLE, ADD_ACCOUNT, DUPLICATE_ACCOUNT, NO_ACCOUNT_BALANCE } from './AccountsModal'
-import { ACCOUNTS_LABEL, EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL } from './MovementsPage'
+import { ALREADY_VOIDED, ATTACH, FILE_LABEL, MOCK_ORIGIN_HINT, NO_ACCOUNT, NO_SUPPORT, OPEN_ORIGIN, REPLACE, VOID_LABEL, VOID_UNCERTAIN, EXPENSES_TITLE, FILTERED_NOTE, FLOW_TITLE, NO_CHART_DATA, ACCOUNTS_TITLE, ADD_ACCOUNT, DUPLICATE_ACCOUNT, NO_ACCOUNT_BALANCE, ACCOUNTS_LABEL, EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL, NEW_NOTE, SUBMIT_LABEL, UNCERTAIN } from './model/texts'
 import { BEFORE_BALANCES, NO_STARTING_BALANCES, ONLY_DATES, VOIDED } from './model/format'
 import { SAME_ACCOUNT } from './model/schemas'
 import { MANUAL_CATEGORIES, type MovementDetail, type MovementsPageData } from './model/types'
-import { NEW_NOTE, SUBMIT_LABEL, UNCERTAIN } from './NewMovementModal'
 
 /** Ingresos y egresos sobre las rutas reales, con el menú y el mock. Hoy: miércoles 23/12/2026 en Santo Domingo. */
 

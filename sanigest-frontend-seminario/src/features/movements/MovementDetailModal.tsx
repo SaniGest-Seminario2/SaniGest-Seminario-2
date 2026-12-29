@@ -9,6 +9,8 @@ import { FormNotice } from '@/shared/components/FormNotice'
 import { featureFlags } from '@/shared/config/env'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
+import { usePrintTranslator } from '@/shared/i18n/usePrintTranslator'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
@@ -18,29 +20,28 @@ import {
   useAttachSupportMutation, useDownloadSupportMutation, useGetMovementQuery, useVoidMovementMutation,
 } from './api/movementsApi'
 import { useMovementsAccess } from './model/movementsAccess'
-import { fileSize, methodLabel, signedAmount, VOIDED } from './model/format'
+import { fileSize, methodLabel, signedAmount } from './model/format'
 import { supportProblem, VOID_REASON_MAX, voidSchema } from './model/schemas'
-import { ORIGIN_LABELS, SUPPORT_TYPES, TYPE_LABELS, type MovementDetail, type MovementOrigin, type MovementType } from './model/types'
+import { categoryLabel, conceptLabel } from './model/serverTexts'
+import { SUPPORT_TYPES, type MovementDetail, type MovementOrigin, type MovementType } from './model/types'
 import styles from './Movements.module.css'
+import { OPEN_ORIGIN, MOCK_ORIGIN_HINT, ATTACH, REPLACE, FILE_LABEL, NO_SUPPORT, VOID_LABEL, VOID_NOTE, ALREADY_VOIDED, VOID_UNCERTAIN } from './model/texts'
 
-export const DETAIL_TITLE = 'Detalle del movimiento'
-export const OPEN_ORIGIN = 'Consultar origen'
-export const NO_ACCOUNT = 'No especificada'
-export const MOCK_ORIGIN_HINT = 'Movimiento de prueba: su origen no existe'
-export const ATTACH = 'Adjuntar soporte'
-export const REPLACE = 'Reemplazar soporte'
-export const FILE_LABEL = 'Archivo del soporte'
-export const NO_SUPPORT = 'Sin soporte adjunto (PDF o imagen, hasta 5 MB).'
-export const VOID_LABEL = 'Anular'
-export const VOID_NOTE = 'Seguirá en el listado como "Anulado", pero dejará de contar en los totales y saldos. No se puede deshacer.'
-export const ALREADY_VOIDED = 'Otra persona ya había anulado este movimiento.'
-export const VOID_UNCERTAIN = 'No recibimos respuesta y puede que se haya anulado. Comprueba abajo su estado antes de repetirlo.'
+const t = translator('movements')
+const common = translator('common')
+const doc = translator('documents')
+/** Lo que se ve y también se imprime: en el papel, siempre en español. */
+function usePrintedTexts() {
+  return { t: usePrintTranslator('movements'), doc: usePrintTranslator('documents') }
+}
+type PrintedTexts = ReturnType<typeof usePrintedTexts>
 
 /** `#detalle-movimiento` de la maqueta. No se edita; un movimiento manual se puede anular y lleva su soporte. */
 export function MovementDetailModal({ id, onClose }: { /** `null` = cerrado. */ id: string | null; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
+  const { t } = usePrintedTexts()
   return (
-    <Modal open={id !== null} title={DETAIL_TITLE} onClose={onClose} busy={busy} className={styles.detailModal}>
+    <Modal open={id !== null} title={t('detailTitle')} onClose={onClose} busy={busy} className={styles.detailModal}>
       {id !== null && <DetailBody id={id} onBusy={setBusy} />}
     </Modal>
   )
@@ -55,6 +56,7 @@ function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
   const [voiding, setVoiding] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const texts = usePrintedTexts()
   if (data && voiding) {
     return <VoidForm movement={data} companyId={companyId} onBusy={onBusy} onDone={(result) => { setNotice(result); setVoiding(false) }} />
   }
@@ -64,19 +66,19 @@ function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
       <div ref={ref} className={styles.details}>
         <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
         {data.voided && (
-          <Alert title="Movimiento anulado">
+          <Alert title={texts.t('voidedTitle')}>
             <p>{data.voidReason}</p>
             <p>{[data.voidedBy, data.voidedAt && formatDateTime(data.voidedAt)].filter(Boolean).join(' · ')}</p>
           </Alert>
         )}
-        <Summary movement={data} />
-        <DetailList items={detailItems(data)} />
+        <Summary movement={data} texts={texts} />
+        <DetailList items={detailItems(data, texts)} />
         {manual && <Support movement={data} companyId={companyId} canAttach={canManage && !data.voided} onBusy={onBusy} />}
         <div className={`${styles.detailActions} ${styles.printHidden}`}>
           <Actions>
             <OriginLink movement={data} />
             {/* Se imprime el diálogo entero, con su título. */}
-            <Button variant="secondary" onClick={() => printSection(ref.current?.closest('dialog'))}>Imprimir</Button>
+            <Button variant="secondary" onClick={() => printSection(ref.current?.closest('dialog'))}>{common('print')}</Button>
             {manual && canManage && !data.voided && (
               <Button variant="danger" disabled={isFetching} onClick={() => { setNotice(null); setVoiding(true) }}>{VOID_LABEL}</Button>
             )}
@@ -89,7 +91,7 @@ function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
     return (
       <Alert variant="error">
         <p>{getErrorMessage(error)}</p>
-        <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+        <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
       </Alert>
     )
   }
@@ -129,21 +131,21 @@ function Support({ movement: { id, support }, companyId, canAttach, onBusy }: Ac
   return (
     <div className={`${styles.support} ${styles.printHidden}`}>
       <p>
-        <strong>Soporte: </strong>
+        <strong>{t('support')} </strong>
         {support ? support.fileName : NO_SUPPORT}
         {support && <small>{[fileSize(support.size), support.uploadedBy, formatDateTime(support.uploadedAt)].join(' · ')}</small>}
       </p>
       {problem && <Alert variant="error">{problem}</Alert>}
       <Actions>
         {support && (
-          <Button variant="secondary" loading={downloading} loadingText="Descargando…" disabled={attaching}
-            onClick={() => void onDownload(support.fileName)}>Descargar</Button>
+          <Button variant="secondary" loading={downloading} loadingText={t('downloading')} disabled={attaching}
+            onClick={() => void onDownload(support.fileName)}>{t('download')}</Button>
         )}
         {canAttach && (
           <>
             <input ref={input} type="file" hidden accept={SUPPORT_TYPES.join(',')} aria-label={FILE_LABEL}
               onChange={(event) => void onFile(event)} />
-            <Button variant="secondary" loading={attaching} loadingText="Subiendo…"
+            <Button variant="secondary" loading={attaching} loadingText={t('uploading')}
               onClick={() => input.current?.click()}>{support ? REPLACE : ATTACH}</Button>
           </>
         )}
@@ -155,7 +157,7 @@ function Support({ movement: { id, support }, companyId, canAttach, onBusy }: Ac
 /** Un 400 trae el motivo por campo (`content: …`): aquí basta el motivo. */
 function attachError(error: unknown): string {
   const [reason] = isApiError(error) && error.status === 400 ? Object.values(error.fieldErrors) : []
-  return reason ?? getErrorMessage(error, { 409: ALREADY_VOIDED, 413: 'El archivo supera el máximo de 5 MB.' })
+  return reason ?? getErrorMessage(error, { 409: ALREADY_VOIDED, 413: t('supportSize') })
 }
 
 /** `onDone` vuelve al detalle, con un aviso si hay que comprobar cómo quedó. */
@@ -183,14 +185,14 @@ function VoidForm({ movement, companyId, onBusy, onDone }: ActionProps & { onDon
 
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate>
-      <p className={styles.note}><strong>{movement.number}</strong> · {movement.concept} · {formatMoney(movement.amount)}. {VOID_NOTE}</p>
+      <p className={styles.note}><strong>{movement.number}</strong> · {conceptLabel(movement)} · {formatMoney(movement.amount)}. {VOID_NOTE}</p>
       <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
       <div className={styles.summary}>
-        <TextAreaField label="Motivo" required rows={3} maxLength={VOID_REASON_MAX} error={errors.reason?.message} {...register('reason')} />
+        <TextAreaField label={doc('reason')} required rows={3} maxLength={VOID_REASON_MAX} error={errors.reason?.message} {...register('reason')} />
       </div>
       <Actions>
-        <Button variant="secondary" onClick={() => onDone(null)} disabled={saving}>Volver</Button>
-        <Button type="submit" variant="danger" loading={saving} loadingText="Anulando…">Anular movimiento</Button>
+        <Button variant="secondary" onClick={() => onDone(null)} disabled={saving}>{common('back')}</Button>
+        <Button type="submit" variant="danger" loading={saving} loadingText={t('voiding')}>{t('voidSubmit')}</Button>
       </Actions>
     </form>
   )
@@ -203,38 +205,38 @@ const TYPE_LOOK = {
 } as const satisfies Record<MovementType, unknown>
 
 /** Lo principal del movimiento: cuánto, qué fue, cuándo y su número. */
-function Summary({ movement: m }: { movement: MovementDetail }) {
+function Summary({ movement: m, texts: { t } }: { movement: MovementDetail; texts: PrintedTexts }) {
   const look = TYPE_LOOK[m.type]
   return (
     <div className={`${styles.hero} ${look.className}`}>
       <span className={styles.heroIcon}><Icon icon={look.icon} /></span>
       <div className={styles.heroText}>
         <p className={m.voided ? `${styles.heroAmount} ${styles.voided}` : styles.heroAmount}>{signedAmount(m)}</p>
-        <p className={styles.heroConcept}>{m.concept}</p>
+        <p className={styles.heroConcept}>{conceptLabel(m, t)}</p>
         <p className={styles.heroMeta}>{m.number} · {formatBusinessDate(m.date)}</p>
       </div>
       <div className={styles.heroBadges}>
-        <Badge tone={look.tone}>{TYPE_LABELS[m.type]}</Badge>
-        {m.voided && <Badge tone="neutral">{VOIDED}</Badge>}
+        <Badge tone={look.tone}>{t(`type_${m.type}`)}</Badge>
+        {m.voided && <Badge tone="neutral">{t('voided')}</Badge>}
       </div>
     </div>
   )
 }
 
 /** El resto de los datos. Una transferencia interna tiene cuenta de destino y no lleva categoría; los demás, al revés. */
-function detailItems(m: MovementDetail) {
+function detailItems(m: MovementDetail, { t, doc }: PrintedTexts) {
   const transfer = m.type === 'INTERNAL_TRANSFER'
   return [
-    ...(transfer ? [] : [{ label: 'Categoría', value: m.category }]),
-    { label: 'Origen', value: ORIGIN_LABELS[m.origin] },
-    { label: 'Medio', value: methodLabel(m) },
+    ...(transfer ? [] : [{ label: t('category'), value: m.category && categoryLabel(m.category, t) }]),
+    { label: doc('origin'), value: t(`origin_${m.origin}`) },
+    { label: t('method'), value: methodLabel(m, t) },
     // Lo registrado antes de pedir la cuenta no la tiene (docs/movement-api.md del backend).
-    { label: 'Cuenta', value: m.account?.name ?? NO_ACCOUNT },
-    ...(transfer ? [{ label: 'Destino', value: m.destinationAccount?.name }] : []),
-    { label: 'Entidad', value: m.party },
-    { label: 'Comprobante', value: m.reference },
-    { label: 'Observaciones', value: m.notes },
-    { label: 'Registrado por', value: [m.createdBy, formatDateTime(m.createdAt)].filter(Boolean).join(' · ') },
+    { label: t('account'), value: m.account?.name ?? t('noAccount') },
+    ...(transfer ? [{ label: t('target'), value: m.destinationAccount?.name }] : []),
+    { label: t('entity'), value: m.party },
+    { label: t('voucher'), value: m.reference },
+    { label: doc('remarks'), value: m.notes },
+    { label: doc('recordedBy'), value: [m.createdBy, formatDateTime(m.createdAt)].filter(Boolean).join(' · ') },
   ].map(({ label, value }) => ({ label, value: value || '—' }))
 }
 

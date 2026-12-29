@@ -1,15 +1,20 @@
-import type { ImportColumn } from '@/features/data-import/model/columns'
+import { columnTexts, type ImportColumn } from '@/features/data-import/model/columns'
 import type { ImportSpec } from '@/features/data-import/model/importer'
 import { AMBIGUOUS_AMOUNT, amountOf, dateOf, hasDecimalComma, INVALID_DATE } from '@/features/data-import/model/values'
 import { DATE_IN_FUTURE, NOT_AN_AMOUNT } from '@/features/shared-ledger/model/openingBalance'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import type { StatementRow } from './types'
 
-export const AMOUNT_REQUIRED = 'Indica el débito, el crédito o el monto'
-export const BOTH_AMOUNTS = 'La línea tiene débito y crédito a la vez'
-const REQUIRED = 'Es obligatorio'
+const t = translator('reconciliation')
+const common = translator('common')
+
+const text = translator('imports')
+export const AMOUNT_REQUIRED = t('amountRequired')
+export const BOTH_AMOUNTS = t('bothAmounts')
+const REQUIRED = common('required')
 const MAX_DESCRIPTION = 200
 const MAX_REFERENCE = 50
 
@@ -22,32 +27,14 @@ const collapse = (text: string, max: number) => text.replace(/\s+/g, ' ').trim()
 
 export const STATEMENT_COLUMNS: readonly ImportColumn<StatementField>[] = [
   {
-    field: 'date', header: 'Fecha', required: true, width: 14, example: '15/12/2026',
-    aliases: ['Fecha de la transacción', 'Fecha de transacción', 'Fecha transacción', 'Fecha posteo', 'Fecha de posteo', 'Fecha efectiva', 'Fecha valor'],
-    show: (text) => { const date = day(text); return date ? formatBusinessDate(date) : text }, help: 'Día/mes/año. No puede ser futura.',
+    field: 'date', ...columnTexts('statementDate'), required: true, width: 14, example: '15/12/2026',
+    show: (text) => { const date = day(text); return date ? formatBusinessDate(date) : text },
   },
-  {
-    field: 'description', header: 'Descripción', required: true, width: 44, example: 'Depósito en efectivo',
-    aliases: ['Concepto', 'Detalle', 'Transacción', 'Descripción de la transacción', 'Descripción corta', 'Tipo de transacción'],
-    help: `La del banco. Se guardan los primeros ${MAX_DESCRIPTION} caracteres.`,
-  },
-  {
-    field: 'reference', header: 'Referencia', width: 22, text: true, example: '451823',
-    aliases: ['No. referencia', 'Número de referencia', 'Documento', 'No. documento', 'Número de documento', 'Cheque', 'No. cheque', 'Número de cheque', 'Serial', 'No. serial'],
-    help: 'Número de la transferencia, el depósito o el cheque. Ayuda a encontrar el movimiento que corresponde.',
-  },
-  {
-    field: 'debit', header: 'Débito', width: 16, example: '475.25', aliases: ['Débitos', 'Retiro', 'Retiros', 'Cargo', 'Cargos', 'Salida', 'Salidas'],
-    help: 'Lo que salió de la cuenta.',
-  },
-  {
-    field: 'credit', header: 'Crédito', width: 16, example: '', aliases: ['Créditos', 'Depósito', 'Depósitos', 'Abono', 'Abonos', 'Entrada', 'Entradas'],
-    help: 'Lo que entró en la cuenta.',
-  },
-  {
-    field: 'amount', header: 'Monto', width: 16, example: '', aliases: ['Importe', 'Valor', 'Monto de la transacción', 'Monto transacción'],
-    help: 'Solo si tu banco usa una sola columna: con signo menos lo que salió.',
-  },
+  { field: 'description', ...columnTexts('statementDescription'), required: true, width: 44, example: text('example_statementDescription') },
+  { field: 'reference', ...columnTexts('statementReference'), width: 22, text: true, example: '451823' },
+  { field: 'debit', ...columnTexts('statementDebit'), width: 16, example: '475.25' },
+  { field: 'credit', ...columnTexts('statementCredit'), width: 16, example: '' },
+  { field: 'amount', ...columnTexts('statementAmount'), width: 16, example: '' },
 ]
 
 /** `-475.25`, `(475.25)` y `475.25-` son una salida. */

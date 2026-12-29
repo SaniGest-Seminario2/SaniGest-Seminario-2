@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { locale, translator } from '@/shared/i18n'
+
+const t = translator('reports')
 
 export type MonthClosingEvent = {
   action: 'CLOSED' | 'REOPENED'
@@ -24,13 +27,10 @@ export const REASON_MAX = 300
 /** Cuántos meses se ofrecen al cerrar por primera vez o al reabrir. */
 const OFFERED = 24
 
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const monthName = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 /** `"2026-11"` → `"noviembre de 2026"`. */
-export function monthLabel(month: string): string {
-  const [year, number] = month.split('-').map(Number)
-  return `${MONTHS[number - 1]} de ${year}`
-}
+export const monthLabel = (month: string): string => monthName.format(new Date(`${month}-01T00:00:00Z`))
 
 export function addMonths(month: string, count: number): string {
   const [year, number] = month.split('-').map(Number)
@@ -57,5 +57,5 @@ export const reopenableMonths = ({ closedThrough }: MonthClosing): string[] =>
 
 export const reopenSchema = z.object({
   month: z.string(),
-  reason: z.string().trim().min(5, 'Debe tener al menos 5 caracteres').max(REASON_MAX, `No debe superar ${REASON_MAX} caracteres`),
+  reason: z.string().trim().min(5, t('reasonMin')).max(REASON_MAX, t('reasonMax', { max: REASON_MAX })),
 })

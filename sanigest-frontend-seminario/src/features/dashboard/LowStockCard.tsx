@@ -1,12 +1,15 @@
 import { Link } from 'react-router'
 import { useGetProductsQuery } from '@/features/products/api/productsApi'
 import { STOCK_STATUS_LABELS, type StockStatus } from '@/features/products/model/types'
+import { locale, translator } from '@/shared/i18n'
 import { Badge } from '@/shared/ui'
 import { Card, CardError } from './Card'
 import styles from './Dashboard.module.css'
 
+const t = translator('dashboard')
+
 const ROWS = 5
-const quantity = new Intl.NumberFormat('es-DO', { maximumFractionDigits: 4 })
+const quantity = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 })
 const TONES = { OUT_OF_STOCK: 'danger', LOW: 'warning', AT_MINIMUM: 'info', AVAILABLE: 'neutral' } as const satisfies Record<StockStatus, string>
 
 /**
@@ -25,19 +28,19 @@ export function LowStockCard({ companyId }: { companyId: number }) {
   const total = queries.reduce((n, q) => n + (q.currentData?.totalElements ?? 0), 0)
   const products = queries.flatMap((q) => q.currentData?.items ?? []).slice(0, ROWS)
   return (
-    <Card title="Stock bajo"
-      subtitle={ready && total > 0 ? `${total} ${total === 1 ? 'producto' : 'productos'} por reponer · ${out.currentData!.totalElements} sin existencias` : undefined}
-      actions={ready && total > 0 && <Link to="/products">Ver productos</Link>}>
-      {failed && <CardError onRetry={() => queries.forEach((q) => void q.refetch())}>No se pudo cargar el stock bajo.</CardError>}
-      {!ready && !failed && <div className={styles.listSkeleton} aria-label="Cargando stock bajo" />}
-      {ready && total === 0 && <p className={styles.empty}>Todos los productos están por encima de su mínimo.</p>}
+    <Card title={t('lowStock')}
+      subtitle={ready && total > 0 ? t('lowStockSummary', { count: total, out: out.currentData!.totalElements }) : undefined}
+      actions={ready && total > 0 && <Link to="/products">{t('viewProducts')}</Link>}>
+      {failed && <CardError onRetry={() => queries.forEach((q) => void q.refetch())}>{t('lowStockFailed')}</CardError>}
+      {!ready && !failed && <div className={styles.listSkeleton} aria-label={t('loadingLowStock')} />}
+      {ready && total === 0 && <p className={styles.empty}>{t('noLowStock')}</p>}
       {ready && total > 0 && (
-        <ul className={styles.rows} aria-label="Productos con stock bajo">
+        <ul className={styles.rows} aria-label={t('lowStockList')}>
           {products.map((p) => (
             <li key={p.id}>
               <div>
                 <Link to={`/products/${p.id}`}>{p.name}</Link>
-                <small>Quedan {quantity.format(Number(p.currentStock ?? 0))} · mínimo {quantity.format(Number(p.minStock ?? 0))}</small>
+                <small>{t('stockLeft', { stock: quantity.format(Number(p.currentStock ?? 0)), minimum: quantity.format(Number(p.minStock ?? 0)) })}</small>
               </div>
               {p.stockStatus && <Badge tone={TONES[p.stockStatus]}>{STOCK_STATUS_LABELS[p.stockStatus]}</Badge>}
             </li>

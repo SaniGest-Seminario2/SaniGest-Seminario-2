@@ -10,8 +10,8 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { maskedConflict } from '@/mocks/support'
 import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { apiUrl, permissionsHandler, server } from '@/test/server'
-import { FilingPanel, UNDO_FILED } from './FilingPanel'
-import { FILING_CHANGED, MARK_FILED } from './MarkFiledDialog'
+import { UNDO_FILED, FILING_CHANGED, MARK_FILED } from './model/texts'
+import { FilingPanel } from './FilingPanel'
 
 const READ = ['REPORTS_READ', 'FINANCE_READ']
 

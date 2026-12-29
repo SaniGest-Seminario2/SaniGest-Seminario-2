@@ -1,13 +1,18 @@
 import { z } from 'zod'
 import { INCOME_TYPES, type IncomeType } from '@/features/invoices/model/types'
 import { moneyField } from '@/shared/forms/decimalFields'
+import { translator } from '@/shared/i18n'
 import { divideHalfUp, fromCents, percentOf, signedCents, toCents } from '@/shared/lib/decimal'
 import { addMonths } from './monthClosing'
 import type { PaymentForms } from './salesTaxReports'
 
+const t = translator('reports')
+const common = translator('common')
+
 /**
  * Borrador del IT-1 (docs/tax-report-it1.md del backend): los servidores dan las sumas y aquí se calculan las casillas, según el
- * instructivo de la DGII. Los números de casilla son los del formulario de 2020.
+ * instructivo de la DGII. Los números de casilla son los del formulario de 2020, y sus nombres van siempre en español: hay que
+ * encontrarlos en la Oficina Virtual.
  */
 
 type Counted = { count: number; amount: string }
@@ -82,12 +87,12 @@ export const entriesFormValues = ({ draft, carriedCredit }: SalesIt1): It1FormVa
   : { ...NO_AMOUNTS, previousCredit: carriedCredit ?? '0.00', adjustmentCount: '0' })
 export const entriesOf = (values: It1FormValues): It1Entries => ({ ...values, adjustmentCount: Number(values.adjustmentCount) || 0 })
 
-export const ADJUSTMENT_BOTH = 'Indica la cantidad y el monto, o ninguno'
-export const STATE_EXCEEDS = 'No puede superar lo que te retuvieron tus clientes'
+export const ADJUSTMENT_BOTH = t('adjustmentBoth')
+export const STATE_EXCEEDS = t('stateExceeds')
 
 export function it1Schema(itbisWithheld: string) {
   const amounts = Object.fromEntries(ENTRY_AMOUNTS.map((name) => [name, moneyField()])) as Record<EntryAmount, ReturnType<typeof moneyField>>
-  return z.object({ ...amounts, adjustmentCount: z.string().trim().regex(/^\d{1,6}$/, 'Debe ser un número entero') }).superRefine((v, ctx) => {
+  return z.object({ ...amounts, adjustmentCount: z.string().trim().regex(/^\d{1,6}$/, common('wholeNumber')) }).superRefine((v, ctx) => {
     if ((Number(v.adjustmentCount) > 0) !== (toCents(v.adjustmentAmount) > 0n)) {
       ctx.addIssue({ code: 'custom', path: ['adjustmentCount'], message: ADJUSTMENT_BOTH })
     }
@@ -101,6 +106,8 @@ export const it1DueDate = (month: string): string => `${addMonths(month, 1)}-20`
 /** Una casilla: `amount`, o las cuatro columnas de "ITBIS pagado". `total` resalta las que suma la Oficina Virtual. */
 export type Box = { box: number; label: string; count?: number; amount: string; total?: boolean }
 export type PaidBox = { box: number; label: string; columns: readonly [string, string, string, string]; total?: boolean }
+export const PAID_COLUMNS = ['Compras locales', 'Servicios', 'Importaciones', 'Total']
+export const COEFFICIENT_LABEL = 'Coeficiente de proporcionalidad'
 export type Section<T = Box> = { title: string; boxes: T[] }
 
 export type It1 = {

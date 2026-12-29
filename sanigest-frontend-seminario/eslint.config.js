@@ -8,8 +8,9 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 const USE_T = 'Texto visible sin traducir: va en src/shared/i18n (docs/i18n.md).'
 const TEXT_PROPS = 'label|title|description|placeholder|hint|caption|aria-label|aria-valuetext|loadingText|confirmLabel|cancelLabel|emptyText|noResultsText|actionsHeader|subtitle|message|noun'
 
-/** En español a propósito: lo que va en el papel y nombres que son datos. */
-const SPANISH = ['src/features/invoices/PrintedReceipt.tsx', 'src/features/invoices/model/printedTexts.ts', 'src/features/pos/model/walkIn.ts']
+/** En español a propósito: lo que va en el papel y nombres que son datos o que están en español en la DGII. */
+const SPANISH = ['src/features/invoices/PrintedReceipt.tsx', 'src/features/invoices/model/printedTexts.ts', 'src/features/pos/model/walkIn.ts',
+  'src/features/movements/model/serverTexts.ts', 'src/features/reports/model/officialTexts.ts', 'src/features/reports/model/it1.ts']
 
 /** Lo ya traducido. Cada módulo se añade aquí en el mismo PR que lo traduce. */
 const TRANSLATED = [
@@ -17,6 +18,7 @@ const TRANSLATED = [
   'src/features/invoices/**', 'src/features/pos/**', 'src/features/sales/**', 'src/features/quotes/**', 'src/features/recurring-invoices/**',
   'src/features/customers/**', 'src/features/suppliers/**', 'src/features/products/**', 'src/features/data-import/**', 'src/shared/lib/xlsx/zip.ts',
   'src/features/purchases/**', 'src/features/receivables/**', 'src/features/payables/**', 'src/features/shared-ledger/**',
+  'src/features/movements/**', 'src/features/reconciliation/**', 'src/features/dashboard/**', 'src/features/reports/**',
   'src/shared/api/**', 'src/shared/components/**', 'src/shared/forms/**', 'src/shared/hooks/**', 'src/shared/ui/**',
   'src/layouts/**', 'src/pages/**',
 ]

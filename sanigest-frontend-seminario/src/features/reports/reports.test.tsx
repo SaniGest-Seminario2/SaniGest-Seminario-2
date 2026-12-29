@@ -18,7 +18,7 @@ import { signedCents } from '@/shared/lib/decimal'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { balancesMatch, cashFlowRows, incomeRows, statementCsv, type StatementRow } from './model/statement'
 import type { CashFlow, IncomeStatement } from './model/types'
-import { BALANCES_DIFFER, NO_BALANCES } from './ReportsPage'
+import { BALANCES_DIFFER, NO_BALANCES } from './model/texts'
 
 /** Reportes financieros sobre las rutas reales, con su mock. Hoy: miércoles 23/12/2026 (23 días de mes). */
 

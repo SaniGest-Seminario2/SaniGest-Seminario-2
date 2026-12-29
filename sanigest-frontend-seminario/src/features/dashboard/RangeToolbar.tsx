@@ -1,11 +1,14 @@
+import { translator } from '@/shared/i18n'
 import { faCalendarDays } from '@fortawesome/free-solid-svg-icons'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { Icon, Panel } from '@/shared/ui'
 import { DASHBOARD_PERIOD_LABELS, DASHBOARD_PERIODS, dashboardRange, daysBetween, fiscalYearRange, MIN_DATE } from './model/period'
 import type { RangeParams } from './model/useRangeParams'
 import styles from './Dashboard.module.css'
+import { FISCAL_YEAR } from './model/texts'
 
-export const FISCAL_YEAR = 'Ejercicio fiscal'
+const t = translator('dashboard')
+const common = translator('common')
 
 /**
  * Períodos rápidos y fechas "Desde"/"Hasta" del dashboard y de los reportes financieros. `fiscalYearStartMonth` añade el ejercicio
@@ -22,12 +25,12 @@ export function RangeToolbar({ from, to, error, range, period, setRange, fiscalY
           ? (
             <div>
               <strong>{formatBusinessDate(range.from)} – {formatBusinessDate(range.to)}</strong>
-              <small>{days === 1 ? '1 día' : `${days} días`} en total</small>
+              <small>{t('totalDays', { count: days })}</small>
             </div>
           )
           : <p className={styles.fieldError} role="alert">{error}</p>}
       </div>
-      <div className={styles.periods} role="group" aria-label="Período">
+      <div className={styles.periods} role="group" aria-label={t('period')}>
         {DASHBOARD_PERIODS.map((p) => (
           <button key={p} type="button" className={styles.period} aria-pressed={period === p}
             onClick={() => setRange(dashboardRange(p, new Date()))}>
@@ -42,11 +45,11 @@ export function RangeToolbar({ from, to, error, range, period, setRange, fiscalY
         )}
       </div>
       <div className={styles.dates}>
-        <label>Desde
+        <label>{common('from')}
           <input type="date" value={from ?? ''} min={MIN_DATE} max={to} aria-invalid={error !== null || undefined}
             onChange={(e) => setRange({ from: e.target.value || undefined, to })} />
         </label>
-        <label>Hasta
+        <label>{common('to')}
           <input type="date" value={to ?? ''} min={from ?? MIN_DATE} aria-invalid={error !== null || undefined}
             onChange={(e) => setRange({ from, to: e.target.value || undefined })} />
         </label>

@@ -2,19 +2,22 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useId, useState, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type Control } from 'react-hook-form'
 import { Link } from 'react-router'
+import { StrongText } from '@/shared/components/StrongText'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { Indicators } from '@/shared/components/Indicators'
 import { featureFlags } from '@/shared/config/env'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney, formatMoneyAmount } from '@/shared/lib/money'
 import { Actions, Alert, Badge, Button, MoneyInput, Panel, TextField } from '@/shared/ui'
 import { useGetPurchasesIt1Query, useGetSalesIt1Query, useSaveIt1DraftMutation } from './api/it1Api'
 import { FilingPanel } from './FilingPanel'
+import { ANNEX_A, CARDS_PATH } from './model/officialTexts'
 import {
-  calculateIt1, entriesFormValues, entriesOf, IT1_FIELDS, it1DueDate, it1Schema, type Box, type It1FormValues, type PaidBox, type PurchasesIt1,
+  COEFFICIENT_LABEL, PAID_COLUMNS, calculateIt1, entriesFormValues, entriesOf, IT1_FIELDS, it1DueDate, it1Schema, type Box, type It1FormValues, type PaidBox, type PurchasesIt1,
   type SalesIt1, type Section,
 } from './model/it1'
 import { addMonths, monthLabel } from './model/monthClosing'
@@ -22,31 +25,32 @@ import { useReportsAccess } from './model/reportsAccess'
 import { useReportMonth } from './model/useReportMonth'
 import styles from './Reports.module.css'
 import { MonthPicker, TaxReportResult } from './TaxReport'
+import { SAVE_DRAFT } from './model/texts'
+
+const t = translator('reports')
+const common = translator('common')
+const doc = translator('documents')
 
 export const REPORT_IT1 = 'IT-1'
-export const SAVE_DRAFT = 'Guardar borrador'
-export const NOT_COVERED = 'Este borrador no cubre exportaciones, constructoras, comisionistas, regímenes especiales, notas de débito ni la venta de '
-  + 'pasajes o alojamiento por comisión. Si tu empresa hace algo de esto, complétalo en la Oficina Virtual.'
-const PAID_COLUMNS = ['Compras locales', 'Servicios', 'Importaciones', 'Total']
 
 type MoneyField = Exclude<keyof It1FormValues, 'adjustmentCount'>
 type Field = { name: MoneyField; label: string; hint?: string }
 
 const PAID_FIELDS: readonly Field[] = [
-  { name: 'importItbis', label: 'ITBIS pagado en aduanas', hint: 'El de tus importaciones destinadas a ventas gravadas.' },
-  { name: 'importItbisProportional', label: 'ITBIS de aduanas sujeto a proporcionalidad', hint: 'Si lo importado sirve a ventas gravadas y exentas.' },
+  { name: 'importItbis', label: t('importItbis'), hint: t('importItbisHint') },
+  { name: 'importItbisProportional', label: t('importProportional'), hint: t('importProportionalHint') },
 ]
 const WITHHELD_FIELDS: readonly Field[] = [
-  { name: 'cardWithheld', label: 'ITBIS retenido por las tarjetas', hint: 'Oficina Virtual › Consultas › Norma 08-04.' },
-  { name: 'stateWithheld', label: 'ITBIS retenido por el Estado', hint: 'La parte de lo que te retuvieron tus clientes que retuvo una institución pública.' },
+  { name: 'cardWithheld', label: t('cardWithheld'), hint: CARDS_PATH },
+  { name: 'stateWithheld', label: t('stateWithheld'), hint: t('stateWithheldHint') },
 ]
 const CREDIT_FIELDS: readonly Field[] = [
-  { name: 'compensable', label: 'Saldos compensables autorizados', hint: 'De otros impuestos.' },
-  { name: 'compensations', label: 'Compensaciones o reembolsos autorizados' },
+  { name: 'compensable', label: t('compensable'), hint: t('compensableHint') },
+  { name: 'compensations', label: t('compensations') },
 ]
 const ON_ACCOUNT_FIELDS: readonly Field[] = [
-  { name: 'paymentsOnAccount', label: 'Pagos a cuenta del ITBIS' },
-  { name: 'withholdingPaymentsOnAccount', label: 'Pagos a cuenta de las retenciones' },
+  { name: 'paymentsOnAccount', label: t('onAccount') },
+  { name: 'withholdingPaymentsOnAccount', label: t('withholdingOnAccount') },
 ]
 
 /** Requiere los permisos del 606 y del 607; guardar, `REPORTS_EXPORT`. */
@@ -104,64 +108,61 @@ function Report({ companyId, month, sales, purchases }: ReportProps) {
   return (
     <>
       <Indicators items={[
-        { label: 'ITBIS cobrado', value: formatMoney(it1.charged) }, { label: 'ITBIS deducible', value: formatMoney(it1.deductible) },
-        inCredit ? { label: 'Nuevo saldo a favor', value: formatMoney(it1.newCredit) } : { label: 'ITBIS a pagar', value: formatMoney(it1.due) },
-        { label: 'Retenido a proveedores', value: formatMoney(it1.withheld) }, { label: 'Total general', value: formatMoney(it1.total) },
+        { label: t('itbisCharged'), value: formatMoney(it1.charged) }, { label: t('itbisDeductible'), value: formatMoney(it1.deductible) },
+        inCredit ? { label: t('newCredit'), value: formatMoney(it1.newCredit) } : { label: t('itbisDue'), value: formatMoney(it1.due) },
+        { label: t('withheldFromSuppliers'), value: formatMoney(it1.withheld) }, { label: t('grandTotal'), value: formatMoney(it1.total) },
       ]} />
       <Warnings month={month} sales={sales} purchases={purchases} negative={it1.negative} due={due} />
       <Panel className={styles.report}>
         <div className={styles.head}>
-          <h2>Otros datos de la declaración</h2>
-          {featureFlags.mockReports && <Badge tone="info">Datos de prueba</Badge>}
+          <h2>{t('otherData')}</h2>
+          {featureFlags.mockReports && <Badge tone="info">{common('mockBadge')}</Badge>}
         </div>
         <form onSubmit={(event) => void handleSubmit((form) => save(form))(event)} noValidate className={styles.form}>
           <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
-          <p className={styles.note}>Las casillas de abajo se recalculan mientras escribes. Deja en 0 lo que no aplique.</p>
+          <p className={styles.note}>{t('entriesNote')}</p>
           <div className={styles.groups}>
-            <FieldGroup title="Saldos a favor">
-              <Amount name="previousCredit" label="Saldo a favor anterior" control={control} disabled={!canExport || saving}
-                hint={carriedDiffers ? `El borrador de ${monthLabel(addMonths(month, -1))} dio ${formatMoney(sales.carriedCredit ?? '')}.`
-                  : 'La casilla 34 de la declaración del mes anterior.'} />
+            <FieldGroup title={t('credits')}>
+              <Amount name="previousCredit" label={t('previousCredit')} control={control} disabled={!canExport || saving}
+                hint={carriedDiffers ? t('carriedHint', { month: monthLabel(addMonths(month, -1)), amount: formatMoney(sales.carriedCredit ?? '') })
+                  : t('box34Hint')} />
               {fields(CREDIT_FIELDS)}
             </FieldGroup>
-            <FieldGroup title="Aduanas">{fields(PAID_FIELDS)}</FieldGroup>
-            <FieldGroup title="Lo que te retuvieron">{fields(WITHHELD_FIELDS)}</FieldGroup>
-            <FieldGroup title="Pagos a cuenta">{fields(ON_ACCOUNT_FIELDS)}</FieldGroup>
-            <FieldGroup title="Mercancía que salió sin venderse">
-              <TextField label="Retiros, muestras y faltantes: cantidad" inputMode="numeric" disabled={!canExport || saving}
-                hint="Mercancía para uso propio, regalada o que falta en el inventario." error={errors.adjustmentCount?.message} {...register('adjustmentCount')} />
-              <Amount name="adjustmentAmount" label="Retiros, muestras y faltantes: monto" hint="Al costo, sin ITBIS. Se grava al 18 %."
+            <FieldGroup title={t('customs')}>{fields(PAID_FIELDS)}</FieldGroup>
+            <FieldGroup title={t('withheldFromYou')}>{fields(WITHHELD_FIELDS)}</FieldGroup>
+            <FieldGroup title={t('paymentsOnAccount')}>{fields(ON_ACCOUNT_FIELDS)}</FieldGroup>
+            <FieldGroup title={t('unsoldGoods')}>
+              <TextField label={t('adjustmentCount')} inputMode="numeric" disabled={!canExport || saving}
+                hint={t('adjustmentCountHint')} error={errors.adjustmentCount?.message} {...register('adjustmentCount')} />
+              <Amount name="adjustmentAmount" label={t('adjustmentAmount')} hint={t('adjustmentAmountHint')}
                 control={control} disabled={!canExport || saving} />
             </FieldGroup>
           </div>
           {canExport && (
             <Actions>
               <span className={styles.note} role="status">
-                {isDirty ? 'Hay cambios sin guardar' : savedAt && `Guardado el ${formatDateTime(savedAt)}`}
+                {isDirty ? t('unsaved') : savedAt && t('savedAt', { date: formatDateTime(savedAt) })}
               </span>
-              <Button type="submit" loading={saving} loadingText="Guardando…">{SAVE_DRAFT}</Button>
+              <Button type="submit" loading={saving} loadingText={common('saving')}>{SAVE_DRAFT}</Button>
             </Actions>
           )}
         </form>
       </Panel>
       <Panel className={styles.report}>
-        <div className={styles.head}><h2>Anexo A de {monthLabel(month)}</h2></div>
-        <p className={styles.note}>En la Oficina Virtual se completa primero el Anexo A. Deja en cero las casillas que no aparecen aquí.</p>
-        {it1.annex.map((section) => <BoxTable key={section.title} form="Anexo A" section={section} />)}
+        <div className={styles.head}><h2>{t('formOf', { form: ANNEX_A, month: monthLabel(month) })}</h2></div>
+        <p className={styles.note}>{t('annexNote')}</p>
+        {it1.annex.map((section) => <BoxTable key={section.title} form={ANNEX_A} section={section} />)}
         <PaidTable section={it1.paid} coefficient={it1.coefficient} />
       </Panel>
       <Panel className={styles.report}>
-        <div className={styles.head}><h2>IT-1 de {monthLabel(month)}</h2></div>
+        <div className={styles.head}><h2>{t('formOf', { form: REPORT_IT1, month: monthLabel(month) })}</h2></div>
         <p className={styles.note}>
-          Envía antes el 606, el 607 y el 608. El IT-1 se presenta y se paga a más tardar el {formatBusinessDate(due)}. Si te atrasas, la Oficina Virtual
-          suma recargos e intereses, que no están aquí.
+          {t('it1Note', { due: formatBusinessDate(due) })}
         </p>
         {it1.form.map((section) => <BoxTable key={section.title} form="IT-1" section={section} />)}
       </Panel>
       <p className={styles.note}>
-        El ITBIS de las compras es el del 606, repartido entre bienes y servicios según su importe. Lo retenido a proveedores va por la fecha del pago; a una
-        empresa a la que se le retuvo todo el ITBIS, salvo por seguridad, se la cuenta como acogida al RST (casillas 44 y 45): si es una entidad
-        no lucrativa, pasa ese monto a la casilla 40. {NOT_COVERED}
+        {t('it1Footer')} {t('notCovered')}
       </p>
     </>
   )
@@ -192,29 +193,29 @@ function Warnings({ month, sales, purchases, negative, due }: WarningsProps) {
   const noProportional = Number(purchases.proportional.goods) + Number(purchases.proportional.services) === 0
   return (
     <>
-      {todayIso() > due && <Alert>El plazo para declarar {monthLabel(month)} venció el {formatBusinessDate(due)}.</Alert>}
+      {todayIso() > due && <Alert>{t('deadlinePassed', { month: monthLabel(month), date: formatBusinessDate(due) })}</Alert>}
       {(sales.drafts > 0 || purchases.drafts > 0) && (
         <Alert>
-          Hay borradores con fecha de este mes que no se incluyen: {sales.drafts} de <Link to="/invoices">facturas</Link> y {purchases.drafts} de{' '}
-          <Link to="/purchases">compras y gastos</Link>.
+          <StrongText as={(text, i) => <Link to={i === 0 ? '/invoices' : '/purchases'}>{text}</Link>}>
+            {t('draftsIt1', { invoices: sales.drafts, purchases: purchases.drafts })}
+          </StrongText>
         </Alert>
       )}
       {Number(purchases.leftOut) !== 0 && (
-        <Alert variant="error" title="Hay ITBIS que no se puede deducir">
-          Son {formatMoney(purchases.leftOut)} de registros que no van en el archivo del 606, y la DGII no admite más adelanto que el reportado
-          allí. <Link to={`/reports/606?month=${month}`}>Revisa el 606</Link>.
+        <Alert variant="error" title={t('leftOutTitle')}>
+          <StrongText as={(text) => <Link to={`/reports/606?month=${month}`}>{text}</Link>}>
+            {t('leftOutText', { amount: formatMoney(purchases.leftOut) })}
+          </StrongText>
         </Alert>
       )}
       {mixed && noProportional && (
-        <Alert title="Vendiste con y sin ITBIS">
-          El ITBIS de las compras que sirven para ambas ventas solo se deduce en parte. Ninguna compra de este mes lo indica: se marca al registrarla, en los datos para
-          el 606.
+        <Alert title={t('mixedTitle')}>
+          {t('mixedText')}
         </Alert>
       )}
       {negative && (
-        <Alert variant="error" title="Hay casillas negativas">
-          Las notas de crédito del mes superan lo vendido o lo comprado, y la Oficina Virtual no admite montos negativos. Consulta con la DGII cómo
-          declararlo.
+        <Alert variant="error" title={t('negativeTitle')}>
+          {t('negativeText')}
         </Alert>
       )}
     </>
@@ -228,7 +229,7 @@ function BoxTable({ form, section: { title, boxes } }: { form: string; section: 
       <table className={styles.table}>
         <caption className={styles.caption}>{title}</caption>
         <thead className="visually-hidden">
-          <tr><th scope="col">Casilla del {form}</th>{counted && <th scope="col">Cantidad</th>}<th scope="col">Monto</th></tr>
+          <tr><th scope="col">{t('boxOf', { form })}</th>{counted && <th scope="col">{doc('quantity')}</th>}<th scope="col">{t('boxAmount')}</th></tr>
         </thead>
         <tbody>
           {boxes.map((b) => (
@@ -249,12 +250,12 @@ function PaidTable({ section: { title, boxes }, coefficient }: { section: Sectio
     <div className={`${styles.scroll} ${styles.after}`}>
       <table className={styles.table}>
         <caption className={styles.caption}>{title}</caption>
-        <thead><tr><th scope="col">Casilla</th>{PAID_COLUMNS.map((c) => <th key={c} scope="col" className={styles.number}>{c}</th>)}</tr></thead>
+        <thead><tr><th scope="col">{t('box')}</th>{PAID_COLUMNS.map((c) => <th key={c} scope="col" className={styles.number}>{c}</th>)}</tr></thead>
         <tbody>
           {boxes.flatMap((b) => [
             ...(b.box === 55 ? [
               <tr key={54}>
-                <th scope="row"><span className={styles.box}>54</span>Coeficiente de proporcionalidad</th><td colSpan={4}>{coefficient} %</td>
+                <th scope="row"><span className={styles.box}>54</span>{COEFFICIENT_LABEL}</th><td colSpan={4}>{coefficient} %</td>
               </tr>,
             ] : []),
             <tr key={b.box} className={b.total ? styles.subtotal : undefined}>

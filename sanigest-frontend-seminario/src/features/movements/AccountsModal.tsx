@@ -7,6 +7,7 @@ import { getErrorMessage, isApiError } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Actions, Alert, Button, CheckboxField, Modal, MoneyInput, SelectField, Spinner, TextField } from '@/shared/ui'
@@ -14,17 +15,13 @@ import { useGetAccountBalancesQuery, useSaveMoneyAccountMutation, useSetStarting
 import { ACCOUNT_NAME_MAX, accountSchema, startingBalanceSchema, type AccountFormValues } from './model/schemas'
 import { ACCOUNT_TYPE_LABELS, MONEY_ACCOUNT_TYPES, type AccountBalance, type MoneyAccount, type StartingBalance } from './model/types'
 import styles from './Movements.module.css'
+import { ACCOUNTS_TITLE, ACCOUNTS_NOTE, ADD_ACCOUNT, DUPLICATE_ACCOUNT, STARTING_LABEL, STARTING_NOTE, NO_ACCOUNT_BALANCE } from './model/texts'
 
-export const ACCOUNTS_TITLE = 'Cuentas de dinero'
-export const ACCOUNTS_NOTE = 'Cajas, bancos y tarjetas por liquidar. Una cuenta no se borra: al desactivarla deja de ofrecerse en los movimientos nuevos.'
-export const ADD_ACCOUNT = '+ Nueva cuenta'
-export const DUPLICATE_ACCOUNT = 'Ya existe una cuenta con ese nombre'
+const t = translator('movements')
+const common = translator('common')
+const doc = translator('documents')
 
 const TYPE_OPTIONS = MONEY_ACCOUNT_TYPES.map((value) => ({ value, label: ACCOUNT_TYPE_LABELS[value] }))
-
-export const STARTING_LABEL = 'Saldo de partida'
-export const STARTING_NOTE = 'Escribe lo que había en la cuenta al empezar ese día. Desde esa fecha se suman las entradas y se restan las salidas que la tengan indicada.'
-export const NO_ACCOUNT_BALANCE = 'Saldo: Sin datos'
 
 /** Catálogo de cuentas de la empresa, con su saldo actual. Requiere `FINANCE_MANAGE`: quien lo abre ya lo comprobó. */
 export function AccountsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -54,7 +51,7 @@ function Accounts({ onBusy }: { onBusy: (busy: boolean) => void }) {
       ? (
         <Alert variant="error">
           <p>{getErrorMessage(error)}</p>
-          <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+          <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
         </Alert>
       )
       : <Spinner />
@@ -67,12 +64,12 @@ function Accounts({ onBusy }: { onBusy: (busy: boolean) => void }) {
           <li key={account.id}>
             <span>
               <strong>{account.name}</strong>
-              <small>{ACCOUNT_TYPE_LABELS[account.type]}{!account.active && ' · Inactiva'}</small>
-              <small>{account.closingBalance === null ? NO_ACCOUNT_BALANCE : `Saldo: ${formatMoney(account.closingBalance)}`}</small>
+              <small>{ACCOUNT_TYPE_LABELS[account.type]}{!account.active && ` · ${t('inactive')}`}</small>
+              <small>{account.closingBalance === null ? NO_ACCOUNT_BALANCE : t('accountBalance', { amount: formatMoney(account.closingBalance) })}</small>
             </span>
             <span className={styles.accountActions}>
-              <Button variant="secondary" onClick={() => setStarting(account)} aria-label={`${STARTING_LABEL} de ${account.name}`}>{STARTING_LABEL}</Button>
-              <Button variant="secondary" onClick={() => setEditing(account)} aria-label={`Editar ${account.name}`}>Editar</Button>
+              <Button variant="secondary" onClick={() => setStarting(account)} aria-label={t('startingOf', { name: account.name })}>{STARTING_LABEL}</Button>
+              <Button variant="secondary" onClick={() => setEditing(account)} aria-label={t('editAccount', { name: account.name })}>{common('edit')}</Button>
             </span>
           </li>
         ))}
@@ -118,13 +115,13 @@ function AccountForm({ account, companyId, onBusy, onDone }: FormProps) {
     <form onSubmit={(event) => void onSubmit(event)} noValidate>
       <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
       <div className={styles.grid}>
-        <TextField label="Nombre" required maxLength={ACCOUNT_NAME_MAX} autoComplete="off" error={errors.name?.message} {...register('name')} />
-        <SelectField label="Tipo" options={TYPE_OPTIONS} error={errors.type?.message} {...register('type')} />
-        {account && <CheckboxField label="Activa" {...register('active')} />}
+        <TextField label={t('name')} required maxLength={ACCOUNT_NAME_MAX} autoComplete="off" error={errors.name?.message} {...register('name')} />
+        <SelectField label={common('type')} options={TYPE_OPTIONS} error={errors.type?.message} {...register('type')} />
+        {account && <CheckboxField label={t('active')} {...register('active')} />}
       </div>
       <Actions>
-        <Button variant="secondary" onClick={onDone} disabled={saving}>Volver</Button>
-        <Button type="submit" loading={saving} loadingText="Guardando…">Guardar cuenta</Button>
+        <Button variant="secondary" onClick={onDone} disabled={saving}>{common('back')}</Button>
+        <Button type="submit" loading={saving} loadingText={common('saving')}>{t('saveAccount')}</Button>
       </Actions>
     </form>
   )
@@ -159,14 +156,14 @@ function StartingBalanceForm({ account, companyId, onBusy, onDone }: Omit<FormPr
       <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
       <div className={styles.grid}>
         <Controller control={control} name="amount" render={({ field, fieldState }) => (
-          <MoneyInput label="Saldo (RD$)" showPrefix={false} required allowEmpty value={field.value} onChange={field.onChange}
+          <MoneyInput label={t('balanceField')} showPrefix={false} required allowEmpty value={field.value} onChange={field.onChange}
             onBlur={field.onBlur} name={field.name} ref={field.ref} error={fieldState.error?.message} />
         )} />
-        <TextField label="Fecha" type="date" required max={today} error={errors.date?.message} {...register('date')} />
+        <TextField label={doc('date')} type="date" required max={today} error={errors.date?.message} {...register('date')} />
       </div>
       <Actions>
-        <Button variant="secondary" onClick={onDone} disabled={saving}>Volver</Button>
-        <Button type="submit" loading={saving} loadingText="Guardando…">Guardar saldo</Button>
+        <Button variant="secondary" onClick={onDone} disabled={saving}>{common('back')}</Button>
+        <Button type="submit" loading={saving} loadingText={common('saving')}>{t('saveBalance')}</Button>
       </Actions>
     </form>
   )

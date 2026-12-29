@@ -12,7 +12,7 @@ import { companySelected } from '@/features/company/activeCompanySlice'
 import { createIt1Handlers, mockPurchasesIt1, mockSalesIt1 } from '@/mocks/it1'
 import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
-import { SAVE_DRAFT } from './It1Panel'
+import { SAVE_DRAFT } from './model/texts'
 import {
   ADJUSTMENT_BOTH, calculateIt1, entriesFormValues, entriesOf, STATE_EXCEEDS, type It1, type It1Entries, type PurchasesIt1, type SalesIt1,
 } from './model/it1'

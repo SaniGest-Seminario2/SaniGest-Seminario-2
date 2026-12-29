@@ -4,7 +4,6 @@ import { daysBetween } from './period'
 import type { DailySale } from './types'
 
 export type Granularity = 'day' | 'week' | 'month'
-export const GRANULARITY_LABELS: Readonly<Record<Granularity, string>> = { day: 'por día', week: 'por semana', month: 'por mes' }
 
 /** Un grupo del gráfico (un día, una semana de lunes a domingo o un mes), con los montos ya sumados. */
 export type Bucket = { key: string; from: string; to: string; count: number; total: string; cash: string; credit: string }

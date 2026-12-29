@@ -1,14 +1,14 @@
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Panel } from '@/shared/ui'
 import { barWidths } from './model/format'
+import { categoryLabel } from './model/serverTexts'
 import type { MovementsSummary } from './model/types'
 import styles from './Movements.module.css'
+import { FLOW_TITLE, EXPENSES_TITLE, FILTERED_NOTE, NO_CHART_DATA } from './model/texts'
 
-export const FLOW_TITLE = 'Flujo de efectivo por fecha'
-export const EXPENSES_TITLE = 'Distribución de egresos'
-export const FILTERED_NOTE = 'Con los filtros del listado aplicados.'
-export const NO_CHART_DATA = 'Sin datos para el período.'
+const t = translator('movements')
 
 type Bar = { label: string; amount: string; tone: 'income' | 'expense' }
 
@@ -18,14 +18,14 @@ export function MovementsCharts({ summary, filtered }: { summary: MovementsSumma
   return (
     <Panel as="article" className={styles.charts}>
       <h2>{FLOW_TITLE}</h2>
-      <p>Entradas y salidas, sin transferencias internas.{filtered && ` ${FILTERED_NOTE}`}</p>
+      <p>{t('flowText')}{filtered && ` ${FILTERED_NOTE}`}</p>
       <Bars label={FLOW_TITLE} bars={summary.byDay.flatMap(({ day, income, expense }): Bar[] => [
-        { label: `${formatBusinessDate(day)} · Ingreso`, amount: income, tone: 'income' },
-        { label: `${formatBusinessDate(day)} · Egreso`, amount: expense, tone: 'expense' },
+        { label: t('incomeOn', { date: formatBusinessDate(day) }), amount: income, tone: 'income' },
+        { label: t('expenseOn', { date: formatBusinessDate(day) }), amount: expense, tone: 'expense' },
       ])} />
       <h2>{EXPENSES_TITLE}</h2>
       <Bars label={EXPENSES_TITLE}
-        bars={summary.expensesByCategory.map(({ category, total }): Bar => ({ label: category, amount: total, tone: 'expense' }))} />
+        bars={summary.expensesByCategory.map(({ category, total }): Bar => ({ label: categoryLabel(category), amount: total, tone: 'expense' }))} />
     </Panel>
   )
 }

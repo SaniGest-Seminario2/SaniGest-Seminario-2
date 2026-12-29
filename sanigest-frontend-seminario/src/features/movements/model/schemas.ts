@@ -5,12 +5,15 @@ import { METHODS_WITH_REFERENCE, takesReference } from '@/features/shared-ledger
 import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
   MANUAL_CATEGORIES, MONEY_ACCOUNT_TYPES, MOVEMENT_TYPES, PAYMENT_METHODS, SUPPORT_MAX_BYTES, SUPPORT_TYPES,
   type CreateMovementRequest, type MovementType, type PaymentMethod,
 } from './types'
+
+const t = translator('movements')
 
 export { NOTES_MAX, REFERENCE_MAX }
 /** Límites de `MovementPolicy` en billing-service. */
@@ -19,7 +22,7 @@ export const PARTY_MAX = 200
 export const ACCOUNT_NAME_MAX = 60
 export const VOID_REASON_MAX = 500
 export const FILE_NAME_MAX = 150
-export const SAME_ACCOUNT = 'Selecciona una cuenta diferente.'
+export const SAME_ACCOUNT = t('sameAccount')
 
 export type MovementFormValues = {
   type: MovementType
@@ -50,15 +53,15 @@ export const voidSchema = z.object({
 
 /** Lo que impide adjuntar el archivo, o `null`. El servidor comprueba además que el contenido corresponda al tipo. */
 export function supportProblem({ name, type, size }: Pick<File, 'name' | 'type' | 'size'>): string | null {
-  if (!SUPPORT_TYPES.some((t) => t === type)) return 'El soporte debe ser un PDF, PNG o JPEG.'
-  if (size === 0) return 'El archivo está vacío.'
-  if (size > SUPPORT_MAX_BYTES) return 'El archivo supera el máximo de 5 MB.'
-  return name.length > FILE_NAME_MAX ? `El nombre del archivo supera los ${FILE_NAME_MAX} caracteres.` : null
+  if (!SUPPORT_TYPES.some((t) => t === type)) return t('supportType')
+  if (size === 0) return t('supportEmpty')
+  if (size > SUPPORT_MAX_BYTES) return t('supportSize')
+  return name.length > FILE_NAME_MAX ? t('supportName', { max: FILE_NAME_MAX }) : null
 }
 
 /** Saldo de partida: puede ser 0, pero no negativo ni con fecha futura. */
 export const startingBalanceSchema = ({ today }: { today: string }) => z.object({
-  amount: z.string().min(1, REQUIRED).refine((v) => v === '' || NORMALIZED_MONEY.test(v), 'Debe ser un monto válido con 2 decimales'),
+  amount: z.string().min(1, REQUIRED).refine((v) => v === '' || NORMALIZED_MONEY.test(v), t('invalidAmount')),
   date: z.string().refine(isIsoDate, DATE_MESSAGE).refine((v) => !isIsoDate(v) || v <= today, DATE_IN_FUTURE),
 })
 
@@ -92,7 +95,7 @@ export const movementSchema = ({ today }: { today: string }) => z.object({
   }
 
   if (v.amount === '') fail('amount', REQUIRED)
-  else if (!NORMALIZED_MONEY.test(v.amount)) fail('amount', 'Debe ser un monto válido con 2 decimales')
+  else if (!NORMALIZED_MONEY.test(v.amount)) fail('amount', t('invalidAmount'))
   else if (toCents(v.amount) <= 0n) fail('amount', AMOUNT_POSITIVE)
 })
 

@@ -13,7 +13,7 @@ import { createMonthClosingHandlers } from '@/mocks/monthClosing'
 import { maskedConflict } from '@/mocks/support'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { closableMonths, endOfMonth, monthLabel, reopenableMonths, type MonthClosing } from './model/monthClosing'
-import { NOTHING_CLOSED, STATE_CHANGED } from './MonthClosingPanel'
+import { NOTHING_CLOSED, STATE_CHANGED } from './model/texts'
 
 /** Cierre de mes sobre la ruta real, con su mock. Hoy: 23/12/2026. */
 

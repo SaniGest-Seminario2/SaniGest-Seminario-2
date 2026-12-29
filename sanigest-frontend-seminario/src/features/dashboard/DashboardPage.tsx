@@ -11,10 +11,11 @@ import { useGetAnalyticsSummaryQuery, useGetDailySalesQuery, useGetTopProductsQu
 import { AlertsCard } from './AlertsCard'
 import { Card } from './Card'
 import { DashboardGuard } from './DashboardGuard'
-import { bucketize, changeOf, granularityOf, GRANULARITY_LABELS } from './model/days'
+import { bucketize, changeOf, granularityOf } from './model/days'
 import { DEFAULT_DASHBOARD_PERIOD, previousRange } from './model/period'
 import type { AnalyticsSummary, PurchaseTotals } from './model/types'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
+import { locale, translator } from '@/shared/i18n'
 import { useRangeParams } from './model/useRangeParams'
 import { bucketTitle, SERIES } from './chartSeries'
 import { LowStockCard } from './LowStockCard'
@@ -26,15 +27,19 @@ import { ReceivablesCard } from './ReceivablesCard'
 import { SalesChart } from './SalesChart'
 import styles from './Dashboard.module.css'
 
+const t = translator('dashboard')
+const common = translator('common')
+const doc = translator('documents')
+
 export const DASHBOARD_TITLE = 'Dashboard'
-const count = new Intl.NumberFormat('es-DO')
-const quantity = new Intl.NumberFormat('es-DO', { maximumFractionDigits: 2 })
-const percent = new Intl.NumberFormat('es-DO', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })
+const count = new Intl.NumberFormat(locale)
+const quantity = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
+const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })
 const TOP_LIMIT = 10
 const TOP_COLLAPSED = 5
 
 const PURCHASE_ROWS: readonly { key: keyof Omit<PurchaseTotals, 'count' | 'total'>; label: string }[] = [
-  { key: 'purchases', label: 'Mercancía' }, { key: 'expenses', label: 'Gastos' }, { key: 'assets', label: 'Activos' },
+  { key: 'purchases', label: t('goods') }, { key: 'expenses', label: t('expenses') }, { key: 'assets', label: t('assets') },
 ]
 
 type Kpi = { label: string; value?: string; change?: number | null; hint?: string; inverse?: boolean }
@@ -42,12 +47,12 @@ type Kpi = { label: string; value?: string; change?: number | null; hint?: strin
 /** Variación contra el período anterior: flecha + signo + texto, nunca solo color. */
 function Change({ value, inverse = false }: { value: number | null | undefined; inverse?: boolean }) {
   if (value === undefined) return null
-  if (value === null) return <span className={styles.changeNone}>Sin datos del período anterior</span>
+  if (value === null) return <span className={styles.changeNone}>{t('noPrevious')}</span>
   const good = inverse ? value < 0 : value > 0
   const tone = value === 0 ? styles.changeNone : good ? styles.changeUp : styles.changeDown
   return (
     <span className={tone}>
-      <span aria-hidden="true">{value > 0 ? '▲' : value < 0 ? '▼' : '='}</span> {percent.format(value)} vs. período anterior
+      <span aria-hidden="true">{value > 0 ? '▲' : value < 0 ? '▼' : '='}</span> {t('versusPrevious', { percent: percent.format(value) })}
     </span>
   )
 }
@@ -58,7 +63,7 @@ function KpiCards({ items }: { items: readonly Kpi[] }) {
       {items.map((k) => (
         <div key={k.label} className={styles.kpi}>
           <small>{k.label}</small>
-          <strong>{k.value ?? <span className={styles.skeleton} aria-label="Cargando" />}</strong>
+          <strong>{k.value ?? <span className={styles.skeleton} aria-label={t('loadingShort')} />}</strong>
           {k.hint && <span className={styles.changeNone}>{k.hint}</span>}
           <Change value={k.change} inverse={k.inverse} />
         </div>
@@ -88,13 +93,13 @@ function HBars({ rows, label }: { rows: readonly { key: string; label: string; s
 }
 
 const kpisOf = (s: AnalyticsSummary | undefined, prev: AnalyticsSummary | undefined): Kpi[] => [
-  { label: 'Total vendido', value: s && formatMoney(s.sales.total), change: s && prev ? changeOf(s.sales.total, prev.sales.total) : undefined },
-  { label: 'Ventas', value: s && count.format(s.sales.count), change: s && prev ? changeOf(String(s.sales.count), String(prev.sales.count)) : undefined },
-  { label: 'Ticket promedio', value: s && formatMoney(s.sales.averageTicket),
+  { label: t('totalSold'), value: s && formatMoney(s.sales.total), change: s && prev ? changeOf(s.sales.total, prev.sales.total) : undefined },
+  { label: t('sales'), value: s && count.format(s.sales.count), change: s && prev ? changeOf(String(s.sales.count), String(prev.sales.count)) : undefined },
+  { label: t('averageTicket'), value: s && formatMoney(s.sales.averageTicket),
     change: s && prev ? changeOf(s.sales.averageTicket, prev.sales.averageTicket) : undefined },
-  { label: 'Compras y gastos', value: s && formatMoney(s.purchases.total), inverse: true,
+  { label: t('costs'), value: s && formatMoney(s.purchases.total), inverse: true,
     change: s && prev ? changeOf(s.purchases.total, prev.purchases.total) : undefined },
-  { label: 'Resultado neto', value: s && formatMoney(s.net), hint: s ? 'Ventas menos compras y gastos' : undefined },
+  { label: t('netResult'), value: s && formatMoney(s.net), hint: s ? t('netHint') : undefined },
 ]
 
 function Dashboard() {
@@ -119,6 +124,7 @@ function Dashboard() {
 
   const daily = dailyQuery.data
   const granularity = daily ? granularityOf(daily.range.from, daily.range.to) : 'day'
+  const salesBy = t(`salesBy_${granularity}`)
   const buckets = daily ? bucketize(daily.range.from, daily.range.to, daily.days, granularity) : []
   const hasSales = buckets.some((b) => b.count > 0)
   const products = topQuery.data?.products ?? []
@@ -127,7 +133,7 @@ function Dashboard() {
 
   return (
     <div className={styles.dashboard}>
-      <PageHeader title={DASHBOARD_TITLE} description="Resumen de ventas y compras de la empresa." />
+      <PageHeader title={DASHBOARD_TITLE} description={t('pageDescription')} />
 
       {(canReadReceivables || showLowStock) && (
         <div className={styles.columns}>
@@ -145,31 +151,31 @@ function Dashboard() {
         : <ProInsightsCard />}
       <MonthlyCard companyId={companyId} />
 
-      <h2 className={styles.sectionTitle}>Análisis por período</h2>
+      <h2 className={styles.sectionTitle}>{t('byPeriod')}</h2>
       <RangeToolbar {...params} />
 
       {loadError !== undefined && !error && (
-        <Alert variant="error" title="No se pudo cargar el dashboard">
+        <Alert variant="error" title={t('loadFailed')}>
           <p>{getErrorMessage(loadError)}</p>
-          <Button variant="link" onClick={retry}>Reintentar</Button>
+          <Button variant="link" onClick={retry}>{common('retry')}</Button>
         </Alert>
       )}
 
       {!error && <KpiCards items={kpisOf(summary, previousQuery.data)} />}
 
       {!error && (
-        <Card title={`Ventas ${GRANULARITY_LABELS[granularity]}`}
-          subtitle={summary ? `${formatMoney(summary.sales.cash)} de contado · ${formatMoney(summary.sales.credit)} a crédito` : undefined}
+        <Card title={salesBy}
+          subtitle={summary ? t('cashAndCredit', { cash: formatMoney(summary.sales.cash), credit: formatMoney(summary.sales.credit) }) : undefined}
           actions={hasSales && (
             <Button variant="secondary" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
-              {showTable ? 'Ver gráfico' : 'Ver tabla'}
+              {showTable ? t('showChart') : t('showTable')}
             </Button>
           )}>
-          {dailyQuery.isFetching && !daily && <div className={styles.chartSkeleton} aria-label="Cargando gráfico" />}
-          {daily && !hasSales && <p className={styles.empty}>No hay ventas en este período.</p>}
+          {dailyQuery.isFetching && !daily && <div className={styles.chartSkeleton} aria-label={t('loadingChart')} />}
+          {daily && !hasSales && <p className={styles.empty}>{t('noSales')}</p>}
           {daily && hasSales && !showTable && (
             <>
-              <ul className={styles.legend} aria-label="Leyenda">
+              <ul className={styles.legend} aria-label={t('legend')}>
                 {SERIES.map((s) => <li key={s.key}><i className={s.swatch} />{s.label}</li>)}
               </ul>
               <SalesChart buckets={buckets} granularity={granularity} />
@@ -178,8 +184,8 @@ function Dashboard() {
           {daily && hasSales && showTable && (
             <div className={styles.tableWrap}>
               <table className={styles.table}>
-                <caption className="visually-hidden">Ventas {GRANULARITY_LABELS[granularity]}</caption>
-                <thead><tr><th>Período</th><th>Contado</th><th>Crédito</th><th>Total</th><th>Ventas</th></tr></thead>
+                <caption className="visually-hidden">{salesBy}</caption>
+                <thead><tr><th>{t('period')}</th><th>{t('cash')}</th><th>{t('credit')}</th><th>{doc('total')}</th><th>{t('sales')}</th></tr></thead>
                 <tbody>
                   {buckets.map((b) => (
                     <tr key={b.key}>
@@ -196,28 +202,28 @@ function Dashboard() {
 
       {!error && (
         <div className={styles.columns}>
-          <Card title="Productos más vendidos" subtitle="Por monto vendido, ITBIS incluido"
+          <Card title={t('topProducts')} subtitle={t('topSubtitle')}
             actions={products.length > TOP_COLLAPSED && (
               <Button variant="link" onClick={() => setShowAllProducts((v) => !v)}>
-                {showAllProducts ? 'Ver menos' : `Ver top ${products.length}`}
+                {showAllProducts ? t('showLess') : t('showTop', { n: products.length })}
               </Button>
             )}>
-            {!topQuery.data && <div className={styles.listSkeleton} aria-label="Cargando productos" />}
-            {topQuery.data && products.length === 0 && <p className={styles.empty}>No hay ventas en este período.</p>}
+            {!topQuery.data && <div className={styles.listSkeleton} aria-label={t('loadingProducts')} />}
+            {topQuery.data && products.length === 0 && <p className={styles.empty}>{t('noSales')}</p>}
             {products.length > 0 && (
-              <HBars label="Productos más vendidos" rows={visibleProducts.map((p) => ({
+              <HBars label={t('topProducts')} rows={visibleProducts.map((p) => ({
                 key: p.productId, label: p.productName,
-                sub: `${quantity.format(Number(p.quantity))} ${p.itemType === 'SERVICE' ? 'servicios' : 'unidades'}`,
+                sub: t(p.itemType === 'SERVICE' ? 'soldServices' : 'soldUnits', { quantity: quantity.format(Number(p.quantity)) }),
                 value: Number(p.total), text: formatMoney(p.total),
               }))} />
             )}
           </Card>
-          <Card title="Compras y gastos por tipo"
-            subtitle={summary ? `${count.format(summary.purchases.count)} documentos registrados` : undefined}>
-            {!summary && <div className={styles.listSkeleton} aria-label="Cargando compras" />}
-            {summary && summary.purchases.count === 0 && <p className={styles.empty}>No hay compras en este período.</p>}
+          <Card title={t('purchasesByType')}
+            subtitle={summary ? t('documentsRecorded', { n: count.format(summary.purchases.count) }) : undefined}>
+            {!summary && <div className={styles.listSkeleton} aria-label={t('loadingPurchases')} />}
+            {summary && summary.purchases.count === 0 && <p className={styles.empty}>{t('noPurchases')}</p>}
             {summary && summary.purchases.count > 0 && (
-              <HBars label="Compras por tipo" rows={PURCHASE_ROWS.map(({ key, label }) => ({
+              <HBars label={t('purchasesChart')} rows={PURCHASE_ROWS.map(({ key, label }) => ({
                 key, label, value: Number(summary.purchases[key]), text: formatMoney(summary.purchases[key]),
               }))} />
             )}
@@ -226,7 +232,7 @@ function Dashboard() {
       )}
 
       <p className={styles.note}>
-        Los datos se actualizan por eventos: una venta o compra recién registrada puede tardar unos segundos en aparecer.
+        {t('eventsNote')}
       </p>
     </div>
   )

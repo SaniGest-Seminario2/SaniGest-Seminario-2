@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { usePermission } from '@/features/company/usePermission'
 import { useGetCustomerQuery } from '@/features/customers/api/customersApi'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
+import { locale, translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Badge, Button } from '@/shared/ui'
@@ -12,7 +13,10 @@ import { changeOf } from './model/days'
 import type { InactiveCustomer, SalesDrop } from './model/types'
 import styles from './Dashboard.module.css'
 
-const percent = new Intl.NumberFormat('es-DO', { style: 'percent', maximumFractionDigits: 0 })
+const t = translator('dashboard')
+const common = translator('common')
+
+const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 })
 const COLLAPSED = 3
 
 function SalesDropAlert({ drop }: { drop: SalesDrop }) {
@@ -20,12 +24,13 @@ function SalesDropAlert({ drop }: { drop: SalesDrop }) {
   return (
     <li>
       <div className={styles.alertHead}>
-        <Badge tone="danger">Caída de ventas</Badge>
-        <strong>{percent.format(change)} menos de lo habitual</strong>
+        <Badge tone="danger">{t('salesDrop')}</Badge>
+        <strong>{t('belowUsual', { percent: percent.format(change) })}</strong>
       </div>
       <p>
-        Del {formatBusinessDate(drop.period.from)} al {formatBusinessDate(drop.period.to)} se vendieron {formatMoney(drop.total)};
-        al ritmo de las semanas anteriores serían {formatMoney(drop.expected)}.
+        {t('salesDropText', {
+          from: formatBusinessDate(drop.period.from), to: formatBusinessDate(drop.period.to), total: formatMoney(drop.total), expected: formatMoney(drop.expected),
+        })}
       </p>
     </li>
   )
@@ -36,16 +41,17 @@ function InactiveCustomerAlert({ companyId, customer: c }: { companyId: number; 
   const canReadName = usePermission('CUSTOMERS_READ')
   const { canRead: canOpen } = useCustomersAccess()
   const { currentData, isFetching } = useGetCustomerQuery({ companyId, id: c.customerId }, { skip: !canReadName })
-  const name = currentData?.fullName ?? (isFetching ? 'Cargando cliente…' : 'Cliente sin nombre disponible')
+  const name = currentData?.fullName ?? (isFetching ? t('loadingCustomer') : t('unnamedCustomer'))
   return (
     <li>
       <div className={styles.alertHead}>
-        <Badge tone="warning">Dejó de comprar</Badge>
+        <Badge tone="warning">{t('stoppedBuying')}</Badge>
         <strong>{canOpen && currentData ? <Link to={`/customers/${c.customerId}`}>{name}</Link> : name}</strong>
       </div>
       <p>
-        {c.daysSince} días sin comprar (última compra: {formatBusinessDate(c.lastPurchase)}); antes compraba
-        cada {c.usualIntervalDays === 1 ? 'día' : `${c.usualIntervalDays} días`}. {formatMoney(c.total)} en el último año.
+        {t('inactiveText', {
+          count: c.usualIntervalDays, since: common('days', { count: c.daysSince }), date: formatBusinessDate(c.lastPurchase), total: formatMoney(c.total),
+        })}
       </p>
     </li>
   )
@@ -60,33 +66,33 @@ export function AlertsCard({ companyId }: { companyId: number }) {
   const hidden = alerts ? alerts.inactiveCustomerCount - customers.length : 0
   const isEmpty = alerts !== undefined && !alerts.salesDrop && customers.length === 0
   return (
-    <Card title="Alertas" subtitle={alerts && `Al ${formatBusinessDate(alerts.asOf)} · no dependen del período elegido`}
+    <Card title={t('alerts')} subtitle={alerts && t('alertsSubtitle', { date: formatBusinessDate(alerts.asOf) })}
       actions={customers.length > COLLAPSED && (
         <Button variant="link" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? 'Ver menos' : `Ver ${customers.length} clientes`}
+          {showAll ? t('showLess') : t('showCustomers', { n: customers.length })}
         </Button>
       )}>
-      {!alerts && !error && <div className={styles.listSkeleton} aria-label="Cargando alertas" />}
+      {!alerts && !error && <div className={styles.listSkeleton} aria-label={t('loadingAlerts')} />}
       {!alerts && error && (
         <p className={styles.empty}>
-          No se pudieron cargar las alertas. <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+          {t('alertsFailed')} <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
         </p>
       )}
       {isEmpty && (
         <p className={styles.empty}>
-          {alerts.salesEvaluated ? 'Sin alertas: las ventas siguen su ritmo y ningún cliente habitual dejó de comprar.'
-            : 'Ningún cliente habitual dejó de comprar.'}
+          {alerts.salesEvaluated ? t('noAlerts')
+            : t('noInactive')}
         </p>
       )}
       {alerts && !isEmpty && (
-        <ul className={styles.alerts} aria-label="Alertas">
+        <ul className={styles.alerts} aria-label={t('alerts')}>
           {alerts.salesDrop && <SalesDropAlert drop={alerts.salesDrop} />}
           {visible.map((c) => <InactiveCustomerAlert key={c.customerId} companyId={companyId} customer={c} />)}
         </ul>
       )}
-      {showAll && hidden > 0 && <p className={styles.note}>Y {hidden} más: se muestran los que más compraban.</p>}
+      {showAll && hidden > 0 && <p className={styles.note}>{t('moreHidden', { n: hidden })}</p>}
       {alerts && !alerts.salesEvaluated && (
-        <p className={styles.note}>Aún no hay historial suficiente para detectar caídas de ventas.</p>
+        <p className={styles.note}>{t('noHistory')}</p>
       )}
     </Card>
   )

@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { StrongText } from '@/shared/components/StrongText'
 import { getErrorMessage } from '@/shared/api'
 import { featureFlags } from '@/shared/config/env'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { downloadFile } from '@/shared/lib/download'
 import { Alert, Badge, Button, Panel, SelectField, Spinner } from '@/shared/ui'
@@ -10,15 +12,15 @@ import { monthLabel } from './model/monthClosing'
 import { useReportsAccess } from './model/reportsAccess'
 import { dueDate, offeredMonths, type TaxReportFile, type TaxReportParams } from './model/taxReport'
 import styles from './Reports.module.css'
+import { DOWNLOAD_TXT } from './model/texts'
 
-/** Lo que comparten las pantallas del 606, el 607 y el 608. */
-
-export const DOWNLOAD_TXT = 'Descargar TXT'
+const t = translator('reports')
+const common = translator('common')
 
 export function MonthPicker({ month, onChange }: { month: string; onChange: (month: string) => void }) {
   return (
     <div className={styles.month}>
-      <SelectField label="Mes" options={offeredMonths(todayIso()).map((value) => ({ value, label: monthLabel(value) }))} value={month}
+      <SelectField label={t('month')} options={offeredMonths(todayIso()).map((value) => ({ value, label: monthLabel(value) }))} value={month}
         onChange={(e) => onChange(e.target.value)} />
     </div>
   )
@@ -30,9 +32,9 @@ type Query<T> = { currentData?: T; error?: unknown; isFetching: boolean; refetch
 export function TaxReportResult<T>({ format, query, children }: { format: string; query: Query<T>; children: (report: T) => ReactNode }) {
   if (query.error && !query.isFetching) {
     return (
-      <Alert variant="error" title={`No se pudo cargar el ${format}`}>
+      <Alert variant="error" title={t('formFailed', { form: format })}>
         <p>{getErrorMessage(query.error)}</p>
-        <Button variant="link" onClick={() => void query.refetch()}>Reintentar</Button>
+        <Button variant="link" onClick={() => void query.refetch()}>{common('retry')}</Button>
       </Alert>
     )
   }
@@ -42,8 +44,8 @@ export function TaxReportResult<T>({ format, query, children }: { format: string
 export function MissingTaxId({ taxId }: { taxId: string | null }) {
   if (taxId !== null) return null
   return (
-    <Alert variant="error" title="Falta el RNC de la empresa">
-      El archivo lleva el RNC o la cédula de quien declara. <Link to="/team/company">Complétalo en los datos de la empresa</Link>.
+    <Alert variant="error" title={t('missingTaxId')}>
+      <StrongText as={(text) => <Link to="/team/company">{text}</Link>}>{t('missingTaxIdText')}</StrongText>
     </Alert>
   )
 }
@@ -54,8 +56,8 @@ type FileProps = TaxReportParams & {
   /** Registros que van en el archivo. */
   ready: number
   fetchFile: (params: TaxReportParams) => PromiseLike<{ data?: TaxReportFile; error?: unknown }>
-  /** Qué se envía; sigue la fecha límite. */
-  children: ReactNode
+  /** Qué se envía y hasta cuándo. */
+  children: (due: string) => string
 }
 
 /** Descargar requiere `REPORTS_EXPORT`. */
@@ -71,14 +73,14 @@ export function TaxReportFilePanel({ companyId, month, format, taxId, ready, fet
   return (
     <Panel className={styles.report}>
       <div className={styles.head}>
-        <h2>{format} de {monthLabel(month)}</h2>
-        {featureFlags.mockReports && <Badge tone="info">Datos de prueba</Badge>}
+        <h2>{t('formOf', { form: format, month: monthLabel(month) })}</h2>
+        {featureFlags.mockReports && <Badge tone="info">{common('mockBadge')}</Badge>}
         {canExport && ready > 0 && taxId !== null && (
-          <Button onClick={() => void download({ companyId, month })} loading={downloading} loadingText="Preparando…">{DOWNLOAD_TXT}</Button>
+          <Button onClick={() => void download({ companyId, month })} loading={downloading} loadingText={t('preparing')}>{DOWNLOAD_TXT}</Button>
         )}
       </div>
       {failure && <Alert variant="error">{failure}</Alert>}
-      <p className={styles.note}>{children} a más tardar el {formatBusinessDate(dueDate(month))}.</p>
+      <p className={styles.note}>{children(formatBusinessDate(dueDate(month)))}</p>
     </Panel>
   )
 }
