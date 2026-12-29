@@ -1,36 +1,39 @@
 import { Link } from 'react-router'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
+import { monthName } from '@/shared/lib/monthName'
 import { Alert, Button, DataTable, PageHeader, Panel, Spinner, type Column } from '@/shared/ui'
 import { useGetPlatformSummaryQuery } from './platformApi'
 import styles from './platform.module.css'
 import type { PlatformMonth, PlatformSummary } from './types'
 
-const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+const t = translator('platform')
+const common = translator('common')
 
 /** `2026-12` → "Diciembre 2026". */
-const monthLabel = (month: string) => `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`
+const monthLabel = (month: string) => `${monthName(Number(month.slice(5)))} ${month.slice(0, 4)}`
 
 const COLUMNS: readonly Column<PlatformMonth>[] = [
-  { key: 'month', header: 'Mes', render: (m) => monthLabel(m.month) },
-  { key: 'new', header: 'Empresas nuevas', render: (m) => m.newCompanies },
-  { key: 'cancellations', header: 'Cancelaciones', render: (m) => m.cancellations },
-  { key: 'collected', header: 'Cobrado', align: 'end', render: (m) => formatMoney(m.collected) },
+  { key: 'month', header: t('month'), render: (m) => monthLabel(m.month) },
+  { key: 'new', header: t('newCompanies'), render: (m) => m.newCompanies },
+  { key: 'cancellations', header: t('cancellations'), render: (m) => m.cancellations },
+  { key: 'collected', header: t('collected'), align: 'end', render: (m) => formatMoney(m.collected) },
 ]
 
 export function PlatformSummaryPage() {
   const { data, error, refetch } = useGetPlatformSummaryQuery(undefined, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader title="Resumen" description="Cómo va SaniGest: empresas, ingresos y pruebas." />
+      <PageHeader title={t('summary')} description={t('summaryText')} />
       {data ? <SummaryView summary={data} /> : error
         ? (
           <Alert variant="error">
             <p>{getErrorMessage(error)}</p>
-            <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+            <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
           </Alert>
         )
-        : <Spinner label="Cargando resumen…" />}
+        : <Spinner label={t('loadingSummary')} />}
     </>
   )
 }
@@ -39,43 +42,43 @@ function SummaryView({ summary: s }: { summary: PlatformSummary }) {
   const current = s.months[s.months.length - 1]
   return (
     <>
-      <section className={styles.cards} aria-label="Empresas">
-        <StatusCard to="ACTIVE" label="Activas" value={s.statuses.ACTIVE} />
-        <StatusCard to="TRIAL" label="En prueba" value={s.statuses.TRIAL} />
-        <StatusCard to="PAST_DUE" label="Pago pendiente" value={s.statuses.PAST_DUE} />
-        <StatusCard to="READ_ONLY" label="Vencidas" value={s.statuses.READ_ONLY} />
-        <StatusCard to="CANCELED" label="Canceladas" value={s.statuses.CANCELED} />
-        <StatusCard to="SUSPENDED" label="Suspendidas" value={s.statuses.SUSPENDED} />
+      <section className={styles.cards} aria-label={t('companies')}>
+        <StatusCard to="ACTIVE" label={t('activeOnes')} value={s.statuses.ACTIVE} />
+        <StatusCard to="TRIAL" label={t('inTrial')} value={s.statuses.TRIAL} />
+        <StatusCard to="PAST_DUE" label={t('pastDue')} value={s.statuses.PAST_DUE} />
+        <StatusCard to="READ_ONLY" label={t('expiredOnes')} value={s.statuses.READ_ONLY} />
+        <StatusCard to="CANCELED" label={t('canceledOnes')} value={s.statuses.CANCELED} />
+        <StatusCard to="SUSPENDED" label={t('suspendedOnes')} value={s.statuses.SUSPENDED} />
       </section>
-      <section className={styles.cards} aria-label="Ingresos y pruebas">
+      <section className={styles.cards} aria-label={t('incomeAndTrials')}>
         <div>
-          <small>Ingreso mensual esperado</small>
+          <small>{t('expectedMonthly')}</small>
           <strong>{formatMoney(s.expectedMonthly)}</strong>
-          <span>Si renuevan todas las que tienen la renovación activa</span>
+          <span>{t('expectedText')}</span>
         </div>
         <div>
-          <small>Cobrado este mes</small>
+          <small>{t('collectedThisMonth')}</small>
           <strong>{formatMoney(current.collected)}</strong>
         </div>
         <div>
-          <small>Pruebas que terminan pagando</small>
+          <small>{t('convertedTrials')}</small>
           <strong>{s.finishedTrials === 0 ? '—' : `${Math.round((s.convertedTrials * 100) / s.finishedTrials)}%`}</strong>
-          <span>{s.finishedTrials === 0 ? 'Aún no termina ninguna' : `${s.convertedTrials} de ${s.finishedTrials} pruebas terminadas`}</span>
+          <span>{s.finishedTrials === 0 ? t('noneFinished') : t('convertedOf', { converted: s.convertedTrials, finished: s.finishedTrials })}</span>
         </div>
         <Link to="/platform/subscriptions?view=TRIAL_ENDING">
-          <small>Pruebas por vencer</small>
+          <small>{t('endingTrials')}</small>
           <strong>{s.endingTrials}</strong>
-          <span>En los próximos 7 días</span>
+          <span>{t('next7Days')}</span>
         </Link>
         <Link to="/platform/subscriptions?view=RENEWAL_FAILED">
-          <small>Renovaciones fallidas</small>
+          <small>{t('failedRenewals')}</small>
           <strong className={s.failedRenewals > 0 ? styles.danger : undefined}>{s.failedRenewals}</strong>
-          <span>Tarjeta rechazada y sin pagar</span>
+          <span>{t('declinedUnpaid')}</span>
         </Link>
       </section>
       <Panel>
-        <h2 className={styles.heading}>Últimos seis meses</h2>
-        <DataTable caption="Últimos seis meses" columns={COLUMNS} rows={[...s.months].reverse()} rowKey={(m) => m.month} />
+        <h2 className={styles.heading}>{t('lastSixMonths')}</h2>
+        <DataTable caption={t('lastSixMonths')} columns={COLUMNS} rows={[...s.months].reverse()} rowKey={(m) => m.month} />
       </Panel>
     </>
   )

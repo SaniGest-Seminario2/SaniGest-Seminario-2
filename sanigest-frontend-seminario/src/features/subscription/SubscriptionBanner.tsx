@@ -5,11 +5,14 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useActivePermissions, usePermission } from '@/features/company/usePermission'
 import { formatDate, formatDateTime } from '@/shared/lib/formatDate'
 import { useNow } from '@/shared/hooks/useNow'
+import { translator } from '@/shared/i18n'
 import { Alert } from '@/shared/ui'
 import { useGetSubscriptionQuery } from './api/subscriptionApi'
 import { PLAN_LABELS, suspendedText, trialDaysLeft } from './model/types'
 import { ContactSupport } from './ContactSupport'
 import styles from './subscription.module.css'
+
+const t = translator('subscription')
 
 const TRIAL_NOTICE_DAYS = 7
 
@@ -23,12 +26,12 @@ export function SubscriptionBanner() {
   const canRead = usePermission('SUBSCRIPTION_READ')
   const { currentData } = useGetSubscriptionQuery(canRead && companyId !== null ? companyId : skipToken)
   const now = useNow(60_000).getTime()
-  const link = canRead ? <Link to="/team/subscription">Ver suscripción</Link> : 'Avisa al propietario de la empresa.'
+  const link = canRead ? <Link to="/team/subscription">{t('seeSubscription')}</Link> : t('askOwner')
 
   if (permissions?.readOnly && companyId !== null && currentData?.status === 'SUSPENDED') {
     return (
       <div className={styles.banner}>
-        <Alert variant="error" title="SaniGest suspendió esta empresa">
+        <Alert variant="error" title={t('suspendedTitle')}>
           <p className={styles.bannerText}>{suspendedText(currentData)} {link}</p>
           <ContactSupport companyId={companyId} />
         </Alert>
@@ -38,9 +41,8 @@ export function SubscriptionBanner() {
   if (permissions?.readOnly) {
     return (
       <div className={styles.banner}>
-        <Alert variant="error" title="Empresa en solo lectura">
-          {currentData && 'La suscripción venció. '}Puedes consultar los datos, pero no registrar nada nuevo. Si la DGII
-          rechazó una factura, aún puedes corregir el cliente y reenviarla. {link}
+        <Alert variant="error" title={t('readOnlyTitle')}>
+          {currentData && t('subscriptionExpired')} {t('readOnlyText')} {link}
         </Alert>
       </div>
     )
@@ -49,8 +51,8 @@ export function SubscriptionBanner() {
   if (currentData.status === 'PAST_DUE') {
     return (
       <div className={styles.banner}>
-        <Alert variant="error" title="Pago pendiente">
-          Paga antes del {formatDateTime(currentData.graceUntil)} para no quedar en solo lectura. {link}
+        <Alert variant="error" title={t('pastDue')}>
+          {t('payBefore', { date: formatDateTime(currentData.graceUntil) })} {link}
         </Alert>
       </div>
     )
@@ -60,13 +62,13 @@ export function SubscriptionBanner() {
     if (days > TRIAL_NOTICE_DAYS) {
       return (
         <p className={`${styles.banner} ${styles.trial}`}>
-          Prueba {PLAN_LABELS[currentData.plan]}: quedan {days} días · <Link to="/team/subscription">Ver planes</Link>
+          {t('trialLeft', { plan: PLAN_LABELS[currentData.plan], n: days })} · <Link to="/team/subscription">{t('seePlans')}</Link>
         </p>
       )
     }
     return (
       <div className={styles.banner}>
-        <Alert>Tu prueba gratis termina el {formatDate(currentData.periodEnd)}. {link}</Alert>
+        <Alert>{t('trialEnds', { date: formatDate(currentData.periodEnd) })} {link}</Alert>
       </div>
     )
   }

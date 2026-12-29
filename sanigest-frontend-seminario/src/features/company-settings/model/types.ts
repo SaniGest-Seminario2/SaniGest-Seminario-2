@@ -1,4 +1,8 @@
 import { TAX_RATES, type TaxRate } from '@/features/products/model/types'
+import { translator } from '@/shared/i18n'
+
+const t = translator('company')
+const doc = translator('documents')
 
 /**
  * Contrato **propuesto** de la configuración de empresa (aún sin backend). Ver docs/api/company-settings.md: si el
@@ -78,9 +82,9 @@ export type SettingsSection = keyof CompanySettingsSections
 export const SETTINGS_SECTIONS = ['general', 'fiscal', 'finance', 'inventory', 'documents'] as const satisfies readonly SettingsSection[]
 
 export const SECTION_LABELS: Readonly<Record<SettingsSection, string>> = {
-  general: 'General',
-  fiscal: 'Fiscal',
-  finance: 'Finanzas',
-  inventory: 'Inventario',
-  documents: 'Documentos',
+  general: t('general'),
+  fiscal: t('fiscal'),
+  finance: t('finance'),
+  inventory: doc('inventory'),
+  documents: t('documents'),
 }

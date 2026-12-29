@@ -1,12 +1,9 @@
 import { z } from 'zod'
-import { RNC_MESSAGE, TAX_ID_MESSAGE } from '@/shared/forms/fieldSchemas'
+import { EMAIL_MESSAGE, maxLengthMessage as max, REQUIRED, RNC_MESSAGE, TAX_ID_MESSAGE } from '@/shared/forms/fieldSchemas'
 import { isValidRnc, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import type { CompanyType, EconomicActivity } from '@/shared/types/company'
 
 /** Mismos límites y textos que `CompanyRequest` del backend, para que el usuario vea el error antes de enviar. */
-const REQUIRED = 'Es obligatorio'
-const max = (n: number) => `Debe tener como máximo ${n} caracteres`
-
 const requiredText = (limit: number) => z.string().trim().min(1, REQUIRED).max(limit, max(limit))
 
 export const COMPANY_TYPES = ['PERSONA_JURIDICA', 'PERSONA_FISICA'] as const satisfies readonly CompanyType[]
@@ -22,7 +19,7 @@ export const companySchema = z.object({
     .pipe(z.string().min(1, REQUIRED).refine((v) => v === '' || isValidTaxId(v), TAX_ID_MESSAGE)),
   companyType: z.enum(COMPANY_TYPES, { error: REQUIRED }),
   economicActivity: z.enum(ECONOMIC_ACTIVITIES, { error: REQUIRED }),
-  email: requiredText(254).pipe(z.email('Debe ser un correo electrónico válido')),
+  email: requiredText(254).pipe(z.email(EMAIL_MESSAGE)),
   province: requiredText(100),
   municipality: requiredText(100),
   address: z.string().trim().max(255, max(255)),

@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { useAppDispatch } from '@/app/hooks'
+import { StrongText } from '@/shared/components/StrongText'
+import { translator } from '@/shared/i18n'
 import { ConfirmDialog } from '@/shared/ui'
 import { teamApi, useTransferOwnershipMutation } from '../api/teamApi'
 import { transferError } from '../model/teamErrors'
+
+const t = translator('team')
 
 type Props = {
   open: boolean
@@ -38,12 +42,12 @@ export function TransferOwnershipDialog({ open, companyId, companyName, newOwner
   return (
     <ConfirmDialog
       open={open}
-      title="Transferir propiedad"
+      title={t('transferOwnership')}
       description={<>
-        <p>Vas a transferir la propiedad de <strong>{companyName}</strong> a <strong>{newOwnerLabel}</strong>.</p>
-        <p>Dejarás de ser el propietario y pasarás a ser Administrador. Esta acción no se puede deshacer por tu cuenta.</p>
+        <p><StrongText>{t('transferText', { company: companyName, name: newOwnerLabel })}</StrongText></p>
+        <p>{t('transferWarning')}</p>
       </>}
-      confirmLabel="Transferir propiedad"
+      confirmLabel={t('transferOwnership')}
       danger
       confirmText={companyName}
       loading={isLoading}

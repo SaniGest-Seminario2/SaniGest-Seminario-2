@@ -5,20 +5,24 @@ import { z } from 'zod'
 import { useAppDispatch } from '@/app/hooks'
 import { baseApi, isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
+import { EMAIL_MAX, EMAIL_MESSAGE, maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { translator } from '@/shared/i18n'
 import { ROLE_LABELS, type Role } from '@/shared/types/session'
 import { Actions, Alert, Button, Modal, SelectField, TextField } from '@/shared/ui'
 import { useCreateInvitationMutation } from '../api/teamApi'
 import { getAssignableRoles } from '../model/memberPolicy'
 
+const t = translator('team')
+const common = translator('common')
+
 const FIELDS = ['email', 'role'] as const
-const FORBIDDEN = 'No puedes invitar con ese rol.'
-const CONFLICT = 'Ya hay una invitación pendiente para ese correo o la persona ya es miembro.'
-const UNCERTAIN = 'No pudimos confirmar el envío. Revisa la pestaña Invitaciones antes de intentarlo de nuevo.'
+const FORBIDDEN = t('inviteForbidden')
+const CONFLICT = t('inviteConflict')
+const UNCERTAIN = t('inviteUncertain')
 
 const schema = z.object({
-  email: z.string().trim().min(1, 'Es obligatorio').max(254, 'Debe tener como máximo 254 caracteres')
-    .pipe(z.email('Debe ser un correo electrónico válido')),
-  role: z.string().min(1, 'Es obligatorio'),
+  email: z.string().trim().min(1, REQUIRED).max(EMAIL_MAX, maxLengthMessage(EMAIL_MAX)).pipe(z.email(EMAIL_MESSAGE)),
+  role: z.string().min(1, REQUIRED),
 })
 type Form = z.infer<typeof schema>
 
@@ -69,16 +73,16 @@ export function InviteUserDialog({ companyId, actorRole, defaultValues, onClose,
   }
 
   return (
-    <Modal open title="Invitar usuario" onClose={onClose} busy={isLoading}>
+    <Modal open title={t('inviteUser')} onClose={onClose} busy={isLoading}>
       <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate style={{ display: 'grid', gap: 16 }}>
         {formError && <Alert variant="error">{formError}</Alert>}
-        <TextField label="Correo electrónico" placeholder="persona@ejemplo.com" type="email" required autoComplete="off" {...register('email')}
+        <TextField label={common('email')} placeholder={t('emailExample')} type="email" required autoComplete="off" {...register('email')}
           error={errors.email?.message} />
-        <SelectField label="Rol asignado" required options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
+        <SelectField label={t('assignedRole')} required options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
           {...register('role')} error={errors.role?.message} />
         <Actions>
-          <Button variant="secondary" onClick={onClose} disabled={isLoading}>Cancelar</Button>
-          <Button type="submit" loading={isLoading}>Enviar invitación</Button>
+          <Button variant="secondary" onClick={onClose} disabled={isLoading}>{common('cancel')}</Button>
+          <Button type="submit" loading={isLoading}>{t('sendInvitation')}</Button>
         </Actions>
       </form>
     </Modal>

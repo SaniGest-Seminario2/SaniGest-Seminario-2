@@ -1,15 +1,20 @@
 import { useState } from 'react'
 import { getErrorMessage } from '@/shared/api'
+import { StrongText } from '@/shared/components/StrongText'
+import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { Actions, Alert, Button, Modal } from '@/shared/ui'
 import { useConfirmCheckoutMutation } from './api/subscriptionApi'
 import { PLAN_LABELS, type CheckoutBody } from './model/types'
 import styles from './subscription.module.css'
 
+const t = translator('subscription')
+const common = translator('common')
+
 const TEST_CARDS = [
-  { result: 'APPROVED', label: 'Visa terminada en 4242', hint: 'Se aprueba ahora y en cada renovación.' },
-  { result: 'DECLINED', label: 'Visa terminada en 0002', hint: 'El banco la rechaza por fondos insuficientes.' },
-  { result: 'RENEWAL_FAILS', label: 'Mastercard terminada en 0341', hint: 'Se aprueba ahora, pero el banco la rechaza al renovar.' },
+  { result: 'APPROVED', label: t('cardEnding', { brand: 'Visa', last4: '4242' }), hint: t('testApproved') },
+  { result: 'DECLINED', label: t('cardEnding', { brand: 'Visa', last4: '0002' }), hint: t('testDeclined') },
+  { result: 'RENEWAL_FAILS', label: t('cardEnding', { brand: 'Mastercard', last4: '0341' }), hint: t('testRenewalFails') },
 ] as const
 
 type Props = { companyId: number; checkout: CheckoutBody; onPaid: () => void; onClose: () => void }
@@ -25,20 +30,22 @@ export function SimulatedPaymentDialog({ companyId, checkout, onPaid, onClose }:
     const response = await confirm({ companyId, checkoutId: checkout.checkoutId, result: card })
     if (!response.data) return
     if (response.data.approved) onPaid()
-    else setDeclined(response.data.declineReason ?? 'La tarjeta fue rechazada')
+    else setDeclined(response.data.declineReason ?? t('cardDeclined'))
   }
 
   return (
-    <Modal open title="Pagar suscripción" onClose={onClose} busy={isLoading}>
+    <Modal open title={t('paySubscription')} onClose={onClose} busy={isLoading}>
       <form onSubmit={(event) => { event.preventDefault(); void pay() }}>
-        <p>Plan {PLAN_LABELS[checkout.plan]}: <strong>{formatMoney(checkout.amount)}</strong>{checkout.upgrade
-          ? ' ahora, la diferencia por lo que queda del periodo. '
-          : ' al mes. '}</p>
-        <p>Ambiente de pruebas: no se cobra dinero real.</p>
-        {declined && <Alert variant="error" title="Pago rechazado">{declined}. Prueba con otra tarjeta.</Alert>}
+        <p>
+          <StrongText>
+            {t(checkout.upgrade ? 'payUpgrade' : 'payMonthly', { plan: PLAN_LABELS[checkout.plan], amount: formatMoney(checkout.amount) })}
+          </StrongText>
+        </p>
+        <p>{t('testPayment')}</p>
+        {declined && <Alert variant="error" title={t('paymentDeclined')}>{t('tryAnotherCard', { reason: declined })}</Alert>}
         {error && <Alert variant="error">{getErrorMessage(error)}</Alert>}
         <fieldset className={styles.cards} disabled={isLoading}>
-          <legend>Tarjeta</legend>
+          <legend>{t('card')}</legend>
           {TEST_CARDS.map((option) => (
             <label key={option.result}>
               <input type="radio" name="card" value={option.result} checked={card === option.result}
@@ -48,8 +55,8 @@ export function SimulatedPaymentDialog({ companyId, checkout, onPaid, onClose }:
           ))}
         </fieldset>
         <Actions>
-          <Button variant="secondary" onClick={onClose} disabled={isLoading}>Cancelar</Button>
-          <Button type="submit" loading={isLoading} loadingText="Procesando…">Pagar {formatMoney(checkout.amount)}</Button>
+          <Button variant="secondary" onClick={onClose} disabled={isLoading}>{common('cancel')}</Button>
+          <Button type="submit" loading={isLoading} loadingText={t('processing')}>{t('payAmount', { amount: formatMoney(checkout.amount) })}</Button>
         </Actions>
       </form>
     </Modal>

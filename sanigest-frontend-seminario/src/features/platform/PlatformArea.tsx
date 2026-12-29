@@ -10,13 +10,14 @@ import { Button } from '@/shared/ui'
 import { MessageScreen } from '@/shared/ui/screens'
 import { setInPlatform, usePlatformAccess } from './platformAccess'
 
-const t = translator('layout')
+const t = translator('platform')
+const layout = translator('layout')
 
 const PLATFORM_MODULES: readonly AppModule[] = [
-  { to: '/platform/summary', label: t('platformSummary'), icon: faTableCellsLarge },
-  { to: '/platform/companies', label: t('platformCompanies'), icon: faBuilding },
-  { to: '/platform/subscriptions', label: t('platformSubscriptions'), icon: faCreditCard },
-  { to: '/platform/accesses', label: t('platformAccesses'), icon: faClipboardList },
+  { to: '/platform/summary', label: layout('platformSummary'), icon: faTableCellsLarge },
+  { to: '/platform/companies', label: layout('platformCompanies'), icon: faBuilding },
+  { to: '/platform/subscriptions', label: layout('platformSubscriptions'), icon: faCreditCard },
+  { to: '/platform/accesses', label: layout('platformAccesses'), icon: faClipboardList },
 ]
 
 /** Panel de los dueños de SaniGest. Sin el rol responde como una dirección que no existe. */
@@ -31,11 +32,11 @@ export function PlatformArea() {
   if (access === 'none') return <NotFoundPage />
   if (access === 'code-required') {
     return (
-      <MessageScreen title="Falta el código de verificación"
-        message="El panel de plataforma solo se abre con la verificación en dos pasos. Inicia sesión de nuevo y escribe el código de tu teléfono."
+      <MessageScreen title={t('codeTitle')}
+        message={t('codeText')}
         actions={<>
-          <Button onClick={() => void loginWithCode()}>Iniciar sesión de nuevo</Button>
-          <Link to="/welcome">Volver al inicio</Link>
+          <Button onClick={() => void loginWithCode()}>{t('signInAgain')}</Button>
+          <Link to="/welcome">{t('backHome')}</Link>
         </>} />
     )
   }

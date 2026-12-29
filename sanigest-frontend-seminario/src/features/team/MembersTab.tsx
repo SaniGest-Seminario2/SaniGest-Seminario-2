@@ -9,6 +9,7 @@ import {
   ROLE_LABELS, type MembershipStatus, type Role,
 } from '@/shared/types/session'
 import { Can } from '@/features/company/Can'
+import { translator } from '@/shared/i18n'
 import { Alert, Button, DataTable, EmptyState, Pagination, Panel, type Column } from '@/shared/ui'
 import { useGetCompanyQuery, useGetMembersQuery } from './api/teamApi'
 import { InviteUserDialog } from './components/InviteUserDialog'
@@ -21,6 +22,10 @@ import type { MembershipBody } from './model/types'
 import { useActor } from './model/useActor'
 import styles from './team.module.css'
 
+const t = translator('team')
+const common = translator('common')
+const doc = translator('documents')
+
 export const PAGE_SIZE = 20
 const MAX_PAGE = 10_000
 /** Igual que el backend (`q`, máx. 100). */
@@ -28,7 +33,7 @@ const SEARCH_MAX = 100
 const STATUSES: readonly MembershipStatus[] = ['ACTIVE', 'SUSPENDED', 'INACTIVE']
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
 
-const STATUS_FILTER_LABELS: Record<MembershipStatus, string> = { ACTIVE: 'Activos', SUSPENDED: 'Suspendidos', INACTIVE: 'De baja' }
+const STATUS_FILTER_LABELS: Record<MembershipStatus, string> = { ACTIVE: t('activeMembers'), SUSPENDED: t('suspendedMembers'), INACTIVE: common('membershipInactive') }
 
 type Dialog = { kind: MemberAction | 'detail'; member: MembershipBody; display: MemberDisplay }
 
@@ -74,20 +79,20 @@ export function MembersTab() {
 
   const columns: Column<MembershipBody>[] = [
     {
-      key: 'member', header: 'Usuario', render: (m) => {
+      key: 'member', header: t('user'), render: (m) => {
         // El correo tiene su propia columna: aquí solo el nombre.
         const display = memberDisplayName(m, me?.id)
         return <span className={styles.memberName} title={display.title ?? undefined}>{display.name}</span>
       },
     },
     {
-      key: 'email', header: 'Correo',
+      key: 'email', header: common('emailShort'),
       // Nulo si el servicio de usuarios no respondió: el listado se muestra igual.
       render: (m) => m.email ?? <span className={styles.muted}>—</span>,
     },
-    { key: 'role', header: 'Rol', render: (m) => <RoleBadge role={m.role} /> },
-    { key: 'status', header: 'Estado', render: (m) => <MembershipStatusBadge status={m.status} /> },
-    { key: 'joinedAt', header: 'Ingreso', render: (m) => formatDateTime(m.joinedAt) },
+    { key: 'role', header: common('role'), render: (m) => <RoleBadge role={m.role} /> },
+    { key: 'status', header: doc('status'), render: (m) => <MembershipStatusBadge status={m.status} /> },
+    { key: 'joinedAt', header: t('joined'), render: (m) => formatDateTime(m.joinedAt) },
   ]
 
   function open(kind: Dialog['kind'], member: MembershipBody) {
@@ -103,40 +108,40 @@ export function MembersTab() {
   return (
     <Panel className={styles.panel}>
       <div className={styles.panelTitle}>
-        <h2>Usuarios de la empresa</h2>
+        <h2>{t('companyUsers')}</h2>
         <Can permission="MEMBERS_INVITE">
-          <Button onClick={() => { setNotice(null); setInviting(true) }}>+ Invitar usuario</Button>
+          <Button onClick={() => { setNotice(null); setInviting(true) }}>{t('newInvite')}</Button>
         </Can>
       </div>
       <div className={styles.filters}>
-        <SearchFilter label="Buscar usuario" maxLength={SEARCH_MAX} value={q} onChange={(value) => update({ q: value })} />
-        <select aria-label="Estado" value={status ?? ''} onChange={(e) => update({ status: e.target.value })}>
-          <option value="">Activos y suspendidos</option>
+        <SearchFilter label={t('searchUser')} maxLength={SEARCH_MAX} value={q} onChange={(value) => update({ q: value })} />
+        <select aria-label={doc('status')} value={status ?? ''} onChange={(e) => update({ status: e.target.value })}>
+          <option value="">{t('activeOrSuspended')}</option>
           {STATUSES.map((s) => <option key={s} value={s}>{STATUS_FILTER_LABELS[s]}</option>)}
         </select>
-        <select aria-label="Rol" value={role ?? ''} onChange={(e) => update({ role: e.target.value })}>
-          <option value="">Todos los roles</option>
+        <select aria-label={common('role')} value={role ?? ''} onChange={(e) => update({ role: e.target.value })}>
+          <option value="">{t('allRoles')}</option>
           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
         </select>
       </div>
       {notice && <Alert variant="success">{notice}</Alert>}
       <DataTable
         bare
-        caption="Usuarios de la empresa"
+        caption={t('companyUsers')}
         columns={columns}
         rows={data?.items}
         rowKey={(m) => m.membershipId}
         loading={isFetching}
         error={error}
         onRetry={() => void refetch()}
-        emptyState={<EmptyState title={q ? `Ningún miembro coincide con «${q}»` : 'No hay miembros con estos filtros'} />}
-        actions={(m) => <Button variant="secondary" onClick={() => open('detail', m)}>Ver detalle</Button>}
+        emptyState={<EmptyState title={q ? t('noMatch', { query: q }) : t('noMembers')} />}
+        actions={(m) => <Button variant="secondary" onClick={() => open('detail', m)}>{common('viewDetail')}</Button>}
         footer={data && <Pagination page={data} disabled={isFetching} onPageChange={(next) => update({ page: next })} />}
       />
 
       {inviting && (
         <InviteUserDialog companyId={companyId} actorRole={actor?.role} onClose={() => setInviting(false)}
-          onSent={(email) => { setInviting(false); setNotice(`Invitación enviada a ${email}. Vence en 48 horas.`) }} />
+          onSent={(email) => { setInviting(false); setNotice(t('inviteSent', { email })) }} />
       )}
       {dialog?.kind === 'detail' && (
         <MemberDetailModal companyId={companyId} member={dialog.member} display={dialog.display}
@@ -154,7 +159,7 @@ export function MembersTab() {
       {dialog?.kind === 'transferOwnership' && company && (
         <TransferOwnershipDialog open companyId={companyId} companyName={company.name}
           newOwnerUserId={dialog.member.userId} newOwnerLabel={dialog.display.name}
-          onClose={() => setDialog(null)} onTransferred={() => done('Propiedad transferida')} />
+          onClose={() => setDialog(null)} onTransferred={() => done(t('transferred'))} />
       )}
     </Panel>
   )

@@ -1,4 +1,7 @@
+import { translator } from '@/shared/i18n'
 import type { MembershipBody } from './types'
+
+const t = translator('team')
 
 export type MemberDisplay = {
   /** Texto principal. */
@@ -18,8 +21,8 @@ export function memberDisplayName(member: Pick<MembershipBody, 'userId' | 'first
   const fullName = [member.firstName, member.lastName].map((part) => part?.trim()).filter(Boolean).join(' ')
   const email = member.email?.trim() || null
   const isMe = currentUserId !== null && currentUserId !== undefined && currentUserId === member.userId
-  if (fullName) return { name: isMe ? `${fullName} (tú)` : fullName, secondary: email, title: null }
-  if (email) return { name: isMe ? `${email} (tú)` : email, secondary: null, title: null }
-  if (isMe) return { name: 'Tú', secondary: null, title: member.userId }
-  return { name: `Miembro · ${member.userId.slice(0, 8)}`, secondary: null, title: member.userId }
+  if (fullName) return { name: isMe ? t('nameYou', { name: fullName }) : fullName, secondary: email, title: null }
+  if (email) return { name: isMe ? t('nameYou', { name: email }) : email, secondary: null, title: null }
+  if (isMe) return { name: t('you'), secondary: null, title: member.userId }
+  return { name: t('memberId', { id: member.userId.slice(0, 8) }), secondary: null, title: member.userId }
 }

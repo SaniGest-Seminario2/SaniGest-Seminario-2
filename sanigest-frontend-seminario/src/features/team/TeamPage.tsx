@@ -2,7 +2,10 @@ import { Navigate, Outlet } from 'react-router'
 import { useCompanySettingsAccess } from '@/features/company-settings/model/settingsAccess'
 import { usePermission } from '@/features/company/usePermission'
 import { NoAccessPage } from '@/pages/pages'
+import { translator } from '@/shared/i18n'
 import { PageHeader, Tabs, type TabItem } from '@/shared/ui'
+
+const t = translator('team')
 
 export function TeamPage() {
   const canReadCompany = usePermission('COMPANY_READ')
@@ -14,17 +17,17 @@ export function TeamPage() {
   const canReadSubscription = usePermission('SUBSCRIPTION_READ')
   // Orden de la maqueta: Mi empresa · Configuración · Usuarios · Invitaciones. Comprobantes y Suscripción se añadieron después.
   const tabs: TabItem[] = [
-    ...(canReadCompany ? [{ to: '/team/company', label: 'Mi empresa' }] : []),
-    ...(canReadSettings ? [{ to: '/team/settings', label: 'Configuración' }] : []),
-    ...(canReadReceipts ? [{ to: '/team/receipts', label: 'Comprobantes' }] : []),
-    ...(canReadSubscription ? [{ to: '/team/subscription', label: 'Suscripción' }] : []),
-    ...(canReadMembers ? [{ to: '/team/members', label: 'Usuarios' }] : []),
-    ...(canReadInvitations ? [{ to: '/team/invitations', label: 'Invitaciones' }] : []),
+    ...(canReadCompany ? [{ to: '/team/company', label: t('myCompany') }] : []),
+    ...(canReadSettings ? [{ to: '/team/settings', label: t('settings') }] : []),
+    ...(canReadReceipts ? [{ to: '/team/receipts', label: t('receipts') }] : []),
+    ...(canReadSubscription ? [{ to: '/team/subscription', label: t('subscription') }] : []),
+    ...(canReadMembers ? [{ to: '/team/members', label: t('users') }] : []),
+    ...(canReadInvitations ? [{ to: '/team/invitations', label: t('invitations') }] : []),
   ]
   return (
     <>
-      <PageHeader title="Empresa y equipo" description="Administra tu organización y sus accesos." />
-      <Tabs label="Empresa y equipo" items={tabs}>
+      <PageHeader title={t('title')} description={t('description')} />
+      <Tabs label={t('title')} items={tabs}>
         <Outlet />
       </Tabs>
     </>

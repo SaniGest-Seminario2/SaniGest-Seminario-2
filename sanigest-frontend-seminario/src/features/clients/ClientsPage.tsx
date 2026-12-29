@@ -15,6 +15,7 @@ import { filingState, FORM_LABELS, FORM_PATHS, formDueDate, TAX_FORMS, type Fili
 import { useReportMonth } from '@/features/reports/model/useReportMonth'
 import { MonthPicker } from '@/features/reports/TaxReport'
 import { useGetMyCompaniesQuery, useGetMyInvitationsQuery } from '@/features/session/sessionApi'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import type { MyCompanyBody } from '@/shared/types/session'
@@ -22,14 +23,17 @@ import { Alert, Badge, Button, DataTable, PageHeader, Pagination, TextField, typ
 import styles from './Clients.module.css'
 import { clientsOf } from './model/useClients'
 
-export const CLIENTS_TITLE = 'Mis clientes'
+const t = translator('clients')
+const common = translator('common')
+
+const CLIENTS_TITLE = translator('layout')('myClients')
 /** Cada cliente son seis consultas: se piden solo las de la página visible. */
 export const PAGE_SIZE = 10
 const FRESH = { refetchOnMountOrArgChange: true } as const
 
 const STATES: Readonly<Record<FilingState, { tone: 'success' | 'warning' | 'danger' | 'neutral'; label: string }>> = {
-  FILED: { tone: 'success', label: 'Presentado' }, PENDING: { tone: 'warning', label: 'Pendiente' },
-  OVERDUE: { tone: 'danger', label: 'Vencido' }, IN_PROGRESS: { tone: 'neutral', label: 'Mes en curso' },
+  FILED: { tone: 'success', label: t('filed') }, PENDING: { tone: 'warning', label: t('pending') },
+  OVERDUE: { tone: 'danger', label: t('overdue') }, IN_PROGRESS: { tone: 'neutral', label: t('inProgress') },
 }
 
 const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -59,15 +63,15 @@ export function ClientsPage() {
   }
   const columns: readonly Column<MyCompanyBody>[] = [
     {
-      key: 'company', header: 'Empresa',
+      key: 'company', header: t('company'),
       render: (c) => (
         <div className={styles.cell}>
           <strong>{c.companyName}</strong>
-          <Button variant="link" aria-label={`Entrar a ${c.companyName}`} onClick={() => open(c, '/')}>Entrar</Button>
+          <Button variant="link" aria-label={t('enterCompany', { company: c.companyName })} onClick={() => open(c, '/')}>{t('enter')}</Button>
         </div>
       ),
     },
-    { key: 'month', header: 'Mes', render: (c) => <ClosingCell client={c} month={month} onOpen={() => open(c, '/reports/month-closing')} /> },
+    { key: 'month', header: t('month'), render: (c) => <ClosingCell client={c} month={month} onOpen={() => open(c, '/reports/month-closing')} /> },
     ...TAX_FORMS.map((form): Column<MyCompanyBody> => ({
       key: form, header: FORM_LABELS[form],
       render: (c) => (
@@ -78,27 +82,28 @@ export function ClientsPage() {
   ]
   return (
     <div className={styles.page}>
-      <PageHeader title={CLIENTS_TITLE} description="Qué falta por declarar en cada empresa que llevas como contador." />
+      <PageHeader title={CLIENTS_TITLE} description={common('clientsDescription')} />
       {pending > 0 && (
         <Alert>
-          {pending === 1 ? 'Tienes 1 invitación pendiente.' : `Tienes ${pending} invitaciones pendientes.`} <Link to="/invitations">Ver invitaciones</Link>
+          {common('pendingInvitations', { count: pending })} <Link to="/invitations">{t('seeInvitations')}</Link>
         </Alert>
       )}
       <div className={styles.toolbar}>
         <MonthPicker month={month} onChange={selectMonth} />
         <div className={styles.search}>
-          <TextField label="Buscar cliente" type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
+          <TextField label={t('searchClient')} type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
         </div>
       </div>
       <p className={styles.note}>
-        De {monthLabel(month)}: el 606, el 607 y el 608 vencen el {formatBusinessDate(formDueDate('606', month))}, y el IT-1 el{' '}
-        {formatBusinessDate(formDueDate('IT1', month))}.
+        {t('dueNote', {
+          month: monthLabel(month), due: formatBusinessDate(formDueDate('606', month)), dueIt1: formatBusinessDate(formDueDate('IT1', month)),
+        })}
       </p>
       <DataTable caption={CLIENTS_TITLE} columns={columns} rows={found.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)}
-        rowKey={(c) => String(c.companyId)} emptyState={<p>Ningún cliente coincide con la búsqueda.</p>}
+        rowKey={(c) => String(c.companyId)} emptyState={<p>{t('noMatch')}</p>}
         footer={<Pagination page={{ page: current, size: PAGE_SIZE, totalElements: found.length, totalPages }} onPageChange={setPage} />} />
       <p className={styles.note}>
-        El resultado del IT-1 es el del borrador de cada empresa: incluye lo que hayas guardado en él, como aduanas o retenciones de tarjetas.
+        {t('it1Note')}
       </p>
       {marking && (
         <MarkFiledDialog companyId={marking.client.companyId} companyName={marking.client.companyName} month={month} form={marking.form}
@@ -114,9 +119,9 @@ type CellQuery = { error?: unknown; isFetching: boolean; refetch: () => unknown 
 function Loaded<T>({ query, data, children }: { query: CellQuery; data: T | undefined; children: (data: T) => ReactNode }) {
   if (data !== undefined) return <>{children(data)}</>
   if (query.error && !query.isFetching) {
-    return <small>No disponible. <Button variant="link" onClick={() => void query.refetch()}>Reintentar</Button></small>
+    return <small>{t('unavailable')} <Button variant="link" onClick={() => void query.refetch()}>{common('retry')}</Button></small>
   }
-  return <small>Cargando…</small>
+  return <small>{common('loading')}</small>
 }
 
 function ClosingCell({ client, month, onOpen }: { client: MyCompanyBody; month: string; onOpen: () => void }) {
@@ -124,9 +129,9 @@ function ClosingCell({ client, month, onOpen }: { client: MyCompanyBody; month: 
   return (
     <div className={styles.cell}>
       <Loaded query={query} data={query.currentData}>
-        {({ closedThrough }) => (closedThrough !== null && closedThrough >= endOfMonth(month) ? <Badge tone="success">Cerrado</Badge> : <Badge>Abierto</Badge>)}
+        {({ closedThrough }) => (closedThrough !== null && closedThrough >= endOfMonth(month) ? <Badge tone="success">{t('closed')}</Badge> : <Badge>{t('open')}</Badge>)}
       </Loaded>
-      <Button variant="link" aria-label={`Ver cierre de ${client.companyName}`} onClick={onOpen}>Ver cierre</Button>
+      <Button variant="link" aria-label={t('seeClosingOf', { company: client.companyName })} onClick={onOpen}>{t('seeClosing')}</Button>
     </div>
   )
 }
@@ -148,7 +153,7 @@ function FormCell({ client, month, form, onOpen, onMark }: FormCellProps) {
             <>
               <Badge tone={STATES[state].tone}>{STATES[state].label}{filing && ` ${formatBusinessDate(filing.filedOn)}`}</Badge>
               {(state === 'PENDING' || state === 'OVERDUE') && (
-                <Button variant="link" aria-label={`${MARK_FILED} el ${label} de ${client.companyName}`} onClick={onMark}>{MARK_FILED}</Button>
+                <Button variant="link" aria-label={t('markFiledOf', { form: label, company: client.companyName })} onClick={onMark}>{MARK_FILED}</Button>
               )}
             </>
           )
@@ -157,7 +162,7 @@ function FormCell({ client, month, form, onOpen, onMark }: FormCellProps) {
       {form === '606' && <Problems606 {...params} />}
       {form === '607' && <Problems607 {...params} />}
       {form === 'IT1' && <It1Result {...params} />}
-      <Button variant="link" aria-label={`Ver ${label} de ${client.companyName}`} onClick={onOpen}>Ver {label}</Button>
+      <Button variant="link" aria-label={t('seeFormOf', { form: label, company: client.companyName })} onClick={onOpen}>{t('seeForm', { form: label })}</Button>
     </div>
   )
 }
@@ -167,9 +172,9 @@ type Checked = { taxId: string | null; rows: readonly { problems: readonly unkno
 
 function Problems({ taxId, rows }: Checked) {
   const count = rows.filter((r) => r.problems.length > 0).length
-  if (taxId === null) return <Badge tone="danger">Falta su RNC</Badge>
-  if (count > 0) return <Badge tone="warning">{count} con problemas</Badge>
-  return <small>{rows.length === 0 ? 'Sin comprobantes' : 'Sin problemas'}</small>
+  if (taxId === null) return <Badge tone="danger">{t('missingTaxId')}</Badge>
+  if (count > 0) return <Badge tone="warning">{t('withProblems', { n: count })}</Badge>
+  return <small>{rows.length === 0 ? t('noReceipts') : t('noProblems')}</small>
 }
 
 function Problems606(params: Params) {
@@ -185,9 +190,9 @@ function Problems607(params: Params) {
 /** Puede haber saldo a favor y, aparte, retenciones a proveedores que pagar. */
 function it1Result({ newCredit, total }: It1): string[] {
   const lines = [
-    ...(Number(total) > 0 ? [`A pagar ${formatMoney(total)}`] : []), ...(Number(newCredit) > 0 ? [`Saldo a favor ${formatMoney(newCredit)}`] : []),
+    ...(Number(total) > 0 ? [t('toPay', { amount: formatMoney(total) })] : []), ...(Number(newCredit) > 0 ? [t('credit', { amount: formatMoney(newCredit) })] : []),
   ]
-  return lines.length > 0 ? lines : ['Nada que pagar']
+  return lines.length > 0 ? lines : [t('nothingToPay')]
 }
 
 function It1Result(params: Params) {

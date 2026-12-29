@@ -1,3 +1,7 @@
+import { translator } from '@/shared/i18n'
+
+const t = translator('subscription')
+
 /** Contrato: docs/subscriptions.md del backend. */
 export type PlanCode = 'BASIC' | 'PRO'
 export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'READ_ONLY' | 'CANCELED' | 'SUSPENDED'
@@ -64,31 +68,31 @@ const DAY_MS = 86_400_000
 export const trialDaysLeft = (subscription: Pick<SubscriptionBody, 'periodEnd'>, now: number) =>
   Math.max(0, Math.ceil((Date.parse(subscription.periodEnd) - now) / DAY_MS))
 
-export const PLAN_LABELS: Readonly<Record<PlanCode, string>> = { BASIC: 'Básico', PRO: 'Pro' }
+export const PLAN_LABELS: Readonly<Record<PlanCode, string>> = { BASIC: t('basic'), PRO: 'Pro' }
 
 /** Lo que tienen los dos planes: el Básico opera el negocio completo. */
-export const IN_BOTH_PLANS = 'ventas, facturas con NCF, facturación electrónica, caja, inventario, compras, cobros, pagos, dashboard, roles y exportar a CSV'
+export const IN_BOTH_PLANS = t('features')
 
 export const PLAN_EXTRAS: Readonly<Record<PlanCode, readonly string[]>> = {
-  BASIC: ['Todo lo necesario para operar el negocio'],
+  BASIC: [t('basicExtra')],
   PRO: [
-    'Proyección de ventas del mes',
-    'Alertas: caídas de ventas y clientes que dejaron de comprar',
-    'Factura por correo al cliente al emitirla',
-    'Recordatorios de cobro por correo',
-    'Conciliación bancaria con el estado de cuenta de tu banco',
+    t('proForecast'),
+    t('proAlerts'),
+    t('proEmail'),
+    t('proReminders'),
+    t('proReconciliation'),
   ],
 }
 
 export const STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
-  TRIAL: 'Prueba gratis',
-  ACTIVE: 'Activa',
-  PAST_DUE: 'Pago pendiente',
-  READ_ONLY: 'Solo lectura',
-  CANCELED: 'Cancelada',
-  SUSPENDED: 'Suspendida',
+  TRIAL: t('trial'),
+  ACTIVE: t('active'),
+  PAST_DUE: t('pastDue'),
+  READ_ONLY: t('readOnly'),
+  CANCELED: t('canceled'),
+  SUSPENDED: t('suspended'),
 }
 
 /** No se arregla pagando: la reactiva SaniGest. */
 export const suspendedText = ({ suspensionReason }: Pick<SubscriptionBody, 'suspensionReason'>) =>
-  `${suspensionReason ? `Motivo: ${suspensionReason.replace(/\.$/, '')}. ` : ''}Puedes consultar y exportar los datos, pero no registrar nada nuevo ni pagar.`
+  `${suspensionReason ? `${t('suspendedReason', { reason: suspensionReason.replace(/\.$/, '') })} ` : ''}${t('suspendedText')}`

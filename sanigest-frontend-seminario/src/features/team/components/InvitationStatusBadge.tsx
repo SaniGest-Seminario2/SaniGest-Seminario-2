@@ -1,12 +1,15 @@
+import { translator } from '@/shared/i18n'
 import { StatusBadge } from '@/shared/ui'
 import type { InvitationStatus } from '../model/types'
 
+const t = translator('team')
+
 const INVITATION_STATUS_LABELS: Readonly<Record<InvitationStatus, string>> = {
-  PENDING: 'Pendiente',
-  ACCEPTED: 'Aceptada',
-  EXPIRED: 'Vencida',
-  REVOKED: 'Revocada',
-  DECLINED: 'Rechazada',
+  PENDING: t('pending'),
+  ACCEPTED: t('accepted'),
+  EXPIRED: t('expired'),
+  REVOKED: t('revoked'),
+  DECLINED: t('declined'),
 }
 
 const VARIANTS: Readonly<Record<InvitationStatus, 'pending' | 'success' | 'neutral'>> = {

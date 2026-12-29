@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { signIn, type SignInMode } from '@/features/auth/keycloak'
+import { translator } from '@/shared/i18n'
 import { Alert, AuthLayout, Button } from '@/shared/ui'
 
-const FAILED = 'No fue posible conectar con el servicio de autenticación. Inténtalo de nuevo.'
+const t = translator('onboarding')
+
+const FAILED = t('authFailed')
 
 /**
  * Primera pantalla al abrir el enlace del correo, antes de ir a Keycloak: quien no tiene cuenta debe poder crearla sin
@@ -23,11 +26,11 @@ export function InvitationLanding() {
   }
 
   return (
-    <AuthLayout title="Te invitaron a una empresa" subtitle="Entra con el mismo correo en el que recibiste la invitación."
+    <AuthLayout title={t('landingTitle')} subtitle={t('landingSubtitle')}
       actions={<>
-        <Button loading={pending === 'register'} disabled={pending !== null} onClick={() => go('register')}>Crear cuenta</Button>
+        <Button loading={pending === 'register'} disabled={pending !== null} onClick={() => go('register')}>{t('createAccount')}</Button>
         <Button variant="secondary" loading={pending === 'login'} disabled={pending !== null} onClick={() => go('login')}>
-          Ya tengo cuenta
+          {t('haveAccount')}
         </Button>
       </>}>
       {failed && <Alert variant="error">{FAILED}</Alert>}

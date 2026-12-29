@@ -3,6 +3,7 @@ import { useLocation, useParams } from 'react-router'
 import { PLAN_LABELS, type SubscriptionPaymentBody } from '@/features/subscription/model/types'
 import { NotFoundPage } from '@/pages/pages'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
 import { formatDate } from '@/shared/lib/formatDate'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
@@ -14,6 +15,10 @@ import styles from './platform.module.css'
 import { useOpenPlatformCompanyMutation } from './platformApi'
 import { PlatformStatusBadge } from './PlatformStatusBadge'
 import { REASON_MAX, REASON_MIN, type PlatformCompanyDetail } from './types'
+
+const t = translator('platform')
+const common = translator('common')
+const doc = translator('documents')
 
 const LIST = '/platform/companies'
 
@@ -33,16 +38,16 @@ function PlatformCompanyPage({ companyId }: { companyId: number }) {
   const valid = reason.trim().length >= REASON_MIN
   return (
     <>
-      <PageHeader title="Ficha de la empresa" actions={<LinkButton to={listPath}>Volver al listado</LinkButton>} />
+      <PageHeader title={t('companyRecord')} actions={<LinkButton to={listPath}>{common('backToList')}</LinkButton>} />
       {detail ? <CompanyCard detail={detail} onChange={setChanged} /> : (
         <Panel className={styles.reason}>
           <form onSubmit={(event) => { event.preventDefault(); if (valid) void open({ companyId, reason: reason.trim() }) }}>
             {error && <Alert variant="error">{getErrorMessage(error)}</Alert>}
-            <h2>¿Por qué necesitas ver esta empresa?</h2>
-            <p>Queda en el registro de accesos con tu correo y la fecha.</p>
-            <TextAreaField label="Motivo" required rows={3} maxLength={REASON_MAX} value={reason}
-              placeholder="Ej.: reclamó un cobro duplicado" onChange={(event) => setReason(event.target.value)} />
-            <Button type="submit" loading={isLoading} disabled={!valid}>Ver ficha</Button>
+            <h2>{t('whyOpen')}</h2>
+            <p>{t('whyOpenText')}</p>
+            <TextAreaField label={doc('reason')} required rows={3} maxLength={REASON_MAX} value={reason}
+              placeholder={t('openExample')} onChange={(event) => setReason(event.target.value)} />
+            <Button type="submit" loading={isLoading} disabled={!valid}>{common('viewRecord')}</Button>
           </form>
         </Panel>
       )}
@@ -61,29 +66,29 @@ function CompanyCard({ detail: { company: c, legalName, email, payments }, onCha
         <PlatformStatusBadge status={c.status} />
       </div>
       <DetailList items={[
-        { label: 'Razón social', value: legalName },
+        { label: common('legalName'), value: legalName },
         { label: taxIdLabel(c.taxId), value: formatTaxId(c.taxId) },
-        { label: 'Correo de contacto', value: email },
-        { label: 'Registrada', value: formatDate(c.createdAt) },
-        { label: 'Última actividad', value: formatActivity(c) },
-        { label: 'Plan', value: PLAN_LABELS[c.plan] },
-        ...(c.complimentary ? [{ label: 'Cobro', value: 'Sin costo: no vence ni se cobra' }] : [
-          { label: c.paid ? 'Fin del periodo' : 'Fin de la prueba', value: formatDate(c.periodEnd) },
+        { label: t('contactEmail'), value: email },
+        { label: t('registeredOn'), value: formatDate(c.createdAt) },
+        { label: t('lastActivity'), value: formatActivity(c) },
+        { label: common('plan'), value: PLAN_LABELS[c.plan] },
+        ...(c.complimentary ? [{ label: t('billing'), value: t('freeForever') }] : [
+          { label: c.paid ? t('periodEnd') : t('trialEnd'), value: formatDate(c.periodEnd) },
         ]),
         ...(c.complimentary || c.status === 'SUSPENDED' ? [] : [
-          { label: 'Queda en solo lectura', value: c.autoRenew && c.failedRenewals === 0 ? 'Si falla la renovación' : formatDate(c.blockedAt) },
-          { label: 'Renovación automática', value: c.autoRenew ? 'Sí' : 'No' },
+          { label: t('becomesReadOnly'), value: c.autoRenew && c.failedRenewals === 0 ? t('ifRenewalFails') : formatDate(c.blockedAt) },
+          { label: t('autoRenewal'), value: c.autoRenew ? common('yes') : common('no') },
         ]),
-        ...(c.failedRenewals > 0 ? [{ label: 'Cobros rechazados', value: String(c.failedRenewals) }] : []),
-        { label: 'Usuarios activos', value: formatUsage(c.users) },
-        { label: 'Facturas este mes', value: formatUsage(c.invoices) },
-        { label: 'Preguntas al asistente este mes', value: formatUsage(c.assistantQuestions) },
+        ...(c.failedRenewals > 0 ? [{ label: t('declinedPayments'), value: String(c.failedRenewals) }] : []),
+        { label: t('activeUsers'), value: formatUsage(c.users) },
+        { label: t('invoicesThisMonth'), value: formatUsage(c.invoices) },
+        { label: t('questionsThisMonth'), value: formatUsage(c.assistantQuestions) },
       ]} />
       <CompanyActions company={c} onChange={onChange} />
-      <h3 className={styles.heading}>Últimos cobros</h3>
+      <h3 className={styles.heading}>{t('lastPayments')}</h3>
       {payments.length === 0
-        ? <p>Todavía no se le ha cobrado.</p>
-        : <DataTable caption="Últimos cobros" columns={PAYMENT_COLUMNS} rows={payments} rowKey={(p: SubscriptionPaymentBody) => p.id} />}
+        ? <p>{t('neverCharged')}</p>
+        : <DataTable caption={t('lastPayments')} columns={PAYMENT_COLUMNS} rows={payments} rowKey={(p: SubscriptionPaymentBody) => p.id} />}
     </Panel>
   )
 }

@@ -3,10 +3,14 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { Alert, Button, Spinner } from '@/shared/ui'
 import { useGetAssistantCapabilitiesQuery } from './api/assistantApi'
 import { MAX_QUESTION, type Exchange, type Suggestion, type Topic } from './model/types'
 import styles from './Assistant.module.css'
+
+const t = translator('assistant')
+const common = translator('common')
 
 type PanelProps = {
   id: string
@@ -68,17 +72,17 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
   return (
     <section id={id} role="dialog" aria-labelledby={titleId} className={styles.panel} onKeyDown={onPanelKeyDown}>
       <header className={styles.header}>
-        <h2 id={titleId}>Asistente</h2>
+        <h2 id={titleId}>{t('title')}</h2>
         <button type="button" className={styles.iconButton} aria-pressed={showTopics} onClick={() => setShowTopics((v) => !v)}>
-          <FontAwesomeIcon icon={faCircleQuestion} aria-hidden="true" /> ¿Qué puedo preguntar?
+          <FontAwesomeIcon icon={faCircleQuestion} aria-hidden="true" /> {t('whatToAsk')}
         </button>
         {!empty && (
-          <button type="button" className={styles.iconButton} aria-label="Nueva conversación" title="Nueva conversación"
+          <button type="button" className={styles.iconButton} aria-label={t('newConversation')} title={t('newConversation')}
             disabled={busy} onClick={onClear}>
             <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
           </button>
         )}
-        <button type="button" className={styles.iconButton} aria-label="Cerrar asistente" onClick={onClose}>
+        <button type="button" className={styles.iconButton} aria-label={t('close')} onClick={onClose}>
           <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
         </button>
       </header>
@@ -87,19 +91,19 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
         {isLoading && <Spinner />}
         {error && !data && (
           <Alert variant="error">
-            {getErrorMessage(error)} <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+            {getErrorMessage(error)} <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
           </Alert>
         )}
-        {data && !available && <Alert>El asistente no está disponible en este momento.</Alert>}
+        {data && !available && <Alert>{t('unavailable')}</Alert>}
         {data && (showTopics
           ? <Topics topics={data.topics} disabled={busy || !available} onChoose={choose} />
           : empty && (
             <div className={styles.welcome}>
-              <p>Hola. Respondo preguntas sobre los datos de tu empresa, según lo que permite tu rol.</p>
+              <p>{t('welcome')}</p>
               <Suggestions items={data.starters} disabled={busy || !available} onChoose={choose} />
             </div>
           ))}
-        <div role="log" aria-label="Conversación" hidden={showTopics || empty}>
+        <div role="log" aria-label={t('conversation')} hidden={showTopics || empty}>
           {exchanges.map((exchange) => (
             <Message key={exchange.id} exchange={exchange} busy={busy} onChoose={choose} onNavigate={closeOnSmallScreen(onClose)}
               onRetry={() => onAsk(exchange.question, exchange.id)} />
@@ -109,14 +113,13 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
       </div>
 
       <form className={styles.composer} onSubmit={(event) => { event.preventDefault(); submit(draft) }}>
-        <textarea ref={inputRef} rows={2} value={draft} maxLength={MAX_QUESTION} aria-label="Tu pregunta"
-          placeholder="Escribe tu pregunta…" onChange={(event) => setDraft(event.target.value)} onKeyDown={onInputKeyDown} />
-        <button type="submit" className={styles.send} aria-label="Enviar pregunta" disabled={busy || !available || !draft.trim()}>
+        <textarea ref={inputRef} rows={2} value={draft} maxLength={MAX_QUESTION} aria-label={t('yourQuestion')}
+          placeholder={t('typeQuestion')} onChange={(event) => setDraft(event.target.value)} onKeyDown={onInputKeyDown} />
+        <button type="submit" className={styles.send} aria-label={t('send')} disabled={busy || !available || !draft.trim()}>
           <FontAwesomeIcon icon={faArrowUp} aria-hidden="true" />
         </button>
         <small>
-          Responde una IA de un proveedor externo: confirma los datos importantes en su pantalla y no escribas cédulas ni
-          datos de contacto.
+          {t('warning')}
         </small>
       </form>
     </section>
@@ -143,7 +146,7 @@ function Suggestions({ items, disabled, onChoose }: ChooseProps & { items: reado
 function Topics({ topics, ...choose }: ChooseProps & { topics: readonly Topic[] }) {
   return (
     <div className={styles.topics}>
-      <p>Con tu rol puedes preguntar sobre:</p>
+      <p>{t('topics')}</p>
       {topics.map((topic) => (
         <section key={topic.id} aria-label={topic.name}>
           <h3>{topic.name}</h3>
@@ -165,14 +168,14 @@ type MessageProps = {
 function Message({ exchange: { question, answer, error }, busy, onChoose, onNavigate, onRetry }: MessageProps) {
   return (
     <>
-      <p className={styles.question}><span className="visually-hidden">Tú: </span>{question}</p>
-      {!answer && !error && <p className={styles.pending}><Spinner decorative /> Consultando…</p>}
+      <p className={styles.question}><span className="visually-hidden">{t('you')} </span>{question}</p>
+      {!answer && !error && <p className={styles.pending}><Spinner decorative /> {t('thinking')}</p>}
       {error && (
-        <Alert variant="error">{error} <Button variant="link" disabled={busy} onClick={onRetry}>Reintentar</Button></Alert>
+        <Alert variant="error">{error} <Button variant="link" disabled={busy} onClick={onRetry}>{common('retry')}</Button></Alert>
       )}
       {answer && (
         <div className={styles.answer} data-outcome={answer.outcome}>
-          <span className="visually-hidden">Asistente: </span>
+          <span className="visually-hidden">{t('answerFrom')} </span>
           <p>{answer.answer}</p>
           {answer.links.length > 0 && (
             <ul className={styles.links}>
@@ -181,7 +184,7 @@ function Message({ exchange: { question, answer, error }, busy, onChoose, onNavi
           )}
           {answer.suggestions.length > 0 && (
             <>
-              <p className={styles.hint}>Puedes preguntarme:</p>
+              <p className={styles.hint}>{t('youCanAsk')}</p>
               <Suggestions items={answer.suggestions} disabled={busy} onChoose={onChoose} />
             </>
           )}

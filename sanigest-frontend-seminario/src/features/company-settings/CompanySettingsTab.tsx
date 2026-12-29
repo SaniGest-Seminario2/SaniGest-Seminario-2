@@ -7,11 +7,13 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { NoAccessPage, NotFoundPage } from '@/pages/pages'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { featureFlags } from '@/shared/config/env'
+import { StrongText } from '@/shared/components/StrongText'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import {
   Actions, Alert, Button, CheckboxField, ConfirmDialog, Panel, SelectField, Spinner, Tabs, TextField, type TabItem,
 } from '@/shared/ui'
 import { InvoiceEmailPlanNote } from '@/features/subscription/InvoiceEmailPlanNote'
+import { translator } from '@/shared/i18n'
 import { useGetCompanySettingsQuery, useUpdateCompanySettingsMutation } from './api/companySettingsApi'
 import { MESSAGES } from './model/messages'
 import {
@@ -26,9 +28,11 @@ import { useCompanySettingsAccess } from './model/settingsAccess'
 import { RECEIPT_TYPES, SECTION_LABELS, SETTINGS_SECTIONS, type CompanySettingsBody, type SettingsSection } from './model/types'
 import styles from './CompanySettingsTab.module.css'
 
-const RECEIPTS_NOTE = 'Son los que se ofrecen al facturar. Sin marcar ninguno se ofrecen todos. La nota de crédito siempre está disponible, '
-  + 'y los rangos de la DGII se cargan en Comprobantes.'
-const STOCK_NOTE = 'SaniGest no deja facturar más de lo que hay en existencia, y calcula el costo de lo vendido por promedio ponderado.'
+const t = translator('company')
+const common = translator('common')
+const doc = translator('documents')
+
+const TIMEZONE = 'America/Santo_Domingo'
 
 /** Ruta `/team/settings`: con el flag apagado la ruta no existe. */
 export function CompanySettingsRoute() {
@@ -46,7 +50,7 @@ export function CompanySettingsTab() {
 
   let content
   if (isLoading) {
-    content = <Spinner label="Cargando configuración…" />
+    content = <Spinner label={t('loading')} />
   } else if (isApiError(error) && error.status === 404) {
     // Contrato propuesto: hasta que el backend lo implemente, el gateway responde 404.
     content = <Alert variant="info">{MESSAGES.notAvailable}</Alert>
@@ -54,7 +58,7 @@ export function CompanySettingsTab() {
     content = (
       <Alert variant="error">
         <p>{getErrorMessage(error)}</p>
-        <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+        <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
       </Alert>
     )
   } else {
@@ -64,8 +68,8 @@ export function CompanySettingsTab() {
 
   return (
     <Panel className={styles.panel}>
-      <h2>Configuración de empresa</h2>
-      <p className={styles.muted}>Preferencias de la empresa.</p>
+      <h2>{t('title')}</h2>
+      <p className={styles.muted}>{t('description')}</p>
       {content}
     </Panel>
   )
@@ -266,13 +270,13 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
   const subtabs: TabItem[] = SETTINGS_SECTIONS.map((s) => {
     const withErrors = errors[s] !== undefined
     const withChanges = hasTrue(dirtyFields[s])
-    const suffix = `${withErrors ? ' (con errores)' : ''}${withChanges ? ' (con cambios sin guardar)' : ''}`
+    const name = { section: SECTION_LABELS[s] }
     return {
       to: `?section=${s}`,
       label: SECTION_LABELS[s],
       active: s === section,
       replace: true,
-      ariaLabel: suffix ? `${SECTION_LABELS[s]}${suffix}` : undefined,
+      ariaLabel: withErrors ? t(withChanges ? 'tabBoth' : 'tabErrors', name) : withChanges ? t('tabChanges', name) : undefined,
       marker: withErrors || withChanges
         ? <span className={`${styles.dot} ${withErrors ? styles.dotError : styles.dotDirty}`} aria-hidden="true" />
         : undefined,
@@ -288,70 +292,68 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
 
   return (
     <>
-      <Tabs label="Configuración" variant="pills" items={subtabs}>
+      <Tabs label={t('settings')} variant="pills" items={subtabs}>
         <form className={styles.form} onSubmit={(event) => void handleSubmit(onValid, onInvalid)(event)} noValidate>
           <fieldset className={styles.fieldset} disabled={!canUpdate || !editing || reloading}>
             <section {...sectionProps('general')}>
-              <h3 className={styles.sectionTitle}>General</h3>
+              <h3 className={styles.sectionTitle}>{t('general')}</h3>
               <div className={styles.grid}>
-                <SelectField label="Idioma" required options={LANGUAGE_OPTIONS} error={err('general.language')} {...register('general.language')} />
+                <SelectField label={t('language')} required options={LANGUAGE_OPTIONS} error={err('general.language')} {...register('general.language')} />
                 {/* El contrato solo admite esta zona: se muestra, pero no se edita. */}
-                <TextField label="Zona horaria" placeholder="America/Santo_Domingo" readOnly error={err('general.timezone')} {...register('general.timezone')} />
-                <SelectField label="Inicio ejercicio fiscal" required options={FISCAL_YEAR_OPTIONS} error={err('general.fiscalYearStartMonth')}
+                <TextField label={t('timezone')} placeholder={TIMEZONE} readOnly error={err('general.timezone')} {...register('general.timezone')} />
+                <SelectField label={t('fiscalYearStart')} required options={FISCAL_YEAR_OPTIONS} error={err('general.fiscalYearStartMonth')}
                   {...register('general.fiscalYearStartMonth', numeric)} />
-                <SelectField label="Decimales" required options={QUANTITY_DECIMALS_OPTIONS} error={err('general.quantityDecimals')}
+                <SelectField label={t('decimals')} required options={QUANTITY_DECIMALS_OPTIONS} error={err('general.quantityDecimals')}
                   {...register('general.quantityDecimals', numeric)} />
               </div>
             </section>
 
             <section {...sectionProps('fiscal')}>
-              <h3 className={styles.sectionTitle}>Fiscal</h3>
+              <h3 className={styles.sectionTitle}>{t('fiscal')}</h3>
               <div className={styles.grid}>
-                <SelectField label="Tasa general ITBIS" required options={ITBIS_OPTIONS} error={err('fiscal.itbisRate')} {...register('fiscal.itbisRate')} />
-                <SelectField label="Modalidad de facturación" required options={INVOICING_OPTIONS} error={err('fiscal.invoicingMode')} {...register('fiscal.invoicingMode')} />
+                <SelectField label={t('itbisRate')} required options={ITBIS_OPTIONS} error={err('fiscal.itbisRate')} {...register('fiscal.itbisRate')} />
+                <SelectField label={t('invoicingMode')} required options={INVOICING_OPTIONS} error={err('fiscal.invoicingMode')} {...register('fiscal.invoicingMode')} />
                 <fieldset className={styles.choices}>
-                  <legend>Comprobantes que emites</legend>
+                  <legend>{t('receiptTypes')}</legend>
                   {RECEIPT_TYPES.map((type) => (
                     <CheckboxField key={type} label={`${type} · ${RECEIPT_TYPE_LABELS[type]}`} value={type} {...register('fiscal.enabledReceiptTypes')} />
                   ))}
                   {err('fiscal.enabledReceiptTypes') && <p className={styles.choicesError} role="alert">{err('fiscal.enabledReceiptTypes')}</p>}
                 </fieldset>
               </div>
-              <p className={styles.note}>{RECEIPTS_NOTE}</p>
+              <p className={styles.note}>{t('receiptsNote')}</p>
             </section>
 
             <section {...sectionProps('finance')}>
-              <h3 className={styles.sectionTitle}>Finanzas</h3>
+              <h3 className={styles.sectionTitle}>{t('finance')}</h3>
               <div className={styles.grid}>
-                <SelectField label="Plazo habitual de crédito" required options={creditTermOptions(initial.finance.defaultCreditTermDays)}
+                <SelectField label={t('creditTerm')} required options={creditTermOptions(initial.finance.defaultCreditTermDays)}
                   error={err('finance.defaultCreditTermDays')} {...register('finance.defaultCreditTermDays', numeric)} />
               </div>
               <p className={styles.note}>
-                Con cuánto empezó cada caja o banco se escribe en <Link to="/movements">Ingresos y egresos</Link>, Cuentas. Las
-                existencias iniciales van en cada producto, y lo que ya te debían o debías se importa en Cuentas por cobrar y Cuentas
-                por pagar.
+                <StrongText as={(text) => <Link to="/movements">{text}</Link>}>{t('openingNote')}</StrongText>
               </p>
             </section>
 
             <section {...sectionProps('inventory')}>
-              <h3 className={styles.sectionTitle}>Inventario</h3>
+              <h3 className={styles.sectionTitle}>{doc('inventory')}</h3>
               <div className={styles.grid}>
-                {checkbox('Avisar en el inicio cuando un producto llegue a su mínimo', 'inventory.lowStockAlert')}
+                {checkbox(t('lowStock'), 'inventory.lowStockAlert')}
               </div>
-              <p className={styles.note}>{STOCK_NOTE}</p>
+              <p className={styles.note}>{t('stockNote')}</p>
             </section>
 
             <section {...sectionProps('documents')}>
-              <h3 className={styles.sectionTitle}>Documentos</h3>
+              <h3 className={styles.sectionTitle}>{t('documents')}</h3>
               <div className={styles.grid}>
-                <TextField label="Nombre en facturas" placeholder="Ej.: Ferretería El Progreso" error={err('documents.invoiceDisplayName')} {...register('documents.invoiceDisplayName')} />
-                <TextField label="Pie de factura" placeholder="Ej.: Gracias por su compra" error={err('documents.invoiceFooter')} {...register('documents.invoiceFooter')} />
-                <TextField label="Prefijo cotizaciones" required placeholder="Ej.: COT" autoCapitalize="characters" spellCheck={false}
+                <TextField label={t('displayName')} placeholder={t('displayNameExample')} error={err('documents.invoiceDisplayName')} {...register('documents.invoiceDisplayName')} />
+                <TextField label={t('footer')} placeholder={t('footerExample')} error={err('documents.invoiceFooter')} {...register('documents.invoiceFooter')} />
+                <TextField label={t('quotePrefix')} required placeholder={t('quotePrefixExample')} autoCapitalize="characters" spellCheck={false}
                   error={err('documents.quotePrefix')} {...upperCase('documents.quotePrefix')} />
-                <TextField label="Prefijo recibos" required placeholder="Ej.: REC" autoCapitalize="characters" spellCheck={false}
+                <TextField label={t('receiptPrefix')} required placeholder={t('receiptPrefixExample')} autoCapitalize="characters" spellCheck={false}
                   error={err('documents.receiptPrefix')} {...upperCase('documents.receiptPrefix')} />
-                {checkbox('Mostrar el correo de la empresa en los documentos', 'documents.showContact')}
-                {checkbox('Enviar factura por correo al emitir', 'documents.emailInvoiceOnIssue')}
+                {checkbox(t('showContact'), 'documents.showContact')}
+                {checkbox(t('emailInvoice'), 'documents.emailInvoiceOnIssue')}
                 <InvoiceEmailPlanNote companyId={companyId} />
               </div>
             </section>
@@ -366,8 +368,8 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
               <div className={styles.alertActions}>
                 <Button variant="secondary" loading={reloading} onClick={() => {
                   void reloadCurrent().then((ok) => { if (ok) setNotice(null) })
-                }}>Cargar la versión actual</Button>
-                <Button variant="secondary" disabled={reloading} onClick={() => setNotice(null)}>Seguir editando</Button>
+                }}>{common('loadCurrentVersion')}</Button>
+                <Button variant="secondary" disabled={reloading} onClick={() => setNotice(null)}>{common('keepEditing')}</Button>
               </div>
             </Alert>
           )}
@@ -377,23 +379,23 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
               {editing ? (
                 <>
                   <Button key="cancel" type="button" variant="secondary" disabled={isSaving || reloading} onClick={cancelEditing}>
-                    Cancelar
+                    {common('cancel')}
                   </Button>
-                  <Button key="save" type="submit" loading={isSaving} loadingText="Guardando…" disabled={reloading}>
-                    Guardar configuración
+                  <Button key="save" type="submit" loading={isSaving} loadingText={common('saving')} disabled={reloading}>
+                    {t('save')}
                   </Button>
                 </>
               ) : (
-                <Button key="edit" type="button" disabled={reloading} onClick={startEditing}>Editar</Button>
+                <Button key="edit" type="button" disabled={reloading} onClick={startEditing}>{common('edit')}</Button>
               )}
             </Actions>
           )}
         </form>
       </Tabs>
 
-      <ConfirmDialog open={blocker.state === 'blocked'} title="¿Descartar los cambios?"
-        description="Tienes cambios sin guardar en la configuración. Si sales, se perderán."
-        confirmLabel="Descartar cambios" cancelLabel="Seguir editando" danger
+      <ConfirmDialog open={blocker.state === 'blocked'} title={common('discardTitle')}
+        description={t('discardText')}
+        confirmLabel={t('discardChanges')} cancelLabel={common('keepEditing')} danger
         onConfirm={() => blocker.proceed?.()} onCancel={() => blocker.reset?.()} />
     </>
   )

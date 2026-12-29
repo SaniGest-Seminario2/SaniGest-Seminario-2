@@ -4,15 +4,18 @@ import { useId, useRef, useState } from 'react'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { useAskAssistantMutation } from './api/assistantApi'
 import { AssistantPanel } from './AssistantPanel'
 import { useAssistantAccess } from './model/assistantAccess'
 import { historyOf, type Exchange } from './model/types'
 import styles from './Assistant.module.css'
 
+const t = translator('assistant')
+
 const ERRORS = {
-  403: 'Ya no tienes acceso a esta empresa.',
-  503: 'El asistente no está disponible en este momento. Intenta de nuevo en unos minutos.',
+  403: t('noAccess'),
+  503: t('unavailableRetry'),
 }
 
 /** Botón y panel del asistente. Cambiar de empresa empieza una conversación nueva: los datos son de otra empresa. */
@@ -60,7 +63,7 @@ function Conversation({ companyId }: { companyId: number }) {
       <button ref={buttonRef} type="button" className={styles.launcher} aria-expanded={open} aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}>
         <FontAwesomeIcon icon={faWandMagicSparkles} aria-hidden="true" />
-        <span>Asistente</span>
+        <span>{t('title')}</span>
       </button>
       {open && (
         <AssistantPanel id={panelId} companyId={companyId} exchanges={exchanges} busy={isLoading} onAsk={send}
