@@ -1,16 +1,20 @@
 import { useState } from 'react'
+import { locale, translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { segment, useWidth } from './chartParts'
 import { bucketLabel, bucketTitle, SERIES } from './chartSeries'
 import { niceMax, type Bucket, type Granularity } from './model/days'
 import styles from './Dashboard.module.css'
 
+const t = translator('dashboard')
+const doc = translator('documents')
+
 const H = 260
 const PAD = { top: 12, right: 12, bottom: 28, left: 56 }
 const MAX_BAR = 24
 const GAP = 2
-const count = new Intl.NumberFormat('es-DO')
-const compact = new Intl.NumberFormat('es-DO', { notation: 'compact', maximumFractionDigits: 1 })
+const count = new Intl.NumberFormat(locale)
+const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })
 
 /**
  * Ventas por período: columnas apiladas contado + crédito (2 series: leyenda arriba), con 2px de separación entre
@@ -38,7 +42,7 @@ export function SalesChart({ buckets, granularity }: { buckets: readonly Bucket[
 
   return (
     <div ref={ref} className={styles.chart} onMouseLeave={() => setActive(null)}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Ventas por período, contado y crédito"
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('salesAria')}
         tabIndex={0} onKeyDown={onKey} onFocus={() => setActive((a) => a ?? buckets.length - 1)} onBlur={() => setActive(null)}>
         <g className={styles.gridLines}>
           {ticks.map((t) => (
@@ -80,10 +84,10 @@ export function SalesChart({ buckets, granularity }: { buckets: readonly Bucket[
           }}>
           <strong>{bucketTitle(current, granularity)}</strong>
           <dl>
-            <dt><i className={SERIES[0].swatch} />Contado</dt><dd>{formatMoney(current.cash)}</dd>
-            <dt><i className={SERIES[1].swatch} />Crédito</dt><dd>{formatMoney(current.credit)}</dd>
-            <dt>Total</dt><dd><b>{formatMoney(current.total)}</b></dd>
-            <dt>Ventas</dt><dd>{count.format(current.count)}</dd>
+            <dt><i className={SERIES[0].swatch} />{t('cash')}</dt><dd>{formatMoney(current.cash)}</dd>
+            <dt><i className={SERIES[1].swatch} />{t('credit')}</dt><dd>{formatMoney(current.credit)}</dd>
+            <dt>{doc('total')}</dt><dd><b>{formatMoney(current.total)}</b></dd>
+            <dt>{t('sales')}</dt><dd>{count.format(current.count)}</dd>
           </dl>
         </div>
       )}

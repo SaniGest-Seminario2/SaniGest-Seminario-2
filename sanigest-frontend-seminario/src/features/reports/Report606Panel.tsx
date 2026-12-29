@@ -2,7 +2,9 @@ import { Link } from 'react-router'
 import { advanceOf, ITBIS_PARTS } from '@/features/purchases/model/taxes'
 import { ADDED_TAXES, addedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { CONCEPT_LABELS } from '@/features/shared-ledger/model/withholding'
+import { StrongText } from '@/shared/components/StrongText'
 import { Indicators } from '@/shared/components/Indicators'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate, trimPercent } from '@/shared/lib/businessDate'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney, formatMoneyAmount } from '@/shared/lib/money'
@@ -16,11 +18,14 @@ import { FilingPanel } from './FilingPanel'
 import { useReportMonth } from './model/useReportMonth'
 import styles from './Reports.module.css'
 import { MissingTaxId, MonthPicker, TaxReportFilePanel, TaxReportResult } from './TaxReport'
+import { NO_ROWS } from './model/texts'
+
+const t = translator('reports')
+const doc = translator('documents')
 
 export const REPORT_606 = '606'
-export const NO_ROWS = 'No hay comprobantes que enviar este mes'
 
-const KIND_LABELS = { NOTE: 'Nota del proveedor', WITHHOLDING: 'De otro mes: se reenvía por la retención' } as const
+const KIND_LABELS = { NOTE: t('kind606_NOTE'), WITHHOLDING: t('kind606_WITHHOLDING') } as const
 
 /** Los importes que trae la fila, uno por renglón. */
 const parts = (r: Row606, names: typeof ADDED_TAXES | typeof ITBIS_PARTS) => names.filter((t) => toCents(r.taxes[t.name]) > 0n)
@@ -33,38 +38,38 @@ const ROWS: readonly Column<Row606>[] = [
       <>
         <Link to={`/purchases/${r.purchaseId}`}>{r.ncf}</Link>
         {r.kind !== 'PURCHASE' && <small className={styles.detail}>{KIND_LABELS[r.kind]}</small>}
-        {r.modifiedNcf && <small className={styles.detail}>Modifica {r.modifiedNcf}</small>}
-        {r.problems.length > 0 && <Badge tone="warning">No va en el archivo</Badge>}
+        {r.modifiedNcf && <small className={styles.detail}>{t('modifies', { ncf: r.modifiedNcf })}</small>}
+        {r.problems.length > 0 && <Badge tone="warning">{t('notInFile')}</Badge>}
       </>
     ),
   },
-  { key: 'supplier', header: 'Proveedor', render: (r) => <>{r.supplierName}<small className={styles.detail}>{r.taxId ?? 'Sin RNC'}</small></> },
-  { key: 'date', header: 'Fecha', render: (r) => formatBusinessDate(r.documentDate) },
-  { key: 'type', header: 'Tipo de gasto', render: (r) => costTypeLabel(r.costType) },
-  { key: 'services', header: 'Servicios', align: 'end', render: (r) => formatMoneyAmount(r.services) },
-  { key: 'goods', header: 'Bienes', align: 'end', render: (r) => formatMoneyAmount(r.goods) },
+  { key: 'supplier', header: doc('supplier'), render: (r) => <>{r.supplierName}<small className={styles.detail}>{r.taxId ?? t('noRnc')}</small></> },
+  { key: 'date', header: doc('date'), render: (r) => formatBusinessDate(r.documentDate) },
+  { key: 'type', header: t('costType'), render: (r) => costTypeLabel(r.costType) },
+  { key: 'services', header: t('services'), align: 'end', render: (r) => formatMoneyAmount(r.services) },
+  { key: 'goods', header: t('goods'), align: 'end', render: (r) => formatMoneyAmount(r.goods) },
   { key: 'itbis', header: 'ITBIS', render: (r) => <>{formatMoneyAmount(r.itbis)}{parts(r, ITBIS_PARTS)}</> },
-  { key: 'taxes', header: 'Otros impuestos y propina', render: (r) => <>{formatMoneyAmount(addedTaxes(r.taxes))}{parts(r, ADDED_TAXES)}</> },
-  { key: 'itbisWithheld', header: 'ITBIS retenido', align: 'end', render: (r) => formatMoneyAmount(r.itbisWithheld) },
-  { key: 'isrWithheld', header: 'ISR retenido', align: 'end', render: (r) => formatMoneyAmount(r.isrWithheld) },
+  { key: 'taxes', header: t('otherTaxes'), render: (r) => <>{formatMoneyAmount(addedTaxes(r.taxes))}{parts(r, ADDED_TAXES)}</> },
+  { key: 'itbisWithheld', header: doc('itbisWithheld'), align: 'end', render: (r) => formatMoneyAmount(r.itbisWithheld) },
+  { key: 'isrWithheld', header: doc('isrWithheld'), align: 'end', render: (r) => formatMoneyAmount(r.isrWithheld) },
   {
-    key: 'payment', header: 'Pago',
+    key: 'payment', header: t('payment'),
     render: (r) => <>{paymentFormLabel(r.paymentForm)}{r.paidOn && <small className={styles.detail}>{formatBusinessDate(r.paidOn)}</small>}</>,
   },
 ]
 const EXCLUDED: readonly Column<Excluded606>[] = [
-  { key: 'number', header: 'Número', render: (e) => <Link to={`/${e.reason === 'OPENING_BALANCE' ? 'payables' : 'purchases'}/${e.purchaseId}`}>{e.number}</Link> },
-  { key: 'supplier', header: 'Proveedor', render: (e) => e.supplierName },
-  { key: 'date', header: 'Fecha', render: (e) => formatBusinessDate(e.documentDate) },
-  { key: 'total', header: 'Total', align: 'end', render: (e) => formatMoney(e.total) },
-  { key: 'reason', header: 'Motivo', render: (e) => REASON_LABELS[e.reason] },
+  { key: 'number', header: doc('number'), render: (e) => <Link to={`/${e.reason === 'OPENING_BALANCE' ? 'payables' : 'purchases'}/${e.purchaseId}`}>{e.number}</Link> },
+  { key: 'supplier', header: doc('supplier'), render: (e) => e.supplierName },
+  { key: 'date', header: doc('date'), render: (e) => formatBusinessDate(e.documentDate) },
+  { key: 'total', header: doc('total'), align: 'end', render: (e) => formatMoney(e.total) },
+  { key: 'reason', header: doc('reason'), render: (e) => REASON_LABELS[e.reason] },
 ]
 const WITHHELD: readonly Column<Withheld606>[] = [
-  { key: 'concept', header: 'Concepto', render: (w) => `${w.concept.startsWith('ISR') ? 'ISR' : 'ITBIS'} · ${CONCEPT_LABELS[w.concept]}` },
-  { key: 'form', header: 'Se declara en', render: (w) => (w.concept.startsWith('ISR') ? 'IR-17' : 'IT-1') },
-  { key: 'rate', header: 'Tasa', align: 'end', render: (w) => `${trimPercent(w.rate)} %` },
-  { key: 'base', header: 'Base', align: 'end', render: (w) => formatMoney(w.base) },
-  { key: 'amount', header: 'Retenido', align: 'end', render: (w) => formatMoney(w.amount) },
+  { key: 'concept', header: doc('concept'), render: (w) => `${w.concept.startsWith('ISR') ? 'ISR' : 'ITBIS'} · ${CONCEPT_LABELS[w.concept]}` },
+  { key: 'form', header: t('filedIn'), render: (w) => (w.concept.startsWith('ISR') ? 'IR-17' : 'IT-1') },
+  { key: 'rate', header: t('rate'), align: 'end', render: (w) => `${trimPercent(w.rate)} %` },
+  { key: 'base', header: t('base'), align: 'end', render: (w) => formatMoney(w.base) },
+  { key: 'amount', header: t('withheld'), align: 'end', render: (w) => formatMoney(w.amount) },
 ]
 
 /** Requiere también `PURCHASES_READ` y `EXPENSES_READ`. */
@@ -92,53 +97,49 @@ function Report({ companyId, report }: { companyId: number; report: Report606 })
   return (
     <>
       <Indicators items={[
-        { label: 'Facturado sin ITBIS', value: formatMoney(totals.invoiced) }, { label: 'ITBIS facturado', value: formatMoney(totals.itbis) },
-        ...(advance === totals.itbis ? [] : [{ label: 'ITBIS por adelantar', value: formatMoney(advance) }]),
-        { label: 'ITBIS retenido', value: formatMoney(totals.itbisWithheld) }, { label: 'ISR retenido', value: formatMoney(totals.isrWithheld) },
+        { label: t('invoicedNet'), value: formatMoney(totals.invoiced) }, { label: t('invoicedItbis'), value: formatMoney(totals.itbis) },
+        ...(advance === totals.itbis ? [] : [{ label: t('advanceItbis'), value: formatMoney(advance) }]),
+        { label: doc('itbisWithheld'), value: formatMoney(totals.itbisWithheld) }, { label: doc('isrWithheld'), value: formatMoney(totals.isrWithheld) },
       ]} />
       <MissingTaxId taxId={report.taxId} />
       {drafts > 0 && (
         <Alert>
-          {drafts === 1 ? 'Hay un borrador con fecha de este mes que no se incluye' : `Hay ${drafts} borradores con fecha de este mes que no se incluyen`}
-          {' '}hasta registrarlo{drafts === 1 ? '' : 's'}. <Link to="/purchases">Ver compras y gastos</Link>
+          <StrongText as={(text) => <Link to="/purchases">{text}</Link>}>{t('drafts606', { count: drafts })}</StrongText>
         </Alert>
       )}
       {problems.length > 0 && (
-        <Alert variant="error" title={problems.length === 1 ? 'Un comprobante no irá en el archivo' : `${problems.length} comprobantes no irán en el archivo`}>
-          <p>La DGII rechazaría lo siguiente. Corrígelo o agrégalo a mano en la Oficina Virtual.</p>
+        <Alert variant="error" title={t('problems', { count: problems.length })}>
+          <p>{t('problems606')}</p>
           <ul className={styles.problems}>
             {problems.map((r, i) => (
               <li key={i}>
-                {r.ncf} de {r.supplierName}: {r.problems.map((p) => PROBLEM_LABELS[p]).join('. ')}.{' '}
+                {t('problemOf', { ncf: r.ncf, name: r.supplierName, problems: r.problems.map((p) => PROBLEM_LABELS[p]).join('. ') })}{' '}
                 {r.problems.includes('TAX_ID')
-                  ? <Link to={`/suppliers/${r.supplierId}/edit`}>Completar proveedor</Link>
-                  : <Link to={`/purchases/${r.purchaseId}`}>Ver comprobante</Link>}
+                  ? <Link to={`/suppliers/${r.supplierId}/edit`}>{t('completeSupplier')}</Link>
+                  : <Link to={`/purchases/${r.purchaseId}`}>{t('viewReceipt')}</Link>}
               </li>
             ))}
           </ul>
         </Alert>
       )}
       <TaxReportFilePanel companyId={companyId} month={month} format={REPORT_606} taxId={report.taxId} ready={ready} fetchFile={fetchFile}>
-        {rows.length === 0
-          ? `${NO_ROWS}. Si no hubo compras ni gastos, decláralo en cero en la Oficina Virtual`
-          : `${ready} de ${rows.length} registros van en el archivo, que se sube en la Oficina Virtual`}
+        {(due) => (rows.length === 0 ? `${NO_ROWS}. ${t('zero606', { due })}` : t('fileLine', { ready, total: rows.length, due }))}
       </TaxReportFilePanel>
-      {rows.length > 0 && <DataTable caption="Comprobantes del 606" columns={ROWS} rows={rows} rowKey={(r) => `${r.kind}${r.purchaseId}${r.number}`} />}
+      {rows.length > 0 && <DataTable caption={t('rows606')} columns={ROWS} rows={rows} rowKey={(r) => `${r.kind}${r.purchaseId}${r.number}`} />}
       {excluded.length > 0 && (
         <section className={styles.page}>
-          <h2 className={styles.title}>Fuera del 606</h2>
-          <DataTable caption="Fuera del 606" columns={EXCLUDED} rows={excluded} rowKey={(e) => e.purchaseId} />
+          <h2 className={styles.title}>{t('outside606')}</h2>
+          <DataTable caption={t('outside606')} columns={EXCLUDED} rows={excluded} rowKey={(e) => e.purchaseId} />
         </section>
       )}
       {withheld.length > 0 && (
         <section className={styles.page}>
-          <h2 className={styles.title}>Retenido a proveedores en el mes</h2>
-          <DataTable caption="Retenido a proveedores en el mes" columns={WITHHELD} rows={withheld} rowKey={(w) => `${w.concept}${w.rate}`} />
+          <h2 className={styles.title}>{t('withheldMonth')}</h2>
+          <DataTable caption={t('withheldMonth')} columns={WITHHELD} rows={withheld} rowKey={(w) => `${w.concept}${w.rate}`} />
         </section>
       )}
       <p className={styles.note}>
-        Los totales incluyen lo que no va en el archivo. Las notas de crédito restan, y los comprobantes de otro mes solo cuentan en lo retenido. La nota de un
-        proveedor no separa la propina legal, el selectivo ni otros impuestos: si los trae, complétalos en el archivo antes de enviarlo.
+        {t('note606')}
       </p>
     </>
   )

@@ -1,5 +1,7 @@
 import { Link } from 'react-router'
 import { SERIES_LABELS, VOID_TYPE_LABELS } from '@/features/fiscal-sequences/types'
+import { StrongText } from '@/shared/components/StrongText'
+import { locale, translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { Alert, Badge, DataTable, type Column } from '@/shared/ui'
 import { useGetReport608Query, useLazyGetFile608Query } from './api/salesTaxReportsApi'
@@ -9,27 +11,31 @@ import { useReportMonth } from './model/useReportMonth'
 import styles from './Reports.module.css'
 import { MissingTaxId, MonthPicker, TaxReportFilePanel, TaxReportResult } from './TaxReport'
 
+const t = translator('reports')
+const doc = translator('documents')
+
 export const REPORT_608 = '608'
 export const MAX_RECORDS_608 = 4999
 const SEQUENCES_PATH = '/team/receipts'
 const NCF_DIGITS = 8
+const number = new Intl.NumberFormat(locale)
 
-const ncf = (series: string, number: number) => `${series}${String(number).padStart(NCF_DIGITS, '0')}`
+const ncf = (series: string, sequence: number) => `${series}${String(sequence).padStart(NCF_DIGITS, '0')}`
 
 const COLUMNS: readonly Column<Range608>[] = [
   {
     key: 'ncf', header: 'NCF',
     render: (r) => (
       <>
-        {ncf(r.series, r.from)}{r.to !== r.from && ` a ${ncf(r.series, r.to)}`}
+        {r.to === r.from ? ncf(r.series, r.from) : t('ncfRange', { from: ncf(r.series, r.from), to: ncf(r.series, r.to) })}
         <small className={styles.detail}>{SERIES_LABELS[r.series]}</small>
       </>
     ),
   },
-  { key: 'count', header: 'Cantidad', render: (r) => (r.to - r.from + 1).toLocaleString('es-DO') },
-  { key: 'date', header: 'Anulado el', render: (r) => formatBusinessDate(r.voidedOn) },
-  { key: 'type', header: 'Tipo de anulación', render: (r) => (r.dgiiType ? VOID_TYPE_LABELS[r.dgiiType] : <Badge tone="warning">Sin tipo: no va en el archivo</Badge>) },
-  { key: 'reason', header: 'Motivo', render: (r) => r.reason },
+  { key: 'count', header: doc('quantity'), render: (r) => number.format(r.to - r.from + 1) },
+  { key: 'date', header: t('voidedOn'), render: (r) => formatBusinessDate(r.voidedOn) },
+  { key: 'type', header: t('voidType'), render: (r) => (r.dgiiType ? VOID_TYPE_LABELS[r.dgiiType] : <Badge tone="warning">{t('noVoidType')}</Badge>) },
+  { key: 'reason', header: doc('reason'), render: (r) => r.reason },
 ]
 
 /** Requiere también `INVOICES_READ` y `PAYMENTS_READ`. */
@@ -56,25 +62,21 @@ function Report({ companyId, report }: { companyId: number; report: Report608 })
     <>
       <MissingTaxId taxId={report.taxId} />
       {untyped && (
-        <Alert variant="error" title="Hay anulaciones sin tipo">
-          No tienen el tipo de anulación que pide la DGII y no salen en el archivo. Agrégalas a mano.
+        <Alert variant="error" title={t('untypedTitle')}>
+          {t('untypedText')}
         </Alert>
       )}
       {tooMany && (
-        <Alert variant="error" title="Son demasiados números para un archivo">
-          La DGII admite {MAX_RECORDS_608.toLocaleString('es-DO')} por envío y este mes hay {records.toLocaleString('es-DO')}. Consulta con tu contador
-          cómo reportarlos.
+        <Alert variant="error" title={t('tooManyTitle')}>
+          {t('tooManyText', { max: number.format(MAX_RECORDS_608), records: number.format(records) })}
         </Alert>
       )}
       <TaxReportFilePanel companyId={companyId} month={month} format={REPORT_608} taxId={report.taxId} ready={tooMany ? 0 : records} fetchFile={fetchFile}>
-        {ranges.length === 0
-          ? 'No anulaste comprobantes tradicionales este mes. Decláralo en cero en la Oficina Virtual'
-          : `${records.toLocaleString('es-DO')} ${records === 1 ? 'número va' : 'números van'} en el archivo, que se sube en la Oficina Virtual`}
+        {(due) => (ranges.length === 0 ? t('nothing608', { due }) : t('numbers608', { count: records, n: number.format(records), due }))}
       </TaxReportFilePanel>
-      {ranges.length > 0 && <DataTable caption="Comprobantes del 608" columns={COLUMNS} rows={ranges} rowKey={(r) => r.id} />}
+      {ranges.length > 0 && <DataTable caption={t('rows608')} columns={COLUMNS} rows={ranges} rowKey={(r) => r.id} />}
       <p className={styles.note}>
-        Son los números que anulaste sin usar en <Link to={SEQUENCES_PATH}>Comprobantes fiscales</Link>, con la fecha en que lo hiciste. Los electrónicos se comunican
-        directamente a la DGII. Una factura emitida no se anula: se corrige con una nota de crédito, que va en el 607.
+        <StrongText as={(text) => <Link to={SEQUENCES_PATH}>{text}</Link>}>{t('note608')}</StrongText>
       </p>
     </>
   )

@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { Actions, Alert, Button, DataTable, Modal, Panel, SelectField, Spinner, TextAreaField, type Column } from '@/shared/ui'
@@ -14,21 +15,19 @@ import {
   addMonths, closableMonths, endOfMonth, monthLabel, REASON_MAX, reopenableMonths, reopenSchema, type MonthClosing, type MonthClosingEvent,
 } from './model/monthClosing'
 import styles from './Reports.module.css'
+import { CLOSE_MONTH, REOPEN_MONTH, NOTHING_CLOSED, STATE_CHANGED } from './model/texts'
 
-export const MONTH_CLOSING = 'Cierre de mes'
-export const CLOSE_MONTH = 'Cerrar mes'
-export const REOPEN_MONTH = 'Reabrir mes'
-export const NOTHING_CLOSED = 'Ningún mes está cerrado'
-export const STATE_CHANGED = 'Alguien cambió el cierre mientras tanto. Revisa el estado actual e inténtalo de nuevo.'
-const NOTE = 'Con un mes cerrado nadie registra, edita ni anula facturas, compras, recepciones, cobros, pagos ni movimientos con '
-  + 'fecha en él o en los anteriores. Una nota de crédito lleva la fecha del día en que se emite, así que no cambia el mes de su factura.'
+const t = translator('reports')
+const common = translator('common')
+const doc = translator('documents')
+const NOTE = t('closingNote')
 
 const COLUMNS: readonly Column<MonthClosingEvent>[] = [
-  { key: 'date', header: 'Fecha', render: (e) => formatDateTime(e.occurredAt) },
-  { key: 'action', header: 'Acción', render: (e) => (e.action === 'CLOSED' ? 'Cierre' : 'Reapertura') },
-  { key: 'month', header: 'Mes', render: (e) => monthLabel(e.month) },
-  { key: 'reason', header: 'Motivo', render: (e) => e.reason ?? '—' },
-  { key: 'actor', header: 'Usuario', render: (e) => e.actorName ?? '—' },
+  { key: 'date', header: doc('date'), render: (e) => formatDateTime(e.occurredAt) },
+  { key: 'action', header: t('actionHeader'), render: (e) => (e.action === 'CLOSED' ? t('closed') : t('reopened')) },
+  { key: 'month', header: t('month'), render: (e) => monthLabel(e.month) },
+  { key: 'reason', header: doc('reason'), render: (e) => e.reason ?? '—' },
+  { key: 'actor', header: t('user'), render: (e) => e.actorName ?? '—' },
 ]
 
 const options = (months: readonly string[]) => months.map((value) => ({ value, label: monthLabel(value) }))
@@ -46,7 +45,7 @@ export function MonthClosingPanel({ companyId }: { companyId: number }) {
       ? (
         <Alert variant="error">
           <p>{getErrorMessage(error)}</p>
-          <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+          <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
         </Alert>
       )
       : <Spinner />
@@ -58,15 +57,15 @@ export function MonthClosingPanel({ companyId }: { companyId: number }) {
     <>
       <Panel className={styles.report}>
         <div className={styles.head}>
-          <h2>{data.closedThrough === null ? NOTHING_CLOSED : `Libros cerrados hasta el ${formatBusinessDate(data.closedThrough)}`}</h2>
+          <h2>{data.closedThrough === null ? NOTHING_CLOSED : t('closedThrough', { date: formatBusinessDate(data.closedThrough) })}</h2>
           {canReopen && reopenable.length > 0 && <Button variant="secondary" onClick={() => setDialog('reopen')}>{REOPEN_MONTH}</Button>}
           {canClose && closable.length > 0 && <Button onClick={() => setDialog('close')}>{CLOSE_MONTH}</Button>}
         </div>
-        {closable.length === 0 && <p>Todos los meses terminados están cerrados.</p>}
+        {closable.length === 0 && <p>{t('allClosed')}</p>}
         <p className={styles.note}>{NOTE}</p>
       </Panel>
       {data.events.length > 0 && (
-        <DataTable caption="Historial de cierres" columns={COLUMNS} rows={data.events} rowKey={(e) => `${e.occurredAt}${e.month}${e.action}`} />
+        <DataTable caption={t('closingHistory')} columns={COLUMNS} rows={data.events} rowKey={(e) => `${e.occurredAt}${e.month}${e.action}`} />
       )}
       <Modal open={dialog === 'close'} title={CLOSE_MONTH} onClose={done} busy={busy}>
         {dialog === 'close' && <CloseForm companyId={companyId} closing={data} months={closable} onBusy={setBusy} onDone={done} />}
@@ -105,14 +104,13 @@ function CloseForm({ companyId, closing, months, onBusy, onDone }: FormProps) {
   return (
     <form onSubmit={(event) => { event.preventDefault(); void submit(month) }} noValidate className={styles.form}>
       <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
-      <SelectField label="Mes" options={options(months)} value={month} onChange={(e) => setMonth(e.target.value)} disabled={saving} />
+      <SelectField label={t('month')} options={options(months)} value={month} onChange={(e) => setMonth(e.target.value)} disabled={saving} />
       <p>
-        Nadie podrá registrar, editar ni anular nada con fecha hasta el {formatBusinessDate(endOfMonth(month))}. Los borradores se
-        conservan, pero para registrarlos habrá que cambiarles la fecha.
+        {t('closeText', { date: formatBusinessDate(endOfMonth(month)) })}
       </p>
       <Actions>
-        <Button variant="secondary" onClick={onDone} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Cerrando…">Cerrar {monthLabel(month)}</Button>
+        <Button variant="secondary" onClick={onDone} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving} loadingText={t('closing')}>{t('closeNamed', { month: monthLabel(month) })}</Button>
       </Actions>
     </form>
   )
@@ -140,16 +138,15 @@ function ReopenForm({ companyId, closing, months, onBusy, onDone }: FormProps) {
   return (
     <form onSubmit={(event) => void handleSubmit((values) => submit(values))(event)} noValidate className={styles.form}>
       <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
-      <SelectField label="Mes" options={options(months)} error={errors.month?.message} disabled={saving} {...register('month')} />
+      <SelectField label={t('month')} options={options(months)} error={errors.month?.message} disabled={saving} {...register('month')} />
       <p>
-        {month < last ? `Se reabren todos los meses desde ${monthLabel(month)} hasta ${monthLabel(last)}. ` : ''}
-        Los libros quedarán cerrados hasta el {formatBusinessDate(endOfMonth(addMonths(month, -1)))}. Si ya declaraste impuestos con
-        estas cifras, un cambio puede obligarte a rectificar.
+        {month < last && `${t('reopenRange', { from: monthLabel(month), to: monthLabel(last) })} `}
+        {t('reopenText', { date: formatBusinessDate(endOfMonth(addMonths(month, -1))) })}
       </p>
-      <TextAreaField label="Motivo" required rows={3} maxLength={REASON_MAX} error={errors.reason?.message} {...register('reason')} />
+      <TextAreaField label={doc('reason')} required rows={3} maxLength={REASON_MAX} error={errors.reason?.message} {...register('reason')} />
       <Actions>
-        <Button variant="secondary" onClick={onDone} disabled={saving}>Cancelar</Button>
-        <Button type="submit" variant="danger" loading={saving} loadingText="Reabriendo…">Reabrir {monthLabel(month)}</Button>
+        <Button variant="secondary" onClick={onDone} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" variant="danger" loading={saving} loadingText={t('reopening')}>{t('reopenNamed', { month: monthLabel(month) })}</Button>
       </Actions>
     </form>
   )

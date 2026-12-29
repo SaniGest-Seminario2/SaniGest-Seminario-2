@@ -1,4 +1,7 @@
+import { translator } from '@/shared/i18n'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
+
+const t = translator('dashboard')
 
 /** Períodos rápidos del dashboard, en días de calendario de la empresa (`todayIso`). */
 export const DASHBOARD_PERIODS = ['last7', 'last30', 'month', 'lastMonth', 'year'] as const
@@ -6,7 +9,8 @@ export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number]
 export type Range = { from: string; to: string }
 
 export const DASHBOARD_PERIOD_LABELS: Readonly<Record<DashboardPeriod, string>> = {
-  last7: '7 días', last30: '30 días', month: 'Este mes', lastMonth: 'Mes anterior', year: 'Este año',
+  last7: t('period_last7'), last30: t('period_last30'), month: t('period_month'), lastMonth: t('period_lastMonth'),
+  year: t('period_year'),
 }
 export const DEFAULT_DASHBOARD_PERIOD: DashboardPeriod = 'last30'
 /** El mismo tope que analytics-service. */
@@ -62,9 +66,9 @@ export function previousRange({ from, to }: Range): Range {
 
 /** Mensaje de validación del rango, o `null` si es válido. */
 export function rangeError(from: string | undefined, to: string | undefined): string | null {
-  if (!from || !to) return 'Indica las fechas "Desde" y "Hasta".'
-  if (from < MIN_DATE || to < MIN_DATE) return 'Las fechas deben ser posteriores al 01/01/2000.'
-  if (from > to) return '"Desde" debe ser anterior o igual a "Hasta".'
-  if (daysBetween(from, to) > MAX_RANGE_DAYS) return `El rango no puede superar ${MAX_RANGE_DAYS} días.`
+  if (!from || !to) return t('rangeMissing')
+  if (from < MIN_DATE || to < MIN_DATE) return t('rangeTooOld')
+  if (from > to) return t('rangeOrder')
+  if (daysBetween(from, to) > MAX_RANGE_DAYS) return t('rangeTooLong', { max: MAX_RANGE_DAYS })
   return null
 }

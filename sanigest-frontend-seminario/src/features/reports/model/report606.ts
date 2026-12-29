@@ -1,6 +1,9 @@
 import { COST_TYPE_LABELS } from '@/features/purchases/model/types'
 import type { PurchaseTaxes } from '@/features/purchases/model/taxes'
 import type { WithholdingConcept } from '@/features/shared-ledger/model/withholding'
+import { translator } from '@/shared/i18n'
+
+const t = translator('reports')
 
 /** Formato 606 de un mes (docs/tax-report-606.md del backend). Los códigos son los de la DGII. */
 export type Row606 = {
@@ -50,16 +53,16 @@ export type Report606 = {
 }
 
 export const PROBLEM_LABELS: Readonly<Record<Problem606, string>> = {
-  TAX_ID: 'El proveedor no tiene RNC o cédula', NCF: 'El NCF no es de una serie válida para el 606',
-  AMOUNT: 'El importe es cero', DUPLICATED: 'El NCF está repetido',
+  TAX_ID: t('problem606_TAX_ID'), NCF: t('problem606_NCF'),
+  AMOUNT: t('problem606_AMOUNT'), DUPLICATED: t('problem606_DUPLICATED'),
 }
 export const REASON_LABELS: Readonly<Record<Excluded606['reason'], string>> = {
-  WITHOUT_NCF: 'No tiene NCF', CONSUMER: 'Es una factura de consumo',
-  OPENING_BALANCE: 'Es un saldo inicial: declara tú lo que le retuviste',
+  WITHOUT_NCF: t('reason606_WITHOUT_NCF'), CONSUMER: t('reason606_CONSUMER'),
+  OPENING_BALANCE: t('reason606_OPENING_BALANCE'),
 }
 const PAYMENT_FORMS: Readonly<Record<string, string>> = {
-  '01': 'Efectivo', '02': 'Cheque o transferencia', '03': 'Tarjeta', '04': 'Compra a crédito', '05': 'Permuta',
-  '06': 'Nota de crédito', '07': 'Mixto',
+  '01': t('form606_CASH'), '02': t('form606_TRANSFER'), '03': t('form606_CARD'), '04': t('form606_CREDIT'), '05': t('form606_BARTER'),
+  '06': t('form606_CREDIT_NOTE'), '07': t('form606_MIXED'),
 }
 /** `COST_TYPE_LABELS` ya empieza por el código. */
 const COST_TYPES = new Map(Object.values(COST_TYPE_LABELS).map((label) => [label.slice(0, 2), label]))

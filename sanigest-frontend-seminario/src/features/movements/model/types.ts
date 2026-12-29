@@ -1,10 +1,14 @@
 import { PAYMENT_METHODS, type PaymentMethod } from '@/features/shared-ledger/model/types'
+import { translator } from '@/shared/i18n'
+
+const t = translator('movements')
 
 /**
  * Contrato de ingresos y egresos (docs/movement-api.md del backend; notas en ../api/contract.md). Si cambia algo, se
  * actualizan este archivo, el mock (src/mocks/movements.ts) y esas notas en el mismo PR.
  */
 
+export { MANUAL_CATEGORIES } from './serverTexts'
 export { PAYMENT_METHODS, type PaymentMethod }
 
 export const MOVEMENT_TYPES = ['INCOME', 'EXPENSE', 'INTERNAL_TRANSFER'] as const
@@ -16,19 +20,19 @@ export const MONEY_ACCOUNT_TYPES = ['CASH', 'BANK', 'CARD'] as const
 export type MoneyAccountType = (typeof MONEY_ACCOUNT_TYPES)[number]
 
 export const TYPE_LABELS: Readonly<Record<MovementType, string>> = {
-  INCOME: 'Ingreso', EXPENSE: 'Egreso', INTERNAL_TRANSFER: 'Transferencia interna',
+  INCOME: t('type_INCOME'), EXPENSE: t('type_EXPENSE'), INTERNAL_TRANSFER: t('type_INTERNAL_TRANSFER'),
 }
 export const ORIGIN_LABELS: Readonly<Record<MovementOrigin, string>> = {
-  COLLECTION: 'Cobros de clientes', CASH_SALE: 'Ventas de contado', SUPPLIER_PAYMENT: 'Cuentas por pagar',
-  CASH_PURCHASE: 'Compras de contado', CREDIT_NOTE_REFUND: 'Notas de crédito', SUPPLIER_NOTE: 'Notas de proveedores',
-  MANUAL: 'Manual',
+  COLLECTION: t('origin_COLLECTION'), CASH_SALE: t('origin_CASH_SALE'), SUPPLIER_PAYMENT: t('origin_SUPPLIER_PAYMENT'),
+  CASH_PURCHASE: t('origin_CASH_PURCHASE'), CREDIT_NOTE_REFUND: t('origin_CREDIT_NOTE_REFUND'), SUPPLIER_NOTE: t('origin_SUPPLIER_NOTE'),
+  MANUAL: t('origin_MANUAL'),
 }
 /** Como la maqueta: "Transferencia bancaria", para no confundirla con el tipo "Transferencia interna". */
 export const METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
-  CASH: 'Efectivo', TRANSFER: 'Transferencia bancaria', CARD: 'Tarjeta', CHECK: 'Cheque',
+  CASH: t('method_CASH'), TRANSFER: t('method_TRANSFER'), CARD: t('method_CARD'), CHECK: t('method_CHECK'),
 }
 export const ACCOUNT_TYPE_LABELS: Readonly<Record<MoneyAccountType, string>> = {
-  CASH: 'Caja', BANK: 'Banco', CARD: 'Tarjetas por liquidar',
+  CASH: t('account_CASH'), BANK: t('account_BANK'), CARD: t('account_CARD'),
 }
 
 /** Cuenta de dinero de la empresa. No se borra: una inactiva no admite movimientos nuevos. */
@@ -45,13 +49,6 @@ export type AccountBalance = MoneyAccount & {
 }
 /** Cuenta citada por un movimiento, con su nombre actual. */
 export type MoneyAccountRef = Pick<MoneyAccount, 'id' | 'name'>
-
-/** Categorías de un movimiento manual. Una transferencia interna no lleva. */
-export const MANUAL_CATEGORIES: Readonly<Record<MovementType, readonly string[]>> = {
-  INCOME: ['Aportación de socios', 'Préstamo recibido', 'Intereses bancarios', 'Otros ingresos'],
-  EXPENSE: ['Retiro de socios', 'Amortización de préstamo', 'Comisiones bancarias', 'Pago de impuestos', 'Otros egresos'],
-  INTERNAL_TRANSFER: [],
-}
 
 /** Una entrada o salida efectiva de dinero. No se edita; una manual se puede anular. Dinero: string con 2 decimales, siempre positivo. */
 export type MovementRow = {

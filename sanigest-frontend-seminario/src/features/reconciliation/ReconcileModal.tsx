@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
 import { FormNotice } from '@/shared/components/FormNotice'
+import { conceptLabel } from '@/features/movements/model/serverTexts'
 import { getErrorMessage } from '@/shared/api'
 import { addDays, formatBusinessDate } from '@/shared/lib/businessDate'
 import { fromCents, signedCents } from '@/shared/lib/decimal'
 import { Actions, Alert, Button, Modal, Spinner } from '@/shared/ui'
 import { useGetUnreconciledMovementsQuery, useReconcileLineMutation } from './api/reconciliationApi'
+import { StrongText } from '@/shared/components/StrongText'
+import { translator } from '@/shared/i18n'
 import { reconciliationError, signedMoney } from './model/format'
 import type { AccountMovement, StatementLine } from './model/types'
 import styles from './Reconciliation.module.css'
+import { CHOOSE_TITLE, REGISTER_LABEL, NO_MOVEMENTS, MORE_MOVEMENTS } from './model/texts'
 
-export const CHOOSE_TITLE = 'Elegir movimientos'
-export const REGISTER_LABEL = 'Registrar movimiento'
-export const NO_MOVEMENTS = 'No hay movimientos sin conciliar en esta cuenta cerca de esa fecha.'
-export const MORE_MOVEMENTS = 'Hay más movimientos: usa el buscador para encontrar el que falta.'
+const t = translator('reconciliation')
+const common = translator('common')
 /** Alrededor de la fecha del banco. */
 const DAYS_BEFORE = 60
 const DAYS_AFTER = 15
@@ -82,28 +84,28 @@ function Choose({ companyId, accountId, line, onClose, onReconciled, onRegister,
       <p className={styles.chosenLine}>
         {formatBusinessDate(line.date)} · {line.description}{line.reference && ` · ${line.reference}`} · <strong>{signedMoney(line.amount)}</strong>
       </p>
-      <input type="search" className={styles.search} aria-label="Buscar movimiento" placeholder="Buscar número, concepto o referencia"
+      <input type="search" className={styles.search} aria-label={t('find')} placeholder={t('searchPlaceholder')}
         maxLength={SEARCH_MAX} value={text} onChange={(event) => setText(event.target.value)} />
       <FormNotice>
         {problem && <Alert variant="error">{problem}</Alert>}
         {error && !data && (
           <Alert variant="error">
             <p>{getErrorMessage(error)}</p>
-            <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+            <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
           </Alert>
         )}
       </FormNotice>
       {!data && !error && <Spinner />}
       {data && shown.length === 0 && <p role="status">{NO_MOVEMENTS}</p>}
       {shown.length > 0 && (
-        <ul className={styles.options} aria-label="Movimientos sin conciliar">
+        <ul className={styles.options} aria-label={t('unreconciled')}>
           {shown.map((m) => (
             <li key={m.id}>
               <label>
                 <input type="checkbox" checked={isChosen(m.id)} disabled={saving}
                   onChange={() => setChosen(isChosen(m.id) ? chosen.filter((c) => c.id !== m.id) : [...chosen, m])} />
                 <span>
-                  <strong>{m.number}</strong> · {m.concept}
+                  <strong>{m.number}</strong> · {conceptLabel(m)}
                   <small>{[formatBusinessDate(m.date), m.party, m.reference].filter(Boolean).join(' · ')}</small>
                 </span>
                 <span className={styles.amount}>{signedMoney(m.amount)}</span>
@@ -114,14 +116,17 @@ function Choose({ companyId, accountId, line, onClose, onReconciled, onRegister,
       )}
       {data && data.totalElements > data.items.length && <p className={styles.hint}>{MORE_MOVEMENTS}</p>}
       <p className={styles.total} aria-live="polite">
-        Elegido: <strong>{chosen.length === 0 ? '—' : signedMoney(fromCents(total))}</strong>
-        {chosen.length > 0 && total !== target && ` · Diferencia: ${signedMoney(fromCents(target - total))}`}
+        <StrongText>
+          {t(chosen.length > 0 && total !== target ? 'chosenDifference' : 'chosen', {
+            amount: chosen.length === 0 ? '—' : signedMoney(fromCents(total)), difference: signedMoney(fromCents(target - total)),
+          })}
+        </StrongText>
       </p>
       <Actions>
-        <Button variant="secondary" disabled={saving} onClick={onClose}>Cancelar</Button>
+        <Button variant="secondary" disabled={saving} onClick={onClose}>{common('cancel')}</Button>
         <Button variant="secondary" disabled={saving} onClick={() => onRegister(line)}>{REGISTER_LABEL}</Button>
-        <Button loading={saving} loadingText="Conciliando…" disabled={chosen.length === 0 || total !== target}
-          onClick={() => void save()}>Conciliar</Button>
+        <Button loading={saving} loadingText={t('reconciling')} disabled={chosen.length === 0 || total !== target}
+          onClick={() => void save()}>{t('reconcile')}</Button>
       </Actions>
     </>
   )

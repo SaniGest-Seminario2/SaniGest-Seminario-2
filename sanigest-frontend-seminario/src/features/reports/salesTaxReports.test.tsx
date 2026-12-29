@@ -13,8 +13,8 @@ import { createSalesTaxReportHandlers, mockReport607, mockReport608 } from '@/mo
 import { downloadFile } from '@/shared/lib/download'
 import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
-import { CONSUMER_SUMMARY, ONLY_CONSUMER } from './Report607Panel'
-import { DOWNLOAD_TXT } from './TaxReport'
+import { CONSUMER_SUMMARY, DOWNLOAD_TXT } from './model/texts'
+import { ONLY_CONSUMER } from './model/officialTexts'
 
 vi.mock('@/shared/lib/download', () => ({ downloadFile: vi.fn() }))
 

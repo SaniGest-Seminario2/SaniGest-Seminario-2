@@ -1,23 +1,27 @@
 import { useState } from 'react'
 import { getErrorMessage } from '@/shared/api'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { Alert, Button, ConfirmDialog, DataTable, Panel, type Column } from '@/shared/ui'
 import { useGetTaxFilingsQuery, useUndoTaxFilingMutation } from './api/taxFilingsApi'
-import { FILING_CHANGED, MARK_FILED, MarkFiledDialog } from './MarkFiledDialog'
+import { UNDO_FILED, FILING_CHANGED, MARK_FILED } from './model/texts'
+import { MarkFiledDialog } from './MarkFiledDialog'
 import { monthLabel } from './model/monthClosing'
 import { useReportsAccess } from './model/reportsAccess'
 import { filingState, FORM_LABELS, formDueDate, type TaxFilingEvent, type TaxForm } from './model/taxFilings'
 import type { TaxReportParams } from './model/taxReport'
 import styles from './Reports.module.css'
 
-export const UNDO_FILED = 'Quitar la marca'
+const t = translator('reports')
+const common = translator('common')
+const doc = translator('documents')
 
 const COLUMNS: readonly Column<TaxFilingEvent>[] = [
-  { key: 'date', header: 'Fecha', render: (e) => formatDateTime(e.occurredAt) },
-  { key: 'action', header: 'Acción', render: (e) => (e.action === 'FILED' ? `Presentado el ${formatBusinessDate(e.filedOn)}` : 'Marca quitada') },
-  { key: 'actor', header: 'Usuario', render: (e) => e.actorName ?? '—' },
+  { key: 'date', header: doc('date'), render: (e) => formatDateTime(e.occurredAt) },
+  { key: 'action', header: t('actionHeader'), render: (e) => (e.action === 'FILED' ? t('filedOn', { date: formatBusinessDate(e.filedOn) }) : t('unmarked')) },
+  { key: 'actor', header: t('user'), render: (e) => e.actorName ?? '—' },
 ]
 
 /** Si el formato del mes ya se presentó. Lo ve quien ve los reportes; marcarlo requiere `REPORTS_EXPORT`. */
@@ -36,8 +40,8 @@ export function FilingPanel({ companyId, month, form }: TaxReportParams & { form
     if (!error || isFetching) return null
     return (
       <Alert variant="error">
-        <p>No se pudo saber si el {FORM_LABELS[form]} ya se presentó. {getErrorMessage(error)}</p>
-        <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+        <p>{t('filingFailed', { form: FORM_LABELS[form], reason: getErrorMessage(error) })}</p>
+        <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
       </Alert>
     )
   }
@@ -51,23 +55,23 @@ export function FilingPanel({ companyId, month, form }: TaxReportParams & { form
     <Panel className={styles.report}>
       <div className={styles.head}>
         <h2>
-          {filing ? `Presentado el ${formatBusinessDate(filing.filedOn)}` : state === 'OVERDUE' ? `Sin presentar: venció el ${due}` : `Pendiente de presentar: vence el ${due}`}
+          {filing ? t('filedOn', { date: formatBusinessDate(filing.filedOn) }) : t(state === 'OVERDUE' ? 'overdueSince' : 'pendingUntil', { date: due })}
         </h2>
         {canExport && (filing
           ? <Button variant="secondary" onClick={() => { setFailure(null); setDialog('undo') }}>{UNDO_FILED}</Button>
           : <Button variant="secondary" onClick={() => setDialog('mark')}>{MARK_FILED}</Button>)}
       </div>
-      {filing?.actorName && <p className={styles.note}>Lo marcó {filing.actorName}.</p>}
+      {filing?.actorName && <p className={styles.note}>{t('markedBy', { name: filing.actorName })}</p>}
       {/* Con una sola marca el historial no dice nada nuevo. */}
       {events.length > 1 && (
         <details>
-          <summary>Historial</summary>
-          <DataTable bare caption={`Historial del ${FORM_LABELS[form]}`} columns={COLUMNS} rows={events} rowKey={(e) => `${e.occurredAt}${e.action}`} />
+          <summary>{t('history')}</summary>
+          <DataTable bare caption={t('historyOf', { form: FORM_LABELS[form] })} columns={COLUMNS} rows={events} rowKey={(e) => `${e.occurredAt}${e.action}`} />
         </details>
       )}
       {dialog === 'mark' && <MarkFiledDialog companyId={companyId} month={month} form={form} onClose={() => setDialog(null)} />}
       <ConfirmDialog open={dialog === 'undo'} title={UNDO_FILED} confirmLabel={UNDO_FILED} loading={undoing} error={failure}
-        description={`El ${FORM_LABELS[form]} de ${monthLabel(month)} volverá a salir como pendiente. No cambia nada en la DGII, y el cambio queda en el historial.`}
+        description={t('undoText', { form: FORM_LABELS[form], month: monthLabel(month) })}
         onConfirm={() => void confirmUndo()} onCancel={() => setDialog(null)} />
     </Panel>
   )

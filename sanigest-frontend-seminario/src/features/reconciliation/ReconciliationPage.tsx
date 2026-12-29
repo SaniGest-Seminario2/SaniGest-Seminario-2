@@ -7,6 +7,7 @@ import { useGetMoneyAccountsQuery } from '@/features/movements/api/movementsApi'
 import { registeredToast } from '@/features/movements/model/format'
 import { useMovementsAccess } from '@/features/movements/model/movementsAccess'
 import type { MovementFormValues } from '@/features/movements/model/schemas'
+import { BANK_FEES, BANK_INTEREST, conceptLabel } from '@/features/movements/model/serverTexts'
 import { MovementsGuard } from '@/features/movements/MovementsGuard'
 import { NewMovementModal } from '@/features/movements/NewMovementModal'
 import { getErrorMessage, isUncertainWrite } from '@/shared/api'
@@ -14,6 +15,7 @@ import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { useToast } from '@/shared/components/Toast'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { locale, translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Button, ConfirmDialog, LinkButton, PageHeader, Panel, Spinner, type Column } from '@/shared/ui'
@@ -25,24 +27,20 @@ import { movementText, reconciliationError, signedMoney } from './model/format'
 import { isTooLong, LINE_STATUSES, type AccountMovement, type AccountPeriod, type StatementLine } from './model/types'
 import { ReconcileModal } from './ReconcileModal'
 import styles from './Reconciliation.module.css'
+import { TITLE, IMPORT_LABEL, NOT_INCLUDED, NO_ACCOUNTS, NO_LINES, NOTHING_PENDING, DELETE_LABEL, RANGE_ERROR, TOO_LONG } from './model/texts'
 
-export const TITLE = 'Conciliación bancaria'
-export const IMPORT_LABEL = 'Importar estado de cuenta'
-export const NOT_INCLUDED = 'La conciliación bancaria está incluida en el plan Pro. Puedes consultar lo que ya conciliaste.'
-export const NO_ACCOUNTS = 'Para conciliar necesitas una cuenta de tipo Banco o Tarjetas. Créala en Ingresos y egresos, en «Cuentas».'
-export const NO_LINES = 'No hay líneas del banco en este período. Importa el estado de cuenta de la cuenta.'
-export const NOTHING_PENDING = 'No queda nada por conciliar en este período.'
-export const DELETE_LABEL = 'Eliminar líneas sin conciliar'
-export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
-export const TOO_LONG = 'El período no puede superar 3 meses.'
-const UNCERTAIN = 'La conexión tardó demasiado. Actualizamos la lista: comprueba si el cambio se aplicó.'
+const t = translator('reconciliation')
+const common = translator('common')
+const doc = translator('documents')
+const UNCERTAIN = t('uncertain')
 const PAGE_SIZE = 20
 const PENDING_SIZE = 10
-const VIEWS = { PENDING: 'Por conciliar', RECONCILED: 'Conciliadas', ALL: 'Todas' } as const
+const VIEWS = { PENDING: t('view_PENDING'), RECONCILED: t('view_RECONCILED'), ALL: t('view_ALL') } as const
 type View = keyof typeof VIEWS
 
-const number = new Intl.NumberFormat('es-DO')
-const lines = (n: number) => `${number.format(n)} ${n === 1 ? 'línea' : 'líneas'}`
+const number = new Intl.NumberFormat(locale)
+/** Para una frase en singular o plural: `count` la elige y `n` es lo que se ve. */
+const counted = (count: number) => ({ count, n: number.format(count) })
 
 export function ReconciliationRoute() {
   return <MovementsGuard><ReconciliationPage /></MovementsGuard>
@@ -70,9 +68,9 @@ function ReconciliationPage() {
   return (
     <>
       <PageHeader title={TITLE} />
-      {data && <Panel><p>{NO_ACCOUNTS}</p><LinkButton to="/movements">Ir a Ingresos y egresos</LinkButton></Panel>}
+      {data && <Panel><p>{NO_ACCOUNTS}</p><LinkButton to="/movements">{t('goToMovements')}</LinkButton></Panel>}
       {error && !data && (
-        <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
+        <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button></Alert>
       )}
       {!data && !error && <Spinner />}
     </>
@@ -134,13 +132,13 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
 
   async function onRegistered(line: StatementLine, movementNumber: string, movementId: string) {
     // Con otro importe o en otra cuenta no concilia: el movimiento queda registrado y la línea, pendiente.
-    if (!await run(match(line, movementId), `Movimiento ${movementNumber} registrado y conciliado`)) showToast(registeredToast(movementNumber))
+    if (!await run(match(line, movementId), t('recordedAndReconciled', { number: movementNumber }))) showToast(registeredToast(movementNumber))
   }
   async function confirmDelete() {
     setProblem(null)
     try {
       const { count } = await deleteLines(scope).unwrap()
-      showToast(count === 1 ? 'Se eliminó 1 línea' : `Se eliminaron ${lines(count)}`)
+      showToast(t('deleted', counted(count)))
     } catch (e) {
       setProblem(isUncertainWrite(e) ? UNCERTAIN : reconciliationError(e))
     }
@@ -148,27 +146,27 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
   }
 
   const columns: Column<StatementLine>[] = [
-    { key: 'date', header: 'Fecha', render: (l) => formatBusinessDate(l.date) },
-    { key: 'description', header: 'Línea del banco', render: (l) => (
+    { key: 'date', header: doc('date'), render: (l) => formatBusinessDate(l.date) },
+    { key: 'description', header: t('bankLine'), render: (l) => (
       <div className={styles.description}>{l.description}{l.reference && <small>{l.reference}</small>}</div>
     ) },
-    { key: 'amount', header: 'Importe', align: 'end', render: (l) => <span className={styles.nowrap}>{signedMoney(l.amount)}</span> },
-    { key: 'match', header: 'Movimiento', render: (l) => <Match line={l} /> },
+    { key: 'amount', header: t('amount'), align: 'end', render: (l) => <span className={styles.nowrap}>{signedMoney(l.amount)}</span> },
+    { key: 'match', header: t('movement'), render: (l) => <Match line={l} /> },
   ]
   const actions = (l: StatementLine) => (
     <ListRowActions>
       {l.movements.length > 0 && canManage && (
-        <Button variant="secondary" loading={busyLine === l.id} loadingText="Deshaciendo…" disabled={busyLine !== null}
-          onClick={() => void change(l, undo({ companyId, accountId, lineId: l.id }).unwrap(), 'Conciliación deshecha')}>Deshacer</Button>
+        <Button variant="secondary" loading={busyLine === l.id} loadingText={t('undoing')} disabled={busyLine !== null}
+          onClick={() => void change(l, undo({ companyId, accountId, lineId: l.id }).unwrap(), t('undone'))}>{t('undo')}</Button>
       )}
       {l.movements.length === 0 && canReconcile && (
         <>
           <Button variant="secondary" disabled={busyLine !== null} onClick={() => setDialog({ kind: 'choose', line: l })}>
-            {l.suggestion ? 'Elegir otro' : 'Buscar movimiento'}
+            {l.suggestion ? t('chooseOther') : t('find')}
           </Button>
           {l.suggestion && (
-            <Button loading={busyLine === l.id} loadingText="Conciliando…" disabled={busyLine !== null}
-              onClick={() => l.suggestion && void change(l, match(l, l.suggestion.id), 'Línea conciliada')}>Conciliar</Button>
+            <Button loading={busyLine === l.id} loadingText={t('reconciling')} disabled={busyLine !== null}
+              onClick={() => l.suggestion && void change(l, match(l, l.suggestion.id), t('lineReconciled'))}>{t('reconcile')}</Button>
           )}
         </>
       )}
@@ -178,41 +176,41 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
 
   return (
     <>
-      <PageHeader title={TITLE} description="Compara el estado de cuenta del banco con tus ingresos y egresos registrados."
+      <PageHeader title={TITLE} description={t('pageDescription')}
         actions={(
           <>
-            <LinkButton to="/movements">Ingresos y egresos</LinkButton>
+            <LinkButton to="/movements">{t('movementsLink')}</LinkButton>
             {canReconcile && <LinkButton variant={noLines ? 'primary' : 'secondary'} to={`/movements/reconciliation/import?account=${accountId}`}>{IMPORT_LABEL}</LinkButton>}
             {canReconcile && summary && summary.suggestedLines > 0 && (
-              <Button loading={matching} loadingText="Conciliando…"
-                onClick={() => void run(reconcileSuggested(scope).unwrap(), 'Coincidencias conciliadas')}>
-                Conciliar {number.format(summary.suggestedLines)} {summary.suggestedLines === 1 ? 'coincidencia' : 'coincidencias'}
+              <Button loading={matching} loadingText={t('reconciling')}
+                onClick={() => void run(reconcileSuggested(scope).unwrap(), t('matchesReconciled'))}>
+                {t('reconcileMatches', counted(summary.suggestedLines))}
               </Button>
             )}
           </>
         )} />
       {shown?.included === false && <div className={styles.notice}><Alert variant="info">{NOT_INCLUDED}</Alert></div>}
       <Indicators items={[
-        { label: 'Líneas por conciliar', value: summary && !noLines ? number.format(summary.pendingLines) : undefined },
-        { label: 'Movimientos por conciliar', value: summary && number.format(summary.pendingMovements) },
-        { label: 'Neto según el banco', value: summary && !noLines ? formatMoney(summary.statementNet) : undefined },
-        { label: 'Neto según tus registros', value: summary && formatMoney(summary.movementsNet) },
-        { label: 'Diferencia', value: summary && !noLines ? formatMoney(summary.difference) : undefined },
+        { label: t('linesToReconcile'), value: summary && !noLines ? number.format(summary.pendingLines) : undefined },
+        { label: t('movementsToReconcile'), value: summary && number.format(summary.pendingMovements) },
+        { label: t('bankNet'), value: summary && !noLines ? formatMoney(summary.statementNet) : undefined },
+        { label: t('recordedNet'), value: summary && formatMoney(summary.movementsNet) },
+        { label: t('difference'), value: summary && !noLines ? formatMoney(summary.difference) : undefined },
       ]} />
       {problem && <div className={styles.notice}><Alert variant="error">{problem}</Alert></div>}
       <ListPanel
-        caption="Líneas del estado de cuenta"
+        caption={t('statementLines')}
         filter={[
-          { label: 'Cuenta', value: accountId, onChange: onAccount, options: accounts.map((a) => ({ value: a.id, label: a.name })) },
+          { label: doc('account'), value: accountId, onChange: onAccount, options: accounts.map((a) => ({ value: a.id, label: a.name })) },
           {
-            label: 'Estado', value: view, options: Object.entries(VIEWS).map(([value, label]) => ({ value, label })),
+            label: doc('status'), value: view, options: Object.entries(VIEWS).map(([value, label]) => ({ value, label })),
             onChange: (value) => list.setFilter('status', value === 'PENDING' ? undefined : value as View),
           },
         ]}
         extraFilters={(
           <>
-            <label>Desde <input type="date" value={period.from} max={period.to} onChange={(event) => list.setDate('from', event.target.value || undefined)} /></label>
-            <label>Hasta <input type="date" value={period.to} min={period.from} onChange={(event) => list.setDate('to', event.target.value || undefined)} /></label>
+            <label>{common('from')} <input type="date" value={period.from} max={period.to} onChange={(event) => list.setDate('from', event.target.value || undefined)} /></label>
+            <label>{common('to')} <input type="date" value={period.to} min={period.from} onChange={(event) => list.setDate('to', event.target.value || undefined)} /></label>
           </>
         )}
         filterError={rangeError}
@@ -221,13 +219,13 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
         actions={canManage ? actions : undefined}
         data={shown}
         showTotal
-        noun="líneas"
+        noun={t('lineNoun')}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}
         onRetry={() => void refetch()}
         onPageChange={list.setPage}
         emptyText={noLines ? NO_LINES : NOTHING_PENDING}
-        noResultsText={noLines ? NO_LINES : 'No hay líneas conciliadas en este período.'}
+        noResultsText={noLines ? NO_LINES : t('noneReconciled')}
         filtered={view === 'RECONCILED'}
         footerAction={canManage && summary && summary.pendingLines > 0 && (
           <Button variant="link" onClick={() => setDialog({ kind: 'delete' })}>{DELETE_LABEL}</Button>
@@ -236,13 +234,14 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
       {/* Sin estado de cuenta, todos los movimientos faltarían en el banco: no dice nada. */}
       {summary && !noLines && summary.pendingMovements > 0 && <PendingMovements key={`${period.from}-${period.to}`} scope={scope} />}
       <ReconcileModal companyId={companyId} accountId={accountId} line={dialog?.kind === 'choose' ? dialog.line : null} onClose={() => setDialog(null)}
-        onReconciled={() => { setDialog(null); setProblem(null); showToast('Línea conciliada') }} onRegister={(line) => setDialog({ kind: 'register', line })} />
+        onReconciled={() => { setDialog(null); setProblem(null); showToast(t('lineReconciled')) }} onRegister={(line) => setDialog({ kind: 'register', line })} />
       <NewMovementModal open={dialog?.kind === 'register'} onClose={() => setDialog(null)}
         initial={dialog?.kind === 'register' ? movementFrom(dialog.line, accountId) : undefined}
         onRegistered={(movementNumber, id) => { if (dialog?.kind === 'register') void onRegistered(dialog.line, movementNumber, id) }} />
-      <ConfirmDialog open={dialog?.kind === 'delete'} title={DELETE_LABEL} danger confirmLabel="Eliminar" loading={deleting}
-        description={`Se eliminarán ${summary ? lines(summary.pendingLines) : 'las líneas'} del banco sin conciliar entre el ${formatBusinessDate(period.from)} y el ${formatBusinessDate(period.to)}. `
-          + 'Úsalo si importaste el archivo equivocado: podrás importarlas de nuevo. Tus movimientos no cambian.'}
+      <ConfirmDialog open={dialog?.kind === 'delete'} title={DELETE_LABEL} danger confirmLabel={common('delete')} loading={deleting}
+        description={t('deleteText', {
+          ...counted(summary?.pendingLines ?? 0), from: formatBusinessDate(period.from), to: formatBusinessDate(period.to),
+        })}
         onConfirm={() => void confirmDelete()} onCancel={() => setDialog(null)} />
       {toast}
     </>
@@ -253,10 +252,10 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
 function movementFrom(line: StatementLine, accountId: string): Partial<MovementFormValues> {
   const expense = line.amount.startsWith('-')
   return {
-    type: expense ? 'EXPENSE' : 'INCOME', category: expense ? 'Comisiones bancarias' : 'Intereses bancarios', date: line.date,
+    type: expense ? 'EXPENSE' : 'INCOME', category: expense ? BANK_FEES : BANK_INTEREST, date: line.date,
     concept: line.description, account: accountId, amount: line.amount.replace('-', ''), method: 'TRANSFER',
     // Es obligatoria con una transferencia; no todos los bancos la dan.
-    reference: line.reference ?? `Estado de cuenta ${formatBusinessDate(line.date)}`,
+    reference: line.reference ?? t('statementOf', { date: formatBusinessDate(line.date) }),
   }
 }
 
@@ -265,31 +264,31 @@ function Match({ line: { movements, suggestion, reconciledBy } }: { line: Statem
     return (
       <div className={styles.match}>
         {movements.map((m) => <p key={m.id}>{movementText(m)}</p>)}
-        <small>Conciliada por {reconciledBy}</small>
+        <small>{t('reconciledBy', { name: reconciledBy ?? '' })}</small>
       </div>
     )
   }
-  if (!suggestion) return <span className={styles.muted}>Sin coincidencia</span>
-  return <div className={styles.match}>{movementText(suggestion)}<small>Coincidencia propuesta</small></div>
+  if (!suggestion) return <span className={styles.muted}>{t('noMatch')}</span>
+  return <div className={styles.match}>{movementText(suggestion)}<small>{t('suggested')}</small></div>
 }
 
 const MOVEMENT_COLUMNS: readonly Column<AccountMovement>[] = [
-  { key: 'number', header: 'Referencia', render: (m) => <span className={styles.nowrap}>{m.number}</span> },
-  { key: 'date', header: 'Fecha', render: (m) => formatBusinessDate(m.date) },
-  { key: 'concept', header: 'Concepto', render: (m) => <div className={styles.description}>{m.concept}{m.party && <small>{m.party}</small>}</div> },
-  { key: 'amount', header: 'Importe', align: 'end', render: (m) => <span className={styles.nowrap}>{signedMoney(m.amount)}</span> },
+  { key: 'number', header: doc('reference'), render: (m) => <span className={styles.nowrap}>{m.number}</span> },
+  { key: 'date', header: doc('date'), render: (m) => formatBusinessDate(m.date) },
+  { key: 'concept', header: doc('concept'), render: (m) => <div className={styles.description}>{conceptLabel(m)}{m.party && <small>{m.party}</small>}</div> },
+  { key: 'amount', header: t('amount'), align: 'end', render: (m) => <span className={styles.nowrap}>{signedMoney(m.amount)}</span> },
 ]
 
 function PendingMovements({ scope }: { scope: AccountPeriod }) {
   const [page, setPage] = useState(0)
   const { data, error, isFetching, refetch } = useGetUnreconciledMovementsQuery({ ...scope, page, size: PENDING_SIZE })
   return (
-    <section className={styles.section} aria-label="Movimientos sin conciliar">
-      <h2>Movimientos registrados sin conciliar</h2>
-      <ListPanel caption="Movimientos sin conciliar" filter={[]}
-        note="Si el banco no los trae, pueden llegar en el próximo estado de cuenta, como un cheque sin cobrar, o estar registrados por error."
+    <section className={styles.section} aria-label={t('unreconciled')}>
+      <h2>{t('unreconciledTitle')}</h2>
+      <ListPanel caption={t('unreconciled')} filter={[]}
+        note={t('unreconciledNote')}
         columns={MOVEMENT_COLUMNS} rowKey={(m) => m.id} data={data} showTotal
-        noun="movimientos" loading={isFetching} errorMessage={error ? getErrorMessage(error) : null} onRetry={() => void refetch()}
+        noun={t('noun')} loading={isFetching} errorMessage={error ? getErrorMessage(error) : null} onRetry={() => void refetch()}
         onPageChange={setPage} emptyText={NOTHING_PENDING} noResultsText={NOTHING_PENDING} filtered={false} />
     </section>
   )

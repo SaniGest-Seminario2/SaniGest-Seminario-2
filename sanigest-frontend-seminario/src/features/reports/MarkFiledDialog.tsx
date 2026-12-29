@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { StrongText } from '@/shared/components/StrongText'
 import { getErrorMessage } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { Actions, Alert, Button, Modal, TextField } from '@/shared/ui'
 import { useMarkTaxFilingMutation } from './api/taxFilingsApi'
@@ -9,9 +11,10 @@ import { monthLabel } from './model/monthClosing'
 import { firstFilingDay, FORM_LABELS, type TaxForm } from './model/taxFilings'
 import type { TaxReportParams } from './model/taxReport'
 import styles from './Reports.module.css'
+import { MARK_FILED, FILING_CHANGED } from './model/texts'
 
-export const MARK_FILED = 'Marcar como presentado'
-export const FILING_CHANGED = 'Alguien lo cambió mientras tanto. Cierra este cuadro y revisa el estado actual.'
+const t = translator('reports')
+const common = translator('common')
 
 type Props = TaxReportParams & {
   form: TaxForm
@@ -30,7 +33,7 @@ export function MarkFiledDialog({ companyId, month, form, companyName, onClose }
   const [mark] = useMarkTaxFilingMutation()
   const [submit, saving] = useSingleSubmit(async (date: string) => {
     if (date < first || date > today) {
-      setError(`Debe estar entre el ${formatBusinessDate(first)} y hoy`)
+      setError(t('filedBetween', { date: formatBusinessDate(first) }))
       return
     }
     setError(undefined)
@@ -43,14 +46,15 @@ export function MarkFiledDialog({ companyId, month, form, companyName, onClose }
       <form onSubmit={(event) => { event.preventDefault(); void submit(filedOn) }} noValidate className={styles.form}>
         <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
         <p>
-          {FORM_LABELS[form]} de {monthLabel(month)}{companyName && <> de <strong>{companyName}</strong></>}. Hazlo después de enviarlo en la Oficina Virtual: SaniGest
-          solo lo anota y no envía nada a la DGII.
+          {companyName
+            ? <StrongText>{t('markTextFor', { form: FORM_LABELS[form], month: monthLabel(month), company: companyName })}</StrongText>
+            : t('markText', { form: FORM_LABELS[form], month: monthLabel(month) })}
         </p>
-        <TextField label="Fecha en que se presentó" type="date" required min={first} max={today} value={filedOn} error={error} disabled={saving}
+        <TextField label={t('filedDate')} type="date" required min={first} max={today} value={filedOn} error={error} disabled={saving}
           onChange={(event) => setFiledOn(event.target.value)} />
         <Actions>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-          <Button type="submit" loading={saving} loadingText="Guardando…">Guardar</Button>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+          <Button type="submit" loading={saving} loadingText={common('saving')}>{common('save')}</Button>
         </Actions>
       </form>
     </Modal>

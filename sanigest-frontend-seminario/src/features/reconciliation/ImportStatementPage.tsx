@@ -7,12 +7,15 @@ import { useGetMoneyAccountsQuery } from '@/features/movements/api/movementsApi'
 import { useMovementsAccess } from '@/features/movements/model/movementsAccess'
 import { MovementsGuard } from '@/features/movements/MovementsGuard'
 import { NoAccessPage, NotFoundPage } from '@/pages/pages'
+import { translator } from '@/shared/i18n'
 import { Spinner } from '@/shared/ui'
 import { useImportStatementMutation } from './api/reconciliationApi'
 import { statementImport } from './model/statementImport'
 import { periodOf } from './model/types'
 
-const NOUN = { singular: 'línea', plural: 'líneas' }
+const t = translator('reconciliation')
+
+const NOUN = { singular: t('line'), plural: t('lineNoun') }
 
 export function ImportStatementRoute() {
   return <MovementsGuard><ImportStatementPage /></MovementsGuard>
@@ -34,12 +37,9 @@ function ImportStatementPage() {
   // Al terminar se vuelve al período del archivo, que suele ser el mes anterior.
   const listPath = `/movements/reconciliation?${new URLSearchParams({ account: account.id, ...periodOf(imported) })}`
   return (
-    <ImportPage title={`Importar estado de cuenta de ${account.name}`} noun={NOUN} listPath={listPath} spec={statementImport}
+    <ImportPage title={t('importTitle', { account: account.name })} noun={NOUN} listPath={listPath} spec={statementImport}
       preview={['date', 'description', 'reference', 'debit', 'credit', 'amount']}
-      note={<>
-        Descarga el estado de cuenta en la página de tu banco y ábrelo en Excel; si es un CSV, guárdalo como libro de Excel (.xlsx). Puedes
-        importar períodos que se solapan: las líneas repetidas se omiten. Importarlo no cambia tus saldos ni registra movimientos.
-      </>}
+      note={t('importNote')}
       send={async (rows, validateOnly) => {
         const result = await send({ companyId, accountId: account.id, rows, validateOnly }).unwrap()
         if (!validateOnly) setImported((dates) => [...dates, ...rows.map((row) => row.date)])

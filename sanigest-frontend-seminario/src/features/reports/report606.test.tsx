@@ -16,8 +16,7 @@ import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { costTypeLabel } from './model/report606'
 import { defaultMonth, dueDate, offeredMonths } from './model/taxReport'
-import { NO_ROWS } from './Report606Panel'
-import { DOWNLOAD_TXT } from './TaxReport'
+import { NO_ROWS, DOWNLOAD_TXT } from './model/texts'
 
 vi.mock('@/shared/lib/download', () => ({ downloadFile: vi.fn() }))
 
