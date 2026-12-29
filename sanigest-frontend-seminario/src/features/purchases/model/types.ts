@@ -2,7 +2,11 @@ import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledg
 import type { Amounts } from '@/shared/lib/decimal'
 
 import type { WithholdingInput } from '@/features/shared-ledger/model/withholding'
+import { translator } from '@/shared/i18n'
 import type { PurchaseTaxes } from './taxes'
+
+const t = translator('purchases')
+const doc = translator('documents')
 
 /**
  * Contrato **propuesto** de compras y gastos (aún sin backend). Ver ../api/contract.md: si cambia algo, se actualizan
@@ -218,31 +222,35 @@ export const COST_TYPES = ['PERSONNEL', 'WORK_SUPPLIES_SERVICES', 'LEASES', 'FIX
   'FINANCIAL', 'EXTRAORDINARY', 'COST_OF_SALES', 'ASSET_ACQUISITION', 'INSURANCE'] as const satisfies readonly CostType[]
 
 /** Etiqueta corta (listado, filtro). */
-export const PURCHASE_TYPE_LABELS: Readonly<Record<PurchaseType, string>> = { PURCHASE: 'Compra', EXPENSE: 'Gasto', ASSET: 'Activo' }
+export const PURCHASE_TYPE_LABELS: Readonly<Record<PurchaseType, string>> = { PURCHASE: t('type_PURCHASE'), EXPENSE: t('type_EXPENSE'), ASSET: t('type_ASSET') }
 /** Opción del formulario, como en la maqueta. */
 export const PURCHASE_TYPE_OPTION_LABELS: Readonly<Record<PurchaseType, string>> = {
-  PURCHASE: 'Compra de mercancía o suministros', EXPENSE: 'Gasto operativo', ASSET: 'Adquisición de activos',
+  PURCHASE: t('option_PURCHASE'), EXPENSE: t('option_EXPENSE'), ASSET: t('option_ASSET'),
 }
-export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = { PAID: 'Pagado', PENDING: 'Pendiente', PARTIAL: 'Parcial' }
-export const STATUS_FILTER_LABELS: Readonly<Record<PurchaseStatusFilter, string>> = { ...PAYMENT_STATUS_LABELS, DRAFT: 'Borrador' }
+export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = { PAID: t('status_PAID'), PENDING: t('status_PENDING'), PARTIAL: t('status_PARTIAL') }
+export const STATUS_FILTER_LABELS: Readonly<Record<PurchaseStatusFilter, string>> = { ...PAYMENT_STATUS_LABELS, DRAFT: t('status_DRAFT') }
 export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = {
-  CREDITO_FISCAL: 'Crédito fiscal', CONSUMO: 'Consumo', COMPRAS: 'Compras', GASTOS_MENORES: 'Gastos menores', OTRO: 'Otro / No aplica',
+  CREDITO_FISCAL: t('receipt_CREDITO_FISCAL'), CONSUMO: t('receipt_CONSUMO'), COMPRAS: t('receipt_COMPRAS'),
+  GASTOS_MENORES: t('receipt_GASTOS_MENORES'), OTRO: t('receipt_OTRO'),
 }
-export const PAYMENT_CONDITION_LABELS: Readonly<Record<PaymentCondition, string>> = { CASH: 'Contado', CREDIT: 'Crédito' }
+export const PAYMENT_CONDITION_LABELS: Readonly<Record<PaymentCondition, string>> = { CASH: doc('condition_CASH'), CREDIT: doc('condition_CREDIT') }
 export const RECEPTION_STATUS_LABELS: Readonly<Record<ReceptionStatus, string>> = {
-  PENDING: 'Pendiente de recepción', COMPLETE: 'Recibida completamente', PARTIAL: 'Recibida parcialmente',
+  PENDING: t('reception_PENDING'), COMPLETE: t('reception_COMPLETE'), PARTIAL: t('reception_PARTIAL'),
 }
 export const EXPENSE_CATEGORY_LABELS: Readonly<Record<ExpenseCategory, string>> = {
-  ELECTRICITY: 'Electricidad', RENT: 'Alquiler', TELECOM: 'Internet y telefonía', TRANSPORT: 'Transporte',
-  MAINTENANCE: 'Mantenimiento', ADVERTISING: 'Publicidad', PROFESSIONAL_SERVICES: 'Servicios profesionales', OTHER: 'Otros',
+  ELECTRICITY: t('expense_ELECTRICITY'), RENT: t('expense_RENT'), TELECOM: t('expense_TELECOM'),
+  TRANSPORT: t('expense_TRANSPORT'), MAINTENANCE: t('expense_MAINTENANCE'), ADVERTISING: t('expense_ADVERTISING'),
+  PROFESSIONAL_SERVICES: t('expense_PROFESSIONAL_SERVICES'), OTHER: t('expense_OTHER'),
 }
 /** Con el código que lleva el 606. */
 export const COST_TYPE_LABELS: Readonly<Record<CostType, string>> = {
-  PERSONNEL: '01 · Gastos de personal', WORK_SUPPLIES_SERVICES: '02 · Trabajos, suministros y servicios', LEASES: '03 · Arrendamientos',
-  FIXED_ASSETS: '04 · Gastos de activos fijos', REPRESENTATION: '05 · Gastos de representación', OTHER_DEDUCTIONS: '06 · Otras deducciones admitidas',
-  FINANCIAL: '07 · Gastos financieros', EXTRAORDINARY: '08 · Gastos extraordinarios', COST_OF_SALES: '09 · Compras y gastos del costo de venta',
-  ASSET_ACQUISITION: '10 · Adquisiciones de activos', INSURANCE: '11 · Gastos de seguros',
+  PERSONNEL: t('cost_PERSONNEL'), WORK_SUPPLIES_SERVICES: t('cost_WORK_SUPPLIES_SERVICES'),
+  LEASES: t('cost_LEASES'), FIXED_ASSETS: t('cost_FIXED_ASSETS'), REPRESENTATION: t('cost_REPRESENTATION'),
+  OTHER_DEDUCTIONS: t('cost_OTHER_DEDUCTIONS'), FINANCIAL: t('cost_FINANCIAL'),
+  EXTRAORDINARY: t('cost_EXTRAORDINARY'), COST_OF_SALES: t('cost_COST_OF_SALES'),
+  ASSET_ACQUISITION: t('cost_ASSET_ACQUISITION'), INSURANCE: t('cost_INSURANCE'),
 }
 export const ASSET_CATEGORY_LABELS: Readonly<Record<AssetCategory, string>> = {
-  IT_EQUIPMENT: 'Equipos informáticos', FURNITURE: 'Mobiliario', MACHINERY: 'Maquinaria', VEHICLES: 'Vehículos', OTHER: 'Otros activos',
+  IT_EQUIPMENT: t('asset_IT_EQUIPMENT'), FURNITURE: t('asset_FURNITURE'), MACHINERY: t('asset_MACHINERY'),
+  VEHICLES: t('asset_VEHICLES'), OTHER: t('asset_OTHER'),
 }

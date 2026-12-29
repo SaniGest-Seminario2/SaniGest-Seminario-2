@@ -3,13 +3,15 @@ import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
 import { NO_PAYMENTS } from '@/features/payables/model/texts'
 import { PaymentHistory } from '@/features/shared-ledger/PaymentHistory'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Alert, Button, LinkButton, Spinner } from '@/shared/ui'
 import type { PurchaseDetail } from './model/types'
+import { DRAFT_PAYMENTS, CASH_PAYMENTS, NO_PAYABLES_ACCESS } from './model/texts'
 
-export const DRAFT_PAYMENTS = 'Un borrador no genera pagos ni deuda. Regístralo para que cuente.'
-export const CASH_PAYMENTS = 'Operación de contado: quedó pagada al registrarla.'
-export const NO_PAYABLES_ACCESS = 'No tienes acceso a los pagos a proveedores.'
+const t = translator('purchases')
+const common = translator('common')
+const doc = translator('documents')
 
 /** Pagos hechos en Cuentas por pagar: solo los tiene un registro a crédito. */
 export function Payments({ purchase: p }: { purchase: PurchaseDetail }) {
@@ -25,18 +27,18 @@ function CreditPayments({ purchase: p }: { purchase: PurchaseDetail }) {
     { companyId: p.companyId, purchaseId: p.id }, { refetchOnMountOrArgChange: true })
   const from: FromList = { from: `/purchases/${p.id}?tab=payments` }
   if (!data) {
-    if (isFetching || !error) return <Spinner label="Cargando pagos" />
+    if (isFetching || !error) return <Spinner label={t('loadingPayments')} />
     return (
       <Alert variant="error">
         <p>{getErrorMessage(error)}</p>
-        <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+        <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
       </Alert>
     )
   }
   return (
     <>
-      <PaymentHistory title="Historial de pagos" numberHeader="Comprobante" payments={data.payments} canRead emptyText={NO_PAYMENTS} />
-      <LinkButton to={`/payables/${p.id}`} state={from}>Ver en Cuentas por pagar</LinkButton>
+      <PaymentHistory title={doc('paymentHistory')} numberHeader={doc('paymentNumber')} payments={data.payments} canRead emptyText={NO_PAYMENTS} />
+      <LinkButton to={`/payables/${p.id}`} state={from}>{t('seeInPayables')}</LinkButton>
     </>
   )
 }

@@ -1,7 +1,11 @@
+import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { AGING_SUMMARY_FIELD, hasBalance } from './model/aging'
 import { AGING_LABELS, type AgingBucket, type AgingTotals } from './model/types'
 import styles from './Ledger.module.css'
+
+const t = translator('ledger')
+const doc = translator('documents')
 
 const PENDING = <span className={styles.pending}>—</span>
 const money = (value: string | undefined) => value && formatMoney(value)
@@ -28,9 +32,9 @@ export function AgingIndicators({ summary, paidLabel, paidInRange, aging, onAgin
     </button>
   )
   return (
-    <div className={styles.summary} role="group" aria-label="Indicadores">
-      <div><small>Saldo pendiente</small><strong>{money(summary?.outstanding) ?? PENDING}</strong></div>
-      <div><small>Vencido</small><strong className={overdue ? styles.danger : undefined}>{money(summary?.overdue) ?? PENDING}</strong></div>
+    <div className={styles.summary} role="group" aria-label={t('indicators')}>
+      <div><small>{doc('balanceDue')}</small><strong>{money(summary?.outstanding) ?? PENDING}</strong></div>
+      <div><small>{t('overdueTotal')}</small><strong className={overdue ? styles.danger : undefined}>{money(summary?.overdue) ?? PENDING}</strong></div>
       {tramo('CURRENT')}
       {tramo('D1_30')}
       {tramo('D31_60')}

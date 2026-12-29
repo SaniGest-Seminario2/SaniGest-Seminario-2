@@ -3,7 +3,10 @@ import {
   addedTaxesFormValues, addedTaxesOf, addedTaxesShape, NO_ADDED_TAXES, type AddedTaxes, type AddedTaxesFormValues,
 } from '@/features/shared-ledger/model/addedTaxes'
 import { moneyField } from '@/shared/forms/decimalFields'
+import { translator } from '@/shared/i18n'
 import { addMoney, subtractMoney, toCents } from '@/shared/lib/decimal'
+
+const t = translator('purchases')
 
 /** Lo que pide el 606 de una factura además del ITBIS facturado (`PurchaseTaxes` y `PurchasePolicy` del backend). */
 export type PurchaseTaxes = AddedTaxes & {
@@ -15,17 +18,17 @@ export type PurchaseTaxes = AddedTaxes & {
 export const NO_TAXES: PurchaseTaxes = { ...NO_ADDED_TAXES, itbisToCost: '0.00', itbisProportional: '0.00' }
 
 export const ITBIS_PARTS = [
-  { name: 'itbisToCost', label: 'ITBIS llevado al costo', short: 'Llevado al costo' },
-  { name: 'itbisProportional', label: 'ITBIS sujeto a proporcionalidad', short: 'Proporcional' },
+  { name: 'itbisToCost', label: t('itbisPart_itbisToCost'), short: t('itbisPartShort_itbisToCost') },
+  { name: 'itbisProportional', label: t('itbisPart_itbisProportional'), short: t('itbisPartShort_itbisProportional') },
 ] as const
 
 /** Qué se hace con el ITBIS de la factura. Con `SPLIT` se escribe cada parte. */
 export const ITBIS_USES = ['ADVANCE', 'COST', 'PROPORTIONAL', 'SPLIT'] as const
 export type ItbisUse = (typeof ITBIS_USES)[number]
 export const ITBIS_USE_LABELS: Readonly<Record<ItbisUse, string>> = {
-  ADVANCE: 'Se adelanta completo', COST: 'Va completo al costo', PROPORTIONAL: 'Sujeto a proporcionalidad', SPLIT: 'Se reparte',
+  ADVANCE: t('itbisUse_ADVANCE'), COST: t('itbisUse_COST'), PROPORTIONAL: t('itbisUse_PROPORTIONAL'), SPLIT: t('itbisUse_SPLIT'),
 }
-export const OVER_ITBIS = 'No puede superar el ITBIS facturado'
+export const OVER_ITBIS = t('overItbis')
 
 export type TaxesFormValues = PurchaseTaxes & AddedTaxesFormValues & {
   itbisUse: ItbisUse

@@ -15,12 +15,8 @@ import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mock
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
 import { todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { inShift, NO_SHIFT } from './model/texts'
-import { MOCK_LINK_HINT } from './InvoiceLink'
+import { inShift, NO_SHIFT, MOCK_LINK_HINT, NO_PAYMENTS, NO_PAYMENTS_ACCESS, NOT_A_RECEIVABLE, INCLUDE_PAID, MOCK_BADGE, ALREADY_PAID, CHANGED, UNCERTAIN } from './model/texts'
 import { AMOUNT_OVER_BALANCE } from './model/schemas'
-import { NO_PAYMENTS, NO_PAYMENTS_ACCESS, NOT_A_RECEIVABLE } from './ReceivableDetailPage'
-import { INCLUDE_PAID, MOCK_BADGE } from './ReceivablesListPage'
-import { ALREADY_PAID, CHANGED, UNCERTAIN } from './RegisterPaymentModal'
 
 /** Pantallas de cuentas por cobrar sobre las rutas reales, con el menú y los mocks de clientes y cuentas por cobrar. */
 

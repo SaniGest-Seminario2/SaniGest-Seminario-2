@@ -3,6 +3,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetPurchaseQuery, useLazyGetPurchaseQuery, useUpdatePurchaseMutation } from './api/purchasesApi'
@@ -11,12 +12,13 @@ import { PURCHASE_FORM_FIELDS, type PurchaseFormValues } from './model/schemas'
 import type { PurchaseDetail } from './model/types'
 import { PurchaseForm, type PurchaseSubmit } from './PurchaseForm'
 import { PurchasesGuard } from './PurchasesGuard'
-import { PURCHASES_TITLE } from './PurchasesListPage'
+import { ALREADY_REGISTERED, PURCHASES_TITLE, UNCERTAIN } from './model/texts'
 import { usePurchasesAccess } from './model/purchasesAccess'
-import { UNCERTAIN } from './NewPurchasePage'
 
-const NOT_FOUND = 'Esta operación no existe o ya no está disponible.'
-export const ALREADY_REGISTERED = 'Este registro ya fue registrado y no puede editarse.'
+const t = translator('purchases')
+const common = translator('common')
+
+const NOT_FOUND = t('notFound')
 
 export function EditPurchaseRoute() {
   const { purchaseId = '' } = useParams()
@@ -36,7 +38,7 @@ function EditPurchasePage({ id }: { id: string }) {
   const registered = (
     <Alert variant="error">
       <p>{ALREADY_REGISTERED}</p>
-      <LinkButton to={detailPath} state={{ from: listPath }}>Ver detalle</LinkButton>
+      <LinkButton to={detailPath} state={{ from: listPath }}>{common('viewDetail')}</LinkButton>
     </Alert>
   )
   const editor = useRecordEditor<PurchaseDetail, PurchaseFormValues, PurchaseSubmit>({
@@ -50,7 +52,7 @@ function EditPurchasePage({ id }: { id: string }) {
     uncertainNotice: (
       <Alert variant="error">
         <p>{UNCERTAIN}</p>
-        <LinkButton to={listPath}>Revisar el listado</LinkButton>
+        <LinkButton to={listPath}>{common('checkList')}</LinkButton>
       </Alert>
     ),
     detailPath,

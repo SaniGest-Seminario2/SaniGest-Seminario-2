@@ -11,6 +11,7 @@ import {
   overBase, toWithholding, WITHHOLDING_FIELDS, withholdingDefaults, withholdingIssues, withholdingShape, type Bases, type WithholdingValues,
 } from './withholding'
 
+const t = translator('ledger')
 const doc = translator('documents')
 
 /** Reglas comunes del cobro y del pago a proveedores; los textos que cambian los pone cada módulo. */
@@ -20,11 +21,11 @@ export const NOTES_MAX = 500
 
 export { AMOUNT_POSITIVE, DATE_IN_FUTURE }
 /** Mismo texto que el 400 del servidor (`amount: Supera el saldo pendiente`). */
-export const AMOUNT_OVER_BALANCE = 'Supera el saldo pendiente'
+export const AMOUNT_OVER_BALANCE = t('overBalance')
 export const REFERENCE_REQUIRED = doc('referenceRequired')
 
-export const WITHHELD_REQUIRED = 'Escribe lo que retuvo el cliente'
-export const WITHHELD_OVER_AMOUNT = 'Lo retenido no puede superar el monto del cobro'
+export const WITHHELD_REQUIRED = t('withheldRequired')
+export const WITHHELD_OVER_AMOUNT = t('withheldOverAmount')
 
 export type PaymentFormValues = WithholdingValues & {
   /** Normalizado (`"1234.50"`) o vacío. */
@@ -67,7 +68,7 @@ export const ledgerPaymentSchema = ({ balance, minDate, today, withholding: limi
 }).superRefine((v, ctx) => {
   const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: path.split('.'), message })
   if (v.amount === '') fail('amount', messages.amountRequired)
-  else if (!NORMALIZED_MONEY.test(v.amount)) fail('amount', 'Debe ser un monto válido con 2 decimales')
+  else if (!NORMALIZED_MONEY.test(v.amount)) fail('amount', t('invalidAmount'))
   else if (toCents(v.amount) <= 0n) fail('amount', AMOUNT_POSITIVE)
   else if (toCents(v.amount) > toCents(balance)) fail('amount', AMOUNT_OVER_BALANCE)
 

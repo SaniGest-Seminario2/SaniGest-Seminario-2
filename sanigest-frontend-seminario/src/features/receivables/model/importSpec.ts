@@ -1,22 +1,17 @@
-import type { ImportColumn } from '@/features/data-import/model/columns'
+import { columnTexts, type ImportColumn } from '@/features/data-import/model/columns'
 import type { ImportSpec } from '@/features/data-import/model/importer'
 import { OPENING_COLUMNS, openingKey, partyOf, readOpening } from '@/features/shared-ledger/model/openingBalance'
+import { translator } from '@/shared/i18n'
 import type { OpeningReceivable } from './types'
 
+const text = translator('imports')
+
 type Field = 'customerTaxId' | 'customerName' | 'number' | 'issueDate' | 'dueDate' | 'balance' | 'itbis'
-export const CUSTOMER_REQUIRED = 'Indica el cliente o su cédula o RNC'
+export const CUSTOMER_REQUIRED = text('customerRequired')
 
 export const RECEIVABLE_COLUMNS: readonly ImportColumn<Field>[] = [
-  {
-    field: 'customerTaxId', header: 'Cédula o RNC del cliente', width: 24, text: true, example: '401-00755-1',
-    aliases: ['Cédula o RNC', 'Cédula', 'RNC', 'RNC o cédula', 'Cédula/RNC', 'RNC/Cédula'],
-    help: 'La forma más segura de reconocer al cliente. Si la dejas vacía, se busca por su nombre.',
-  },
-  {
-    field: 'customerName', header: 'Cliente', width: 34, example: 'Distribuidora La Económica SRL',
-    aliases: ['Nombre', 'Nombre del cliente', 'Nombre o razón social', 'Razón social'],
-    help: 'Igual que en tu listado de clientes, donde debe estar registrado. Obligatorio si no indicas el documento.',
-  },
+  { field: 'customerTaxId', ...columnTexts('openingCustomerTaxId'), width: 24, text: true, example: '401-00755-1' },
+  { field: 'customerName', ...columnTexts('openingCustomer'), width: 34, example: text('example_customer') },
   ...OPENING_COLUMNS.map((c) => ({ ...c, field: c.field === 'date' ? 'issueDate' as const : c.field })),
 ]
 

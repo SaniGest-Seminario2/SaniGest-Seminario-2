@@ -14,27 +14,29 @@ import { useGetPurchaseQuery } from './api/purchasesApi'
 import { formatBusinessDate, trimPercent } from './model/mappers'
 import { usePurchasesAccess } from './model/purchasesAccess'
 import { ADDED_TAXES } from '@/features/shared-ledger/model/addedTaxes'
+import { translator, type DocumentTranslator, type Translator } from '@/shared/i18n'
+import { usePrintTranslator } from '@/shared/i18n/usePrintTranslator'
 import { ITBIS_PARTS } from './model/taxes'
 import { subtractMoney, toCents } from './model/totals'
 import { netTotal, noteIndicators } from './model/supplierNotes'
-import {
-  ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS, PURCHASE_TYPE_LABELS, RECEIPT_TYPE_LABELS,
-  RECEPTION_STATUS_LABELS, type PurchaseDetail, type PurchaseLine,
-} from './model/types'
+import type { PurchaseDetail, PurchaseLine } from './model/types'
 import { Receptions } from './PurchaseReceptions'
 import { PurchasesGuard } from './PurchasesGuard'
-import { PURCHASES_TITLE } from './PurchasesListPage'
+import { PURCHASES_TITLE } from './model/texts'
 import { PurchaseStatusBadge } from './PurchaseStatusBadge'
 import { Payments } from './PurchaseTabs'
 import { PurchaseNotes } from './SupplierNotesTab'
 import styles from './PurchaseDetailPage.module.css'
 
+const common = translator('common')
+const t = translator('purchases')
+
 /** Valores de `?tab=`; el primero es el que se abre por defecto y no aparece en la URL. */
 const TABS = [
-  { id: 'detail', label: 'Detalle' },
-  { id: 'receptions', label: 'Recepciones' },
-  { id: 'payments', label: 'Pagos' },
-  { id: 'notes', label: 'Notas del proveedor' },
+  { id: 'detail', label: t('detail') },
+  { id: 'receptions', label: t('receptions') },
+  { id: 'payments', label: t('payments') },
+  { id: 'notes', label: t('supplierNotes') },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -55,23 +57,25 @@ function PurchaseDetailPage({ id }: { id: string }) {
       <div className={styles.screenOnly}>
         <PageHeader nested title={PURCHASES_TITLE} />
       </div>
-      {saved && <Alert variant="success">Operación guardada</Alert>}
+      {saved && <Alert variant="success">{t('saved')}</Alert>}
       {data && !error
         ? <PurchaseCard purchase={data} listPath={listPath} />
         : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
-            notFoundText="Esta operación no existe o ya no está disponible." />}
+            notFoundText={t('notFound')} />}
     </>
   )
 }
 
 function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; listPath: string }) {
+  const doc = usePrintTranslator('documents')
+  const printed = usePrintTranslator('purchases')
   const { updatableTypes } = usePurchasesAccess()
   const { pathname, state } = useLocation()
   const [params] = useSearchParams()
   const from: FromList = { from: listPath }
   // Solo las compras de productos se reciben: un gasto o un activo no mueve existencias.
-  const tabs = TABS.filter((t) => t.id !== 'receptions' || p.type === 'PURCHASE')
-  const tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? 'detail'
+  const tabs = TABS.filter(({ id }) => id !== 'receptions' || p.type === 'PURCHASE')
+  const tab = tabs.find(({ id }) => id === params.get('tab'))?.id ?? 'detail'
   const isDraft = p.status === 'DRAFT'
   return (
     <Panel as="article" className={styles.panel}>
@@ -80,19 +84,19 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
         <h2>{p.number} · {p.supplierName}</h2>
       </div>
       <div className={styles.status}>
-        <PurchaseStatusBadge status={p.status} paymentStatus={p.paymentStatus} />
-        {isDraft && <span>Este borrador aún no genera obligaciones ni cuenta en los indicadores.</span>}
+        <PurchaseStatusBadge status={p.status} paymentStatus={p.paymentStatus} t={printed} />
+        {isDraft && <span>{printed('draftNote')}</span>}
       </div>
       <Indicators items={[
-        { label: 'Total', value: formatMoney(p.total) },
-        ...noteIndicators(p),
-        { label: 'Pagado', value: formatMoney(subtractMoney(netTotal(p), p.balance)) },
-        ...withheldIndicators(p),
-        { label: 'Pendiente', value: formatMoney(p.balance) },
+        { label: doc('total'), value: formatMoney(p.total) },
+        ...noteIndicators(p, doc),
+        { label: doc('paid'), value: formatMoney(subtractMoney(netTotal(p), p.balance)) },
+        ...withheldIndicators(p, doc),
+        { label: doc('outstanding'), value: formatMoney(p.balance) },
       ]} />
       <div className={styles.screenOnly}>
-        <Tabs label="Ficha de la operación" variant="pills" items={tabs.map((t, index) => ({
-          to: index === 0 ? pathname : `?tab=${t.id}`, label: t.label, active: t.id === tab, replace: true, state,
+        <Tabs label={t('operationTabs')} variant="pills" items={tabs.map(({ id, label }, index) => ({
+          to: index === 0 ? pathname : `?tab=${id}`, label, active: id === tab, replace: true, state,
         }))}>
           <div className={styles.content}><TabContent tab={tab} purchase={p} /></div>
         </Tabs>
@@ -100,8 +104,8 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
       {/* Al imprimir siempre sale el detalle, sea cual sea la pestaña abierta. */}
       {tab !== 'detail' && <div className={styles.printOnly}><Detail purchase={p} /></div>}
       <div className={`${styles.actions} ${styles.screenOnly}`}>
-        <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
-        {isDraft && updatableTypes.includes(p.type) && <LinkButton variant="primary" to={`/purchases/${p.id}/edit`} state={from}>Editar</LinkButton>}
+        <Button variant="secondary" onClick={() => window.print()}>{common('print')}</Button>
+        {isDraft && updatableTypes.includes(p.type) && <LinkButton variant="primary" to={`/purchases/${p.id}/edit`} state={from}>{common('edit')}</LinkButton>}
       </div>
     </Panel>
   )
@@ -116,60 +120,64 @@ function TabContent({ tab, purchase }: { tab: TabId; purchase: PurchaseDetail })
   }
 }
 
-const LINE_COLUMNS: readonly Column<PurchaseLine>[] = [
-  { key: 'item', header: 'Artículo', render: (l) => l.productName ?? l.description },
-  { key: 'quantity', header: 'Cantidad', align: 'end', render: (l) => formatQuantity(l.quantity) },
-  { key: 'unitCost', header: 'Costo unitario', align: 'end', render: (l) => formatMoney(l.unitCost) },
-  { key: 'discount', header: 'Descuento', align: 'end', render: (l) => `${trimPercent(l.discountPercent)}%` },
+const lineColumns = (doc: DocumentTranslator, t: Translator<'purchases'>): readonly Column<PurchaseLine>[] => [
+  { key: 'item', header: t('item'), render: (l) => l.productName ?? l.description },
+  { key: 'quantity', header: doc('quantity'), align: 'end', render: (l) => formatQuantity(l.quantity) },
+  { key: 'unitCost', header: t('unitCost'), align: 'end', render: (l) => formatMoney(l.unitCost) },
+  { key: 'discount', header: doc('discount'), align: 'end', render: (l) => `${trimPercent(l.discountPercent)}%` },
   { key: 'itbis', header: 'ITBIS', align: 'end', render: (l) => formatMoney(l.itbis) },
-  { key: 'total', header: 'Total', align: 'end', render: (l) => formatMoney(l.total) },
+  { key: 'total', header: doc('total'), align: 'end', render: (l) => formatMoney(l.total) },
 ]
 
 function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
-  const paymentItems = useCashPaymentItems(p)
+  const doc = usePrintTranslator('documents')
+  const t = usePrintTranslator('purchases')
+  const paymentItems = useCashPaymentItems(p, doc)
   return (
     <>
-      <DetailList items={[
-        { label: 'Tipo de operación', value: PURCHASE_TYPE_LABELS[p.type] },
-        { label: 'Proveedor', value: p.supplierName },
-        { label: 'Fecha del documento', value: formatBusinessDate(p.documentDate) },
-        { label: 'Factura del proveedor', value: p.supplierInvoiceNumber },
-        { label: 'Tipo de comprobante', value: RECEIPT_TYPE_LABELS[p.receiptType] },
-        { label: 'NCF o e-NCF', value: p.ncf },
-        { label: 'Tipo de gasto (DGII)', value: COST_TYPE_LABELS[p.costType] },
-        ...ITBIS_PARTS.filter((t) => toCents(p.taxes[t.name]) > 0n).map((t) => ({ label: t.label, value: formatMoney(p.taxes[t.name]) })),
-        { label: 'Condición de pago', value: PAYMENT_CONDITION_LABELS[p.paymentCondition] },
+      <DetailList empty={doc('noData')} items={[
+        { label: t('operationType'), value: t(`type_${p.type}`) },
+        { label: doc('supplier'), value: p.supplierName },
+        { label: doc('documentDate'), value: formatBusinessDate(p.documentDate) },
+        { label: doc('supplierInvoice'), value: p.supplierInvoiceNumber },
+        { label: doc('receiptType'), value: t(`receipt_${p.receiptType}`) },
+        { label: doc('ncfLabel'), value: p.ncf },
+        { label: t('costType'), value: t(`cost_${p.costType}`) },
+        ...ITBIS_PARTS.filter(({ name }) => toCents(p.taxes[name]) > 0n)
+          .map(({ name }) => ({ label: t(`itbisPart_${name}`), value: formatMoney(p.taxes[name]) })),
+        { label: doc('paymentCondition'), value: doc(`condition_${p.paymentCondition}`) },
         ...paymentItems,
-        ...(p.dueDate ? [{ label: 'Vencimiento', value: formatBusinessDate(p.dueDate) }] : []),
+        ...(p.dueDate ? [{ label: doc('due'), value: formatBusinessDate(p.dueDate) }] : []),
         ...(p.type === 'PURCHASE' ? [
-          { label: 'Recepción', value: p.receptionStatus && RECEPTION_STATUS_LABELS[p.receptionStatus] },
-          { label: 'Almacén', value: p.warehouse },
+          { label: t('reception'), value: p.receptionStatus && t(`reception_${p.receptionStatus}`) },
+          { label: t('warehouse'), value: p.warehouse },
         ] : []),
-        ...(p.type === 'ASSET' ? [{ label: 'Categoría del activo', value: p.assetCategory && ASSET_CATEGORY_LABELS[p.assetCategory] }] : []),
+        ...(p.type === 'ASSET' ? [{ label: t('assetCategory'), value: p.assetCategory && t(`asset_${p.assetCategory}`) }] : []),
         ...(p.expense ? [
-          { label: 'Categoría del gasto', value: EXPENSE_CATEGORY_LABELS[p.expense.category] },
-          { label: 'Concepto', value: p.expense.concept },
+          { label: t('expenseCategory'), value: t(`expense_${p.expense.category}`) },
+          { label: doc('concept'), value: p.expense.concept },
         ] : []),
-        { label: 'Observaciones', value: p.notes },
+        { label: doc('remarks'), value: p.notes },
       ]} />
       {p.lines.length > 0 && (
         <div className={styles.lines}>
-          <DataTable caption="Artículos" columns={LINE_COLUMNS} rows={p.lines} rowKey={(l) => String(p.lines.indexOf(l))} />
+          <DataTable caption={doc('lineItems')} columns={lineColumns(doc, t)} rows={p.lines} rowKey={(l) => String(p.lines.indexOf(l))} />
         </div>
       )}
-      <dl className={styles.totals} aria-label="Totales">
-        <div><dt>Subtotal</dt><dd>{formatMoney(p.subtotal)}</dd></div>
-        <div><dt>Descuentos</dt><dd>{formatMoney(p.discount)}</dd></div>
+      <dl className={styles.totals} aria-label={doc('totals')}>
+        <div><dt>{doc('subtotal')}</dt><dd>{formatMoney(p.subtotal)}</dd></div>
+        <div><dt>{doc('discounts')}</dt><dd>{formatMoney(p.discount)}</dd></div>
         {/* Una compra de productos son siempre bienes: separarlos no diría nada nuevo. */}
         {p.type !== 'PURCHASE' && (
           <>
-            <div><dt>Bienes sin ITBIS</dt><dd>{formatMoney(p.goodsAmount)}</dd></div>
-            <div><dt>Servicios sin ITBIS</dt><dd>{formatMoney(p.servicesAmount)}</dd></div>
+            <div><dt>{t('goodsNet')}</dt><dd>{formatMoney(p.goodsAmount)}</dd></div>
+            <div><dt>{t('servicesNet')}</dt><dd>{formatMoney(p.servicesAmount)}</dd></div>
           </>
         )}
         <div><dt>ITBIS</dt><dd>{formatMoney(p.itbis)}</dd></div>
-        {ADDED_TAXES.filter((t) => toCents(p.taxes[t.name]) > 0n).map((t) => <div key={t.name}><dt>{t.label}</dt><dd>{formatMoney(p.taxes[t.name])}</dd></div>)}
-        <div className={styles.total}><dt>Total</dt><dd>{formatMoney(p.total)}</dd></div>
+        {ADDED_TAXES.filter(({ name }) => toCents(p.taxes[name]) > 0n)
+          .map(({ name }) => <div key={name}><dt>{doc(`tax_${name}`)}</dt><dd>{formatMoney(p.taxes[name])}</dd></div>)}
+        <div className={styles.total}><dt>{doc('total')}</dt><dd>{formatMoney(p.total)}</dd></div>
       </dl>
     </>
   )

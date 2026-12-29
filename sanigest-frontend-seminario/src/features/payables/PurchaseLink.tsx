@@ -3,12 +3,13 @@ import { usePermission } from '@/features/company/usePermission'
 import type { PurchaseType } from '@/features/purchases/model/types'
 import styles from '@/features/shared-ledger/Ledger.module.css'
 import { featureFlags } from '@/shared/config/env'
+import { translator } from '@/shared/i18n'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Button, LinkButton } from '@/shared/ui'
 import { readPermissionOf } from './model/payablesAccess'
+import { MOCK_LINK_HINT, NO_PURCHASES_ACCESS } from './model/texts'
 
-export const MOCK_LINK_HINT = 'Compra de prueba: no existe en Compras y gastos'
-export const NO_PURCHASES_ACCESS = 'No tienes acceso a este tipo de registro en Compras y gastos'
+const t = translator('payables')
 
 /**
  * ¿Se puede abrir `/purchases/:id`? Con el mock autónomo no (sus compras `CMP-9xxxxx` no existen en purchasing-service);
@@ -32,7 +33,7 @@ export function PurchaseLink({ purchaseId, type, children, state }: { purchaseId
 export function ViewPurchaseButton({ purchaseId, type, state }: { purchaseId: string; type: PurchaseType; state?: FromList }) {
   const link = usePurchaseLinkState(type)
   if (link !== 'ok') {
-    return <Button variant="link" disabled title={link === 'mock' ? MOCK_LINK_HINT : NO_PURCHASES_ACCESS}>Ver compra</Button>
+    return <Button variant="link" disabled title={link === 'mock' ? MOCK_LINK_HINT : NO_PURCHASES_ACCESS}>{t('viewPurchase')}</Button>
   }
-  return <LinkButton to={`/purchases/${purchaseId}`} state={state}>Ver compra</LinkButton>
+  return <LinkButton to={`/purchases/${purchaseId}`} state={state}>{t('viewPurchase')}</LinkButton>
 }

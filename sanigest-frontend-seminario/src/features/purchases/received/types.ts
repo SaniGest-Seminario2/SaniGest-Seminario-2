@@ -1,7 +1,10 @@
 import type { AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { Page } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import type { Amounts } from '@/shared/lib/decimal'
 import type { PaymentCondition } from '../model/types'
+
+const t = translator('purchases')
 
 /** Contrato: docs/received-invoice-api.md del backend. */
 
@@ -10,7 +13,7 @@ export const RECEIVED_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const
 export type ReceivedStatus = (typeof RECEIVED_STATUSES)[number]
 
 export const RECEIVED_STATUS_LABELS: Readonly<Record<ReceivedStatus, string>> = {
-  PENDING: 'Por responder', APPROVED: 'Aprobada', REJECTED: 'Rechazada',
+  PENDING: t('received_PENDING'), APPROVED: t('received_APPROVED'), REJECTED: t('received_REJECTED'),
 }
 
 export type ReceivedLine = {
@@ -60,7 +63,7 @@ export type ReceivedResponse = { decision: 'APPROVED' } | { decision: 'REJECTED'
 export const SIMULATED_KINDS = ['SUPPLIES', 'RESTAURANT', 'TELECOM'] as const
 export type SimulatedKind = (typeof SIMULATED_KINDS)[number]
 export const SIMULATED_KIND_LABELS: Readonly<Record<SimulatedKind, string>> = {
-  SUPPLIES: 'Material de oficina', RESTAURANT: 'Restaurante, con propina legal', TELECOM: 'Internet y teléfono, con selectivo y CDT',
+  SUPPLIES: t('test_SUPPLIES'), RESTAURANT: t('test_RESTAURANT'), TELECOM: t('test_TELECOM'),
 }
 
 export const REASON_MAX = 250

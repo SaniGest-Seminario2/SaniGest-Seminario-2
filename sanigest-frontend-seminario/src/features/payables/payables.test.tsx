@@ -17,11 +17,7 @@ import { createPayablesHandlers, payableIdOf, resetPayablesMock } from '@/mocks/
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { NO_PAYMENTS } from './model/texts'
-import { NO_TYPE_ACCESS, NOT_A_PAYABLE } from './PayableDetailPage'
-import { INCLUDE_PAID, MOCK_BADGE } from './PayablesListPage'
-import { MOCK_LINK_HINT } from './PurchaseLink'
-import { ALREADY_PAID, CHANGED, UNCERTAIN } from './RegisterSupplierPaymentModal'
+import { NO_PAYMENTS, NO_TYPE_ACCESS, NOT_A_PAYABLE, INCLUDE_PAID, MOCK_BADGE, MOCK_LINK_HINT, ALREADY_PAID, CHANGED, UNCERTAIN } from './model/texts'
 
 /** Pantallas de cuentas por pagar sobre las rutas reales, con el menú y los mocks de proveedores y cuentas por pagar. */
 

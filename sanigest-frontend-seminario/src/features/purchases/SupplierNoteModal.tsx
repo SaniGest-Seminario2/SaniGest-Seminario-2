@@ -11,6 +11,7 @@ import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { addMoney, toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
@@ -24,11 +25,11 @@ import {
 } from './model/supplierNotes'
 import type { PurchaseDetail } from './model/types'
 import styles from './SupplierNotes.module.css'
+import { NOTE_TITLE, NOTE_TAXES_LABEL, NOTE_CHANGED, NOTE_UNCERTAIN } from './model/texts'
 
-export const NOTE_TITLE = 'Registrar nota del proveedor'
-export const NOTE_TAXES_LABEL = 'La nota trae propina legal, selectivo u otros impuestos'
-export const NOTE_CHANGED = 'La operación cambió mientras registrabas la nota. Revisa los importes y vuelve a intentarlo.'
-export const NOTE_UNCERTAIN = 'No sabemos si la nota se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
+const t = translator('purchases')
+const common = translator('common')
+const doc = translator('documents')
 
 const KIND_OPTIONS = NOTE_KINDS.map((value) => ({ value, label: NOTE_KIND_LABELS[value] }))
 const RATE_OPTIONS = NOTE_ITBIS_RATES.map((value) => ({ value, label: NOTE_ITBIS_LABELS[value] }))
@@ -36,7 +37,7 @@ const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_M
 const FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis',
   'taxes.selectiveTax', 'taxes.otherTaxes', 'taxes.legalTip', 'paymentMethod', 'paymentAccount', 'paymentReference'] as const
 const AMOUNTS = [
-  { name: 'goodsAmount', label: 'Bienes sin ITBIS (RD$)' }, { name: 'servicesAmount', label: 'Servicios sin ITBIS (RD$)' },
+  { name: 'goodsAmount', label: t('goodsField') }, { name: 'servicesAmount', label: t('servicesField') },
 ] as const
 
 type Props = { purchase: PurchaseDetail; data: SupplierNotes; onClose: () => void; onRegistered: (number: string) => void }
@@ -127,15 +128,15 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
       {notice && !updating && (
         <Alert variant={notice.text === NOTE_CHANGED ? 'info' : 'error'}>
           <p>{notice.text}</p>
-          {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateSupplierNoteRequest)}>Reintentar</Button>}
+          {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateSupplierNoteRequest)}>{common('retry')}</Button>}
         </Alert>
       )}
-      <p>Escribe los importes tal como vienen en la nota del proveedor.</p>
+      <p>{t('noteIntro')}</p>
       <div className={styles.grid}>
-        <SelectField label="Tipo de nota" required options={KIND_OPTIONS} error={errors.kind?.message} {...register('kind')} />
-        <TextField label="NCF o e-NCF de la nota" required autoComplete="off" placeholder={credit ? 'Ej.: B0400000001' : 'Ej.: B0300000001'}
+        <SelectField label={t('noteKind')} required options={KIND_OPTIONS} error={errors.kind?.message} {...register('kind')} />
+        <TextField label={t('noteNcf')} required autoComplete="off" placeholder={t('noteNcfPlaceholder', { ncf: credit ? 'B0400000001' : 'B0300000001' })}
           error={errors.ncf?.message} {...register('ncf')} />
-        <TextField label="Fecha de la nota" type="date" required min={p.documentDate} max={today} error={errors.noteDate?.message} {...register('noteDate')} />
+        <TextField label={t('noteDate')} type="date" required min={p.documentDate} max={today} error={errors.noteDate?.message} {...register('noteDate')} />
         {AMOUNTS.map(({ name, label }) => (
           <Controller key={name} control={control} name={name} render={({ field }) => (
             <MoneyInput label={label} showPrefix={false} {...field} error={errors[name]?.message}
@@ -145,59 +146,59 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
               }} />
           )} />
         ))}
-        <SelectField label="Tasa de ITBIS" options={RATE_OPTIONS} value={rate}
+        <SelectField label={t('itbisRate')} options={RATE_OPTIONS} value={rate}
           onChange={(event) => {
             const next = event.target.value as NoteItbisRate
             setRate(next)
             updateItbis(goodsAmount, servicesAmount, next)
           }} />
         <Controller control={control} name="itbis" render={({ field }) => (
-          <MoneyInput label="ITBIS (RD$)" showPrefix={false} {...field} disabled={rate !== 'OTHER'} error={errors.itbis?.message}
-            hint={rate === 'OTHER' ? 'Escríbelo tal como viene en la nota.' : 'Se calcula solo. Si la nota trae otro, elige «Otro monto».'} />
+          <MoneyInput label={doc('taxField', { tax: 'ITBIS' })} showPrefix={false} {...field} disabled={rate !== 'OTHER'} error={errors.itbis?.message}
+            hint={rate === 'OTHER' ? t('itbisAsWritten') : t('itbisAutomatic')} />
         )} />
       </div>
       <AddedTaxesFields control={control as unknown as Control<{ taxes: AddedTaxesFormValues }>} label={NOTE_TAXES_LABEL}
         net={addMoney(goodsAmount, servicesAmount)} className={styles.grid} />
-      <TextAreaField label="Motivo" required maxLength={REASON_MAX} rows={2} placeholder={credit ? 'Ej.: mercancía defectuosa' : 'Ej.: diferencia de precio'}
+      <TextAreaField label={doc('reason')} required maxLength={REASON_MAX} rows={2} placeholder={credit ? t('damagedPlaceholder') : t('priceGapPlaceholder')}
         error={errors.reason?.message} {...register('reason')} />
       {credit && data.returnable.length > 0 && (
         <fieldset className={styles.group}>
-          <legend>Mercancía devuelta al proveedor</legend>
-          <p>Lo que indiques sale de las existencias. Si solo es un descuento, déjalo vacío.</p>
+          <legend>{t('returnedGoods')}</legend>
+          <p>{t('returnedHint')}</p>
           <div className={styles.grid}>
             {data.returnable.map((r) => (
               <TextField key={r.productId} label={r.productName} inputMode="decimal" autoComplete="off" placeholder="0"
-                hint={`Recibido y sin devolver: ${formatQuantity(r.quantity)}`} error={errors.returned?.[r.productId]?.message}
+                hint={t('returnableOf', { quantity: formatQuantity(r.quantity) })} error={errors.returned?.[r.productId]?.message}
                 {...register(`returned.${r.productId}`)} />
             ))}
           </div>
         </fieldset>
       )}
-      <dl className={styles.preview} aria-label="Resumen de la nota" aria-live="polite">
-        <div className={styles.total}><dt>Total de la nota</dt><dd>{formatMoney(total)}</dd></div>
-        <div><dt>Saldo pendiente después de la nota</dt><dd>{formatMoney(balance)}</dd></div>
-        <div><dt>{credit ? 'El proveedor devuelve' : 'Se paga al proveedor ahora'}</dt><dd>{formatMoney(settled)}</dd></div>
+      <dl className={styles.preview} aria-label={t('noteSummary')} aria-live="polite">
+        <div className={styles.total}><dt>{t('noteTotal')}</dt><dd>{formatMoney(total)}</dd></div>
+        <div><dt>{t('balanceAfterNote')}</dt><dd>{formatMoney(balance)}</dd></div>
+        <div><dt>{credit ? t('supplierRefunds') : t('paidNow')}</dt><dd>{formatMoney(settled)}</dd></div>
       </dl>
       {toCents(settled) > 0n && (
         <fieldset className={styles.group}>
-          <legend>{credit ? 'Dinero que devuelve el proveedor' : 'Pago de la nota'}</legend>
+          <legend>{credit ? t('refundMoney') : t('notePayment')}</legend>
           <div className={styles.grid}>
-            <SelectField label="Método" required options={METHOD_OPTIONS} error={errors.paymentMethod?.message} {...register('paymentMethod')} />
+            <SelectField label={doc('methodLabel')} required options={METHOD_OPTIONS} error={errors.paymentMethod?.message} {...register('paymentMethod')} />
             <Controller control={control} name="paymentAccount" render={({ field, fieldState }) => (
               <AccountField method={method} {...field} error={fieldState.error?.message}
                 onSuggest={(id) => setValue('paymentAccount', id, { shouldValidate: id !== '' })} />
             )} />
             {takesReference(method) && (
-              <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
-                hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.paymentReference?.message}
+              <TextField label={doc('reference')} required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
+                hint={needsReference ? doc('referenceHint') : undefined} error={errors.paymentReference?.message}
                 {...register('paymentReference')} />
             )}
           </div>
         </fieldset>
       )}
       <Actions>
-        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving || updating} loadingText="Registrando…">Registrar nota</Button>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving || updating} loadingText={common('recording')}>{t('recordNoteAction')}</Button>
       </Actions>
     </form>
   )

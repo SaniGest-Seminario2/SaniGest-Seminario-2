@@ -22,34 +22,31 @@ import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Badge, Button, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetPayablesQuery } from './api/payablesApi'
 import { usePayablesAccess } from './model/payablesAccess'
-import { conceptText, registeredToast } from './model/texts'
+import { conceptText, registeredToast, ALREADY_PAID, PAY_TITLE, PAYABLES_TITLE, PAYABLES_DESCRIPTION, MOCK_BADGE, EMPTY, NO_RESULTS, RANGE_ERROR, SEARCH_PLACEHOLDER, INCLUDE_PAID } from './model/texts'
 import type { PayableSummary } from './model/types'
 import { PayablesGuard } from './PayablesGuard'
 import { PurchaseLink } from './PurchaseLink'
-import { ALREADY_PAID, PAY_TITLE, RegisterSupplierPaymentModal } from './RegisterSupplierPaymentModal'
+import { RegisterSupplierPaymentModal } from './RegisterSupplierPaymentModal'
 
-export const PAYABLES_TITLE = 'Cuentas por pagar'
-export const PAYABLES_DESCRIPTION = 'A quién le debes, cuánto y cuándo vence. Registra aquí los pagos a proveedores.'
-export const MOCK_BADGE = 'Datos de prueba'
-export const EMPTY = 'No hay cuentas por pagar pendientes'
-export const NO_RESULTS = 'No hay cuentas por pagar para mostrar'
-export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
-export const SEARCH_PLACEHOLDER = 'Buscar proveedor, documento o concepto'
-export const INCLUDE_PAID = 'Incluir pagadas'
+const t = translator('payables')
+const common = translator('common')
+const doc = translator('documents')
+
 const PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de cuentas por pagar no está disponible en este momento.'
+const NOT_AVAILABLE = t('listUnavailable')
 
 type Filters = { status: LedgerStatusFilter; aging: AgingBucket; type: PurchaseType; includePaid: 'true' }
 const FILTERS = { status: STATUS_FILTERS, aging: AGING_BUCKETS, type: PURCHASE_TYPES, includePaid: ['true'] } as const
 const DATES = ['from', 'to'] as const
-const STATUS_OPTIONS = [{ value: '', label: 'Todos' }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
-const AGING_OPTIONS = [{ value: '', label: 'Toda la antigüedad' }, ...AGING_BUCKETS.map((value) => ({ value, label: AGING_LABELS[value] }))]
+const STATUS_OPTIONS = [{ value: '', label: common('all') }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
+const AGING_OPTIONS = [{ value: '', label: doc('anyAging') }, ...AGING_BUCKETS.map((value) => ({ value, label: AGING_LABELS[value] }))]
 
 export function PayablesListRoute() {
   return <PayablesGuard><PayablesListPage /></PayablesGuard>
@@ -75,12 +72,12 @@ function PayablesListPage() {
   const [paying, setPaying] = useState<string | null>(null)
   const [toast, showToast] = useToast()
   const fromList: FromList = { from: location.pathname + location.search }
-  const typeOptions = [{ value: '', label: 'Todos los tipos' }, ...readableTypes.map((value) => ({ value, label: PURCHASE_TYPE_LABELS[value] }))]
+  const typeOptions = [{ value: '', label: t('allTypes') }, ...readableTypes.map((value) => ({ value, label: PURCHASE_TYPE_LABELS[value] }))]
 
   const columns: readonly Column<PayableSummary>[] = [
-    { key: 'supplier', header: 'Proveedor', render: (p) => <RecordLink to={`/payables/${p.purchaseId}`}>{p.supplierName}</RecordLink> },
+    { key: 'supplier', header: doc('supplier'), render: (p) => <RecordLink to={`/payables/${p.purchaseId}`}>{p.supplierName}</RecordLink> },
     {
-      key: 'concept', header: 'Concepto', render: (p) => (
+      key: 'concept', header: doc('concept'), render: (p) => (
         <>
           {p.openingBalance ? OPENING_BALANCE : conceptText(p.concept, p.lineCount)}
           <span className={styles.sub}>
@@ -92,13 +89,13 @@ function PayablesListPage() {
       ),
     },
     {
-      key: 'dueDate', header: 'Vencimiento', render: (p) => (
+      key: 'dueDate', header: doc('due'), render: (p) => (
         <>{formatBusinessDate(p.dueDate)}{p.daysOverdue > 0 && <span className={styles.overdue}>{overdueText(p.daysOverdue)}</span>}</>
       ),
     },
-    { key: 'total', header: 'Monto original', align: 'end', render: (p) => formatMoney(p.total) },
-    { key: 'balance', header: 'Saldo', align: 'end', render: (p) => formatMoney(p.balance) },
-    { key: 'status', header: 'Estado', render: (p) => <LedgerStatusBadge paymentStatus={p.paymentStatus} daysOverdue={p.daysOverdue} /> },
+    { key: 'total', header: doc('originalAmount'), align: 'end', render: (p) => formatMoney(p.total) },
+    { key: 'balance', header: doc('balance'), align: 'end', render: (p) => formatMoney(p.balance) },
+    { key: 'status', header: doc('status'), render: (p) => <LedgerStatusBadge paymentStatus={p.paymentStatus} daysOverdue={p.daysOverdue} /> },
   ]
 
   return (
@@ -107,26 +104,26 @@ function PayablesListPage() {
         actions={(
           <>
             {canPay && <LinkButton to="/payables/import" state={fromList}>{IMPORT_OPENING}</LinkButton>}
-            <LinkButton to="/payables/by-supplier">Antigüedad por proveedor</LinkButton>
+            <LinkButton to="/payables/by-supplier">{t('agingBySupplier')}</LinkButton>
           </>
         )} />
-      <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel="Pagado en el período"
+      <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel={t('paidInPeriod')}
         paidInRange={rangeError ? undefined : data?.summary.paidInRange} aging={aging}
         onAging={(bucket) => list.setFilter('aging', bucket === aging ? undefined : bucket)} />
       <ListPanel
-        caption="Cuentas por pagar"
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar' }}
+        caption={t('title')}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: common('search') }}
         filter={[
           {
-            label: 'Estado', value: status ?? '', options: STATUS_OPTIONS,
+            label: doc('status'), value: status ?? '', options: STATUS_OPTIONS,
             onChange: (value) => list.setFilter('status', value === '' ? undefined : (value as LedgerStatusFilter)),
           },
           {
-            label: 'Antigüedad', value: aging ?? '', options: AGING_OPTIONS,
+            label: doc('agingFilter'), value: aging ?? '', options: AGING_OPTIONS,
             onChange: (value) => list.setFilter('aging', value === '' ? undefined : (value as AgingBucket)),
           },
           {
-            label: 'Tipo', value: type ?? '', options: typeOptions,
+            label: common('type'), value: type ?? '', options: typeOptions,
             onChange: (value) => list.setFilter('type', value === '' ? undefined : (value as PurchaseType)),
           },
         ]}
@@ -140,14 +137,14 @@ function PayablesListPage() {
             </label>
             {canPickSupplier && (
               <div className={styles.customerFilter}>
-                <SupplierPicker companyId={companyId} value={supplierId ?? ''} label="Proveedor" emptyLabel="Todos los proveedores"
+                <SupplierPicker companyId={companyId} value={supplierId ?? ''} label={doc('supplier')} emptyLabel={t('allSuppliers')}
                   currentName={data?.items.find((p) => p.supplierId === supplierId)?.supplierName ?? null}
                   onChange={(id) => setSupplierId(id || undefined)} />
               </div>
             )}
-            <label>Desde <input type="date" value={from ?? ''} max={to}
+            <label>{common('from')} <input type="date" value={from ?? ''} max={to}
               onChange={(event) => list.setDate('from', event.target.value || undefined)} /></label>
-            <label>Hasta <input type="date" value={to ?? ''} min={from}
+            <label>{common('to')} <input type="date" value={to ?? ''} min={from}
               onChange={(event) => list.setDate('to', event.target.value || undefined)} /></label>
           </>
         )}
@@ -158,7 +155,7 @@ function PayablesListPage() {
         rowKey={(p) => p.purchaseId}
         actions={(p) => (
           <ListRowActions>
-            <LinkButton to={`/payables/${p.purchaseId}`} state={fromList}>Ver detalle</LinkButton>
+            <LinkButton to={`/payables/${p.purchaseId}`} state={fromList}>{common('viewDetail')}</LinkButton>
             {canPay && hasBalance(p.balance) && (
               <Button variant="primary" onClick={() => setPaying(p.purchaseId)}>{PAY_TITLE}</Button>
             )}

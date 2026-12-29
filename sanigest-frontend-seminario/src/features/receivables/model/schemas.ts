@@ -2,7 +2,10 @@ import {
   ledgerPaymentSchema, toLedgerPaymentFields, type LedgerPaymentMessages, type PaymentFormOutput,
 } from '@/features/shared-ledger/model/schemas'
 import type { Bases } from '@/features/shared-ledger/model/withholding'
+import { translator } from '@/shared/i18n'
 import type { CreatePaymentRequest } from './types'
+
+const t = translator('receivables')
 
 /** Reglas del cobro: las comunes de `features/shared-ledger`, con los textos y la versión de la factura. */
 
@@ -11,8 +14,8 @@ export {
   REFERENCE_MAX, REFERENCE_REQUIRED, type PaymentFormOutput, type PaymentFormValues,
 } from '@/features/shared-ledger/model/schemas'
 
-export const AMOUNT_REQUIRED = 'Escribe el monto del cobro'
-export const DATE_BEFORE_ISSUE = 'No puede ser anterior a la emisión de la factura'
+export const AMOUNT_REQUIRED = t('amountRequired')
+export const DATE_BEFORE_ISSUE = t('dateBeforeIssue')
 export const RECEIVABLE_PAYMENT_MESSAGES: LedgerPaymentMessages = { amountRequired: AMOUNT_REQUIRED, dateBeforeMin: DATE_BEFORE_ISSUE }
 
 /** Lo que el cobro necesita saber de la factura y del día: el saldo, la emisión y hoy (`AAAA-MM-DD`). */

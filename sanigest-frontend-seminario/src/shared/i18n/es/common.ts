@@ -142,4 +142,6 @@ export default {
   importExcel: 'Importar desde Excel',
   nothingFound: 'No hay resultados.',
   companyExample: 'Ej.: Distribuidora del Caribe SRL',
+
+  recording: 'Registrando…',
 } as const

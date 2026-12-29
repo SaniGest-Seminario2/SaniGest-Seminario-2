@@ -5,6 +5,7 @@ import { useQuantityDecimals } from '@/features/products/model/useQuantityDecima
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, Modal, TextAreaField, TextField } from '@/shared/ui'
@@ -14,10 +15,11 @@ import {
 } from './model/receptionSchema'
 import type { CreateReceptionRequest, PurchaseReceptions } from './model/types'
 import styles from './PurchaseReceptions.module.css'
+import { RECEPTION_TITLE, RECEPTION_CHANGED, RECEPTION_UNCERTAIN } from './model/texts'
 
-export const RECEPTION_TITLE = 'Registrar recepción'
-export const RECEPTION_CHANGED = 'La compra cambió mientras la registrabas. Revisa lo pendiente y vuelve a intentarlo.'
-export const RECEPTION_UNCERTAIN = 'No sabemos si la recepción se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.'
+const t = translator('purchases')
+const common = translator('common')
+const doc = translator('documents')
 
 type Props = {
   open: boolean
@@ -103,24 +105,24 @@ function ReceptionForm({ companyId, data, refetch, onClose, onRegistered, onBusy
   return (
     <form noValidate className={styles.form}
       onSubmit={(event) => void handleSubmit((values) => submit(toReceptionRequest(values, pending, data.purchaseVersion)))(event)}>
-      <p>Indica cuánto llegó de cada producto. Esas cantidades se suman a las existencias; lo demás queda pendiente.</p>
+      <p>{t('receptionIntro')}</p>
       {notice && (
         <Alert variant="error">
           <p>{notice.text}</p>
-          {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateReceptionRequest)}>Reintentar</Button>}
+          {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateReceptionRequest)}>{common('retry')}</Button>}
         </Alert>
       )}
-      <TextField label="Fecha de recepción" type="date" required max={today} {...register('receptionDate')} error={errors.receptionDate?.message} />
+      <TextField label={t('receptionDate')} type="date" required max={today} {...register('receptionDate')} error={errors.receptionDate?.message} />
       {pending.map((product, i) => (
-        <TextField key={product.productId} label={`Cantidad recibida de ${product.productName}`} inputMode="decimal" autoComplete="off" placeholder="0"
-          hint={`Pendiente: ${formatQuantity(product.pending)} de ${formatQuantity(product.ordered)}. Deja 0 si no llegó.`}
+        <TextField key={product.productId} label={t('quantityReceivedOf', { product: product.productName })} inputMode="decimal" autoComplete="off" placeholder="0"
+          hint={t('pendingOf', { pending: formatQuantity(product.pending), ordered: formatQuantity(product.ordered) })}
           {...register(`quantities.${i}.value`)} error={errors.quantities?.[i]?.value?.message} />
       ))}
-      <TextAreaField label="Observaciones" rows={3} maxLength={RECEPTION_NOTES_MAX} placeholder="Ej.: Una caja llegó golpeada"
+      <TextAreaField label={doc('remarks')} rows={3} maxLength={RECEPTION_NOTES_MAX} placeholder={t('receptionPlaceholder')}
         {...register('notes')} error={errors.notes?.message} />
       <Actions>
-        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Registrando…">{RECEPTION_TITLE}</Button>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving} loadingText={common('recording')}>{RECEPTION_TITLE}</Button>
       </Actions>
     </form>
   )
