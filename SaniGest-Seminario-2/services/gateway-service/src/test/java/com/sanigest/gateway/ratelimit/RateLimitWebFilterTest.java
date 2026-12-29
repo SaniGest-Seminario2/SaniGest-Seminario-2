@@ -85,7 +85,7 @@ class RateLimitWebFilterTest {
         var response = (org.springframework.mock.http.server.reactive.MockServerHttpResponse) third.getResponse();
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(response.getHeaders().getFirst("Retry-After")).isEqualTo("50");
-        assertThat(response.getBodyAsString().block()).contains(RateLimitWebFilter.MESSAGE);
+        assertThat(response.getBodyAsString().block()).contains(RateLimitWebFilter.MESSAGE, "\"code\":\"rateLimited\"");
         assertThat(meters.counter("gateway.rate_limit.rejected").count()).isEqualTo(1);
     }
 

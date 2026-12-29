@@ -137,9 +137,9 @@ export function RevokeInvitationDialog({ companyId, invitation, onClose, onDone 
   )
 }
 
-/** El 429 del máximo trae este texto; el de la espera, otro. */
+/** El de la espera entre reenvíos también es 429, con otro código. */
 function isMaxResendsError(error: unknown): boolean {
-  return isApiError(error) && error.status === 429 && /m[aá]ximo/i.test(error.detail ?? error.message)
+  return isApiError(error) && error.status === 429 && (error.codes?.includes('resendLimit') ?? false)
 }
 
 /**

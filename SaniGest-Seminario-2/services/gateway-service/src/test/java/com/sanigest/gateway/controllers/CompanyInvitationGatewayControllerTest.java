@@ -276,7 +276,8 @@ class CompanyInvitationGatewayControllerTest {
                     v.toString().startsWith("body:"), v.toString()));
         }
         web.post().uri("/companies/10/invitations").header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
-            .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.success").isEqualTo(false);
+            .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.success").isEqualTo(false)
+            .jsonPath("$.errors[0].field").isEqualTo("body").jsonPath("$.errors[0].code").isEqualTo("invalidBody");
         assertTrue(received.isEmpty());
     }
 

@@ -26,6 +26,8 @@ else
       SaniGest-Seminario-2/services/assistant-service/*) enable assistant ;;
       # Las pruebas del asistente leen los permisos de este documento.
       SaniGest-Seminario-2/docs/company-rbac.md) enable assistant ;;
+      # Una prueba del frontend comprueba que cada código de error esté traducido.
+      SaniGest-Seminario-2/libraries/http-response/src/main/resources/*) all ;;
       SaniGest-Seminario-2/docs/* | SaniGest-Seminario-2/jmeter/*) ;;
       SaniGest-Seminario-2/infrastructure/* | SaniGest-Seminario-2/compose*.yml) ;;
       SaniGest-Seminario-2/.vscode/* | SaniGest-Seminario-2/.settings/* | SaniGest-Seminario-2/README.md) ;;
