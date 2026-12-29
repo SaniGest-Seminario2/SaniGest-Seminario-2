@@ -5,6 +5,9 @@ import { Header } from './Header'
 import { APP_MODULES, type AppModule } from './modules'
 import { Sidebar } from './Sidebar'
 import styles from './AppLayout.module.css'
+import { translator } from '@/shared/i18n'
+
+const t = translator('layout')
 
 export type LayoutArea = 'company' | 'platform' | 'clients'
 
@@ -54,7 +57,7 @@ export function AppLayout({ modules = APP_MODULES, area = 'company' }: AppLayout
   return (
     <div className={styles.app}>
       <Sidebar id={sidebarId} modules={modules} home={area === 'company' ? undefined : `/${area}`} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
-      {menuOpen && <button type="button" className={styles.scrim} aria-label="Cerrar menú" onClick={closeMenu} />}
+      {menuOpen && <button type="button" className={styles.scrim} aria-label={t('closeMenu')} onClick={closeMenu} />}
       <div className={styles.workspace}>
         <Header modules={modules} area={area} sidebarId={sidebarId} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)}
           menuButtonRef={menuButtonRef} />

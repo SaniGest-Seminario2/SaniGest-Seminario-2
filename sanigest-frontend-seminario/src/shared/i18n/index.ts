@@ -1,16 +1,18 @@
 import { createInstance } from 'i18next'
 import enCash from './en/cash'
 import enCommon from './en/common'
+import enLayout from './en/layout'
 import enProfile from './en/profile'
 import esCash from './es/cash'
 import esCommon from './es/common'
+import esLayout from './es/layout'
 import esProfile from './es/profile'
 import { language } from './language'
 
 /** El español es la referencia: `en/*` declara `Translation<typeof es>`, así que una clave que falte no compila. */
 export const resources = {
-  es: { common: esCommon, cash: esCash, profile: esProfile },
-  en: { common: enCommon, cash: enCash, profile: enProfile },
+  es: { common: esCommon, cash: esCash, layout: esLayout, profile: esProfile },
+  en: { common: enCommon, cash: enCash, layout: enLayout, profile: enProfile },
 }
 
 const i18n = createInstance()

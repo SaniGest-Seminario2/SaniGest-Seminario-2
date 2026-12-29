@@ -1,25 +1,29 @@
+import { translator } from '@/shared/i18n'
+
+const t = translator('layout')
+
 /** Un paso de la ruta después del módulo. Sin `to` es la pantalla actual. */
 export type Crumb = { label: string; to?: string }
 
 /** Pantallas con nombre propio. Las demás se nombran por su último tramo. */
 const SCREENS: Readonly<Record<string, string>> = {
-  '/cash/sessions': 'Historial de turnos',
-  '/customers/new': 'Nuevo cliente',
-  '/invoices/new': 'Nueva factura',
-  '/invoices/quotes': 'Cotizaciones',
-  '/invoices/quotes/new': 'Nueva cotización',
-  '/invoices/recurring': 'Facturas recurrentes',
-  '/invoices/recurring/new': 'Nueva factura recurrente',
-  '/movements/reconciliation': 'Conciliación bancaria',
-  '/payables/by-supplier': 'Antigüedad por proveedor',
-  '/products/count': 'Conteo físico',
-  '/products/new': 'Nuevo artículo',
-  '/purchases/new': 'Nueva compra o gasto',
-  '/purchases/received': 'Facturas recibidas',
-  '/receivables/by-customer': 'Antigüedad por cliente',
-  '/suppliers/new': 'Nuevo proveedor',
+  '/cash/sessions': t('cashSessions'),
+  '/customers/new': t('newCustomer'),
+  '/invoices/new': t('newInvoice'),
+  '/invoices/quotes': t('quotes'),
+  '/invoices/quotes/new': t('newQuote'),
+  '/invoices/recurring': t('recurring'),
+  '/invoices/recurring/new': t('newRecurring'),
+  '/movements/reconciliation': t('reconciliation'),
+  '/payables/by-supplier': t('agingBySupplier'),
+  '/products/count': t('stockCount'),
+  '/products/new': t('newProduct'),
+  '/purchases/new': t('newPurchase'),
+  '/purchases/received': t('receivedInvoices'),
+  '/receivables/by-customer': t('agingByCustomer'),
+  '/suppliers/new': t('newSupplier'),
 }
-const SEGMENTS: Readonly<Record<string, string>> = { edit: 'Editar', import: 'Importar' }
+const SEGMENTS: Readonly<Record<string, string>> = { edit: t('edit'), import: t('import') }
 /** Sus pantallas son pestañas a la vista: repetirlas en la ruta no agrega nada. */
 const WITH_TABS: ReadonlySet<string> = new Set(['/team', '/reports'])
 /** Tramos sin pantalla propia. */
@@ -34,7 +38,7 @@ export function breadcrumbsOf(pathname: string, modulePath: string): Crumb[] {
   segments.forEach((segment, index) => {
     to += `/${segment}`
     if (NOT_A_SCREEN.has(segment)) return
-    const label = SCREENS[to] ?? SEGMENTS[segment] ?? (segments[index - 1] === 'credit-notes' ? 'Nota de crédito' : 'Detalle')
+    const label = SCREENS[to] ?? SEGMENTS[segment] ?? (segments[index - 1] === 'credit-notes' ? t('creditNote') : t('detail'))
     crumbs.push(index === segments.length - 1 ? { label } : { label, to })
   })
   return crumbs

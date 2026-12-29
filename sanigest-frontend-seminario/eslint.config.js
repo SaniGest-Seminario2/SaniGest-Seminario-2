@@ -10,8 +10,9 @@ const TEXT_PROPS = 'label|title|description|placeholder|hint|caption|aria-label|
 
 /** Lo ya traducido. Cada módulo se añade aquí en el mismo PR que lo traduce. */
 const TRANSLATED = [
-  'src/features/cash/**', 'src/features/profile/**', 'src/features/shared-ledger/AccountField.tsx',
+  'src/features/cash/**', 'src/features/profile/**', 'src/features/session/**', 'src/features/shared-ledger/AccountField.tsx',
   'src/shared/api/**', 'src/shared/components/**', 'src/shared/forms/**', 'src/shared/hooks/**', 'src/shared/ui/**',
+  'src/layouts/**', 'src/pages/**',
 ]
 
 export default defineConfig([
@@ -33,7 +34,7 @@ export default defineConfig([
     ignores: ['**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error',
-        { selector: 'JSXText[value=/^(?!\\s*SaniGest\\s*$)[\\s\\S]*[A-Za-zÀ-ÿ]{3}/]', message: USE_T },
+        { selector: 'JSXText[value=/^(?!\\s*(?:SaniGest|SANISA)\\s*$)[\\s\\S]*[A-Za-zÀ-ÿ]{3}/]', message: USE_T },
         { selector: `JSXAttribute[name.name=/^(${TEXT_PROPS})$/] > Literal[value=/^(?!SaniGest$).*[A-Za-zÀ-ÿ]{3}/]`, message: USE_T },
         { selector: `JSXAttribute[name.name=/^(${TEXT_PROPS})$/] TemplateElement[value.raw=/[A-Za-zÀ-ÿ]{3}/]`, message: USE_T },
         { selector: `Property[key.name=/^(${TEXT_PROPS}|header)$/] > Literal[value=/[A-Za-zÀ-ÿ]{3}/]`, message: USE_T },

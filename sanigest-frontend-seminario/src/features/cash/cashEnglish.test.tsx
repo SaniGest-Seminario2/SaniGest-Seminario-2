@@ -40,6 +40,11 @@ it('abre la caja en inglés, sin textos de Caja en español', async () => {
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Cash register' })).toBeTruthy()
   await screen.findByText('FAC-900001')
+  // El menú y la cabecera también.
+  const menu = screen.getByRole('complementary', { name: 'Main menu' })
+  expect(within(menu).getByRole('link', { name: 'Cash register' })).toBeTruthy()
+  expect(within(menu).getByText('Collect')).toBeTruthy()
+  expect(document.title).toBe('Cash register · SaniGest')
   expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Invoice', 'Customer', 'Total', 'Balance due', 'Action'])
   await user.click(await screen.findByRole('button', { name: 'Open register' }))
   const dialog = screen.getByRole('dialog', { name: 'Open register' })
