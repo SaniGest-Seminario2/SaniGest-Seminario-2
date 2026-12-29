@@ -26,7 +26,7 @@ Un `PLATFORM_ADMIN` de Keycloak **no** obtiene permisos en ninguna empresa por t
 
 | Clase | Paquete | Función |
 |---|---|---|
-| `CompanyRole` | `enums` | Los 7 roles. El orden de declaración **no** implica jerarquía. |
+| `CompanyRole` | `enums` | Los 8 roles. El orden de declaración **no** implica jerarquía. |
 | `CompanyPermission` | `enums` | Catálogo de permisos por dominio. |
 | `CompanyRolePermissions` | `authorization` | Matriz estática e inmutable rol → permisos. Sin Spring ni base de datos. |
 | `CompanyAuthorizationService` | `authorization` | Evalúa la autorización consultando la membresía. |
@@ -47,72 +47,72 @@ No hay tablas de roles ni de permisos: la política es código, revisable y prob
 
 Generada a partir de `CompanyRolePermissions`.
 
-| Permiso | OWNER | ADMIN | BILLER | CASHIER | PURCHASING_MANAGER | ACCOUNTANT | VIEWER |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| `COMPANY_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `COMPANY_UPDATE` | ✔ | ✔ |  |  |  |  |  |
-| `COMPANY_DELETE` | ✔ |  |  |  |  |  |  |
-| `COMPANY_OWNERSHIP_TRANSFER` | ✔ |  |  |  |  |  |  |
-| `COMPANY_SETTINGS_READ` | ✔ | ✔ |  |  |  | ✔ |  |
-| `COMPANY_SETTINGS_UPDATE` | ✔ | ✔ |  |  |  |  |  |
-| `SUBSCRIPTION_READ` | ✔ | ✔ |  |  |  |  |  |
-| `SUBSCRIPTION_MANAGE` | ✔ |  |  |  |  |  |  |
-| `MEMBERS_READ` | ✔ | ✔ |  |  |  |  |  |
-| `MEMBERS_INVITE` | ✔ | ✔ |  |  |  |  |  |
-| `MEMBERS_UPDATE_ROLE` | ✔ | ✔ |  |  |  |  |  |
-| `MEMBERS_UPDATE_STATUS` | ✔ | ✔ |  |  |  |  |  |
-| `MEMBERS_REMOVE` | ✔ | ✔ |  |  |  |  |  |
-| `INVITATIONS_READ` | ✔ | ✔ |  |  |  |  |  |
-| `INVITATIONS_RESEND` | ✔ | ✔ |  |  |  |  |  |
-| `INVITATIONS_REVOKE` | ✔ | ✔ |  |  |  |  |  |
-| `CUSTOMERS_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
-| `CUSTOMERS_CREATE` | ✔ | ✔ | ✔ |  |  |  |  |
-| `CUSTOMERS_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |
-| `CUSTOMERS_DELETE` | ✔ | ✔ |  |  |  |  |  |
-| `PRODUCTS_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `PRODUCTS_COST_READ` | ✔ | ✔ |  |  | ✔ | ✔ | ✔ |
-| `PRODUCTS_CREATE` | ✔ | ✔ |  |  | ✔ |  |  |
-| `PRODUCTS_UPDATE` | ✔ | ✔ |  |  | ✔ |  |  |
-| `PRODUCTS_DELETE` | ✔ | ✔ |  |  |  |  |  |
-| `SUPPLIERS_READ` | ✔ | ✔ |  |  | ✔ | ✔ | ✔ |
-| `SUPPLIERS_CREATE` | ✔ | ✔ |  |  | ✔ |  |  |
-| `SUPPLIERS_UPDATE` | ✔ | ✔ |  |  | ✔ |  |  |
-| `SUPPLIERS_DELETE` | ✔ | ✔ |  |  |  |  |  |
-| `SALES_READ` | ✔ | ✔ | ✔ |  |  | ✔ | ✔ |
-| `SALES_CREATE` | ✔ | ✔ | ✔ |  |  |  |  |
-| `SALES_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |
-| `SALES_CANCEL` | ✔ | ✔ |  |  |  |  |  |
-| `INVOICES_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
-| `INVOICES_CREATE` | ✔ | ✔ | ✔ |  |  |  |  |
-| `INVOICES_CANCEL` | ✔ | ✔ |  |  |  |  |  |
-| `INVOICES_RESEND` | ✔ | ✔ | ✔ |  |  |  |  |
-| `PAYMENTS_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
-| `PAYMENTS_CREATE` | ✔ | ✔ |  | ✔ |  |  |  |
-| `PAYMENTS_CANCEL` | ✔ | ✔ |  |  |  |  |  |
-| `PURCHASES_READ` | ✔ | ✔ |  |  | ✔ | ✔ | ✔ |
-| `PURCHASES_CREATE` | ✔ | ✔ |  |  | ✔ |  |  |
-| `PURCHASES_UPDATE` | ✔ | ✔ |  |  | ✔ |  |  |
-| `PURCHASES_CANCEL` | ✔ | ✔ |  |  | ✔ |  |  |
-| `EXPENSES_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
-| `EXPENSES_CREATE` | ✔ | ✔ |  |  |  | ✔ |  |
-| `EXPENSES_UPDATE` | ✔ | ✔ |  |  |  | ✔ |  |
-| `EXPENSES_CANCEL` | ✔ | ✔ |  |  |  |  |  |
-| `INVENTORY_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `INVENTORY_MANAGE` | ✔ | ✔ |  |  | ✔ |  |  |
-| `FINANCE_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
-| `FINANCE_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
-| `MONTHS_CLOSE` | ✔ | ✔ |  |  |  | ✔ |  |
-| `MONTHS_REOPEN` | ✔ | ✔ |  |  |  |  |  |
-| `RECEIVABLES_READ` | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
-| `RECEIVABLES_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
-| `PAYABLES_READ` | ✔ | ✔ |  |  | ✔ | ✔ | ✔ |
-| `PAYABLES_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |
-| `CASH_SESSIONS_READ` | ✔ | ✔ |  |  |  | ✔ |  |
-| `REPORTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
-| `INSIGHTS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ |
-| `REPORTS_EXPORT` | ✔ | ✔ |  |  |  | ✔ |  |
+| Permiso | OWNER | ADMIN | BILLER | CASHIER | SELLER | PURCHASING_MANAGER | ACCOUNTANT | VIEWER |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| `COMPANY_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `COMPANY_UPDATE` | ✔ | ✔ |  |  |  |  |  |  |
+| `COMPANY_DELETE` | ✔ |  |  |  |  |  |  |  |
+| `COMPANY_OWNERSHIP_TRANSFER` | ✔ |  |  |  |  |  |  |  |
+| `COMPANY_SETTINGS_READ` | ✔ | ✔ |  |  |  |  | ✔ |  |
+| `COMPANY_SETTINGS_UPDATE` | ✔ | ✔ |  |  |  |  |  |  |
+| `SUBSCRIPTION_READ` | ✔ | ✔ |  |  |  |  |  |  |
+| `SUBSCRIPTION_MANAGE` | ✔ |  |  |  |  |  |  |  |
+| `MEMBERS_READ` | ✔ | ✔ |  |  |  |  |  |  |
+| `MEMBERS_INVITE` | ✔ | ✔ |  |  |  |  |  |  |
+| `MEMBERS_UPDATE_ROLE` | ✔ | ✔ |  |  |  |  |  |  |
+| `MEMBERS_UPDATE_STATUS` | ✔ | ✔ |  |  |  |  |  |  |
+| `MEMBERS_REMOVE` | ✔ | ✔ |  |  |  |  |  |  |
+| `INVITATIONS_READ` | ✔ | ✔ |  |  |  |  |  |  |
+| `INVITATIONS_RESEND` | ✔ | ✔ |  |  |  |  |  |  |
+| `INVITATIONS_REVOKE` | ✔ | ✔ |  |  |  |  |  |  |
+| `CUSTOMERS_READ` | ✔ | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
+| `CUSTOMERS_CREATE` | ✔ | ✔ | ✔ |  | ✔ |  |  |  |
+| `CUSTOMERS_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |  |
+| `CUSTOMERS_DELETE` | ✔ | ✔ |  |  |  |  |  |  |
+| `PRODUCTS_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `PRODUCTS_COST_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ | ✔ |
+| `PRODUCTS_CREATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
+| `PRODUCTS_UPDATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
+| `PRODUCTS_DELETE` | ✔ | ✔ |  |  |  |  |  |  |
+| `SUPPLIERS_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ | ✔ |
+| `SUPPLIERS_CREATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
+| `SUPPLIERS_UPDATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
+| `SUPPLIERS_DELETE` | ✔ | ✔ |  |  |  |  |  |  |
+| `SALES_READ` | ✔ | ✔ | ✔ |  |  |  | ✔ | ✔ |
+| `SALES_CREATE` | ✔ | ✔ | ✔ |  |  |  |  |  |
+| `SALES_UPDATE` | ✔ | ✔ | ✔ |  |  |  |  |  |
+| `SALES_CANCEL` | ✔ | ✔ |  |  |  |  |  |  |
+| `INVOICES_READ` | ✔ | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
+| `INVOICES_CREATE` | ✔ | ✔ | ✔ |  | ✔ |  |  |  |
+| `INVOICES_CANCEL` | ✔ | ✔ |  |  |  |  |  |  |
+| `INVOICES_RESEND` | ✔ | ✔ | ✔ |  |  |  |  |  |
+| `PAYMENTS_READ` | ✔ | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
+| `PAYMENTS_CREATE` | ✔ | ✔ |  | ✔ | ✔ |  |  |  |
+| `PAYMENTS_CANCEL` | ✔ | ✔ |  |  |  |  |  |  |
+| `PURCHASES_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ | ✔ |
+| `PURCHASES_CREATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
+| `PURCHASES_UPDATE` | ✔ | ✔ |  |  |  | ✔ |  |  |
+| `PURCHASES_CANCEL` | ✔ | ✔ |  |  |  | ✔ |  |  |
+| `EXPENSES_READ` | ✔ | ✔ |  |  |  |  | ✔ | ✔ |
+| `EXPENSES_CREATE` | ✔ | ✔ |  |  |  |  | ✔ |  |
+| `EXPENSES_UPDATE` | ✔ | ✔ |  |  |  |  | ✔ |  |
+| `EXPENSES_CANCEL` | ✔ | ✔ |  |  |  |  |  |  |
+| `INVENTORY_READ` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `INVENTORY_MANAGE` | ✔ | ✔ |  |  |  | ✔ |  |  |
+| `FINANCE_READ` | ✔ | ✔ |  |  |  |  | ✔ | ✔ |
+| `FINANCE_MANAGE` | ✔ | ✔ |  |  |  |  | ✔ |  |
+| `MONTHS_CLOSE` | ✔ | ✔ |  |  |  |  | ✔ |  |
+| `MONTHS_REOPEN` | ✔ | ✔ |  |  |  |  |  |  |
+| `RECEIVABLES_READ` | ✔ | ✔ | ✔ | ✔ | ✔ |  | ✔ | ✔ |
+| `RECEIVABLES_MANAGE` | ✔ | ✔ |  |  |  |  | ✔ |  |
+| `PAYABLES_READ` | ✔ | ✔ |  |  |  | ✔ | ✔ | ✔ |
+| `PAYABLES_MANAGE` | ✔ | ✔ |  |  |  |  | ✔ |  |
+| `CASH_SESSIONS_READ` | ✔ | ✔ |  |  |  |  | ✔ |  |
+| `REPORTS_READ` | ✔ | ✔ |  |  |  |  | ✔ | ✔ |
+| `INSIGHTS_READ` | ✔ | ✔ |  |  |  |  | ✔ | ✔ |
+| `REPORTS_EXPORT` | ✔ | ✔ |  |  |  |  | ✔ |  |
 
-Totales: OWNER 62, ADMIN 59, BILLER 14, CASHIER 8, PURCHASING_MANAGER 15, ACCOUNTANT 25, VIEWER 16.
+Totales: OWNER 62, ADMIN 59, BILLER 14, CASHIER 8, SELLER 10, PURCHASING_MANAGER 15, ACCOUNTANT 25, VIEWER 16.
 
 `INSIGHTS_READ` (proyección y alertas) exige además el plan Pro ([subscriptions.md](subscriptions.md)).
 
@@ -122,10 +122,13 @@ Notas sobre la política:
 - **ADMIN** incluye borrar y cancelar en los dominios operativos ("gestión" completa de clientes, productos, proveedores, ventas, facturas, pagos, compras y gastos). Si se prefiere reservar `*_DELETE` o `*_CANCEL` a OWNER, se ajusta en un único lugar.
 - **VIEWER** no ve la información de otros miembros (`MEMBERS_READ`) ni exporta reportes.
 - Solo OWNER y ADMIN administran miembros e invitaciones.
-- **`PRODUCTS_COST_READ`**: BILLER y CASHIER consultan el catálogo (precio, existencias), pero Catalog Service les omite
+- **`PRODUCTS_COST_READ`**: BILLER, CASHIER y SELLER consultan el catálogo (precio, existencias), pero Catalog Service les omite
   costo, beneficio, margen y valor de las existencias.
 - **CASHIER** cobra, no factura, y no ve las ventas de la empresa: sin `SALES_READ` no hay módulo de ventas y el listado
   de facturas llega sin totales. Sí ve cada factura y las cuentas por cobrar, que necesita para cobrar.
+- **SELLER** (vendedor de mostrador) vende y fía en el punto de venta, y cobra en su propio turno de caja: es CASHIER más
+  `INVOICES_CREATE` y `CUSTOMERS_CREATE` (registrar a quien le fía). No ve las ventas de la empresa ni los turnos de otros, no
+  acredita facturas y no ve costos.
 
 ## Segregación de funciones
 
@@ -137,12 +140,15 @@ En una pyme pocas personas cubren muchas tareas; la matriz separa los pares de m
 | Comprar y pagarse | PURCHASING_MANAGER registra compras y proveedores | ACCOUNTANT paga (`PAYABLES_MANAGE`) |
 | Crear un proveedor ficticio y pagarle | PURCHASING_MANAGER crea proveedores | ACCOUNTANT paga, no crea proveedores |
 
+SELLER junta las dos primeras partes a propósito: en un mostrador, quien vende recibe el dinero. Lo compensan el arqueo de su
+turno, que revisan OWNER, ADMIN y ACCOUNTANT, y que no puede anular lo que facturó. Si quieres separarlas, usa BILLER y CASHIER.
+
 OWNER y ADMIN acumulan ambas partes. ACCOUNTANT registra gastos y también los paga: es habitual en una pyme, y el control
 que lo compensa es que OWNER o ADMIN revisen los gastos.
 
 Pendiente de decidir por el negocio o al crear cada operación:
 
-- **Descuentos**: BILLER puede aplicar hasta 100 % por línea. Falta un tope por rol o una aprobación.
+- **Descuentos**: BILLER y SELLER pueden aplicar hasta 100 % por línea en **Facturación** (el punto de venta no lo ofrece). Falta un tope por rol o una aprobación.
 - **Arqueo**: el cajero ve el efectivo esperado antes de contar. Un cierre ciego se lo mostraría después.
 - **Precio de venta**: `PRODUCTS_UPDATE` permite a PURCHASING_MANAGER cambiarlo, no solo el costo.
 - **`PURCHASES_CANCEL`** en PURCHASING_MANAGER: al existir la anulación, no debería anular sus propias compras registradas.

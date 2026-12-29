@@ -315,6 +315,7 @@ class CompanyInvitationEmailRendererTest {
     void everyInvitableRoleHasASpanishDisplayName() {
         assertDoesNotThrow(CompanyInvitationLocalization::requireComplete);
         var expected = java.util.Map.of("ADMIN", "Administrador", "BILLER", "Facturador", "CASHIER", "Cajero",
+            "SELLER", "Vendedor de mostrador",
             "PURCHASING_MANAGER", "Encargado de compras", "ACCOUNTANT", "Contador", "VIEWER", "Usuario de solo lectura");
         expected.forEach((role, name) -> assertEquals(name, CompanyInvitationLocalization.roleDisplayName(role, "es").orElseThrow()));
         assertTrue(CompanyInvitationLocalization.roleDisplayName("OWNER", "es").isEmpty());

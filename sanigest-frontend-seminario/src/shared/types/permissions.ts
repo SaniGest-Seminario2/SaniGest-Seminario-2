@@ -26,7 +26,7 @@ export const PERMISSIONS = [
   'SUPPLIERS_CREATE',
   'SUPPLIERS_UPDATE',
   'PRODUCTS_READ',
-  // Costo, beneficio, margen y valor de existencias: BILLER y CASHIER no lo tienen (el servidor los omite).
+  // Costo, beneficio, margen y valor de existencias: BILLER, CASHIER y SELLER no lo tienen (el servidor los omite).
   'PRODUCTS_COST_READ',
   'PRODUCTS_CREATE',
   'PRODUCTS_UPDATE',

@@ -31,16 +31,17 @@ public class CompanyRoleDelegationPolicy {
 
     static final String DELEGATION_DENIED = "No tienes permisos para asignar el rol solicitado";
 
-    private static final Set<CompanyRole> OPERATIONAL_ROLES = Set.of(BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
+    private static final Set<CompanyRole> OPERATIONAL_ROLES = Set.of(BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
 
     private static final Map<CompanyRole, Set<CompanyRole>> DELEGABLE = build();
 
     private static Map<CompanyRole, Set<CompanyRole>> build() {
         var policy = new EnumMap<CompanyRole, Set<CompanyRole>>(CompanyRole.class);
-        policy.put(OWNER, Set.of(ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER));
+        policy.put(OWNER, Set.of(ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER));
         policy.put(ADMIN, OPERATIONAL_ROLES);
         policy.put(BILLER, Set.of());
         policy.put(CASHIER, Set.of());
+        policy.put(SELLER, Set.of());
         policy.put(PURCHASING_MANAGER, Set.of());
         policy.put(ACCOUNTANT, Set.of());
         policy.put(VIEWER, Set.of());

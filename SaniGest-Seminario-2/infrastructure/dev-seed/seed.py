@@ -63,6 +63,7 @@ TEAM = [
     ("compras@sanigest.local", "Pedro", "Encarnación", "PURCHASING_MANAGER"),
     ("contador@sanigest.local", "Luisa", "Beltré", "ACCOUNTANT"),
     ("lector@sanigest.local", "Víctor", "Abreu", "VIEWER"),
+    ("vendedor@sanigest.local", "Nelson", "Peralta", "SELLER"),
 ]
 
 # Dueño de SaniGest para el panel de plataforma. No pertenece a ninguna empresa. Al entrar por primera vez, Keycloak le

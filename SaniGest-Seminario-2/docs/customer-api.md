@@ -19,7 +19,7 @@ Frontend ─▶ Gateway (REST, solo forma) ─gRPC─▶ Customer Service
 
 ## `POST /companies/{companyId}/customers`
 
-Permiso: `CUSTOMERS_CREATE` (OWNER, ADMIN, BILLER; ver [company-rbac.md](company-rbac.md)).
+Permiso: `CUSTOMERS_CREATE` (OWNER, ADMIN, BILLER, SELLER; ver [company-rbac.md](company-rbac.md)).
 
 | Campo (JSON) | Formulario | Obligatorio | Valores / reglas |
 |---|---|---|---|

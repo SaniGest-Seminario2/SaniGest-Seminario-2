@@ -20,18 +20,18 @@ Frontend ─REST─▶ Gateway ─gRPC (2 JWT)─▶ Assistant Service ─HTTPS�
 
 La empresa sale de la ruta y nunca del modelo. Los enlaces y las sugerencias los arma el servicio, no el modelo.
 
-| Tema | Permiso | OWNER, ADMIN, ACCOUNTANT, VIEWER | BILLER | CASHIER | PURCHASING_MANAGER |
-|---|---|:-:|:-:|:-:|:-:|
-| Resumen del día (solo sus secciones) | `COMPANY_READ` | ✓ | ✓ | ✓ | ✓ |
-| Ventas | `SALES_READ` | ✓ | ✓ | | |
-| Más vendidos, resultado del período | `REPORTS_READ` | ✓ | | | |
-| Proyección y alertas (plan Pro) | `INSIGHTS_READ` | ✓ | | | |
-| Ingresos y egresos | `FINANCE_READ` | ✓ | | | |
-| Cobros pendientes | `RECEIVABLES_READ` | ✓ | ✓ | ✓ | |
-| Facturas | `INVOICES_READ` | ✓ | ✓ | ✓ | |
-| Clientes | `CUSTOMERS_READ` | ✓ | ✓ | ✓ | |
-| Productos y existencias | `PRODUCTS_READ` | ✓ | ✓ | ✓ | ✓ |
-| Costos y márgenes | `PRODUCTS_READ` + `PRODUCTS_COST_READ` | ✓ | | | ✓ |
+| Tema | Permiso | OWNER, ADMIN, ACCOUNTANT, VIEWER | BILLER | CASHIER | SELLER | PURCHASING_MANAGER |
+|---|---|:-:|:-:|:-:|:-:|:-:|
+| Resumen del día (solo sus secciones) | `COMPANY_READ` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Ventas | `SALES_READ` | ✓ | ✓ | | | |
+| Más vendidos, resultado del período | `REPORTS_READ` | ✓ | | | | |
+| Proyección y alertas (plan Pro) | `INSIGHTS_READ` | ✓ | | | | |
+| Ingresos y egresos | `FINANCE_READ` | ✓ | | | | |
+| Cobros pendientes | `RECEIVABLES_READ` | ✓ | ✓ | ✓ | ✓ | |
+| Facturas | `INVOICES_READ` | ✓ | ✓ | ✓ | ✓ | |
+| Clientes | `CUSTOMERS_READ` | ✓ | ✓ | ✓ | ✓ | |
+| Productos y existencias | `PRODUCTS_READ` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Costos y márgenes | `PRODUCTS_READ` + `PRODUCTS_COST_READ` | ✓ | | | | ✓ |
 
 La guía de uso explica a cada rol solo las tareas que puede hacer. Sin `SALES_READ`, las facturas solo se buscan por número
 o por cliente: no hay listados por fecha ni totales con los que reconstruir las ventas. Sigue siendo posible consultar

@@ -8,7 +8,7 @@ import type { MembershipBody } from './types'
  * la autoridad y rechaza lo que no corresponda.
  */
 
-export const OPERATIONAL_ROLES = ['BILLER', 'CASHIER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'] as const satisfies readonly Role[]
+export const OPERATIONAL_ROLES = ['BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'] as const satisfies readonly Role[]
 
 export type MemberAction = 'changeRole' | 'suspend' | 'reactivate' | 'remove' | 'transferOwnership'
 

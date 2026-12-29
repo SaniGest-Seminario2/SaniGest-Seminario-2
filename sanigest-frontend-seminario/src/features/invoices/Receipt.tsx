@@ -70,6 +70,7 @@ function Receipt({ invoice: i, cash, width, ref }: { invoice: InvoiceDetail; cas
         {rows.map(({ label, amount }) => <div key={label}><dt>{label}</dt><dd>{formatMoneyAmount(amount)}</dd></div>)}
         <div className={styles.total}><dt>Total RD$</dt><dd>{formatMoneyAmount(i.totals.total)}</dd></div>
         <div><dt>Pago</dt><dd>{i.paymentMethod ? PAYMENT_METHOD_LABELS[i.paymentMethod] : PAYMENT_CONDITION_LABELS[i.paymentCondition]}</dd></div>
+        {i.dueDate && <div><dt>Vence</dt><dd>{formatBusinessDate(i.dueDate)}</dd></div>}
         {cash && <div><dt>Recibido</dt><dd>{formatMoneyAmount(cash.received)}</dd></div>}
         {cash && <div><dt>Cambio</dt><dd>{formatMoneyAmount(cash.change)}</dd></div>}
       </dl>

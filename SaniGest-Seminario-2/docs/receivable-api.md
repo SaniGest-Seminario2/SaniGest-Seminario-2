@@ -37,9 +37,9 @@ Ya existían en Company Service ([company-rbac.md](company-rbac.md)):
 
 | Acción | Permiso | Roles |
 |---|---|---|
-| Listado, indicadores y ficha | `RECEIVABLES_READ` | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
-| Historial de cobros en la ficha | `PAYMENTS_READ` (sin él, `payments: []`) | OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER |
-| Registrar un cobro | `PAYMENTS_CREATE` | OWNER, ADMIN, CASHIER |
+| Listado, indicadores y ficha | `RECEIVABLES_READ` | OWNER, ADMIN, BILLER, CASHIER, SELLER, ACCOUNTANT, VIEWER |
+| Historial de cobros en la ficha | `PAYMENTS_READ` (sin él, `payments: []`) | OWNER, ADMIN, BILLER, CASHIER, SELLER, ACCOUNTANT, VIEWER |
+| Registrar un cobro | `PAYMENTS_CREATE` | OWNER, ADMIN, CASHIER, SELLER |
 | Enviar un recordatorio de cobro | `RECEIVABLES_MANAGE` y `CUSTOMERS_READ` | OWNER, ADMIN, ACCOUNTANT |
 | Configurar los recordatorios automáticos | `RECEIVABLES_MANAGE` | OWNER, ADMIN, ACCOUNTANT |
 | Importar y eliminar saldos iniciales | `RECEIVABLES_MANAGE` (importar exige además `CUSTOMERS_READ`) | OWNER, ADMIN, ACCOUNTANT |

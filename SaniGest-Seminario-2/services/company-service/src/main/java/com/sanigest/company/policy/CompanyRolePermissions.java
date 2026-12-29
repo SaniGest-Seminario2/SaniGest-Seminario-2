@@ -89,6 +89,16 @@ public final class CompanyRolePermissions {
             PAYMENTS_READ, PAYMENTS_CREATE,
             RECEIVABLES_READ));
 
+        // El vendedor de mostrador vende, fía y cobra en su propio turno: lo de CASHIER más facturar. No ve cuánto vende la
+        // empresa. CUSTOMERS_CREATE: registra a quien le fía, y la primera venta crea la ficha "Consumidor final".
+        policy.put(CompanyRole.SELLER, EnumSet.of(
+            COMPANY_READ,
+            CUSTOMERS_READ, CUSTOMERS_CREATE,
+            PRODUCTS_READ, INVENTORY_READ,
+            INVOICES_READ, INVOICES_CREATE,
+            PAYMENTS_READ, PAYMENTS_CREATE,
+            RECEIVABLES_READ));
+
         policy.put(CompanyRole.PURCHASING_MANAGER, EnumSet.of(
             COMPANY_READ,
             PRODUCTS_READ, PRODUCTS_COST_READ, PRODUCTS_CREATE, PRODUCTS_UPDATE,

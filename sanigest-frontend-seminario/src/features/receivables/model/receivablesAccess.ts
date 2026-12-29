@@ -6,7 +6,7 @@ export type ReceivablesAccess = {
   canRead: boolean
   /** Puede ver el historial de cobros (`PAYMENTS_READ`). */
   canReadPayments: boolean
-  /** Puede registrar cobros (`PAYMENTS_CREATE`: OWNER, ADMIN y CASHIER). */
+  /** Puede registrar cobros (`PAYMENTS_CREATE`: OWNER, ADMIN, CASHIER y SELLER). */
   canCollect: boolean
   /** Puede eliminar saldos iniciales (`RECEIVABLES_MANAGE`: OWNER, ADMIN y ACCOUNTANT). */
   canManage: boolean
@@ -20,8 +20,8 @@ export type ReceivablesAccess = {
 
 /**
  * Único lugar que decide el acceso a cuentas por cobrar (`CompanyRolePermissions` de company-service):
- * `RECEIVABLES_READ` (todos los roles con acceso a ventas), `PAYMENTS_READ` y `PAYMENTS_CREATE` (OWNER, ADMIN y
- * CASHIER; BILLER y ACCOUNTANT ven pero no cobran) y `RECEIVABLES_MANAGE` (saldos iniciales y
+ * `RECEIVABLES_READ` (todos los roles con acceso a ventas), `PAYMENTS_READ` y `PAYMENTS_CREATE` (OWNER, ADMIN,
+ * CASHIER y SELLER; BILLER y ACCOUNTANT ven pero no cobran) y `RECEIVABLES_MANAGE` (saldos iniciales y
  * recordatorios). Solo oculta: el servidor
  * autoriza cada operación.
  */

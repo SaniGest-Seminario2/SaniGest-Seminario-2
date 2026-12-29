@@ -320,27 +320,28 @@ La persona recibe un correo, pulsa el enlace, crea su cuenta **con ese mismo cor
 
 ## 6.2 Qué puede hacer cada rol
 
-| Módulo | Propietario y administrador | Facturador | Cajero | Compras | Contador | Consulta |
-|---|---|---|---|---|---|---|
-| Dashboard | Sí | — | — | — | Sí | Sí |
-| Punto de venta | Vende | Vende | — | — | — | — |
-| Facturación | Emite | Emite | Mira | — | Mira | Mira |
-| Caja y cobros | Sí | — | Cobra | — | Mira turnos | — |
-| Clientes | Edita | Edita | Mira | — | Mira | Mira |
-| Proveedores | Edita | — | — | Edita | Mira | Mira |
-| Productos | Edita | Mira, sin costos | Mira, sin costos | Edita | Mira | Mira |
-| Ventas | Sí | Sí | — | — | Sí | Sí |
-| Compras y gastos | Registra | — | — | Compras | Gastos | Mira |
-| Cuentas por cobrar | Cobra | Mira | Cobra | — | Mira y recuerda | Mira |
-| Cuentas por pagar | Paga | — | — | Mira | Paga | Mira |
-| Ingresos y egresos | Registra | — | — | — | Registra | Mira |
-| Reportes | Sí | — | — | — | Sí | Sí |
+| Módulo | Propietario y administrador | Facturador | Cajero | Vendedor de mostrador | Compras | Contador | Consulta |
+|---|---|---|---|---|---|---|---|
+| Dashboard | Sí | — | — | — | — | Sí | Sí |
+| Punto de venta | Vende | Vende | — | Vende | — | — | — |
+| Facturación | Emite | Emite | Mira | Emite | — | Mira | Mira |
+| Caja y cobros | Sí | — | Cobra | Cobra | — | Mira turnos | — |
+| Clientes | Edita | Edita | Mira | Registra | — | Mira | Mira |
+| Proveedores | Edita | — | — | — | Edita | Mira | Mira |
+| Productos | Edita | Mira, sin costos | Mira, sin costos | Mira, sin costos | Edita | Mira | Mira |
+| Ventas | Sí | Sí | — | — | — | Sí | Sí |
+| Compras y gastos | Registra | — | — | — | Compras | Gastos | Mira |
+| Cuentas por cobrar | Cobra | Mira | Cobra | Cobra | — | Mira y recuerda | Mira |
+| Cuentas por pagar | Paga | — | — | — | Mira | Paga | Mira |
+| Ingresos y egresos | Registra | — | — | — | — | Registra | Mira |
+| Reportes | Sí | — | — | — | — | Sí | Sí |
 
 **—** significa que ese módulo no aparece en su menú.
 
 - Solo el **propietario** paga el plan y transfiere la empresa. Hay uno solo.
 - Solo el propietario y los administradores emiten **notas de crédito**, cambian la configuración, manejan usuarios y reabren un mes cerrado.
 - El facturador vende pero no cobra a crédito, y el cajero cobra pero no factura. Está separado a propósito, para proteger el dinero.
+- El **vendedor de mostrador** vende, fía y cobra, con su propio turno de caja. No ve costos ni las ventas de la empresa, y no hace notas de crédito. Úsalo cuando la misma persona atiende y recibe el dinero.
 
 ## 6.3 Cambiar, suspender o retirar
 
@@ -538,15 +539,15 @@ Comprueba estas cuatro cosas:
 
 ## 8.4 Vender rápido: punto de venta
 
-**Dónde:** Punto de venta. Lo ven el propietario, los administradores y los facturadores.
+**Dónde:** Punto de venta. Lo ven el propietario, los administradores, los facturadores y los vendedores de mostrador.
 
-Sirve para ventas de mostrador, siempre **de contado**. Cada venta es una factura emitida, igual que las de 8.3. Las ventas a crédito, con descuento, de regímenes especiales o gubernamentales se hacen en **Facturación**.
+Sirve para ventas de mostrador, de contado o **fiadas**. Cada venta es una factura emitida, igual que las de 8.3. Las ventas con descuento, de regímenes especiales o gubernamentales se hacen en **Facturación**.
 
 Antes de empezar:
 
 1. Cada producto necesita su **Código de barras** en la ficha (7.3). Sin él, se busca por SKU o por nombre.
 2. Conecta el lector por USB. Tiene que enviar **Enter** después del código; casi todos lo hacen de fábrica.
-3. Si vas a recibir efectivo, abre tu turno en **Caja y cobros** (10.2).
+3. Si vas a recibir efectivo, abre tu turno en **Caja y cobros** (10.2). El facturador no maneja turno: si quien vende también cobra, dale el rol **Vendedor de mostrador** (6.2).
 
 Para vender:
 
@@ -555,13 +556,31 @@ Para vender:
 3. Si un artículo no tiene código, escribe parte de su nombre, pulsa **Enter** y elígelo de la lista.
 4. Para cambiar cuántos son, escribe el número en **Cantidad** y pulsa **Enter**.
 5. Deja **Cliente** en **Consumidor final**. Si el cliente pide crédito fiscal, búscalo por su nombre y revisa **Tipo de comprobante**.
-6. Elige el **Medio de pago** y la **Cuenta**. Con transferencia o cheque, escribe también la **Referencia del pago**.
+6. Elige el **Medio de pago** y la **Cuenta**. SaniGest recuerda en ese navegador la última cuenta que usaste con cada medio. Con transferencia o cheque, escribe también la **Referencia del pago**.
 7. Si paga en efectivo, escribe en **Recibido** cuánto te entregó. SaniGest muestra el **Cambio**. Si lo dejas vacío, se toma el importe exacto.
 8. Pulsa **Cobrar**.
 9. Entrega el cambio y pulsa **Imprimir recibo**.
 10. Pulsa **Nueva venta** para atender al siguiente.
 
 **Resultado:** la factura recibe su comprobante, bajan las existencias y el dinero entra en la cuenta que elegiste.
+
+**Para fiar** (el cliente se lleva la mercancía y paga después):
+
+1. Agrega los artículos, como en cualquier venta.
+2. Pulsa **Fiar** en vez de **Cobrar**.
+3. En **Cliente**, elige a la persona. Si es la primera vez, pulsa **Cliente nuevo** y escribe su **Nombre**. El **Teléfono** es opcional.
+4. Revisa cuánto debe ya y cuánto quedará debiendo.
+5. En **Pagará a más tardar el**, revisa la fecha. SaniGest propone 30 días.
+6. Pulsa **Confirmar fiado**.
+
+A **Consumidor final** no se le puede fiar, porque no se sabría a quién cobrarle.
+
+**Cuando venga a pagar,** completo o una parte:
+
+1. Abre **Caja y cobros** y, si no tienes un turno, ábrelo (10.2).
+2. En **Buscar factura**, escribe su nombre.
+3. Pulsa **Cobrar** en la factura más antigua, escribe lo que te entregó y pulsa **Confirmar cobro**.
+4. Si alcanza para otra factura, repite el paso 3 con el resto.
 
 **La impresora térmica:** instálala en Windows con el programa del fabricante. La primera vez, elige en **Ancho del papel** 80 mm o 58 mm, según tu rollo. Al imprimir, elige esa impresora en la ventana del navegador, con márgenes **Ninguno** y sin encabezados ni pies de página.
 
@@ -672,7 +691,7 @@ Las facturas de contado no se cobran aquí: ya quedaron pagadas al emitirlas.
 2. En **Efectivo**, escribe lo que hay en la gaveta para dar cambio: `2000`.
 3. En **Duración**, elige las horas del turno: `8`. Pulsa **Confirmar**.
 
-**Cobrar**
+**Cobrar una factura pendiente**
 
 1. En la fila de la factura, pulsa **Cobrar**.
 2. Elige el **Método**, la **Cuenta** y el **Monto recibido**. Si en efectivo te dan de más, SaniGest calcula el cambio.
@@ -957,10 +976,10 @@ El precio es el que muestra la pantalla.
 
 | Cuándo | Qué hacer | Quién |
 |---|---|---|
-| Al abrir | Abrir la caja contando el efectivo | Cajero |
+| Al abrir | Abrir la caja contando el efectivo | Cajero o vendedor de mostrador |
 | Durante el día | Emitir las facturas en el momento de la venta y registrar los cobros | Facturador y cajero |
 | Al llegar mercancía | Registrar la compra o su recepción | Compras |
-| Al cerrar | Arqueo y cierre de caja | Cajero |
+| Al cerrar | Arqueo y cierre de caja | Cajero o vendedor de mostrador |
 | Cada semana | Revisar lo vencido por cobrar, lo que toca pagar y el stock bajo | Administrador |
 | Cada mes, en la fecha | Revisar y emitir los borradores recurrentes | Facturador |
 | Del 1 al 10 | Conciliar el banco y registrar los gastos que falten | Contador |

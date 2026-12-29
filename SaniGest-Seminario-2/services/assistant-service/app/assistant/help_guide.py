@@ -29,11 +29,12 @@ ARTICLES: tuple[Article, ...] = (
         no puede superar el saldo, la fecha y el método. Transferencia y cheque exigen una referencia. Si el
         cliente retuvo ITBIS o ISR, indícalo ahí: el monto incluye lo retenido y a la cuenta entra el
         resto. Para cobrar dentro de un turno de caja se usa "Caja y cobros"."""),
-    _article("abrir_caja", "¿Cómo abro la caja y cobro?", {"PAYMENTS_CREATE", "RECEIVABLES_READ"},
+    _article("abrir_caja", "¿Cómo abro y cierro la caja?", {"PAYMENTS_CREATE", "RECEIVABLES_READ"},
              "/cash", "Caja y cobros", """
-        En "Caja y cobros" pulsa "Abrir caja" e introduce el fondo inicial del turno. Con la caja abierta, busca la
-        factura y pulsa "Cobrar". Cada cajero tiene un solo turno abierto a la vez. Al terminar, usa "Arqueo y cierre"
-        e introduce el efectivo contado."""),
+        En "Caja y cobros" pulsa "Abrir caja" e introduce el fondo inicial y la duración del turno. Cada persona
+        tiene un solo turno abierto a la vez, y las ventas en efectivo que haga cuentan en él. Para cobrar una
+        factura pendiente, búscala ahí y pulsa "Cobrar". Al terminar, usa "Arqueo y cierre" e introduce el efectivo
+        contado."""),
     _article("crear_factura", "¿Cómo creo una factura?", {"INVOICES_CREATE", "CUSTOMERS_READ", "PRODUCTS_READ"},
              "/invoices", "Facturación", """
         En "Facturación" pulsa "+ Nueva factura". Elige el cliente, el tipo de comprobante y la condición de pago,
@@ -44,7 +45,12 @@ ARTICLES: tuple[Article, ...] = (
         En "Punto de venta" pasa cada artículo por el lector, o escribe su código o nombre y pulsa Enter. Elige el medio
         de pago y la cuenta; en efectivo, escribe lo "Recibido" para ver el cambio, y pulsa "Cobrar". Se emite una
         factura de contado a "Consumidor final", salvo que elijas otro cliente. Después pulsa "Imprimir recibo", de 80 o
-        58 mm. A crédito o con descuento se vende desde "Facturación"."""),
+        58 mm. Con descuento se vende desde "Facturación"."""),
+    _article("fiar", "¿Cómo le fío a un cliente?", {"INVOICES_CREATE", "CUSTOMERS_READ", "PRODUCTS_READ"},
+             "/pos", "Punto de venta", """
+        En "Punto de venta" agrega los artículos y pulsa "Fiar". Elige al cliente, o pulsa "Cliente nuevo" y escribe su
+        nombre, revisa la fecha en que pagará y pulsa "Confirmar fiado". A "Consumidor final" no se le puede fiar. La
+        deuda queda en "Cuentas por cobrar". Cuando pague, completo o una parte, se cobra en "Caja y cobros"."""),
     _article("factura_no_se_emite", "¿Por qué no puedo emitir una factura?",
              {"INVOICES_CREATE", "CUSTOMERS_READ", "PRODUCTS_READ"}, "/invoices", "Facturación", """
         Causas habituales: no hay existencias suficientes de un producto que controla inventario; el comprobante es de

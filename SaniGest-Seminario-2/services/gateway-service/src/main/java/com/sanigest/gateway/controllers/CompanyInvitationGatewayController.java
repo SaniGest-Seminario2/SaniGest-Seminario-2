@@ -191,6 +191,7 @@ public class CompanyInvitationGatewayController {
             case "ADMIN" -> CompanyRole.COMPANY_ROLE_ADMIN;
             case "BILLER" -> CompanyRole.COMPANY_ROLE_BILLER;
             case "CASHIER" -> CompanyRole.COMPANY_ROLE_CASHIER;
+            case "SELLER" -> CompanyRole.COMPANY_ROLE_SELLER;
             case "PURCHASING_MANAGER" -> CompanyRole.COMPANY_ROLE_PURCHASING_MANAGER;
             case "ACCOUNTANT" -> CompanyRole.COMPANY_ROLE_ACCOUNTANT;
             case "VIEWER" -> CompanyRole.COMPANY_ROLE_VIEWER;
@@ -204,6 +205,7 @@ public class CompanyInvitationGatewayController {
             case COMPANY_ROLE_ADMIN -> "ADMIN";
             case COMPANY_ROLE_BILLER -> "BILLER";
             case COMPANY_ROLE_CASHIER -> "CASHIER";
+            case COMPANY_ROLE_SELLER -> "SELLER";
             case COMPANY_ROLE_PURCHASING_MANAGER -> "PURCHASING_MANAGER";
             case COMPANY_ROLE_ACCOUNTANT -> "ACCOUNTANT";
             case COMPANY_ROLE_VIEWER -> "VIEWER";

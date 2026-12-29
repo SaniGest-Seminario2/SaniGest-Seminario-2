@@ -27,8 +27,8 @@ public record CreateInvitationBody(
     String role
 ) {
     public static final Set<String> ALLOWED_PROPERTIES = Set.of("email", "role");
-    static final String ROLE_VALUES = "[OWNER, ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER]";
-    static final String ROLE_PATTERN = "OWNER|ADMIN|BILLER|CASHIER|PURCHASING_MANAGER|ACCOUNTANT|VIEWER";
+    static final String ROLE_VALUES = "[OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER]";
+    static final String ROLE_PATTERN = "OWNER|ADMIN|BILLER|CASHIER|SELLER|PURCHASING_MANAGER|ACCOUNTANT|VIEWER";
 
     /** Sin el correo, para que un log accidental no registre datos personales. */
     @Override

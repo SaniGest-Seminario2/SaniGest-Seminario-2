@@ -45,14 +45,14 @@ describe('getMemberActions', () => {
 
 describe('getAssignableRoles', () => {
   it('OWNER asigna ADMIN y operativos; nunca OWNER', () => {
-    expect(getAssignableRoles('OWNER')).toEqual(['ADMIN', 'BILLER', 'CASHIER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'])
+    expect(getAssignableRoles('OWNER')).toEqual(['ADMIN', 'BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'])
   })
 
   it('ADMIN solo operativos', () => {
-    expect(getAssignableRoles('ADMIN')).toEqual(['BILLER', 'CASHIER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'])
+    expect(getAssignableRoles('ADMIN')).toEqual(['BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'])
   })
 
-  it.each<Role | null>(['BILLER', 'CASHIER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER', null])('%s no asigna nada', (role) => {
+  it.each<Role | null>(['BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER', null])('%s no asigna nada', (role) => {
     expect(getAssignableRoles(role)).toEqual([])
   })
 })

@@ -152,6 +152,7 @@ public class CompanyInvitationGrpcMapper {
             case COMPANY_ROLE_ADMIN -> CompanyRole.ADMIN;
             case COMPANY_ROLE_BILLER -> CompanyRole.BILLER;
             case COMPANY_ROLE_CASHIER -> CompanyRole.CASHIER;
+            case COMPANY_ROLE_SELLER -> CompanyRole.SELLER;
             case COMPANY_ROLE_PURCHASING_MANAGER -> CompanyRole.PURCHASING_MANAGER;
             case COMPANY_ROLE_ACCOUNTANT -> CompanyRole.ACCOUNTANT;
             case COMPANY_ROLE_VIEWER -> CompanyRole.VIEWER;
@@ -165,6 +166,7 @@ public class CompanyInvitationGrpcMapper {
             case ADMIN -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_ADMIN;
             case BILLER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_BILLER;
             case CASHIER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_CASHIER;
+            case SELLER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_SELLER;
             case PURCHASING_MANAGER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_PURCHASING_MANAGER;
             case ACCOUNTANT -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_ACCOUNTANT;
             case VIEWER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER;

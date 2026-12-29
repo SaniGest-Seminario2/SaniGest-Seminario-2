@@ -250,7 +250,7 @@ class CompanyManagementGatewayControllersTest {
             .expectBody().jsonPath("$.data").isEqualTo(
                 "page: Debe ser un entero entre 0 y 10000; size: Debe ser un entero entre 1 y 100; "
                 + "status: Valor no permitido. Valores: ACTIVE, SUSPENDED, INACTIVE; "
-                + "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER");
+                + "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER");
         assertTrue(received.isEmpty());
     }
 
@@ -279,7 +279,7 @@ class CompanyManagementGatewayControllersTest {
         web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", "biller", "status", "ACTIVE"))
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
-                "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER; "
+                "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER; "
                 + "status: campo no permitido");
         web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", 3))

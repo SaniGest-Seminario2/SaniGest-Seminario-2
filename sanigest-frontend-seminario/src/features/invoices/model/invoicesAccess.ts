@@ -28,7 +28,7 @@ export type InvoicesAccess = {
 
 /**
  * Único lugar que decide el acceso a facturación (docs/invoice-api.md del backend, "Permisos"): `INVOICES_READ`
- * (OWNER, ADMIN, BILLER, CASHIER, ACCOUNTANT, VIEWER) e `INVOICES_CREATE` (OWNER, ADMIN, BILLER), que también edita y
+ * (OWNER, ADMIN, BILLER, CASHIER, SELLER, ACCOUNTANT, VIEWER) e `INVOICES_CREATE` (OWNER, ADMIN, BILLER, SELLER), que también edita y
  * emite borradores. Escribir exige además `CUSTOMERS_READ` y `PRODUCTS_READ` (billing-service lee el cliente y cada
  * producto). Solo oculta: billing-service autoriza cada operación.
  */

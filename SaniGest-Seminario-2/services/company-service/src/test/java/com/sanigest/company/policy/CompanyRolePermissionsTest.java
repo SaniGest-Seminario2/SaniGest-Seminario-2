@@ -79,6 +79,12 @@ class CompanyRolePermissionsTest {
         "BILLER, INVOICES_RESEND",
         "CASHIER, PAYMENTS_CREATE",
         "CASHIER, INVOICES_READ",
+        // Mostrador: vende, fía y cobra.
+        "SELLER, INVOICES_CREATE",
+        "SELLER, CUSTOMERS_CREATE",
+        "SELLER, PRODUCTS_READ",
+        "SELLER, PAYMENTS_CREATE",
+        "SELLER, RECEIVABLES_READ",
         "CASHIER, RECEIVABLES_READ",
         "PURCHASING_MANAGER, PURCHASES_CREATE",
         "PURCHASING_MANAGER, PURCHASES_CANCEL",
@@ -108,6 +114,15 @@ class CompanyRolePermissionsTest {
         "BILLER, MEMBERS_INVITE",
         "BILLER, INVOICES_CANCEL",
         "BILLER, FINANCE_READ",
+        // Mostrador: no ve las ventas de la empresa ni los turnos ajenos, no acredita.
+        "SELLER, RECEIVABLES_MANAGE",
+        "SELLER, PAYMENTS_CANCEL",
+        "SELLER, SALES_READ",
+        "SELLER, CASH_SESSIONS_READ",
+        "SELLER, INVOICES_CANCEL",
+        "SELLER, CUSTOMERS_UPDATE",
+        "SELLER, PRODUCTS_UPDATE",
+        "SELLER, MEMBERS_INVITE",
         // Caja: el cajero solo ve sus turnos (PAYMENTS_CREATE); VIEWER no ve la caja.
         "CASHIER, CASH_SESSIONS_READ",
         "VIEWER, CASH_SESSIONS_READ",
@@ -155,9 +170,9 @@ class CompanyRolePermissionsTest {
 
     /** El costo y el margen son información comercial sensible: no los ven quienes atienden al público. */
     @Test
-    void costIsHiddenFromBillerAndCashier() {
+    void costIsHiddenFromWhoServesTheCounter() {
         for (var role : CompanyRole.values()) {
-            boolean frontDesk = role == CompanyRole.BILLER || role == CompanyRole.CASHIER;
+            boolean frontDesk = role == CompanyRole.BILLER || role == CompanyRole.CASHIER || role == CompanyRole.SELLER;
             assertEquals(!frontDesk, CompanyRolePermissions.hasPermission(role, PRODUCTS_COST_READ), role.name());
         }
     }

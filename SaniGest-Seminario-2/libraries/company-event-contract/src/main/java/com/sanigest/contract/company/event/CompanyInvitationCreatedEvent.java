@@ -37,7 +37,7 @@ public record CompanyInvitationCreatedEvent(
      * comprueba en sus pruebas que coincide con sus roles delegables; los consumidores rechazan cualquier otro.
      */
     public static final Set<String> INVITABLE_ROLES =
-        Set.of("ADMIN", "BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER");
+        Set.of("ADMIN", "BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER");
 
     /** Datos de negocio necesarios para la notificación. Sin secretos. */
     public record Data(

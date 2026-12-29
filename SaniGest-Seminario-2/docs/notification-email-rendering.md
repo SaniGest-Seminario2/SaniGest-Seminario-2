@@ -247,6 +247,7 @@ Vida del secreto durante el renderizado:
 | ADMIN | Administrador |
 | BILLER | Facturador |
 | CASHIER | Cajero |
+| SELLER | Vendedor de mostrador |
 | PURCHASING_MANAGER | Encargado de compras |
 | ACCOUNTANT | Contador |
 | VIEWER | Usuario de solo lectura |

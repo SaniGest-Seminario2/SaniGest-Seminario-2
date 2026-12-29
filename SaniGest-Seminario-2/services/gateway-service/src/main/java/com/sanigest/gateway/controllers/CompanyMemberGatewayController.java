@@ -44,7 +44,7 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/members")
 public class CompanyMemberGatewayController {
 
-    static final String ROLES = "OWNER, ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER";
+    static final String ROLES = "OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER";
     static final String STATUSES = "ACTIVE, SUSPENDED, INACTIVE";
     static final int MAX_QUERY_LENGTH = 100;
     private static final Set<String> ROLE_PROPERTIES = Set.of("role");

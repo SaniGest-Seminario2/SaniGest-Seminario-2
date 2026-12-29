@@ -1,6 +1,6 @@
 /** Tipos del contrato REST del gateway (ver docs/api-reference.md del backend). */
 
-export type Role = 'OWNER' | 'ADMIN' | 'BILLER' | 'CASHIER' | 'PURCHASING_MANAGER' | 'ACCOUNTANT' | 'VIEWER'
+export type Role = 'OWNER' | 'ADMIN' | 'BILLER' | 'CASHIER' | 'SELLER' | 'PURCHASING_MANAGER' | 'ACCOUNTANT' | 'VIEWER'
 
 export type MembershipStatus = 'ACTIVE' | 'SUSPENDED' | 'INACTIVE'
 
@@ -52,6 +52,7 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   ADMIN: 'Administrador',
   BILLER: 'Facturador',
   CASHIER: 'Cajero',
+  SELLER: 'Vendedor de mostrador',
   PURCHASING_MANAGER: 'Encargado de compras',
   ACCOUNTANT: 'Contador',
   VIEWER: 'Consulta',

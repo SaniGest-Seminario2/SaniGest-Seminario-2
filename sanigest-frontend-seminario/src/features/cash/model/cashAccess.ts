@@ -2,7 +2,7 @@ import { useActivePermissions, usePermission } from '@/features/company/usePermi
 import { featureFlags } from '@/shared/config/env'
 
 export type CashAccess = {
-  /** Abre, cierra y cobra en **su** turno (`PAYMENTS_CREATE`: OWNER, ADMIN y CASHIER). */
+  /** Abre, cierra y cobra en **su** turno (`PAYMENTS_CREATE`: OWNER, ADMIN, CASHIER y SELLER). */
   canOperate: boolean
   /** Ve el historial de turnos de todos los cajeros (`CASH_SESSIONS_READ`). */
   canReadAll: boolean
