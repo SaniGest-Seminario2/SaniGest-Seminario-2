@@ -1,6 +1,9 @@
-import { translator } from '@/shared/i18n'
+import { language, translator } from '@/shared/i18n'
+import serverMessages from '@/shared/i18n/es/server'
 
 const t = translator('common')
+/** Sin el tipo de cada clave: el código llega del servidor y {@link isServerCode} comprueba que exista. */
+const server = translator('server') as (code: string, params: Readonly<Record<string, string>>) => string
 /**
  * Capa base para interpretar las respuestas del gateway de SaniGest.
  *
@@ -17,6 +20,16 @@ export type ApiResponse<T> = {
   success: boolean
   message: string
   data: T
+  /** En los errores 400, 415 y 429: lo mismo que `data`, con el código de cada mensaje. */
+  errors?: readonly ServerError[] | null
+}
+
+/** Un error del servidor. Sin código (un mensaje nuevo que falta en el catálogo) solo tiene su texto en español. */
+type ServerError = {
+  field: string | null
+  code: string | null
+  params: Readonly<Record<string, string>>
+  message: string
 }
 
 /**
@@ -31,6 +44,8 @@ export type ApiError = {
   message: string
   /** Detalle del backend (solo 400, 415 y 429 lo traen) o `null`. */
   detail: string | null
+  /** Códigos del catálogo del servidor (`resendLimit`), para distinguir un error de otro sin mirar su texto. */
+  codes?: readonly string[]
   /** Errores de validación por campo (`taxId` → `Es obligatorio`); vacío salvo en 400 con formato ApiResponse. */
   fieldErrors: Record<string, string>
 }
@@ -130,17 +145,35 @@ export function parseFieldErrors(detail: string | null | undefined): Record<stri
   return result
 }
 
+function serverErrors(value: unknown): ServerError[] {
+  return Array.isArray(value)
+    ? value.filter((e): e is ServerError => isRecord(e) && typeof e.message === 'string' && isRecord(e.params))
+    : []
+}
+
+const isServerCode = (code: string | null): code is keyof typeof serverMessages =>
+  code !== null && Object.hasOwn(serverMessages, code)
+
+/** El texto de los errores en el idioma del usuario, con la forma de `data`: `"campo: mensaje; campo2: mensaje"`. */
+function translated(errors: readonly ServerError[]): string {
+  return errors.map(({ field, code, params, message }) =>
+    `${field ? `${field}: ` : ''}${isServerCode(code) ? server(code, params) : message}`).join('; ')
+}
+
 /**
  * Normaliza cualquier respuesta de error. Con ApiResponse se respeta su mensaje y su detalle; sin él se usa un mensaje
  * genérico por estado y nunca el cuerpo (puede ser HTML de un proxy o un cuerpo de Spring con rutas internas).
  */
 export function toApiError(status: ApiErrorStatus, body: unknown): ApiError {
   if (isApiResponse(body)) {
-    const detail = typeof body.data === 'string' ? body.data : null
+    const errors = serverErrors(body.errors)
+    const text = language !== 'es' && errors.length > 0 ? translated(errors) : null
+    const detail = typeof body.data === 'string' ? text ?? body.data : null
     return {
       status,
-      message: body.message,
+      message: detail === null ? text ?? body.message : body.message,
       detail,
+      codes: errors.length > 0 ? errors.flatMap((e) => e.code ?? []) : undefined,
       fieldErrors: status === 400 ? parseFieldErrors(detail) : {},
     }
   }
@@ -178,7 +211,7 @@ export function isApiError(value: unknown): value is ApiError {
 export const MISMATCH_MESSAGE = t('errorMismatch')
 
 /** Mensajes que no dicen nada sin el nombre del campo. */
-const NEEDS_FIELD = /^(es obligatori[oa]|(campo|propiedad|valor) no permitid[oa]|valores permitidos)/i
+const NEEDS_FIELD = /^(es obligatori[oa]|(campo|propiedad|valor) no permitid[oa]|valores permitidos|required\b|(field|value) not allowed|allowed values)/i
 
 /**
  * Errores por campo que no se pueden mostrar junto a su campo, en un solo texto sin los nombres internos

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { Provider } from 'react-redux'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -158,7 +158,11 @@ describe('Reenviar', () => {
   it('429 del máximo: revoca y abre "Invitar usuario" prellenado', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([invitation('laura', { resendCount: 2, role: 'BILLER' })])
-    mockResend(() => fail(429, 'Demasiadas solicitudes', 'Se alcanzó el máximo de reenvíos; revoque la invitación y cree una nueva'))
+    const limit = 'Se alcanzó el máximo de reenvíos; revoque la invitación y cree una nueva'
+    mockResend(() => HttpResponse.json({
+      success: false, message: 'Demasiadas solicitudes', data: limit,
+      errors: [{ field: null, code: 'resendLimit', params: {}, message: limit }],
+    }, { status: 429 }))
     let revokes = 0
     server.use(http.post(apiUrl('/companies/1/invitations/laura/revoke'), () => { revokes++; return ok(invitation('laura', { status: 'REVOKED' })) }))
     renderTab()

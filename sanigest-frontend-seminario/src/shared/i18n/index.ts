@@ -27,6 +27,7 @@ import enRecurring from './en/recurring'
 import enReports from './en/reports'
 import enSales from './en/sales'
 import enSequences from './en/sequences'
+import enServer from './en/server'
 import enSubscription from './en/subscription'
 import enSuppliers from './en/suppliers'
 import enTeam from './en/team'
@@ -58,6 +59,7 @@ import esRecurring from './es/recurring'
 import esReports from './es/reports'
 import esSales from './es/sales'
 import esSequences from './es/sequences'
+import esServer from './es/server'
 import esSubscription from './es/subscription'
 import esSuppliers from './es/suppliers'
 import esTeam from './es/team'
@@ -70,7 +72,7 @@ export const resources = {
     dashboard: esDashboard, documents: esDocuments, imports: esImports, invoices: esInvoices, layout: esLayout, ledger: esLedger,
     movements: esMovements, onboarding: esOnboarding, payables: esPayables, pickers: esPickers, platform: esPlatform, pos: esPos,
     products: esProducts, profile: esProfile, purchases: esPurchases, quotes: esQuotes, receivables: esReceivables, reconciliation: esReconciliation,
-    recurring: esRecurring, reports: esReports, sales: esSales, sequences: esSequences, subscription: esSubscription, suppliers: esSuppliers,
+    recurring: esRecurring, reports: esReports, sales: esSales, sequences: esSequences, server: esServer, subscription: esSubscription, suppliers: esSuppliers,
     team: esTeam,
   },
   en: {
@@ -78,7 +80,7 @@ export const resources = {
     dashboard: enDashboard, documents: enDocuments, imports: enImports, invoices: enInvoices, layout: enLayout, ledger: enLedger,
     movements: enMovements, onboarding: enOnboarding, payables: enPayables, pickers: enPickers, platform: enPlatform, pos: enPos,
     products: enProducts, profile: enProfile, purchases: enPurchases, quotes: enQuotes, receivables: enReceivables, reconciliation: enReconciliation,
-    recurring: enRecurring, reports: enReports, sales: enSales, sequences: enSequences, subscription: enSubscription, suppliers: enSuppliers,
+    recurring: enRecurring, reports: enReports, sales: enSales, sequences: enSequences, server: enServer, subscription: enSubscription, suppliers: enSuppliers,
     team: enTeam,
   },
 }
