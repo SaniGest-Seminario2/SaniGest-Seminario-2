@@ -123,7 +123,8 @@ Cuerpo: el del alta **sin** `initialStock` y con `version` (entero obligatorio, 
 | Parámetro | Valores | Por defecto |
 |---|---|---|
 | `page`, `size` | 0–10000 (base 0); 1–100 | 0; 20 |
-| `q` | ≤ 100. Nombre, SKU o categoría en español, sin distinguir mayúsculas ni tildes. `%` y `_` son literales | — |
+| `q` | ≤ 100. Nombre, SKU, código de barras o categoría en español, sin distinguir mayúsculas ni tildes. `%` y `_` son literales | — |
+| `code` | ≤ 50. Código de barras o SKU **exacto**, sin distinguir mayúsculas: lo que envía el lector del punto de venta. Puede devolver varios, porque el código de barras no es único | — |
 | `type`, `status` | Los del alta | todos |
 | `stockStatus` | `AVAILABLE`, `AT_MINIMUM`, `LOW`, `OUT_OF_STOCK`. Excluye lo que no controla existencias | todos |
 | `sort` | `name,asc`, `createdAt,desc` | `name,asc` |

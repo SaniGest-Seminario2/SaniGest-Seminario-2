@@ -1,0 +1,105 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
+  align-items: start;
+}
+.cart,
+.payment,
+.done {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+.done {
+  max-width: 480px;
+  margin: 0 auto;
+}
+.done h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.scan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.scan > button {
+  align-self: start;
+  margin-top: 26px;
+}
+.choices {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.choices button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+.empty {
+  margin: 24px 0;
+  color: var(--color-text-soft);
+  text-align: center;
+}
+.sku {
+  display: block;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-xs);
+}
+.quantity {
+  width: 90px;
+  text-align: right;
+}
+.error {
+  margin: 4px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-error);
+}
+.fields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.totals {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+.totals dd {
+  margin: 0;
+}
+.total {
+  font-size: 22px;
+  font-weight: 700;
+}
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* La tabla común reserva 640px: aquí tiene pocas columnas y «Quitar» debe verse siempre. */
+.cart table {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .cart table :is(th, td) {
+    padding-inline: 6px;
+  }
+  .quantity {
+    width: 56px;
+  }
+}

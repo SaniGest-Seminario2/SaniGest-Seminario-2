@@ -117,6 +117,8 @@ export type ProductListParams = {
   page?: number
   size?: number
   q?: string
+  /** Código de barras o SKU exacto. Puede devolver varios: el código de barras no es único. */
+  code?: string
   type?: ProductType
   stockStatus?: StockStatus
   status?: ProductStatus

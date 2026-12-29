@@ -44,6 +44,7 @@ import { DashboardRoute } from '@/features/dashboard/DashboardPage'
 import { It1Route, Report606Route, ReportsIndexRoute, ReportsRoute, SalesFormatRoute } from '@/features/reports/ReportsPage'
 import { SaleDetailRoute } from '@/features/sales/SaleDetailPage'
 import { SalesListRoute } from '@/features/sales/SalesListPage'
+import { PointOfSaleRoute } from '@/features/pos/PointOfSalePage'
 import { CashRoute } from '@/features/cash/CashPage'
 import { CashSessionDetailRoute } from '@/features/cash/CashSessionDetailPage'
 import { CashSessionsRoute } from '@/features/cash/CashSessionsPage'
@@ -162,6 +163,7 @@ export const routes: RouteObject[] = [
               { path: 'sales', element: <SalesListRoute /> },
               { path: 'sales/:invoiceId', element: <SaleDetailRoute /> },
               // Detrás de VITE_FEATURE_INVOICES: con el flag apagado responde "Página no encontrada".
+              { path: 'pos', element: <PointOfSaleRoute /> },
               { path: 'invoices', element: <InvoicesListRoute /> },
               { path: 'invoices/new', element: <NewInvoiceRoute /> },
               { path: 'invoices/quotes', element: <QuotesListRoute /> },

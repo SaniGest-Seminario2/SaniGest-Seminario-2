@@ -39,6 +39,12 @@ ARTICLES: tuple[Article, ...] = (
         En "Facturación" pulsa "+ Nueva factura". Elige el cliente, el tipo de comprobante y la condición de pago,
         agrega los productos o servicios, y pulsa "Emitir factura", o "Guardar borrador" para terminarla después.
         A crédito es obligatoria la fecha de vencimiento. Un borrador se puede editar; una factura emitida, no."""),
+    _article("punto_de_venta", "¿Cómo vendo con el lector de código de barras?",
+             {"INVOICES_CREATE", "CUSTOMERS_READ", "PRODUCTS_READ"}, "/pos", "Punto de venta", """
+        En "Punto de venta" pasa cada artículo por el lector, o escribe su código o nombre y pulsa Enter. Elige el medio
+        de pago y la cuenta; en efectivo, escribe lo "Recibido" para ver el cambio, y pulsa "Cobrar". Se emite una
+        factura de contado a "Consumidor final", salvo que elijas otro cliente. Después pulsa "Imprimir recibo", de 80 o
+        58 mm. A crédito o con descuento se vende desde "Facturación"."""),
     _article("factura_no_se_emite", "¿Por qué no puedo emitir una factura?",
              {"INVOICES_CREATE", "CUSTOMERS_READ", "PRODUCTS_READ"}, "/invoices", "Facturación", """
         Causas habituales: no hay existencias suficientes de un producto que controla inventario; el comprobante es de

@@ -1,6 +1,6 @@
 # API de facturas (Billing Service)
 
-Pantallas del frontend: `/invoices` (listado), `/invoices/new`, `/invoices/{id}` y `/invoices/{id}/edit` (solo
+Pantallas del frontend: `/pos` (punto de venta: emite de contado con este mismo `POST`), `/invoices` (listado), `/invoices/new`, `/invoices/{id}` y `/invoices/{id}/edit` (solo
 borradores). El selector de cliente del formulario usa el listado de clientes (más abajo).
 
 ## Arquitectura

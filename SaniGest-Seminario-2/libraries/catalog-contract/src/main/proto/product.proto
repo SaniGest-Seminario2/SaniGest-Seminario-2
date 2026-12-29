@@ -287,11 +287,14 @@ message ListProductsRequest {
   int64 company_id = 1;
   int32 page = 2;                             // base 0
   int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): nombre, SKU o categoría en español, sin acentos
+  string query = 4;                           // Opcional (máx. 100): nombre, SKU, código de barras o categoría en español, sin acentos
   ProductType type = 5;
   StockStatus stock_status = 6;               // Con valor, excluye lo que no controla existencias
   ProductStatus status = 7;
   ProductSort sort = 8;
+  // Opcional (máx. 50): código de barras o SKU exacto, sin distinguir mayúsculas. Puede haber varios con el mismo código
+  // de barras: no es único.
+  string code = 9;
 }
 
 message ProductListItem {

@@ -222,7 +222,7 @@ function summaryOf(rows: readonly ProductDetail[]): ProductSummary {
 
 function matches(p: ProductDetail, q: string): boolean {
   const text = fold(q)
-  return [p.name, p.sku, p.category && PRODUCT_CATEGORY_LABELS[p.category]].some((v) => v != null && fold(v).includes(text))
+  return [p.name, p.sku, p.barcode, p.category && PRODUCT_CATEGORY_LABELS[p.category]].some((v) => v != null && fold(v).includes(text))
 }
 
 // === Validación ===
@@ -300,10 +300,12 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const errors: string[] = []
       const query = listParams(url, errors)
       const type = enumParam(url, 'type', PRODUCT_TYPES, errors)
+      const code = url.searchParams.get('code')?.trim().toLowerCase()
       const stockStatus = enumParam(url, 'stockStatus', STOCK_STATUSES, errors)
       if (errors.length > 0) return invalid(errors)
       const matching = detailsOf(companyId).filter((p) => (!query.status || p.status === query.status)
-        && (!type || p.type === type) && (!stockStatus || p.stockStatus === stockStatus) && (!query.q || matches(p, query.q)))
+        && (!type || p.type === type) && (!stockStatus || p.stockStatus === stockStatus) && (!query.q || matches(p, query.q))
+        && (!code || [p.barcode, p.sku].some((v) => v?.toLowerCase() === code)))
       return respond(200, true, 'Artículos obtenidos', pageOf(matching, query, (p) => p.name, toListItem))
     }),
     // Antes que `/:id`: "summary" no es un id.
