@@ -16,13 +16,17 @@ import { getErrorMessage } from '@/shared/api'
 import { AuthLayout, Button, LoadingScreen } from '@/shared/ui'
 import { useBootstrapMeMutation, useGetMyCompaniesQuery } from './sessionApi'
 import { switchLanguage } from '@/shared/i18n'
+import { translator } from '@/shared/i18n'
+
+const common = translator('common')
+const t = translator('layout')
 
 /** Rutas usables con sesión pero sin empresa activa: el arranque no redirige desde ellas. */
 const COMPANY_FREE_PATHS = new Set(['/welcome', '/clients', '/companies/new', '/invitations', '/invitations/accept', '/profile'])
 
 const isCompanyFree = (path: string) => COMPANY_FREE_PATHS.has(path) || path.startsWith('/platform')
 
-const BOOTSTRAP_CONFLICT = 'Tu correo ya está asociado a otra cuenta. Contacta al administrador.'
+const BOOTSTRAP_CONFLICT = t('emailInUse')
 
 type BootState = { status: 'idle' | 'pending' | 'done' } | { status: 'error'; error: unknown }
 
@@ -117,41 +121,41 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const permissions = useGetMyPermissionsQuery(decided && companyId !== null ? companyId : skipToken)
 
   // Sesión expirada y errores del arranque: pantalla dividida de login.html (AuthLayout), no la de onboarding.
-  const logoutButton = <Button variant="secondary" onClick={() => void logout()}>Cerrar sesión</Button>
+  const logoutButton = <Button variant="secondary" onClick={() => void logout()}>{t('signOut')}</Button>
 
   if (landing) return <InvitationLanding />
   if (authStatus === 'expired') {
-    return <AuthLayout title="Tu sesión expiró" subtitle="Inicia sesión nuevamente para continuar."
-      actions={<Button onClick={() => void login()}>Iniciar sesión</Button>} />
+    return <AuthLayout title={t('sessionExpired')} subtitle={t('sessionExpiredText')}
+      actions={<Button onClick={() => void login()}>{t('signIn')}</Button>} />
   }
   if (auth === 'failed') {
-    return <AuthLayout title="No se pudo iniciar sesión" subtitle="No fue posible conectar con el servicio de autenticación."
-      actions={<Button onClick={() => window.location.reload()}>Reintentar</Button>} />
+    return <AuthLayout title={t('signInFailed')} subtitle={t('authUnavailable')}
+      actions={<Button onClick={() => window.location.reload()}>{common('retry')}</Button>} />
   }
   if (boot.status === 'error') {
     const conflict = getErrorMessage(boot.error, { 409: BOOTSTRAP_CONFLICT }) === BOOTSTRAP_CONFLICT
-    return <AuthLayout title="No se pudo preparar tu cuenta" subtitle={getErrorMessage(boot.error, { 409: BOOTSTRAP_CONFLICT })}
-      actions={<>{!conflict && <Button onClick={runBootstrap}>Reintentar</Button>}{logoutButton}</>} />
+    return <AuthLayout title={t('accountFailed')} subtitle={getErrorMessage(boot.error, { 409: BOOTSTRAP_CONFLICT })}
+      actions={<>{!conflict && <Button onClick={runBootstrap}>{common('retry')}</Button>}{logoutButton}</>} />
   }
   if (boot.status !== 'done') {
-    return <LoadingScreen message="Iniciando sesión…" />
+    return <LoadingScreen message={t('signingIn')} />
   }
   if (!decided) {
     if (companies.error) {
-      return <AuthLayout title="No se pudieron cargar tus empresas" subtitle={getErrorMessage(companies.error)}
-        actions={<><Button onClick={() => void companies.refetch()}>Reintentar</Button>{logoutButton}</>} />
+      return <AuthLayout title={t('companiesFailed')} subtitle={getErrorMessage(companies.error)}
+        actions={<><Button onClick={() => void companies.refetch()}>{common('retry')}</Button>{logoutButton}</>} />
     }
-    return <LoadingScreen message="Cargando tus empresas…" />
+    return <LoadingScreen message={t('loadingCompanies')} />
   }
   if (redirectTo !== null && !location.pathname.startsWith(redirectTo)) {
     return <Navigate to={redirectTo} replace />
   }
   if (companyId !== null && permissions.data?.companyId !== companyId) {
     if (permissions.error) {
-      return <AuthLayout title="No se pudieron cargar tus permisos" subtitle={getErrorMessage(permissions.error)}
-        actions={<><Button onClick={() => void permissions.refetch()}>Reintentar</Button>{logoutButton}</>} />
+      return <AuthLayout title={t('permissionsFailed')} subtitle={getErrorMessage(permissions.error)}
+        actions={<><Button onClick={() => void permissions.refetch()}>{common('retry')}</Button>{logoutButton}</>} />
     }
-    return <LoadingScreen message="Cargando permisos…" />
+    return <LoadingScreen message={t('loadingPermissions')} />
   }
   return children
 }

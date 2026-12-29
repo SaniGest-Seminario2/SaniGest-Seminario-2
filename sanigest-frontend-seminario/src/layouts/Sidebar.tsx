@@ -5,6 +5,10 @@ import { Icon } from '@/shared/ui'
 import type { AppModule } from './modules'
 import { useCanSee } from './useCanSee'
 import styles from './AppLayout.module.css'
+import { translator } from '@/shared/i18n'
+
+const common = translator('common')
+const t = translator('layout')
 
 type SidebarProps = { id: string; modules: readonly AppModule[]; open: boolean; onNavigate: () => void; home?: string }
 
@@ -15,13 +19,13 @@ export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: Side
   const companyHome = useDashboardAccess().canRead ? '/dashboard' : '/'
   const home = fixedHome ?? companyHome
   return (
-    <aside id={id} className={open ? `${styles.sidebar} ${styles.sidebarOpen}` : styles.sidebar} aria-label="Menú principal">
+    <aside id={id} className={open ? `${styles.sidebar} ${styles.sidebarOpen}` : styles.sidebar} aria-label={t('mainMenu')}>
       <Link to={home} className={styles.brand} onClick={onNavigate}>
         {/* Rombo: el cuadrado va girado 45° y la letra, −45°, para que se lea derecha. */}
         <span className={styles.brandIcon} aria-hidden="true"><span className={styles.brandLetter}>S</span></span>
-        <span><strong>SaniGest</strong><small>POR SANISA</small></span>
+        <span><strong>SaniGest</strong><small>{common('bySanisa')}</small></span>
       </Link>
-      <nav aria-label="Módulos" className={styles.nav}>
+      <nav aria-label={t('modules')} className={styles.nav}>
         <VisibleModules modules={modules}>
           {(visible) => {
             const active = activeModule(visible, pathname)
@@ -38,7 +42,7 @@ export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: Side
       {/* Marca del proveedor del sistema (no la empresa activa): texto fijo, como en la maqueta. */}
       <div className={styles.sidebarFooter}>
         <span className={styles.avatarSmall} aria-hidden="true">SA</span>
-        <span><strong>SANISA</strong><small>Administración &amp; Consultoría</small></span>
+        <span><strong>SANISA</strong><small>{t('providerTagline')}</small></span>
       </div>
     </aside>
   )

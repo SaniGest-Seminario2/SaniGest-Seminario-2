@@ -22,6 +22,9 @@ import { breadcrumbsOf } from './breadcrumbs'
 import type { AppModule } from './modules'
 import { useCanSee } from './useCanSee'
 import styles from './AppLayout.module.css'
+import { translator } from '@/shared/i18n'
+
+const t = translator('layout')
 
 type HeaderProps = {
   modules: readonly AppModule[]
@@ -41,7 +44,7 @@ export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonR
     <header className={styles.topbar}>
       <div className={styles.topLeft}>
         <button ref={menuButtonRef} type="button" className={styles.menuButton} aria-expanded={menuOpen}
-          aria-controls={sidebarId} aria-label="Menú" onClick={onToggleMenu}>
+          aria-controls={sidebarId} aria-label={t('menu')} onClick={onToggleMenu}>
           <Icon icon={faBars} />
         </button>
         <Breadcrumbs module={current} pathname={pathname} />
@@ -57,7 +60,7 @@ export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonR
 /** Módulo y pantalla actuales. También dan nombre a la pestaña del navegador. */
 function Breadcrumbs({ module, pathname }: { module: AppModule | undefined; pathname: string }) {
   const crumbs = module ? breadcrumbsOf(pathname, module.to) : []
-  const fallback = pathname === '/profile' ? 'Mi perfil' : 'SaniGest'
+  const fallback = pathname === '/profile' ? t('profile') : 'SaniGest'
   const title = [...new Set([crumbs.at(-1)?.label, module?.label ?? fallback, 'SaniGest'])].filter(Boolean).join(' · ')
   useEffect(() => {
     document.title = title
@@ -65,7 +68,7 @@ function Breadcrumbs({ module, pathname }: { module: AppModule | undefined; path
   }, [title])
 
   return (
-    <nav aria-label="Ruta" className={styles.breadcrumbs}>
+    <nav aria-label={t('path')} className={styles.breadcrumbs}>
       {module?.icon && <span className={styles.breadcrumbIcon}><Icon icon={module.icon} /></span>}
       <ol>
         <li>
@@ -100,7 +103,7 @@ function CompanySelector() {
   return (
     <label className={styles.company}>
       <Icon icon={faBuilding} />
-      <select aria-label="Empresa" title="Empresa" value={companyId ?? ''} onChange={(event) => {
+      <select aria-label={t('company')} title={t('company')} value={companyId ?? ''} onChange={(event) => {
         const next = Number(event.target.value)
         if (Number.isInteger(next) && next > 0 && next !== companyId) {
           // Cambiar de empresa vacía la caché (resetApiState): se vuelve al inicio para no quedar en una pantalla
@@ -112,7 +115,7 @@ function CompanySelector() {
           })
         }
       }}>
-        {companyId === null && <option value="" disabled>Elige una empresa</option>}
+        {companyId === null && <option value="" disabled>{t('chooseCompany')}</option>}
         {companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.companyName}</option>)}
       </select>
     </label>
@@ -132,7 +135,7 @@ function UserMenu({ area }: { area: LayoutArea }) {
   const { data: companies } = useGetMyCompaniesQuery(undefined, { skip: !platform })
   const showCompanies = !platform || (companies?.length ?? 0) > 0
   const hasClients = useHasClients()
-  const position = area === 'platform' ? 'Plataforma' : area === 'clients' ? ROLE_LABELS.ACCOUNTANT : role && ROLE_LABELS[role]
+  const position = area === 'platform' ? t('platform') : area === 'clients' ? ROLE_LABELS.ACCOUNTANT : role && ROLE_LABELS[role]
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -162,10 +165,10 @@ function UserMenu({ area }: { area: LayoutArea }) {
   return (
     <div className={styles.userMenu} ref={containerRef}>
       <button ref={buttonRef} type="button" className={styles.user} aria-expanded={open} aria-controls={menuId}
-        aria-label={`Menú de usuario${fullName ? `: ${fullName}` : ''}`} onClick={() => setOpen((v) => !v)}>
+        aria-label={fullName ? t('userMenuOf', { name: fullName }) : t('userMenu')} onClick={() => setOpen((v) => !v)}>
         <span className={styles.avatar} aria-hidden="true">{initials(me?.firstName, me?.lastName)}</span>
         <span className={styles.userName}>
-          <strong>{fullName || 'Mi cuenta'}</strong>
+          <strong>{fullName || t('myAccount')}</strong>
           {position && <small>{position}</small>}
         </span>
         <Icon icon={faChevronDown} className={styles.userChevron} />
@@ -173,15 +176,15 @@ function UserMenu({ area }: { area: LayoutArea }) {
       {open && (
         <div id={menuId} className={styles.menu}>
           <div className={styles.menuInfo}>
-            <strong>{fullName || 'Mi cuenta'}</strong>
+            <strong>{fullName || t('myAccount')}</strong>
             {me?.email && <><br /><small>{me.email}</small></>}
           </div>
-          {hasClients && area !== 'clients' && <MenuLink to={CLIENTS_PATH} icon={faBriefcase} onNavigate={close}>Mis clientes</MenuLink>}
-          {showCompanies && <MenuLink to="/welcome" icon={faBuilding} onNavigate={close}>Mis empresas</MenuLink>}
-          {area === 'company' && <MenuLink to="/profile" icon={faUser} onNavigate={close}>Mi perfil</MenuLink>}
-          {area === 'company' && platform && <MenuLink to="/platform" icon={faTableCellsLarge} onNavigate={close}>Panel de plataforma</MenuLink>}
+          {hasClients && area !== 'clients' && <MenuLink to={CLIENTS_PATH} icon={faBriefcase} onNavigate={close}>{t('myClients')}</MenuLink>}
+          {showCompanies && <MenuLink to="/welcome" icon={faBuilding} onNavigate={close}>{t('myCompanies')}</MenuLink>}
+          {area === 'company' && <MenuLink to="/profile" icon={faUser} onNavigate={close}>{t('profile')}</MenuLink>}
+          {area === 'company' && platform && <MenuLink to="/platform" icon={faTableCellsLarge} onNavigate={close}>{t('platformPanel')}</MenuLink>}
           <button type="button" className={`${styles.menuItem} ${styles.menuLogout}`} onClick={() => void logout()}>
-            <Icon icon={faArrowRightFromBracket} />Cerrar sesión
+            <Icon icon={faArrowRightFromBracket} />{t('signOut')}
           </button>
         </div>
       )}

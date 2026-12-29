@@ -5,15 +5,18 @@ import { loginWithCode } from '@/features/auth/keycloak'
 import { AppLayout } from '@/layouts/AppLayout'
 import type { AppModule } from '@/layouts/modules'
 import { NotFoundPage } from '@/pages/pages'
+import { translator } from '@/shared/i18n'
 import { Button } from '@/shared/ui'
 import { MessageScreen } from '@/shared/ui/screens'
 import { setInPlatform, usePlatformAccess } from './platformAccess'
 
+const t = translator('layout')
+
 const PLATFORM_MODULES: readonly AppModule[] = [
-  { to: '/platform/summary', label: 'Resumen', icon: faTableCellsLarge },
-  { to: '/platform/companies', label: 'Empresas', icon: faBuilding },
-  { to: '/platform/subscriptions', label: 'Suscripciones y cobros', icon: faCreditCard },
-  { to: '/platform/accesses', label: 'Registro de accesos', icon: faClipboardList },
+  { to: '/platform/summary', label: t('platformSummary'), icon: faTableCellsLarge },
+  { to: '/platform/companies', label: t('platformCompanies'), icon: faBuilding },
+  { to: '/platform/subscriptions', label: t('platformSubscriptions'), icon: faCreditCard },
+  { to: '/platform/accesses', label: t('platformAccesses'), icon: faClipboardList },
 ]
 
 /** Panel de los dueños de SaniGest. Sin el rol responde como una dirección que no existe. */
