@@ -7,6 +7,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_products_company_sku ON products (company_i
 -- Listado por empresa ordenado por nombre.
 CREATE INDEX IF NOT EXISTS ix_products_company_name ON products (company_id, lower(name));
 
+-- Lectura con el lector del punto de venta. No es unico: dos presentaciones pueden compartir codigo.
+CREATE INDEX IF NOT EXISTS ix_products_company_barcode ON products (company_id, lower(barcode)) WHERE barcode IS NOT NULL;
+
 -- Ultimo numero usado en los SKU generados (PRO-007, SER-008), comun a productos y servicios.
 CREATE TABLE IF NOT EXISTS product_sku_counters (
     company_id  BIGINT PRIMARY KEY CHECK (company_id > 0),

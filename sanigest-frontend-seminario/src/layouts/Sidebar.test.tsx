@@ -29,6 +29,7 @@ function renderSidebar(permissions: string[], path = '/', modules: readonly AppM
 /** Ruta, texto, icono (`data-icon` de Font Awesome) y grupo, en orden. */
 const MENU = [
   ['/dashboard', 'Dashboard', 'table-cells-large', undefined],
+  ['/pos', 'Punto de venta', 'cash-register', 'Ventas y cobros'],
   ['/invoices', 'Facturación', 'receipt', 'Ventas y cobros'],
   ['/sales', 'Ventas', 'cart-shopping', 'Ventas y cobros'],
   ['/cash', 'Caja y cobros', 'wallet', 'Ventas y cobros'],

@@ -246,7 +246,7 @@ Sirve para los números que ya no vas a emitir, por ejemplo un talonario dañado
 
 > **No se puede deshacer.** Si vas a cargar un rango nuevo y te sobran números del anterior, anúlalos antes. Los de la serie B salen en el reporte 608.
 
-Esto **no** anula una factura ya emitida. Para eso está la nota de crédito (8.6).
+Esto **no** anula una factura ya emitida. Para eso está la nota de crédito (8.7).
 
 ## 4.6 Facturación electrónica
 
@@ -323,6 +323,7 @@ La persona recibe un correo, pulsa el enlace, crea su cuenta **con ese mismo cor
 | Módulo | Propietario y administrador | Facturador | Cajero | Compras | Contador | Consulta |
 |---|---|---|---|---|---|---|
 | Dashboard | Sí | — | — | — | Sí | Sí |
+| Punto de venta | Vende | Vende | — | — | — | — |
 | Facturación | Emite | Emite | Mira | — | Mira | Mira |
 | Caja y cobros | Sí | — | Cobra | — | Mira turnos | — |
 | Clientes | Edita | Edita | Mira | — | Mira | Mira |
@@ -419,7 +420,7 @@ Registra también a quien le pagas el alquiler, la luz, el teléfono o una repar
 | Nombre\* | Sale en la factura | `Martillo de uña 16 oz` |
 | SKU | Tu código interno. Vacío, SaniGest crea uno | `MAR-016` |
 | Categoría\* | Para clasificarlo | Mercancías |
-| Código de barras | El de la etiqueta | `7460000001016` |
+| Código de barras | El de la etiqueta. Es el que lee el lector del punto de venta | `7460000001016` |
 | Unidad de medida\* | Cómo se vende | Unidad |
 | Descripción | Detalle interno | `Mango de fibra` |
 | Costo de adquisición (RD$)\* | Lo que te cuesta, **sin ITBIS**. Sirve para calcular la ganancia. En un servicio puede ser 0 | `350` |
@@ -535,7 +536,38 @@ Comprueba estas cuatro cosas:
 
 > Si la factura es de **RD$250,000 o más**, el cliente debe tener RNC o cédula, aunque sea consumidor final.
 
-## 8.4 Qué cambia al emitir
+## 8.4 Vender rápido: punto de venta
+
+**Dónde:** Punto de venta. Lo ven el propietario, los administradores y los facturadores.
+
+Sirve para ventas de mostrador, siempre **de contado**. Cada venta es una factura emitida, igual que las de 8.3. Las ventas a crédito, con descuento, de regímenes especiales o gubernamentales se hacen en **Facturación**.
+
+Antes de empezar:
+
+1. Cada producto necesita su **Código de barras** en la ficha (7.3). Sin él, se busca por SKU o por nombre.
+2. Conecta el lector por USB. Tiene que enviar **Enter** después del código; casi todos lo hacen de fábrica.
+3. Si vas a recibir efectivo, abre tu turno en **Caja y cobros** (10.2).
+
+Para vender:
+
+1. Pulsa **Punto de venta** en el menú. El cursor ya está en **Código de barras, SKU o nombre**.
+2. Pasa el artículo por el lector. Si pasas el mismo artículo otra vez, la cantidad sube en uno.
+3. Si un artículo no tiene código, escribe parte de su nombre, pulsa **Enter** y elígelo de la lista.
+4. Para cambiar cuántos son, escribe el número en **Cantidad** y pulsa **Enter**.
+5. Deja **Cliente** en **Consumidor final**. Si el cliente pide crédito fiscal, búscalo por su nombre y revisa **Tipo de comprobante**.
+6. Elige el **Medio de pago** y la **Cuenta**. Con transferencia o cheque, escribe también la **Referencia del pago**.
+7. Si paga en efectivo, escribe en **Recibido** cuánto te entregó. SaniGest muestra el **Cambio**. Si lo dejas vacío, se toma el importe exacto.
+8. Pulsa **Cobrar**.
+9. Entrega el cambio y pulsa **Imprimir recibo**.
+10. Pulsa **Nueva venta** para atender al siguiente.
+
+**Resultado:** la factura recibe su comprobante, bajan las existencias y el dinero entra en la cuenta que elegiste.
+
+**La impresora térmica:** instálala en Windows con el programa del fabricante. La primera vez, elige en **Ancho del papel** 80 mm o 58 mm, según tu rollo. Al imprimir, elige esa impresora en la ventana del navegador, con márgenes **Ninguno** y sin encabezados ni pies de página.
+
+Para sacar el recibo de una venta anterior, abre la factura y pulsa **Imprimir recibo**. Ese recibo no dice cuánto se recibió ni el cambio, porque SaniGest no los guarda.
+
+## 8.5 Qué cambia al emitir
 
 | Si es de contado | Si es a crédito |
 |---|---|
@@ -544,7 +576,7 @@ Comprueba estas cuatro cosas:
 
 En los dos casos bajan las existencias y la venta entra en los reportes.
 
-## 8.5 Consultar
+## 8.6 Consultar
 
 - **Facturación** lista todas, también los borradores. **Ver detalle** abre una.
 - Un borrador se continúa con **Ver detalle → Editar**.
@@ -552,7 +584,7 @@ En los dos casos bajan las existencias y la venta entra en los reportes.
 
 ![Una factura emitida](img/factura-ficha.jpg)
 
-## 8.6 Corregir o anular una factura: nota de crédito
+## 8.7 Corregir o anular una factura: nota de crédito
 
 Una factura emitida **no se edita ni se borra**. Se corrige con una nota de crédito, que le resta una parte o todo.
 
@@ -952,7 +984,7 @@ El precio es el que muestra la pantalla.
 | No puedo cambiar el precio en la factura | El precio sale del catálogo | Usa el descuento o cambia el precio en el producto |
 | El saldo de una cuenta no cuadra | Falta el saldo de partida o tiene una fecha tardía | Revísalo en Cuentas (capítulo 5) |
 | El cliente no recibió la factura | No tiene correo, la opción está apagada o tu plan es Básico | Revisa su ficha, Configuración → Documentos y tu plan |
-| Emití una factura equivocada | Una factura emitida no se edita | Nota de crédito y factura nueva (8.6) |
+| Emití una factura equivocada | Una factura emitida no se edita | Nota de crédito y factura nueva (8.7) |
 | No veo un módulo o un botón | Tu rol no lo permite | Pídeselo al propietario (capítulo 6) |
 
 # 18. Lo que SaniGest todavía no hace

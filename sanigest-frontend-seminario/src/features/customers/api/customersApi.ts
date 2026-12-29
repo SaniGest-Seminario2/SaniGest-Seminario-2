@@ -57,5 +57,5 @@ export const customersApi = baseApi.injectEndpoints({
 
 export const {
   useCreateCustomerMutation, useGetCustomerQuery, useGetCustomersQuery, useGetCustomersSummaryQuery,
-  useImportCustomersMutation, useLazyGetCustomerQuery, useUpdateCustomerMutation,
+  useImportCustomersMutation, useLazyGetCustomerQuery, useLazyGetCustomersQuery, useUpdateCustomerMutation,
 } = customersApi

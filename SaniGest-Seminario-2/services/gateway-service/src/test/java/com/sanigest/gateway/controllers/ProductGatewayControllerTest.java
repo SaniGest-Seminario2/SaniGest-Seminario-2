@@ -168,7 +168,7 @@ class ProductGatewayControllerTest {
     @Test
     void listsForwardingFilters() {
         web.get().uri(COLLECTION + "?page=1&size=5&q={q}&type=SERVICE&stockStatus=AT_MINIMUM&status=INACTIVE"
-                + "&sort=createdAt,desc", " tin ").header("Authorization", TOKEN).exchange()
+                + "&sort=createdAt,desc&code={code}", " tin ", " 746001 ").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.message").isEqualTo("Artículos obtenidos")
             .jsonPath("$.data.items[0].sku").isEqualTo("SER-001")
@@ -177,7 +177,7 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.items[0].currentStock").isEqualTo(null)
             .jsonPath("$.data.totalElements").isEqualTo(6)
             .jsonPath("$.data.totalPages").isEqualTo(2);
-        assertEquals(ListProductsRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5).setQuery("tin")
+        assertEquals(ListProductsRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5).setQuery("tin").setCode("746001")
             .setType(ProductType.PRODUCT_TYPE_SERVICE).setStockStatus(StockStatus.STOCK_STATUS_AT_MINIMUM)
             .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE).setSort(ProductSort.PRODUCT_SORT_CREATED_AT_DESC).build(),
             received.get(0));

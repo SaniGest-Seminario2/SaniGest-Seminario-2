@@ -167,6 +167,7 @@ public class ProductGrpcMapper {
             request.getPage(),
             request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize(),
             request.getQuery().strip(),
+            request.getCode().strip(),
             toDomain(ProductType.class, request.getType(), "PRODUCT_TYPE_", null, "type", errors),
             toDomain(StockStatus.class, request.getStockStatus(), "STOCK_STATUS_", null, "stockStatus", errors),
             toDomain(ProductStatus.class, request.getStatus(), "PRODUCT_STATUS_", null, "status", errors),

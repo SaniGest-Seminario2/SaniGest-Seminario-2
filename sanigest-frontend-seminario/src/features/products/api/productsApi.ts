@@ -71,5 +71,5 @@ export const productsApi = baseApi.injectEndpoints({
 
 export const {
   useAdjustStockMutation, useCreateProductMutation, useGetProductQuery, useGetProductsQuery, useGetProductsSummaryQuery, useGetStockMovementsQuery,
-  useImportProductsMutation, useLazyGetProductQuery, useUpdateProductMutation,
+  useImportProductsMutation, useLazyGetProductQuery, useLazyGetProductsQuery, useUpdateProductMutation,
 } = productsApi

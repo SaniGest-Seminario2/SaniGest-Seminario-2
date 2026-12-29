@@ -78,6 +78,7 @@ public class ProductGatewayController {
     static final Set<String> ADJUSTMENT_PROPERTIES = Set.of("reason", "notes", "lines");
     static final Set<String> ADJUSTMENT_LINE_PROPERTIES = Set.of("productId", "expectedStock", "countedStock");
     static final int MAX_QUERY_LENGTH = 100;
+    static final int MAX_CODE_LENGTH = 50;
     private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "category", "barcode", "unit",
         "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "minStock", "maxStock", "location",
         "mainSupplierId", "status", "availableForSale", "availableForPurchase");
@@ -104,6 +105,7 @@ public class ProductGatewayController {
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
             @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "code", required = false) String code,
             @RequestParam(value = "type", required = false) String type,
             @RequestParam(value = "stockStatus", required = false) String stockStatus,
             @RequestParam(value = "status", required = false) String status,
@@ -116,11 +118,16 @@ public class ProductGatewayController {
         if (text.length() > MAX_QUERY_LENGTH) {
             shape.add("q: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
         }
+        String exact = code == null ? "" : code.strip();
+        if (exact.length() > MAX_CODE_LENGTH) {
+            shape.add("code: No debe superar " + MAX_CODE_LENGTH + " caracteres");
+        }
         var request = ListProductsRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
             .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
             .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
             .setQuery(text)
+            .setCode(exact)
             .setType(shape.enumParam("type", type, ProductRestMapper::parseType,
                 ProductType.PRODUCT_TYPE_UNSPECIFIED, ProductRestMapper.TYPES))
             .setStockStatus(shape.enumParam("stockStatus", stockStatus, ProductRestMapper::parseStockStatus,

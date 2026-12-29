@@ -22,6 +22,7 @@ import { DocumentHeader, DocumentLines, DocumentTotals } from './DocumentParts'
 import { ElectronicSection } from './ElectronicSection'
 import { InvoicesGuard } from './InvoicesGuard'
 import { INVOICES_TITLE } from './InvoicesListPage'
+import { RECEIPT_TITLE, ReceiptModal } from './Receipt'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import { canBeCredited, creditNotePath, isAnnulled } from './model/creditNotes'
@@ -78,6 +79,7 @@ export const BACK_TO_SALES = 'Volver a ventas'
 
 function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
   const [crediting, setCrediting] = useState(false)
+  const [receipt, setReceipt] = useState(false)
   const navigate = useNavigate()
   const { canUpdate, canResend, canCredit, createBlockedReason } = useInvoicesAccess()
   const paymentItems = useCashPaymentItems(i)
@@ -124,10 +126,12 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
       </div>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
+        {!isDraft && <Button variant="secondary" onClick={() => setReceipt(true)}>{RECEIPT_TITLE}</Button>}
         {canCredit && canBeCredited(i) && <Button variant="secondary" onClick={() => setCrediting(true)}>{CREDIT_NOTE_TITLE}</Button>}
         {isDraft && canUpdate && <LinkButton variant="primary" to={`/invoices/${i.id}/edit`} state={from}>Editar</LinkButton>}
         {isDraft && createBlockedReason && <p role="note">{createBlockedReason}</p>}
       </div>
+      <ReceiptModal open={receipt} invoice={i} onClose={() => setReceipt(false)} />
       <CreditNoteModal open={crediting} invoice={i} onClose={() => setCrediting(false)}
         onIssued={(note) => void navigate(creditNotePath(note), { state: { saved: true } })} />
     </Panel>

@@ -1,0 +1,67 @@
+.printer {
+  display: grid;
+  gap: 16px;
+}
+.preview {
+  max-height: 55vh;
+  overflow: auto;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--color-bg-subtle);
+}
+/* Papel térmico: solo negro sobre blanco, sin grises (la impresora los tramaría). */
+.receipt {
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 3mm 4mm;
+  background: #fff;
+  color: #000;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.receipt header,
+.receipt footer {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  text-align: center;
+}
+.receipt header strong {
+  font-size: 14px;
+}
+.receipt dl,
+.receipt ul {
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px dashed #000;
+  list-style: none;
+}
+.receipt dl > div,
+.receipt li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.receipt dd {
+  margin: 0;
+  text-align: right;
+}
+.receipt li + li {
+  margin-top: 4px;
+}
+.receipt .total {
+  font-size: 16px;
+  font-weight: 700;
+}
+.receipt .simulated {
+  margin: 6px 0 0;
+  padding: 3px;
+  border: 1px dashed #000;
+  font-weight: 700;
+  text-align: center;
+}
+.receipt footer {
+  margin-top: 8px;
+}

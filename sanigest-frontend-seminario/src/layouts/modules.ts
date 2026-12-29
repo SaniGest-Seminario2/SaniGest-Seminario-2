@@ -1,6 +1,6 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
-  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faCartShopping, faChartLine, faReceipt, faRightLeft, faTableCellsLarge, faTruck,
+  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faCartShopping, faCashRegister, faChartLine, faReceipt, faRightLeft, faTableCellsLarge, faTruck,
   faUserPlus, faUsers, faWallet,
 } from '@fortawesome/free-solid-svg-icons'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
@@ -45,6 +45,7 @@ const usePurchasesVisible = () => usePurchasesAccess().canRead
 const useDashboardVisible = () => useDashboardAccess().canRead
 const useSalesVisible = () => useSalesAccess().canRead
 const useInvoicesVisible = () => useInvoicesAccess().canRead
+const usePosVisible = () => useInvoicesAccess().canCreate
 const useReceivablesVisible = () => useReceivablesAccess().canRead
 const usePayablesVisible = () => usePayablesAccess().canRead
 const useMovementsVisible = () => useMovementsAccess().canRead
@@ -63,6 +64,8 @@ const useCashSessionsVisible = () => {
 export const APP_MODULES: readonly AppModule[] = [
   // Detrás de VITE_FEATURE_DASHBOARD y REPORTS_READ (lo decide `useDashboardAccess`).
   { to: '/dashboard', label: 'Dashboard', icon: faTableCellsLarge, useVisible: useDashboardVisible },
+  // Detrás de VITE_FEATURE_INVOICES: emite facturas, así que exige lo mismo que crearlas.
+  { to: '/pos', label: 'Punto de venta', icon: faCashRegister, group: 'Ventas y cobros', useVisible: usePosVisible },
   // Detrás de VITE_FEATURE_INVOICES e INVOICES_READ (lo decide `useInvoicesAccess`).
   { to: '/invoices', label: 'Facturación', icon: faReceipt, group: 'Ventas y cobros', useVisible: useInvoicesVisible },
   // Detrás de VITE_FEATURE_SALES y SALES_READ (lo decide `useSalesAccess`).

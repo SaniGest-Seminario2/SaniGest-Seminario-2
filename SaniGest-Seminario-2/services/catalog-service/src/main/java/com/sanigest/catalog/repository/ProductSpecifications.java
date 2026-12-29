@@ -13,14 +13,15 @@ import jakarta.persistence.criteria.Root;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Locale;
 
 import org.springframework.data.jpa.domain.Specification;
 
 /**
  * Filtros del listado. Siempre por {@code companyId}: autorizar no sustituye el filtro por empresa.
  * <p>
- * El texto busca, sin distinguir mayúsculas ni tildes, en el nombre, el SKU y la categoría por su nombre en español. Los
- * comodines {@code %} y {@code _} del usuario se escapan: buscan el carácter literal.
+ * El texto busca, sin distinguir mayúsculas ni tildes, en el nombre, el SKU, el código de barras y la categoría por su nombre en
+ * español. Los comodines {@code %} y {@code _} del usuario se escapan: buscan el carácter literal.
  */
 public final class ProductSpecifications {
 
@@ -44,12 +45,17 @@ public final class ProductSpecifications {
             if (query.stockStatus() != null) {
                 predicates.add(stockStatus(root, cb, query.stockStatus()));
             }
+            if (!query.code().isEmpty()) {
+                String code = query.code().toLowerCase(Locale.ROOT);
+                predicates.add(cb.or(cb.equal(cb.lower(root.get("barcode")), code), cb.equal(cb.lower(root.get("sku")), code)));
+            }
             String text = Texts.fold(query.text());
             if (!text.isEmpty()) {
                 String like = "%" + escape(text) + "%";
                 var any = new ArrayList<Predicate>();
                 any.add(cb.like(folded(root.get("name"), cb), like, ESCAPE));
                 any.add(cb.like(folded(root.get("sku"), cb), like, ESCAPE));
+                any.add(cb.like(folded(root.get("barcode"), cb), like, ESCAPE));
                 var categories = ProductCategory.matching(text);
                 if (!categories.isEmpty()) {
                     any.add(root.get("category").in(categories));

@@ -277,6 +277,21 @@ class ProductServiceIntegrationTest {
     }
 
     @Test
+    void codeMatchesTheWholeBarcodeOrSku() {
+        seed();
+        var coffee = service.list(query("sku-caf", null, null, null), Product::getId).items().getFirst();
+        jdbc.update("UPDATE products SET barcode = 'ABC-746002' WHERE id = ?", coffee);
+        assertEquals(List.of("Café"), names(code("abc-746002")));
+        assertEquals(List.of("Café"), names(code("sku-caf")));
+        // El código de barras no es único.
+        assertEquals(List.of("cartucho", "Papel", "Portátil"), names(code("746001")));
+        assertEquals(List.of(), names(code("74600")));
+        assertEquals(List.of(), names(code("%")));
+        // La búsqueda por texto sí admite una parte.
+        assertEquals(List.of("Café"), names(query("746002", null, null, null)));
+    }
+
+    @Test
     void stockFilterMatchesTheDomainRule() {
         seed();
         var all = service.list(query("", null, null, null), p -> p).items();
@@ -298,7 +313,7 @@ class ProductServiceIntegrationTest {
     @Test
     void paginatesNewestFirst() {
         seed();
-        var page = service.list(new ProductQuery(10, 1, 4, "", null, null, null, ProductSort.CREATED_AT_DESC),
+        var page = service.list(new ProductQuery(10, 1, 4, "", "", null, null, null, ProductSort.CREATED_AT_DESC),
             Product::getName);
         assertEquals(6, page.totalElements());
         assertEquals(2, page.totalPages());
@@ -318,7 +333,11 @@ class ProductServiceIntegrationTest {
     }
 
     private static ProductQuery query(String text, ProductType type, StockStatus stock, ProductStatus status) {
-        return new ProductQuery(10, 0, 20, text, type, stock, status, ProductSort.NAME_ASC);
+        return new ProductQuery(10, 0, 20, text, "", type, stock, status, ProductSort.NAME_ASC);
+    }
+
+    private static ProductQuery code(String code) {
+        return new ProductQuery(10, 0, 20, "", code, null, null, null, ProductSort.NAME_ASC);
     }
 
     private List<String> names(ProductQuery query) {

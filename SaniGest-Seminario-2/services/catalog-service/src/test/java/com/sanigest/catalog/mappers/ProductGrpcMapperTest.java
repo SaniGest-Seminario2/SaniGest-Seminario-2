@@ -133,6 +133,9 @@ class ProductGrpcMapperTest {
         assertEquals(20, query.size());
         assertNull(query.type());
         assertNull(query.stockStatus());
+        assertEquals("", query.code());
+        assertThrows(ServiceException.class,
+            () -> mapper.toQuery(ListProductsRequest.newBuilder().setCompanyId(10).setCode("7".repeat(51)).build()));
         assertThrows(ServiceException.class,
             () -> mapper.toQuery(ListProductsRequest.newBuilder().setCompanyId(10).setSize(101).build()));
     }
