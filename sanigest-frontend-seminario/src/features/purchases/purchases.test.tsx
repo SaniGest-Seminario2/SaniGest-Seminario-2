@@ -419,7 +419,7 @@ describe('formulario', () => {
       await userEvent.clear(dialog.getByLabelText(label))
       await userEvent.type(dialog.getByLabelText(label), text)
     }
-    for (const [label, text] of [[/^NCF/, 'B0400000001'], [/^Servicios/, '500'], [/^ITBIS/, '90'], [/^Motivo/, 'Menos comensales']] as const) await type(label, text)
+    for (const [label, text] of [[/^NCF/, 'B0400000001'], [/^Servicios/, '500'], [/^Motivo/, 'Menos comensales']] as const) await type(label, text)
     await userEvent.click(dialog.getByLabelText(NOTE_TAXES_LABEL))
     await type(/^Propina legal/, '100.01')
     await type(/^Otros impuestos/, '1')
@@ -832,10 +832,14 @@ describe('notas del proveedor', () => {
     await userEvent.clear(input(label))
     await userEvent.type(input(label), text)
   }
-  const fill = async ({ ncf = 'B0400000001', goods = '1000', itbis = '180', reason = 'Mercancía dañada' } = {}) => {
+  /** Sin `itbis` se deja el calculado. */
+  const fill = async ({ ncf = 'B0400000001', goods = '1000', itbis = '', reason = 'Mercancía dañada' } = {}) => {
     await type(/^NCF/, ncf)
     await type(/^Bienes/, goods)
-    await type(/^ITBIS/, itbis)
+    if (itbis) {
+      await userEvent.selectOptions(input(/^Tasa de ITBIS/) as unknown as HTMLSelectElement, 'OTHER')
+      await type(/^ITBIS/, itbis)
+    }
     await type(/^Motivo/, reason)
   }
   const confirm = () => userEvent.click(dialog().getByRole('button', { name: 'Registrar nota' }))
@@ -866,7 +870,7 @@ describe('notas del proveedor', () => {
 
     await userEvent.click(button(NOTE_TITLE))
     await userEvent.selectOptions(input(/^Tipo de nota/) as unknown as HTMLSelectElement, 'DEBIT')
-    await fill({ ncf: 'B0300000001', goods: '100', itbis: '18', reason: 'Diferencia de precio' })
+    await fill({ ncf: 'B0300000001', goods: '100', reason: 'Diferencia de precio' })
     await confirm()
     expect(await screen.findByText('Nota NPR-000002 registrada.')).toBeTruthy()
     await waitFor(() => expect(valueOf('Pendiente')).toBe('RD$ 9,445.90'))
@@ -878,7 +882,7 @@ describe('notas del proveedor', () => {
     await open(FIRST)
     server.use(http.post(apiUrl(`/companies/1${FIRST}/supplier-notes`), async ({ request }) => { sent = await request.clone().json() as Json }))
     await userEvent.click(button(NOTE_TITLE))
-    await fill({ goods: '750', itbis: '135' })
+    await fill({ goods: '750' })
     await type(/^Papel bond A4/, '11')
     expect(preview()).toEqual(['RD$ 885.00', 'RD$ 0.00', 'RD$ 885.00'])
     await userEvent.selectOptions(input(/^Método/) as unknown as HTMLSelectElement, 'TRANSFER')
@@ -909,6 +913,26 @@ describe('notas del proveedor', () => {
     await fill({ goods: '10000', itbis: '1800' })
     await confirm()
     expect(await screen.findByText('La nota supera lo que queda de la operación: RD$ 10,507.90')).toBeTruthy()
+  })
+
+  it('calcula el ITBIS con la tasa y deja escribir otro monto', async () => {
+    await open(CREDIT)
+    await userEvent.click(button(NOTE_TITLE))
+    const rate = () => input(/^Tasa de ITBIS/) as unknown as HTMLSelectElement
+    expect(rate().value).toBe('18')
+    expect(input(/^ITBIS/).disabled).toBe(true)
+    await type(/^Bienes/, '2000')
+    expect(input(/^ITBIS/).value).toBe('360.00')
+    await type(/^Servicios/, '100')
+    expect(input(/^ITBIS/).value).toBe('378.00')
+    await userEvent.selectOptions(rate(), '16')
+    expect(input(/^ITBIS/).value).toBe('336.00')
+    await userEvent.selectOptions(rate(), 'OTHER')
+    await type(/^ITBIS/, '335.98')
+    await type(/^Bienes/, '1900')
+    expect(input(/^ITBIS/).value).toBe('335.98')
+    await userEvent.selectOptions(rate(), '0')
+    expect(preview()[0]).toBe('RD$ 2,000.00')
   })
 
   it('409: conserva lo escrito y usa el saldo nuevo', async () => {

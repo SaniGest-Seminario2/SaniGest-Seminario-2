@@ -206,7 +206,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertTrue(permissions.getPermissionsList().contains("COMPANY_OWNERSHIP_TRANSFER"));
 
         var check = call(owner, checkPermissions(), CheckPermissionsRequest.newBuilder()
-            .setCompanyId(company.getId()).addPermissions("MEMBERS_REMOVE").addPermissions("COMPANY_DELETE").build());
+            .setCompanyId(company.getId()).addPermissions("MEMBERS_REMOVE").addPermissions("COMPANY_OWNERSHIP_TRANSFER").build());
         assertTrue(check.getAllowed());
 
         var stranger = user("stranger");
@@ -577,7 +577,10 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(1, call(accountant, client::getCompanySettings, get).getVersion());
         assertEquals(Status.Code.PERMISSION_DENIED,
             failure(accountant, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getCode());
-        assertEquals(Status.Code.PERMISSION_DENIED, failure(cashier, client::getCompanySettings, get).getCode());
+        // Cualquier miembro la lee (los formularios usan sus valores); solo OWNER y ADMIN la cambian.
+        assertEquals(1, call(cashier, client::getCompanySettings, get).getVersion());
+        assertEquals(Status.Code.PERMISSION_DENIED,
+            failure(cashier, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getCode());
         var foreign = failure(stranger, client::getCompanySettings, get);
         var missing = failure(stranger, client::getCompanySettings,
             GetCompanySettingsRequest.newBuilder().setCompanyId(987_654_321L).build());
@@ -615,9 +618,6 @@ class CompanyManagementGrpcIntegrationTest {
         call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol").setInvoiceFooter("Gracias")
                 .setQuotePrefix("COT-").setReceiptPrefix("RI-").setEmailInvoiceOnIssue(true)).build());
-        // El cajero no lee la configuración, pero sí el remitente de sus facturas.
-        assertEquals(Status.Code.PERMISSION_DENIED, failure(cashier, client::getCompanySettings,
-            GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build()).getCode());
         var saved = call(cashier, sender, get);
         assertEquals("Ferretería Sol", saved.getDisplayName());
         assertTrue(saved.getEmailInvoiceOnIssue());

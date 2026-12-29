@@ -12,11 +12,9 @@ public enum CompanyPermission {
 
     // Empresa
     COMPANY_READ,
-    COMPANY_UPDATE,
-    COMPANY_DELETE,
     /** Transferir la propiedad. Exclusivo del OWNER (no delegable). */
     COMPANY_OWNERSHIP_TRANSFER,
-    /** Ver la configuración (preferencias, datos fiscales y saldos de apertura). */
+    /** Abrir la pantalla de configuración y los rangos de comprobantes. Sus valores los lee cualquier miembro. */
     COMPANY_SETTINGS_READ,
     /** Cambiar la configuración. */
     COMPANY_SETTINGS_UPDATE,
@@ -44,7 +42,6 @@ public enum CompanyPermission {
     CUSTOMERS_READ,
     CUSTOMERS_CREATE,
     CUSTOMERS_UPDATE,
-    CUSTOMERS_DELETE,
 
     // Productos
     PRODUCTS_READ,
@@ -52,19 +49,14 @@ public enum CompanyPermission {
     PRODUCTS_COST_READ,
     PRODUCTS_CREATE,
     PRODUCTS_UPDATE,
-    PRODUCTS_DELETE,
 
     // Proveedores
     SUPPLIERS_READ,
     SUPPLIERS_CREATE,
     SUPPLIERS_UPDATE,
-    SUPPLIERS_DELETE,
 
     // Ventas
     SALES_READ,
-    SALES_CREATE,
-    SALES_UPDATE,
-    SALES_CANCEL,
 
     // Facturación
     INVOICES_READ,
@@ -76,19 +68,16 @@ public enum CompanyPermission {
     // Pagos
     PAYMENTS_READ,
     PAYMENTS_CREATE,
-    PAYMENTS_CANCEL,
 
     // Compras
     PURCHASES_READ,
     PURCHASES_CREATE,
     PURCHASES_UPDATE,
-    PURCHASES_CANCEL,
 
     // Gastos
     EXPENSES_READ,
     EXPENSES_CREATE,
     EXPENSES_UPDATE,
-    EXPENSES_CANCEL,
 
     // Inventario
     INVENTORY_READ,

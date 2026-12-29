@@ -42,6 +42,7 @@ export const SCAN_LABEL = 'Código de barras, SKU o nombre'
 export const EMPTY_CART = 'Pasa un artículo por el lector o escribe su nombre y pulsa Enter.'
 export const NOT_ENOUGH = 'Lo recibido no alcanza para el total'
 export const NO_SESSION = 'No tienes un turno de caja abierto: el efectivo de esta venta no entrará en ningún arqueo.'
+export const EXPIRED_SESSION = 'Tu turno de caja venció: el efectivo de esta venta se sumará a él hasta que hagas el arqueo.'
 export const UNCERTAIN = 'No sabemos si la venta se registró: la conexión tardó demasiado. Pulsa Reintentar: no se registrará dos veces.'
 export const PRICE_CHANGED = 'El total cambió al registrar la venta porque se actualizó un precio del catálogo. Cobra el total de esta pantalla.'
 export const OTHER_RECEIPTS_HINT = 'Regímenes especiales y gubernamental se hacen en Facturación.'
@@ -237,7 +238,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     if (customerId === null) return setNotice({ variant: 'error', content: WALK_IN_INACTIVE })
     await send({
       customerId, receiptType, paymentCondition: 'CASH', issueDate: todayIso(), status: 'ISSUED',
-      ...toCashPayment({ ...values, paymentReference: isCash ? '' : values.paymentReference.trim(), paymentCondition: 'CASH' }), lines: toLines(cart),
+      ...toCashPayment({ ...values, paymentReference: values.paymentReference.trim(), paymentCondition: 'CASH' }), lines: toLines(cart),
     })
   }
   /** Fiada: la deuda queda en Cuentas por cobrar y el dinero entra con los cobros. */
@@ -303,7 +304,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
       <Panel as="section" className={styles.payment}>
         <InvoiceQuotaNotice companyId={companyId} />
         {isCash && cash.canOperate && session !== undefined && (session === null || session.expired) && (
-          <Alert>{NO_SESSION} <Link to="/cash">Abrir turno</Link></Alert>
+          <Alert>{session ? EXPIRED_SESSION : NO_SESSION} <Link to="/cash">{session ? 'Hacer arqueo' : 'Abrir turno'}</Link></Alert>
         )}
         <fieldset disabled={locked} className={styles.fields}>
           <CustomerPicker companyId={companyId} currentName={null} required={false} emptyLabel={WALK_IN_NAME} value={customer?.id ?? ''}
@@ -316,7 +317,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
               options={POS_RECEIPTS.filter((r) => receiptTypes.includes(r)).map((r) => ({ value: r, label: RECEIPT_TYPE_LABELS[r] }))}
               onChange={(e) => setReceiptType(e.target.value as PosReceipt)} />
           )}
-          <CashPaymentFields control={payment.control} setValue={payment.setValue} preferredAccounts={lastAccounts} hideCashReference />
+          <CashPaymentFields control={payment.control} setValue={payment.setValue} preferredAccounts={lastAccounts} />
           {isCash && <MoneyInput label="Recibido" allowEmpty value={received} onChange={setReceived} hint="Vacío: importe exacto."
             error={change === null ? NOT_ENOUGH : undefined} />}
         </fieldset>

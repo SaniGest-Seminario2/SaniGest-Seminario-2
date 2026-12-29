@@ -65,7 +65,7 @@ service CompanyService {
 
   // ---- Configuración de la empresa (docs/company-settings.md). ----
 
-  // Exige COMPANY_SETTINGS_READ. Si la empresa nunca guardó su configuración devuelve los valores por defecto con
+  // Exige COMPANY_READ. Si la empresa nunca guardó su configuración devuelve los valores por defecto con
   // version = 0 (no NOT_FOUND).
   rpc GetCompanySettings(GetCompanySettingsRequest) returns (CompanySettingsResponse);
   // Exige COMPANY_SETTINGS_UPDATE. Reemplaza las 5 secciones. Concurrencia optimista: si `version` no es la vigente

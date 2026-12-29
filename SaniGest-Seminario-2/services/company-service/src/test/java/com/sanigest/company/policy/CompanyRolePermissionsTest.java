@@ -31,13 +31,6 @@ class CompanyRolePermissionsTest {
     }
 
     @Test
-    void companyDeleteIsExclusiveToOwner() {
-        for (var role : CompanyRole.values()) {
-            assertEquals(role == CompanyRole.OWNER, CompanyRolePermissions.hasPermission(role, COMPANY_DELETE), role.name());
-        }
-    }
-
-    @Test
     void ownershipTransferIsExclusiveToOwner() {
         for (var role : CompanyRole.values()) {
             assertEquals(role == CompanyRole.OWNER,
@@ -47,7 +40,7 @@ class CompanyRolePermissionsTest {
 
     @Test
     void adminHasEverythingExceptOwnerExclusivePermissions() {
-        var expected = EnumSet.complementOf(EnumSet.of(COMPANY_DELETE, COMPANY_OWNERSHIP_TRANSFER, SUBSCRIPTION_MANAGE));
+        var expected = EnumSet.complementOf(EnumSet.of(COMPANY_OWNERSHIP_TRANSFER, SUBSCRIPTION_MANAGE));
         assertEquals(expected, CompanyRolePermissions.getPermissions(CompanyRole.ADMIN));
     }
 
@@ -87,7 +80,6 @@ class CompanyRolePermissionsTest {
         "SELLER, RECEIVABLES_READ",
         "CASHIER, RECEIVABLES_READ",
         "PURCHASING_MANAGER, PURCHASES_CREATE",
-        "PURCHASING_MANAGER, PURCHASES_CANCEL",
         "PURCHASING_MANAGER, INVENTORY_MANAGE",
         "ACCOUNTANT, FINANCE_MANAGE",
         "ACCOUNTANT, MONTHS_CLOSE",
@@ -109,14 +101,13 @@ class CompanyRolePermissionsTest {
 
     @ParameterizedTest(name = "{0} no puede {1}")
     @CsvSource({
-        "ADMIN, COMPANY_DELETE",
+        "ADMIN, COMPANY_OWNERSHIP_TRANSFER",
         "BILLER, MEMBERS_UPDATE_ROLE",
         "BILLER, MEMBERS_INVITE",
         "BILLER, INVOICES_CANCEL",
         "BILLER, FINANCE_READ",
         // Mostrador: no ve las ventas de la empresa ni los turnos ajenos, no acredita.
         "SELLER, RECEIVABLES_MANAGE",
-        "SELLER, PAYMENTS_CANCEL",
         "SELLER, SALES_READ",
         "SELLER, CASH_SESSIONS_READ",
         "SELLER, INVOICES_CANCEL",
@@ -128,22 +119,17 @@ class CompanyRolePermissionsTest {
         "VIEWER, CASH_SESSIONS_READ",
         "BILLER, CASH_SESSIONS_READ",
         "CASHIER, MEMBERS_INVITE",
-        "CASHIER, PAYMENTS_CANCEL",
-        "CASHIER, SALES_CANCEL",
         // Segregación de funciones: quien cobra no factura, y no ve las ventas de toda la empresa.
         "CASHIER, SALES_READ",
-        "CASHIER, SALES_CREATE",
         "CASHIER, INVOICES_CREATE",
         "CASHIER, INVOICES_RESEND",
         "ACCOUNTANT, INVOICES_RESEND",
         "BILLER, PAYMENTS_CREATE",
         "PURCHASING_MANAGER, PAYABLES_MANAGE",
         "ACCOUNTANT, SUPPLIERS_CREATE",
-        "CASHIER, COMPANY_UPDATE",
+        "CASHIER, COMPANY_SETTINGS_UPDATE",
         "PURCHASING_MANAGER, MEMBERS_READ",
         "PURCHASING_MANAGER, FINANCE_MANAGE",
-        "PURCHASING_MANAGER, COMPANY_DELETE",
-        "ACCOUNTANT, COMPANY_DELETE",
         "ACCOUNTANT, MONTHS_REOPEN",
         "VIEWER, MONTHS_CLOSE",
         "ACCOUNTANT, MEMBERS_UPDATE_ROLE",
@@ -213,7 +199,7 @@ class CompanyRolePermissionsTest {
     @EnumSource(CompanyRole.class)
     void returnedPermissionSetsAreImmutable(CompanyRole role) {
         var permissions = CompanyRolePermissions.getPermissions(role);
-        assertThrows(UnsupportedOperationException.class, () -> permissions.add(COMPANY_DELETE));
+        assertThrows(UnsupportedOperationException.class, () -> permissions.add(COMPANY_OWNERSHIP_TRANSFER));
         assertThrows(UnsupportedOperationException.class, () -> permissions.remove(COMPANY_READ));
         assertThrows(UnsupportedOperationException.class, permissions::clear);
     }

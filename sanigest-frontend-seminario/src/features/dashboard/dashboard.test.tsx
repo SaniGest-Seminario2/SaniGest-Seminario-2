@@ -136,7 +136,7 @@ describe('dashboard', () => {
   it('sin el aviso de existencia mínima no muestra el stock bajo', async () => {
     const settings = initialCompanySettings(1)
     server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ ...settings, inventory: { lowStockAlert: false } })))
-    setup('/dashboard', ['REPORTS_READ', 'PRODUCTS_READ', 'COMPANY_SETTINGS_READ'])
+    setup('/dashboard', ['REPORTS_READ', 'PRODUCTS_READ', 'COMPANY_READ'])
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Stock bajo' })).toBeNull())
     cleanup()
     setup('/dashboard', ['REPORTS_READ', 'PRODUCTS_READ'])

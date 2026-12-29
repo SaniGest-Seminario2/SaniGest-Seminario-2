@@ -772,7 +772,6 @@ Antes de confirmar, mira el resumen: ISR retenido 3,000.00, ITBIS retenido 3,600
 | Condición de pago\* | Contado |
 | Medio de pago\* | Efectivo |
 | Cuenta\* | Caja general |
-| Referencia del pago (op.) | `CAJA-1` |
 | Artículo 1: Producto o servicio\* | Martillo de uña 16 oz |
 | Artículo 1: Cantidad\* | `4` |
 | Artículo 2: Producto o servicio\* | Manual de construcción |
@@ -953,7 +952,7 @@ cuenta**: la lista de lo que entró y salió. Para la prueba ya está hecho: es 
 
 **A. Elegir la cuenta y el mes**
 
-1. En el menú, pulsa **Ingresos y egresos** y luego **Conciliación bancaria**.
+1. En el menú, pulsa **Conciliación bancaria**.
 2. En **Cuenta** elige **Banco Popular**. En **Desde** pon `01/11/2026` y en **Hasta**, `30/11/2026`: la página abre en el mes actual.
 3. Mira lo que trae `7-estado-de-cuenta.xlsx`. **Débito** es lo que salió del banco y **Crédito**, lo que entró; cada línea lleva uno de los dos:
 
@@ -972,7 +971,7 @@ cuenta**: la lista de lo que entró y salió. Para la prueba ya está hecho: es 
 **B. Subirlo**
 
 1. Pulsa **Importar estado de cuenta** y luego **Elegir archivo**. Elige `7-estado-de-cuenta.xlsx` y pulsa el botón **Importar**.
-2. Vuelve a Ingresos y egresos → Conciliación bancaria. Pon otra vez **Banco Popular** y las fechas `01/11/2026` y `30/11/2026`.
+2. Vuelve a Conciliación bancaria. Pon otra vez **Banco Popular** y las fechas `01/11/2026` y `30/11/2026`.
 
 **Resultado:** 9 líneas. Ocho dicen "Coincidencia propuesta", porque SaniGest encontró su movimiento. La del impuesto dice "Sin coincidencia". La
 **Diferencia** es **−66.90**.
@@ -1133,7 +1132,7 @@ Todo con fecha de **hoy**, el día de diciembre en que haces la prueba. Es la qu
 
 **C. Abrir la caja.** Un **turno de caja** es el tiempo en que un cajero cobra. Empieza contando el efectivo de la gaveta y termina contándolo otra vez:
 
-1. En el menú, pulsa **Caja y cobros** y luego **Abrir caja**.
+1. En el menú, pulsa **Caja** y luego **Abrir caja**.
 2. Llena:
 
    | Campo | Valor |
@@ -1191,7 +1190,6 @@ Elige la respuesta **Acepta con observaciones**. Luego, Facturación → **+ Nue
 | Condición de pago\* | Contado |
 | Medio de pago\* | Efectivo |
 | Cuenta\* | Caja general |
-| Referencia del pago (op.) | (vacío) |
 | Artículo 1: Producto o servicio\* | Taladro eléctrico 1/2 |
 | Artículo 1: Cantidad\* | `1` |
 
@@ -1240,7 +1238,6 @@ Elige la respuesta **Queda en proceso**. Luego, Facturación → **+ Nueva factu
 | Condición de pago\* | Contado |
 | Medio de pago\* | Efectivo |
 | Cuenta\* | Caja general |
-| Referencia del pago (op.) | (vacío) |
 | Artículo 1: Producto o servicio\* | Martillo de uña 16 oz |
 | Artículo 1: Cantidad\* | `2` |
 
@@ -1253,7 +1250,7 @@ Elige la respuesta **Queda en proceso**. Luego, Facturación → **+ Nueva factu
 
 **A. Mirar el turno**
 
-1. En el menú, pulsa **Caja y cobros** y luego **Ver turnos**. **Resultado:** la lista de turnos, con el tuyo abierto.
+1. En el menú, pulsa **Caja** y luego **Ver turnos**. **Resultado:** la lista de turnos, con el tuyo abierto.
 2. Abre el tuyo con el botón de su fila. **Resultado:** en **Ventas de contado en efectivo** están las facturas de los casos 2 y 5: 4,956.00 y 1,416.00.
 3. Pulsa **Ir a caja** para volver.
 
@@ -1308,7 +1305,7 @@ De dónde salen los 13,080.00:
 **E. Extender un turno** (op.). Hazlo después de la etapa 8, cuando tengas una hora. El botón solo aparece cuando faltan 15 minutos o menos:
 
 1. Pulsa **Abrir caja**, con efectivo `0` y duración `1`, y **Confirmar**.
-2. Vuelve a Caja y cobros a los 45 minutos. **Resultado:** un aviso dice que el turno está por vencer.
+2. Vuelve a Caja a los 45 minutos. **Resultado:** un aviso dice que el turno está por vencer.
 3. En el aviso, pulsa **Extender turno**. En **Horas adicionales** escribe `1` y pulsa **Extender**. **Resultado:** el turno vence una hora más tarde.
 4. Pulsa **Arqueo y cierre**, escribe el efectivo que SaniGest espera (`0` si no hubo ventas), pulsa **Confirmar** y **Confirmar cierre**.
 
@@ -1386,7 +1383,8 @@ Uno salió defectuoso. El proveedor te da una nota de crédito y aquí la regist
    | Fecha de la nota\* | Hoy (la que trae) |
    | Bienes sin ITBIS (RD$) (según el caso) | `2800` |
    | Servicios sin ITBIS (RD$) (según el caso) | `0` |
-   | ITBIS (RD$) (op.) | `504` |
+   | Tasa de ITBIS | 18% |
+   | ITBIS (RD$) | No se escribe: sale solo `504.00` |
    | La nota trae propina legal, selectivo u otros impuestos | Sin marcar |
    | Motivo\* | `Un taladro defectuoso` |
    | Mercancía devuelta al proveedor: Taladro eléctrico 1/2 (op.) | `1` |
@@ -1438,7 +1436,7 @@ movimiento** al final:
 | Medio de pago | Efectivo | Efectivo | Transferencia bancaria |
 | Cuenta de origen\* | Caja chica | Caja chica | Banco Popular |
 | Persona o entidad (op.) | `Agua Clara` | `Agua Clara` | `DGII` |
-| Referencia bancaria (según el caso) | `R-18` | (vacío) | `000603` |
+| Referencia bancaria (según el caso) | — | — | `000603` |
 | Importe (RD$)\* | `500` | `900` | `6600` |
 | Observaciones (op.) | `Dos botellones` | `Registrado por error` | `ISR 3000 e ITBIS 3600` |
 
@@ -1637,7 +1635,8 @@ Una **nota de débito** es lo contrario de una de crédito: suma a lo que debes.
 | Fecha de la nota\* | Hoy (la que trae) |
 | Bienes sin ITBIS (RD$) (según el caso) | `500` |
 | Servicios sin ITBIS (RD$) (según el caso) | `0` |
-| ITBIS (RD$) (op.) | `90` |
+| Tasa de ITBIS | 18% |
+| ITBIS (RD$) | No se escribe: sale solo `90.00` |
 | Motivo\* | `Diferencia de precio` |
 
 Entre bienes y servicios, es obligatorio que al menos uno sea mayor que 0.
@@ -1659,7 +1658,6 @@ Es una compra pequeña que documenta la propia empresa, por ejemplo en un colmad
 | Condición de pago\* | Contado |
 | Medio de pago\* | Efectivo |
 | Cuenta\* | Caja chica |
-| Referencia del pago (op.) | (vacío) |
 | Categoría\* | Otros |
 | Concepto\* | `Bombillos` |
 | Importe sin ITBIS (RD$)\* | `300` |
@@ -1685,9 +1683,8 @@ El cliente del caso 5 devuelve uno de los dos martillos y ya había pagado, así
    | La mercancía vuelve al inventario | Marcado |
    | Método\* | Efectivo |
    | Cuenta\* | Caja general |
-   | Referencia (op.) | `DEV-1` |
 
-   Es obligatorio escribir la cantidad devuelta. Los tres últimos aparecen, en "Devolución del dinero", al escribir la cantidad.
+   Es obligatorio escribir la cantidad devuelta. Los dos últimos aparecen, en "Devolución del dinero", al escribir la cantidad.
 3. Pulsa **Emitir nota de crédito**. **Resultado:** devuelve **RD$708.00**, que aparecen como egreso en Ingresos y egresos. Con un turno de caja abierto,
    también se descuentan de él.
 
@@ -1746,7 +1743,8 @@ TeleCaribe te devuelve dinero por días sin servicio. Primero escribes un import
    | Fecha de la nota\* | Hoy (la que trae) |
    | Bienes sin ITBIS (RD$) (según el caso) | `0` |
    | Servicios sin ITBIS (RD$) (según el caso) | `1000` |
-   | ITBIS (RD$) (op.) | `180` |
+   | Tasa de ITBIS | 18% |
+   | ITBIS (RD$) | No se escribe: sale solo `180.00` |
    | La nota trae propina legal, selectivo u otros impuestos | Marcado |
    | Impuesto selectivo (RD$) (op.) | `301` |
    | Otros impuestos o tasas (RD$) (op.) | `20` |
@@ -2041,7 +2039,7 @@ cambiar. Las demás palabras dicen qué puede hacer. **✓** es acceso completo 
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
 | Dashboard | ✓ | | | | ✓ | ✓ |
 | Facturación | Emite | Emite | Mira | | Mira | Mira |
-| Caja y cobros | ✓ | | ✓ | | Solo turnos | |
+| Caja | ✓ | | ✓ | | Solo turnos | |
 | Clientes | Edita | Edita | Mira | | Mira | Mira |
 | Proveedores | Edita | | | Edita | Mira | Mira |
 | Productos y servicios | Edita | Mira, sin costos | Mira, sin costos | Edita | Mira | Mira |
@@ -2154,7 +2152,7 @@ Para ver los módulos llenos sin escribir nada, entra con uno de estos usuarios 
 | 1.10 | Cuentas por cobrar | Filtra las vencidas y abre **Antigüedad por cliente** | **Constructora Peravia SRL** es la que más debe |
 | 1.11 | Cuentas por pagar | Abre **Antigüedad por proveedor** | Lo pendiente, separado por días de vencido |
 | 1.12 | Ingresos y egresos | Elige un mes terminado y abre **Cuentas** | Saldo de Banco Popular, Caja general, Caja chica y Tarjetas por liquidar |
-| 1.13 | Caja y cobros | **Ver turnos** | Al menos un turno cerrado de Carla Rosario, sin diferencia |
+| 1.13 | Caja | **Ver turnos** | Al menos un turno cerrado de Carla Rosario, sin diferencia |
 | 1.14 | Reportes financieros | Recorre todas las pestañas con un mes terminado | Estado de resultados, flujo de efectivo, cierre de mes, 606, 607, 608 e IT-1 con datos |
 | 1.15 | Botón del asistente | Pregunta "¿Quién me debe más?" | Responde con datos de la empresa. Si el asistente no está encendido, lo dice |
 

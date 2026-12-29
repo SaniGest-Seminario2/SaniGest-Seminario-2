@@ -127,11 +127,11 @@ const chooseCash = (user: ReturnType<typeof userEvent.setup>, editor: HTMLElemen
 describe('pantalla de caja', () => {
   it('encabezado, estado, indicadores, tabla de la maqueta y "Cobrar" deshabilitado con la caja cerrada', async () => {
     setup()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Caja y cobros' })).toBeTruthy()
-    expect(screen.getByText('Consulta facturas y prepara cobros de clientes.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Caja' })).toBeTruthy()
+    expect(screen.getByText('Abre tu turno, cobra en el mostrador y cuadra el efectivo.')).toBeTruthy()
     await waitFor(() => expect(status().textContent).toBe('Caja cerrada'))
     expect(status().getAttribute('role')).toBe('status')
-    const link = screen.getByRole('link', { name: 'Caja y cobros' })
+    const link = screen.getByRole('link', { name: 'Caja' })
     expect(link.getAttribute('href')).toBe('/cash')
     expect(screen.getByPlaceholderText('Buscar factura o cliente')).toBeTruthy()
     const r = await row('FAC-900001')
@@ -441,7 +441,7 @@ describe('historial de turnos y permisos', () => {
   it('ACCOUNTANT: el menú lleva al historial, que ve; no abre caja', async () => {
     setup('/cash/sessions', ACCOUNTANT)
     expect(await screen.findByText('CAJ-000001')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Caja y cobros' }).getAttribute('href')).toBe('/cash/sessions')
+    expect(screen.getByRole('link', { name: 'Caja' }).getAttribute('href')).toBe('/cash/sessions')
     expect(screen.queryByText('Solo tus turnos')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Abrir caja' })).toBeNull()
   })
@@ -477,7 +477,7 @@ describe('historial de turnos y permisos', () => {
 
   it('OWNER: opera la caja y ve los turnos de todos con el filtro de cajero', async () => {
     const { user } = setup('/cash', OWNER)
-    expect((await screen.findByRole('link', { name: 'Caja y cobros' })).getAttribute('href')).toBe('/cash')
+    expect((await screen.findByRole('link', { name: 'Caja' })).getAttribute('href')).toBe('/cash')
     await openCash(user)
     await user.click(screen.getByRole('link', { name: 'Ver turnos' }))
     expect(await screen.findByRole('cell', { name: OTHER_CASHIER })).toBeTruthy()
@@ -495,7 +495,7 @@ describe('historial de turnos y permisos', () => {
   it('VIEWER: no ve el módulo', async () => {
     setup('/cash/sessions', VIEWER)
     expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Caja y cobros' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Caja' })).toBeNull()
   })
 
   it('con el flag apagado: "Página no encontrada"', async () => {

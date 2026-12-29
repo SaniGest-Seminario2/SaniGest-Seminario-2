@@ -6,5 +6,5 @@ package com.sanigest.customer.enums;
  * (docs/company-rbac.md), nunca aquí.
  */
 public enum CustomerPermission {
-    CUSTOMERS_READ, CUSTOMERS_CREATE, CUSTOMERS_UPDATE, CUSTOMERS_DELETE
+    CUSTOMERS_READ, CUSTOMERS_CREATE, CUSTOMERS_UPDATE
 }

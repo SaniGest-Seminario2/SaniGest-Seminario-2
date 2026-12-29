@@ -4,7 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { AccountField } from '@/features/shared-ledger/AccountField'
 import { addedTaxes, hasAddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { REFERENCE_MAX } from '@/features/shared-ledger/model/schemas'
-import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from '@/features/shared-ledger/model/types'
+import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, takesReference } from '@/features/shared-ledger/model/types'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
@@ -167,9 +167,11 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
             <AccountField method={method} {...field} error={fieldState.error?.message}
               onSuggest={(id) => setValue('refundAccount', id, { shouldValidate: id !== '' })} />
           )} />
-          <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
-            hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.refundReference?.message}
-            {...register('refundReference')} />
+          {takesReference(method) && (
+            <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
+              hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.refundReference?.message}
+              {...register('refundReference')} />
+          )}
         </fieldset>
       )}
       <Actions>

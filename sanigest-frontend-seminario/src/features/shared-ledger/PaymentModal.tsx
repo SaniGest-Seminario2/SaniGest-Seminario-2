@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import { Controller, useForm, useWatch, type Control, type UseFormSetValue } from 'react-hook-form'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
@@ -14,7 +14,7 @@ import {
   AMOUNT_OVER_BALANCE, balanceAfter, isOnlyWithheld, ledgerPaymentSchema, NOTES_MAX, PAYMENT_FORM_FIELDS, paymentFormDefaults, receivedOf,
   REFERENCE_MAX, toLedgerPaymentFields, type LedgerPaymentMessages, type PaymentFormOutput, type PaymentFormValues, type WithholdingLimits,
 } from './model/schemas'
-import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type LedgerPaymentFields, type PaymentStatus } from './model/types'
+import { METHODS_WITH_REFERENCE, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, takesReference, type LedgerPaymentFields, type PaymentStatus } from './model/types'
 import { WithholdingFields } from './WithholdingFields'
 import type { Bases, IsrConcept, WithholdingValues } from './model/withholding'
 import styles from './Ledger.module.css'
@@ -84,6 +84,8 @@ export type PaymentModalConfig<D, B> = {
   toRequest: (fields: LedgerPaymentFields, version: number) => B
   /** Hook que devuelve la función de registro. */
   useCreate: () => (id: string, body: B, idempotencyKey: string) => PromiseLike<CreateResult>
+  /** Aviso que acompaña al efectivo: a dónde va ese dinero. */
+  CashNote?: ComponentType<{ paymentDate: string }>
 }
 
 type Props<D, B> = {
@@ -135,7 +137,7 @@ function PaymentBody<D, B>({ config, accountId, ...rest }: BodyProps<D, B>) {
 type FormProps<D, B> = BodyProps<D, B> & { data: D; refetch: QueryState<D>['refetch']; refreshing: boolean }
 
 function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClose, onRegistered, onAlreadyPaid, onBusy }: FormProps<D, B>) {
-  const { texts } = config
+  const { texts, CashNote } = config
   const a = config.describe(data)
   const [today] = useState(() => todayIso())
   const { control, register, handleSubmit, setError, setValue, trigger, getValues, formState: { errors } } = useForm<PaymentFormValues, unknown, PaymentFormOutput>({
@@ -258,10 +260,13 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
             <AccountField method={method} {...field} disabled={paid} error={fieldState.error?.message}
               onSuggest={(id) => setValue('account', id, { shouldValidate: id !== '' })} />
           )} />
+          {method === 'CASH' && CashNote && <CashNote paymentDate={paymentDate} />}
         </>
       )}
-      <TextField label="Referencia" placeholder="Ej.: 000123456" required={needsReference} maxLength={REFERENCE_MAX} disabled={paid} autoComplete="off"
-        hint={needsReference ? 'Número de la transferencia o del cheque.' : onlyWithheld ? 'Número de la constancia de retención.' : undefined} error={errors.reference?.message} {...register('reference')} />
+      {(onlyWithheld || takesReference(method)) && (
+        <TextField label="Referencia" placeholder="Ej.: 000123456" required={needsReference} maxLength={REFERENCE_MAX} disabled={paid} autoComplete="off"
+          hint={needsReference ? 'Número de la transferencia o del cheque.' : onlyWithheld ? 'Número de la constancia de retención.' : undefined} error={errors.reference?.message} {...register('reference')} />
+      )}
       <TextAreaField label="Notas" placeholder="Información adicional..." maxLength={NOTES_MAX} rows={3} disabled={paid} error={errors.notes?.message} {...register('notes')} />
       <Actions>
         <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>

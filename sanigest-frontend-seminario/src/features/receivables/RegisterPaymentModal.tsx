@@ -1,6 +1,7 @@
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { PaymentModal, type PaymentModalConfig } from '@/features/shared-ledger/PaymentModal'
+import { CashShiftNote } from './CashShiftNote'
 import { useCreatePaymentMutation, useGetReceivableQuery } from './api/receivablesApi'
 import { RECEIVABLE_PAYMENT_MESSAGES } from './model/schemas'
 import type { CreatePaymentRequest, ReceivableDetail } from './model/types'
@@ -29,6 +30,7 @@ const CONFIG: PaymentModalConfig<ReceivableDetail, CreatePaymentRequest> = {
     const [createPayment] = useCreatePaymentMutation()
     return (invoiceId, body, idempotencyKey) => createPayment({ companyId, invoiceId, body, idempotencyKey })
   },
+  CashNote: CashShiftNote,
 }
 
 type Props = {

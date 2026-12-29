@@ -41,18 +41,20 @@ Arriba a la derecha están el **Asistente**, el selector de **empresa** y **tu n
 | Menú | Para qué sirve | Capítulo |
 |---|---|---|
 | Dashboard | Ver el resumen del negocio | 14 |
-| Facturación | Emitir facturas, cotizaciones y facturas recurrentes | 8 y 9 |
-| Caja y cobros | Abrir la caja, cobrar en el mostrador y cuadrar | 10 |
-| Empresa y equipo | Configurar la empresa, los comprobantes, el plan y los usuarios | 3, 4, 6 y 15 |
-| Clientes | A quién le vendes | 7 |
-| Proveedores | A quién le compras | 7 |
-| Productos y servicios | Lo que vendes, su precio y sus existencias | 7 |
-| Ventas | Consultar lo vendido y descargarlo | 8 |
-| Compras y gastos | Registrar lo que compras y gastas | 11 |
-| Cuentas por cobrar | Lo que te deben | 10 |
-| Cuentas por pagar | Lo que debes | 11 |
-| Ingresos y egresos | Todo el dinero que entra y sale, cuentas y banco | 5 y 12 |
-| Reportes financieros | Ganancia, efectivo, 606, 607, 608, IT-1 y cierre de mes | 13 |
+| **Vender:** Punto de venta | Vender en el mostrador, de contado o fiado | 8 |
+| **Vender:** Facturación | Emitir facturas, cotizaciones y facturas recurrentes | 8 y 9 |
+| **Cobrar:** Caja | Abrir tu turno, cobrar en el mostrador y cuadrar | 10 |
+| **Cobrar:** Cuentas por cobrar | Lo que te deben | 10 |
+| **Comprar y pagar:** Compras y gastos | Registrar lo que compras y gastas | 11 |
+| **Comprar y pagar:** Cuentas por pagar | Lo que debes | 11 |
+| **Catálogo:** Clientes | A quién le vendes | 7 |
+| **Catálogo:** Proveedores | A quién le compras | 7 |
+| **Catálogo:** Productos y servicios | Lo que vendes, su precio y sus existencias | 7 |
+| **Dinero:** Ingresos y egresos | Todo el dinero que entra y sale, y tus cuentas | 5 y 12 |
+| **Dinero:** Conciliación bancaria | Comparar tus registros con el banco | 12 |
+| **Reportes:** Ventas | Consultar lo vendido y descargarlo | 8 |
+| **Reportes:** Reportes financieros | Ganancia, efectivo, 606, 607, 608, IT-1 y cierre de mes | 13 |
+| **Administración:** Empresa y equipo | Configurar la empresa, los comprobantes, el plan y los usuarios | 3, 4, 6 y 15 |
 
 Si no ves alguno, es porque tu rol no lo incluye (capítulo 6).
 
@@ -325,7 +327,7 @@ La persona recibe un correo, pulsa el enlace, crea su cuenta **con ese mismo cor
 | Dashboard | Sí | — | — | — | — | Sí | Sí |
 | Punto de venta | Vende | Vende | — | Vende | — | — | — |
 | Facturación | Emite | Emite | Mira | Emite | — | Mira | Mira |
-| Caja y cobros | Sí | — | Cobra | Cobra | — | Mira turnos | — |
+| Caja | Sí | — | Cobra | Cobra | — | Mira turnos | — |
 | Clientes | Edita | Edita | Mira | Registra | — | Mira | Mira |
 | Proveedores | Edita | — | — | — | Edita | Mira | Mira |
 | Productos | Edita | Mira, sin costos | Mira, sin costos | Mira, sin costos | Edita | Mira | Mira |
@@ -547,7 +549,7 @@ Antes de empezar:
 
 1. Cada producto necesita su **Código de barras** en la ficha (7.3). Sin él, se busca por SKU o por nombre.
 2. Conecta el lector por USB. Tiene que enviar **Enter** después del código; casi todos lo hacen de fábrica.
-3. Si vas a recibir efectivo, abre tu turno en **Caja y cobros** (10.2). El facturador no maneja turno: si quien vende también cobra, dale el rol **Vendedor de mostrador** (6.2).
+3. Si vas a recibir efectivo, abre tu turno en **Caja** (10.2). El facturador no maneja turno: si quien vende también cobra, dale el rol **Vendedor de mostrador** (6.2).
 
 Para vender:
 
@@ -577,7 +579,7 @@ A **Consumidor final** no se le puede fiar, porque no se sabría a quién cobrar
 
 **Cuando venga a pagar,** completo o una parte:
 
-1. Abre **Caja y cobros** y, si no tienes un turno, ábrelo (10.2).
+1. Abre **Caja** y, si no tienes un turno, ábrelo (10.2).
 2. En **Buscar factura**, escribe su nombre.
 3. Pulsa **Cobrar** en la factura más antigua, escribe lo que te entregó y pulsa **Confirmar cobro**.
 4. Si alcanza para otra factura, repite el paso 3 con el resto.
@@ -674,16 +676,18 @@ Pulsa **Guardar**. Con **Pausar** deja de crear borradores y con **Reanudar** co
 
 | Forma | Cuándo |
 |---|---|
-| **Caja y cobros** | El cliente paga en el mostrador. Lleva turno, cambio y cuadre del efectivo |
+| **Caja** | El cliente paga en el mostrador. Lleva turno, cambio y cuadre del efectivo |
 | **Cuentas por cobrar** | Paga por transferencia o cheque, o te retuvo impuestos |
+
+El efectivo cuenta en tu turno aunque lo registres desde Cuentas por cobrar, siempre que tengas el turno abierto. Si no lo tienes, el cobro se registra igual, pero no entra en ningún cuadre.
 
 Las facturas de contado no se cobran aquí: ya quedaron pagadas al emitirlas.
 
 ## 10.2 Caja
 
-**Dónde:** Caja y cobros.
+**Dónde:** Caja.
 
-![Caja y cobros](img/caja.jpg)
+![Caja](img/caja.jpg)
 
 **Abrir el turno**
 
@@ -722,7 +726,7 @@ SaniGest espera: lo que había al abrir + las ventas en efectivo de quien abrió
 | Monto\* | Cuánto se abona. **Saldo completo** lo llena solo. Se aceptan pagos parciales | `11800.00` |
 | Fecha\* | El día en que pagó | `15/11/2026` |
 | El cliente retuvo impuestos | Márcalo si te descontó ISR o ITBIS y te dio la constancia | Sin marcar |
-| Método\*, Cuenta\* y Referencia | Cómo pagó y dónde entró | Transferencia, Banco Popular, `000515` |
+| Método\*, Cuenta\* y Referencia | Cómo pagó y dónde entró. En efectivo no se pide referencia | Transferencia, Banco Popular, `000515` |
 | Notas | Un comentario | — |
 
 2. Pulsa **Registrar cobro**.
@@ -830,7 +834,7 @@ Si devuelves mercancía o te corrigen un precio, el proveedor te da una nota:
 
 1. Abre la compra con **Ver detalle**, pestaña **Notas del proveedor**, y pulsa **Registrar nota del proveedor**.
 2. Elige **Nota de crédito** (baja lo que debes) o **Nota de débito** (lo sube).
-3. Escribe su NCF, la fecha, los importes, el motivo y, si devolviste productos, la cantidad.
+3. Escribe su NCF, la fecha, los importes sin ITBIS, el motivo y, si devolviste productos, la cantidad. El ITBIS se calcula con la **Tasa de ITBIS**; si la nota trae otro, elige **Otro monto** y escríbelo.
 4. Pulsa **Registrar nota**.
 
 ## 11.6 Facturas electrónicas que recibes
@@ -872,7 +876,7 @@ Llena la fecha, la categoría, el concepto, el medio, la cuenta y el importe. Pu
 
 Conciliar es comparar lo que dice el banco con lo que registraste, para encontrar lo que falta. Hazlo una vez al mes.
 
-1. En Ingresos y egresos, pulsa **Conciliación bancaria**. Elige la cuenta y el mes.
+1. En el menú, pulsa **Conciliación bancaria**. Elige la cuenta y el mes.
 2. Pulsa **Importar estado de cuenta** y sube el Excel del banco o la plantilla llena.
 3. Vuelve a la conciliación. Cada línea del banco sale con una coincidencia propuesta o sin coincidencia.
 4. Pulsa **Conciliar … coincidencias** para aceptar las propuestas.

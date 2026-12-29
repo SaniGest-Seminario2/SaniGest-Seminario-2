@@ -58,6 +58,7 @@ class CashSessionServiceIntegrationTest {
 
     @Autowired private InvoiceService invoices;
     @Autowired private CashSessionService service;
+    @Autowired private ReceivableService receivables;
     @Autowired private CashSessionRepository sessionRepository;
     @Autowired private CashCollectionRepository collectionRepository;
     @Autowired private InvoiceRepository invoiceRepository;
@@ -311,6 +312,37 @@ class CashSessionServiceIntegrationTest {
         assertEquals(0, service.close(count(detail.session(), "5748.00"), CASHIER, "Ana", false).getDifference().signum());
 
         assertNull(cashSale(CASHIER).getCashSessionId());
+    }
+
+    private com.sanigest.billing.entity.Payment receive(Invoice invoice, PaymentMethod method, String date, String isrWithheld,
+            UUID key, UUID actor) {
+        return receivables.register(new com.sanigest.billing.dtos.RegisterPaymentCommand(10, invoice.getId(),
+            new BigDecimal("1000.00"), LocalDate.parse(date), method, Invoices.account(10), "TRX-1", null,
+            invoice.getVersion(), key, new BigDecimal(isrWithheld), null), actor, "Ana", TODAY, "REC-").payment();
+    }
+
+    /** El mismo dinero cuenta igual en el arqueo se cobre desde la caja o desde Cuentas por cobrar. */
+    @Test
+    void cashReceivedFromReceivablesCountsInTheSession() {
+        var session = openOnIssueDate("500.00");
+        var key = UUID.randomUUID();
+        var invoice = credit();
+        var payment = receive(invoice, PaymentMethod.CASH, "2027-01-25", "100.00", key, CASHIER);
+        // Repetir la petición no lo suma dos veces.
+        assertEquals(payment.getId(), receive(invoice, PaymentMethod.CASH, "2027-01-25", "100.00", key, CASHIER).getId());
+
+        // Entraron 900: los otros 100 los retuvo el cliente.
+        assertEquals(new BigDecimal("1400.00"), expected(session));
+        var collection = service.get(10, session.getId(), CASHIER).collections().getFirst();
+        assertEquals(new BigDecimal("900.00"), collection.getApplied());
+        assertEquals(payment.getId(), collection.getTenders().getFirst().getPaymentId());
+
+        // Ni por transferencia, ni de quien no tiene turno, ni un cobro anterior a la apertura.
+        receive(credit(), PaymentMethod.TRANSFER, "2027-01-25", "0.00", UUID.randomUUID(), CASHIER);
+        receive(credit(), PaymentMethod.CASH, "2027-01-25", "0.00", UUID.randomUUID(), OTHER);
+        jdbc.update("UPDATE cash_sessions SET opened_at = '2027-01-25T12:00:00Z', expires_at = '2027-01-25T20:00:00Z'");
+        receive(credit(), PaymentMethod.CASH, "2027-01-24", "0.00", UUID.randomUUID(), CASHIER);
+        assertEquals(new BigDecimal("1400.00"), expected(session));
     }
 
     private static com.sanigest.billing.dtos.InvoiceCommand paidWith(PaymentMethod method) {

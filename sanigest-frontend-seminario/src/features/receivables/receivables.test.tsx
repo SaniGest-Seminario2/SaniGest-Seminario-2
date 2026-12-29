@@ -15,6 +15,7 @@ import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mock
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
 import { todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
+import { inShift, NO_SHIFT } from './model/texts'
 import { MOCK_LINK_HINT } from './InvoiceLink'
 import { AMOUNT_OVER_BALANCE } from './model/schemas'
 import { NO_PAYMENTS, NO_PAYMENTS_ACCESS, NOT_A_RECEIVABLE } from './ReceivableDetailPage'
@@ -98,7 +99,7 @@ describe('listado', () => {
     setup('/receivables')
     await screen.findByRole('table')
     expect(screen.getByRole('heading', { level: 1, name: 'Cuentas por cobrar' })).toBeTruthy()
-    expect(screen.getByText('Consulta la información de cuentas por cobrar.')).toBeTruthy()
+    expect(screen.getByText('Quién te debe, cuánto y desde cuándo. Registra aquí transferencias, cheques y retenciones.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Cuentas por cobrar' }).getAttribute('href')).toBe('/receivables')
     expect(screen.getByPlaceholderText('Buscar cliente, factura o NCF')).toBeTruthy()
     expect(optionsOf(select('Estado'))).toEqual(['Todos', 'Pendiente', 'Parcial', 'Vencida', 'Pagada'])
@@ -303,9 +304,27 @@ describe('registrar cobro', () => {
     expect(await within(dialog()).findByRole('option', { name: 'Caja general' })).toBeTruthy()
   })
 
-  it('la referencia es obligatoria con transferencia', async () => {
+  it('en efectivo dice si el dinero contará en el arqueo', async () => {
+    vi.stubEnv('VITE_FEATURE_CASH', 'true')
+    let session: unknown = null
+    const { user } = setup(`/receivables/${FIRST}`)
+    server.use(http.get(apiUrl('/companies/1/cash-sessions/current'), () => (session ? ok(session) : fail(404))))
+    await openFromDetail(user)
+    expect(await within(dialog()).findByText(new RegExp(NO_SHIFT))).toBeTruthy()
+    await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Transferencia')
+    expect(within(dialog()).queryByText(new RegExp(NO_SHIFT))).toBeNull()
+    cleanup()
+    session = { id: 's1', number: 'CAJ-000009', status: 'OPEN', openedAt: new Date().toISOString() }
+    const again = setup(`/receivables/${FIRST}`)
+    server.use(http.get(apiUrl('/companies/1/cash-sessions/current'), () => ok(session)))
+    await openFromDetail(again.user)
+    expect(await within(dialog()).findByText(inShift('CAJ-000009'))).toBeTruthy()
+  })
+
+  it('la referencia es obligatoria con transferencia y no se pide en efectivo', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
+    expect(within(dialog()).queryByLabelText(/^Referencia/)).toBeNull()
     await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Transferencia')
     await user.click(submit())
     expect(await within(dialog()).findByText('Es obligatoria con transferencia o cheque')).toBeTruthy()

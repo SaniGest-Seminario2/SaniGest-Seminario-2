@@ -113,7 +113,7 @@ describe('ajustar un producto', () => {
     await userEvent.type(screen.getByLabelText(/^Existencias reales/), '99')
     await userEvent.click(button('Guardar ajuste'))
     expect(await screen.findByText('Las existencias cambiaron a 100 mientras contabas; vuelve a contar')).toBeTruthy()
-    await waitFor(() => expect(screen.getByText('100', { selector: 'strong' })).toBeTruthy())
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByText('100', { selector: 'strong' })).toBeTruthy())
     await userEvent.click(button('Guardar ajuste'))
     expect(await screen.findByText('Ajuste AJU-000002 registrado')).toBeTruthy()
     expect(sent.at(-1)?.body.lines[0].expectedStock).toBe('100')

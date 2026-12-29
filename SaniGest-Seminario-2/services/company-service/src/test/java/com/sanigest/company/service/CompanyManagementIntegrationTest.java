@@ -371,7 +371,7 @@ class CompanyManagementIntegrationTest {
         assertEquals(1, auditCount(f.id(), "OWNERSHIP_TRANSFERRED"));
         // El antiguo OWNER ya no puede transferir ni eliminar la empresa.
         assertCode(ErrorCode.PERMISSION_DENIED, () -> members.transferOwnership(f.id(), f.owner, accountant));
-        assertFalse(queries.checkPermissions(f.id(), f.owner, List.of(CompanyPermission.COMPANY_DELETE)).allowed());
+        assertFalse(queries.checkPermissions(f.id(), f.owner, List.of(CompanyPermission.COMPANY_OWNERSHIP_TRANSFER)).allowed());
     }
 
     @Test

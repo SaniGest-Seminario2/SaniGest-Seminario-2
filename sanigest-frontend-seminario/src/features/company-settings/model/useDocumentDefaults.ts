@@ -17,11 +17,11 @@ export type DocumentDefaults = {
 }
 
 /**
- * Valores de la configuración de la empresa que usan las demás pantallas. Sin
- * `COMPANY_SETTINGS_READ` no se pide; con error o mientras carga, se usan los valores por defecto.
+ * Valores de la configuración de la empresa que usan las demás pantallas: los lee cualquier miembro, aunque no pueda abrir
+ * la pantalla de configuración. Con error o mientras carga, se usan los valores por defecto.
  */
 export function useDocumentDefaults(companyId: number): DocumentDefaults {
-  const canRead = usePermission('COMPANY_SETTINGS_READ')
+  const canRead = usePermission('COMPANY_READ')
   const { data } = useGetCompanySettingsQuery(canRead ? companyId : skipToken)
   const enabled = data?.fiscal.enabledReceiptTypes ?? []
   return {

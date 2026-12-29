@@ -455,7 +455,7 @@ class PlatformGrpcIntegrationTest {
         assertEquals(1, logged("COMPANY_SUSPENDED"), "Repetirlo no cambia nada ni se anota");
         var access = authorization.requirePermission(id, OWNER, CompanyPermission.COMPANY_READ);
         assertTrue(access.readOnly());
-        assertFalse(access.can(CompanyPermission.COMPANY_UPDATE));
+        assertFalse(access.can(CompanyPermission.COMPANY_SETTINGS_UPDATE));
         assertTrue(access.can(CompanyPermission.REPORTS_EXPORT));
         assertNull(billing.get(id, OWNER).upgradePrice());
         assertEquals("Uso indebido", billing.get(id, OWNER).suspensionReason(), "La empresa sabe por qué");

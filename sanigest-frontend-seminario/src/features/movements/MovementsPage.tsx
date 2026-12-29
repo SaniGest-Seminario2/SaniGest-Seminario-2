@@ -13,7 +13,7 @@ import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
-import { Alert, Badge, Button, LinkButton, PageHeader, type Column } from '@/shared/ui'
+import { Alert, Badge, Button, PageHeader, type Column } from '@/shared/ui'
 import { AccountsModal } from './AccountsModal'
 import { useExportMovementsMutation, useGetAccountBalancesQuery, useGetMovementsQuery } from './api/movementsApi'
 import { MovementDetailModal } from './MovementDetailModal'
@@ -142,7 +142,6 @@ function MovementsPage() {
               <FontAwesomeIcon icon={showFlow ? faRightLeft : faChartColumn} aria-hidden="true" />
               {showFlow ? MOVEMENTS_TITLE : FLOW_TITLE}
             </Button>
-            <LinkButton to="/movements/reconciliation">Conciliación bancaria</LinkButton>
             {canCreate && <Button variant="secondary" onClick={() => setManagingAccounts(true)}>{ACCOUNTS_LABEL}</Button>}
             {canCreate && <Button onClick={() => setCreating(true)}>{NEW_LABEL}</Button>}
           </>

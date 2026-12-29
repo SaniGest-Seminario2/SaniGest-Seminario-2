@@ -58,7 +58,7 @@ export const PERMISSIONS = [
   // Emitir notas de crédito (así se anula una factura emitida): OWNER y ADMIN.
   'INVOICES_CANCEL',
   // Cuentas por cobrar y cobros (src/features/receivables/api/contract.md). RECEIVABLES_MANAGE: saldos
-  // iniciales; PAYMENTS_CANCEL (anular cobros) queda fuera de alcance.
+  // iniciales.
   'RECEIVABLES_READ',
   'RECEIVABLES_MANAGE',
   'PAYMENTS_READ',

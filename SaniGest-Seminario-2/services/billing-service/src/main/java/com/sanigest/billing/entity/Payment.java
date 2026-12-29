@@ -21,7 +21,7 @@ import java.util.UUID;
 
 /**
  * Cobro de una factura emitida a crédito. Inmutable: no tiene setters ni versión; la anulación
- * ({@code PAYMENTS_CANCEL}) queda fuera de alcance. Pertenece a un único {@code companyId}: toda consulta filtra por él.
+ * queda fuera de alcance. Pertenece a un único {@code companyId}: toda consulta filtra por él.
  * El saldo de la factura lo mueve {@link Invoice#applyPayment} en la misma transacción.
  */
 @Entity

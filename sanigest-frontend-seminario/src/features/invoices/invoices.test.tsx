@@ -367,7 +367,7 @@ describe('formulario', () => {
     const settings = initialCompanySettings(1, 'Empresa 1')
     server.use(http.get(apiUrl('/companies/1/settings'), () => (
       ok({ ...settings, fiscal: { ...settings.fiscal, enabledReceiptTypes: ['B02', 'B15'] } }))))
-    await openNew({ permissions: [...BILLER, 'COMPANY_SETTINGS_READ'] })
+    await openNew({ permissions: [...BILLER, 'COMPANY_READ'] })
     await waitFor(() => expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Consumidor final', 'Gubernamental']))
   })
 

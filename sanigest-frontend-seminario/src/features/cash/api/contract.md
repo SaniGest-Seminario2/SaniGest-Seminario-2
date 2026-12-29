@@ -1,4 +1,4 @@
-# Caja y cobros: contrato
+# Caja: contrato
 
 El contrato oficial es [`docs/cash-api.md`](../../../../../SaniGest-Seminario-2/docs/cash-api.md) del backend
 (SaniGest-Seminario-2), implementado en billing-service. Referencias: `CashSessionGatewayController.java` y

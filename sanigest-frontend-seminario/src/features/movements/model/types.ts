@@ -19,7 +19,7 @@ export const TYPE_LABELS: Readonly<Record<MovementType, string>> = {
   INCOME: 'Ingreso', EXPENSE: 'Egreso', INTERNAL_TRANSFER: 'Transferencia interna',
 }
 export const ORIGIN_LABELS: Readonly<Record<MovementOrigin, string>> = {
-  COLLECTION: 'Caja y cobros', CASH_SALE: 'Ventas de contado', SUPPLIER_PAYMENT: 'Cuentas por pagar',
+  COLLECTION: 'Cobros de clientes', CASH_SALE: 'Ventas de contado', SUPPLIER_PAYMENT: 'Cuentas por pagar',
   CASH_PURCHASE: 'Compras de contado', CREDIT_NOTE_REFUND: 'Notas de crédito', SUPPLIER_NOTE: 'Notas de proveedores',
   MANUAL: 'Manual',
 }

@@ -60,10 +60,11 @@ public class ReceivableService {
     private final MoneyAccountService accounts;
     private final CreditNoteRepository creditNotes;
     private final CollectionReminderRepository reminders;
+    private final CashSessionService cash;
 
     public ReceivableService(InvoiceRepository invoices, PaymentRepository payments, PaymentNumberSequence numbers,
             ReceivableTotalsQuery totals, MoneyAccountService accounts, CreditNoteRepository creditNotes,
-            CollectionReminderRepository reminders) {
+            CollectionReminderRepository reminders, CashSessionService cash) {
         this.invoices = invoices;
         this.payments = payments;
         this.numbers = numbers;
@@ -71,6 +72,7 @@ public class ReceivableService {
         this.accounts = accounts;
         this.creditNotes = creditNotes;
         this.reminders = reminders;
+        this.cash = cash;
     }
 
     /** Página ya convertida dentro de la transacción, más los totales del filtro completo. Orden estable. */
@@ -131,6 +133,8 @@ public class ReceivableService {
             return new PaymentResult(existing.get(),
                 invoices.findByCompanyIdAndId(command.companyId(), existing.get().getInvoiceId()).orElseThrow());
         }
+        // El turno se bloquea antes que la factura: el mismo orden que el cobro en caja.
+        var session = cash.openForCash(command.companyId(), actorId, command.method());
         var invoice = receivable(invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId()));
         if (invoice.getBalance().signum() == 0) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_PAID);
@@ -166,6 +170,8 @@ public class ReceivableService {
         invoice.applyPayment(payment);
         try {
             payments.saveAndFlush(payment);
+            session.ifPresent(s -> cash.cashPayment(s, invoice, payment, command.amount().subtract(command.withheld()),
+                command.idempotencyKey()));
             return new PaymentResult(payment, invoices.saveAndFlush(invoice));
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);

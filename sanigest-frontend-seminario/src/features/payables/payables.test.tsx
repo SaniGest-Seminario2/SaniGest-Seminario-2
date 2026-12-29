@@ -103,7 +103,7 @@ describe('listado', () => {
     setup('/payables')
     await screen.findByRole('table')
     expect(screen.getByRole('heading', { level: 1, name: 'Cuentas por pagar' })).toBeTruthy()
-    expect(screen.getByText('Consulta la información de cuentas por pagar.')).toBeTruthy()
+    expect(screen.getByText('A quién le debes, cuánto y cuándo vence. Registra aquí los pagos a proveedores.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Cuentas por pagar' }).getAttribute('href')).toBe('/payables')
     expect(screen.getByPlaceholderText('Buscar proveedor, documento o concepto')).toBeTruthy()
     expect(optionsOf(select('Estado'))).toEqual(['Todos', 'Pendiente', 'Parcial', 'Vencida', 'Pagada'])

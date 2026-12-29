@@ -26,8 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Configuración de la empresa. Sin llamadas remotas: el actor llega resuelto por el facade.
  * <ul>
- *   <li>Lectura: {@code COMPANY_SETTINGS_READ}. Si nunca se guardó, devuelve los valores por defecto con versión 0
- *       (el nombre en facturas es el nombre comercial de la empresa).</li>
+ *   <li>Lectura: {@code COMPANY_READ} (todo miembro ACTIVE): los formularios de venta y compra usan el ITBIS, el plazo, los
+ *       decimales y los comprobantes configurados. No contiene saldos. Si nunca se guardó, devuelve los valores por
+ *       defecto con versión 0 (el nombre en facturas es el nombre comercial de la empresa).</li>
  *   <li>Escritura: autoriza con la membresía del actor bloqueada y modifica en la misma transacción; bloquea la fila de
  *       configuración ({@code FOR UPDATE}) y aplica concurrencia optimista con la versión que leyó el cliente. Un
  *       guardado sin cambios no escribe ni audita.</li>
@@ -56,7 +57,7 @@ public class CompanySettingsService {
 
     @Transactional(readOnly = true)
     public CompanySettingsView get(Long companyId, UUID actorId) {
-        authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_SETTINGS_READ);
+        authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
         return settings.findById(companyId).map(CompanySettingsService::view).orElseGet(() -> defaults(companyId));
     }
 
@@ -91,8 +92,8 @@ public class CompanySettingsService {
     }
 
     /**
-     * Remitente de las facturas. Exige {@code COMPANY_READ} (todo miembro ACTIVE) y no {@code COMPANY_SETTINGS_READ}:
-     * expone solo lo que una factura muestra o necesita, nunca saldos ni el resto de la configuración.
+     * Remitente de las facturas. Exige {@code COMPANY_READ} (todo miembro ACTIVE): expone solo lo que una
+     * factura muestra o necesita.
      */
     @Transactional(readOnly = true)
     public InvoiceSenderView invoiceSender(Long companyId, UUID actorId) {

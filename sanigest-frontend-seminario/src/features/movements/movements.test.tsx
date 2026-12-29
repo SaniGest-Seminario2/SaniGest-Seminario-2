@@ -524,7 +524,7 @@ describe('detalle', () => {
     expect(within(dialog()).getByText('Ingreso')).toBeTruthy()
     expect(within(dialog()).getByText(concept)).toBeTruthy()
     expect(within(dialog()).getByText(`${number} · ${date}`)).toBeTruthy()
-    expect(dd('Origen')).toBe('Caja y cobros')
+    expect(dd('Origen')).toBe('Cobros de clientes')
     expect(dd('Cuenta')).toBe(NO_ACCOUNT)
     expect(dd('Observaciones')).toBe('—')
   })
@@ -723,7 +723,7 @@ describe('exportar CSV', () => {
     // 424 movimientos, 3 de cada 8 son cobros: 159.
     const lines = (await blobs[0].text()).split('\r\n')
     expect(lines).toHaveLength(160)
-    expect(lines.slice(1).every((l) => l.includes('"Ingreso";"Caja y cobros"'))).toBe(true)
+    expect(lines.slice(1).every((l) => l.includes('"Ingreso";"Cobros de clientes"'))).toBe(true)
   })
 
   it('por encima del límite avisa y no descarga', async () => {
