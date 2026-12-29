@@ -1,11 +1,15 @@
 import { z } from 'zod'
 import { CREDIT_CONTACT_REQUIRED, maxLengthMessage, optionalEmail, optionalPhone, optionalText, REQUIRED, TAX_ID_MESSAGE } from '@/shared/forms/fieldSchemas'
+import { translator } from '@/shared/i18n'
 import { isValidTaxId, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
 import { CREDIT_TERM_DAYS, SUPPLIER_CATEGORIES, SUPPLIER_PAYMENT_TERMS, SUPPLIER_STATUSES, SUPPLY_TYPES } from './types'
 
+const t = translator('suppliers')
+const common = translator('common')
+
 export const NAME_MAX = 200
 export const NOTES_MAX = 1000
-export const CREDIT_TERM_REQUIRED = 'Selecciona el plazo de crédito'
+export const CREDIT_TERM_REQUIRED = t('creditTermRequired')
 
 const CREDIT_TERM_VALUES = CREDIT_TERM_DAYS.map(String) as ['15', '30', '60', '90']
 
@@ -21,10 +25,10 @@ export const supplierFieldsSchema = z.object({
   email: optionalEmail,
   address: optionalText(300),
   supplyType: z.enum(SUPPLY_TYPES, { error: REQUIRED }),
-  category: z.union([z.literal(''), z.enum(SUPPLIER_CATEGORIES)], { error: 'Categoría no válida' }).refine((v) => v !== '', REQUIRED),
+  category: z.union([z.literal(''), z.enum(SUPPLIER_CATEGORIES)], { error: common('invalidCategory') }).refine((v) => v !== '', REQUIRED),
   paymentTerm: z.enum(SUPPLIER_PAYMENT_TERMS, { error: REQUIRED }),
   // Un select deshabilitado puede llegar como undefined: equivale a "No aplica".
-  creditTermDays: z.union([z.literal(''), z.enum(CREDIT_TERM_VALUES)], { error: 'Plazo no válido' }).optional()
+  creditTermDays: z.union([z.literal(''), z.enum(CREDIT_TERM_VALUES)], { error: t('invalidCreditTerm') }).optional()
     .transform((v) => v ?? ''),
   status: z.enum(SUPPLIER_STATUSES, { error: REQUIRED }),
   notes: optionalText(NOTES_MAX),

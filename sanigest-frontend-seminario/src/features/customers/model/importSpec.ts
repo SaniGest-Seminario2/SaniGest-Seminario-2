@@ -1,7 +1,9 @@
-import { optionsOf, type ImportColumn } from '@/features/data-import/model/columns'
+import { columnTexts, optionNames, optionsOf, type ImportColumn } from '@/features/data-import/model/columns'
 import type { ImportSpec } from '@/features/data-import/model/importer'
 import { issuesByField } from '@/features/data-import/model/issues'
 import { restoreZeros } from '@/features/data-import/model/values'
+import { translator } from '@/shared/i18n'
+import { countryLabel, DEFAULT_COUNTRY, savedCountry } from '@/shared/lib/countries'
 import { isValidRnc } from '@/shared/lib/dominicanTaxId'
 import { toCreateCustomerRequest } from './mappers'
 import { CUSTOMER_FORM_DEFAULTS, customerSchema, type CustomerFormInput } from './schemas'
@@ -12,48 +14,39 @@ import {
 
 type Field = keyof CustomerFormInput
 
+const text = translator('imports')
+
 export const CUSTOMER_COLUMNS: readonly ImportColumn<Field>[] = [
+  { field: 'fullName', ...columnTexts('customerName'), required: true, width: 34, example: text('example_customer') },
   {
-    field: 'fullName', header: 'Nombre o razón social', required: true, width: 34, example: 'Distribuidora La Económica SRL',
-    aliases: ['Nombre', 'Nombre completo', 'Razón social', 'Cliente'], help: 'Hasta 200 caracteres.',
+    field: 'customerType', ...columnTexts('customerType'), width: 18, example: CUSTOMER_TYPE_LABELS.LEGAL_ENTITY,
+    options: optionsOf(CUSTOMER_TYPE_LABELS, optionNames('customers', 'type')),
+  },
+  { field: 'taxId', ...columnTexts('customerTaxId'), width: 18, text: true, example: '401-00755-1' },
+  { field: 'primaryPhone', ...columnTexts('mainPhone'), width: 18, text: true, example: '809-555-1234' },
+  { field: 'email', ...columnTexts('email'), width: 28, text: true, example: 'compras@laeconomica.do' },
+  { field: 'secondaryPhone', ...columnTexts('otherPhone'), width: 18, text: true, example: '829-555-0000' },
+  { field: 'address', ...columnTexts('address'), width: 34, example: text('example_address') },
+  { field: 'province', ...columnTexts('province'), width: 18, example: 'Santiago' },
+  { field: 'municipality', ...columnTexts('municipality'), width: 18, example: text('example_municipality') },
+  { field: 'country', ...columnTexts('country'), width: 20, example: countryLabel(DEFAULT_COUNTRY) },
+  {
+    field: 'fiscalReceiptType', ...columnTexts('receipt'), width: 22, example: FISCAL_RECEIPT_LABELS.TAX_CREDIT,
+    options: optionsOf(FISCAL_RECEIPT_LABELS, optionNames('customers', 'receipt')),
   },
   {
-    field: 'customerType', header: 'Tipo de cliente', width: 18, example: 'Persona jurídica', aliases: ['Tipo'],
-    options: optionsOf(CUSTOMER_TYPE_LABELS, { INDIVIDUAL: ['Física', 'Persona'], LEGAL_ENTITY: ['Jurídica', 'Empresa'] }),
-    help: 'Si la dejas vacía: jurídica con un RNC, física con una cédula o sin documento.',
+    field: 'paymentTerm', ...columnTexts('paymentTerm'), width: 18, example: PAYMENT_TERM_LABELS.CREDIT,
+    options: optionsOf(PAYMENT_TERM_LABELS, optionNames('documents', 'condition')),
   },
   {
-    field: 'taxId', header: 'Cédula o RNC', width: 18, text: true, example: '401-00755-1',
-    aliases: ['Cédula', 'RNC', 'RNC o cédula', 'Cédula/RNC', 'RNC/Cédula', 'Documento'],
-    help: 'Con o sin guiones. Sin documento, un cliente se reconoce por su nombre.',
+    field: 'category', ...columnTexts('category', 'customerCategory'), width: 16, example: CATEGORY_LABELS.WHOLESALE,
+    options: optionsOf(CATEGORY_LABELS, optionNames('customers', 'category')),
   },
   {
-    field: 'primaryPhone', header: 'Teléfono principal', width: 18, text: true, example: '809-555-1234', aliases: ['Teléfono', 'Celular'],
-    help: 'Diez dígitos con 809, 829 u 849; de otro país, con + y su código.',
+    field: 'status', ...columnTexts('status'), width: 12, example: CUSTOMER_STATUS_LABELS.ACTIVE,
+    options: optionsOf(CUSTOMER_STATUS_LABELS, optionNames('common', 'status')),
   },
-  {
-    field: 'email', header: 'Correo electrónico', width: 28, text: true, example: 'compras@laeconomica.do', aliases: ['Correo', 'Email', 'E-mail'],
-    help: 'Con crédito es obligatorio un teléfono o un correo.',
-  },
-  { field: 'secondaryPhone', header: 'Teléfono alternativo', width: 18, text: true, example: '829-555-0000', aliases: ['Teléfono 2'], help: 'Igual que el principal.' },
-  { field: 'address', header: 'Dirección', width: 34, example: 'Av. 27 de Febrero 100', help: 'Hasta 300 caracteres.' },
-  { field: 'province', header: 'Provincia', width: 18, example: 'Santiago', help: 'Hasta 100 caracteres.' },
-  { field: 'municipality', header: 'Municipio', width: 18, example: 'Santiago de los Caballeros', aliases: ['Ciudad'], help: 'Hasta 100 caracteres.' },
-  { field: 'country', header: 'País', width: 20, example: 'República Dominicana', help: 'Vacía: República Dominicana.' },
-  {
-    field: 'fiscalReceiptType', header: 'Comprobante habitual', width: 22, example: 'Crédito fiscal', aliases: ['Comprobante', 'NCF', 'Tipo de comprobante'],
-    options: optionsOf(FISCAL_RECEIPT_LABELS, {
-      FINAL_CONSUMER: ['B02', 'E32', 'Consumo'], TAX_CREDIT: ['B01', 'E31'], SPECIAL_REGIME: ['B14', 'E44'], GOVERNMENTAL: ['B15', 'E45'],
-    }),
-    help: 'Vacía: consumidor final. Las demás exigen cédula o RNC.',
-  },
-  {
-    field: 'paymentTerm', header: 'Condición de pago', width: 18, example: 'Crédito', aliases: ['Condición'],
-    options: optionsOf(PAYMENT_TERM_LABELS, { CASH: ['Al contado', 'Efectivo'], CREDIT: ['A crédito'] }), help: 'Vacía: contado.',
-  },
-  { field: 'category', header: 'Categoría', width: 16, example: 'Mayorista', options: optionsOf(CATEGORY_LABELS), help: 'Vacía: regular.' },
-  { field: 'status', header: 'Estado', width: 12, example: 'Activo', options: optionsOf(CUSTOMER_STATUS_LABELS), help: 'Vacía: activo.' },
-  { field: 'notes', header: 'Observaciones', width: 34, example: 'Entrega los martes', aliases: ['Notas', 'Comentarios'], help: 'Hasta 1000 caracteres.' },
+  { field: 'notes', ...columnTexts('notes'), width: 34, example: text('example_notes') },
 ]
 
 export const customerImport: ImportSpec<Field, CreateCustomerRequest> = {
@@ -63,6 +56,7 @@ export const customerImport: ImportSpec<Field, CreateCustomerRequest> = {
     const taxId = restoreZeros(values.taxId)
     const parsed = customerSchema.safeParse({
       ...CUSTOMER_FORM_DEFAULTS, customerType: isValidRnc(taxId) ? 'LEGAL_ENTITY' : 'INDIVIDUAL', ...filled, taxId,
+      ...(values.country && { country: savedCountry(values.country) }),
     })
     return parsed.success ? { request: toCreateCustomerRequest(parsed.data) } : { errors: issuesByField(parsed.error) }
   },

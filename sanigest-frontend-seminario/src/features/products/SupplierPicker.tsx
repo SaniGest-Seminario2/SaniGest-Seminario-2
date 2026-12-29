@@ -3,11 +3,14 @@ import { useEffect, useState, type Ref } from 'react'
 import { useGetSupplierQuery, useGetSuppliersQuery } from '@/features/suppliers/api/suppliersApi'
 import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
 import { LIST_SEARCH_DEBOUNCE_MS, LIST_SEARCH_MAX } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { Button, SelectField } from '@/shared/ui'
 import styles from './ProductForm.module.css'
 
+const t = translator('pickers')
+const common = translator('common')
 const PAGE_SIZE = 20
-const NO_ACCESS = 'No tienes permiso para consultar los proveedores.'
+const NO_ACCESS = t('noSupplierAccess')
 
 type SupplierPickerProps = {
   companyId: number
@@ -31,7 +34,7 @@ type SupplierPickerProps = {
  * búsqueda, falle la carga o no haya permiso para leer proveedores.
  */
 export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, currentName, error,
-  label = 'Proveedor principal', emptyLabel = 'Sin proveedor asignado', required }: SupplierPickerProps) {
+  label = t('mainSupplier'), emptyLabel = t('noSupplier'), required }: SupplierPickerProps) {
   const { canRead } = useSuppliersAccess()
   const [initialId] = useState(value)
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null)
@@ -49,8 +52,8 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
   const options = [{ value: '', label: emptyLabel }]
   const isListed = (id: string) => found.some((s) => s.id === id)
   if (initialId && !isListed(initialId)) {
-    const label = initial?.name ?? currentName ?? 'Proveedor actual'
-    options.push({ value: initialId, label: initial?.status === 'INACTIVE' ? `${label} (inactivo)` : label })
+    const label = initial?.name ?? currentName ?? t('currentSupplier')
+    options.push({ value: initialId, label: initial?.status === 'INACTIVE' ? t('inactiveSupplier', { name: label }) : label })
   }
   // El elegido sigue a la vista aunque se busque otro.
   if (picked && picked.id === value && picked.id !== initialId && !isListed(picked.id)) {
@@ -69,15 +72,15 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
           onChange(id)
         }} />
       {searchable && (
-        <input type="search" aria-label="Buscar proveedor" placeholder="Buscar proveedor..." autoComplete="off"
+        <input type="search" aria-label={t('searchSupplier')} placeholder={t('searchSupplierPlaceholder')} autoComplete="off"
           maxLength={LIST_SEARCH_MAX} value={searchText} onChange={(event) => setSearchText(event.target.value)}
           // Enter buscaría guardar el artículo.
           onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
       )}
       {canRead && (
         <p className={styles.supplierStatus} role="status">
-          {list.isError ? 'No pudimos cargar los proveedores. ' : searchable && statusText(list.isFetching || q !== searchText.trim(), list.data)}
-          {list.isError && <Button variant="link" onClick={() => void list.refetch()}>Reintentar</Button>}
+          {list.isError ? `${t('suppliersFailed')} ` : searchable && statusText(list.isFetching || q !== searchText.trim(), list.data)}
+          {list.isError && <Button variant="link" onClick={() => void list.refetch()}>{common('retry')}</Button>}
         </p>
       )}
     </div>
@@ -85,9 +88,9 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
 }
 
 function statusText(searching: boolean, data: { items: unknown[]; totalElements: number } | undefined): string {
-  if (searching || !data) return 'Buscando…'
-  if (data.totalElements === 0) return 'Ningún proveedor activo coincide con la búsqueda.'
+  if (searching || !data) return t('searching')
+  if (data.totalElements === 0) return t('noActiveSupplier')
   return data.items.length < data.totalElements
-    ? `En la lista: ${data.items.length} de ${data.totalElements} proveedores activos. Busca por nombre para ver otros.`
-    : `En la lista: ${data.totalElements} ${data.totalElements === 1 ? 'proveedor activo' : 'proveedores activos'}.`
+    ? t('suppliersPartly', { shown: data.items.length, total: data.totalElements })
+    : t('suppliersListed', { count: data.totalElements })
 }

@@ -1,8 +1,11 @@
+import { translator } from '@/shared/i18n'
 import { isValidCedula, isValidRnc, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
 import { normalizeMoney } from '@/shared/lib/money'
 
-export const AMBIGUOUS_AMOUNT = 'Usa el punto para los decimales, como 1250.50'
-export const INVALID_DATE = 'No es una fecha válida. Usa día/mes/año, como 31/12/2026'
+const t = translator('imports')
+
+export const AMBIGUOUS_AMOUNT = t('ambiguousAmount')
+export const INVALID_DATE = t('invalidDate')
 
 /** `1.250,50` o `850,5`: al quitar la coma como separador de miles saldría otro importe. */
 export const hasDecimalComma = (text: string) => /,\d{1,2}$|\..*,/.test(text)

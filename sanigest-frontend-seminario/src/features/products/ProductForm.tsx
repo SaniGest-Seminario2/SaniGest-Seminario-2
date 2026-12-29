@@ -5,6 +5,7 @@ import { FormNotice } from '@/shared/components/FormNotice'
 import { Indicators } from '@/shared/components/Indicators'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Button, CheckboxField, FormField, formStyles as form, MoneyInput, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
@@ -20,6 +21,10 @@ import {
 import { useQuantityDecimals } from './model/useQuantityDecimals'
 import { SupplierPicker } from './SupplierPicker'
 import styles from './ProductForm.module.css'
+
+const t = translator('products')
+const common = translator('common')
+const doc = translator('documents')
 
 const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
   values.map((value) => ({ value, label: labels[value] }))
@@ -75,99 +80,99 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
     <Panel className={form.panel}>
       <FormNotice>{notice}</FormNotice>
       <form className={form.sections} onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
-        <h2>{product ? 'Editar artículo' : 'Nuevo artículo'}</h2>
+        <h2>{product ? t('editItem') : t('newItem')}</h2>
 
-        <h3>Información general</h3>
+        <h3>{doc('generalInfo')}</h3>
         <div className={form.grid}>
           {/* En la edición no se registra: react-hook-form descarta el valor de un control deshabilitado. */}
-          <SelectField label="Tipo de artículo" required options={options(PRODUCT_TYPES, PRODUCT_TYPE_LABELS)} error={errors.type?.message}
+          <SelectField label={t('itemType')} required options={options(PRODUCT_TYPES, PRODUCT_TYPE_LABELS)} error={errors.type?.message}
             {...(product ? { value: type, disabled: true }
               : register('type', { onChange: (event: { target: { value: ProductType } }) => changeType(event.target.value) }))} />
-          <TextField label="Nombre" placeholder="Ej.: Papel bond A4" required autoComplete="off" {...register('name')} error={errors.name?.message} />
-          <TextField label="SKU" placeholder="Ej.: PAP-001" autoComplete="off" hint="Si lo dejas vacío, se genera automáticamente." {...register('sku')}
+          <TextField label={t('name')} placeholder={t('nameExample')} required autoComplete="off" {...register('name')} error={errors.name?.message} />
+          <TextField label="SKU" placeholder={t('skuExample')} autoComplete="off" hint={t('skuHint')} {...register('sku')}
             error={errors.sku?.message} />
           {/* Con `value`: las opciones cambian con el tipo y el navegador elegiría otra por su cuenta. */}
-          <SelectField label="Categoría" required {...register('category')} value={category} error={errors.category?.message}
-            options={[{ value: '', label: 'Seleccionar categoría' }, ...options(categoriesOf(type), PRODUCT_CATEGORY_LABELS)]} />
+          <SelectField label={common('category')} required {...register('category')} value={category} error={errors.category?.message}
+            options={[{ value: '', label: common('selectCategory') }, ...options(categoriesOf(type), PRODUCT_CATEGORY_LABELS)]} />
           {isProduct && (
-            <TextField label="Código de barras" placeholder="Ej.: 7460000001234" autoComplete="off" {...register('barcode')} error={errors.barcode?.message} />
+            <TextField label={t('barcode')} placeholder={t('barcodeExample')} autoComplete="off" {...register('barcode')} error={errors.barcode?.message} />
           )}
-          <SelectField label="Unidad de medida" required options={options(unitsOf(type), PRODUCT_UNIT_LABELS)} {...register('unit')} value={unit}
+          <SelectField label={t('unitOfMeasure')} required options={options(unitsOf(type), PRODUCT_UNIT_LABELS)} {...register('unit')} value={unit}
             error={errors.unit?.message} />
           <div className={form.wide}>
-          <TextAreaField label="Descripción" placeholder="Marca, medidas, presentación u otros detalles" rows={3} maxLength={DESCRIPTION_MAX} {...register('description')}
+          <TextAreaField label={common('description')} placeholder={t('descriptionPlaceholder')} rows={3} maxLength={DESCRIPTION_MAX} {...register('description')}
             error={errors.description?.message} />
           </div>
         </div>
 
-        <h3>Información financiera</h3>
+        <h3>{t('financialInfo')}</h3>
         <div className={form.grid}>
           <Controller control={control} name="cost" render={({ field }) => (
-            <MoneyInput label="Costo de adquisición o estimado (RD$)" required showPrefix={false} {...field} error={errors.cost?.message} />
+            <MoneyInput label={t('costField')} required showPrefix={false} {...field} error={errors.cost?.message} />
           )} />
           <Controller control={control} name="price" render={({ field }) => (
-            <MoneyInput label="Precio de venta sin ITBIS (RD$)" required showPrefix={false} allowEmpty {...field}
+            <MoneyInput label={t('priceField')} required showPrefix={false} allowEmpty {...field}
               error={errors.price?.message} />
           )} />
           <SelectField label="ITBIS" required options={options(TAX_OPTIONS, TAX_OPTION_LABELS)} {...register('taxRate')} error={errors.taxRate?.message} />
-          <FormField label="Precio final">
+          <FormField label={t('finalPrice')}>
             {({ id }) => <output id={id} className={styles.finalPrice}>{formatMoney(pricing.finalPrice)}</output>}
           </FormField>
         </div>
         <Indicators pair items={[
-          { label: 'Beneficio bruto unitario', value: formatMoney(pricing.grossProfit) },
-          { label: 'Margen bruto estimado', value: formatMargin(pricing.grossMargin) },
+          { label: t('unitGrossProfit'), value: formatMoney(pricing.grossProfit) },
+          { label: t('estimatedMargin'), value: formatMargin(pricing.grossMargin) },
         ]} />
         <p className={styles.warning} role="status">
-          {price !== '' && isBelowCost(price, cost) && 'El precio está por debajo del costo.'}
+          {price !== '' && isBelowCost(price, cost) && t('belowCost')}
         </p>
 
         {isProduct && (
           <>
-            <h3>Control de inventario</h3>
+            <h3>{t('stockControl')}</h3>
             <div className={styles.check}>
               {product && product.trackInventory && hasStock
-                ? <CheckboxField label="Controlar existencias" checked disabled readOnly error={errors.trackInventory?.message}
-                    hint="No se puede desactivar mientras haya existencias." />
-                : <CheckboxField label="Controlar existencias" {...register('trackInventory')} error={errors.trackInventory?.message} />}
+                ? <CheckboxField label={t('trackStock')} checked disabled readOnly error={errors.trackInventory?.message}
+                    hint={t('trackStockLocked')} />
+                : <CheckboxField label={t('trackStock')} {...register('trackInventory')} error={errors.trackInventory?.message} />}
             </div>
             {trackInventory && (
               <div className={form.grid}>
                 {product
-                  ? <TextField label="Existencia actual" value={currentStock} readOnly
-                      hint="Solo cambia con movimientos de inventario." />
-                  : <TextField label="Existencia inicial" placeholder="Ej.: 100" inputMode="decimal" autoComplete="off" {...register('initialStock')}
+                  ? <TextField label={t('stockOnHand')} value={currentStock} readOnly
+                      hint={t('stockOnHandHint')} />
+                  : <TextField label={t('openingStock')} placeholder={t('stockExample', { quantity: 100 })} inputMode="decimal" autoComplete="off" {...register('initialStock')}
                       error={errors.initialStock?.message} />}
-                <TextField label="Stock mínimo" required placeholder="Ej.: 5" inputMode="decimal" autoComplete="off" {...register('minStock')}
+                <TextField label={t('minStock')} required placeholder={t('stockExample', { quantity: 5 })} inputMode="decimal" autoComplete="off" {...register('minStock')}
                   error={errors.minStock?.message} />
-                <TextField label="Stock máximo (opcional)" placeholder="Ej.: 200" inputMode="decimal" autoComplete="off" {...register('maxStock')}
+                <TextField label={t('maxStockOptional')} placeholder={t('stockExample', { quantity: 200 })} inputMode="decimal" autoComplete="off" {...register('maxStock')}
                   error={errors.maxStock?.message} />
-                <TextField label="Ubicación" placeholder="Ej.: Pasillo 1, tramo B" autoComplete="off" {...register('location')} error={errors.location?.message} />
+                <TextField label={t('location')} placeholder={t('locationExample')} autoComplete="off" {...register('location')} error={errors.location?.message} />
               </div>
             )}
           </>
         )}
 
-        <h3>Información comercial</h3>
+        <h3>{common('businessInfo')}</h3>
         <div className={form.grid}>
           <Controller control={control} name="mainSupplierId" render={({ field }) => (
             <SupplierPicker companyId={companyId} currentName={product?.mainSupplierName ?? null} {...field}
               error={errors.mainSupplierId?.message} />
           )} />
-          <SelectField label="Estado" required options={options(PRODUCT_STATUSES, PRODUCT_STATUS_LABELS)} {...register('status')}
+          <SelectField label={doc('status')} required options={options(PRODUCT_STATUSES, PRODUCT_STATUS_LABELS)} {...register('status')}
             error={errors.status?.message} />
         </div>
         <div className={styles.check}>
-          <CheckboxField label="Disponible para ventas" {...register('availableForSale')} error={errors.availableForSale?.message} />
+          <CheckboxField label={t('forSale')} {...register('availableForSale')} error={errors.availableForSale?.message} />
         </div>
         <div className={styles.check}>
-          <CheckboxField label="Disponible para compras" {...register('availableForPurchase')} error={errors.availableForPurchase?.message} />
+          <CheckboxField label={t('forPurchase')} {...register('availableForPurchase')} error={errors.availableForPurchase?.message} />
         </div>
 
         <div className={form.actions}>
-          <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
-          <Button type="submit" loading={saving} loadingText="Guardando…" disabled={product !== undefined && !isDirty}>
-            {product ? 'Guardar cambios' : 'Guardar artículo'}
+          <Button variant="secondary" onClick={onCancel} disabled={saving}>{common('cancel')}</Button>
+          <Button type="submit" loading={saving} loadingText={common('saving')} disabled={product !== undefined && !isDirty}>
+            {product ? common('saveChanges') : t('saveItem')}
           </Button>
         </div>
       </form>

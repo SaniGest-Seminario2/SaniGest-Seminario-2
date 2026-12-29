@@ -1,63 +1,60 @@
-import { optionsOf, type ImportColumn } from '@/features/data-import/model/columns'
+import { columnTexts, inEveryLanguage, optionNames, optionsOf, type ImportColumn } from '@/features/data-import/model/columns'
 import type { ImportSpec } from '@/features/data-import/model/importer'
 import { issuesByField } from '@/features/data-import/model/issues'
 import { AMBIGUOUS_AMOUNT, amountOf, hasDecimalComma } from '@/features/data-import/model/values'
+import { translator } from '@/shared/i18n'
 import { toCreateProductRequest } from './mappers'
 import { PRODUCT_FORM_DEFAULTS, productSchema, type ProductFormInput } from './schemas'
 import {
-  EXEMPT, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, unitsOf,
+  EXEMPT, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, unitsOf,
   type CreateProductRequest, type ProductType,
 } from './types'
+
+const t = translator('products')
 
 type Field = 'name' | 'sku' | 'type' | 'category' | 'barcode' | 'unit' | 'description' | 'cost' | 'price' | 'taxRate'
   | 'initialStock' | 'minStock' | 'maxStock' | 'location' | 'status'
 
-export const ONLY_PRODUCT = 'Solo aplica a productos'
+export const ONLY_PRODUCT = t('onlyProducts')
+
+const text = translator('imports')
 
 export const PRODUCT_COLUMNS: readonly ImportColumn<Field>[] = [
+  { field: 'name', ...columnTexts('itemName'), required: true, width: 34, example: text('example_item') },
+  { field: 'sku', ...columnTexts('sku'), width: 16, text: true, example: 'TIN-001' },
   {
-    field: 'name', header: 'Nombre', required: true, width: 34, example: 'Cartucho de tinta', aliases: ['Artículo', 'Producto', 'Nombre del artículo'],
-    help: 'Hasta 200 caracteres.',
+    field: 'type', ...columnTexts('itemType'), width: 12, example: PRODUCT_TYPE_LABELS.PRODUCT,
+    options: optionsOf(PRODUCT_TYPE_LABELS, optionNames('products', 'type')),
   },
   {
-    field: 'sku', header: 'Código (SKU)', width: 16, text: true, example: 'TIN-001', aliases: ['SKU', 'Referencia', 'Código interno'],
-    help: 'Sin espacios y único. Vacía: lo generamos. Sin código, un artículo se reconoce por su nombre.',
+    field: 'category', ...columnTexts('category', 'productCategory'), width: 24, example: PRODUCT_CATEGORY_LABELS.TECHNOLOGY,
+    options: optionsOf(PRODUCT_CATEGORY_LABELS, optionNames('products', 'category')),
   },
-  { field: 'type', header: 'Tipo', width: 12, example: 'Producto', aliases: ['Tipo de artículo'], options: optionsOf(PRODUCT_TYPE_LABELS), help: 'Vacía: producto.' },
+  { field: 'price', ...columnTexts('price'), required: true, width: 16, example: '1250.00' },
+  { field: 'cost', ...columnTexts('cost'), width: 16, example: '850.00' },
   {
-    field: 'category', header: 'Categoría', width: 24, example: 'Tecnología', options: optionsOf(PRODUCT_CATEGORY_LABELS, { OTHER: ['Otro', 'Otra', 'Otras'] }),
-    help: 'Vacía: Otros. Consultoría, Mantenimiento y Servicios profesionales son de servicios; las demás, de productos.',
-  },
-  { field: 'price', header: 'Precio sin ITBIS', required: true, width: 16, example: '1250.00', aliases: ['Precio', 'Precio de venta'], help: 'Mayor que 0, con punto para los decimales. No incluyas el ITBIS.' },
-  { field: 'cost', header: 'Costo sin ITBIS', width: 16, example: '850.00', aliases: ['Costo', 'Precio de compra'], help: 'Vacía: 0.' },
-  {
-    field: 'taxRate', header: 'ITBIS', width: 18, example: '18%', aliases: ['Impuesto', 'Tasa', 'Tasa de ITBIS'],
+    field: 'taxRate', ...columnTexts('tax'), width: 18, example: '18%',
     options: [
-      { value: '18.00', label: '18%', aliases: ['18', '0.18', 'Gravado'] },
+      { value: '18.00', label: '18%', aliases: ['18', '0.18', ...inEveryLanguage('imports', 'alias_taxed')] },
       { value: '16.00', label: '16%', aliases: ['16', '0.16'] },
-      { value: '0.00', label: '0% (exportación)', aliases: ['0'] },
-      { value: EXEMPT, label: 'Exento', aliases: ['E'] },
+      { value: '0.00', label: text('taxZero'), aliases: ['0'] },
+      { value: EXEMPT, label: TAX_OPTION_LABELS.EXEMPT, aliases: ['E', ...inEveryLanguage('documents', 'exempt')] },
     ],
-    help: 'Vacía: 18%. Usa Exento para lo que no lleva ITBIS; 0% es solo para exportaciones.',
   },
   {
-    field: 'unit', header: 'Unidad', width: 14, example: 'Caja', aliases: ['Unidad de medida', 'Medida'],
-    options: optionsOf(PRODUCT_UNIT_LABELS, {
-      UNIT: ['Unidades', 'Und', 'Ud', 'U'], BOX: ['Cajas'], PACKAGE: ['Paquetes', 'Paq'], POUND: ['Libras', 'Lb', 'Lbs'],
-      KILOGRAM: ['Kilogramos', 'Kilo', 'Kilos', 'Kg'], LITER: ['Litros', 'Lt', 'L'], METER: ['Metros', 'M'], HOUR: ['Horas'],
-    }),
-    help: 'Vacía: Unidad en productos y Servicio en servicios. Servicio, Hora, Día, Mes y Proyecto son de servicios.',
+    field: 'unit', ...columnTexts('unit'), width: 14, example: PRODUCT_UNIT_LABELS.BOX,
+    options: optionsOf(PRODUCT_UNIT_LABELS, optionNames('documents', 'unit')),
   },
+  { field: 'initialStock', ...columnTexts('openingStock'), width: 16, example: '24' },
+  { field: 'minStock', ...columnTexts('minStock'), width: 14, example: '5' },
+  { field: 'maxStock', ...columnTexts('maxStock'), width: 14, example: '100' },
+  { field: 'location', ...columnTexts('location'), width: 18, example: text('example_location') },
+  { field: 'barcode', ...columnTexts('barcode'), width: 18, text: true, example: '7460000001234' },
+  { field: 'description', ...columnTexts('description'), width: 34, example: text('example_description') },
   {
-    field: 'initialStock', header: 'Existencia inicial', width: 16, example: '24', aliases: ['Existencia', 'Existencias', 'Stock', 'Cantidad', 'Inventario'],
-    help: 'Solo productos. Pon 0 si está agotado. Si dejas vacías todas las columnas de existencias, no se controla el inventario del artículo.',
+    field: 'status', ...columnTexts('status'), width: 12, example: PRODUCT_STATUS_LABELS.ACTIVE,
+    options: optionsOf(PRODUCT_STATUS_LABELS, optionNames('common', 'status')),
   },
-  { field: 'minStock', header: 'Stock mínimo', width: 14, example: '5', aliases: ['Mínimo', 'Existencia mínima'], help: 'Avisa cuando queda menos. Vacía: 0.' },
-  { field: 'maxStock', header: 'Stock máximo', width: 14, example: '100', aliases: ['Máximo', 'Existencia máxima'], help: 'Igual o mayor que el mínimo.' },
-  { field: 'location', header: 'Ubicación', width: 18, example: 'Pasillo 2', help: 'Dónde se guarda. Hasta 150 caracteres.' },
-  { field: 'barcode', header: 'Código de barras', width: 18, text: true, example: '7460000001234', help: 'Solo productos.' },
-  { field: 'description', header: 'Descripción', width: 34, example: 'Negro, para impresora láser', help: 'Hasta 1000 caracteres.' },
-  { field: 'status', header: 'Estado', width: 12, example: 'Activo', options: optionsOf(PRODUCT_STATUS_LABELS), help: 'Vacía: activo.' },
 ]
 
 const STOCK_FIELDS = ['initialStock', 'minStock', 'maxStock', 'location'] as const

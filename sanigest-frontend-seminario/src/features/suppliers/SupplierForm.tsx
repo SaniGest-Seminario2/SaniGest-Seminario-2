@@ -5,6 +5,7 @@ import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { CREDIT_CONTACT_HINT } from '@/shared/forms/fieldSchemas'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatTaxId, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import { Button, formStyles as styles, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import { NOTES_MAX, supplierSchema, type SupplierFormInput, type SupplierFormOutput } from './model/schemas'
@@ -13,18 +14,22 @@ import {
   SUPPLIER_PAYMENT_TERMS, SUPPLIER_STATUS_LABELS, SUPPLIER_STATUSES, SUPPLY_TYPE_LABELS, SUPPLY_TYPES,
 } from './model/types'
 
+const t = translator('suppliers')
+const common = translator('common')
+const doc = translator('documents')
+
 const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
   values.map((value) => ({ value, label: labels[value] }))
 
-const CATEGORY_OPTIONS = [{ value: '', label: 'Seleccionar categoría' }, ...options(SUPPLIER_CATEGORIES, SUPPLIER_CATEGORY_LABELS)]
+const CATEGORY_OPTIONS = [{ value: '', label: common('selectCategory') }, ...options(SUPPLIER_CATEGORIES, SUPPLIER_CATEGORY_LABELS)]
 const CREDIT_TERM_OPTIONS = [
-  { value: '', label: 'No aplica' },
+  { value: '', label: t('notApplicable') },
   ...CREDIT_TERM_DAYS.map((days) => ({ value: String(days), label: creditTermLabel(days) })),
 ]
 
 const TEXTS = {
-  create: { title: 'Nuevo proveedor', intro: 'Registra la información comercial de tu proveedor.', submit: 'Guardar proveedor' },
-  edit: { title: 'Editar proveedor', intro: 'Actualiza la información comercial de tu proveedor.', submit: 'Guardar cambios' },
+  create: { title: t('newSupplier'), intro: t('newIntro'), submit: t('saveSupplier') },
+  edit: { title: t('editSupplier'), intro: t('editIntro'), submit: common('saveChanges') },
 } as const
 
 type SupplierFormProps = {
@@ -77,45 +82,45 @@ export function SupplierForm({ mode, defaultValues, onSubmit, onCancel, notice }
         <h2>{texts.title}</h2>
         <p className={styles.intro}>{texts.intro}</p>
 
-        <h3>Información general</h3>
+        <h3>{doc('generalInfo')}</h3>
         <div className={styles.grid}>
           <div className={styles.wide}>
-            <TextField label="Nombre comercial o razón social" placeholder="Ej.: Distribuidora del Caribe SRL" required autoComplete="off" {...register('name')}
+            <TextField label={t('name')} placeholder={common('companyExample')} required autoComplete="off" {...register('name')}
               error={errors.name?.message} />
           </div>
-          <TextField label="RNC o cédula" placeholder="000-00000-0 o 000-0000000-0" required inputMode="numeric" autoComplete="off" {...taxIdField} error={errors.taxId?.message} />
-          <TextField label="Persona de contacto" placeholder="Ej.: Laura Méndez" autoComplete="off" {...register('contactName')} error={errors.contactName?.message} />
-          <TextField label="Teléfono" placeholder="809-555-1234" type="tel" autoComplete="off" hint={onCredit ? CREDIT_CONTACT_HINT : undefined} {...register('phone')} error={errors.phone?.message} />
-          <TextField label="Correo electrónico" placeholder="ventas@proveedor.com.do" type="email" autoComplete="off" {...register('email', { onChange: revalidateContact })} error={errors.email?.message} />
+          <TextField label={t('taxId')} placeholder={t('taxIdExample')} required inputMode="numeric" autoComplete="off" {...taxIdField} error={errors.taxId?.message} />
+          <TextField label={t('contactPerson')} placeholder={t('contactExample')} autoComplete="off" {...register('contactName')} error={errors.contactName?.message} />
+          <TextField label={common('phone')} placeholder="809-555-1234" type="tel" autoComplete="off" hint={onCredit ? CREDIT_CONTACT_HINT : undefined} {...register('phone')} error={errors.phone?.message} />
+          <TextField label={common('email')} placeholder={t('emailExample')} type="email" autoComplete="off" {...register('email', { onChange: revalidateContact })} error={errors.email?.message} />
           <div className={styles.wide}>
-            <TextField label="Dirección" placeholder="Calle, número y sector" autoComplete="off" {...register('address')} error={errors.address?.message} />
+            <TextField label={common('address')} placeholder={common('addressPlaceholder')} autoComplete="off" {...register('address')} error={errors.address?.message} />
           </div>
         </div>
 
-        <h3>Información comercial</h3>
+        <h3>{common('businessInfo')}</h3>
         <div className={styles.grid}>
-          <SelectField label="Tipo de suministro" required options={options(SUPPLY_TYPES, SUPPLY_TYPE_LABELS)} {...register('supplyType')}
+          <SelectField label={t('supplyType')} required options={options(SUPPLY_TYPES, SUPPLY_TYPE_LABELS)} {...register('supplyType')}
             error={errors.supplyType?.message} />
-          <SelectField label="Categoría principal" required options={CATEGORY_OPTIONS} {...register('category')} error={errors.category?.message} />
-          <SelectField label="Condición de pago" required options={options(SUPPLIER_PAYMENT_TERMS, SUPPLIER_PAYMENT_TERM_LABELS)}
+          <SelectField label={t('mainCategory')} required options={CATEGORY_OPTIONS} {...register('category')} error={errors.category?.message} />
+          <SelectField label={doc('paymentCondition')} required options={options(SUPPLIER_PAYMENT_TERMS, SUPPLIER_PAYMENT_TERM_LABELS)}
             {...paymentTermField} error={errors.paymentTerm?.message} />
-          <SelectField label="Plazo de crédito" options={CREDIT_TERM_OPTIONS} {...register('creditTermDays')}
+          <SelectField label={t('creditTerm')} options={CREDIT_TERM_OPTIONS} {...register('creditTermDays')}
             disabled={!onCredit} required={onCredit} error={errors.creditTermDays?.message} />
         </div>
 
-        <h3>Información adicional</h3>
+        <h3>{common('additionalInfo')}</h3>
         <div className={styles.grid}>
-          <SelectField label="Estado del proveedor" required options={options(SUPPLIER_STATUSES, SUPPLIER_STATUS_LABELS)} {...register('status')}
+          <SelectField label={t('supplierStatus')} required options={options(SUPPLIER_STATUSES, SUPPLIER_STATUS_LABELS)} {...register('status')}
             error={errors.status?.message} />
           <div className={styles.wide}>
-            <TextAreaField label="Observaciones" rows={3} maxLength={NOTES_MAX}
-              placeholder="Condiciones comerciales, información adicional..." {...register('notes')} error={errors.notes?.message} />
+            <TextAreaField label={doc('remarks')} rows={3} maxLength={NOTES_MAX}
+              placeholder={t('notesPlaceholder')} {...register('notes')} error={errors.notes?.message} />
           </div>
         </div>
 
         <div className={styles.actions}>
-          <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
-          <Button type="submit" loading={saving} loadingText="Guardando…" disabled={mode === 'edit' && !isDirty}>{texts.submit}</Button>
+          <Button variant="secondary" onClick={onCancel} disabled={saving}>{common('cancel')}</Button>
+          <Button type="submit" loading={saving} loadingText={common('saving')} disabled={mode === 'edit' && !isDirty}>{texts.submit}</Button>
         </div>
       </form>
       <UnsavedChangesDialog when={isDirty} />

@@ -6,6 +6,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { translator } from '@/shared/i18n'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateCustomerMutation } from './api/customersApi'
@@ -18,11 +19,14 @@ import {
   type CustomerBody,
 } from './model/types'
 
-const FORBIDDEN = 'No tienes permiso para registrar clientes en esta empresa.'
-const DUPLICATE = 'Ya existe un cliente con este documento en la empresa.'
-const UNAVAILABLE = 'El servicio de clientes no está disponible. Inténtalo en unos minutos.'
-const UNCERTAIN = 'No pudimos confirmar si el cliente se registró. Antes de intentarlo otra vez, verifica que no exista; '
-  + 'si lo repites y ya se guardó, verás un aviso de documento duplicado.'
+const t = translator('customers')
+const common = translator('common')
+const doc = translator('documents')
+
+const FORBIDDEN = t('createForbidden')
+const DUPLICATE = t('duplicate')
+const UNAVAILABLE = t('unavailable')
+const UNCERTAIN = t('uncertain')
 
 export function NewCustomerPage() {
   const [created, setCreated] = useState<CustomerBody | null>(null)
@@ -30,7 +34,7 @@ export function NewCustomerPage() {
   const [formKey, setFormKey] = useState(0)
   return (
     <>
-      <PageHeader nested title="Clientes" />
+      <PageHeader nested title={t('title')} />
       {created
         ? <CreatedCustomer customer={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
         : <NewCustomerForm key={formKey} onCreated={setCreated} />}
@@ -43,22 +47,22 @@ function CreatedCustomer({ customer, onAnother }: { customer: CustomerBody; onAn
   const { canRead } = useCustomersAccess()
   return (
     <Panel as="article" className={styles.panel}>
-      <Alert variant="success">Cliente registrado correctamente</Alert>
+      <Alert variant="success">{t('created')}</Alert>
       <DetailList items={[
-        { label: 'Tipo de cliente', value: CUSTOMER_TYPE_LABELS[customer.customerType] },
-        { label: customer.customerType === 'LEGAL_ENTITY' ? 'Razón social' : 'Nombre completo', value: customer.fullName },
-        { label: 'Documento', value: customer.taxId ? formatTaxId(customer.taxId) : null },
-        { label: 'Comprobante habitual', value: FISCAL_RECEIPT_LABELS[customer.fiscalReceiptType] },
-        { label: 'Condición de pago', value: PAYMENT_TERM_LABELS[customer.paymentTerm] },
-        { label: 'Categoría', value: CATEGORY_LABELS[customer.category] },
-        { label: 'Estado', value: CUSTOMER_STATUS_LABELS[customer.status] },
-        { label: 'Teléfono principal', value: customer.primaryPhone },
-        { label: 'Correo electrónico', value: customer.email },
+        { label: t('customerType'), value: CUSTOMER_TYPE_LABELS[customer.customerType] },
+        { label: customer.customerType === 'LEGAL_ENTITY' ? t('companyName') : t('fullName'), value: customer.fullName },
+        { label: t('document'), value: customer.taxId ? formatTaxId(customer.taxId) : null },
+        { label: t('usualReceipt'), value: FISCAL_RECEIPT_LABELS[customer.fiscalReceiptType] },
+        { label: doc('paymentCondition'), value: PAYMENT_TERM_LABELS[customer.paymentTerm] },
+        { label: common('category'), value: CATEGORY_LABELS[customer.category] },
+        { label: doc('status'), value: CUSTOMER_STATUS_LABELS[customer.status] },
+        { label: t('mainPhone'), value: customer.primaryPhone },
+        { label: common('email'), value: customer.email },
       ]} />
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={() => navigate('/')}>Ir al inicio</Button>
-        {canRead && <LinkButton to="/customers">Ver clientes</LinkButton>}
-        <Button onClick={onAnother}>Registrar otro cliente</Button>
+        <Button variant="secondary" onClick={() => navigate('/')}>{common('goHome')}</Button>
+        {canRead && <LinkButton to="/customers">{t('viewCustomers')}</LinkButton>}
+        <Button onClick={onAnother}>{t('addAnother')}</Button>
       </div>
     </Panel>
   )

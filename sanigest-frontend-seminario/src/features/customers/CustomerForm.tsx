@@ -5,6 +5,7 @@ import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { CREDIT_CONTACT_HINT } from '@/shared/forms/fieldSchemas'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { countryOptions, DEFAULT_COUNTRY } from '@/shared/lib/countries'
 import { municipalityOptions, provinceOptions } from '@/shared/lib/dominicanPlaces'
 import { formatTaxId, isValidRnc, isValidTaxId } from '@/shared/lib/dominicanTaxId'
@@ -19,14 +20,18 @@ import {
 } from './model/types'
 import styles from './NewCustomerPage.module.css'
 
+const t = translator('customers')
+const common = translator('common')
+const doc = translator('documents')
+
 const NOTES_MAX = 1000
 
 const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
   values.map((value) => ({ value, label: labels[value] }))
 
 const TEXTS = {
-  create: { title: 'Nuevo cliente', submit: 'Guardar cliente' },
-  edit: { title: 'Editar cliente', submit: 'Guardar cambios' },
+  create: { title: t('newCustomer'), submit: t('saveCustomer') },
+  edit: { title: t('editCustomer'), submit: common('saveChanges') },
 } as const
 
 type CustomerFormProps = {
@@ -91,64 +96,64 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
       <FormNotice>{notice}</FormNotice>
       <form className={form.sections} onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
         <h2>{texts.title}</h2>
-        <h3>Información general</h3>
+        <h3>{doc('generalInfo')}</h3>
         <div className={form.grid}>
-          <SelectField label="Tipo de cliente" required options={options(CUSTOMER_TYPES, CUSTOMER_TYPE_LABELS)} {...typeField}
+          <SelectField label={t('customerType')} required options={options(CUSTOMER_TYPES, CUSTOMER_TYPE_LABELS)} {...typeField}
             error={errors.customerType?.message} />
-          <TextField label={isLegal ? 'Razón social' : 'Nombre completo'} placeholder={isLegal ? 'Ej.: Distribuidora del Caribe SRL' : 'Ej.: Juan Pérez'} required autoComplete="off" {...register('fullName')}
+          <TextField label={isLegal ? t('companyName') : t('fullName')} placeholder={isLegal ? common('companyExample') : t('personExample')} required autoComplete="off" {...register('fullName')}
             error={errors.fullName?.message} />
-          <TextField label={isLegal ? 'RNC' : 'Cédula o RNC'} placeholder={isLegal ? '000-00000-0' : '000-0000000-0 o 000-00000-0'} required={taxIdRequired} inputMode="numeric" autoComplete="off"
+          <TextField label={isLegal ? 'RNC' : t('taxId')} placeholder={isLegal ? '000-00000-0' : t('taxIdExample')} required={taxIdRequired} inputMode="numeric" autoComplete="off"
             {...taxIdField} error={errors.taxId?.message}
             hint={taxIdRequired && !taxId?.trim()
-              ? `El comprobante ${FISCAL_RECEIPT_SERIES[fiscalReceiptType]} requiere el RNC o la cédula del cliente.`
+              ? t('receiptNeedsTaxId', { series: FISCAL_RECEIPT_SERIES[fiscalReceiptType] })
               : undefined} />
-          <TextField label="Teléfono principal" placeholder="809-555-1234" type="tel" autoComplete="off" hint={paymentTerm === 'CASH' ? undefined : CREDIT_CONTACT_HINT} {...register('primaryPhone')} error={errors.primaryPhone?.message} />
-          <TextField label="Correo electrónico" placeholder="cliente@ejemplo.com" type="email" autoComplete="off" {...register('email', { onChange: revalidateContact })} error={errors.email?.message} />
-          <TextField label="Teléfono alternativo" placeholder="829-555-1234" type="tel" autoComplete="off" {...register('secondaryPhone')} error={errors.secondaryPhone?.message} />
+          <TextField label={t('mainPhone')} placeholder="809-555-1234" type="tel" autoComplete="off" hint={paymentTerm === 'CASH' ? undefined : CREDIT_CONTACT_HINT} {...register('primaryPhone')} error={errors.primaryPhone?.message} />
+          <TextField label={common('email')} placeholder={t('emailExample')} type="email" autoComplete="off" {...register('email', { onChange: revalidateContact })} error={errors.email?.message} />
+          <TextField label={t('otherPhone')} placeholder="829-555-1234" type="tel" autoComplete="off" {...register('secondaryPhone')} error={errors.secondaryPhone?.message} />
         </div>
 
-        <h3>Dirección de facturación</h3>
+        <h3>{t('billingAddress')}</h3>
         <div className={form.grid}>
           <div className={form.wide}>
-            <TextField label="Dirección" placeholder="Calle, número y sector" autoComplete="off" {...register('address')} error={errors.address?.message} />
+            <TextField label={common('address')} placeholder={common('addressPlaceholder')} autoComplete="off" {...register('address')} error={errors.address?.message} />
           </div>
           {dominican ? (
             <>
-              <SelectField label="Provincia" options={provinceOptions(savedPlace)} error={errors.province?.message}
+              <SelectField label={t('province')} options={provinceOptions(savedPlace)} error={errors.province?.message}
                 {...register('province', { onChange: () => setValue('municipality', '', { shouldDirty: true }) })} />
-              <SelectField label="Municipio" options={municipalityOptions(province, savedPlace)} {...register('municipality')} error={errors.municipality?.message} />
+              <SelectField label={t('municipality')} options={municipalityOptions(province, savedPlace)} {...register('municipality')} error={errors.municipality?.message} />
             </>
           ) : (
             <>
-              <TextField label="Provincia o estado" {...register('province')} error={errors.province?.message} />
-              <TextField label="Ciudad" {...register('municipality')} error={errors.municipality?.message} />
+              <TextField label={t('provinceOrState')} {...register('province')} error={errors.province?.message} />
+              <TextField label={t('city')} {...register('municipality')} error={errors.municipality?.message} />
             </>
           )}
           {/* Sin opción vacía: el contrato usa República Dominicana si el país no se envía. */}
-          <SelectField label="País" required options={countryOptions(defaultValues.country)} {...countryField} error={errors.country?.message} />
+          <SelectField label={t('country')} required options={countryOptions(defaultValues.country)} {...countryField} error={errors.country?.message} />
         </div>
 
-        <h3>Información fiscal y comercial</h3>
+        <h3>{t('fiscalInfo')}</h3>
         <div className={form.grid}>
-          <SelectField label="Comprobante habitual" required options={options(FISCAL_RECEIPT_TYPES, FISCAL_RECEIPT_LABELS)} {...receiptField}
+          <SelectField label={t('usualReceipt')} required options={options(FISCAL_RECEIPT_TYPES, FISCAL_RECEIPT_LABELS)} {...receiptField}
             error={errors.fiscalReceiptType?.message} />
-          <SelectField label="Condición de pago" required options={options(PAYMENT_TERMS, PAYMENT_TERM_LABELS)} {...register('paymentTerm', { onChange: revalidateContact })}
+          <SelectField label={doc('paymentCondition')} required options={options(PAYMENT_TERMS, PAYMENT_TERM_LABELS)} {...register('paymentTerm', { onChange: revalidateContact })}
             error={errors.paymentTerm?.message} />
         </div>
 
-        <h3>Información adicional</h3>
+        <h3>{common('additionalInfo')}</h3>
         <div className={form.grid}>
-          <SelectField label="Categoría" required options={options(CATEGORIES, CATEGORY_LABELS)} {...register('category')} error={errors.category?.message} />
-          <SelectField label="Estado" required options={options(STATUSES, CUSTOMER_STATUS_LABELS)} {...register('status')} error={errors.status?.message} />
+          <SelectField label={common('category')} required options={options(CATEGORIES, CATEGORY_LABELS)} {...register('category')} error={errors.category?.message} />
+          <SelectField label={doc('status')} required options={options(STATUSES, CUSTOMER_STATUS_LABELS)} {...register('status')} error={errors.status?.message} />
           <div className={form.wide}>
-            <TextAreaField label="Observaciones" placeholder="Preferencias, horarios de entrega, información adicional..." rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
+            <TextAreaField label={doc('remarks')} placeholder={t('notesPlaceholder')} rows={3} maxLength={NOTES_MAX} {...register('notes')} error={errors.notes?.message} />
             <p className={styles.counter} aria-live="polite">{notes.length}/{NOTES_MAX}</p>
           </div>
         </div>
 
         <div className={form.actions}>
-          <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
-          <Button type="submit" loading={saving} loadingText="Guardando…" disabled={mode === 'edit' && !isDirty}>{texts.submit}</Button>
+          <Button variant="secondary" onClick={onCancel} disabled={saving}>{common('cancel')}</Button>
+          <Button type="submit" loading={saving} loadingText={common('saving')} disabled={mode === 'edit' && !isDirty}>{texts.submit}</Button>
         </div>
       </form>
       <UnsavedChangesDialog when={isDirty} />

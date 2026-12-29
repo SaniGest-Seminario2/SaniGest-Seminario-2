@@ -19,7 +19,7 @@ import { createProductsHandlers } from '@/mocks/products'
 import { createQuotesHandlers, mockQuoteId } from '@/mocks/quotes'
 import { createRecurringInvoicesHandlers, mockRecurringId } from '@/mocks/recurringInvoices'
 import { createSalesHandlers } from '@/mocks/sales'
-import { resources } from '@/shared/i18n'
+import { english, leftInSpanish } from '@/test/english'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 
 /** El bloque de ventas en inglés: ninguna pantalla deja textos suyos en español, y lo impreso sigue en español. */
@@ -60,22 +60,6 @@ function open(path: string) {
   render(<Provider store={store}><RouterProvider router={createMemoryRouter(routes[0].children ?? [], { initialEntries: [path] })} /></Provider>)
 }
 
-const english = new Set(Object.values(resources.en).flatMap((ns) => Object.values(ns) as string[]))
-/** `Consumidor final` es también el nombre de un cliente. */
-const spanish = new Set(Object.values(resources.es).flatMap((ns) => Object.values(ns) as string[])
-  .filter((text) => !english.has(text) && !text.includes('{{') && text !== 'Consumidor final'))
-
-/** Textos y etiquetas de la pantalla que son, tal cual, los del español. Lo impreso (`Emisor`) no se ve. */
-function leftInSpanish(): string[] {
-  const main = screen.getByRole('main')
-  const texts: string[] = []
-  const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT)
-  while (walker.nextNode()) texts.push(walker.currentNode.textContent ?? '')
-  main.querySelectorAll('[aria-label], [placeholder], [title]').forEach((el) =>
-    ['aria-label', 'placeholder', 'title'].forEach((name) => texts.push(el.getAttribute(name) ?? '')))
-  return texts.map((text) => text.trim()).filter((text) => spanish.has(text))
-}
-
 it.each([
   ['/invoices', 'Invoicing', 'FAC-000001'],
   ['/invoices/new', 'Invoicing', 'New invoice'],
@@ -107,7 +91,7 @@ it('la factura se ve en inglés y se imprime en español', async () => {
     window.dispatchEvent(new Event('beforeprint'))
     // Lo que el navegador captura: ya está en español, sin esperar a otro ciclo.
     expect(labels()).toEqual(expect.arrayContaining(['Tipo de comprobante', 'Condición de pago', 'Producto o servicio', 'Total de la factura']))
-    expect(labels().filter((label) => label !== 'Total' && english.has(label ?? ''))).toEqual([])
+    expect(labels().filter((label) => english.has(label ?? ''))).toEqual([])
     expect(screen.getByText('Parcial')).toBeTruthy()
     window.dispatchEvent(new Event('afterprint'))
   })

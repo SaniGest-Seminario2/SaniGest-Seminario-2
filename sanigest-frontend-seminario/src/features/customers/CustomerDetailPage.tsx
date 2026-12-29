@@ -5,12 +5,15 @@ import { RecordStatus } from '@/shared/components/RecordStatus'
 import { RecordField as Field, RecordTabs } from '@/shared/components/RecordTabs'
 import record from '@/shared/components/record.module.css'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
+import { translator } from '@/shared/i18n'
+import { countryLabel } from '@/shared/lib/countries'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { initials } from '@/shared/lib/initials'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { BackLink, Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetCustomerQuery } from './api/customersApi'
-import { CustomerBalanceField, CustomerInvoices, CustomerStatement, PAYMENTS_TEXT } from './CustomerAccount'
+import { PAYMENTS_TEXT } from './model/texts'
+import { CustomerBalanceField, CustomerInvoices, CustomerStatement } from './CustomerAccount'
 import { CustomersGuard } from './CustomersGuard'
 import { useCustomersAccess } from './model/customersAccess'
 import {
@@ -18,12 +21,16 @@ import {
   type CustomerDetail,
 } from './model/types'
 
+const t = translator('customers')
+const common = translator('common')
+const doc = translator('documents')
+
 /** Valores de `?tab=`; el primero es el que se abre por defecto y no aparece en la URL. */
 const TABS = [
-  { id: 'info', label: 'Información' },
-  { id: 'invoices', label: 'Facturas' },
-  { id: 'payments', label: 'Pagos' },
-  { id: 'statement', label: 'Estado de cuenta' },
+  { id: 'info', label: t('info') },
+  { id: 'invoices', label: t('invoices') },
+  { id: 'payments', label: t('payments') },
+  { id: 'statement', label: t('statement') },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -41,12 +48,12 @@ function CustomerDetailPage({ id }: { id: string }) {
   const { data, error, isFetching, refetch } = useGetCustomerQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
   return (
     <>
-      <PageHeader nested title="Clientes" />
-      {saved && <Alert variant="success">Cambios guardados</Alert>}
+      <PageHeader nested title={t('title')} />
+      {saved && <Alert variant="success">{common('changesSaved')}</Alert>}
       {data && !error
         ? <CustomerCard customer={data} listPath={listPath} />
         : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
-            notFoundText="Este cliente no existe o ya no está disponible." />}
+            notFoundText={t('notFound')} />}
     </>
   )
 }
@@ -67,10 +74,10 @@ function CustomerCard({ customer, listPath }: { customer: CustomerDetail; listPa
           </div>
         </div>
         <div className={record.actions}>
-          {canUpdate && <LinkButton variant="primary" to={`/customers/${customer.id}/edit`} state={from}>Editar</LinkButton>}
+          {canUpdate && <LinkButton variant="primary" to={`/customers/${customer.id}/edit`} state={from}>{common('edit')}</LinkButton>}
         </div>
       </div>
-      <RecordTabs label="Información del cliente" tabs={TABS}>
+      <RecordTabs label={t('customerInfo')} tabs={TABS}>
         {(tab) => <TabContent tab={tab} customer={customer} />}
       </RecordTabs>
     </Panel>
@@ -89,19 +96,19 @@ function TabContent({ tab, customer: c }: { tab: TabId; customer: CustomerDetail
     case 'info':
       return (
         <>
-          <Field label="Teléfono" value={c.primaryPhone} />
-          <Field label="Correo" value={c.email} />
-          <Field label="Condición de pago" value={PAYMENT_TERM_LABELS[c.paymentTerm]} />
+          <Field label={common('phone')} value={c.primaryPhone} />
+          <Field label={common('emailShort')} value={c.email} />
+          <Field label={doc('paymentCondition')} value={PAYMENT_TERM_LABELS[c.paymentTerm]} />
           <CustomerBalanceField {...account} />
-          <Field label="Cédula o RNC" value={formatTaxId(c.taxId)} />
-          <Field label="Teléfono alternativo" value={c.secondaryPhone} />
-          <Field label="Dirección" value={c.address} />
-          <Field label="Provincia" value={c.province} />
-          <Field label="Municipio" value={c.municipality} />
-          <Field label="País" value={c.country} />
-          <Field label="Comprobante habitual" value={FISCAL_RECEIPT_LABELS[c.fiscalReceiptType]} />
-          <Field label="Categoría" value={CATEGORY_LABELS[c.category]} />
-          <Field label="Observaciones" value={c.notes} />
+          <Field label={t('taxId')} value={formatTaxId(c.taxId)} />
+          <Field label={t('otherPhone')} value={c.secondaryPhone} />
+          <Field label={common('address')} value={c.address} />
+          <Field label={t('province')} value={c.province} />
+          <Field label={t('municipality')} value={c.municipality} />
+          <Field label={t('country')} value={c.country && countryLabel(c.country)} />
+          <Field label={t('usualReceipt')} value={FISCAL_RECEIPT_LABELS[c.fiscalReceiptType]} />
+          <Field label={common('category')} value={CATEGORY_LABELS[c.category]} />
+          <Field label={doc('remarks')} value={c.notes} />
         </>
       )
   }

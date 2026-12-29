@@ -1,10 +1,12 @@
+import { translator } from '@/shared/i18n'
 import { NOT_XLSX, openZip, XlsxError } from './zip'
+
+const t = translator('imports')
 
 /** Fila con contenido: `number` es la que muestra Excel; `cells`, los textos por columna (A = 0), vacíos si no hay. */
 export type SheetRow = { number: number; cells: string[] }
 
-export const PROTECTED_OR_OLD = 'El archivo es un .xls antiguo o tiene contraseña. En Excel, usa «Guardar como» y elige '
-  + 'Libro de Excel (.xlsx), sin contraseña.'
+export const PROTECTED_OR_OLD = t('oldOrProtected')
 const MAX_COLUMNS = 200
 /** Contenedor de los `.xls` y de los `.xlsx` cifrados. */
 const OLE_SIGNATURE = 0xd0cf11e0

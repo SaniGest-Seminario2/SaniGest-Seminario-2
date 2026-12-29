@@ -1,3 +1,7 @@
+import { translator } from '@/shared/i18n'
+
+const t = translator('imports')
+
 /**
  * Lo mínimo de ZIP para leer y escribir un `.xlsx` sin dependencias: descomprime con el `DecompressionStream` del
  * navegador y escribe sin comprimir (las plantillas ocupan pocos KB).
@@ -6,8 +10,8 @@
 /** Un archivo que no es un `.xlsx` legible. `message` es apto para mostrar. */
 export class XlsxError extends Error {}
 
-export const NOT_XLSX = 'No pudimos leer el archivo. Debe ser un libro de Excel (.xlsx).'
-export const TOO_BIG = 'El archivo tiene demasiado contenido. Divídelo en varios más pequeños.'
+export const NOT_XLSX = t('notXlsx')
+export const TOO_BIG = t('tooMuchContent')
 
 /** Por parte descomprimida: un ZIP pequeño puede ocupar gigas al abrirlo. */
 const MAX_INFLATED_BYTES = 30 * 1024 * 1024

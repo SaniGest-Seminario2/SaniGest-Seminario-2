@@ -1,12 +1,15 @@
 import { decimalsMessage } from '@/shared/forms/decimalFields'
+import { translator } from '@/shared/i18n'
 import { compareQuantities, normalizeQuantity, quantityScale, subtractQuantities } from '@/shared/lib/quantity'
+
+const t = translator('products')
 
 /** Ajustes de existencias: reglas de `StockAdjustmentPolicy`, compartidas por las pantallas y el mock. */
 
 export const ADJUSTMENT_REASONS = ['COUNT', 'DAMAGE', 'LOSS', 'CORRECTION'] as const
 export type AdjustmentReason = (typeof ADJUSTMENT_REASONS)[number]
 export const ADJUSTMENT_REASON_LABELS: Readonly<Record<AdjustmentReason, string>> = {
-  COUNT: 'Conteo físico', DAMAGE: 'Daño o vencimiento', LOSS: 'Pérdida o robo', CORRECTION: 'Corrección de un error',
+  COUNT: t('reason_COUNT'), DAMAGE: t('reason_DAMAGE'), LOSS: t('reason_LOSS'), CORRECTION: t('reason_CORRECTION'),
 }
 
 export type AdjustStockRequest = {
@@ -19,10 +22,10 @@ export type StockAdjustment = { id: string; number: string; countedProducts: num
 
 export const ADJUSTMENT_NOTES_MAX = 500
 export const ADJUSTMENT_MAX_LINES = 200
-export const COUNTED_INVALID = 'Debe ser una cantidad válida, mayor o igual que 0'
-export const NOTES_REQUIRED = 'Explica el motivo del ajuste'
-export const NO_CHANGE = 'Es igual a las existencias actuales'
-export const ONLY_DECREASES = 'Con este motivo debe ser menor que las existencias actuales'
+export const COUNTED_INVALID = t('invalidStock')
+export const NOTES_REQUIRED = t('explainReason')
+export const NO_CHANGE = t('noChange')
+export const ONLY_DECREASES = t('onlyDecreases')
 
 /** Un conteo puede confirmar que no hay diferencias; los demás motivos, no. */
 export const needsDifference = (reason: AdjustmentReason) => reason !== 'COUNT'

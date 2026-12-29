@@ -1,3 +1,9 @@
+import { translator } from '@/shared/i18n'
+
+const t = translator('suppliers')
+const common = translator('common')
+const doc = translator('documents')
+
 /** Contrato en docs/api/suppliers.md: si el backend cambia algo, actualizar ambos en el mismo PR. */
 
 export type SupplyType = 'PRODUCTS' | 'SERVICES' | 'BOTH'
@@ -77,22 +83,24 @@ export const CREDIT_TERM_DAYS = [15, 30, 60, 90] as const satisfies readonly Cre
 export const SUPPLIER_STATUSES = ['ACTIVE', 'INACTIVE'] as const satisfies readonly SupplierStatus[]
 
 export const SUPPLY_TYPE_LABELS: Readonly<Record<SupplyType, string>> = {
-  BOTH: 'Productos y servicios',
-  PRODUCTS: 'Productos',
-  SERVICES: 'Servicios',
+  BOTH: t('supply_BOTH'),
+  PRODUCTS: t('supply_PRODUCTS'),
+  SERVICES: t('supply_SERVICES'),
 }
 /** Lista fija por ahora: la administración de categorías queda para después. */
 export const SUPPLIER_CATEGORY_LABELS: Readonly<Record<SupplierCategory, string>> = {
-  MATERIALS_AND_SUPPLIES: 'Materiales y suministros',
-  TECHNOLOGY_EQUIPMENT: 'Equipos tecnológicos',
-  MERCHANDISE: 'Mercancías',
-  FOOD_AND_BEVERAGES: 'Alimentos y bebidas',
-  MAINTENANCE: 'Mantenimiento',
-  PROFESSIONAL_SERVICES: 'Servicios profesionales',
-  OTHER: 'Otros',
+  MATERIALS_AND_SUPPLIES: t('category_MATERIALS_AND_SUPPLIES'),
+  TECHNOLOGY_EQUIPMENT: t('category_TECHNOLOGY_EQUIPMENT'),
+  MERCHANDISE: t('category_MERCHANDISE'),
+  FOOD_AND_BEVERAGES: t('category_FOOD_AND_BEVERAGES'),
+  MAINTENANCE: t('category_MAINTENANCE'),
+  PROFESSIONAL_SERVICES: t('category_PROFESSIONAL_SERVICES'),
+  OTHER: t('category_OTHER'),
 }
 export const SUPPLIER_PAYMENT_TERM_LABELS: Readonly<Record<SupplierPaymentTerm, string>> = {
-  CASH: 'Contado', CREDIT: 'Crédito', BOTH: 'Ambas',
+  CASH: doc('condition_CASH'), CREDIT: doc('condition_CREDIT'), BOTH: doc('condition_BOTH'),
 }
-export const SUPPLIER_STATUS_LABELS: Readonly<Record<SupplierStatus, string>> = { ACTIVE: 'Activo', INACTIVE: 'Inactivo' }
-export const creditTermLabel = (days: number) => `${days} días`
+export const SUPPLIER_STATUS_LABELS: Readonly<Record<SupplierStatus, string>> = {
+  ACTIVE: common('status_ACTIVE'), INACTIVE: common('status_INACTIVE'),
+}
+export const creditTermLabel = (days: number) => common('days', { count: days })
