@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { translator } from '@/shared/i18n'
 import { REFERENCE_MAX, REFERENCE_REQUIRED } from './schemas'
 import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, takesReference, type PaymentMethod } from './types'
+
+const doc = translator('documents')
 
 /**
  * Medio de pago y cuenta de una venta o compra de contado. Son obligatorios al emitir o registrar; un borrador puede
@@ -21,7 +24,7 @@ export type CashPaymentDetail = { paymentMethod: PaymentMethod | null; paymentAc
 
 export const CASH_PAYMENT_FIELDS = ['paymentMethod', 'paymentAccount', 'paymentReference'] as const satisfies readonly (keyof CashPaymentValues)[]
 /** Mismo texto que el 400 del servidor. */
-export const ONLY_CASH = 'Solo se admite con pago de contado'
+export const ONLY_CASH = doc('onlyCash')
 
 export const cashPaymentShape = {
   paymentMethod: z.enum(PAYMENT_METHODS, { error: REQUIRED }),

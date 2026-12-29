@@ -4,17 +4,20 @@
  * decimales sin formato de moneda y fechas ISO, para que la hoja los lea como números y fechas.
  */
 
+import { locale, translator } from '@/shared/i18n'
 import { downloadFile } from './download'
+
+const common = translator('common')
 
 export const CSV_MAX_ROWS = 5000
 export const CSV_PAGE_SIZE = 100
 export const BOM = '\uFEFF'
 
-const count = new Intl.NumberFormat('es-DO')
+const count = new Intl.NumberFormat(locale)
 
 /** `noun` en plural: "ventas", "movimientos". */
 export const tooManyRowsMessage = (total: number, noun: string) =>
-  `Hay ${count.format(total)} ${noun} y el máximo para exportar es ${count.format(CSV_MAX_ROWS)}. Acota el período.`
+  common('tooManyRows', { total: count.format(total), noun, max: count.format(CSV_MAX_ROWS) })
 
 /**
  * Un campo entre comillas. Si empieza por `=`, `+`, `-` o `@` (Excel lo ejecutaría como fórmula: inyección CSV), se

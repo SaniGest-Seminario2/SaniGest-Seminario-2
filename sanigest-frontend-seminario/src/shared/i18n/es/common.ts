@@ -106,4 +106,16 @@ export default {
   benefitFinance: 'Control financiero',
   benefitAdmin: 'Gestión administrativa',
   benefitAccess: 'Gestión de accesos',
+
+  edit: 'Editar',
+  print: 'Imprimir',
+  search: 'Buscar',
+  viewDetail: 'Ver detalle',
+  checkList: 'Revisar el listado',
+  exportCsv: 'Exportar CSV',
+  exporting: 'Exportando…',
+  exportFailed: 'No se pudo exportar. Inténtalo de nuevo.',
+  tooManyRows: 'Hay {{total}} {{noun}} y el máximo para exportar es {{max}}. Acota el período.',
+  days_one: '{{count}} día',
+  days_other: '{{count}} días',
 } as const

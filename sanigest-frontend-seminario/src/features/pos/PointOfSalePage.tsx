@@ -15,7 +15,8 @@ import { InvoiceQuotaNotice } from '@/features/invoices/InvoiceQuotaNotice'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
 import { MAX_LINES } from '@/features/invoices/model/schemas'
 import { RECEIPT_TYPE_LABELS, RECEIPT_TYPE_OF_CUSTOMER, type CreateInvoiceRequest, type InvoiceDetail } from '@/features/invoices/model/types'
-import { ReceiptPrinter, type CashGiven } from '@/features/invoices/Receipt'
+import type { CashGiven } from '@/features/invoices/PrintedReceipt'
+import { ReceiptPrinter } from '@/features/invoices/Receipt'
 import { useLazyGetProductQuery, useLazyGetProductsQuery } from '@/features/products/api/productsApi'
 import type { ProductListItem } from '@/features/products/model/types'
 import { useGetCustomerBalancesQuery } from '@/features/receivables/api/receivablesApi'
@@ -25,6 +26,7 @@ import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
@@ -36,17 +38,12 @@ import { readLastAccounts, saveLastAccount } from './model/lastAccounts'
 import { notFound } from './model/texts'
 import { useWalkInCustomer, WALK_IN_INACTIVE, WALK_IN_NAME } from './model/useWalkInCustomer'
 import styles from './PointOfSale.module.css'
+import { POS_TITLE, SCAN_LABEL, EMPTY_CART, NOT_ENOUGH, NO_SESSION, EXPIRED_SESSION, UNCERTAIN, PRICE_CHANGED, OTHER_RECEIPTS_HINT } from './model/texts'
 
-export const POS_TITLE = 'Punto de venta'
-export const SCAN_LABEL = 'Código de barras, SKU o nombre'
-export const EMPTY_CART = 'Pasa un artículo por el lector o escribe su nombre y pulsa Enter.'
-export const NOT_ENOUGH = 'Lo recibido no alcanza para el total'
-export const NO_SESSION = 'No tienes un turno de caja abierto: el efectivo de esta venta no entrará en ningún arqueo.'
-export const EXPIRED_SESSION = 'Tu turno de caja venció: el efectivo de esta venta se sumará a él hasta que hagas el arqueo.'
-export const UNCERTAIN = 'No sabemos si la venta se registró: la conexión tardó demasiado. Pulsa Reintentar: no se registrará dos veces.'
-export const PRICE_CHANGED = 'El total cambió al registrar la venta porque se actualizó un precio del catálogo. Cobra el total de esta pantalla.'
-export const OTHER_RECEIPTS_HINT = 'Regímenes especiales y gubernamental se hacen en Facturación.'
-const notForSale = (name: string) => `«${name}» no está disponible para la venta.`
+const t = translator('pos')
+const common = translator('common')
+const doc = translator('documents')
+const notForSale = (name: string) => t('notForSale', { name })
 
 const SCAN_MAX = 50
 const POS_RECEIPTS = ['CONSUMIDOR_FINAL', 'CREDITO_FISCAL'] as const
@@ -64,7 +61,7 @@ function PointOfSalePage() {
   const [sale, setSale] = useState<Sale | null>(null)
   return (
     <>
-      <PageHeader title={POS_TITLE} description="Vende con lector de código de barras, de contado o fiado, e imprime el recibo." />
+      <PageHeader title={POS_TITLE} description={t('description')} />
       {sale
         ? <SaleDone sale={sale} onNext={() => setSale(null)} />
         : <SaleEditor companyId={companyId} onSold={setSale} />}
@@ -77,17 +74,17 @@ function SaleDone({ sale: { invoice, cash, priceChanged }, onNext }: { sale: Sal
   useEffect(() => next.current?.querySelector('button')?.focus(), [])
   return (
     <Panel as="section" className={styles.done}>
-      <h2>Venta {invoice.number} registrada</h2>
-      {invoice.paymentCondition === 'CREDIT' && <Alert>Fiado a {invoice.customerName}. Pagará a más tardar el {formatBusinessDate(invoice.dueDate)}.</Alert>}
+      <h2>{t('recorded', { number: invoice.number })}</h2>
+      {invoice.paymentCondition === 'CREDIT' && <Alert>{t('creditedTo', { name: invoice.customerName, date: formatBusinessDate(invoice.dueDate) })}</Alert>}
       {priceChanged && <Alert variant="error">{PRICE_CHANGED}</Alert>}
-      <dl className={styles.totals} aria-label="Resultado">
-        <div><dt>Total</dt><dd>{formatMoney(invoice.totals.total)}</dd></div>
-        {cash && <div><dt>Recibido</dt><dd>{formatMoney(cash.received)}</dd></div>}
-        {cash && <div className={styles.total}><dt>Cambio</dt><dd>{formatMoney(cash.change)}</dd></div>}
+      <dl className={styles.totals} aria-label={t('result')}>
+        <div><dt>{doc('total')}</dt><dd>{formatMoney(invoice.totals.total)}</dd></div>
+        {cash && <div><dt>{t('received')}</dt><dd>{formatMoney(cash.received)}</dd></div>}
+        {cash && <div className={styles.total}><dt>{t('change')}</dt><dd>{formatMoney(cash.change)}</dd></div>}
       </dl>
-      <div ref={next}><Button block onClick={onNext}>Nueva venta</Button></div>
+      <div ref={next}><Button block onClick={onNext}>{t('newSale')}</Button></div>
       <ReceiptPrinter invoice={invoice} cash={cash} />
-      <Link to={`/invoices/${invoice.id}`}>Ver la factura</Link>
+      <Link to={`/invoices/${invoice.id}`}>{t('viewInvoice')}</Link>
     </Panel>
   )
 }
@@ -145,7 +142,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
       else if (found.length === 0) setScanError(notFound(value))
       else setChoices(found)
     } catch (error) {
-      setScanError(`«${value}» no se agregó. ${getErrorMessage(error)}`)
+      setScanError(t('notAdded', { text: value, reason: getErrorMessage(error) }))
     } finally {
       setLookups((n) => n - 1)
     }
@@ -219,7 +216,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
       else others.push(message)
     }
     setCart((current) => current.map((l) => ({ ...l, serverError: rejected.get(l.product.id) })))
-    const general = others.length > 0 ? others.join('. ') : rejected.size > 0 ? 'La venta no se registró. Revisa los artículos marcados.' : getErrorMessage(failure)
+    const general = others.length > 0 ? others.join('. ') : rejected.size > 0 ? t('notRecorded') : getErrorMessage(failure)
     setNotice({ variant: 'error', content: general })
   }
 
@@ -233,7 +230,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     try {
       customerId ??= await walkIn()
     } catch (error) {
-      return setNotice({ variant: 'error', content: `No se pudo preparar el cliente «${WALK_IN_NAME}». ${getErrorMessage(error)}` })
+      return setNotice({ variant: 'error', content: t('walkInFailed', { name: WALK_IN_NAME, reason: getErrorMessage(error) }) })
     }
     if (customerId === null) return setNotice({ variant: 'error', content: WALK_IN_INACTIVE })
     await send({
@@ -256,21 +253,21 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
 
   const columns: readonly Column<CartLine>[] = [
     {
-      key: 'name', header: 'Artículo',
+      key: 'name', header: t('item'),
       render: (l) => {
         const problem = problems[cart.indexOf(l)]
-        return <>{l.product.name}<span className={styles.sku}>{l.product.sku} · {formatMoney(l.product.finalPrice)} con ITBIS</span>{problem && <p className={styles.error} role="alert">{problem}</p>}</>
+        return <>{l.product.name}<span className={styles.sku}>{t('itemDetail', { sku: l.product.sku, price: formatMoney(l.product.finalPrice) })}</span>{problem && <p className={styles.error} role="alert">{problem}</p>}</>
       },
     },
     {
-      key: 'quantity', header: 'Cantidad', align: 'end',
+      key: 'quantity', header: doc('quantity'), align: 'end',
       render: (l) => (
-        <input className={styles.quantity} inputMode="decimal" autoComplete="off" aria-label={`Cantidad de ${l.product.name}`} disabled={locked}
+        <input className={styles.quantity} inputMode="decimal" autoComplete="off" aria-label={t('quantityOf', { name: l.product.name })} disabled={locked}
           aria-invalid={problems[cart.indexOf(l)] ? true : undefined} value={l.quantity} onChange={(e) => setQuantity(l.product.id, e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') scanInput.current?.focus() }} />
       ),
     },
-    { key: 'total', header: 'Importe', align: 'end', render: (l) => formatMoney(lineAmounts(l).total) },
+    { key: 'total', header: t('amount'), align: 'end', render: (l) => formatMoney(lineAmounts(l).total) },
   ]
 
   return (
@@ -279,14 +276,16 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
         <form onSubmit={scan} className={styles.scan}>
           <TextField ref={scanInput} label={SCAN_LABEL} autoComplete="off" maxLength={100} value={text} disabled={locked}
             error={scanError ?? undefined} onChange={(e) => setText(e.target.value)} />
-          <Button type="submit" variant="secondary" disabled={locked || text.trim() === ''}>Agregar</Button>
+          <Button type="submit" variant="secondary" disabled={locked || text.trim() === ''}>{t('add')}</Button>
         </form>
         {choices.length > 0 && (
-          <ul className={styles.choices} aria-label="Artículos encontrados">
+          <ul className={styles.choices} aria-label={t('found')}>
             {choices.map((p) => (
               <li key={p.id}>
                 <Button variant="secondary" disabled={locked} onClick={() => choose(p)}>
-                  {p.name} · {p.sku}{p.currentStock !== null && ` · ${formatQuantity(p.currentStock)} disponibles`}
+                  {p.currentStock === null
+                    ? t('choice', { name: p.name, sku: p.sku })
+                    : t('choiceWithStock', { name: p.name, sku: p.sku, stock: formatQuantity(p.currentStock) })}
                 </Button>
               </li>
             ))}
@@ -294,50 +293,50 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
         )}
         {cart.length === 0
           ? <p className={styles.empty}>{EMPTY_CART}</p>
-          : <DataTable bare caption="Artículos de la venta" columns={columns} rows={cart} rowKey={(l) => l.product.id}
+          : <DataTable bare caption={t('cart')} columns={columns} rows={cart} rowKey={(l) => l.product.id}
               actions={(l) => (
-                <Button variant="link" disabled={locked} aria-label={`Quitar ${l.product.name}`}
-                  onClick={() => { setCart((current) => current.filter((x) => x.product.id !== l.product.id)); scanInput.current?.focus() }}>Quitar</Button>
+                <Button variant="link" disabled={locked} aria-label={t('removeItem', { name: l.product.name })}
+                  onClick={() => { setCart((current) => current.filter((x) => x.product.id !== l.product.id)); scanInput.current?.focus() }}>{t('remove')}</Button>
               )} />}
       </Panel>
 
       <Panel as="section" className={styles.payment}>
         <InvoiceQuotaNotice companyId={companyId} />
         {isCash && cash.canOperate && session !== undefined && (session === null || session.expired) && (
-          <Alert>{session ? EXPIRED_SESSION : NO_SESSION} <Link to="/cash">{session ? 'Hacer arqueo' : 'Abrir turno'}</Link></Alert>
+          <Alert>{session ? EXPIRED_SESSION : NO_SESSION} <Link to="/cash">{session ? t('countCash') : t('openShift')}</Link></Alert>
         )}
         <fieldset disabled={locked} className={styles.fields}>
           <CustomerPicker companyId={companyId} currentName={null} required={false} emptyLabel={WALK_IN_NAME} value={customer?.id ?? ''}
             onChange={(_id, picked) => void changeCustomer(picked ?? null)} />
           {customer && toCents(owed) > 0n && (
-            <Alert>{customer.name} debe {formatMoney(owed)}.{cash.canOperate && cash.canReadReceivables && <> <Link to={`/cash?q=${encodeURIComponent(customer.name)}`}>Cobrar deuda</Link></>}</Alert>
+            <Alert>{t('owes', { name: customer.name, amount: formatMoney(owed) })}{cash.canOperate && cash.canReadReceivables && <> <Link to={`/cash?q=${encodeURIComponent(customer.name)}`}>{t('collectDebt')}</Link></>}</Alert>
           )}
           {customer?.taxId && (
-            <SelectField label="Tipo de comprobante" value={receiptType} hint={OTHER_RECEIPTS_HINT}
+            <SelectField label={doc('receiptType')} value={receiptType} hint={OTHER_RECEIPTS_HINT}
               options={POS_RECEIPTS.filter((r) => receiptTypes.includes(r)).map((r) => ({ value: r, label: RECEIPT_TYPE_LABELS[r] }))}
               onChange={(e) => setReceiptType(e.target.value as PosReceipt)} />
           )}
           <CashPaymentFields control={payment.control} setValue={payment.setValue} preferredAccounts={lastAccounts} />
-          {isCash && <MoneyInput label="Recibido" allowEmpty value={received} onChange={setReceived} hint="Vacío: importe exacto."
+          {isCash && <MoneyInput label={t('received')} allowEmpty value={received} onChange={setReceived} hint={t('exactAmount')}
             error={change === null ? NOT_ENOUGH : undefined} />}
         </fieldset>
-        <dl className={styles.totals} aria-label="Totales" aria-live="polite">
-          <div><dt>Subtotal</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
+        <dl className={styles.totals} aria-label={doc('totals')} aria-live="polite">
+          <div><dt>{doc('subtotal')}</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
           <div><dt>ITBIS</dt><dd>{formatMoney(totals.itbis)}</dd></div>
-          <div className={styles.total}><dt>Total</dt><dd>{formatMoney(totals.total)}</dd></div>
-          {isCash && received !== '' && change !== null && <div className={styles.total}><dt>Cambio</dt><dd>{formatMoney(change)}</dd></div>}
+          <div className={styles.total}><dt>{doc('total')}</dt><dd>{formatMoney(totals.total)}</dd></div>
+          {isCash && received !== '' && change !== null && <div className={styles.total}><dt>{t('change')}</dt><dd>{formatMoney(change)}</dd></div>}
         </dl>
-        {tooMany && <Alert variant="error">Como máximo {MAX_LINES} artículos por venta.</Alert>}
+        {tooMany && <Alert variant="error">{t('tooMany', { max: MAX_LINES })}</Alert>}
         {notice && <Alert variant={notice.variant}>{notice.content}</Alert>}
         {unconfirmed && <Alert variant="error"><p>{UNCERTAIN}</p></Alert>}
         <Actions>
           {unconfirmed
-            ? <Button block loading={saving} loadingText="Comprobando…" onClick={() => void submit(() => send(unconfirmed))}>Reintentar</Button>
+            ? <Button block loading={saving} loadingText={t('checking')} onClick={() => void submit(() => send(unconfirmed))}>{common('retry')}</Button>
             : <>
-                <Button block loading={saving} loadingText="Registrando…" onClick={() => void submit(charge)} disabled={notReady || change === null}>
-                  Cobrar {formatMoney(totals.total)}
+                <Button block loading={saving} loadingText={t('recording')} onClick={() => void submit(charge)} disabled={notReady || change === null}>
+                  {t('charge', { amount: formatMoney(totals.total) })}
                 </Button>
-                <Button block variant="secondary" disabled={saving || notReady || toCents(totals.total) === 0n} onClick={() => setCrediting(true)}>Fiar</Button>
+                <Button block variant="secondary" disabled={saving || notReady || toCents(totals.total) === 0n} onClick={() => setCrediting(true)}>{t('sellOnCredit')}</Button>
               </>}
         </Actions>
         {crediting && (

@@ -1,5 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useEffect, useState, type Ref } from 'react'
+import { translator } from '@/shared/i18n'
 import { LIST_SEARCH_DEBOUNCE_MS, LIST_SEARCH_MAX } from '@/shared/hooks/useListQueryParams'
 import { compareQuantities, normalizeQuantity } from '@/shared/lib/quantity'
 import { Button, SelectField } from '@/shared/ui'
@@ -8,14 +9,15 @@ import { useProductsAccess } from './model/productsAccess'
 import type { ProductType } from './model/types'
 import styles from '@/shared/components/Picker.module.css'
 
+const t = translator('pickers')
+const common = translator('common')
 const PAGE_SIZE = 20
-const NO_ACCESS = 'No tienes permiso para consultar el catálogo.'
+const NO_ACCESS = t('noCatalogAccess')
 
 /** Lo que trae la fila del listado: el costo (compras) y el precio de venta (facturas), sin ITBIS. */
 export type PickedProduct = { id: string; name: string; type: ProductType | null; cost: string | null; price: string | null }
 
-/** Sufijo de la opción de un producto con control de inventario y sin existencias. */
-export const OUT_OF_STOCK_SUFFIX = ' (sin existencias)'
+/** Producto con control de inventario y sin existencias. */
 const isOutOfStock = (stock: string | null) => stock !== null && compareQuantities(normalizeQuantity(stock) ?? '0', '0') <= 0
 
 type ProductPickerProps = {
@@ -42,9 +44,9 @@ type ProductPickerProps = {
  * una búsqueda en el servidor. El que ya tenía la línea siempre es una opción.
  */
 export function ProductPicker({ companyId, types, value, onChange, onBlur, name, ref, currentName, error,
-  label = 'Producto del catálogo', emptyLabel = 'Seleccionar artículo', markOutOfStock = false }: ProductPickerProps) {
+  label = t('catalogItem'), emptyLabel = t('selectItem'), markOutOfStock = false }: ProductPickerProps) {
   const { canRead } = useProductsAccess()
-  const [initial] = useState(value ? { id: value, name: currentName ?? 'Artículo actual' } : null)
+  const [initial] = useState(value ? { id: value, name: currentName ?? t('currentItem') } : null)
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null)
   const [searchText, setSearchText] = useState('')
   const [q, setQ] = useState('')
@@ -65,7 +67,7 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
   // El elegido sigue a la vista aunque se busque otro.
   if (picked && picked.id === value && picked.id !== initial?.id && !isListed(picked.id)) options.push({ value: picked.id, label: picked.name })
   options.push(...found.map((p) => ({
-    value: p.id, label: markOutOfStock && isOutOfStock(p.currentStock) ? p.name + OUT_OF_STOCK_SUFFIX : p.name,
+    value: p.id, label: markOutOfStock && isOutOfStock(p.currentStock) ? t('outOfStock', { name: p.name }) : p.name,
   })))
 
   const searchable = searchText !== '' || q !== '' || (list.data?.totalPages ?? 0) > 1
@@ -83,14 +85,14 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
           onChange(id, chosen)
         }} />
       {searchable && (
-        <input type="search" aria-label={`Buscar ${label.toLowerCase()}`} placeholder="Buscar en el catálogo..." autoComplete="off"
+        <input type="search" aria-label={t('searchFor', { what: label.toLowerCase() })} placeholder={t('searchCatalog')} autoComplete="off"
           maxLength={LIST_SEARCH_MAX} value={searchText} onChange={(event) => setSearchText(event.target.value)}
           // Enter enviaría el formulario.
           onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
       )}
       {canRead && list.isError && (
         <p className={styles.status} role="status">
-          No pudimos cargar el catálogo. <Button variant="link" onClick={() => void list.refetch()}>Reintentar</Button>
+          {t('catalogFailed')} <Button variant="link" onClick={() => void list.refetch()}>{common('retry')}</Button>
         </p>
       )}
     </div>

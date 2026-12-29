@@ -8,23 +8,27 @@ import { EXEMPT } from '@/features/products/model/types'
 import { DATE_MESSAGE, isPercent, moneyField, PERCENT_MESSAGE, quantityField } from '@/shared/forms/decimalFields'
 import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { calculateLineAmounts, taxableOf, toCents } from '@/shared/lib/decimal'
 import { INCOME_TYPES, PAYMENT_CONDITIONS, RECEIPT_TYPES, type IncomeType, type PaymentCondition, type ReceiptType } from './types'
+
+const t = translator('invoices')
+const doc = translator('documents')
 
 export const MAX_LINES = 200
 export const NOTES_MAX = 1000
 
-export const CUSTOMER_REQUIRED = 'Selecciona un cliente'
-export const PRODUCT_REQUIRED = 'Selecciona un producto o servicio'
-export const DUE_DATE_REQUIRED = 'Es obligatoria con pago a crédito'
-export const DUE_BEFORE_ISSUE = 'Debe ser igual o posterior a la fecha de emisión'
-export const DUE_NOT_ALLOWED = 'No aplica con pago al contado'
-export const TAX_ID_REQUIRED = 'El cliente no tiene RNC ni cédula: este comprobante lo exige. Usa Consumidor final o completa su ficha.'
+export const CUSTOMER_REQUIRED = t('customerRequired')
+export const PRODUCT_REQUIRED = t('itemRequired')
+export const DUE_DATE_REQUIRED = t('dueDateRequired')
+export const DUE_BEFORE_ISSUE = t('dueBeforeIssue')
+export const DUE_NOT_ALLOWED = t('dueNotAllowed')
+export const TAX_ID_REQUIRED = t('taxIdRequired')
 /** Mismo texto que el 400 del servidor. */
-export const SPECIAL_REGIME_RATE = 'Con el comprobante de regímenes especiales no se cobra ITBIS: debe ser 0'
-export const TAXES_WITHOUT_NET = 'Solo se admiten si la factura tiene un importe mayor que 0'
-export const LINES_MIN = 'Agrega al menos un artículo'
-export const LINES_MAX = `Como máximo ${MAX_LINES} artículos`
+export const SPECIAL_REGIME_RATE = t('specialRegimeRate')
+export const TAXES_WITHOUT_NET = t('taxesWithoutNet')
+export const LINES_MIN = t('linesMin')
+export const LINES_MAX = t('linesMax', { max: MAX_LINES })
 
 export { EXEMPT }
 
@@ -33,10 +37,10 @@ export const ITBIS_OPTIONS = [
   { value: '18.00', label: '18%' },
   { value: '16.00', label: '16%' },
   { value: '0.00', label: '0%' },
-  { value: EXEMPT, label: 'Exento' },
+  { value: EXEMPT, label: doc('exempt') },
 ] as const
 
-export const ITBIS_MESSAGE = 'Debe ser 18, 16 o 0'
+export const ITBIS_MESSAGE = t('itbisInvalid')
 const isItbisOption = (value: string) => ITBIS_OPTIONS.some((o) => o.value === value)
 
 /** Tasa del desplegable → la que se usa en el cálculo. */
@@ -116,8 +120,8 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
 export type InvoiceFormOutput = z.output<ReturnType<typeof invoiceSchema>>
 
 /** Documento con un cliente o producto que ya no está activo: el servidor lo rechazaría al guardar. */
-export const inactiveCustomerNote = (name: string) => `El cliente "${name}" ya no está activo: cámbialo antes de guardar.`
-export const inactiveProductNote = (name: string) => `"${name}" ya no está activo en el catálogo: cámbialo antes de guardar.`
+export const inactiveCustomerNote = (name: string) => t('inactiveCustomer', { name })
+export const inactiveProductNote = (name: string) => t('inactiveProduct', { name })
 
 export const emptyInvoiceLine = (itbis: string): InvoiceLineFormValues => ({
   productId: '', quantity: '1', unitPrice: '0.00', discountPercent: '0', itbis,

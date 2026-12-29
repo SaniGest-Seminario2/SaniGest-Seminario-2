@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { useGetProductQuery, useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductPicker } from '@/features/products/ProductPicker'
+import { translator } from '@/shared/i18n'
 import { trimPercent } from '@/shared/lib/businessDate'
 import { taxableOf, type Amounts } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
@@ -15,10 +16,14 @@ import { emptyInvoiceLine, EXEMPT, ITBIS_OPTIONS, MAX_LINES, rateOf, type Invoic
 import { availableHint, insufficientStock, linesOverStock, type StockByProduct } from './model/stock'
 import type { InvoiceLine } from './model/types'
 import styles from './InvoiceForm.module.css'
+import { EMPTY_CATALOG } from './model/texts'
+
+const t = translator('invoices')
+const common = translator('common')
+const doc = translator('documents')
 
 const NO_ITBIS = '0.00'
-export const EMPTY_CATALOG = 'No hay productos o servicios activos.'
-const CATALOG_PRICE_HINT = 'Precio del catálogo. Para rebajarlo, usa el descuento.'
+const CATALOG_PRICE_HINT = t('catalogPrice')
 
 /** Lee las existencias y el precio de un producto de las líneas (ficha en caché de RTK Query) y los comunica. */
 function StockReader({ companyId, id, onStock }: {
@@ -120,15 +125,15 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
   return (
     <>
       <div className={styles.section}>
-        <h3>Productos y servicios</h3>
+        <h3>{doc('items')}</h3>
         <Button variant="secondary" disabled={lines.fields.length >= MAX_LINES} onClick={() => lines.append(emptyInvoiceLine(defaultItbis))}>
-          + Agregar artículo
+          {t('addItem')}
         </Button>
       </div>
       {catalog.data?.totalElements === 0 && (
         <p id="catalogo-aviso" className={styles.note} role="status">
           {EMPTY_CATALOG}{' '}
-          {products.canCreate && <Link to="/products/new">Crear un producto o servicio</Link>}
+          {products.canCreate && <Link to="/products/new">{t('createItem')}</Link>}
         </p>
       )}
       {productIds.map((id) => <StockReader key={id} companyId={companyId} id={id} onStock={onStock} />)}
@@ -138,14 +143,14 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
         const savedLine = savedLines?.[index]
         const productId = watchedLines[index]?.productId ?? ''
         return (
-          <div key={item.id} className={styles.line} role="group" aria-label={`Artículo ${index + 1}`}>
+          <div key={item.id} className={styles.line} role="group" aria-label={t('itemNumber', { number: index + 1 })}>
             <div className={styles.lineRow}>
-              <strong>Artículo {index + 1}</strong>
-              <Button variant="secondary" onClick={() => lines.remove(index)}>Eliminar</Button>
+              <strong>{t('itemNumber', { number: index + 1 })}</strong>
+              <Button variant="secondary" onClick={() => lines.remove(index)}>{common('delete')}</Button>
             </div>
             <Controller control={control} name={`lines.${index}.productId`} render={({ field }) => (
-              <ProductPicker companyId={companyId} types={['PRODUCT', 'SERVICE']} label="Producto o servicio" markOutOfStock
-                emptyLabel="Seleccionar producto o servicio" currentName={savedLine?.productName ?? null} {...field}
+              <ProductPicker companyId={companyId} types={['PRODUCT', 'SERVICE']} label={doc('item')} markOutOfStock
+                emptyLabel={t('selectItem')} currentName={savedLine?.productName ?? null} {...field}
                 error={lineErrors?.productId?.message}
                 onChange={(id, product) => {
                   field.onChange(id)
@@ -157,18 +162,18 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
               <InactiveProductNote companyId={companyId} id={savedLine.productId} name={savedLine.productName} />
             )}
             <div className={styles.fields}>
-              <TextField label="Cantidad" placeholder="Ej.: 2" required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
+              <TextField label={doc('quantity')} placeholder={t('quantityPlaceholder')} required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
                 hint={stockHint(index)} error={lineErrors?.quantity?.message} />
               <Controller control={control} name={`lines.${index}.unitPrice`} render={({ field }) => (
-                <MoneyInput label="Precio unitario (RD$)" showPrefix={false} {...field} disabled
+                <MoneyInput label={t('unitPriceField')} showPrefix={false} {...field} disabled
                   hint={fixedPrices?.[productId] ? fixedPriceHint : CATALOG_PRICE_HINT} error={lineErrors?.unitPrice?.message} />
               )} />
-              <TextField label="Descuento (%)" placeholder="Ej.: 5" inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
+              <TextField label={t('discountField')} placeholder={t('discountPlaceholder')} inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
                 error={lineErrors?.discountPercent?.message} />
               <SelectField label="ITBIS" required options={itbisOptions} {...register(`lines.${index}.itbis`)} error={lineErrors?.itbis?.message} />
             </div>
             <div className={styles.lineRow}>
-              <span>Importe antes de impuestos</span>
+              <span>{t('netAmount')}</span>
               <strong><output>{formatMoney(lineAmounts ? taxableOf(lineAmounts) : '0.00')}</output></strong>
             </div>
           </div>

@@ -1,8 +1,11 @@
 import { useActivePermissions, usePermission } from '@/features/company/usePermission'
 import { featureFlags } from '@/shared/config/env'
+import { translator } from '@/shared/i18n'
+
+const t = translator('invoices')
 
 export const NEEDS_CUSTOMERS_AND_PRODUCTS =
-  'Para crear o editar facturas necesitas también permiso para consultar clientes y productos.'
+  t('needsPermissions')
 
 export type InvoicesAccess = {
   /** El flag está activo y la membresía tiene `INVOICES_READ`. */

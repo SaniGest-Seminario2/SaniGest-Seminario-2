@@ -1,5 +1,8 @@
 import type { PaymentStatus } from '@/features/invoices/model/types'
+import { translator } from '@/shared/i18n'
 import type { Withholding, WithholdingInput } from './withholding'
+
+const doc = translator('documents')
 
 /**
  * Piezas comunes de Cuentas por cobrar y Cuentas por pagar: un documento a crédito con saldo, sus pagos (cobros o
@@ -72,13 +75,13 @@ export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'CARD', 'CHECK'] as const sa
 export const SORTS = ['dueDate', '-dueDate', '-balance'] as const satisfies readonly LedgerSort[]
 
 export const STATUS_FILTER_LABELS: Readonly<Record<LedgerStatusFilter, string>> = {
-  PENDING: 'Pendiente', PARTIAL: 'Parcial', OVERDUE: 'Vencida', PAID: 'Pagada',
+  PENDING: doc('paymentStatus_PENDING'), PARTIAL: doc('paymentStatus_PARTIAL'), OVERDUE: doc('paymentStatus_OVERDUE'), PAID: doc('paymentStatus_PAID'),
 }
 export const AGING_LABELS: Readonly<Record<AgingBucket, string>> = {
-  CURRENT: 'Por vencer', D1_30: '1–30 días', D31_60: '31–60 días', D61_90: '61–90 días', D90_PLUS: '+90 días',
+  CURRENT: doc('aging_CURRENT'), D1_30: doc('aging_D1_30'), D31_60: doc('aging_D31_60'), D61_90: doc('aging_D61_90'), D90_PLUS: doc('aging_D90_PLUS'),
 }
 export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
-  CASH: 'Efectivo', TRANSFER: 'Transferencia', CARD: 'Tarjeta', CHECK: 'Cheque',
+  CASH: doc('method_CASH'), TRANSFER: doc('method_TRANSFER'), CARD: doc('method_CARD'), CHECK: doc('method_CHECK'),
 }
 /** Métodos que exigen referencia (número de transferencia o de cheque). */
 export const METHODS_WITH_REFERENCE: readonly PaymentMethod[] = ['TRANSFER', 'CHECK']

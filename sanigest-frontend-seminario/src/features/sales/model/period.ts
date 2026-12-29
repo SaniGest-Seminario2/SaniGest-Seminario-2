@@ -1,4 +1,7 @@
+import { translator } from '@/shared/i18n'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
+
+const t = translator('sales')
 
 /**
  * Selector rápido de período. Los límites son días de calendario en la zona de la empresa (America/Santo_Domingo,
@@ -10,7 +13,7 @@ export type Period = (typeof PERIODS)[number]
 export type DateRange = { from: string; to: string }
 
 export const PERIOD_LABELS: Readonly<Record<Period, string>> = {
-  today: 'Hoy', week: 'Esta semana', month: 'Este mes', lastMonth: 'Mes anterior', year: 'Este año',
+  today: t('period_today'), week: t('period_week'), month: t('period_month'), lastMonth: t('period_lastMonth'), year: t('period_year'),
 }
 /** Período por defecto, sin `from` ni `to` en la URL. */
 export const DEFAULT_PERIOD: Period = 'month'

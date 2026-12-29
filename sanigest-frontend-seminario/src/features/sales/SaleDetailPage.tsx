@@ -15,13 +15,13 @@ import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Badge, BackLink, Button, DetailList, PageHeader, Panel } from '@/shared/ui'
 import { useGetSaleQuery } from './api/salesApi'
 import { PAYMENT_CONDITION_LABELS, type Sale } from './model/types'
-import { MOCK_BADGE, SALES_TITLE } from './SalesListPage'
+import { BACK_TO_SALES, MOCK_LINK_HINT, NOT_A_SALE, MOCK_BADGE, SALES_TITLE } from './model/texts'
 import { SalesGuard } from './SalesGuard'
 import ledger from '@/features/shared-ledger/Ledger.module.css'
+import { translator } from '@/shared/i18n'
 
-export const BACK_TO_SALES = 'Volver a ventas'
-export const MOCK_LINK_HINT = 'Factura de prueba: no existe en Facturación'
-export const NOT_A_SALE = 'Esta venta no existe o ya no está disponible.'
+const t = translator('sales')
+const doc = translator('documents')
 
 export function SaleDetailRoute() {
   const { invoiceId = '' } = useParams()
@@ -50,7 +50,7 @@ function SaleDetailPage({ invoiceId }: { invoiceId: string }) {
 function SaleCard({ sale: s, listPath }: { sale: Sale; listPath: string }) {
   const { canRead: canReadInvoices } = useInvoicesAccess()
   return (
-    <Panel as="article" className={ledger.panel} aria-label={`Venta ${s.number}`}>
+    <Panel as="article" className={ledger.panel} aria-label={t('sale', { number: s.number })}>
       <BackLink to={listPath}>{BACK_TO_SALES}</BackLink>
       <div className={ledger.header}>
         <h2>{s.number} · {s.customerName}</h2>
@@ -60,21 +60,21 @@ function SaleCard({ sale: s, listPath }: { sale: Sale; listPath: string }) {
         {featureFlags.mockSales && <Badge tone="info">{MOCK_BADGE}</Badge>}
       </div>
       <Indicators items={[
-        { label: 'Total', value: formatMoney(s.total) },
-        ...(toCents(s.credited) > 0n ? [{ label: 'Acreditado', value: formatMoney(s.credited) }] : []),
-        { label: 'Cobrado', value: formatMoney(s.collected) },
-        { label: 'Saldo', value: formatMoney(s.balance) },
+        { label: doc('total'), value: formatMoney(s.total) },
+        ...(toCents(s.credited) > 0n ? [{ label: doc('credited'), value: formatMoney(s.credited) }] : []),
+        { label: doc('collected'), value: formatMoney(s.collected) },
+        { label: t('balance'), value: formatMoney(s.balance) },
       ]} />
       <DetailList items={[
-        { label: 'Número', value: s.number },
+        { label: doc('number'), value: s.number },
         { label: 'NCF', value: s.ncf },
-        { label: 'Tipo de comprobante', value: RECEIPT_TYPE_LABELS[s.receiptType] },
-        { label: 'Cliente', value: s.customerName },
-        { label: 'Fecha de emisión', value: formatBusinessDate(s.issueDate) },
-        { label: 'Condición', value: PAYMENT_CONDITION_LABELS[s.paymentCondition] },
+        { label: doc('receiptType'), value: RECEIPT_TYPE_LABELS[s.receiptType] },
+        { label: doc('customer'), value: s.customerName },
+        { label: doc('issueDate'), value: formatBusinessDate(s.issueDate) },
+        { label: doc('condition'), value: PAYMENT_CONDITION_LABELS[s.paymentCondition] },
         // Sin INVOICES_READ no se ofrece; con el mock, deshabilitado (la factura no existe).
         ...(featureFlags.mockSales && canReadInvoices
-          ? [{ label: 'Factura', value: <Button variant="link" disabled title={MOCK_LINK_HINT}>Ver factura</Button> }]
+          ? [{ label: doc('invoice'), value: <Button variant="link" disabled title={MOCK_LINK_HINT}>{t('viewInvoice')}</Button> }]
           : []),
       ]} />
     </Panel>

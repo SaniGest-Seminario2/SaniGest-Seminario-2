@@ -6,6 +6,7 @@ import { useGetCustomerBalancesQuery } from '@/features/receivables/api/receivab
 import { getErrorMessage } from '@/shared/api'
 import { optionalPhone, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
@@ -13,6 +14,9 @@ import { Actions, Alert, Button, Modal, TextField } from '@/shared/ui'
 import { alreadyRegistered, CREDIT_TITLE, DUE_BEFORE_TODAY, NEEDS_NAME } from './model/texts'
 import { isWalkIn, useNewDebtor } from './model/useWalkInCustomer'
 import styles from './PointOfSale.module.css'
+
+const t = translator('pos')
+const common = translator('common')
 
 type Props = {
   companyId: number
@@ -69,10 +73,10 @@ export function CreditSaleDialog({ companyId, total, creditTermDays, customer, o
       <form noValidate className={styles.fields} onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(isNew) }}>
         {isNew ? (
           <>
-            <TextField label="Nombre" required maxLength={200} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)}
+            <TextField label={t('name')} required maxLength={200} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)}
               error={touched ? nameError : undefined} />
-            <TextField label="Teléfono" type="tel" maxLength={20} autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)}
-              hint="Opcional. Ej.: 809-555-1234" error={touched ? phoneError : undefined} />
+            <TextField label={t('phone')} type="tel" maxLength={20} autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)}
+              hint={t('phoneHint')} error={touched ? phoneError : undefined} />
           </>
         ) : (
           <CustomerPicker companyId={companyId} currentName={debtor?.name ?? null} value={debtor?.id ?? ''} error={touched && !debtor ? NEEDS_NAME : undefined}
@@ -83,18 +87,18 @@ export function CreditSaleDialog({ companyId, total, creditTermDays, customer, o
               setDebtor(next && !isWalkIn(next.name) ? next : null)
             }} />
         )}
-        {canCreate && <div><Button variant="link" disabled={saving} onClick={toggle}>{isNew ? 'Elegir un cliente registrado' : 'Cliente nuevo'}</Button></div>}
-        <TextField label="Pagará a más tardar el" type="date" required min={todayIso()} value={dueDate} onChange={(e) => setDueDate(e.target.value)}
+        {canCreate && <div><Button variant="link" disabled={saving} onClick={toggle}>{isNew ? t('chooseCustomer') : t('newCustomer')}</Button></div>}
+        <TextField label={t('payBy')} type="date" required min={todayIso()} value={dueDate} onChange={(e) => setDueDate(e.target.value)}
           error={dueError} />
-        <dl className={styles.totals} aria-label="Deuda">
-          {owed !== undefined && <div><dt>Debe ahora</dt><dd>{formatMoney(owed)}</dd></div>}
-          <div><dt>Esta venta</dt><dd>{formatMoney(total)}</dd></div>
-          {owed !== undefined && <div className={styles.total}><dt>Quedará debiendo</dt><dd>{formatMoney(addMoney(owed, total))}</dd></div>}
+        <dl className={styles.totals} aria-label={t('debt')}>
+          {owed !== undefined && <div><dt>{t('owesNow')}</dt><dd>{formatMoney(owed)}</dd></div>}
+          <div><dt>{t('thisSale')}</dt><dd>{formatMoney(total)}</dd></div>
+          {owed !== undefined && <div className={styles.total}><dt>{t('willOwe')}</dt><dd>{formatMoney(addMoney(owed, total))}</dd></div>}
         </dl>
         {failure && <Alert variant="error">{failure}</Alert>}
         <Actions>
-          <Button variant="secondary" disabled={saving} onClick={onClose}>Cancelar</Button>
-          <Button type="submit" loading={saving} loadingText="Registrando…">Confirmar fiado</Button>
+          <Button variant="secondary" disabled={saving} onClick={onClose}>{common('cancel')}</Button>
+          <Button type="submit" loading={saving} loadingText={t('recording')}>{t('confirmCredit')}</Button>
         </Actions>
       </form>
     </Modal>

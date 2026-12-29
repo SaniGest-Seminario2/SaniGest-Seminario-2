@@ -15,17 +15,11 @@ import { createInvoicesHandlers, EXEMPT_RATE, exhaustNcfSequence, MOCK_ISSUER, N
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { ONLY_CASH } from '@/features/shared-ledger/model/cashPayment'
-import { OUT_OF_STOCK_SUFFIX } from '@/features/products/ProductPicker'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { ALREADY_ISSUED } from './EditInvoicePage'
-import { DRAFT_NOTE, NCF_PENDING } from './InvoiceDetailPage'
-import { ADDED_TAXES_LABEL, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE, SPECIAL_REGIME_HINT } from './InvoiceForm'
-import { EMPTY_CATALOG } from './SaleLinesFields'
-import { DRAFTS_DONT_COUNT, EMPTY, MOCK_BADGE, RANGE_ERROR } from './InvoicesListPage'
+import { ALREADY_ISSUED, ADDED_TAXES_LABEL, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE, SPECIAL_REGIME_HINT, EMPTY_CATALOG, DRAFTS_DONT_COUNT, EMPTY, MOCK_BADGE, RANGE_ERROR, UNCERTAIN } from './model/texts'
 import { NEEDS_CUSTOMERS_AND_PRODUCTS } from './model/invoicesAccess'
 import { availableHint, insufficientStock } from './model/stock'
 import { inactiveCustomerNote, inactiveProductNote, TAX_ID_REQUIRED } from './model/schemas'
-import { UNCERTAIN } from './NewInvoicePage'
 
 /** Pantallas de facturación sobre las rutas reales, con el menú y los mocks de clientes y productos. */
 
@@ -407,8 +401,8 @@ describe('formulario', () => {
     expect(writes[0].body).not.toHaveProperty('dueDate')
     expect(router.state.location.pathname).toMatch(/^\/invoices\/[0-9a-f-]{36}$/)
     expect(await screen.findByRole('heading', { name: 'FAC-000013 · Ángel Manuel Francis Santana' })).toBeTruthy()
-    expect(detail('NCF')).toBe(NCF_PENDING)
-    expect(screen.getByText(DRAFT_NOTE)).toBeTruthy()
+    expect(detail('NCF')).toBe('Se asigna al emitir')
+    expect(screen.getByText('Este borrador aún no tiene NCF ni genera cuentas por cobrar.')).toBeTruthy()
   })
 
   it('"Emitir factura" confirma que se asignará un NCF y emite; la ficha muestra el NCF y no se edita', async () => {
@@ -535,7 +529,7 @@ describe('formulario', () => {
     await openNew()
     await chooseProduct(1, 'Cartucho de tinta')
     expect(await within(line(1)).findByText(availableHint('3'))).toBeTruthy()
-    expect(optionsOf(productOf(1))).toContain(`Computadora portátil${OUT_OF_STOCK_SUFFIX}`)
+    expect(optionsOf(productOf(1))).toContain('Computadora portátil (sin existencias)')
   })
 
   it('existencias: emitir más de lo disponible se avisa en la cantidad, sin enviar ni confirmar', async () => {
@@ -703,7 +697,7 @@ describe('ficha', () => {
   it('"Editar" solo en borradores y con permiso de crear', async () => {
     setup(DRAFT)
     await screen.findByRole('heading', { name: 'FAC-000011 · Sarai Rodríguez' })
-    expect(detail('NCF')).toBe(NCF_PENDING)
+    expect(detail('NCF')).toBe('Se asigna al emitir')
     expect(screen.getByRole('link', { name: 'Editar' }).getAttribute('href')).toBe(`${DRAFT}/edit`)
     cleanup()
     setup(DRAFT, { permissions: CASHIER })

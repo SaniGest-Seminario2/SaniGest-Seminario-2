@@ -7,11 +7,14 @@ import {
 import { DATE_MESSAGE } from '@/shared/forms/decimalFields'
 import { optionalText } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import type { CreateQuoteRequest, QuoteDetail } from './types'
 
+const doc = translator('documents')
+
 export const DEFAULT_VALIDITY_DAYS = 15
-export const PAST_DATE = 'No puede ser anterior a hoy'
+export const PAST_DATE = doc('pastDate')
 
 export type QuoteFormValues = { customerId: string; validUntil: string; notes: string; lines: InvoiceLineFormValues[] }
 

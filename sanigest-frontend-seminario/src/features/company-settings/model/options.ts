@@ -1,6 +1,9 @@
+import { translator } from '@/shared/i18n'
 import type { SelectOption } from '@/shared/ui'
 import { trimPercent } from '@/shared/lib/businessDate'
 import { ITBIS_RATES, type FISCAL_YEAR_START_MONTHS, type INVOICING_MODES, type ReceiptType } from './types'
+
+const common = translator('common')
 
 /** Textos de las opciones: los de la maqueta (pages/empresas.html, data-panel="configuracion"). */
 
@@ -32,5 +35,5 @@ export const CREDIT_TERM_PRESETS = [15, 30, 45, 60, 90] as const
 export function creditTermOptions(current: number | null | undefined): SelectOption[] {
   const days: number[] = [...CREDIT_TERM_PRESETS]
   if (typeof current === 'number' && Number.isInteger(current) && !days.includes(current)) days.push(current)
-  return days.sort((a, b) => a - b).map((d) => ({ value: String(d), label: `${d} días` }))
+  return days.sort((a, b) => a - b).map((d) => ({ value: String(d), label: common('days', { count: d }) }))
 }

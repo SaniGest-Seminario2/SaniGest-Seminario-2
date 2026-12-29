@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { moneyField } from '@/shared/forms/decimalFields'
+import { translator } from '@/shared/i18n'
 import { addMoney, toCents, type Amounts } from '@/shared/lib/decimal'
+
+const doc = translator('documents')
 
 /** Lo que una venta o una compra suma al total además del importe y su ITBIS. El 606 y el 607 lo piden por separado. */
 export type AddedTaxes = { selectiveTax: string; otherTaxes: string; legalTip: string }
@@ -9,9 +12,9 @@ export const NO_ADDED_TAXES: AddedTaxes = { selectiveTax: '0.00', otherTaxes: '0
 
 /** En el orden de sus columnas del 606 y el 607. */
 export const ADDED_TAXES = [
-  { name: 'selectiveTax', label: 'Impuesto selectivo', short: 'Selectivo' },
-  { name: 'otherTaxes', label: 'Otros impuestos o tasas', short: 'Otros' },
-  { name: 'legalTip', label: 'Propina legal', short: 'Propina legal' },
+  { name: 'selectiveTax', label: doc('tax_selectiveTax'), short: doc('taxShort_selectiveTax') },
+  { name: 'otherTaxes', label: doc('tax_otherTaxes'), short: doc('taxShort_otherTaxes') },
+  { name: 'legalTip', label: doc('tax_legalTip'), short: doc('taxShort_legalTip') },
 ] as const
 
 export const addedTaxes = (t: AddedTaxes) => addMoney(t.selectiveTax, t.otherTaxes, t.legalTip)

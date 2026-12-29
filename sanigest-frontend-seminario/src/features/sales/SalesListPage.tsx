@@ -26,18 +26,15 @@ import {
 } from './model/types'
 import { SalesGuard } from './SalesGuard'
 import ledger from '@/features/shared-ledger/Ledger.module.css'
+import { locale, translator } from '@/shared/i18n'
 import styles from './Sales.module.css'
+import { SALES_TITLE, SALES_DESCRIPTION, SEARCH_PLACEHOLDER, EMPTY, RANGE_ERROR, MOCK_BADGE, EXPORT_LABEL, EXPORT_FAILED } from './model/texts'
 
-export const SALES_TITLE = 'Ventas'
-export const SALES_DESCRIPTION = 'Consulta las ventas facturadas, independientemente de su cobro.'
-export const SEARCH_PLACEHOLDER = 'Buscar cliente o factura'
-export const EMPTY = 'Sin ventas para mostrar'
-export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
-export const MOCK_BADGE = 'Datos de prueba'
-export const EXPORT_LABEL = 'Exportar CSV'
-export const EXPORT_FAILED = 'No se pudo exportar. Inténtalo de nuevo.'
-const CUSTOM_PERIOD = 'Personalizado'
-const NOT_AVAILABLE = 'El listado de ventas no está disponible en este momento.'
+const t = translator('sales')
+const common = translator('common')
+const doc = translator('documents')
+const CUSTOM_PERIOD = t('customPeriod')
+const NOT_AVAILABLE = t('unavailable')
 const PAGE_SIZE = 20
 
 type Filters = { paymentCondition: PaymentCondition; paymentStatus: PaymentStatus }
@@ -101,7 +98,7 @@ function SalesListPage() {
       const result = await collectSales((page) =>
         dispatch(salesApi.endpoints.getSales.initiate({ ...params, page, size: CSV_PAGE_SIZE }, { subscribe: false, forceRefetch: true })).unwrap())
       if (!result.ok) setExportError(tooManyRows(result.total))
-      else downloadCsv(`ventas_${from ?? 'inicio'}_${to ?? 'hoy'}.csv`, salesCsv(result.rows))
+      else downloadCsv(t('fileName', { from: from ?? t('fileStart'), to: to ?? t('fileToday') }), salesCsv(result.rows))
     } catch {
       setExportError(EXPORT_FAILED)
     } finally {
@@ -110,12 +107,12 @@ function SalesListPage() {
   }
 
   const columns: readonly Column<Sale>[] = [
-    { key: 'invoice', header: 'Factura', render: (s) => <>{s.number}<span className={ledger.sub}>{s.ncf}</span></> },
-    { key: 'customer', header: 'Cliente', render: (s) => s.customerName },
-    { key: 'date', header: 'Fecha', render: (s) => formatBusinessDate(s.issueDate) },
-    { key: 'condition', header: 'Condición', render: (s) => PAYMENT_CONDITION_LABELS[s.paymentCondition] },
-    { key: 'total', header: 'Total', align: 'end', render: (s) => formatMoney(s.total) },
-    { key: 'status', header: 'Estado de pago', render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} /> },
+    { key: 'invoice', header: doc('invoice'), render: (s) => <>{s.number}<span className={ledger.sub}>{s.ncf}</span></> },
+    { key: 'customer', header: doc('customer'), render: (s) => s.customerName },
+    { key: 'date', header: doc('date'), render: (s) => formatBusinessDate(s.issueDate) },
+    { key: 'condition', header: doc('condition'), render: (s) => PAYMENT_CONDITION_LABELS[s.paymentCondition] },
+    { key: 'total', header: doc('total'), align: 'end', render: (s) => formatMoney(s.total) },
+    { key: 'status', header: doc('paymentStatus'), render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} /> },
   ]
   const summary = shown?.summary
 
@@ -123,45 +120,45 @@ function SalesListPage() {
     <>
       <PageHeader title={SALES_TITLE} description={SALES_DESCRIPTION} />
       <Indicators items={[
-        { label: 'Total vendido', value: summary && formatMoney(summary.total) },
-        { label: 'Contado', value: summary && formatMoney(summary.cash) },
-        { label: 'Crédito', value: summary && formatMoney(summary.credit) },
-        { label: 'Operaciones', value: summary && new Intl.NumberFormat('es-DO').format(summary.count) },
-        { label: 'Ticket promedio', value: summary && formatMoney(summary.averageTicket) },
-        { label: 'Saldo pendiente', value: summary && formatMoney(summary.outstanding) },
+        { label: t('totalSold'), value: summary && formatMoney(summary.total) },
+        { label: t('cash'), value: summary && formatMoney(summary.cash) },
+        { label: t('credit'), value: summary && formatMoney(summary.credit) },
+        { label: t('operations'), value: summary && new Intl.NumberFormat(locale).format(summary.count) },
+        { label: t('averageTicket'), value: summary && formatMoney(summary.averageTicket) },
+        { label: t('balanceDue'), value: summary && formatMoney(summary.outstanding) },
       ]} />
       <ListPanel
-        caption="Ventas"
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar venta' }}
+        caption={t('title')}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: t('searchLabel') }}
         filter={[]}
         extraFilters={(
           <>
-            <select aria-label="Período" value={period ?? ''}
+            <select aria-label={t('period')} value={period ?? ''}
               onChange={(event) => event.target.value && setRange(periodRange(event.target.value as Period, new Date()))}>
               {period === null && <option value="">{CUSTOM_PERIOD}</option>}
               {PERIODS.map((p) => <option key={p} value={p}>{PERIOD_LABELS[p]}</option>)}
             </select>
-            <label>Desde <input type="date" value={from ?? ''} max={to} onChange={(event) => setBound('from', event.target.value)} /></label>
-            <label>Hasta <input type="date" value={to ?? ''} min={from} onChange={(event) => setBound('to', event.target.value)} /></label>
-            <select aria-label="Condición de pago" value={paymentCondition ?? ''}
+            <label>{common('from')} <input type="date" value={from ?? ''} max={to} onChange={(event) => setBound('from', event.target.value)} /></label>
+            <label>{common('to')} <input type="date" value={to ?? ''} min={from} onChange={(event) => setBound('to', event.target.value)} /></label>
+            <select aria-label={doc('paymentCondition')} value={paymentCondition ?? ''}
               onChange={(event) => list.setFilter('paymentCondition', (event.target.value || undefined) as PaymentCondition | undefined)}>
-              <option value="">Todas las condiciones</option>
+              <option value="">{doc('allConditions')}</option>
               {PAYMENT_CONDITIONS.map((c) => <option key={c} value={c}>{PAYMENT_CONDITION_LABELS[c]}</option>)}
             </select>
-            <select aria-label="Estado de pago" value={paymentStatus ?? ''}
+            <select aria-label={doc('paymentStatus')} value={paymentStatus ?? ''}
               onChange={(event) => list.setFilter('paymentStatus', (event.target.value || undefined) as PaymentStatus | undefined)}>
-              <option value="">Todos los estados</option>
+              <option value="">{t('allStatuses')}</option>
               {PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{PAYMENT_STATUS_LABELS[s]}</option>)}
             </select>
             {canPickCustomer && (
               <div className={ledger.customerFilter}>
-                <CustomerPicker companyId={companyId} value={customerId ?? ''} required={false} emptyLabel="Todos los clientes"
+                <CustomerPicker companyId={companyId} value={customerId ?? ''} required={false} emptyLabel={t('allCustomers')}
                   currentName={data?.items.find((s) => s.customerId === customerId)?.customerName ?? null}
                   onChange={(id) => setCustomerId(id || undefined)} />
               </div>
             )}
             {canExport && (
-              <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} loadingText="Exportando…"
+              <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} loadingText={common('exporting')}
                 disabled={Boolean(rangeError) || !shown || shown.totalElements === 0}>{EXPORT_LABEL}</Button>
             )}
           </>
@@ -173,7 +170,7 @@ function SalesListPage() {
         actions={(s) => (
           <ListRowActions>
             {/* Con la ficha de la factura disponible no se duplica: se abre esa; si no, la ficha propia de la venta. */}
-            <LinkButton to={canOpenInvoice ? `/invoices/${s.invoiceId}` : `/sales/${s.invoiceId}`} state={fromList}>Ver detalle</LinkButton>
+            <LinkButton to={canOpenInvoice ? `/invoices/${s.invoiceId}` : `/sales/${s.invoiceId}`} state={fromList}>{common('viewDetail')}</LinkButton>
           </ListRowActions>
         )}
         data={shown}

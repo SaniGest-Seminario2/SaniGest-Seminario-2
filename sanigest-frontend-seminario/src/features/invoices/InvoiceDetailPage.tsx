@@ -16,22 +16,26 @@ import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { Alert, BackLink, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetInvoiceQuery } from './api/invoicesApi'
-import { CREDIT_NOTE_TITLE, CreditNoteModal } from './CreditNoteModal'
+import { BACK_TO_SALES, CREDIT_NOTE_TITLE, INVOICES_TITLE, RECEIPT_TITLE } from './model/texts'
+import { CreditNoteModal } from './CreditNoteModal'
 import { CreditNotesSection } from './CreditNotesSection'
 import { DocumentHeader, DocumentLines, DocumentTotals } from './DocumentParts'
 import { ElectronicSection } from './ElectronicSection'
 import { InvoicesGuard } from './InvoicesGuard'
-import { INVOICES_TITLE } from './InvoicesListPage'
-import { RECEIPT_TITLE, ReceiptModal } from './Receipt'
+import { ReceiptModal } from './Receipt'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
+import { translator } from '@/shared/i18n'
+import { usePrintTranslator } from '@/shared/i18n/usePrintTranslator'
 import { canBeCredited, creditNotePath, isAnnulled } from './model/creditNotes'
 import { useInvoicesAccess } from './model/invoicesAccess'
-import { DOCUMENT_TITLES, INCOME_TYPE_LABELS, PAYMENT_CONDITION_LABELS, RECEIPT_TYPE_LABELS, type InvoiceDetail } from './model/types'
+import { documentTitle } from './model/printedTexts'
+import type { InvoiceDetail } from './model/types'
 import styles from './InvoiceDetailPage.module.css'
 
-export const NCF_PENDING = 'Se asigna al emitir'
-export const DRAFT_NOTE = 'Este borrador aún no tiene NCF ni genera cuentas por cobrar.'
+const t = translator('invoices')
+const common = translator('common')
+
 
 export function InvoiceDetailRoute() {
   const { invoiceId = '' } = useParams()
@@ -53,11 +57,11 @@ function InvoiceDetailPage({ id }: { id: string }) {
       <div className={styles.screenOnly}>
         <PageHeader nested title={INVOICES_TITLE} />
       </div>
-      {saved && <Alert variant="success">Factura guardada</Alert>}
+      {saved && <Alert variant="success">{t('saved')}</Alert>}
       {data && !error
         ? <InvoiceCard invoice={data} listPath={listPath} backLabel={fromSales ? BACK_TO_SALES : undefined} />
         : <RecordStatus error={isFetching ? undefined : error} listPath={listPath} onRetry={() => void refetch()}
-            notFoundText="Esta factura no existe o ya no está disponible." />}
+            notFoundText={t('notFound')} />}
     </>
   )
 }
@@ -68,21 +72,19 @@ function InvoiceDetailPage({ id }: { id: string }) {
  */
 function Issuer({ invoice: i }: { invoice: InvoiceDetail }) {
   const { data: company } = useGetCompanyQuery(i.companyId, { skip: i.issuerName !== null })
-  const title = i.status === 'DRAFT' ? null : `${DOCUMENT_TITLES[i.receiptType]}${i.electronic ? ' Electrónica' : ''}`
+  const title = i.status === 'DRAFT' ? null : documentTitle(i)
   return i.issuerName === null
     ? <DocumentHeader title={title} name={company?.name} taxId={company?.taxId} details={company} />
     : <DocumentHeader title={title} name={i.issuerName} taxId={i.issuerTaxId} details={i.issuer} />
 }
 
-/** Mismo texto que la ficha de una venta (`features/sales/SaleDetailPage.tsx`). */
-export const BACK_TO_SALES = 'Volver a ventas'
-
-function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
+function InvoiceCard({ invoice: i, listPath, backLabel }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
+  const doc = usePrintTranslator('documents')
   const [crediting, setCrediting] = useState(false)
   const [receipt, setReceipt] = useState(false)
   const navigate = useNavigate()
   const { canUpdate, canResend, canCredit, createBlockedReason } = useInvoicesAccess()
-  const paymentItems = useCashPaymentItems(i)
+  const paymentItems = useCashPaymentItems(i, doc)
   const from: FromList = { from: listPath }
   const isDraft = i.status === 'DRAFT'
   const credited = toCents(i.credited) > 0n
@@ -94,41 +96,41 @@ function InvoiceCard({ invoice: i, listPath, backLabel = 'Volver al listado' }: 
         <h2>{i.number} · {i.customerName}</h2>
       </div>
       <div className={styles.status}>
-        <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled({ credited: i.credited, total: i.totals.total })} />
-        {isDraft && <span>{DRAFT_NOTE}</span>}
+        <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled({ credited: i.credited, total: i.totals.total })} doc={doc} />
+        {isDraft && <span>{doc('draftNote')}</span>}
       </div>
       {i.electronic && <ElectronicSection invoice={i} electronic={i.electronic} canResend={canResend} />}
       <Indicators items={[
-        { label: 'Total', value: formatMoney(i.totals.total) },
-        ...(credited ? [{ label: 'Acreditado', value: formatMoney(i.credited) }] : []),
-        { label: 'Cobrado', value: formatMoney(isDraft ? '0.00' : subtractMoney(subtractMoney(i.totals.total, i.credited), i.balance)) },
-        ...withheldIndicators(i),
-        { label: 'Pendiente', value: formatMoney(i.balance) },
+        { label: doc('total'), value: formatMoney(i.totals.total) },
+        ...(credited ? [{ label: doc('credited'), value: formatMoney(i.credited) }] : []),
+        { label: doc('collected'), value: formatMoney(isDraft ? '0.00' : subtractMoney(subtractMoney(i.totals.total, i.credited), i.balance)) },
+        ...withheldIndicators(i, doc),
+        { label: doc('outstanding'), value: formatMoney(i.balance) },
       ]} />
       <div className={styles.content}>
-        <DetailList items={[
-          { label: 'Tipo de comprobante', value: RECEIPT_TYPE_LABELS[i.receiptType] },
-          { label: i.electronic ? 'e-NCF' : 'NCF', value: i.ncf ?? NCF_PENDING },
-          ...(i.ncfExpiresOn ? [{ label: 'Vencimiento de la secuencia', value: formatBusinessDate(i.ncfExpiresOn) }] : []),
-          { label: 'Cliente', value: i.customerTaxId ? `${i.customerName} · RNC/Cédula ${formatTaxId(i.customerTaxId)}` : i.customerName },
-          { label: 'Condición de pago', value: PAYMENT_CONDITION_LABELS[i.paymentCondition] },
+        <DetailList empty={doc('noData')} items={[
+          { label: doc('receiptType'), value: doc(`receiptType_${i.receiptType}`) },
+          { label: i.electronic ? 'e-NCF' : 'NCF', value: i.ncf ?? doc('ncfPending') },
+          ...(i.ncfExpiresOn ? [{ label: doc('sequenceExpiry'), value: formatBusinessDate(i.ncfExpiresOn) }] : []),
+          { label: doc('customer'), value: i.customerTaxId ? doc('customerWithTaxId', { name: i.customerName, taxId: formatTaxId(i.customerTaxId) }) : i.customerName },
+          { label: doc('paymentCondition'), value: doc(`condition_${i.paymentCondition}`) },
           ...paymentItems,
-          { label: 'Fecha de emisión', value: formatBusinessDate(i.issueDate) },
-          { label: 'Fecha de vencimiento', value: i.dueDate && formatBusinessDate(i.dueDate) },
-          ...(i.incomeType === 'OPERATIONS' ? [] : [{ label: 'Tipo de ingreso', value: INCOME_TYPE_LABELS[i.incomeType] }]),
-          ...(i.quote ? [{ label: 'Cotización', value: <Link to={quotePath(i.quote.id)}>{i.quote.number}</Link> }] : []),
-          ...(i.recurringInvoiceId ? [{ label: 'Origen', value: <Link to={recurringPath(i.recurringInvoiceId)}>Factura recurrente</Link> }] : []),
-          { label: 'Observaciones', value: i.notes },
+          { label: doc('issueDate'), value: formatBusinessDate(i.issueDate) },
+          { label: doc('dueDate'), value: i.dueDate && formatBusinessDate(i.dueDate) },
+          ...(i.incomeType === 'OPERATIONS' ? [] : [{ label: doc('incomeType'), value: doc(`income_${i.incomeType}`) }]),
+          ...(i.quote ? [{ label: doc('quote'), value: <Link to={quotePath(i.quote.id)}>{i.quote.number}</Link> }] : []),
+          ...(i.recurringInvoiceId ? [{ label: doc('origin'), value: <Link to={recurringPath(i.recurringInvoiceId)}>{doc('recurringInvoice')}</Link> }] : []),
+          { label: doc('remarks'), value: i.notes },
         ]} />
         <DocumentLines lines={i.lines} />
-        <DocumentTotals lines={i.lines} totals={i.totals} taxes={i.taxes} totalLabel="Total de la factura" />
+        <DocumentTotals lines={i.lines} totals={i.totals} taxes={i.taxes} totalLabel={doc('invoiceTotal')} />
         {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={i} /></div>}
       </div>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
-        <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
+        <Button variant="secondary" onClick={() => window.print()}>{common('print')}</Button>
         {!isDraft && <Button variant="secondary" onClick={() => setReceipt(true)}>{RECEIPT_TITLE}</Button>}
         {canCredit && canBeCredited(i) && <Button variant="secondary" onClick={() => setCrediting(true)}>{CREDIT_NOTE_TITLE}</Button>}
-        {isDraft && canUpdate && <LinkButton variant="primary" to={`/invoices/${i.id}/edit`} state={from}>Editar</LinkButton>}
+        {isDraft && canUpdate && <LinkButton variant="primary" to={`/invoices/${i.id}/edit`} state={from}>{common('edit')}</LinkButton>}
         {isDraft && createBlockedReason && <p role="note">{createBlockedReason}</p>}
       </div>
       <ReceiptModal open={receipt} invoice={i} onClose={() => setReceipt(false)} />

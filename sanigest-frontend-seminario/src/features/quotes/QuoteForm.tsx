@@ -12,14 +12,18 @@ import { SaleLinesFields } from '@/features/invoices/SaleLinesFields'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Button, Panel, TextAreaField, TextField } from '@/shared/ui'
 import { quoteSchema, toQuoteFormValues, type QuoteFormOutput, type QuoteFormValues } from './model/form'
 import type { QuoteDetail } from './model/types'
+import { CURRENT_PRICES_NOTE } from './model/texts'
 
-export const CURRENT_PRICES_NOTE = 'Al guardar, la cotización toma los precios actuales del catálogo.'
-const VALIDITY_HINT = 'Hasta ese día se respetan los precios, aunque cambien en el catálogo.'
+const t = translator('quotes')
+const common = translator('common')
+const doc = translator('documents')
+const VALIDITY_HINT = t('validityHint')
 
 type Props = {
   companyId: number
@@ -50,9 +54,9 @@ export function QuoteForm({ companyId, quote, onSubmit, onCancel, notice }: Prop
         <FormNotice>{notice}</FormNotice>
         <form onSubmit={(event) => void handleSubmit(send)(event)} noValidate>
           <div className={styles.heading}>
-            <h2>{quote ? `Editar cotización ${quote.number}` : 'Nueva cotización'}</h2>
+            <h2>{quote ? t('editQuote', { number: quote.number }) : t('newQuote')}</h2>
           </div>
-          <h3>Información general</h3>
+          <h3>{doc('generalInfo')}</h3>
           <div className={styles.general}>
             <Controller control={control} name="customerId" render={({ field }) => (
               <CustomerPicker companyId={companyId} currentName={quote?.customerName ?? null} {...field} error={errors.customerId?.message}
@@ -61,7 +65,7 @@ export function QuoteForm({ companyId, quote, onSubmit, onCancel, notice }: Prop
             {quote && customerId === quote.customerId && (
               <InactiveCustomerNote companyId={companyId} id={quote.customerId} name={quote.customerName} />
             )}
-            <TextField label="Válida hasta" type="date" required min={todayIso()} hint={VALIDITY_HINT} {...register('validUntil')}
+            <TextField label={doc('validUntil')} type="date" required min={todayIso()} hint={VALIDITY_HINT} {...register('validUntil')}
               error={errors.validUntil?.message} />
           </div>
 
@@ -69,21 +73,21 @@ export function QuoteForm({ companyId, quote, onSubmit, onCancel, notice }: Prop
             stocks={stocks} onStocks={setStocks} />
 
           <div className={styles.notes}>
-            <TextAreaField label="Observaciones" placeholder="Condiciones, tiempo de entrega o forma de pago..." rows={3} maxLength={NOTES_MAX}
+            <TextAreaField label={doc('remarks')} placeholder={t('remarksPlaceholder')} rows={3} maxLength={NOTES_MAX}
               {...register('notes')} error={errors.notes?.message} />
           </div>
 
-          <dl className={styles.totals} aria-label="Totales" aria-live="polite">
-            <div><dt>Subtotal bruto</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
-            <div><dt>Descuento</dt><dd>{formatMoney(totals.discount)}</dd></div>
+          <dl className={styles.totals} aria-label={doc('totals')} aria-live="polite">
+            <div><dt>{doc('grossSubtotal')}</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
+            <div><dt>{doc('discount')}</dt><dd>{formatMoney(totals.discount)}</dd></div>
             <div><dt>ITBIS</dt><dd>{formatMoney(totals.itbis)}</dd></div>
-            <div className={styles.total}><dt>Total de la cotización</dt><dd>{formatMoney(totals.total)}</dd></div>
+            <div className={styles.total}><dt>{doc('quoteTotal')}</dt><dd>{formatMoney(totals.total)}</dd></div>
           </dl>
           {quote && <p className={styles.note}>{CURRENT_PRICES_NOTE}</p>}
 
           <div className={styles.actions}>
-            <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
-            <Button type="submit" loading={saving} loadingText="Guardando…">Guardar cotización</Button>
+            <Button variant="secondary" onClick={onCancel} disabled={saving}>{common('cancel')}</Button>
+            <Button type="submit" loading={saving} loadingText={common('saving')}>{t('saveQuote')}</Button>
           </div>
         </form>
         <UnsavedChangesDialog when={isDirty} />

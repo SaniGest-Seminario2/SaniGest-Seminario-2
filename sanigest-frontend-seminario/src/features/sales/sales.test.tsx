@@ -9,15 +9,14 @@ import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
-import { BACK_TO_SALES } from '@/features/invoices/InvoiceDetailPage'
+import { BACK_TO_SALES } from '@/features/invoices/model/texts'
+import { MOCK_LINK_HINT, NOT_A_SALE, EMPTY, EXPORT_LABEL, MOCK_BADGE } from './model/texts'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { createSalesHandlers, resetSalesMock, saleIdOf } from '@/mocks/sales'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { BOM, tooManyRows } from './model/csv'
 import type { Sale, SalesPage } from './model/types'
-import { MOCK_LINK_HINT, NOT_A_SALE } from './SaleDetailPage'
-import { EMPTY, EXPORT_LABEL, MOCK_BADGE } from './SalesListPage'
 
 /** Pantalla de ventas sobre las rutas reales, con el menú y los mocks de clientes y ventas. Hoy: miércoles 23/12/2026. */
 

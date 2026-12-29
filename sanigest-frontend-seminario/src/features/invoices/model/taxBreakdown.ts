@@ -1,16 +1,19 @@
 import { trimPercent } from '@/shared/lib/businessDate'
 import { fromCents, toCents } from '@/shared/lib/decimal'
+import { translator, type DocumentTranslator } from '@/shared/i18n'
 import type { InvoiceLine } from './types'
+
+const onScreen = translator('documents')
 
 export type TaxedLine = Pick<InvoiceLine, 'itbisRate' | 'itbisExempt' | 'subtotal' | 'discount'>
 
-export const itbisLabel = (l: Pick<InvoiceLine, 'itbisRate' | 'itbisExempt'>) => (l.itbisExempt ? 'Exento' : `${trimPercent(l.itbisRate)}%`)
+export const itbisLabel = (l: Pick<InvoiceLine, 'itbisRate' | 'itbisExempt'>, doc: DocumentTranslator = onScreen) => (l.itbisExempt ? doc('exempt') : `${trimPercent(l.itbisRate)}%`)
 
 /** Importe sin ITBIS de cada tasa y de lo exento: de mayor a menor tasa, y lo exento al final. */
-export function taxBreakdown(lines: readonly TaxedLine[]): { label: string; amount: string }[] {
+export function taxBreakdown(lines: readonly TaxedLine[], doc: DocumentTranslator = onScreen): { label: string; amount: string }[] {
   const groups = new Map<string, { order: bigint; cents: bigint }>()
   for (const line of lines) {
-    const label = line.itbisExempt ? 'Exento' : `Gravado ${itbisLabel(line)}`
+    const label = line.itbisExempt ? doc('exempt') : doc('taxed', { rate: itbisLabel(line, doc) })
     const cents = toCents(line.subtotal) - toCents(line.discount) + (groups.get(label)?.cents ?? 0n)
     groups.set(label, { order: line.itbisExempt ? -1n : toCents(line.itbisRate), cents })
   }

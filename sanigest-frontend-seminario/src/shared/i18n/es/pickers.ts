@@ -1,0 +1,16 @@
+export default {
+  selectCustomer: 'Seleccionar cliente',
+  currentCustomer: 'Cliente actual',
+  noCustomerAccess: 'No tienes permiso para consultar los clientes.',
+  searchCustomer: 'Buscar cliente',
+  customersFailed: 'No pudimos cargar los clientes.',
+  customerSearchPlaceholder: 'Busca por nombre, documento o teléfono',
+  catalogItem: 'Producto del catálogo',
+  selectItem: 'Seleccionar artículo',
+  currentItem: 'Artículo actual',
+  noCatalogAccess: 'No tienes permiso para consultar el catálogo.',
+  outOfStock: '{{name}} (sin existencias)',
+  searchFor: 'Buscar {{what}}',
+  searchCatalog: 'Buscar en el catálogo...',
+  catalogFailed: 'No pudimos cargar el catálogo.',
+} as const

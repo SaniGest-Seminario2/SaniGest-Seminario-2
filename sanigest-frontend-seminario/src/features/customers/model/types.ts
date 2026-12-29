@@ -1,3 +1,5 @@
+import { translator } from '@/shared/i18n'
+
 export type CustomerType = 'INDIVIDUAL' | 'LEGAL_ENTITY'
 export type FiscalReceiptType = 'FINAL_CONSUMER' | 'TAX_CREDIT' | 'SPECIAL_REGIME' | 'GOVERNMENTAL'
 export type PaymentTerm = 'CASH' | 'CREDIT' | 'BOTH'
@@ -93,7 +95,7 @@ export type CustomerListParams = {
  * `q` busca en nombre, correo y teléfono y, si son solo dígitos, en el documento. Distingue acentos ("Angel" no
  * encuentra "Ángel"): limitación de customer-service (no hay columna normalizada). TODO(backend): búsqueda sin acentos.
  */
-export const CUSTOMER_SEARCH_PLACEHOLDER = 'Busca por nombre, documento o teléfono'
+export const CUSTOMER_SEARCH_PLACEHOLDER = translator('pickers')('customerSearchPlaceholder')
 
 export const CUSTOMER_TYPE_LABELS: Readonly<Record<CustomerType, string>> = {
   INDIVIDUAL: 'Persona física',

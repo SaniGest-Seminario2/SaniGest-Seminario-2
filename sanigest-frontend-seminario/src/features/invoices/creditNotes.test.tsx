@@ -13,8 +13,7 @@ import { NO_ADDED_TAXES } from '@/features/shared-ledger/model/addedTaxes'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { CHANGED, NOTHING_LEFT, RESTOCK_LABEL, WITHOUT_ITBIS } from './CreditNoteModal'
-import { ITBIS_NOT_RETURNED } from './CreditNotePage'
+import { CREDIT_NOTE_CHANGED as CHANGED, NOTHING_LEFT, RESTOCK_LABEL, WITHOUT_ITBIS } from './model/texts'
 import { NOTHING_TO_CREDIT, onlyLeft, type CreditNote } from './model/creditNotes'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -163,7 +162,7 @@ it('pasados 30 días devuelve solo el precio y el cliente sigue debiendo el ITBI
   await issue(dialog)
 
   await screen.findByRole('heading', { name: /^Nota de crédito NC-000001/ })
-  expect(screen.getByText(ITBIS_NOT_RETURNED)).toBeTruthy()
+  expect(screen.getByText('No se devuelve: la factura tenía más de 30 días')).toBeTruthy()
   await userEvent.click(screen.getByRole('link', { name: 'Volver a la factura' }))
   await waitFor(() => expect(indicator('Acreditado')).toBe('RD$ 700.00'))
   expect(screen.queryByText('Anulada')).toBeNull()

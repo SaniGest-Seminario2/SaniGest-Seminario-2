@@ -9,25 +9,23 @@ import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { translator } from '@/shared/i18n'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, CheckboxField, Modal, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
 import { useCreateCreditNoteMutation, useGetCreditNotesQuery, useGetInvoiceQuery } from './api/invoicesApi'
 import {
-  creditNoteSchema, creditPreview, excludesItbis, hasItbis, ITBIS_DAYS, NOTHING_TO_CREDIT, quantitiesLeft, REASON_MAX, toCreditNoteRequest,
+  creditNoteSchema, creditPreview, excludesItbis, hasItbis, NOTHING_TO_CREDIT, quantitiesLeft, REASON_MAX, toCreditNoteRequest,
   type CreateCreditNoteRequest, type CreditNote, type CreditNoteFormValues,
 } from './model/creditNotes'
 import type { InvoiceDetail } from './model/types'
 import styles from './CreditNotes.module.css'
+import { RESTOCK_LABEL, CREDIT_NOTE_CHANGED as CHANGED, CREDIT_NOTE_UNCERTAIN as UNCERTAIN, WITHOUT_ITBIS, NOTHING_LEFT } from './model/texts'
 
-export const CREDIT_NOTE_TITLE = 'Nota de crédito'
-export const RESTOCK_LABEL = 'La mercancía vuelve al inventario'
-export const CHANGED = 'La factura cambió. Revisa los datos y vuelve a emitir la nota.'
-export const UNCERTAIN = 'No se pudo confirmar si la nota se emitió. Reintenta: no se duplicará.'
-export const WITHOUT_ITBIS =
-  `La factura tiene más de ${ITBIS_DAYS} días: la nota devuelve solo el precio, sin el ITBIS, como exige la DGII.`
-export const NOTHING_LEFT = 'Ya se acreditaron todos los artículos de esta factura.'
+const t = translator('invoices')
+const common = translator('common')
+const doc = translator('documents')
 
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
 
@@ -37,7 +35,7 @@ type Props = { invoice: InvoiceDetail; onIssued: (note: CreditNote) => void }
 export function CreditNoteModal({ open, onClose, ...props }: Props & { open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
-    <Modal open={open} title={`${CREDIT_NOTE_TITLE} · ${props.invoice.number}`} onClose={onClose} busy={busy} wide>
+    <Modal open={open} title={t('creditNoteFor', { number: props.invoice.number })} onClose={onClose} busy={busy} wide>
       {open && <Body {...props} onClose={onClose} onBusy={setBusy} />}
     </Modal>
   )
@@ -54,8 +52,8 @@ function Body(props: BodyProps) {
   if (!error) return <Spinner />
   return (
     <Alert variant="error">
-      <p>No se pudieron cargar las notas anteriores.</p>
-      <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+      <p>{t('notesFailed')}</p>
+      <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
     </Alert>
   )
 }
@@ -128,55 +126,55 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
 
   // Una nota tardía no devuelve el ITBIS: la factura puede quedar con total y sin nada que acreditar.
   if (left.every((quantity) => quantity === '0')) {
-    return <><Alert variant="info">{NOTHING_LEFT}</Alert><Actions><Button variant="secondary" onClick={onClose}>Cerrar</Button></Actions></>
+    return <><Alert variant="info">{NOTHING_LEFT}</Alert><Actions><Button variant="secondary" onClick={onClose}>{common('close')}</Button></Actions></>
   }
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate className={styles.form}>
       {notice && (
         <Alert variant={notice.text === CHANGED ? 'info' : 'error'}>
           <p>{notice.text}</p>
-          {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateCreditNoteRequest)}>Reintentar</Button>}
+          {notice.retry && <Button variant="link" disabled={saving} onClick={() => void submit(notice.retry as CreateCreditNoteRequest)}>{common('retry')}</Button>}
         </Alert>
       )}
       {excludesItbis(invoice) && hasItbis(invoice.lines) && <Alert variant="info">{WITHOUT_ITBIS}</Alert>}
       <div className={styles.linesHeader}>
-        <p>Indica cuánto se acredita de cada línea.</p>
+        <p>{t('creditPrompt')}</p>
         <Button variant="link" onClick={() => left.forEach((quantity, i) =>
-          setValue(`lines.${i}.quantity`, quantity === '0' ? '' : quantity, { shouldValidate: true, shouldDirty: true }))}>Acreditar todo</Button>
+          setValue(`lines.${i}.quantity`, quantity === '0' ? '' : quantity, { shouldValidate: true, shouldDirty: true }))}>{t('creditAll')}</Button>
       </div>
       {invoice.lines.map((line, i) => (
         <TextField key={i} label={line.productName} inputMode="decimal" autoComplete="off" disabled={left[i] === '0'} placeholder="0"
-          hint={left[i] === '0' ? 'Ya se acreditó completa.' : `Quedan ${formatQuantity(left[i])} de ${formatQuantity(line.quantity)} · ${formatMoney(line.unitPrice)} c/u`}
+          hint={left[i] === '0' ? t('fullyCredited') : t('leftToCredit', { left: formatQuantity(left[i]), total: formatQuantity(line.quantity), price: formatMoney(line.unitPrice) })}
           error={errors.lines?.[i]?.quantity?.message} {...register(`lines.${i}.quantity`)} />
       ))}
-      <TextAreaField label="Motivo" required maxLength={REASON_MAX} rows={2} placeholder="Ej.: mercancía defectuosa"
+      <TextAreaField label={doc('reason')} required maxLength={REASON_MAX} rows={2} placeholder={t('reasonPlaceholder')}
         error={errors.reason?.message} {...register('reason')} />
       {hasProducts && <CheckboxField label={RESTOCK_LABEL} {...register('restock')} />}
-      <dl className={styles.preview} aria-label="Resumen de la nota" aria-live="polite">
+      <dl className={styles.preview} aria-label={t('noteSummary')} aria-live="polite">
         <div><dt>ITBIS</dt><dd>{formatMoney(totals.itbis)}</dd></div>
-        {hasAddedTaxes(taxes) && <div><dt>Propina y otros impuestos</dt><dd>{formatMoney(addedTaxes(taxes))}</dd></div>}
-        <div className={styles.total}><dt>Total de la nota</dt><dd>{formatMoney(totals.total)}</dd></div>
-        <div><dt>Baja el saldo pendiente</dt><dd>{formatMoney(applied)}</dd></div>
-        <div><dt>Se devuelve al cliente</dt><dd>{formatMoney(refund)}</dd></div>
+        {hasAddedTaxes(taxes) && <div><dt>{t('tipAndTaxes')}</dt><dd>{formatMoney(addedTaxes(taxes))}</dd></div>}
+        <div className={styles.total}><dt>{doc('noteTotal')}</dt><dd>{formatMoney(totals.total)}</dd></div>
+        <div><dt>{t('reducesBalance')}</dt><dd>{formatMoney(applied)}</dd></div>
+        <div><dt>{t('returnedToCustomer')}</dt><dd>{formatMoney(refund)}</dd></div>
       </dl>
       {refunds && (
         <fieldset className={styles.refund}>
-          <legend>Devolución del dinero</legend>
-          <SelectField label="Método" required options={METHOD_OPTIONS} error={errors.refundMethod?.message} {...register('refundMethod')} />
+          <legend>{doc('refund')}</legend>
+          <SelectField label={t('method')} required options={METHOD_OPTIONS} error={errors.refundMethod?.message} {...register('refundMethod')} />
           <Controller control={control} name="refundAccount" render={({ field, fieldState }) => (
             <AccountField method={method} {...field} error={fieldState.error?.message}
               onSuggest={(id) => setValue('refundAccount', id, { shouldValidate: id !== '' })} />
           )} />
           {takesReference(method) && (
-            <TextField label="Referencia" required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
-              hint={needsReference ? 'Número de la transferencia o del cheque.' : undefined} error={errors.refundReference?.message}
+            <TextField label={t('reference')} required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off"
+              hint={needsReference ? doc('referenceHint') : undefined} error={errors.refundReference?.message}
               {...register('refundReference')} />
           )}
         </fieldset>
       )}
       <Actions>
-        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Emitiendo…">Emitir nota de crédito</Button>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving} loadingText={t('issuing')}>{t('issueNote')}</Button>
       </Actions>
     </form>
   )

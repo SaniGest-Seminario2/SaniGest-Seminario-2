@@ -1,7 +1,11 @@
 import { useImportCustomersMutation, useLazyGetCustomersQuery } from '@/features/customers/api/customersApi'
+import { translator } from '@/shared/i18n'
+import { WALK_IN_NAME } from './walkIn'
 
-export const WALK_IN_NAME = 'Consumidor final'
-export const WALK_IN_INACTIVE = `El cliente «${WALK_IN_NAME}» está inactivo. Actívalo en Clientes o elige otro cliente.`
+const t = translator('pos')
+
+export { WALK_IN_NAME }
+export const WALK_IN_INACTIVE = t('walkInInactive', { name: WALK_IN_NAME })
 
 export const isWalkIn = (name: string) => name.trim().toLowerCase() === WALK_IN_NAME.toLowerCase()
 

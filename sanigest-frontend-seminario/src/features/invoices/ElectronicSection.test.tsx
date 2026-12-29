@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { mockActorBackend, renderAt } from '@/features/team/support/renderTeam'
 import { apiUrl, ok, server } from '@/test/server'
 import { useGetInvoiceQuery } from './api/invoicesApi'
-import { ElectronicSection, NO_FISCAL_VALUE } from './ElectronicSection'
+import { ElectronicSection } from './ElectronicSection'
 import type { InvoiceDetail } from './model/types'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -37,7 +37,7 @@ it('una rechazada explica el motivo, no muestra el sello y se reenvía', async (
   )
   renderAt('/x', '/x', <Page />)
   expect((await screen.findByRole('alert')).textContent).toContain('RNC inactivo')
-  expect(screen.getByText(NO_FISCAL_VALUE)).toBeTruthy()
+  expect(screen.getByText('Factura de prueba, sin validez fiscal')).toBeTruthy()
   expect(screen.queryByText('Código de seguridad')).toBeNull()
   expect((await screen.findByRole('link', { name: 'Corregir cliente' })).getAttribute('href')).toBe('/customers/c1/edit')
 
