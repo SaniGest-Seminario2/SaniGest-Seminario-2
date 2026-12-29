@@ -13,6 +13,11 @@ import { memberActionError } from '../model/teamErrors'
 import type { MemberAction } from '../model/memberPolicy'
 import type { MembershipBody } from '../model/types'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
+
+const t = translator('team')
+const common = translator('common')
+const doc = translator('documents')
 
 type BaseProps = {
   companyId: number
@@ -38,11 +43,11 @@ function useActionError() {
 
 /** Textos de las acciones en el detalle (los de la maqueta: la baja se llama "Retirar acceso"). */
 const MEMBER_ACTION_LABELS: Record<MemberAction, string> = {
-  changeRole: 'Cambiar rol',
-  suspend: 'Suspender',
-  reactivate: 'Reactivar',
-  remove: 'Retirar acceso',
-  transferOwnership: 'Transferir propiedad',
+  changeRole: t('changeRole'),
+  suspend: t('suspend'),
+  reactivate: t('reactivate'),
+  remove: t('removeAccess'),
+  transferOwnership: t('transferOwnership'),
 }
 
 /** `<dialog id="detalle">` de la maqueta: datos del miembro y, debajo, sus acciones según la política. */
@@ -59,21 +64,21 @@ export function MemberDetailModal({ companyId, member, display, actions, onActio
           {actions.map((action) => (
             <Button key={action} variant="secondary" onClick={() => onAction(action)}>{MEMBER_ACTION_LABELS[action]}</Button>
           ))}
-          <Button variant="secondary" onClick={onClose}>Cerrar</Button>
+          <Button variant="secondary" onClick={onClose}>{common('close')}</Button>
         </Actions>
       )}>
       {error ? (
         <Alert variant="error">
-          <p>{getErrorMessage(error, { 404: 'Este miembro ya no pertenece a la empresa.' })}</p>
-          <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+          <p>{getErrorMessage(error, { 404: t('notMember') })}</p>
+          <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
         </Alert>
       ) : isFetching && !data ? <Spinner /> : (
         <DetailList items={[
-          { label: 'Correo', value: current.email },
-          { label: 'Rol', value: <RoleBadge role={current.role} /> },
-          { label: 'Estado', value: <MembershipStatusBadge status={current.status} /> },
-          { label: 'Ingreso', value: formatDateTime(current.joinedAt) },
-          { label: 'Última actualización', value: formatDateTime(current.updatedAt) },
+          { label: common('emailShort'), value: current.email },
+          { label: common('role'), value: <RoleBadge role={current.role} /> },
+          { label: doc('status'), value: <MembershipStatusBadge status={current.status} /> },
+          { label: t('joined'), value: formatDateTime(current.joinedAt) },
+          { label: t('lastUpdate'), value: formatDateTime(current.updatedAt) },
         ]} />
       )}
     </Modal>
@@ -94,22 +99,22 @@ export function ChangeRoleModal({ companyId, member, display, onClose, roles, on
     clear()
     try {
       await changeRole({ companyId, userId: member.userId, role }).unwrap()
-      onDone('Rol actualizado')
+      onDone(t('roleUpdated'))
     } catch (caught) {
       fail(caught)
     }
   }
 
   return (
-    <Modal open title="Cambiar rol" onClose={onClose} busy={isLoading}>
+    <Modal open title={t('changeRole')} onClose={onClose} busy={isLoading}>
       <form onSubmit={(event) => { event.preventDefault(); void submit() }} style={{ display: 'grid', gap: 16 }}>
         {error && <Alert variant="error">{error}</Alert>}
-        <p style={{ margin: 0 }}>{display.name} · Rol actual: {ROLE_LABELS[member.role]}</p>
-        <SelectField label="Nuevo rol" required value={role} onChange={(event) => setRole(event.target.value as Role)}
+        <p style={{ margin: 0 }}>{t('currentRole', { name: display.name, role: ROLE_LABELS[member.role] })}</p>
+        <SelectField label={t('newRole')} required value={role} onChange={(event) => setRole(event.target.value as Role)}
           options={options.map((value) => ({ value, label: ROLE_LABELS[value] }))} disabled={isLoading} />
         <Actions>
-          <Button variant="secondary" onClick={onClose} disabled={isLoading}>Cancelar</Button>
-          <Button type="submit" loading={isLoading} disabled={!role}>Guardar</Button>
+          <Button variant="secondary" onClick={onClose} disabled={isLoading}>{common('cancel')}</Button>
+          <Button type="submit" loading={isLoading} disabled={!role}>{common('save')}</Button>
         </Actions>
       </form>
     </Modal>
@@ -120,16 +125,16 @@ type StatusKind = 'suspend' | 'reactivate' | 'remove'
 
 const STATUS_COPY: Record<StatusKind, { title: string; confirm: string; done: string; danger: boolean; text: (name: string) => string }> = {
   suspend: {
-    title: 'Suspender miembro', confirm: 'Suspender', done: 'Miembro suspendido', danger: false,
-    text: (name) => `${name} no podrá acceder a la empresa hasta que lo reactives.`,
+    title: t('suspendMember'), confirm: t('suspend'), done: t('memberSuspended'), danger: false,
+    text: (name) => t('suspendText', { name }),
   },
   reactivate: {
-    title: 'Reactivar miembro', confirm: 'Reactivar', done: 'Miembro reactivado', danger: false,
-    text: (name) => `${name} volverá a tener acceso a la empresa con su rol actual.`,
+    title: t('reactivateMember'), confirm: t('reactivate'), done: t('memberReactivated'), danger: false,
+    text: (name) => t('reactivateText', { name }),
   },
   remove: {
-    title: 'Retirar acceso', confirm: 'Retirar acceso', done: 'Acceso retirado', danger: true,
-    text: (name) => `${name} perderá el acceso a la empresa. Se conserva la cuenta personal y el historial de operaciones. Para que vuelva, tendrás que invitarlo de nuevo.`,
+    title: t('removeAccess'), confirm: t('removeAccess'), done: t('accessRemoved'), danger: true,
+    text: (name) => t('removeText', { name }),
   },
 }
 

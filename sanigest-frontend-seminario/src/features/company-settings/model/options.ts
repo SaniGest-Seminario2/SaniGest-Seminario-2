@@ -1,31 +1,34 @@
 import { translator } from '@/shared/i18n'
 import type { SelectOption } from '@/shared/ui'
 import { trimPercent } from '@/shared/lib/businessDate'
-import { ITBIS_RATES, type FISCAL_YEAR_START_MONTHS, type INVOICING_MODES, type ReceiptType } from './types'
+import { monthName } from '@/shared/lib/monthName'
+import { FISCAL_YEAR_START_MONTHS, ITBIS_RATES, type INVOICING_MODES, type ReceiptType } from './types'
+
+const t = translator('company')
+const doc = translator('documents')
 
 const common = translator('common')
 
 /** Textos de las opciones: los de la maqueta (pages/empresas.html, data-panel="configuracion"). */
 
-export const LANGUAGE_OPTIONS: SelectOption[] = [{ value: 'es-DO', label: 'Español' }]
+export const LANGUAGE_OPTIONS: SelectOption[] = [{ value: 'es-DO', label: t('spanish') }]
 
-const MONTH_LABELS: Record<(typeof FISCAL_YEAR_START_MONTHS)[number], string> = { 1: 'Enero', 4: 'Abril', 7: 'Julio', 10: 'Octubre' }
-export const FISCAL_YEAR_OPTIONS: SelectOption[] = Object.entries(MONTH_LABELS).map(([value, label]) => ({ value, label }))
+export const FISCAL_YEAR_OPTIONS: SelectOption[] = FISCAL_YEAR_START_MONTHS.map((month) => ({ value: String(month), label: monthName(month) }))
 
 export const ITBIS_OPTIONS: SelectOption[] = ITBIS_RATES.map((value) => ({ value, label: `${trimPercent(value)}%` }))
 
 const INVOICING_LABELS: Record<(typeof INVOICING_MODES)[number], string> = {
-  UNSET: 'Por configurar', ELECTRONIC: 'Electrónica', TRADITIONAL: 'Tradicional',
+  UNSET: t('invoicing_UNSET'), ELECTRONIC: t('invoicing_ELECTRONIC'), TRADITIONAL: t('invoicing_TRADITIONAL'),
 }
 export const INVOICING_OPTIONS: SelectOption[] = Object.entries(INVOICING_LABELS).map(([value, label]) => ({ value, label }))
 
 export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
-  B01: 'Crédito fiscal', B02: 'Consumo', B14: 'Regímenes especiales', B15: 'Gubernamental',
+  B01: doc('receiptType_CREDITO_FISCAL'), B02: t('consumer'), B14: doc('receiptType_REGIMEN_ESPECIAL'), B15: doc('receiptType_GUBERNAMENTAL'),
 }
 
 /** Decimales de las cantidades: los que admite el contrato (0–4). */
 export const QUANTITY_DECIMALS_OPTIONS: SelectOption[] = [0, 1, 2, 3, 4].map((n) => ({
-  value: String(n), label: n === 0 ? 'Sin decimales' : `${n} ${n === 1 ? 'decimal' : 'decimales'}`,
+  value: String(n), label: n === 0 ? t('noDecimals') : t('nDecimals', { count: n }),
 }))
 
 /** Plazos de crédito habituales, los mismos de los proveedores. */

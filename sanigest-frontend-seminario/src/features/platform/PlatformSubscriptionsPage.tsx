@@ -2,6 +2,7 @@ import { useLocation, useSearchParams } from 'react-router'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { formatDate } from '@/shared/lib/formatDate'
 import { LinkButton, PageHeader, Tabs, type Column } from '@/shared/ui'
 import { ACTIVITY, NAME, PLAN, STATUS } from './companyColumns'
@@ -9,15 +10,18 @@ import { PAYMENT_COLUMNS } from './paymentColumns'
 import { useGetPlatformCompaniesQuery, useGetPlatformPaymentsQuery } from './platformApi'
 import { SITUATIONS, type PlatformCompany, type PlatformPayment, type Situation } from './types'
 
+const t = translator('platform')
+const common = translator('common')
+
 const PATH = '/platform/subscriptions'
 const RESULTS = ['APPROVED', 'DECLINED'] as const
 type Result = (typeof RESULTS)[number]
 
 const TABS: Readonly<Record<Situation, { label: string; date?: string; empty: string }>> = {
-  TRIAL_ENDING: { label: 'Pruebas por vencer', date: 'Termina la prueba', empty: 'Ninguna prueba termina en los próximos 7 días.' },
-  RENEWAL_FAILED: { label: 'Renovaciones fallidas', date: 'Queda en solo lectura', empty: 'No hay renovaciones rechazadas sin pagar.' },
-  CANCELLATION: { label: 'Cancelaciones', date: 'Fin de lo pagado', empty: 'Ninguna empresa ha cancelado su renovación.' },
-  COMPLIMENTARY: { label: 'Pro sin costo', empty: 'Ninguna empresa usa Pro sin costo.' },
+  TRIAL_ENDING: { label: t('endingTrials'), date: t('trialEndsOn'), empty: t('noEndingTrials') },
+  RENEWAL_FAILED: { label: t('failedRenewals'), date: t('becomesReadOnly'), empty: t('noFailedRenewals') },
+  CANCELLATION: { label: t('cancellations'), date: t('paidUntil'), empty: t('noCancellations') },
+  COMPLIMENTARY: { label: t('freePro'), empty: t('noFreePro') },
 }
 
 /** Los cobros y las suscripciones que conviene revisar. La pestaña va en `?view=`. */
@@ -26,9 +30,9 @@ export function PlatformSubscriptionsPage() {
   const view = SITUATIONS.find((s) => s === params.get('view'))
   return (
     <>
-      <PageHeader title="Suscripciones y cobros" description="Lo que se ha cobrado y las empresas que conviene revisar." />
-      <Tabs label="Suscripciones y cobros" items={[
-        { to: PATH, label: 'Cobros', active: view === undefined },
+      <PageHeader title={t('subscriptions')} description={t('subscriptionsText')} />
+      <Tabs label={t('subscriptions')} items={[
+        { to: PATH, label: t('payments'), active: view === undefined },
         ...SITUATIONS.map((s) => ({ to: `${PATH}?view=${s}`, label: TABS[s].label, active: s === view })),
       ]}>
         {view === undefined ? <Payments /> : <Companies key={view} situation={view} />}
@@ -39,7 +43,7 @@ export function PlatformSubscriptionsPage() {
 
 const [DATE, ...REST] = PAYMENT_COLUMNS.map((column): Column<PlatformPayment> => ({ ...column, render: (p) => column.render(p.payment) }))
 const COLUMNS: readonly Column<PlatformPayment>[] = [
-  DATE, { key: 'company', header: 'Empresa', render: (p) => p.companyName }, ...REST,
+  DATE, { key: 'company', header: t('company'), render: (p) => p.companyName }, ...REST,
 ]
 
 function Payments() {
@@ -48,10 +52,10 @@ function Payments() {
     { page: list.page, size: 20, result: list.status }, { refetchOnMountOrArgChange: true })
   return (
     <ListPanel
-      caption="Cobros"
+      caption={t('payments')}
       filter={{
-        label: 'Resultado', value: list.status ?? '',
-        options: [{ value: '', label: 'Todos' }, { value: 'APPROVED', label: 'Aprobados' }, { value: 'DECLINED', label: 'Rechazados' }],
+        label: t('result'), value: list.status ?? '',
+        options: [{ value: '', label: common('all') }, { value: 'APPROVED', label: t('approvedOnes') }, { value: 'DECLINED', label: t('declinedOnes') }],
         onChange: (value) => list.setStatus(value === '' ? undefined : (value as Result)),
       }}
       columns={COLUMNS}
@@ -61,10 +65,10 @@ function Payments() {
       errorMessage={error ? getErrorMessage(error) : null}
       onRetry={() => void refetch()}
       onPageChange={list.setPage}
-      emptyText="Aún no hay cobros."
-      noResultsText="No hay cobros para mostrar"
+      emptyText={t('noPayments')}
+      noResultsText={t('noPaymentsToShow')}
       filtered={list.hasFilters}
-      noun="cobros"
+      noun={t('paymentNoun')}
       showTotal
     />
   )
@@ -86,12 +90,12 @@ function Companies({ situation }: { situation: Situation }) {
   return (
     <ListPanel
       caption={label}
-      search={{ value: list.searchText, onChange: list.setSearchText, placeholder: 'Buscar nombre, RNC o cédula', label: 'Buscar' }}
+      search={{ value: list.searchText, onChange: list.setSearchText, placeholder: t('searchHint'), label: common('search') }}
       filter={[]}
       columns={columns}
       rowKey={(c) => String(c.companyId)}
       actions={(c) => (
-        <LinkButton to={`/platform/companies/${c.companyId}`} state={{ from: location.pathname + location.search }}>Ver ficha</LinkButton>
+        <LinkButton to={`/platform/companies/${c.companyId}`} state={{ from: location.pathname + location.search }}>{common('viewRecord')}</LinkButton>
       )}
       data={data}
       loading={isFetching}
@@ -99,9 +103,9 @@ function Companies({ situation }: { situation: Situation }) {
       onRetry={() => void refetch()}
       onPageChange={list.setPage}
       emptyText={empty}
-      noResultsText="No hay empresas para mostrar"
+      noResultsText={t('noneToShow')}
       filtered={list.hasFilters}
-      noun="empresas"
+      noun={t('companyNoun')}
       showTotal
     />
   )

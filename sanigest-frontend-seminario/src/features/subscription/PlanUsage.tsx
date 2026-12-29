@@ -1,8 +1,11 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { usePermission } from '@/features/company/usePermission'
 import { useGetInvoiceUsageQuery } from '@/features/invoices/api/invoicesApi'
+import { translator } from '@/shared/i18n'
 import type { SubscriptionBody } from './model/types'
 import styles from './subscription.module.css'
+
+const t = translator('subscription')
 
 const count = new Intl.NumberFormat('en-US')
 
@@ -10,7 +13,7 @@ function Usage({ label, used, max }: { label: string; used: number; max: number 
   return (
     <div className={styles.usage} data-full={used >= max || undefined}>
       <span>{label}</span>
-      <strong>{count.format(used)} de {count.format(max)}</strong>
+      <strong>{t('usage', { used: count.format(used), max: count.format(max) })}</strong>
       <progress aria-label={label} value={Math.min(used, max)} max={max} />
     </div>
   )
@@ -25,9 +28,9 @@ export function PlanUsage({ subscription }: { subscription: SubscriptionBody }) 
   if (!plan) return null
   return (
     <div className={styles.usages}>
-      <Usage label="Usuarios activos, sin contar un contador" used={subscription.activeUsers} max={plan.maxUsers} />
-      {invoices && <Usage label="Facturas este mes" used={invoices.used} max={plan.maxInvoicesPerMonth} />}
-      <Usage label="Preguntas al asistente este mes" used={subscription.assistantQuestionsUsed} max={plan.assistantQuestionsPerMonth} />
+      <Usage label={t('activeUsers')} used={subscription.activeUsers} max={plan.maxUsers} />
+      {invoices && <Usage label={t('invoicesThisMonth')} used={invoices.used} max={plan.maxInvoicesPerMonth} />}
+      <Usage label={t('questionsThisMonth')} used={subscription.assistantQuestionsUsed} max={plan.assistantQuestionsPerMonth} />
     </div>
   )
 }

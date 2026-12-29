@@ -11,7 +11,6 @@ import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { initialCompanySettings } from '@/features/company-settings/support/companySettingsBackend'
 import { fold, readContent, templateSheets } from '@/features/data-import/model/columns'
-import { SERIES_LABELS } from '@/features/fiscal-sequences/types'
 import { categoryLabel, conceptLabel, MANUAL_CATEGORIES } from '@/features/movements/model/serverTexts'
 import { STATEMENT_COLUMNS, statementImport } from '@/features/reconciliation/model/statementImport'
 import { calculateIt1, entriesFormValues, entriesOf, PAID_COLUMNS } from '@/features/reports/model/it1'
@@ -128,12 +127,12 @@ it.each([
   expect(leftInSpanish(allowed)).toEqual([])
 })
 
-it('el 608 está en inglés, salvo lo de Comprobantes fiscales, que aún no se tradujo', async () => {
+it('el 608 está en inglés', async () => {
   open('/reports/608')
   expect(await screen.findByRole('heading', { name: '608 for November 2026' })).toBeTruthy()
   expect(screen.getByText(/numbers? go(es)? in the file, which must be uploaded to the DGII’s Oficina Virtual by 15\/12\/2026\.$/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Tax receipts' }).getAttribute('href')).toBe('/team/receipts')
-  expect(leftInSpanish(Object.values(SERIES_LABELS))).toEqual([])
+  expect(leftInSpanish([])).toEqual([])
 })
 
 it('sin alertas ni proyección en el plan, el dashboard lo dice en inglés', async () => {

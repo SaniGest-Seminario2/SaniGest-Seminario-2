@@ -4,6 +4,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission } from '@/features/company/usePermission'
 import { useToast } from '@/shared/components/Toast'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, ConfirmDialog, DetailList, Panel, Spinner, type DetailItem } from '@/shared/ui'
@@ -14,20 +15,23 @@ import { PlanUsage } from './PlanUsage'
 import { SimulatedPaymentDialog } from './SimulatedPaymentDialog'
 import styles from './subscription.module.css'
 
+const t = translator('subscription')
+const common = translator('common')
+
 const TONES = { TRIAL: 'info', ACTIVE: 'success', PAST_DUE: 'warning', READ_ONLY: 'danger', CANCELED: 'neutral', SUSPENDED: 'danger' } as const
 
 function summary(s: SubscriptionBody): string {
   if (s.status === 'SUSPENDED') return suspendedText(s)
-  if (s.complimentary) return `SaniGest te da el plan ${PLAN_LABELS[s.plan]} sin costo. No vence y no se te cobrará.`
-  const end = formatDateTime(s.periodEnd)
+  if (s.complimentary) return t('complimentary', { plan: PLAN_LABELS[s.plan] })
+  const date = formatDateTime(s.periodEnd)
   switch (s.status) {
-    case 'TRIAL': return `Tienes el plan ${PLAN_LABELS[s.plan]} gratis hasta el ${end}. Si pagas antes, no pierdes los días restantes.`
+    case 'TRIAL': return t('trialSummary', { plan: PLAN_LABELS[s.plan], date })
     case 'ACTIVE': return s.autoRenew
-      ? `Se renueva automáticamente el ${end} con el plan ${PLAN_LABELS[s.nextPlan]}.`
-      : `Cancelaste la renovación. Puedes seguir usando SaniGest hasta el ${end}.`
-    case 'PAST_DUE': return `Venció el ${end}. Todo sigue funcionando hasta el ${formatDateTime(s.graceUntil)}.`
+      ? t('renewsOn', { date, plan: PLAN_LABELS[s.nextPlan] })
+      : t('renewalOff', { date })
+    case 'PAST_DUE': return t('pastDueSummary', { date, grace: formatDateTime(s.graceUntil) })
     case 'READ_ONLY':
-    case 'CANCELED': return 'Puedes consultar y exportar tus datos. Elige un plan para volver a crear y modificar.'
+    case 'CANCELED': return t('readOnlySummary')
   }
 }
 
@@ -42,11 +46,11 @@ export function SubscriptionTab() {
   const [toast, showToast] = useToast()
 
   if (!subscription) {
-    if (!error) return <Spinner label="Cargando suscripción…" />
+    if (!error) return <Spinner label={t('loading')} />
     return (
       <Alert variant="error">
         <p>{getErrorMessage(error)}</p>
-        <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+        <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
       </Alert>
     )
   }
@@ -67,29 +71,29 @@ export function SubscriptionTab() {
     if (!canManage || !subscription.paymentsAvailable) return null
     const label = PLAN_LABELS[plan.code]
     if (!active) {
-      return <Button onClick={() => void pay(plan.code)} loading={starting.isLoading}>Pagar plan {label}</Button>
+      return <Button onClick={() => void pay(plan.code)} loading={starting.isLoading}>{t('payPlan', { plan: label })}</Button>
     }
     const atRenewal = subscription.autoRenew && plan.code !== subscription.nextPlan && (
       <Button variant="secondary" loading={renewal.isLoading}
-        onClick={() => void changeRenewal(true, plan.code, `Tu plan será ${label} desde la próxima renovación`)}>
-        Cambiar a {label} al renovar
+        onClick={() => void changeRenewal(true, plan.code, t('planFromRenewal', { plan: label }))}>
+        {t('changeAtRenewal', { plan: label })}
       </Button>
     )
     const upgrade = plan.code === 'PRO' && subscription.upgradePrice !== null && (
       <>
         <Button onClick={() => void pay(plan.code)} loading={starting.isLoading}>
-          Pasar a {label} ahora por {formatMoney(subscription.upgradePrice)}
+          {t('upgradeNow', { plan: label, amount: formatMoney(subscription.upgradePrice) })}
         </Button>
-        <small>Pagas solo la diferencia por lo que queda del periodo. La fecha de renovación no cambia.</small>
+        <small>{t('upgradeNote')}</small>
       </>
     )
     return <>{upgrade}{atRenewal}</>
   }
 
   const details: DetailItem[] = [
-    { label: 'Plan', value: PLAN_LABELS[subscription.plan] },
-    ...(subscription.complimentary ? [] : [{ label: subscription.status === 'TRIAL' ? 'Fin de la prueba' : 'Fin del periodo', value: formatDateTime(subscription.periodEnd) },
-    { label: 'Tarjeta', value: subscription.card ? `${subscription.card.brand} terminada en ${subscription.card.last4}` : 'Sin tarjeta' }]),
+    { label: common('plan'), value: PLAN_LABELS[subscription.plan] },
+    ...(subscription.complimentary ? [] : [{ label: subscription.status === 'TRIAL' ? t('trialEnd') : t('periodEnd'), value: formatDateTime(subscription.periodEnd) },
+    { label: t('card'), value: subscription.card ? t('cardEnding', subscription.card) : t('noCard') }]),
   ]
 
   return (
@@ -97,41 +101,41 @@ export function SubscriptionTab() {
       {toast}
       <Panel className={styles.panel}>
         <div className={styles.head}>
-          <h2>Mi suscripción</h2>
+          <h2>{t('title')}</h2>
           <Badge tone={TONES[subscription.status]}>{STATUS_LABELS[subscription.status]}</Badge>
         </div>
         {subscription.paymentsAvailable || suspended
           ? <p>{summary(subscription)}</p>
-          : <Alert>El pago con tarjeta no está disponible en este momento. Mientras tanto, tu empresa sigue activa y no se te cobrará.</Alert>}
-        {!canManage && !suspended && <Alert>Solo el propietario de la empresa puede pagar o cambiar el plan.</Alert>}
-        {starting.error && <Alert variant="error">{getErrorMessage(starting.error, { 409: 'La empresa ya tiene una suscripción activa.' })}</Alert>}
-        {renewal.error && <Alert variant="error">{getErrorMessage(renewal.error, { 409: 'La suscripción ya no está activa: elige un plan y paga.' })}</Alert>}
+          : <Alert>{t('paymentsOff')}</Alert>}
+        {!canManage && !suspended && <Alert>{t('ownerOnly')}</Alert>}
+        {starting.error && <Alert variant="error">{getErrorMessage(starting.error, { 409: t('alreadyActive') })}</Alert>}
+        {renewal.error && <Alert variant="error">{getErrorMessage(renewal.error, { 409: t('notActive') })}</Alert>}
         <DetailList items={details} />
         {subscription.paymentsAvailable && <PlanUsage subscription={subscription} />}
         {canManage && active && !subscription.complimentary && (
           <div className={styles.actions}>
             {subscription.autoRenew
-              ? <Button variant="secondary" onClick={() => setCanceling(true)}>Cancelar renovación</Button>
-              : <Button loading={renewal.isLoading} onClick={() => void changeRenewal(true, subscription.nextPlan, 'Renovación reactivada')}>Reactivar renovación</Button>}
+              ? <Button variant="secondary" onClick={() => setCanceling(true)}>{t('cancelRenewal')}</Button>
+              : <Button loading={renewal.isLoading} onClick={() => void changeRenewal(true, subscription.nextPlan, t('renewalResumed'))}>{t('resumeRenewal')}</Button>}
           </div>
         )}
       </Panel>
 
       {!subscription.complimentary && !suspended && (
         <Panel className={styles.panel}>
-          <h3>Planes</h3>
+          <h3>{t('plans')}</h3>
           <PlanCards subscription={subscription} action={action} />
         </Panel>
       )}
 
       {subscription.payments.length > 0 && (
         <Panel className={styles.panel}>
-          <h3>Últimos pagos</h3>
+          <h3>{t('lastPayments')}</h3>
           <ul>
             {subscription.payments.map((payment) => (
               <li key={payment.id}>
                 {formatDateTime(payment.createdAt)} · {PLAN_LABELS[payment.plan]} · {formatMoney(payment.amount)} ·{' '}
-                {payment.approved ? 'Aprobado' : `Rechazado: ${payment.declineReason ?? 'sin detalle'}`}
+                {payment.approved ? t('approved') : t('declinedWith', { reason: payment.declineReason ?? t('noDetail') })}
               </li>
             ))}
           </ul>
@@ -140,12 +144,12 @@ export function SubscriptionTab() {
 
       {checkout?.provider === 'SIMULATED' && (
         <SimulatedPaymentDialog companyId={companyId} checkout={checkout} onClose={() => setCheckout(null)}
-          onPaid={() => { setCheckout(null); showToast('Pago aprobado: tu suscripción está activa') }} />
+          onPaid={() => { setCheckout(null); showToast(t('paid')) }} />
       )}
-      <ConfirmDialog open={canceling} title="Cancelar renovación" confirmLabel="Cancelar renovación" cancelLabel="Volver" danger
+      <ConfirmDialog open={canceling} title={t('cancelRenewal')} confirmLabel={t('cancelRenewal')} cancelLabel={common('back')} danger
         loading={renewal.isLoading} onCancel={() => setCanceling(false)}
-        description={<p>Podrás usar SaniGest hasta el {formatDateTime(subscription.periodEnd)}. Después la empresa quedará en solo lectura; no se borra nada.</p>}
-        onConfirm={() => void changeRenewal(false, subscription.nextPlan, 'Renovación cancelada')} />
+        description={<p>{t('cancelText', { date: formatDateTime(subscription.periodEnd) })}</p>}
+        onConfirm={() => void changeRenewal(false, subscription.nextPlan, t('renewalCanceled'))} />
     </>
   )
 }

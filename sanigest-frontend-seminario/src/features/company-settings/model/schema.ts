@@ -1,9 +1,14 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
+import { maxLengthMessage as max, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { translator } from '@/shared/i18n'
 import {
   FISCAL_YEAR_START_MONTHS, INVOICING_MODES, ITBIS_RATES, QUANTITY_DECIMALS, RECEIPT_TYPES, SETTINGS_SECTIONS,
   type CompanySettingsBody, type CompanySettingsSections, type SettingsSection,
 } from './types'
+
+const t = translator('company')
+const common = translator('common')
 
 /**
  * Reglas del contrato propuesto (docs/api/company-settings.md). El backend será la autoridad; estos esquemas solo
@@ -12,16 +17,14 @@ import {
  * `companySettingsSchema` es el cuerpo del PUT tal como viaja: lo que edita la pantalla y lo que usa el mock de MSW para
  * responder 400 como el servidor.
  */
-const REQUIRED = 'Es obligatorio'
-const OPTION = 'Selecciona una opción válida'
-const max = (n: number) => `Debe tener como máximo ${n} caracteres`
+const OPTION = common('invalidOption')
 
 export const PREFIX_PATTERN = /^[A-Z0-9-]+$/
-const PREFIX_MESSAGE = 'Solo letras mayúsculas, números y guion'
-const RECEIPTS_MESSAGE = `Valores permitidos: ${RECEIPT_TYPES.join(', ')}`
-const ITBIS_MESSAGE = 'Debe ser 18, 16 o 0'
-const DECIMALS_MESSAGE = 'Debe estar entre 0 y 4'
-const CREDIT_TERM_MESSAGE = 'Debe ser un número entero entre 1 y 365'
+const PREFIX_MESSAGE = t('prefixPattern')
+const RECEIPTS_MESSAGE = t('allowedValues', { values: RECEIPT_TYPES.join(', ') })
+const ITBIS_MESSAGE = t('itbisInvalid')
+const DECIMALS_MESSAGE = t('decimalsInvalid')
+const CREDIT_TERM_MESSAGE = t('termInvalid')
 
 // Vacío solo informa "Es obligatorio", no también el patrón.
 const prefix = z.string().min(1, REQUIRED).max(10, max(10))
@@ -58,7 +61,7 @@ export const companySettingsSchema = z.object({
     itbisRate: z.enum(ITBIS_RATES, { error: ITBIS_MESSAGE }),
     invoicingMode: z.enum(INVOICING_MODES, { error: OPTION }),
     enabledReceiptTypes: z.array(z.enum(RECEIPT_TYPES, { error: RECEIPTS_MESSAGE }))
-      .refine((list) => new Set(list).size === list.length, 'No repitas comprobantes'),
+      .refine((list) => new Set(list).size === list.length, t('noRepeat')),
   }),
   finance,
   inventory,

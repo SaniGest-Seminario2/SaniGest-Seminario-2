@@ -1,4 +1,7 @@
 import type { PlanCode, SubscriptionPaymentBody, SubscriptionStatus } from '@/features/subscription/model/types'
+import { translator } from '@/shared/i18n'
+
+const t = translator('platform')
 
 /** Contrato: docs/platform-panel.md del backend. Consumo y estado; nunca ventas, clientes ni facturas de una empresa. */
 
@@ -71,22 +74,12 @@ export const PLATFORM_STATUSES = ['ACTIVE', 'TRIAL', 'PAST_DUE', 'READ_ONLY', 'C
 
 /** Como las ve SaniGest: "Solo lectura" es lo que le pasa a la empresa; aquí interesa que venció. */
 export const PLATFORM_STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
-  ACTIVE: 'Activa', TRIAL: 'En prueba', PAST_DUE: 'Pago pendiente', READ_ONLY: 'Vencida', CANCELED: 'Cancelada',
-  SUSPENDED: 'Suspendida',
+  ACTIVE: t('active'), TRIAL: t('inTrial'), PAST_DUE: t('pastDue'), READ_ONLY: t('expired'), CANCELED: t('canceled'),
+  SUSPENDED: t('suspended'),
 }
 
-export const ACTION_LABELS: Readonly<Record<PlatformActionCode, string>> = {
-  SUMMARY_VIEWED: 'Vio el resumen',
-  COMPANIES_VIEWED: 'Vio la lista de empresas',
-  COMPANY_OPENED: 'Abrió la ficha de',
-  PAYMENTS_VIEWED: 'Vio los cobros',
-  ACCESSES_VIEWED: 'Vio este registro',
-  COMPLIMENTARY_GRANTED: 'Dio Pro sin costo a',
-  COMPLIMENTARY_REVOKED: 'Quitó Pro sin costo a',
-  TRIAL_EXTENDED: 'Extendió la prueba de',
-  COMPANY_SUSPENDED: 'Suspendió a',
-  COMPANY_REACTIVATED: 'Reactivó a',
-}
+export const actionText = ({ action, companyName }: Pick<PlatformAccessEntry, 'action' | 'companyName'>) =>
+  t(`action_${action}`, { company: companyName ?? '' }).trim()
 
 export const REASON_MIN = 5
 export const REASON_MAX = 200

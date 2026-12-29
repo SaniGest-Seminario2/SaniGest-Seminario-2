@@ -1,4 +1,7 @@
+import { translator } from '@/shared/i18n'
 import type { SelectOption } from '@/shared/ui'
+
+const t = translator('common')
 
 /**
  * Provincias y municipios de la tabla III del formato de e-CF de la DGII, sin los distritos municipales. "Santiago" se
@@ -49,9 +52,9 @@ function options(names: readonly string[], saved: string, emptyLabel: string): S
 
 type Place = { province: string; municipality: string }
 
-export const provinceOptions = (saved: Place) => options(PROVINCES, saved.province, 'Selecciona una provincia')
+export const provinceOptions = (saved: Place) => options(PROVINCES, saved.province, t('selectProvince'))
 
 /** Los de la provincia elegida. El municipio guardado solo se añade con su propia provincia. */
 export const municipalityOptions = (province: string, saved: Place) => options(
   PLACES[province] ?? [], province === saved.province ? saved.municipality : '',
-  province === '' ? 'Elige antes la provincia' : 'Selecciona un municipio')
+  province === '' ? t('provinceFirst') : t('selectMunicipality'))
