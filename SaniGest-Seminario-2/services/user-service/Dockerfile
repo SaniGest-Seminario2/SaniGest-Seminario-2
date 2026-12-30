@@ -35,6 +35,8 @@ COPY libraries/analytics-contract ./libraries/analytics-contract
 RUN mvn -B -ntp -f libraries/analytics-contract/pom.xml install -DskipTests
 COPY libraries/assistant-contract ./libraries/assistant-contract
 RUN mvn -B -ntp -f libraries/assistant-contract/pom.xml install -DskipTests
+COPY libraries/document-contract ./libraries/document-contract
+RUN mvn -B -ntp -f libraries/document-contract/pom.xml install -DskipTests
 
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests

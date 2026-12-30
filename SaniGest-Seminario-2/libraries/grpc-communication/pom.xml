@@ -83,6 +83,11 @@
             <artifactId>assistant-contract</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>document-contract</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
     </dependencies>
     <build>
         <plugins>

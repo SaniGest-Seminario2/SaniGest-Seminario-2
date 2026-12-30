@@ -66,6 +66,14 @@ services:
     image: ${IMAGE_REGISTRY}/sanigest-assistant-service:${IMAGE_TAG}
     mem_limit: 256m
 
+  # Idle it uses about 150 MB. The limit is for a report of 200 pages (800 MB), one at a time.
+  document-service:
+    pull_policy: always
+    image: ${IMAGE_REGISTRY}/sanigest-document-service:${IMAGE_TAG}
+    mem_limit: 1g
+    environment:
+      DOCUMENT_MAX_PARALLEL: 1
+
   analytics-db:
     mem_limit: 256m
 

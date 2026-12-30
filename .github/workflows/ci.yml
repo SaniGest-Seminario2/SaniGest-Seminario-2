@@ -34,6 +34,7 @@ jobs:
       java: ${{ steps.areas.outputs.java }}
       analytics: ${{ steps.areas.outputs.analytics }}
       assistant: ${{ steps.areas.outputs.assistant }}
+      document: ${{ steps.areas.outputs.document }}
       frontend: ${{ steps.areas.outputs.frontend }}
     steps:
       - name: Check out the repository
@@ -200,6 +201,29 @@ jobs:
         uses: ./.github/actions/python-service
         with:
           service: assistant-service
+
+  document:
+    name: Document service
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.document != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The same ones as in its Dockerfile.
+      - name: Install the text libraries and the font
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-inter
+
+      - name: Lint and test
+        uses: ./.github/actions/python-service
+        with:
+          service: document-service
 
   frontend:
     name: Frontend

@@ -10,7 +10,7 @@
 #   - PLATFORM_ADMIN role and amr claim (platform panel);
 #   - service client scopes sanigest.user.delegated, sanigest.company.delegated, sanigest.customer.delegated,
 #     sanigest.purchasing.delegated, sanigest.catalog.delegated, sanigest.billing.delegated,
-#     sanigest.analytics.delegated and sanigest.assistant.delegated
+#     sanigest.analytics.delegated, sanigest.assistant.delegated and sanigest.document.internal
 #     with their audience mapper;
 #   - confidential clients per service (client credentials) sanigest-gateway-service, sanigest-company-service,
 #     sanigest-customer-service, sanigest-purchasing-service, sanigest-catalog-service, sanigest-billing-service,
@@ -41,6 +41,7 @@ CATALOG_SERVICE_AUDIENCE=${CATALOG_SERVICE_AUDIENCE:-sanigest-catalog-service}
 BILLING_SERVICE_AUDIENCE=${BILLING_SERVICE_AUDIENCE:-sanigest-billing-service}
 ANALYTICS_SERVICE_AUDIENCE=${ANALYTICS_SERVICE_AUDIENCE:-sanigest-analytics-service}
 ASSISTANT_SERVICE_AUDIENCE=${ASSISTANT_SERVICE_AUDIENCE:-sanigest-assistant-service}
+DOCUMENT_SERVICE_AUDIENCE=${DOCUMENT_SERVICE_AUDIENCE:-sanigest-document-service}
 GATEWAY_CLIENT_ID=${GATEWAY_SERVICE_CLIENT_ID:-sanigest-gateway-service}
 COMPANY_CLIENT_ID=${COMPANY_SERVICE_CLIENT_ID:-sanigest-company-service}
 CUSTOMER_CLIENT_ID=${CUSTOMER_SERVICE_CLIENT_ID:-sanigest-customer-service}
@@ -58,6 +59,8 @@ CATALOG_SCOPE=sanigest.catalog.delegated
 BILLING_SCOPE=sanigest.billing.delegated
 ANALYTICS_SCOPE=sanigest.analytics.delegated
 ASSISTANT_SCOPE=sanigest.assistant.delegated
+# Without "delegated": it receives no user. It calls nobody either, so it has no client of its own.
+DOCUMENT_SCOPE=sanigest.document.internal
 WAIT_SECONDS=${KEYCLOAK_WAIT_SECONDS:-180}
 MIN_SECRET_LENGTH=32
 
@@ -418,9 +421,10 @@ main() {
   ensure_service_scope "$BILLING_SCOPE" "$BILLING_SERVICE_AUDIENCE"
   ensure_service_scope "$ANALYTICS_SCOPE" "$ANALYTICS_SERVICE_AUDIENCE"
   ensure_service_scope "$ASSISTANT_SCOPE" "$ASSISTANT_SERVICE_AUDIENCE"
+  ensure_service_scope "$DOCUMENT_SCOPE" "$DOCUMENT_SERVICE_AUDIENCE"
   ensure_service_client "$GATEWAY_CLIENT_ID" GATEWAY_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
     "$CUSTOMER_SCOPE" "$PURCHASING_SCOPE" "$CATALOG_SCOPE" "$BILLING_SCOPE" "$ANALYTICS_SCOPE" \
-    "$ASSISTANT_SCOPE"
+    "$ASSISTANT_SCOPE" "$DOCUMENT_SCOPE"
   ensure_service_client "$COMPANY_CLIENT_ID" COMPANY_SERVICE_CLIENT_SECRET basic "$USER_SCOPE"
   ensure_service_client "$CUSTOMER_CLIENT_ID" CUSTOMER_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE"
   ensure_service_client "$PURCHASING_CLIENT_ID" PURCHASING_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \

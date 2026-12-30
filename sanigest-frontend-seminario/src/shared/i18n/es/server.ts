@@ -137,6 +137,8 @@ export default {
   fileMismatch: 'El contenido no corresponde a un PDF, PNG o JPEG válido',
   fileEmpty: 'El archivo está vacío',
   fileTooLarge: 'El archivo supera el máximo de {{max}} MB',
+  documentTooManyPages: 'El documento supera el máximo de {{max}} páginas',
+  documentTooLarge: 'El documento supera el máximo de {{max}} MB de datos',
   exportTooLarge: 'Hay {{total}} movimientos y el máximo para exportar es {{max}}. Acota el período.',
 
   // Cash register

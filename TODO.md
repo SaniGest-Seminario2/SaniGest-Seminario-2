@@ -74,7 +74,7 @@ Choose the stack in [Technology per service](#technology-per-service). Copy the 
 - `gateway-service`: gRPC client configuration and controllers
 - `services/gateway-service/src/test/.../e2e/E2EStack.java`
 
-Next free ports (confirm in `compose.yml`): accounting 8093 / gRPC 50059, payroll 8094 / 50060, document 8095 / 50061.
+Next free ports (confirm in `compose.yml`): accounting 8093 / gRPC 50059, payroll 8094 / 50060.
 
 ---
 
@@ -105,7 +105,7 @@ Next free ports (confirm in `compose.yml`): accounting 8093 / gRPC 50059, payrol
 | Fixed assets | accounting-service, package `assets` | Assets, depreciation, disposals | Missing |
 | Budgets and cost centers | accounting-service, package `budget` | Budgets, cost centers, budget vs. actual | Missing |
 | HR and payroll | **payroll-service** (new) | Employees, contracts, attendance, leave, payroll, TSS, IR-3, severance | Missing |
-| Documents | **document-service** (new) | PDF and Excel rendering, files, versions, retention | Missing |
+| Documents | **document-service** | PDF and Excel rendering, **files, versions, retention** | Exists; bold is new |
 | Notifications | notification-service | Emails, **in-app notifications, preferences** | Partial |
 | Analytics | analytics-service | Dashboard read models, forecast, alerts | Exists |
 | Assistant | assistant-service | Questions over company data | Exists |
@@ -554,7 +554,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - They run against the full stack with the demo data, in their own workflow. Select by role and visible name, not by CSS class.
   - Done when: the 6 operations pass in the 4 combinations, 3 times in a row without retries, and a failure uploads video and trace.
   - Done: `sanigest-frontend-seminario/browser-tests` (its README explains how to run them) and the workflow `browser-tests.yml`: every night, by hand and on the pull requests that touch them. They have their own user and company, which `dev-seed` creates with `DEV_SEED_HISTORY=false`.
-- [ ] **FND-06 · document-service: PDF and Excel** · M · new service, gateway · Needs: STK-04
+- [x] **FND-06 · document-service: PDF and Excel** · M · new service, gateway · Needs: STK-04
   - First part of the service, in Python, with the new microservice checklist. No storage yet (`DOC-01`).
   - **gRPC** `RenderDocument(company_id, template, language, format, data_json)` → stream of bytes with name and content type. Only internal services can call it. Templates: `invoice`, `quote`, `purchase-order`, `statement`, `report-table`. Limits: 5 MB of data, 200 pages, 30 seconds.
   - Whoever owns the data checks the permission and sends only what that role may see: this service does not know roles.
@@ -562,6 +562,8 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Excel: amounts as numbers and dates as dates, not text; a value that starts with `=`, `+`, `-` or `@` is written as text (formula injection).
   - Escape all data in templates and do not let a template load external addresses or local files.
   - Done when: the "Invoice" golden case comes out as PDF and `.xlsx` in both languages with total 108,324.00, a customer named `<script>` prints as text, and an external image in the data is not requested.
+  - Done: `services/document-service` (its README explains how to call it) and `GET /companies/{companyId}/invoices/{invoiceId}/file?format=PDF|TICKET|XLSX` in the gateway. Tax invoices are always requested in Spanish.
+  - Still to come: the download buttons on the invoice screen, and the company's logo, which SaniGest does not store yet: the templates already accept it.
 - [ ] **FND-05 · Automated end-to-end scenario** · M · Needs: none
   - Extend `SaniGestFullStackE2ETest` with the flow in section 5 and the golden figures that already apply: invoice, collection, 606, 607 and IT-1. It needs purchasing, catalog, billing and customer in `E2EStack` and in `e2e.yml`; today it only starts user, company, notification and gateway.
   - Watch the time: today it takes 6 to 7 minutes and its limit in CI is 45.

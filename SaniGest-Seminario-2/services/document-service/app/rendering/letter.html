@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head><meta charset="utf-8"><title>{{ d.file_name }}</title><style>{{ css }}
+@page { @bottom-left { content: "{{ d.issuer.name | css }}"; } @bottom-right { content: "{{ t.page }} " counter(page) " {{ t.page_of }} " counter(pages); } }
+{% if wide %}@page { size: letter landscape; }{% endif %}</style></head>
+<body>
+<header>
+  <div class="issuer">
+    {% if d.issuer.logo %}<img class="logo" src="{{ d.issuer.logo }}" alt="">{% endif %}
+    <strong>{{ d.issuer.name }}</strong>
+    {% for line in issuer_lines %}<span>{{ line }}</span>{% endfor %}
+  </div>
+  <div class="title">
+    <h1>{{ d.title }}</h1>
+    {% if d.subtitle %}<p>{{ d.subtitle }}</p>{% endif %}
+  </div>
+</header>
+{% for notice in d.notices %}<p class="notice">{{ notice }}</p>{% endfor %}
+{% if d.party or d.facts %}
+<section class="data">
+  {% if d.party %}<div class="party">{% for f in d.party %}{% if f.label %}<span class="label">{{ f.label }}</span>{% endif %}<span{% if f.strong %} class="strong"{% endif %}>{{ f.value }}</span>{% endfor %}</div>{% endif %}
+  <dl>{% for f in d.facts %}<div><dt>{{ f.label }}</dt><dd{% if f.strong %} class="strong"{% endif %}>{{ f.value }}</dd></div>{% endfor %}</dl>
+</section>
+{% endif %}
+{% for table in d.tables %}
+{% if table.title %}<h2>{{ table.title }}</h2>{% endif %}
+<table>
+  <thead><tr>{% for c in table.columns %}<th{% if c.kind.numeric %} class="n"{% endif %}>{{ c.label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for row in table.rows %}<tr>{% for v in row %}<td{% if table.columns[loop.index0].kind.numeric %} class="n"{% elif v is long %} class="long"{% endif %}>{{ v }}</td>{% endfor %}</tr>
+    {% endfor %}
+    {% if table.totals %}<tr class="totals">{% for v in table.totals %}<td{% if table.columns[loop.index0].kind.numeric %} class="n"{% elif v is long %} class="long"{% endif %}>{{ v if v.raw else "" }}</td>{% endfor %}</tr>{% endif %}
+  </tbody>
+</table>
+{% endfor %}
+<footer>
+  {% if d.seal %}<div class="seal"><img src="{{ qr }}" alt="QR">{% for f in d.seal.details %}<span>{{ f.label }}: {{ f.value }}</span>{% endfor %}</div>{% endif %}
+  {% if d.summary %}<dl class="summary">{% for f in d.summary %}<div{% if f.strong %} class="strong"{% endif %}><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>{% endif %}
+</footer>
+{% if d.notes %}<section class="notes"><span class="label">{{ d.notes.label }}</span><p>{{ d.notes.value }}</p></section>{% endif %}
+</body>
+</html>

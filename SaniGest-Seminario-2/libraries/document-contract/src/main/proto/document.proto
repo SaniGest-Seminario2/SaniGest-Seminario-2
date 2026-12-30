@@ -1,0 +1,51 @@
+syntax = "proto3";
+package sanigest.document.v1;
+option java_package = "com.sanigest.contract.document.v1";
+option java_multiple_files = true;
+
+// Turns data into a PDF or an Excel file. Only internal services call it: whoever owns the data checks the user's
+// permission and sends only what that user may see. This service knows neither users nor roles, and stores nothing.
+service DocumentService {
+  // Limits: 5 MB of data, 200 pages and 30 seconds.
+  //   INVALID_ARGUMENT   over 5 MB or 200 pages, with a message for the user
+  //   DEADLINE_EXCEEDED  over 30 seconds
+  //   INTERNAL           the data is not what the template expects: the caller's mistake, detailed in this service's log
+  rpc RenderDocument(RenderDocumentRequest) returns (stream RenderDocumentResponse);
+}
+
+enum DocumentTemplate {
+  DOCUMENT_TEMPLATE_UNSPECIFIED = 0;
+  DOCUMENT_TEMPLATE_INVOICE = 1;
+  DOCUMENT_TEMPLATE_QUOTE = 2;
+  DOCUMENT_TEMPLATE_PURCHASE_ORDER = 3;
+  DOCUMENT_TEMPLATE_STATEMENT = 4;        // Customer statement
+  DOCUMENT_TEMPLATE_REPORT_TABLE = 5;     // Any report: the caller sends the title and the columns, already translated
+}
+
+enum DocumentFormat {
+  DOCUMENT_FORMAT_UNSPECIFIED = 0;
+  DOCUMENT_FORMAT_PDF = 1;                // Letter size
+  DOCUMENT_FORMAT_TICKET = 2;             // PDF on an 80 mm roll; only invoices
+  DOCUMENT_FORMAT_XLSX = 3;
+}
+
+message RenderDocumentRequest {
+  int64 company_id = 1;                   // Only for the log
+  DocumentTemplate template = 2;
+  string language = 3;                    // "es-DO" or "en-US"
+  DocumentFormat format = 4;
+  string data_json = 5;                   // Each template's fields: document-service, app/documents/data.py
+}
+
+message RenderDocumentResponse {
+  oneof part {
+    DocumentInfo info = 1;                // Always the first message
+    bytes chunk = 2;                      // The content, in order
+  }
+}
+
+message DocumentInfo {
+  string file_name = 1;                   // With its extension
+  string content_type = 2;
+  int64 size = 3;                         // Bytes
+}

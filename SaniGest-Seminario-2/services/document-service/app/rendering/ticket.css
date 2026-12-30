@@ -1,0 +1,14 @@
+/* Thermal paper: only black on white, without grays (the printer would dither them). */
+body { margin: 0; padding: 3mm 4mm; font: 9pt/1.35 Inter, "DejaVu Sans", sans-serif; color: #000; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+header, footer { text-align: center; }
+header span, header strong, footer span, footer img { display: block; }
+header strong { font-size: 10.5pt; }
+.logo { display: block; max-width: 40mm; max-height: 18mm; margin: 0 auto 1mm; }
+.notice { margin: 1.5mm 0 0; padding: 1mm; border: 0.75pt dashed #000; font-weight: 700; text-align: center; }
+dl, ul { margin: 1.5mm 0 0; padding: 1.5mm 0 0; border-top: 0.75pt dashed #000; list-style: none; }
+dl > div, li > div { display: flex; justify-content: space-between; gap: 2mm; }
+dd { margin: 0; text-align: right; }
+li { margin-bottom: 1mm; break-inside: avoid; }
+.total { font-size: 12pt; font-weight: 700; }
+footer { margin-top: 2mm; }
+footer img { width: 34mm; margin: 0 auto; }

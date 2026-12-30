@@ -1,0 +1,83 @@
+[project]
+name = "document-service"
+version = "0.1.0"
+description = "SaniGest documents: PDF and Excel files rendered from data sent by other services."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
+    "grpcio>=1.68,<2",
+    "protobuf>=6.31,<8",  # >= the generator's version (grpcio-tools)
+    "pyjwt[crypto]>=2.10,<3",
+    "jinja2>=3.1,<4",
+    "weasyprint>=70,<71",
+    "openpyxl>=3.1,<4",
+    "segno>=1.6,<2",
+    "tzdata>=2024.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3,<9",
+    "pytest-asyncio>=0.24,<2",
+    "grpcio-tools>=1.68,<2",
+    "pypdf>=5,<7",
+    "ruff>=0.8,<1",
+    "import-linter>=2.18,<3",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+"app.rendering" = ["*.html", "*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["app/grpc/generated"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+# Architecture rules: "lint-imports" checks them. A layer only imports from the ones below it, and "a | b" do not
+# import each other. A new package has to be placed in a layer.
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers"
+type = "layers"
+containers = ["app"]
+exhaustive = true
+layers = [
+    "__main__",
+    "main",
+    "api | grpc",
+    "rendering",
+    "documents | security",
+    "config",
+]
+
+[[tool.importlinter.contracts]]
+name = "Documents do not know the output format"
+type = "forbidden"
+source_modules = ["app.documents"]
+forbidden_modules = ["app.config", "grpc", "fastapi", "jinja2", "weasyprint", "openpyxl", "segno"]
+
+[[tool.importlinter.contracts]]
+name = "Rendering does not know the server or the settings"
+type = "forbidden"
+source_modules = ["app.rendering"]
+forbidden_modules = ["app.config", "app.security", "grpc", "fastapi"]

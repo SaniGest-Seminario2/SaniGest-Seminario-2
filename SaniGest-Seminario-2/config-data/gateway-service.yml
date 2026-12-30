@@ -112,3 +112,9 @@ assistant:
   grpc:
     target: ${ASSISTANT_GRPC_TARGET:localhost:50058}
     timeout: ${ASSISTANT_GRPC_TIMEOUT:65s}
+
+# Above the 30 seconds that Document Service gives a file: it is the one that answers that the time ran out.
+document:
+  grpc:
+    target: ${DOCUMENT_GRPC_TARGET:localhost:50061}
+    timeout: ${DOCUMENT_GRPC_TIMEOUT:35s}
