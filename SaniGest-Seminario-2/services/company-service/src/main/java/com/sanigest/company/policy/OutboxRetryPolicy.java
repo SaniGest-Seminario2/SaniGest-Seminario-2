@@ -16,8 +16,6 @@ import org.apache.kafka.common.errors.RecordBatchTooLargeException;
 import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.apache.kafka.common.errors.RetriableException;
 import org.apache.kafka.common.errors.SerializationException;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 import com.sanigest.company.config.OutboxPublisherProperties;
 
 /**
@@ -36,7 +34,6 @@ import com.sanigest.company.config.OutboxPublisherProperties;
  *       Retrying does not change the result: immediate FAILED.</li>
  * </ul>
  */
-@Component
 public class OutboxRetryPolicy {
 
     public enum Kind { RETRYABLE, OPERATIONAL, PERMANENT }
@@ -58,7 +55,6 @@ public class OutboxRetryPolicy {
     private final int maxAttempts;
     private final DoubleSupplier random;
 
-    @Autowired
     public OutboxRetryPolicy(OutboxPublisherProperties properties) {
         this(properties, () -> ThreadLocalRandom.current().nextDouble());
     }

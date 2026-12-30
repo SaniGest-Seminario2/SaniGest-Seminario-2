@@ -50,6 +50,7 @@ python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 python scripts/generate_grpc.py   # código gRPC desde libraries/*-contract (repetir si cambia un .proto)
 ruff check .
+lint-imports               # reglas de arquitectura: qué capa puede importar a cuál (pyproject.toml)
 pytest                     # los tests de base usan Testcontainers (Docker); sin Docker se saltan
 ```
 

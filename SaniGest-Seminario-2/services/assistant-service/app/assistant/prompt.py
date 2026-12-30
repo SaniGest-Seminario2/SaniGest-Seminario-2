@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 
 from app.assistant import catalog, help_guide
-from app.clients.company_permissions import Access
+from app.security.access import Access
 
 _RULES = """\
 Eres el asistente de SaniGest, un sistema de facturación y gestión para pequeñas empresas dominicanas. Respondes a un \

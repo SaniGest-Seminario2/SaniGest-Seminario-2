@@ -87,6 +87,12 @@ public class ElectronicInvoiceService {
             .collect(Collectors.toMap(ElectronicInvoice::getInvoiceId, Function.identity()));
     }
 
+    /** {@code null} if it is not electronic. The id must come from a query already filtered by company. */
+    @Transactional(readOnly = true)
+    public ElectronicInvoice findOne(UUID invoiceId) {
+        return repository.findById(invoiceId).orElse(null);
+    }
+
     @Transactional(readOnly = true)
     public List<UUID> due(int limit) {
         return repository.findDue(now(), Limit.of(limit));

@@ -32,6 +32,11 @@ runs:
       working-directory: SaniGest-Seminario-2/services/${{ inputs.service }}
       run: ruff check .
 
+    - name: Architecture rules
+      shell: bash
+      working-directory: SaniGest-Seminario-2/services/${{ inputs.service }}
+      run: lint-imports
+
     - name: Pull the Testcontainers images
       if: ${{ inputs.images != '' }}
       shell: bash

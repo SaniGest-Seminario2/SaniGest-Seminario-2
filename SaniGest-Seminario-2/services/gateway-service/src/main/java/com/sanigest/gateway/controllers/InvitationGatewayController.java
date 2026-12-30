@@ -8,6 +8,7 @@ import com.sanigest.contract.company.v1.MembershipStatus;
 import com.sanigest.errors.ErrorMapper;
 import com.sanigest.gateway.dtos.AcceptInvitationBody;
 import com.sanigest.gateway.dtos.AcceptedInvitationBody;
+import com.sanigest.gateway.mappers.CompanyRestMapper;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.validation.ValidationErrors;
@@ -210,16 +211,15 @@ public class InvitationGatewayController {
         };
     }
 
-    /** Reuses the explicit role and invitation status mappings of {@link CompanyInvitationGatewayController}. */
     static AcceptedInvitationBody toBody(AcceptInvitationResponse response) {
         return new AcceptedInvitationBody(
             response.getInvitationId(),
             response.getMembershipId(),
             response.getCompanyId(),
             response.getUserId(),
-            CompanyInvitationGatewayController.toRest(response.getRole()),
+            CompanyRestMapper.role(response.getRole()),
             toRest(response.getMembershipStatus()),
-            CompanyInvitationGatewayController.toRest(response.getInvitationStatus()),
+            CompanyRestMapper.invitationStatus(response.getInvitationStatus()),
             response.hasAcceptedAt() ? toInstant(response.getAcceptedAt()) : null);
     }
 

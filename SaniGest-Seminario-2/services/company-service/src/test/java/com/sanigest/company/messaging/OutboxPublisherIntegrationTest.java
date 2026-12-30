@@ -103,7 +103,7 @@ import com.sanigest.company.support.MutableClock;
     CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
-    OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class, OutboxRetryPolicy.class,
+    OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class,
     OutboxPublisher.class, KafkaConfiguration.class, OutboxPublisherIntegrationTest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)

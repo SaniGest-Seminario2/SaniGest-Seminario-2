@@ -27,7 +27,6 @@ import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.billing.mappers.CreditNoteGrpcMapper;
 import com.sanigest.billing.mappers.InvoiceGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
-import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.service.CreditNoteFacade;
 import com.sanigest.billing.service.ElectronicInvoiceService;
 import com.sanigest.billing.service.FiscalSequenceFacade;
@@ -37,7 +36,6 @@ import com.sanigest.security.grpc.GrpcSecurityContext;
 import io.grpc.stub.StreamObserver;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -96,7 +94,8 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     public void createInvoice(CreateInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
             var command = mapper.toCommand(request);
-            return response(invoices.create(command, bearer()));
+            var invoice = invoices.create(command, bearer());
+            return mapper.toResponse(invoice, electronic.findOne(invoice.getId()));
         }, listener(CREATE, true));
     }
 
@@ -120,7 +119,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
             }
             var invoice = invoices.get(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()),
                 bearer());
-            return response(invoice);
+            return mapper.toResponse(invoice, electronic.findOne(invoice.getId()));
         }, listener(GET, false));
     }
 
@@ -129,7 +128,8 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     public void updateInvoice(UpdateInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer, () -> {
             var command = mapper.toCommand(request);
-            return response(invoices.update(command, bearer()));
+            var invoice = invoices.update(command, bearer());
+            return mapper.toResponse(invoice, electronic.findOne(invoice.getId()));
         }, listener(UPDATE, true));
     }
 
@@ -150,15 +150,18 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     public void resendElectronicInvoice(ResendElectronicInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, RESEND, observer, () -> {
             requireCompany(request.getCompanyId());
-            return response(invoices.resend(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()), bearer()));
+            var invoice = invoices.resend(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()), bearer());
+            return mapper.toResponse(invoice, electronic.findOne(invoice.getId()));
         }, listener(RESEND, true));
     }
 
     /** It spends an NCF: the client does not retry it on its own. The response is emitted after the commit. */
     @Override
     public void createCreditNote(CreateCreditNoteRequest request, StreamObserver<CreditNote> observer) {
-        GrpcUnaryHandler.unary(log, CREATE_NOTE, observer,
-            () -> response(creditNotes.create(creditNoteMapper.toCommand(request), bearer())), listener(CREATE_NOTE, true));
+        GrpcUnaryHandler.unary(log, CREATE_NOTE, observer, () -> {
+            var note = creditNotes.create(creditNoteMapper.toCommand(request), bearer());
+            return creditNoteMapper.toResponse(note, electronic.findOne(note.getId()));
+        }, listener(CREATE_NOTE, true));
     }
 
     @Override
@@ -176,8 +179,9 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     public void resendCreditNote(ResendCreditNoteRequest request, StreamObserver<CreditNote> observer) {
         GrpcUnaryHandler.unary(log, RESEND_NOTE, observer, () -> {
             requireCompany(request.getCompanyId());
-            return response(creditNotes.resend(request.getCompanyId(),
-                creditNoteMapper.toCreditNoteId(request.getCreditNoteId()), bearer()));
+            var note = creditNotes.resend(request.getCompanyId(),
+                creditNoteMapper.toCreditNoteId(request.getCreditNoteId()), bearer());
+            return creditNoteMapper.toResponse(note, electronic.findOne(note.getId()));
         }, listener(RESEND_NOTE, true));
     }
 
@@ -223,14 +227,6 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
             return mapper.toResponse(sequences.simulate(request.getCompanyId(),
                 mapper.toSimulatedResult(request.getResult()), bearer()));
         }, listener(SIMULATE, false));
-    }
-
-    private InvoiceResponse response(Invoice invoice) {
-        return mapper.toResponse(invoice, electronic.find(List.of(invoice.getId())).get(invoice.getId()));
-    }
-
-    private CreditNote response(com.sanigest.billing.entity.CreditNote note) {
-        return creditNoteMapper.toResponse(note, electronic.find(List.of(note.getId())).get(note.getId()));
     }
 
     private static void requireCompany(long companyId) {

@@ -1,5 +1,8 @@
 package com.sanigest.billing.policy;
 
+import com.sanigest.billing.dtos.It1SalesTotals.Lines;
+import com.sanigest.billing.dtos.It1SalesTotals.Notes;
+import com.sanigest.billing.dtos.It1SalesTotals.Sales;
 import com.sanigest.billing.dtos.Report607.PaymentForms;
 import com.sanigest.billing.dtos.SalesIt1.Bases;
 import com.sanigest.billing.dtos.SalesIt1.Counted;
@@ -7,9 +10,6 @@ import com.sanigest.billing.entity.It1Entries;
 import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.ProductType;
-import com.sanigest.billing.repository.It1SalesQuery.Lines;
-import com.sanigest.billing.repository.It1SalesQuery.Notes;
-import com.sanigest.billing.repository.It1SalesQuery.Sales;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

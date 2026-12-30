@@ -70,7 +70,7 @@ public class CompanyInvitationManagementGatewayController {
             .setStatus(shape.enumParam("status", status, CompanyRestMapper::parseInvitationStatus,
                 InvitationStatus.INVITATION_STATUS_UNSPECIFIED, STATUSES))
             .setRole(shape.enumParam("role", role, CompanyRestMapper::parseRole, CompanyRole.COMPANY_ROLE_UNSPECIFIED,
-                CompanyMemberGatewayController.ROLES))
+                CompanyRestMapper.ROLES))
             .setSort(shape.enumParam("sort", sort, CompanyInvitationManagementGatewayController::parseSort,
                 InvitationSort.INVITATION_SORT_UNSPECIFIED, SORTS));
         if (email != null && !email.isBlank()) {

@@ -64,8 +64,8 @@ public class ReceivedInvoiceGatewayController {
         if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
-        if (text.length() > PayableGatewayController.MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + PayableGatewayController.MAX_QUERY_LENGTH + " caracteres");
+        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
+            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
         }
         var request = ListReceivedInvoicesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))

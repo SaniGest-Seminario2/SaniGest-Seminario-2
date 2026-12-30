@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 
 from app.clients.backends import METHODS, BackendDenied
-from app.clients.company_permissions import Access
 from app.grpc.generated import (
     analytics_pb2,
     company_pb2,
@@ -17,6 +16,7 @@ from app.grpc.generated import (
     receivable_pb2,
     sale_pb2,
 )
+from app.security.access import Access
 
 REPO = Path(__file__).resolve().parents[3]
 POLICY = REPO / "services/company-service/src/main/java/com/sanigest/company/policy/CompanyRolePermissions.java"

@@ -7,7 +7,7 @@ The names of screens and buttons are the frontend's: when changing them there, u
 
 from dataclasses import dataclass
 
-from app.clients.company_permissions import Access
+from app.security.access import Access
 
 
 @dataclass(frozen=True)

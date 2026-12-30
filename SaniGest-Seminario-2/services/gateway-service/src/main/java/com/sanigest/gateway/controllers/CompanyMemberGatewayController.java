@@ -44,7 +44,6 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/members")
 public class CompanyMemberGatewayController {
 
-    static final String ROLES = "OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER";
     static final String STATUSES = "ACTIVE, SUSPENDED, INACTIVE";
     static final int MAX_QUERY_LENGTH = 100;
     private static final Set<String> ROLE_PROPERTIES = Set.of("role");
@@ -82,7 +81,7 @@ public class CompanyMemberGatewayController {
             .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
             .setStatus(shape.enumParam("status", status, CompanyRestMapper::parseMembershipStatus,
                 MembershipStatus.MEMBERSHIP_STATUS_UNSPECIFIED, STATUSES))
-            .setRole(shape.enumParam("role", role, CompanyRestMapper::parseRole, CompanyRole.COMPANY_ROLE_UNSPECIFIED, ROLES))
+            .setRole(shape.enumParam("role", role, CompanyRestMapper::parseRole, CompanyRole.COMPANY_ROLE_UNSPECIFIED, CompanyRestMapper.ROLES))
             .setQuery(text)
             .build();
         if (shape.hasProblems()) {
@@ -124,7 +123,7 @@ public class CompanyMemberGatewayController {
             String target = shape.uuid("userId", userId);
             String roleName = shape.requiredText(json, "role");
             CompanyRole role = roleName == null ? CompanyRole.COMPANY_ROLE_UNSPECIFIED
-                : shape.enumParam("role", roleName, CompanyRestMapper::parseRole, CompanyRole.COMPANY_ROLE_UNSPECIFIED, ROLES);
+                : shape.enumParam("role", roleName, CompanyRestMapper::parseRole, CompanyRole.COMPANY_ROLE_UNSPECIFIED, CompanyRestMapper.ROLES);
             shape.onlyAllowed(json, ROLE_PROPERTIES);
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());

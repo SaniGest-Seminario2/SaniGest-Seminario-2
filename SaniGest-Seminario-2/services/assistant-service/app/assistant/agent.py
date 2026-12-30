@@ -30,8 +30,8 @@ from app.clients.backends import (
     BackendUnavailable,
     Caller,
 )
-from app.clients.company_permissions import Access
 from app.config.settings import Settings
+from app.security.access import Access
 
 log = logging.getLogger(__name__)
 

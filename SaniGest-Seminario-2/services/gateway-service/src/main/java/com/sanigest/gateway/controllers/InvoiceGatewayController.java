@@ -7,9 +7,7 @@ import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.CreditNoteLineInput;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
-import com.sanigest.contract.billing.v1.IncomeType;
 import com.sanigest.contract.billing.v1.InvoiceInput;
-import com.sanigest.contract.billing.v1.InvoiceLineInput;
 import com.sanigest.contract.billing.v1.InvoiceListStatus;
 import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoiceReceiptType;
@@ -23,18 +21,16 @@ import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
 import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.mappers.InvoiceRequestMapper;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -74,17 +70,11 @@ public class InvoiceGatewayController {
     static final String LISTED_MESSAGE = "Facturas obtenidas";
     static final String READ_MESSAGE = "Factura obtenida";
     static final String UPDATED_MESSAGE = "Factura actualizada correctamente";
-    static final String IDEMPOTENCY_KEY = "Idempotency-Key";
-    static final int MAX_QUERY_LENGTH = 100;
-    /** One more than the service's maximum (200): the service reports the limit with its business message. */
-    static final int MAX_LINES = 201;
 
     static final Set<String> PROPERTIES = Set.of("customerId", "receiptType", "paymentCondition", "issueDate",
         "dueDate", "notes", "status", "lines", "paymentMethod", "paymentAccount", "paymentReference",
         "incomeType", "taxes");
     static final Set<String> TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip");
-    static final Set<String> LINE_PROPERTIES = Set.of("productId", "quantity", "unitPrice", "discountPercent",
-        "itbisRate", "itbisExempt");
 
     static final Set<String> CREDIT_NOTE_PROPERTIES = Set.of("invoiceVersion", "reason", "restock", "lines",
         "refundMethod", "refundAccount", "refundReference");
@@ -118,8 +108,8 @@ public class InvoiceGatewayController {
         }
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
-        if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
+            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
         }
         var request = ListInvoicesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -151,7 +141,7 @@ public class InvoiceGatewayController {
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
         if (RequestShape.missing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticated());
@@ -160,9 +150,9 @@ public class InvoiceGatewayController {
             var shape = new RequestShape();
             String key = "";
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(RequestShape.IDEMPOTENCY_KEY + ": Es obligatorio");
             } else {
-                key = shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
+                key = shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip());
             }
             var request = CreateInvoiceRequest.newBuilder()
                 .setInvoice(invoiceInput(shape.companyId(companyId), json, shape, Set.of()))
@@ -295,7 +285,7 @@ public class InvoiceGatewayController {
     public Mono<ResponseEntity<ApiResponse<?>>> createCreditNote(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
         if (RequestShape.missing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticated());
@@ -316,18 +306,18 @@ public class InvoiceGatewayController {
                 .setRefundAccountId(shape.optionalUuid(json, "refundAccount"))
                 .setRefundReference(shape.optionalText(json, "refundReference"));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(RequestShape.IDEMPOTENCY_KEY + ": Es obligatorio");
             } else {
-                builder.setIdempotencyKey(shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
+                builder.setIdempotencyKey(shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip()));
             }
-            var lines = shape.objectList(json, "lines", MAX_LINES);
+            var lines = shape.objectList(json, "lines", InvoiceRequestMapper.MAX_LINES);
             for (int i = 0; i < lines.size(); i++) {
                 var line = lines.get(i);
                 if (line == null) continue;
                 var lineShape = shape.nested("lines[" + i + "]");
                 lineShape.onlyAllowed(line, CREDIT_NOTE_LINE_PROPERTIES);
                 builder.addLines(CreditNoteLineInput.newBuilder()
-                    .setLine((int) Math.clamp(lineShape.requiredLong(line, "line"), -1, MAX_LINES))
+                    .setLine((int) Math.clamp(lineShape.requiredLong(line, "line"), -1, InvoiceRequestMapper.MAX_LINES))
                     .setQuantity(lineShape.optionalText(line, "quantity")));
             }
             if (shape.hasProblems()) {
@@ -369,9 +359,9 @@ public class InvoiceGatewayController {
         var builder = InvoiceInput.newBuilder()
             .setCompanyId(companyId)
             .setCustomerId(customerId == null ? "" : customerId)
-            .setReceiptType(requiredEnum(shape, json, "receiptType", InvoiceRestMapper::parseReceiptType,
+            .setReceiptType(shape.requiredEnum(json, "receiptType", InvoiceRestMapper::parseReceiptType,
                 InvoiceReceiptType.INVOICE_RECEIPT_TYPE_UNSPECIFIED, InvoiceRestMapper.RECEIPT_TYPES))
-            .setPaymentCondition(requiredEnum(shape, json, "paymentCondition",
+            .setPaymentCondition(shape.requiredEnum(json, "paymentCondition",
                 InvoiceRestMapper::parsePaymentCondition, InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_UNSPECIFIED,
                 InvoiceRestMapper.PAYMENT_CONDITIONS))
             .setIssueDate(issueDate == null ? "" : issueDate)
@@ -382,9 +372,9 @@ public class InvoiceGatewayController {
                 ReceivableRestMapper.METHODS))
             .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
             .setPaymentReference(shape.optionalText(json, "paymentReference"))
-            .setStatus(requiredEnum(shape, json, "status", InvoiceRestMapper::parseStatus,
+            .setStatus(shape.requiredEnum(json, "status", InvoiceRestMapper::parseStatus,
                 InvoiceStatus.INVOICE_STATUS_UNSPECIFIED, InvoiceRestMapper.STATUSES))
-            .setIncomeType(incomeType(shape, json));
+            .setIncomeType(InvoiceRequestMapper.incomeType(shape, json));
         var taxes = shape.optionalObject(json, "taxes");
         if (taxes != null) {
             var taxesShape = shape.nested("taxes");
@@ -394,39 +384,7 @@ public class InvoiceGatewayController {
                 .setOtherTaxes(taxesShape.optionalText(taxes, "otherTaxes"))
                 .setLegalTip(taxesShape.optionalText(taxes, "legalTip")));
         }
-        return builder.addAllLines(lineInputs(json, shape)).build();
-    }
-
-    /** A recurring invoice's too. Absent, from operations. */
-    static IncomeType incomeType(RequestShape shape, Map<String, Object> json) {
-        return shape.enumParam("incomeType", shape.optionalText(json, "incomeType"), InvoiceRestMapper::parseIncomeType,
-            IncomeType.INCOME_TYPE_UNSPECIFIED, InvoiceRestMapper.INCOME_TYPES);
-    }
-
-    /** A quote's too. */
-    static List<InvoiceLineInput> lineInputs(Map<String, Object> json, RequestShape shape) {
-        var inputs = new ArrayList<InvoiceLineInput>();
-        var lines = shape.objectList(json, "lines", MAX_LINES);
-        for (int i = 0; i < lines.size(); i++) {
-            var line = lines.get(i);
-            if (line == null) continue;
-            var lineShape = shape.nested("lines[" + i + "]");
-            lineShape.onlyAllowed(line, LINE_PROPERTIES);
-            inputs.add(InvoiceLineInput.newBuilder()
-                .setProductId(lineShape.optionalText(line, "productId"))
-                .setQuantity(lineShape.optionalText(line, "quantity"))
-                .setUnitPrice(lineShape.optionalText(line, "unitPrice"))
-                .setDiscountPercent(lineShape.optionalText(line, "discountPercent"))
-                .setItbisRate(lineShape.optionalText(line, "itbisRate"))
-                .setItbisExempt(lineShape.optionalBoolean(line, "itbisExempt")).build());
-        }
-        return inputs;
-    }
-
-    static <E> E requiredEnum(RequestShape shape, Map<String, Object> json, String field,
-            Function<String, E> parser, E unspecified, String allowed) {
-        String text = shape.requiredText(json, field);
-        return text == null ? unspecified : shape.enumParam(field, text, parser, unspecified, allowed);
+        return builder.addAllLines(InvoiceRequestMapper.lineInputs(json, shape)).build();
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)

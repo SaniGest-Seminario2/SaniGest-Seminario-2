@@ -25,6 +25,7 @@ dev = [
     "grpcio-tools>=1.68,<2",
     "testcontainers[postgres]>=4.8,<5",
     "ruff>=0.8,<1",
+    "import-linter>=2.18,<3",
 ]
 
 [build-system]
@@ -50,3 +51,36 @@ extend-exclude = ["app/grpc/generated"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+# Architecture rules: "lint-imports" checks them. A layer only imports from the ones below it, and "a | b" do not
+# import each other. A new package has to be placed in a layer.
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers"
+type = "layers"
+containers = ["app"]
+exhaustive = true
+layers = [
+    "__main__",
+    "main",
+    "api | grpc | messaging",
+    "queries | projections | clients | db",
+    "contracts | security",
+    "config",
+]
+ignored_imports = ["app.clients.** -> app.grpc.generated.**"]  # generated messages, not the server
+
+[[tool.importlinter.contracts]]
+name = "Queries and projections only know the database"
+type = "forbidden"
+source_modules = ["app.queries", "app.projections"]
+forbidden_modules = ["app.config", "app.security", "grpc", "fastapi", "aiokafka", "httpx"]
+
+[[tool.importlinter.contracts]]
+name = "Event contracts and date ranges are pure"
+type = "forbidden"
+source_modules = ["app.contracts", "app.queries.ranges"]
+forbidden_modules = ["app.config", "app.db", "psycopg", "psycopg_pool", "grpc", "fastapi", "aiokafka", "httpx"]

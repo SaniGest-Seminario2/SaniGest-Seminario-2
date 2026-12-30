@@ -1,0 +1,118 @@
+package com.sanigest.architecture;
+
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleName;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.codeUnits;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.domain.JavaType;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/**
+ * The rules every Java service follows. {@code base} is the service's root package ({@code com.sanigest.billing}).
+ * A rule about a package the service does not have passes.
+ */
+public final class ArchitectureRules {
+
+    /** Contexts that live inside another service and may become a service of their own. */
+    static final List<String> INTERNAL_CONTEXTS = List.of("inventory", "assets", "budget");
+
+    private ArchitectureRules() {}
+
+    /** Bean Validation is allowed: it is neither Spring nor persistence. */
+    public static ArchRule policiesArePure(String base) {
+        return noClasses().that().resideInAPackage(base + "..policy..")
+            .should().dependOnClassesThat(resideInAnyPackage("org.springframework..", "jakarta.persistence..", "java.sql..",
+                    "javax.sql..", "io.grpc..", "com.sanigest.grpc..", base + "..repository..", base + "..client..")
+                .or(resideInAPackage("org.hibernate..").and(resideOutsideOfPackage("org.hibernate.validator.."))))
+            .because("a policy only decides: the service loads the data and passes it in, and a class in 'config' registers "
+                + "the policy if it has to be a bean")
+            .allowEmptyShould(true);
+    }
+
+    /** Private methods too: the conversion belongs to 'mappers'. */
+    public static ArchRule grpcSignaturesHaveNoEntities(String base) {
+        return codeUnits().that().areDeclaredInClassesThat().resideInAPackage(base + "..grpc..")
+            .should(notMentionClassesIn(base + "..entity.."))
+            .because("the gRPC layer talks in contract messages: a class in 'mappers' converts the entity")
+            .allowEmptyShould(true);
+    }
+
+    /** A constant of another controller is not detected: the compiler copies its value. */
+    public static ArchRule controllersAreIndependent(String base) {
+        return classes().that().resideInAPackage(base + "..controllers..")
+            .should(notDependOnAnotherController(base + "..controllers.."))
+            .because("what two controllers share goes in 'mappers' or 'utils'")
+            .allowEmptyShould(true);
+    }
+
+    /** Checking that none is open, with {@code TransactionSynchronizationManager}, is allowed. */
+    public static ArchRule facadesDoNotOpenTransactions(String base) {
+        return noClasses().that().resideInAPackage(base + "..").and().haveSimpleNameEndingWith("Facade")
+            .should().dependOnClassesThat(resideInAnyPackage("org.springframework.transaction..", "jakarta.transaction..")
+                .and(not(simpleName("TransactionSynchronizationManager"))))
+            .because("a facade calls other services over the network, and a transaction would hold a database connection "
+                + "meanwhile: the service it delegates to opens it")
+            .allowEmptyShould(true);
+    }
+
+    /** From outside, only what is directly in the context's package can be used, and that is only its API. */
+    public static List<ArchRule> internalContextsAreUsedThroughTheirInterface(String base) {
+        return INTERNAL_CONTEXTS.stream().map(context -> base + "." + context).flatMap(context -> Stream.<ArchRule>of(
+            noClasses().that().resideInAPackage(base + "..").and().resideOutsideOfPackage(context + "..")
+                .should().dependOnClassesThat().resideInAPackage(context + ".*..")
+                .because("the rest of the service only uses the interfaces of " + context
+                    + ", so that it can become its own service")
+                .allowEmptyShould(true),
+            classes().that().resideInAPackage(context).and().arePublic()
+                .should().beInterfaces().orShould().beRecords().orShould().beEnums()
+                .orShould().beAssignableTo(Throwable.class)
+                .because(context + " is the context's API: the implementation goes in its subpackages")
+                .allowEmptyShould(true))).toList();
+    }
+
+    private static ArchCondition<JavaCodeUnit> notMentionClassesIn(String forbidden) {
+        var isForbidden = resideInAPackage(forbidden);
+        return new ArchCondition<>("not have classes of '" + forbidden + "' in their signature") {
+            @Override
+            public void check(JavaCodeUnit unit, ConditionEvents events) {
+                if (unit.getModifiers().contains(JavaModifier.SYNTHETIC)) return;
+                Stream.concat(Stream.of(unit.getReturnType()), unit.getParameterTypes().stream())
+                    .map(JavaType::getAllInvolvedRawTypes).flatMap(Set::stream).distinct().filter(isForbidden)
+                    .forEach(type -> events.add(SimpleConditionEvent.violated(unit,
+                        unit.getDescription() + " has " + type.getName() + " in its signature in " + unit.getSourceCodeLocation())));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> notDependOnAnotherController(String controllers) {
+        var isController = resideInAPackage(controllers);
+        return new ArchCondition<>("not depend on another controller") {
+            @Override
+            public void check(JavaClass controller, ConditionEvents events) {
+                controller.getDirectDependenciesFromSelf().stream()
+                    .filter(d -> isController.test(d.getTargetClass()))
+                    .filter(d -> !topLevel(d.getTargetClass()).equals(topLevel(controller)))
+                    .forEach(d -> events.add(SimpleConditionEvent.violated(controller, d.getDescription())));
+            }
+        };
+    }
+
+    private static JavaClass topLevel(JavaClass type) {
+        return type.getEnclosingClass().map(ArchitectureRules::topLevel).orElse(type);
+    }
+}
