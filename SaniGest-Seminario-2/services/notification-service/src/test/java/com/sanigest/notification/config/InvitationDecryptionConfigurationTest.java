@@ -43,12 +43,12 @@ class InvitationDecryptionConfigurationTest {
                 "notification.invitation.decryption.key-id=invitation-key-v1",
                 "notification.invitation.decryption.key=" + almostKey)
             .run(ctx -> {
-                assertNull(ctx.getStartupFailure(), "el servicio arranca");
+                assertNull(ctx.getStartupFailure(), "the service starts");
                 assertEquals(ConfiguredDecryptionKeyProvider.State.MISCONFIGURED, ctx.getBean(ConfiguredDecryptionKeyProvider.class).state());
                 assertEquals(Status.DOWN, health(ctx));
             });
         String logs = output.getAll();
-        assertEquals(1, logs.split("NO disponible por configuración inválida", -1).length - 1, "un solo registro");
+        assertEquals(1, logs.split("NOT available due to invalid configuration", -1).length - 1, "a single record");
         assertFalse(logs.contains(almostKey));
     }
 

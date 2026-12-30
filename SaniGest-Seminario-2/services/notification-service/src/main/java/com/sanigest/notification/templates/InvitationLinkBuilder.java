@@ -64,7 +64,7 @@ public class InvitationLinkBuilder {
         URI uri = URI.create(acceptUrl);
         if (!acceptUrl.equals(frontend.invitationAcceptUrl()) || uri.getRawQuery() != null || uri.getRawFragment() != null
             || uri.getRawUserInfo() != null) {
-            throw new IllegalStateException("notification.frontend no produce una URL de aceptación válida");
+            throw new IllegalStateException("notification.frontend does not produce a valid acceptance URL");
         }
         this.prefix = (acceptUrl + "#" + INVITATION_ID_PARAM + "=").toCharArray();
     }

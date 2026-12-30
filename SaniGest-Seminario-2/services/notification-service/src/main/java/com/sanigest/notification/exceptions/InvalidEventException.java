@@ -31,7 +31,7 @@ public class InvalidEventException extends RuntimeException {
     }
 
     private InvalidEventException(String code, UUID eventId, Identified identified) {
-        super("Evento inválido: " + code, null, false, false);
+        super("Invalid event: " + code, null, false, false);
         this.code = code;
         this.eventId = eventId;
         this.identified = identified;

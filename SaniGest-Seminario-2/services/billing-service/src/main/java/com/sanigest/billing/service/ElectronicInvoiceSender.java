@@ -39,10 +39,10 @@ public class ElectronicInvoiceSender {
             var provider = electronic.provider();
             var result = document.trackId() == null ? provider.submit(document) : provider.status(document);
             service.record(invoiceId, result);
-            log.info("Factura electrónica {}: {}", invoiceId, result.status());
+            log.info("Electronic invoice {}: {}", invoiceId, result.status());
         } catch (RuntimeException e) {
             // Without the message: a real provider's could contain fiscal data.
-            log.warn("Factura electrónica {} sin respuesta: {}", invoiceId, e.getClass().getSimpleName());
+            log.warn("Electronic invoice {} without response: {}", invoiceId, e.getClass().getSimpleName());
             postpone(invoiceId);
         }
     }
@@ -52,7 +52,7 @@ public class ElectronicInvoiceSender {
             service.postpone(invoiceId);
         } catch (RuntimeException e) {
             // The attempt's reservation expires on its own and it is retried.
-            log.warn("No se pudo reprogramar la factura electrónica {}: {}", invoiceId, e.getClass().getSimpleName());
+            log.warn("Could not reschedule the electronic invoice {}: {}", invoiceId, e.getClass().getSimpleName());
         }
     }
 }

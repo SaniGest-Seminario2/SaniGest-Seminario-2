@@ -23,5 +23,5 @@ class QuestionQuota:
             try:
                 await self._backends.call("return_question", pb.ReturnAssistantQuestionRequest(), caller)
             except Exception as e:
-                log.warning("No se pudo devolver la pregunta (company_id=%s): %s", caller.company_id, type(e).__name__)
+                log.warning("Could not give the question back (company_id=%s): %s", caller.company_id, type(e).__name__)
             raise

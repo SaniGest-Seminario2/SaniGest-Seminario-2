@@ -82,7 +82,7 @@ public record InvoiceIssuedEvent(
             Objects.requireNonNull(recipientEmail, "recipientEmail");
             Objects.requireNonNull(companyName, "companyName");
             if (companyId <= 0) {
-                throw new IllegalArgumentException("companyId debe ser positivo");
+                throw new IllegalArgumentException("companyId must be positive");
             }
         }
 

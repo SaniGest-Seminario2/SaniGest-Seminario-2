@@ -65,7 +65,7 @@ public final class SensitiveInvitationLink implements AutoCloseable {
 
     private void requireOpen() {
         if (closed) {
-            throw new IllegalStateException("El enlace de invitación ya fue cerrado");
+            throw new IllegalStateException("The invitation link was already closed");
         }
     }
 }

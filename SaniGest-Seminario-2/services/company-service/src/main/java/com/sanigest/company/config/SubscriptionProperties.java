@@ -39,21 +39,21 @@ public record SubscriptionProperties(
 
     public SubscriptionProperties {
         if (trial.isNegative() || grace.isNegative() || reminder.isNegative() || !retryInterval.isPositive()) {
-            throw new IllegalArgumentException("company.subscription: duraciones no válidas");
+            throw new IllegalArgumentException("company.subscription: invalid durations");
         }
         if (basicPrice.signum() <= 0 || proPrice.signum() <= 0) {
-            throw new IllegalArgumentException("company.subscription: los precios deben ser mayores que cero");
+            throw new IllegalArgumentException("company.subscription: prices must be greater than zero");
         }
         if (proPrice.compareTo(basicPrice) <= 0) {
-            throw new IllegalArgumentException("company.subscription: el plan Pro debe costar más que el Básico");
+            throw new IllegalArgumentException("company.subscription: the Pro plan must cost more than the Basic one");
         }
         if (supportEmail.isBlank()) {
-            throw new IllegalArgumentException("company.subscription.support-email es obligatorio");
+            throw new IllegalArgumentException("company.subscription.support-email is required");
         }
         basicPrice = basicPrice.setScale(2, RoundingMode.UNNECESSARY);
         proPrice = proPrice.setScale(2, RoundingMode.UNNECESSARY);
         if (!Instant.EPOCH.atZone(ZONE).plus(parse(period)).toInstant().isAfter(Instant.EPOCH)) {
-            throw new IllegalArgumentException("company.subscription.period debe ser mayor que cero");
+            throw new IllegalArgumentException("company.subscription.period must be greater than zero");
         }
     }
 

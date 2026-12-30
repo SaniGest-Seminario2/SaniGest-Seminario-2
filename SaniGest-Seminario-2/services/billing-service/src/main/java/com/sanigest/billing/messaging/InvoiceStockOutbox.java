@@ -51,7 +51,7 @@ public class InvoiceStockOutbox {
     /** Call it within the transaction in which {@code invoice} becomes issued, after the flush. */
     public void issued(Invoice invoice) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
-            throw new IllegalStateException("Solo una factura emitida mueve existencias");
+            throw new IllegalStateException("Only an issued invoice moves stock");
         }
         List<Line> lines = invoice.getLines().stream()
             .filter(line -> line.getProductType() == ProductType.PRODUCT)

@@ -169,7 +169,7 @@ class OutboxEventRepositoryTest {
         assertIndex(indexes, "idx_outbox_aggregate", "(aggregate_type, aggregate_id)");
         assertIndex(indexes, "uk_outbox_invitation_delivery", "UNIQUE INDEX");
         assertTrue(indexes.stream().noneMatch(i -> i.startsWith("uk_outbox_invitation_created ")),
-            "El índice anterior (uno por invitación) se elimina: impedía el reenvío");
+            "The previous index (one per invitation) is dropped: it prevented resending");
         assertEquals("jsonb", jdbc.queryForObject(
             "SELECT data_type FROM information_schema.columns WHERE table_name = 'outbox_events' AND column_name = 'payload'", String.class));
     }
@@ -204,7 +204,7 @@ class OutboxEventRepositoryTest {
 
     private static void assertIndex(List<String> indexes, String name, String fragment) {
         assertTrue(indexes.stream().anyMatch(i -> i.startsWith(name + " ") && i.contains(fragment)),
-            () -> name + " con " + fragment + " no encontrado en " + indexes);
+            () -> name + " with " + fragment + " not found in " + indexes);
     }
 
     private static void assertViolates(Throwable e, String constraint) {
@@ -213,6 +213,6 @@ class OutboxEventRepositoryTest {
                 return;
             }
         }
-        fail("Se esperaba una violación de " + constraint + ": " + e);
+        fail("Expected a violation of " + constraint + ": " + e);
     }
 }

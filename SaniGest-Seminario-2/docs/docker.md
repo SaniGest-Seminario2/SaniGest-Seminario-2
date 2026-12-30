@@ -132,7 +132,7 @@ Las contraseñas de PostgreSQL se aplican solo al crear el volumen: si cambias u
 
 ## Problemas frecuentes
 
-- **`Define X en .env`**: falta una variable obligatoria en `.env`.
+- **`Define X in .env`**: falta una variable obligatoria en `.env`.
 - **Un servicio queda `unhealthy`**: revisar `docker compose logs <servicio>`; normalmente `config-service` o la BD aún no estaban listas y el servicio se reinicia solo.
 - **El login devuelve error de redirect**: el frontend debe correr en `http://localhost:3000`.
 - **No llegan correos**: abrir Mailpit en http://localhost:8025 y revisar los logs de `notification-service`.

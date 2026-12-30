@@ -57,7 +57,7 @@ public class NotificationClaimService {
         this.metrics = metrics;
         this.clock = clock;
         if (workerId == null || workerId.isBlank() || workerId.length() > Notification.LOCKED_BY_MAX) {
-            throw new IllegalArgumentException("workerId no es válido");
+            throw new IllegalArgumentException("workerId is not valid");
         }
         this.workerId = workerId;
     }
@@ -80,9 +80,9 @@ public class NotificationClaimService {
             metrics.claimed(claimed.size());
             metrics.leaseExpired("RECLAIMED", reclaimed);
             if (reclaimed > 0) {
-                log.warn("Delivery: {} notificaciones recuperadas tras vencer su lease antes de iniciar SMTP", reclaimed);
+                log.warn("Delivery: {} notifications recovered after their lease expired before starting SMTP", reclaimed);
             }
-            log.debug("Delivery: {} notificaciones reclamadas por {}", claimed.size(), workerId);
+            log.debug("Delivery: {} notifications claimed by {}", claimed.size(), workerId);
         }
         return claimed;
     }
@@ -122,18 +122,18 @@ public class NotificationClaimService {
                 : NotificationRetryPolicy.MAX_ATTEMPTS_EXCEEDED);
         }
         if (unknown > 0) {
-            log.error("Delivery: {} notificaciones en DELIVERY_UNKNOWN: su lease venció después de iniciar SMTP; el "
-                + "correo pudo enviarse y no se reenvía automáticamente", unknown);
+            log.error("Delivery: {} notifications in DELIVERY_UNKNOWN: their lease expired after starting SMTP; the "
+                + "email may have been sent and is not resent automatically", unknown);
         }
         if (requeued > 0) {
-            log.warn("Delivery: {} entregas ambiguas reprogramadas (retry-ambiguous-delivery=true; posible duplicado)", requeued);
+            log.warn("Delivery: {} ambiguous deliveries rescheduled (retry-ambiguous-delivery=true; possible duplicate)", requeued);
         }
         if (!failed.isEmpty()) {
-            log.error("Delivery: {} notificaciones en FAILED por agotar sus intentos ({} con lease vencido)",
+            log.error("Delivery: {} notifications in FAILED after exhausting their attempts ({} with an expired lease)",
                 failed.size(), failedStale);
         }
         if (!expired.isEmpty()) {
-            log.info("Delivery: {} notificaciones vencidas antes de enviarse pasaron a EXPIRED", expired.size());
+            log.info("Delivery: {} notifications that expired before being sent moved to EXPIRED", expired.size());
         }
         return new RecoveryResult(requeued, unknown, expired.size(), failed.size());
     }

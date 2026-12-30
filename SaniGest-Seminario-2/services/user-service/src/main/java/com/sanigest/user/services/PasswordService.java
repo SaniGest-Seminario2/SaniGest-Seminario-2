@@ -40,7 +40,7 @@ public class PasswordService {
             throw invalid("newPassword: Debe ser distinta de la actual");
         }
         keycloak.changePassword(identity.subject(), currentPassword, newPassword);
-        log.info("Contraseña cambiada userId={}", user.id());
+        log.info("Password changed userId={}", user.id());
     }
 
     private static ServiceException invalid(String detail) {

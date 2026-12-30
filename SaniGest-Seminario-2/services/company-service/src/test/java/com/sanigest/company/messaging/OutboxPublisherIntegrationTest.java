@@ -187,9 +187,9 @@ class OutboxPublisherIntegrationTest {
         ConsumerRecord<String, String> record = records.getFirst();
         assertEquals(TOPIC, record.topic());
         assertEquals(invitation.invitationId().toString(), record.key(), "partition key = invitationId");
-        assertEquals(eventId.toString(), header(record), "eventId original en la cabecera");
+        assertEquals(eventId.toString(), header(record), "original eventId in the header");
         JsonNode value = JSON.readTree(record.value());
-        assertEquals(eventId.toString(), value.get("eventId").asText(), "eventId original en el payload");
+        assertEquals(eventId.toString(), value.get("eventId").asText(), "original eventId in the payload");
         // Same JSON as the stored one (compared as a tree: jsonb normalizes spaces and key order).
         assertEquals(JSON.readTree(storedPayload), value);
         var event = InvitationOutboxTestSupport.readAsConsumer(record.value());
@@ -219,13 +219,13 @@ class OutboxPublisherIntegrationTest {
 
             Map<String, Object> row = jdbc.queryForMap(
                 "SELECT status, attempts, last_error, next_attempt_at, claim_id FROM outbox_events WHERE id = ?", eventId);
-            assertEquals("PENDING", row.get("status"), "no se marca PUBLISHED sin confirmación");
+            assertEquals("PENDING", row.get("status"), "it is not marked PUBLISHED without confirmation");
             assertEquals(1, row.get("attempts"));
-            assertNull(row.get("claim_id"), "lease liberado");
+            assertNull(row.get("claim_id"), "lease released");
             String error = (String) row.get("last_error");
             assertTrue(error.startsWith("KAFKA_RETRIABLE:") || error.equals("PUBLISH_TIMEOUT"), error);
             assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_invitations WHERE id = ?", Integer.class,
-                invitation.invitationId()), "la invitación permanece registrada");
+                invitation.invitationId()), "the invitation stays recorded");
         } finally {
             docker.unpauseContainerCmd(KAFKA.getContainerId()).exec();
         }
@@ -237,10 +237,10 @@ class OutboxPublisherIntegrationTest {
                 publishRound();
             }
             return "PUBLISHED".equals(status(eventId)) && publisher.inFlight() == 0;
-        }, "el evento se publica tras recuperarse Kafka");
+        }, "the event is published after Kafka recovers");
 
         assertTrue(jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE id = ?", Integer.class, eventId) >= 2,
-            "el intento fallido cuenta; el mismo evento se reintenta");
+            "the failed attempt counts; the same event is retried");
         assertNull(jdbc.queryForObject("SELECT last_error FROM outbox_events WHERE id = ?", String.class, eventId));
         assertFalse(consume(eventId, 1).isEmpty());
     }
@@ -263,7 +263,7 @@ class OutboxPublisherIntegrationTest {
         crashing.publishAvailableEvents();
         crashing.stop();
         assertEquals("PROCESSING", status(eventId));
-        assertEquals(1, consume(eventId, 1).size(), "Kafka ya recibió el evento");
+        assertEquals(1, consume(eventId, 1).size(), "Kafka already received the event");
 
         // The lease expires and the normal publisher recovers it: duplicate publication with the same eventId.
         clock.advance(properties.leaseDuration());
@@ -271,13 +271,13 @@ class OutboxPublisherIntegrationTest {
         awaitStatus(eventId, "PUBLISHED");
 
         List<ConsumerRecord<String, String>> copies = consume(eventId, 2);
-        assertEquals(2, copies.size(), "at-least-once: dos copias");
+        assertEquals(2, copies.size(), "at-least-once: two copies");
         for (var copy : copies) {
             assertEquals(eventId.toString(), header(copy));
             assertEquals(eventId.toString(), JSON.readTree(copy.value()).get("eventId").asText());
             assertEquals(invitation.invitationId().toString(), copy.key());
         }
-        assertEquals(copies.get(0).value(), copies.get(1).value(), "copias idénticas: el consumidor deduplica por eventId");
+        assertEquals(copies.get(0).value(), copies.get(1).value(), "identical copies: the consumer deduplicates by eventId");
         assertEquals(2, jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE id = ?", Integer.class, eventId));
     }
 
@@ -304,9 +304,9 @@ class OutboxPublisherIntegrationTest {
         String rawToken = InvitationOutboxTestSupport.decryptAsConsumer(keys, event);
         assertEquals(tokens.hash(rawToken), jdbc.queryForObject(
             "SELECT token_hash FROM company_invitations WHERE id = ?", String.class, invitation.invitationId()));
-        assertFalse(value.contains(rawToken), "sin token en texto plano");
-        assertFalse(value.contains(TEST_KEY_BASE64), "sin clave");
-        assertFalse(value.contains(tokens.hash(rawToken)), "sin hash del token");
+        assertFalse(value.contains(rawToken), "no plaintext token");
+        assertFalse(value.contains(TEST_KEY_BASE64), "no key");
+        assertFalse(value.contains(tokens.hash(rawToken)), "no token hash");
         // The ciphertext travels as it was stored: neither a new nonce nor re-encrypted.
         JsonNode stored = JSON.readTree(storedPayload).get("protectedToken");
         assertEquals(stored, JSON.readTree(value).get("protectedToken"));
@@ -371,14 +371,14 @@ class OutboxPublisherIntegrationTest {
         awaitTrue(() -> {
             var row = jdbc.queryForMap("SELECT status, last_error FROM outbox_events WHERE id = ?", eventId);
             return expected.equals(row.get("status")) && extra.test(row) && publisher.inFlight() == 0;
-        }, "estado " + expected + " para " + eventId);
+        }, "status " + expected + " for " + eventId);
     }
 
     private static void awaitTrue(BooleanSupplier condition, String description) {
         long deadline = System.nanoTime() + WAIT.toNanos();
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > deadline) {
-                fail("Timeout esperando: " + description);
+                fail("Timeout waiting for: " + description);
             }
             LockSupport.parkNanos(Duration.ofMillis(100).toNanos());
         }

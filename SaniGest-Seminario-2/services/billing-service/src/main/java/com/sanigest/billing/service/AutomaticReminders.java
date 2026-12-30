@@ -41,7 +41,7 @@ public class AutomaticReminders {
         var sender = directory.sender(companyId);
         if (sender.isEmpty()) {
             settings.checked(companyId, today);
-            log.info("Recordatorios automáticos omitidos, el plan no los permite: companyId={}", companyId);
+            log.info("Automatic reminders skipped, the plan does not allow them: companyId={}", companyId);
             return;
         }
         int emails = 0;
@@ -51,13 +51,13 @@ public class AutomaticReminders {
                 if (send(companyId, due, sender.get(), today)) emails++;
             } catch (RuntimeException e) {
                 failed++;
-                log.error("No se pudo enviar el recordatorio automático: companyId={}, customerId={}, error={}", companyId,
+                log.error("Could not send the automatic reminder: companyId={}, customerId={}, error={}", companyId,
                     due.customerId(), e.getClass().getSimpleName());
             }
         }
         if (failed == 0) settings.checked(companyId, today);
         if (emails + failed > 0) {
-            log.info("Recordatorios automáticos: companyId={}, emails={}, failed={}", companyId, emails, failed);
+            log.info("Automatic reminders: companyId={}, emails={}, failed={}", companyId, emails, failed);
         }
     }
 

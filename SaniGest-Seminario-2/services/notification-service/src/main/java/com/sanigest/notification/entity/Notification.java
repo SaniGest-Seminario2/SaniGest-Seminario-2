@@ -189,7 +189,7 @@ public class Notification {
         n.recipient = RecipientPolicy.normalize(n.channel, draft.recipient());
         n.templateKey = matching(draft.templateKey(), "templateKey", TEMPLATE_KEY_MAX, TEMPLATE_KEY);
         if (draft.templateVersion() <= 0) {
-            throw new IllegalArgumentException("templateVersion debe ser mayor que cero");
+            throw new IllegalArgumentException("templateVersion must be greater than zero");
         }
         n.templateVersion = draft.templateVersion();
         n.expiresAt = expiresAt(draft.expiresAt(), n.type, at);
@@ -211,10 +211,10 @@ public class Notification {
         Objects.requireNonNull(draft, "draft");
         Instant at = micros(Objects.requireNonNull(now, "now"));
         if (draft.expiresAt() == null) {
-            throw new IllegalArgumentException("expiresAt es obligatorio para una notificación expirada");
+            throw new IllegalArgumentException("expiresAt is required for an expired notification");
         }
         if (micros(draft.expiresAt()).isAfter(at)) {
-            throw new IllegalArgumentException("expiresAt debe ser anterior o igual a now para una notificación expirada");
+            throw new IllegalArgumentException("expiresAt must be before or equal to now for an expired notification");
         }
         // It is validated with a provisional future expiration and then the real one is set: it reuses all the rules.
         var probe = new Draft(draft.sourceEventId(), draft.sourceService(), draft.correlationId(), draft.companyId(),
@@ -262,7 +262,7 @@ public class Notification {
         requirePending("expirar");
         Instant at = validTransitionTime(now);
         if (!isExpired(now)) {
-            throw new IllegalStateException("La notificación no ha expirado");
+            throw new IllegalStateException("The notification has not expired");
         }
         this.status = NotificationStatus.EXPIRED;
         this.updatedAt = at;
@@ -270,7 +270,7 @@ public class Notification {
 
     private void requirePending(String action) {
         if (status != NotificationStatus.PENDING) {
-            throw new IllegalStateException("No se puede " + action + " una notificación en estado " + status);
+            throw new IllegalStateException("Cannot " + action + " a notification in status " + status);
         }
     }
 
@@ -278,7 +278,7 @@ public class Notification {
     private Instant validTransitionTime(Instant now) {
         Instant at = micros(Objects.requireNonNull(now, "now"));
         if (at.isBefore(createdAt)) {
-            throw new IllegalArgumentException("now es anterior a createdAt");
+            throw new IllegalArgumentException("now is before createdAt");
         }
         return at;
     }
@@ -286,12 +286,12 @@ public class Notification {
     private static Long companyId(Long companyId, NotificationType type) {
         if (companyId == null) {
             if (type.requiresCompany()) {
-                throw new IllegalArgumentException("companyId es obligatorio para " + type);
+                throw new IllegalArgumentException("companyId is required for " + type);
             }
             return null;
         }
         if (companyId <= 0) {
-            throw new IllegalArgumentException("companyId debe ser mayor que cero");
+            throw new IllegalArgumentException("companyId must be greater than zero");
         }
         return companyId;
     }
@@ -299,7 +299,7 @@ public class Notification {
     private static String referenceId(String referenceId, NotificationType type) {
         if (referenceId == null) {
             if (type.requiresReference()) {
-                throw new IllegalArgumentException("referenceId es obligatorio para " + type);
+                throw new IllegalArgumentException("referenceId is required for " + type);
             }
             return null;
         }
@@ -309,33 +309,33 @@ public class Notification {
     private static Instant expiresAt(Instant expiresAt, NotificationType type, Instant createdAt) {
         if (expiresAt == null) {
             if (type.requiresExpiration()) {
-                throw new IllegalArgumentException("expiresAt es obligatorio para " + type);
+                throw new IllegalArgumentException("expiresAt is required for " + type);
             }
             return null;
         }
         Instant value = micros(expiresAt);
         if (!value.isAfter(createdAt)) {
-            throw new IllegalArgumentException("expiresAt debe ser posterior a createdAt");
+            throw new IllegalArgumentException("expiresAt must be after createdAt");
         }
         return value;
     }
 
     private static <T> T required(T value, String field) {
         if (value == null) {
-            throw new IllegalArgumentException(field + " es obligatorio");
+            throw new IllegalArgumentException(field + " is required");
         }
         return value;
     }
 
     private static String matching(String value, String field, int max, Pattern pattern) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " es obligatorio");
+            throw new IllegalArgumentException(field + " is required");
         }
         if (value.length() > max) {
             throw new IllegalArgumentException(field + " excede " + max + " caracteres");
         }
         if (!pattern.matcher(value).matches()) {
-            throw new IllegalArgumentException(field + " tiene un formato inválido");
+            throw new IllegalArgumentException(field + " has an invalid format");
         }
         return value;
     }

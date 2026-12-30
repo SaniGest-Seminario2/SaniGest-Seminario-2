@@ -70,7 +70,7 @@ public class NotificationTemplateEngine {
         String resource = format == Format.HTML ? resolved.htmlResource() : resolved.textResource();
         if (classLoader.getResource(NotificationTemplateCatalog.ROOT + resource) == null) {
             metrics.templateNotFound(template.key());
-            log.error("Plantilla no encontrada en el classpath: template={}, format={}", template, format);
+            log.error("Template not found on the classpath: template={}, format={}", template, format);
             throw new NotificationRenderingException(RenderingFailure.TEMPLATE_NOT_FOUND);
         }
         Map<String, Object> values = validate(resolved, variables);
@@ -79,7 +79,7 @@ public class NotificationTemplateEngine {
             output = (format == Format.HTML ? html : text).process(resource, new Context(template.locale(), values));
         } catch (RuntimeException e) {
             // Only the type: Thymeleaf's/SpEL's message may quote fragments of the template or values.
-            log.error("Fallo al renderizar la plantilla: template={}, format={}, error={}", template, format,
+            log.error("Failed to render the template: template={}, format={}, error={}", template, format,
                 e.getClass().getSimpleName());
             throw new NotificationRenderingException(RenderingFailure.TEMPLATE_RENDERING_FAILED);
         }

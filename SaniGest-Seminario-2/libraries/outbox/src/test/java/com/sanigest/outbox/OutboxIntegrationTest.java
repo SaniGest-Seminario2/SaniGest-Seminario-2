@@ -102,7 +102,7 @@ class OutboxIntegrationTest {
     void rolledBackTransactionLeavesNoEvent() {
         assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> {
             writer.append(message(UUID.randomUUID()));
-            throw new IllegalStateException("fallo de negocio");
+            throw new IllegalStateException("business failure");
         }));
         assertEquals(0, count());
     }
@@ -122,7 +122,7 @@ class OutboxIntegrationTest {
         // JSONB normalizes spaces: the value is compared, in ISO-8601.
         assertTrue(sent[3].matches(".*\"occurredAt\": ?\"2026-12-23T10:00:00Z\".*"), sent[3]);
         assertEquals(Map.of("status", "PUBLISHED", "attempts", 1), row(id));
-        assertEquals(0, relay.publishAvailableEvents(), "un evento publicado no se vuelve a reclamar");
+        assertEquals(0, relay.publishAvailableEvents(), "a published event is not claimed again");
     }
 
     @Test

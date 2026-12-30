@@ -128,7 +128,7 @@ public class CompanyInvitationService {
         UUID eventId = deliveryOutbox.append(saved, company, token.rawToken(), now);
         audit.record(AuditAction.INVITATION_CREATED, currentUser.userId(), company.getId(), null, "INVITATION",
             saved.getId(), "role=" + role + ",eventId=" + eventId);
-        log.info("Invitación creada: invitationId={}, companyId={}, role={}, eventId={}",
+        log.info("Invitation created: invitationId={}, companyId={}, role={}, eventId={}",
             saved.getId(), company.getId(), role, eventId);
         return result(saved, company.getId());
     }

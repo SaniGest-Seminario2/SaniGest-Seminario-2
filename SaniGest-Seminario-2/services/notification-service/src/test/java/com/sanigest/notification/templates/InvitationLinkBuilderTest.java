@@ -49,9 +49,9 @@ class InvitationLinkBuilderTest {
         assertEquals("https", uri.getScheme());
         assertEquals("app.sanigest.example", uri.getHost());
         assertEquals("/invitations/accept", uri.getPath());
-        assertNull(uri.getRawQuery(), "nada en la consulta: los datos van en el fragmento");
+        assertNull(uri.getRawQuery(), "nothing in the query: the data goes in the fragment");
         assertEquals("invitationId=" + INVITATION + "&token=" + rawToken, uri.getRawFragment());
-        assertEquals(uri.getRawFragment(), uri.getFragment(), "componentes sin caracteres que requieran codificación");
+        assertEquals(uri.getRawFragment(), uri.getFragment(), "components without characters that need encoding");
     }
 
     @Test
@@ -160,7 +160,7 @@ class InvitationLinkBuilderTest {
     void acceptPathMustBeAControlledAbsolutePath(String path) {
         var e = assertThrows(IllegalArgumentException.class, () -> new FrontendProperties("https://app.sanigest.example", path));
         assertTrue(e.getMessage().startsWith("notification.frontend.invitation-accept-path"));
-        assertFalse(e.getMessage().contains(path.isEmpty() ? "§" : path), "el mensaje no repite el valor");
+        assertFalse(e.getMessage().contains(path.isEmpty() ? "§" : path), "the message does not repeat the value");
     }
 
     @Test
@@ -179,7 +179,7 @@ class InvitationLinkBuilderTest {
         String link = build(INVITATION, rawToken);
         String fragment = URI.create(link).getRawFragment();
         assertEquals(2, fragment.split("&").length);
-        assertFalse(link.contains(InvitationEventFixtures.sha256Hex(rawToken)), "sin tokenHash");
+        assertFalse(link.contains(InvitationEventFixtures.sha256Hex(rawToken)), "no tokenHash");
         for (String forbidden : new String[] {"email", "role", "jwt", "hash", "key", "invitedBy", "utm_", "@"}) {
             assertFalse(link.toLowerCase().contains(forbidden.toLowerCase()), forbidden);
         }
@@ -198,7 +198,7 @@ class InvitationLinkBuilderTest {
             link.close(); // idempotent
         }
         assertFalse(java.io.Serializable.class.isAssignableFrom(SensitiveInvitationLink.class));
-        assertEquals(0, SensitiveInvitationLink.class.getConstructors().length, "solo lo crea el builder");
+        assertEquals(0, SensitiveInvitationLink.class.getConstructors().length, "only the builder creates it");
     }
 
     @Test
@@ -236,6 +236,6 @@ class InvitationLinkBuilderTest {
     private static void assertInvalidFrontend(String base) {
         var e = assertThrows(IllegalArgumentException.class, () -> new FrontendProperties(base, "/invitations/accept"), base);
         assertTrue(e.getMessage().startsWith("notification.frontend.base-url"), e.getMessage());
-        assertFalse(e.getMessage().contains(base.strip()), "el mensaje no repite el valor");
+        assertFalse(e.getMessage().contains(base.strip()), "the message does not repeat the value");
     }
 }

@@ -88,9 +88,9 @@ class ServiceTokenProviderTest {
         assertEquals("token-1", provider.token());
 
         clock.advance(Duration.ofSeconds(239));
-        assertEquals("token-1", provider.token(), "Aún fuera del margen de 60 s");
+        assertEquals("token-1", provider.token(), "Still outside the 60 s margin");
         clock.advance(Duration.ofSeconds(2));
-        assertEquals("token-2", provider.token(), "Dentro del margen: se renueva");
+        assertEquals("token-2", provider.token(), "Inside the margin: it is renewed");
         assertEquals(2, requests.get());
     }
 
@@ -116,7 +116,7 @@ class ServiceTokenProviderTest {
         } finally {
             pool.shutdownNow();
         }
-        assertEquals(1, requests.get(), "Single-flight: una sola solicitud al endpoint de tokens");
+        assertEquals(1, requests.get(), "Single-flight: only one request to the token endpoint");
     }
 
     @Test
@@ -128,7 +128,7 @@ class ServiceTokenProviderTest {
 
         assertTrue(e.getMessage().contains("401"));
         assertFalse(e.getMessage().contains(SECRET));
-        assertFalse(e.getMessage().contains("Invalid client"), "El cuerpo de error no se propaga");
+        assertFalse(e.getMessage().contains("Invalid client"), "The error body is not propagated");
     }
 
     @Test
@@ -144,7 +144,7 @@ class ServiceTokenProviderTest {
         assertThrows(ServiceTokenException.class, provider::token);
 
         status.set(200);
-        assertTrue(provider.token().startsWith("token-"), "Se recupera cuando el endpoint vuelve");
+        assertTrue(provider.token().startsWith("token-"), "It recovers when the endpoint comes back");
     }
 
     @Test

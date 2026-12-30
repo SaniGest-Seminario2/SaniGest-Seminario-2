@@ -38,10 +38,10 @@ public class RecurringInvoiceScheduler {
     private void createDrafts(UUID id) {
         try {
             while (service.createDueDraft(id, calendar.today())) {
-                log.info("Borrador de factura recurrente creado: recurringInvoiceId={}", id);
+                log.info("Recurring invoice draft created: recurringInvoiceId={}", id);
             }
         } catch (RuntimeException e) {
-            log.error("No se pudo crear el borrador: recurringInvoiceId={}, error={}", id, e.getClass().getSimpleName());
+            log.error("Could not create the draft: recurringInvoiceId={}, error={}", id, e.getClass().getSimpleName());
         }
     }
 }

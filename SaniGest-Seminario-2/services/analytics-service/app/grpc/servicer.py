@@ -79,7 +79,7 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
         except Unauthenticated:
             await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Se requiere autenticación")
         except PermissionCheckUnavailable:
-            log.warning("No se pudo verificar permisos con Company Service (company_id=%s)", company_id)
+            log.warning("Could not verify permissions with Company Service (company_id=%s)", company_id)
             await context.abort(grpc.StatusCode.UNAVAILABLE, "Servicio de empresas no disponible")
 
     @staticmethod

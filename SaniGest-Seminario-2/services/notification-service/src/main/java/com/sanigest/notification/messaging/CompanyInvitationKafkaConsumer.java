@@ -99,7 +99,7 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
         this.options = Objects.requireNonNull(options, "options");
         this.clock = Objects.requireNonNull(clock, "clock");
         if (!inbox.supports(requiredEventType, requiredEventVersion)) {
-            throw new IllegalStateException("No hay handler registrado para " + requiredEventType + ".v"
+            throw new IllegalStateException("No handler registered for " + requiredEventType + ".v"
                 + requiredEventVersion);
         }
     }
@@ -131,16 +131,16 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
             return;
         } catch (RuntimeException e) {
             metrics.failure(e);
-            LOG.warn("Fallo transitorio procesando eventId {} en {}: {}. Offset no confirmado; se reintentará",
+            LOG.warn("Transient failure processing eventId {} on {}: {}. Offset not committed; it will be retried",
                 event.eventId(), metadata.coordinates(), e.getClass().getSimpleName());
             throw e;
         }
         metrics.result(result, elapsed(start));
         switch (result) {
-            case PROCESSED -> LOG.info("Evento {} v{} procesado: eventId {} en {}", event.eventType(),
+            case PROCESSED -> LOG.info("Event {} v{} processed: eventId {} on {}", event.eventType(),
                 event.eventVersion(), event.eventId(), metadata.coordinates());
-            case DUPLICATE -> LOG.info("Evento duplicado ignorado: eventId {} en {}", event.eventId(), metadata.coordinates());
-            case REJECTED -> LOG.warn("Evento previamente rechazado: eventId {} en {}", event.eventId(), metadata.coordinates());
+            case DUPLICATE -> LOG.info("Duplicate event ignored: eventId {} on {}", event.eventId(), metadata.coordinates());
+            case REJECTED -> LOG.warn("Previously rejected event: eventId {} on {}", event.eventId(), metadata.coordinates());
             case CONFLICT -> metrics.rejected(InboxEventService.EVENT_ID_CONFLICT);
         }
     }
@@ -155,12 +155,12 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
             }
         } catch (RuntimeException e) {
             metrics.failure(e);
-            LOG.warn("No se pudo registrar en cuarentena el mensaje de {} ({}): {}. Offset no confirmado",
+            LOG.warn("Could not record in quarantine the message from {} ({}): {}. Offset not committed",
                 metadata.coordinates(), invalid.code(), e.getClass().getSimpleName());
             throw e;
         }
         metrics.rejected(invalid.code());
-        LOG.warn("Mensaje rechazado en {}: {} (eventId {}). Registrado en cuarentena", metadata.coordinates(),
+        LOG.warn("Message rejected on {}: {} (eventId {}). Recorded in quarantine", metadata.coordinates(),
             invalid.code(), invalid.eventId());
     }
 
@@ -173,7 +173,7 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
         }
         metrics.rejected(code);
         metrics.result(InboxProcessingResult.REJECTED, elapsed(start));
-        LOG.error("Evento {} en {} rechazado de forma permanente ({}). Registrado en cuarentena", event.eventId(),
+        LOG.error("Event {} on {} permanently rejected ({}). Recorded in quarantine", event.eventId(),
             metadata.coordinates(), code);
     }
 
@@ -192,7 +192,7 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
     public synchronized void start() {
         if (subscription == null) {
             subscription = messaging.subscribeRecords(topic, options, this::onRecord);
-            LOG.info("Consumidor {} suscrito a {}", consumerName, topic);
+            LOG.info("Consumer {} subscribed to {}", consumerName, topic);
         }
     }
 
@@ -202,7 +202,7 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
         if (subscription != null) {
             subscription.close();
             subscription = null;
-            LOG.info("Consumidor {} detenido", consumerName);
+            LOG.info("Consumer {} stopped", consumerName);
         }
     }
 

@@ -160,7 +160,7 @@ public class AcceptInvitationService {
                 "role=" + invitation.getRole());
         }
 
-        log.info("Invitación aceptada: invitationId={}, companyId={}, membershipId={}, role={}",
+        log.info("Invitation accepted: invitationId={}, companyId={}, membershipId={}, role={}",
             invitation.getId(), companyId, membership.getId(), invitation.getRole());
         return new AcceptedCompanyInvitation(invitation.getId(), membership.getId(), companyId, userId,
             membership.getRole(), membership.getStatus(), invitation.getStatus(), invitation.getAcceptedAt(), false);
@@ -177,7 +177,7 @@ public class AcceptInvitationService {
         }
         CompanyMembership membership = memberships.findByCompanyIdAndUserId(companyId, userId)
             .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACCEPTED));
-        log.info("Aceptación repetida sin efectos: invitationId={}, companyId={}, membershipStatus={}",
+        log.info("Repeated acceptance without effects: invitationId={}, companyId={}, membershipStatus={}",
             invitation.getId(), companyId, membership.getStatus());
         return new AcceptedCompanyInvitation(invitation.getId(), membership.getId(), companyId, userId,
             membership.getRole(), membership.getStatus(), invitation.getStatus(), invitation.getAcceptedAt(), true);

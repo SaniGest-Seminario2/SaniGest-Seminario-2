@@ -209,7 +209,7 @@ class SupplierServiceIntegrationTest {
         try (var pool = Executors.newFixedThreadPool(2)) {
             var first = pool.submit(concurrentUpdate(start, id, RNC));
             var second = pool.submit(concurrentUpdate(start, id, CEDULA));
-            assertTrue(first.get() ^ second.get(), "solo una edición debe guardarse");
+            assertTrue(first.get() ^ second.get(), "only one edit must be saved");
         }
         assertEquals(1, service.get(10, id).getVersion());
     }

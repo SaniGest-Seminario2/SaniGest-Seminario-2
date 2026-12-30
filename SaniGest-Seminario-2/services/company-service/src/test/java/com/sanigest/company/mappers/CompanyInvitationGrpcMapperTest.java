@@ -147,7 +147,7 @@ class CompanyInvitationGrpcMapperTest {
             assertTrue(fields.stream().noneMatch(f -> f.contains(forbidden)), forbidden);
         }
         assertTrue(Arrays.stream(CreateInvitationRequest.getDescriptor().getFields().toArray())
-            .map(Object::toString).noneMatch(f -> f.contains("invited_by")), "El invitador nunca viene del cliente");
+            .map(Object::toString).noneMatch(f -> f.contains("invited_by")), "The inviter never comes from the client");
     }
 
     private ServiceException invalid(CreateInvitationRequest request) {

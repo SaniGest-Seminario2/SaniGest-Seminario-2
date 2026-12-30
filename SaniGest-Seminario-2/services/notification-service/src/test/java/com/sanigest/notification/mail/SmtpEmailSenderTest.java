@@ -176,21 +176,21 @@ class SmtpEmailSenderTest {
 
         assertEquals(SUBJECT, sent.getSubject());
         assertEquals(java.util.Date.from(NOW), sent.getSentDate());
-        assertEquals(result.messageId(), sent.getMessageID(), "Message-ID propio conservado");
+        assertEquals(result.messageId(), sent.getMessageID(), "own Message-ID kept");
         assertEquals("1.0", sent.getHeader("MIME-Version")[0]);
 
         assertTrue(sent.getContentType().startsWith("multipart/alternative"), sent.getContentType());
         var multipart = (MimeMultipart) sent.getContent();
-        assertEquals(2, multipart.getCount(), "un solo mensaje con ambas representaciones");
+        assertEquals(2, multipart.getCount(), "a single message with both representations");
         var text = multipart.getBodyPart(0);
         var html = multipart.getBodyPart(1);
         assertTrue(text.isMimeType("text/plain"));
         assertTrue(html.isMimeType("text/html"));
         assertTrue(text.getContentType().toUpperCase(Locale.ROOT).contains("CHARSET=UTF-8"), text.getContentType());
         assertTrue(html.getContentType().toUpperCase(Locale.ROOT).contains("CHARSET=UTF-8"), html.getContentType());
-        assertEquals(TEXT, normalize((String) text.getContent()), "texto intacto, enlace incluido");
-        assertEquals(HTML, normalize((String) html.getContent()), "HTML intacto, enlace sin modificar");
-        assertNull(sent.getHeader("Content-Disposition"), "sin adjuntos");
+        assertEquals(TEXT, normalize((String) text.getContent()), "text intact, link included");
+        assertEquals(HTML, normalize((String) html.getContent()), "HTML intact, link unmodified");
+        assertNull(sent.getHeader("Content-Disposition"), "no attachments");
     }
 
     @Test
@@ -202,8 +202,8 @@ class SmtpEmailSenderTest {
         assertEquals(subject, sent.getSubject());
         assertEquals("SaniGest Notificación", ((InternetAddress) sent.getFrom()[0]).getPersonal());
         String rawSubject = sent.getHeader("Subject")[0];
-        assertTrue(rawSubject.startsWith("=?UTF-8?"), "codificado RFC 2047: " + rawSubject);
-        assertTrue(rawSubject.chars().allMatch(c -> c < 0x80), "cabecera solo ASCII");
+        assertTrue(rawSubject.startsWith("=?UTF-8?"), "RFC 2047 encoded: " + rawSubject);
+        assertTrue(rawSubject.chars().allMatch(c -> c < 0x80), "ASCII-only header");
     }
 
     @Test
@@ -307,7 +307,7 @@ class SmtpEmailSenderTest {
         assertFailure(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, () -> sender().send(email()), "lista ampliada");
         verifyNoInteractions(mailSender);
         assertTrue(logs.list.stream().noneMatch(l -> l.getFormattedMessage().contains("gmail")
-            || l.getFormattedMessage().contains("apikey")), "el log nombra la propiedad, no el valor");
+            || l.getFormattedMessage().contains("apikey")), "the log names the property, not the value");
     }
 
     @Test
@@ -374,7 +374,7 @@ class SmtpEmailSenderTest {
         var e = assertFailure(MailDeliveryFailure.MAIL_TEMPORARY_REJECTION, () -> sender().send(email()), "4xx");
         assertTrue(e.retryable());
         assertEquals(451, e.smtpReplyCode().getAsInt());
-        assertFalse(e.getMessage().contains(RECIPIENT), "la respuesta SMTP cita el correo; no se copia");
+        assertFalse(e.getMessage().contains(RECIPIENT), "the SMTP response quotes the email; it is not copied");
     }
 
     @Test
@@ -401,7 +401,7 @@ class SmtpEmailSenderTest {
             new SocketTimeoutException("Read timed out")))));
         var e = assertFailure(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, () -> sender().send(email()), "timeout tras DATA");
         assertEquals(MailDeliveryFailure.Disposition.UNKNOWN, e.disposition());
-        assertFalse(e.retryable(), "reintentar puede duplicar el correo: lo decide el worker");
+        assertFalse(e.retryable(), "retrying may duplicate the email: the worker decides");
 
         // Close (QUIT) failed after sending.
         failWith(msg -> new MailSendException("Failed to close server connection after message sending",
@@ -409,7 +409,7 @@ class SmtpEmailSenderTest {
         assertFailure(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, () -> sender().send(email()), "cierre");
 
         // Unexpected exception from the sender.
-        failWith(msg -> new IllegalStateException("inesperado"));
+        failWith(msg -> new IllegalStateException("unexpected"));
         assertFailure(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, () -> sender().send(email()), "inesperado");
 
         assertEquals(3.0, registry.get("sanigest.notification.email.delivery.unknown").counter().count());
@@ -439,16 +439,16 @@ class SmtpEmailSenderTest {
         for (String secret : List.of(TOKEN, RECIPIENT, "accountant", SUBJECT, "Comercial del Caribe", "invitations/accept",
                                      "<html", "Únete")) {
             for (var event : logs.list) {
-                assertFalse(event.getFormattedMessage().contains(secret), secret + " en log: " + event.getFormattedMessage());
-                assertNull(event.getThrowableProxy(), "sin trazas con mensajes de Jakarta Mail");
+                assertFalse(event.getFormattedMessage().contains(secret), secret + " in log: " + event.getFormattedMessage());
+                assertNull(event.getThrowableProxy(), "no traces with Jakarta Mail messages");
             }
             for (var ex : List.of(e, invalid)) {
                 assertFalse(String.valueOf(ex.getMessage()).contains(secret), secret);
-                assertNull(ex.getCause(), "la causa (con direcciones y respuestas SMTP) no se encadena");
+                assertNull(ex.getCause(), "the cause (with addresses and SMTP responses) is not chained");
             }
             assertFalse(ok.toString().contains(secret));
             registry.getMeters().forEach(m -> m.getId().getTags().forEach(t ->
-                assertFalse(t.getValue().contains(secret), "etiqueta " + t)));
+                assertFalse(t.getValue().contains(secret), "tag " + t)));
         }
         Set<String> tagKeys = new java.util.HashSet<>();
         registry.getMeters().stream().filter(m -> m.getId().getName().startsWith("sanigest.notification.email"))

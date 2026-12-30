@@ -157,7 +157,7 @@ public class ElectronicInvoice implements Persistable<UUID> {
     /** Goes back to the queue after a rejection, now with another e-NCF on the invoice. */
     public void resend(String rejectedNcf, Instant now) {
         if (status != ElectronicStatus.REJECTED) {
-            throw new IllegalStateException("Solo se reenvía una factura rechazada");
+            throw new IllegalStateException("Only a rejected invoice is resent");
         }
         rejectedNcfs = rejectedNcfs == null ? rejectedNcf : rejectedNcfs + "," + rejectedNcf;
         status = ElectronicStatus.PENDING;

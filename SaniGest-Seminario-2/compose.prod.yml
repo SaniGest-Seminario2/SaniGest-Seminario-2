@@ -101,7 +101,7 @@ services:
     mem_limit: 128m
     environment:
       # The UI is published at mail.<domain>: the emails contain valid invitation links.
-      MP_UI_AUTH: ${MAILPIT_UI_AUTH:?Define MAILPIT_UI_AUTH (usuario:contrasena)}
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH:?Define MAILPIT_UI_AUTH (user:password)}
 
   edge:
     image: ${IMAGE_REGISTRY}/sanigest-edge:${IMAGE_TAG}

@@ -27,7 +27,7 @@ class CurrentUserResolverCacheTest {
     private final InMemoryCacheService cache = new InMemoryCacheService();
 
     @Test
-    void segundaResolucionDelMismoSujetoNoLlamaAUserService() {
+    void secondResolutionOfTheSameSubjectDoesNotCallUserService() {
         when(client.getCurrentUser("Bearer t1")).thenReturn(user(UserStatus.ACTIVE));
 
         var first = resolver("t1", SUBJECT).resolve();
@@ -36,7 +36,7 @@ class CurrentUserResolverCacheTest {
         assertEquals(first, second);
         verify(client, times(1)).getCurrentUser(anyString());
         var key = cache.values.keySet().iterator().next();
-        assertFalse(key.contains(SUBJECT), "la clave no expone el sub");
+        assertFalse(key.contains(SUBJECT), "the key does not expose the sub");
         assertEquals(TTL, cache.ttls.get(key));
     }
 
@@ -52,7 +52,7 @@ class CurrentUserResolverCacheTest {
     }
 
     @Test
-    void losErroresNoSeCachean() {
+    void errorsAreNotCached() {
         when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.SUSPENDED));
 
         var resolver = resolver("t1", SUBJECT);
@@ -65,7 +65,7 @@ class CurrentUserResolverCacheTest {
     }
 
     @Test
-    void resolveWithTokenEmailSiempreConsultaElPerfilActual() {
+    void resolveWithTokenEmailAlwaysQueriesTheCurrentProfile() {
         when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.ACTIVE));
         var resolver = resolver("t1", SUBJECT);
         resolver.resolve();

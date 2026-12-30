@@ -75,7 +75,7 @@ public class OutboxRelay implements SmartLifecycle {
         List<ClaimedMessage> claimed = transactions.execute(status -> {
             int failed = repository.failExhausted(now, properties.maxAttempts(), properties.batchSize());
             if (failed > 0) {
-                log.error("Outbox: {} eventos pasados a FAILED por agotar sus intentos; requieren revisión", failed);
+                log.error("Outbox: {} events moved to FAILED after exhausting their attempts; they need review", failed);
             }
             return repository.claim(workerId, now, now.plus(properties.leaseDuration()), properties.maxAttempts(),
                 properties.batchSize());
@@ -119,12 +119,12 @@ public class OutboxRelay implements SmartLifecycle {
                 ? repository.markPublished(message.eventId(), message.claimId(), now())
                 : recordFailure(message, failure));
             if (!Boolean.TRUE.equals(current)) {
-                log.warn("Outbox: resultado de una reclamación obsoleta descartado; eventId={}", message.eventId());
+                log.warn("Outbox: result of a stale claim discarded; eventId={}", message.eventId());
             } else if (failure == null) {
-                log.debug("Outbox: publicado eventId={} eventType={}", message.eventId(), message.eventType());
+                log.debug("Outbox: published eventId={} eventType={}", message.eventId(), message.eventType());
             }
         } catch (RuntimeException error) {
-            log.warn("Outbox: no se pudo registrar el resultado ({}); eventId={} se recuperará por lease",
+            log.warn("Outbox: could not record the result ({}); eventId={} will be recovered by lease",
                 error.getClass().getSimpleName(), message.eventId());
         }
     }
@@ -132,13 +132,13 @@ public class OutboxRelay implements SmartLifecycle {
     private boolean recordFailure(ClaimedMessage message, Throwable failure) {
         return switch (retryPolicy.decide(message.attempts(), failure, now())) {
             case OutboxRetryPolicy.Retry retry -> {
-                log.warn("Outbox: publicación fallida ({}); eventId={} intento {}; reintento programado",
+                log.warn("Outbox: publication failed ({}); eventId={} attempt {}; retry scheduled",
                     retry.code(), message.eventId(), message.attempts());
                 yield repository.scheduleRetry(message.eventId(), message.claimId(), retry.nextAttemptAt(),
                     retry.code(), now());
             }
             case OutboxRetryPolicy.Fail fail -> {
-                log.error("Outbox: evento en FAILED; eventId={} eventType={} intentos={} error={}",
+                log.error("Outbox: event in FAILED; eventId={} eventType={} attempts={} error={}",
                     message.eventId(), message.eventType(), message.attempts(), fail.code());
                 yield repository.markFailed(message.eventId(), message.claimId(), fail.code(), now());
             }
@@ -151,7 +151,7 @@ public class OutboxRelay implements SmartLifecycle {
             try {
                 messaging = messagingFactory.get();
             } catch (RuntimeException error) {
-                log.warn("Outbox: productor Kafka no disponible ({}); se reintentará", error.getClass().getSimpleName());
+                log.warn("Outbox: Kafka producer unavailable ({}); it will be retried", error.getClass().getSimpleName());
                 return null;
             }
         }
@@ -163,7 +163,7 @@ public class OutboxRelay implements SmartLifecycle {
             publishAvailableEvents();
         } catch (RuntimeException error) {
             // PostgreSQL down or another transient failure: the next round retries.
-            log.warn("Outbox: ronda fallida ({}); se reintentará", error.getClass().getSimpleName());
+            log.warn("Outbox: round failed ({}); it will be retried", error.getClass().getSimpleName());
         }
     }
 
@@ -178,7 +178,7 @@ public class OutboxRelay implements SmartLifecycle {
         long interval = properties.pollInterval().toMillis();
         scheduler.scheduleWithFixedDelay(this::safeRound, interval, interval, TimeUnit.MILLISECONDS);
         running = true;
-        log.info("Outbox: publicador iniciado ({})", workerId);
+        log.info("Outbox: publisher started ({})", workerId);
     }
 
     /** Waits (bounded) for the round in progress and closes the producer. What is pending is recovered by lease. */

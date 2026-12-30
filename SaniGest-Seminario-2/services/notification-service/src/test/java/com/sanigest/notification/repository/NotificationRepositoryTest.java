@@ -154,12 +154,12 @@ class NotificationRepositoryTest {
         var eligible = repository.findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAscIdAsc(
             NotificationStatus.PENDING, now, PageRequest.of(0, 50));
         assertEquals(List.of(due.getId()), eligible.stream().map(Notification::getId).toList(),
-            "ni las futuras ni las canceladas son elegibles");
+            "neither future nor cancelled ones are eligible");
         var all = repository.findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAscIdAsc(
             NotificationStatus.PENDING, now.plusSeconds(7200), PageRequest.of(0, 50));
         assertEquals(List.of(due.getId(), later.getId()), all.stream().map(Notification::getId).toList());
         assertEquals(1, repository.findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAscIdAsc(
-            NotificationStatus.PENDING, now.plusSeconds(7200), PageRequest.of(0, 1)).size(), "consulta acotada");
+            NotificationStatus.PENDING, now.plusSeconds(7200), PageRequest.of(0, 1)).size(), "bounded query");
     }
 
     @Test
@@ -178,7 +178,7 @@ class NotificationRepositoryTest {
             "ck_notifications_sent", "ck_notifications_claim", "ck_notifications_claimed_attempts")), constraints::toString);
         assertEquals(0, jdbc.queryForObject(
             "SELECT count(*) FROM pg_constraint WHERE conrelid = 'notifications'::regclass AND contype = 'f'", Integer.class),
-            "sin claves foráneas");
+            "no foreign keys");
 
         var indexes = jdbc.queryForList("SELECT indexname || ' ' || indexdef FROM pg_indexes WHERE tablename = 'notifications'",
             String.class);
@@ -188,7 +188,7 @@ class NotificationRepositoryTest {
             && i.contains("(next_attempt_at, created_at, id)") && i.contains("WHERE ((status)::text = 'PENDING'::text)")));
         assertTrue(indexes.stream().anyMatch(i -> i.startsWith("idx_notifications_processing_lease ")
             && i.contains("(locked_until)") && i.contains("'PROCESSING'")));
-        assertEquals(1, indexes.stream().filter(i -> i.contains("(source_event_id")).count(), "sin índice duplicado");
+        assertEquals(1, indexes.stream().filter(i -> i.contains("(source_event_id")).count(), "no duplicate index");
 
         var t = Timestamp.from(now);
         var later = Timestamp.from(now.plusSeconds(60));
@@ -213,7 +213,7 @@ class NotificationRepositoryTest {
             "INSERT INTO notifications (id, source_event_id, source_service, type, channel, recipient, template_key, "
                 + "template_version, status, attempts, next_attempt_at, created_at, updated_at, version) "
                 + "VALUES (?, NULL, 'company-service', 'COMPANY_INVITATION', 'EMAIL', 'x@example.com', 'k', 1, 'PENDING', 0, ?, ?, ?, 0)",
-            UUID.randomUUID(), t, t, t), "source_event_id es NOT NULL");
+            UUID.randomUUID(), t, t, t), "source_event_id is NOT NULL");
     }
 
     private void insert(String status, int attempts, int templateVersion, Timestamp created, Timestamp updated,
@@ -230,7 +230,7 @@ class NotificationRepositoryTest {
     private static void assertViolation(String constraint, Runnable action) {
         var e = assertThrows(DataIntegrityViolationException.class, action::run);
         assertTrue(e.getMostSpecificCause().getMessage().contains(constraint),
-            () -> "se esperaba " + constraint + ": " + e.getMostSpecificCause().getMessage());
+            () -> "expected " + constraint + ": " + e.getMostSpecificCause().getMessage());
     }
 
     @Test
@@ -256,7 +256,7 @@ class NotificationRepositoryTest {
         var stored = repository.findById(id).orElseThrow();
         assertEquals(NotificationStatus.CANCELLED, stored.getStatus());
         assertEquals(1L, stored.getVersion());
-        assertEquals(now.plusSeconds(1), stored.getUpdatedAt(), "prevalece la primera modificación");
+        assertEquals(now.plusSeconds(1), stored.getUpdatedAt(), "the first modification prevails");
     }
 
     @Test
@@ -278,9 +278,9 @@ class NotificationRepositoryTest {
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name", String.class);
         assertEquals(List.of("inbox_events", "invitation_closures", "notification_payloads", "notifications",
                 "rejected_kafka_messages"), tables,
-            "solo existen tablas propias del servicio (sin tablas de Company Service)");
+            "only the service's own tables exist (no Company Service tables)");
         var mapped = emf.getMetamodel().getEntities().stream().map(e -> e.getJavaType().getName()).sorted().toList();
-        assertTrue(mapped.stream().allMatch(n -> n.startsWith("com.sanigest.notification.")), "sin entidades de otros servicios");
+        assertTrue(mapped.stream().allMatch(n -> n.startsWith("com.sanigest.notification.")), "no entities from other services");
         assertEquals(4, mapped.size(), mapped.toString());
     }
 

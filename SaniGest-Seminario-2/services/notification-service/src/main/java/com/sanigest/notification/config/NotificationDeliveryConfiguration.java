@@ -25,10 +25,10 @@ public class NotificationDeliveryConfiguration {
                                              MailProperties mailProperties) {
         delivery.requireLeaseCovers(smtpWorstCase(mailProperties));
         if (delivery.enabled() && !mail.enabled()) {
-            log.warn("notification.delivery.enabled=true pero notification.mail.enabled=false: el Delivery Worker no se "
-                + "activa y las notificaciones quedan PENDING (sin consumir intentos)");
+            log.warn("notification.delivery.enabled=true but notification.mail.enabled=false: the Delivery Worker does not "
+                + "start and the notifications stay PENDING (without using up attempts)");
         } else if (delivery.enabled()) {
-            log.info("Delivery Worker habilitado: modo {}, max-concurrency={}, batch-size={}, lease={}, max-attempts={}, "
+            log.info("Delivery Worker enabled: mode {}, max-concurrency={}, batch-size={}, lease={}, max-attempts={}, "
                     + "retry-ambiguous-delivery={}", mail.mode(), delivery.maxConcurrency(), delivery.batchSize(),
                 delivery.leaseDuration(), delivery.maxAttempts(), delivery.retryAmbiguousDelivery());
         }

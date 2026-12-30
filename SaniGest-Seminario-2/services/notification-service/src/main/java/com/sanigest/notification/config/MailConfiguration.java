@@ -38,11 +38,11 @@ public class MailConfiguration {
 
     static void validate(MailProperties mail) {
         if (mail.getHost() == null || mail.getHost().isBlank()) {
-            throw new IllegalStateException("spring.mail.host es obligatorio");
+            throw new IllegalStateException("spring.mail.host is required");
         }
         Integer port = mail.getPort();
         if (port == null || port < 1 || port > 65535) {
-            throw new IllegalStateException("spring.mail.port debe estar entre 1 y 65535");
+            throw new IllegalStateException("spring.mail.port must be between 1 and 65535");
         }
         Map<String, String> properties = mail.getProperties();
         for (String key : REQUIRED_TIMEOUTS) {
@@ -54,7 +54,7 @@ public class MailConfiguration {
                 millis = -1;
             }
             if (millis <= 0) {
-                throw new IllegalStateException("spring.mail.properties." + key + " debe ser un número positivo de milisegundos");
+                throw new IllegalStateException("spring.mail.properties." + key + " must be a positive number of milliseconds");
             }
         }
     }
@@ -64,8 +64,8 @@ public class MailConfiguration {
             case CAPTURE -> {
                 SmtpTargetPolicy.requireCaptureTarget(target(mail), notificationMail.allowedSmtpHosts());
                 if (!isReservedSenderDomain(notificationMail.fromAddress())) {
-                    throw new IllegalStateException("notification.mail.from-address debe usar un dominio local o "
-                        + "reservado en modo CAPTURE (p. ej. sanigest.local)");
+                    throw new IllegalStateException("notification.mail.from-address must use a local or reserved "
+                        + "domain in CAPTURE mode (e.g. sanigest.local)");
                 }
             }
         }

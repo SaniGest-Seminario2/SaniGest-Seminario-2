@@ -35,10 +35,10 @@ public class VoidedRangeSender {
             if (range.isPresent()) {
                 var result = electronic.provider().voidRange(range.get());
                 service.record(id, result);
-                log.info("Anulación de rango {}: {}", id, result.status());
+                log.info("Range voiding {}: {}", id, result.status());
             }
         } catch (RuntimeException e) {
-            log.warn("Anulación de rango {} sin respuesta: {}", id, e.getClass().getSimpleName());
+            log.warn("Range voiding {} without response: {}", id, e.getClass().getSimpleName());
             postpone(id);
         }
     }
@@ -48,7 +48,7 @@ public class VoidedRangeSender {
             service.postpone(id);
         } catch (RuntimeException e) {
             // The attempt's reservation expires on its own and it is retried.
-            log.warn("No se pudo reprogramar la anulación {}: {}", id, e.getClass().getSimpleName());
+            log.warn("Could not reschedule the voiding {}: {}", id, e.getClass().getSimpleName());
         }
     }
 }

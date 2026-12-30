@@ -53,10 +53,10 @@ public record SaleCreditedEvent(
             Objects.requireNonNull(total, "total");
             lines = List.copyOf(Objects.requireNonNull(lines, "lines"));
             if (companyId <= 0) {
-                throw new IllegalArgumentException("companyId debe ser positivo");
+                throw new IllegalArgumentException("companyId must be positive");
             }
             if (lines.isEmpty()) {
-                throw new IllegalArgumentException("Una nota de crédito tiene al menos una línea");
+                throw new IllegalArgumentException("A credit note has at least one line");
             }
         }
     }

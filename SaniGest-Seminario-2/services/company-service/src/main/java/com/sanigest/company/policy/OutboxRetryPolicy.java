@@ -93,7 +93,7 @@ public class OutboxRetryPolicy {
     /** Exponential backoff without jitter, bounded and without overflow. */
     public Duration backoff(int attempts) {
         if (attempts < 1) {
-            throw new IllegalArgumentException("attempts debe ser al menos 1");
+            throw new IllegalArgumentException("attempts must be at least 1");
         }
         int exponent = attempts - 1;
         // 2^62 already exceeds any reasonable Duration: it is cut off before shifting.

@@ -36,8 +36,8 @@ class CompanyInvitationGrpcMapperAcceptTest {
         var command = mapper.toCommand(request(INVITATION.toString(), TOKEN));
 
         assertEquals(INVITATION, command.invitationId());
-        assertSame(TOKEN, command.token(), "Sin transformaciones");
-        assertFalse(command.toString().contains(TOKEN), "toString oculta el token");
+        assertSame(TOKEN, command.token(), "No transformations");
+        assertFalse(command.toString().contains(TOKEN), "toString hides the token");
     }
 
     @Test
@@ -77,7 +77,7 @@ class CompanyInvitationGrpcMapperAcceptTest {
     void rejectsMalformedTokenWithoutEchoingIt(String token) {
         var e = assertInvalid(request(INVITATION.toString(), token), "token: formato inválido");
         if (!token.isBlank()) {
-            assertFalse(e.getMessage().contains(token.strip()), "El mensaje no repite el valor");
+            assertFalse(e.getMessage().contains(token.strip()), "The message does not repeat the value");
         }
     }
 
@@ -139,7 +139,7 @@ class CompanyInvitationGrpcMapperAcceptTest {
     @Test
     void responseHasNoSecretFields() {
         var fields = AcceptInvitationRequest.getDescriptor().getFields().stream().map(f -> f.getName()).toList();
-        assertEquals(java.util.List.of("invitation_id", "token"), fields, "La solicitud solo lleva id y token");
+        assertEquals(java.util.List.of("invitation_id", "token"), fields, "The request only carries id and token");
 
         var responseFields = com.sanigest.contract.company.v1.AcceptInvitationResponse.getDescriptor().getFields();
         for (var field : responseFields) {

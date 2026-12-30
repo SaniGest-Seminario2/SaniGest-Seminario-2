@@ -211,9 +211,9 @@ class NotificationDeliveryWorkerTest {
         var sent = org.mockito.ArgumentCaptor.forClass(RenderedEmail.class);
         order.verify(sender).send(sent.capture());                      // 5. EmailSender
         order.verify(state).markSent(eq(id), eq(claimId), any());       // 6. SENT after the acceptance
-        assertEquals(1, renderer.calls.get(), "2. renderer COMPANY_INVITATION/EMAIL seleccionado");
-        assertEquals(List.of(claimId), renderer.claimIds, "el renderer descifra con el claimId del lease");
-        assertEquals(RECIPIENT, sent.getValue().recipient(), "4. el correo renderizado llega íntegro");
+        assertEquals(1, renderer.calls.get(), "2. COMPANY_INVITATION/EMAIL renderer selected");
+        assertEquals(List.of(claimId), renderer.claimIds, "the renderer decrypts with the lease's claimId");
+        assertEquals(RECIPIENT, sent.getValue().recipient(), "4. the rendered email arrives intact");
         assertTrue(sent.getValue().htmlBody().contains(LINK));
         verify(sender, times(1)).send(any());
         assertEquals(1, counter("sanigest.notification.delivery.sent"));
@@ -234,7 +234,7 @@ class NotificationDeliveryWorkerTest {
     void t08InvalidClaimIsDiscardedWithoutRenderingSendingOrWriting() {
         when(loader.load(id)).thenReturn(data(NotificationStatus.PENDING, null, EXPIRES));
         process(claimed(1));
-        assertEquals(0, renderer.calls.get(), "no se descifra ni se renderiza");
+        assertEquals(0, renderer.calls.get(), "it is neither decrypted nor rendered");
         verify(sender, never()).send(any());
         verify(state, never()).markDeliveryStarted(any(), any());
         assertNoStateChange();
@@ -271,7 +271,7 @@ class NotificationDeliveryWorkerTest {
     void t11ExpirationDetectedBeforeDecrypting() {
         when(loader.load(id)).thenReturn(data(NotificationStatus.PROCESSING, claimId, NOW.minusSeconds(1)));
         process(claimed(1, NOW.plusSeconds(60)));
-        assertEquals(0, renderer.calls.get(), "el renderer (y el descifrado) no se invoca");
+        assertEquals(0, renderer.calls.get(), "the renderer (and the decryption) is not invoked");
         verify(state).markExpired(id, claimId, NotificationRetryPolicy.NOTIFICATION_EXPIRED);
         verify(sender, never()).send(any());
     }
@@ -447,7 +447,7 @@ class NotificationDeliveryWorkerTest {
         verify(state, never()).markFailed(any(), any(), any());
         verify(state, never()).markDeliveryUnknown(any(), any(), any());
         assertNotNull(registry.find("sanigest.notification.delivery.duration").tag("outcome", "SENT_UNRECORDED").timer(),
-            "el inicio de entrega registrado llevará la notificación a DELIVERY_UNKNOWN al vencer el lease");
+            "the recorded delivery start will move the notification to DELIVERY_UNKNOWN when the lease expires");
     }
 
     @Test
@@ -528,18 +528,18 @@ class NotificationDeliveryWorkerTest {
         ExecutorService pool = Executors.newFixedThreadPool(8);
         try {
             var worker = worker(props(3, false), mail(true), pool);
-            assertEquals(3, worker.processAvailableNotifications(), "batch-size 20 pero solo 3 huecos");
+            assertEquals(3, worker.processAvailableNotifications(), "batch-size 20 but only 3 slots");
             verify(claims).claimAvailableNotifications(3);
             assertTrue(started.await(10, TimeUnit.SECONDS));
             assertEquals(3, worker.inFlight());
-            assertEquals(0, worker.processAvailableNotifications(), "sin huecos libres no se reclama nada");
+            assertEquals(0, worker.processAvailableNotifications(), "without free slots nothing is claimed");
             verify(claims, times(1)).claimAvailableNotifications(anyInt());
 
             release.countDown();
             pool.shutdown();
             assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
             assertEquals(3, maxConcurrent.get());
-            assertEquals(0, worker.inFlight(), "los huecos se liberan");
+            assertEquals(0, worker.inFlight(), "the slots are released");
             assertEquals(3, ids.size());
         } finally {
             pool.shutdownNow();
@@ -578,15 +578,15 @@ class NotificationDeliveryWorkerTest {
         for (ILoggingEvent event : logs.list) {
             String line = event.getFormattedMessage();
             for (String secret : List.of(SYNTHETIC_TOKEN, RECIPIENT, LINK, "Comercial del Caribe")) {
-                assertFalse(line.contains(secret), "dato sensible en log: " + line);
+                assertFalse(line.contains(secret), "sensitive data in log: " + line);
             }
-            assertNull(event.getThrowableProxy(), "sin trazas que puedan citar contenido");
+            assertNull(event.getThrowableProxy(), "no traces that could quote content");
         }
         String model = claimed(1).toString();
         assertFalse(model.contains(RECIPIENT));
         registry.getMeters().forEach(m -> m.getId().getTags().forEach(t -> {
-            assertFalse(t.getValue().contains(id.toString()), "sin identificadores como etiqueta");
-            assertFalse(t.getValue().contains("@"), "sin correos como etiqueta");
+            assertFalse(t.getValue().contains(id.toString()), "no identifiers as tags");
+            assertFalse(t.getValue().contains("@"), "no emails as tags");
         }));
     }
 

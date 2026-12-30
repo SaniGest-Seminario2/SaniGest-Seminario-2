@@ -94,7 +94,7 @@ class VoidedRangeIntegrationTest {
         assertTrue(rejected("B02", 10, 20).contains("(2)"));
 
         var head = voidRange("B02", 2, 10);
-        assertNull(head.getStatus(), "una serie tradicional no se envía");
+        assertNull(head.getStatus(), "a traditional series is not sent");
         assertEquals("B0200000011", issue());
         voidRange("B02", 91, 100);
         assertEquals(new FiscalSequence("B02", 12, 90L, null), b02());

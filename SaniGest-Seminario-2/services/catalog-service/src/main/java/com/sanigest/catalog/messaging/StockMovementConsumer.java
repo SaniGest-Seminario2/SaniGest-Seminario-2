@@ -58,13 +58,13 @@ public class StockMovementConsumer implements SmartLifecycle {
         try {
             var result = service.apply(event);
             if (result == StockMovementService.Result.DUPLICATE) {
-                log.info("Movimiento duplicado ignorado: eventId={} en {}", event.eventId(), coordinates(record));
+                log.info("Duplicate movement ignored: eventId={} on {}", event.eventId(), coordinates(record));
             }
         } catch (DataIntegrityViolationException e) {
             // Database constraint violated deterministically: retrying would not solve it.
             quarantine(record, event.id(), "PERSISTENCE_REJECTED");
         } catch (RuntimeException e) {
-            log.warn("Fallo transitorio aplicando eventId={} en {} ({}); offset no confirmado, se reintentará",
+            log.warn("Transient failure applying eventId={} on {} ({}); offset not committed, it will be retried",
                 event.eventId(), coordinates(record), e.getClass().getSimpleName());
             throw e;
         }
@@ -95,7 +95,7 @@ public class StockMovementConsumer implements SmartLifecycle {
 
     private void quarantine(IncomingRecord record, String eventId, String reason) {
         service.quarantine(record.topic(), record.partition(), record.offset(), eventId, reason);
-        log.warn("Mensaje rechazado en {}: {} (eventId {}). Registrado en cuarentena", coordinates(record), reason,
+        log.warn("Message rejected on {}: {} (eventId {}). Recorded in quarantine", coordinates(record), reason,
             eventId);
     }
 
@@ -113,7 +113,7 @@ public class StockMovementConsumer implements SmartLifecycle {
     public synchronized void start() {
         if (subscription == null) {
             subscription = messaging.subscribeRecords(topic, options, this::onRecord);
-            log.info("Consumidor de movimientos de stock suscrito a {}", topic);
+            log.info("Stock movements consumer subscribed to {}", topic);
         }
     }
 

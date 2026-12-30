@@ -24,11 +24,11 @@ public record GatewayCorsProperties(
         allowedOrigins = List.copyOf(allowedOrigins);
         for (String origin : allowedOrigins) {
             if (origin == null || origin.isBlank() || origin.contains("*") || origin.endsWith("/")) {
-                throw new IllegalArgumentException("gateway.cors.allowed-origins: origen inválido");
+                throw new IllegalArgumentException("gateway.cors.allowed-origins: invalid origin");
             }
         }
         if (maxAge == null || maxAge.isNegative()) {
-            throw new IllegalArgumentException("gateway.cors.max-age debe ser positivo");
+            throw new IllegalArgumentException("gateway.cors.max-age must be positive");
         }
     }
 }

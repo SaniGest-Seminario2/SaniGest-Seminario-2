@@ -77,7 +77,7 @@ class CompanyServiceHealthEndpointsTest {
             String body = get(path).body().toLowerCase();
             for (String forbidden : new String[] {"components", "details", "jdbc", "postgres", "kafka", "password",
                                                   "token", "key"}) {
-                assertFalse(body.contains(forbidden), path + " expone '" + forbidden + "': " + body);
+                assertFalse(body.contains(forbidden), path + " exposes '" + forbidden + "': " + body);
             }
         }
     }

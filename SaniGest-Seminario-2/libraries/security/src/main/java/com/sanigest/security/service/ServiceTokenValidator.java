@@ -31,15 +31,15 @@ public final class ServiceTokenValidator implements OAuth2TokenValidator<Jwt> {
     @Override
     public OAuth2TokenValidatorResult validate(Jwt jwt) {
         if (!AccessTokenValidator.ACCESS_TOKEN_TYPE.equals(jwt.getClaimAsString("typ"))) {
-            return failure("El token de servicio no es un access token");
+            return failure("The service token is not an access token");
         }
         List<String> audiences = jwt.getAudience();
         if (audiences == null || !audiences.contains(audience)) {
-            return failure("El token de servicio no está destinado a este servicio");
+            return failure("The service token is not intended for this service");
         }
         String azp = jwt.getClaimAsString("azp");
         if (azp == null || azp.isBlank()) {
-            return failure("El token de servicio no identifica al cliente (azp)");
+            return failure("The service token does not identify the client (azp)");
         }
         return OAuth2TokenValidatorResult.success();
     }

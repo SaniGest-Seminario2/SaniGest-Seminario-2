@@ -39,7 +39,7 @@ public record OutboxClaimedEvent(
         Objects.requireNonNull(payload, "payload");
         Objects.requireNonNull(lockedUntil, "lockedUntil");
         if (attempts < 1) {
-            throw new IllegalArgumentException("attempts debe ser al menos 1 en un evento reclamado");
+            throw new IllegalArgumentException("attempts must be at least 1 on a claimed event");
         }
     }
 

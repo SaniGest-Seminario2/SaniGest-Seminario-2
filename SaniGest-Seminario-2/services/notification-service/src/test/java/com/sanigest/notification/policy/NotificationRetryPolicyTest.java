@@ -79,8 +79,8 @@ class NotificationRetryPolicyTest {
         assertEquals(Duration.ofMillis(2500), policy(0.0).jitter(Duration.ofSeconds(5)));
         assertEquals(Duration.ofMillis(3750), policy(0.5).jitter(Duration.ofSeconds(5)));
         assertEquals(Duration.ofSeconds(5), policy(0.999999999).jitter(Duration.ofSeconds(5)));
-        assertEquals(Duration.ofMillis(2500), policy(-3).jitter(Duration.ofSeconds(5)), "valores fuera de rango se acotan");
-        assertEquals(Duration.ofMillis(1), policy(0).jitter(Duration.ZERO), "siempre positivo");
+        assertEquals(Duration.ofMillis(2500), policy(-3).jitter(Duration.ofSeconds(5)), "out-of-range values are clamped");
+        assertEquals(Duration.ofMillis(1), policy(0).jitter(Duration.ZERO), "always positive");
         var retry = assertInstanceOf(Retry.class, policy(0.0).decide(3, TRANSIENT, NOW, FAR));
         assertEquals(Duration.ofSeconds(10), retry.delay(), "base 20 s → [10 s, 20 s]");
     }
@@ -120,11 +120,11 @@ class NotificationRetryPolicyTest {
     void ambiguousResultIsNotRetriedByDefaultNorHiddenByExpiration() {
         var ambiguous = new Classification(Kind.AMBIGUOUS, "MAIL_DELIVERY_UNKNOWN");
         assertInstanceOf(Unknown.class, policy(1).decide(1, ambiguous, NOW, FAR));
-        assertInstanceOf(Unknown.class, policy(1).decide(1, ambiguous, NOW, NOW.minusSeconds(1)), "vencida: sigue desconocida");
-        assertInstanceOf(Unknown.class, policy(1).decide(5, ambiguous, NOW, FAR), "agotada: no se oculta como FAILED");
+        assertInstanceOf(Unknown.class, policy(1).decide(1, ambiguous, NOW, NOW.minusSeconds(1)), "expired: still unknown");
+        assertInstanceOf(Unknown.class, policy(1).decide(5, ambiguous, NOW, FAR), "exhausted: not hidden as FAILED");
 
         var optIn = new NotificationRetryPolicy(props(5, Duration.ofSeconds(5), Duration.ofMinutes(5), true), () -> 1.0);
-        var retry = assertInstanceOf(Retry.class, optIn.decide(1, ambiguous, NOW, FAR), "solo con política explícita");
+        var retry = assertInstanceOf(Retry.class, optIn.decide(1, ambiguous, NOW, FAR), "only with an explicit policy");
         assertEquals("MAIL_DELIVERY_UNKNOWN", retry.code());
         assertInstanceOf(Unknown.class, optIn.decide(5, ambiguous, NOW, FAR));
         assertInstanceOf(Unknown.class, optIn.decide(1, ambiguous, NOW, NOW.plusSeconds(3)));
@@ -142,11 +142,11 @@ class NotificationRetryPolicyTest {
     @Test
     void retryThatWouldHappenAtOrAfterExpirationExpiresNow() {
         var p = policy(1.0);
-        var expire = assertInstanceOf(Expire.class, p.decide(1, TRANSIENT, NOW, NOW.plusSeconds(5)), "exactamente en expiresAt");
+        var expire = assertInstanceOf(Expire.class, p.decide(1, TRANSIENT, NOW, NOW.plusSeconds(5)), "exactly at expiresAt");
         assertEquals(NotificationRetryPolicy.EXPIRES_BEFORE_RETRY, expire.code());
         assertInstanceOf(Expire.class, p.decide(3, TRANSIENT, NOW, NOW.plusSeconds(19)));
         assertInstanceOf(Retry.class, p.decide(1, TRANSIENT, NOW, NOW.plusSeconds(6)));
-        assertInstanceOf(Retry.class, p.decide(1, TRANSIENT, NOW, null), "sin expiración");
+        assertInstanceOf(Retry.class, p.decide(1, TRANSIENT, NOW, null), "no expiry");
     }
 
     // 12
@@ -165,7 +165,7 @@ class NotificationRetryPolicyTest {
     void configurationDecisionRefundsTheAttemptAndNeverFails() {
         var retry = assertInstanceOf(Retry.class,
             policy(1).decide(5, new Classification(Kind.CONFIGURATION, "MAIL_DISABLED"), NOW, FAR));
-        assertTrue(retry.refundAttempt(), "deshabilitar el envío no consume intentos");
+        assertTrue(retry.refundAttempt(), "disabling sending does not use up attempts");
         assertEquals(NOW.plus(Duration.ofMinutes(5)), retry.nextAttemptAt());
         assertInstanceOf(Discard.class, policy(1).decide(1, new Classification(Kind.STALE, "X"), NOW, FAR));
     }
@@ -204,11 +204,11 @@ class NotificationRetryPolicyTest {
     @Test
     void unexpectedErrorsDependOnThePhase() {
         var p = policy(1);
-        var before = p.classify(new IllegalStateException("token=secreto"), Phase.BEFORE_DELIVERY);
+        var before = p.classify(new IllegalStateException("token=secret"), Phase.BEFORE_DELIVERY);
         assertEquals(new Classification(Kind.RETRYABLE, "UNEXPECTED_ERROR:IllegalStateException"), before);
-        var during = p.classify(new IllegalStateException("token=secreto"), Phase.DURING_DELIVERY);
+        var during = p.classify(new IllegalStateException("token=secret"), Phase.DURING_DELIVERY);
         assertEquals(new Classification(Kind.AMBIGUOUS, "UNEXPECTED_DELIVERY_ERROR:IllegalStateException"), during);
-        assertFalse(during.code().contains("secreto"), "nunca el mensaje de la excepción");
+        assertFalse(during.code().contains("secreto"), "never the exception's message");
         assertEquals(CLOCK.instant(), NOW);
     }
 }

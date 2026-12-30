@@ -101,7 +101,7 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
         // The template's fallback language must have localized texts.
         catalog.definition(NotificationType.COMPANY_INVITATION).ifPresent(d -> d.languages().forEach(language -> {
             if (CompanyInvitationLocalization.texts(language).isEmpty()) {
-                throw new IllegalStateException("Faltan textos localizados de company-invitation para " + language);
+                throw new IllegalStateException("Missing localized company-invitation texts for " + language);
             }
         }));
     }
@@ -124,12 +124,12 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
             RenderedEmail email = doRender(notification, claimId);
             metrics.success(NotificationType.COMPANY_INVITATION.name(), email.template().key(), email.template().version(),
                 Duration.ofNanos(System.nanoTime() - start));
-            log.debug("Correo de invitación preparado (no enviado): notificationId={}, template={}",
+            log.debug("Invitation email prepared (not sent): notificationId={}, template={}",
                 notification.notificationId(), email.template());
             return email;
         } catch (NotificationRenderingException e) {
             metrics.failure(NotificationType.COMPANY_INVITATION.name(), e.failure(), Duration.ofNanos(System.nanoTime() - start));
-            log.warn("Correo de invitación no preparado: notificationId={}, reason={}, decryption={}, retryable={}",
+            log.warn("Invitation email not prepared: notificationId={}, reason={}, decryption={}, retryable={}",
                 notification.notificationId(), e.failure(), e.decryptionFailure(), e.retryable());
             throw e;
         }

@@ -44,16 +44,16 @@ public record InvitationProperties(
         }
         if (ttl.compareTo(MIN_TTL) < 0 || ttl.compareTo(MAX_TTL) > 0) {
             throw new IllegalArgumentException(
-                "company.invitation.ttl debe estar entre " + MIN_TTL + " y " + MAX_TTL + ": " + ttl);
+                "company.invitation.ttl must be between " + MIN_TTL + " y " + MAX_TTL + ": " + ttl);
         }
         if (resendCooldown == null) {
             resendCooldown = DEFAULT_RESEND_COOLDOWN;
         }
         if (resendCooldown.isNegative() || resendCooldown.compareTo(ttl) > 0) {
-            throw new IllegalArgumentException("company.invitation.resend-cooldown debe ser >= 0 y no mayor que ttl");
+            throw new IllegalArgumentException("company.invitation.resend-cooldown must be >= 0 and not greater than ttl");
         }
         if (maxResends < 0 || maxResends > 20) {
-            throw new IllegalArgumentException("company.invitation.max-resends debe estar entre 0 y 20");
+            throw new IllegalArgumentException("company.invitation.max-resends must be between 0 and 20");
         }
         this.ttl = ttl;
         this.resendCooldown = resendCooldown;

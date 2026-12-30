@@ -118,7 +118,7 @@ class InvitationTokenDecryptionServiceTest {
         assertFailure(DecryptionFailure.INVALID_CIPHERTEXT, () -> service.decrypt(withCiphertext(b64(onlyTag)), CONTEXT));
         byte[] extended = java.util.Arrays.copyOf(ct, ct.length + 1);
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> service.decrypt(withCiphertext(b64(extended)), CONTEXT));
-        assertEquals(0.0, registry.counter("sanigest.notification.decryption.success").count(), "ningún resultado");
+        assertEquals(0.0, registry.counter("sanigest.notification.decryption.success").count(), "no result");
     }
 
     @Test
@@ -263,10 +263,10 @@ class InvitationTokenDecryptionServiceTest {
         double before = failures(expected);
         var e = assertThrows(InvitationDecryptionException.class, call, message);
         assertEquals(expected, e.failure(), message);
-        assertFalse(e.getMessage().contains(token), "el mensaje no contiene el token");
+        assertFalse(e.getMessage().contains(token), "the message does not contain the token");
         assertFalse(e.getMessage().contains(encrypted.ciphertext()));
         assertNull(e.getCause());
-        assertEquals(before + 1, failures(expected), "métrica de fallo por motivo");
+        assertEquals(before + 1, failures(expected), "failure metric by reason");
         return e;
     }
 

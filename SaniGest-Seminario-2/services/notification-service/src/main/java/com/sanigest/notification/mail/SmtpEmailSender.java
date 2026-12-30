@@ -105,12 +105,12 @@ public class SmtpEmailSender implements EmailSender {
         try {
             EmailDeliveryResult result = doSend(email);
             metrics.accepted(result.mode(), elapsed(start));
-            log.info("Correo aceptado por el servidor SMTP: notificationId={}, template={}, mode={}, messageId={}",
+            log.info("Email accepted by the SMTP server: notificationId={}, template={}, mode={}, messageId={}",
                 email.notificationId(), email.template(), result.mode(), result.messageId());
             return result;
         } catch (MailDeliveryException e) {
             metrics.failure(e.failure(), elapsed(start));
-            log.warn("Correo no aceptado por el servidor SMTP: notificationId={}, template={}, reason={}, disposition={}, "
+            log.warn("Email not accepted by the SMTP server: notificationId={}, template={}, reason={}, disposition={}, "
                     + "smtpReplyCode={}, cause={}", email.notificationId(), email.template(), e.failure(), e.disposition(),
                 e.smtpReplyCode().isPresent() ? e.smtpReplyCode().getAsInt() : null, e.causeType());
             throw e;
@@ -146,7 +146,7 @@ public class SmtpEmailSender implements EmailSender {
         try {
             SmtpTargetPolicy.requireCaptureTarget(currentTarget(), properties.allowedSmtpHosts());
         } catch (IllegalStateException e) {
-            log.error("Configuración SMTP rechazada antes de conectar: {}", e.getMessage());
+            log.error("SMTP configuration rejected before connecting: {}", e.getMessage());
             throw new MailDeliveryException(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION);
         }
     }

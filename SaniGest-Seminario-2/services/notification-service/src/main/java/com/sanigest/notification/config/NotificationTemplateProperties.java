@@ -36,27 +36,27 @@ public record NotificationTemplateProperties(String defaultLocale, String defaul
 
     private static Locale locale(String tag) {
         if (tag == null || tag.isBlank()) {
-            throw new IllegalArgumentException("notification.templates.default-locale es obligatorio");
+            throw new IllegalArgumentException("notification.templates.default-locale is required");
         }
         try {
             Locale locale = new Locale.Builder().setLanguageTag(tag.strip()).build();
             if (locale.getLanguage().isEmpty()) {
-                throw new IllegalArgumentException("notification.templates.default-locale debe indicar un idioma");
+                throw new IllegalArgumentException("notification.templates.default-locale must specify a language");
             }
             return locale;
         } catch (IllformedLocaleException e) {
-            throw new IllegalArgumentException("notification.templates.default-locale no es una etiqueta BCP 47 válida");
+            throw new IllegalArgumentException("notification.templates.default-locale is not a valid BCP 47 tag");
         }
     }
 
     private static ZoneId zone(String id) {
         if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("notification.templates.default-time-zone es obligatorio");
+            throw new IllegalArgumentException("notification.templates.default-time-zone is required");
         }
         try {
             return ZoneId.of(id.strip());
         } catch (DateTimeException e) {
-            throw new IllegalArgumentException("notification.templates.default-time-zone no es una zona horaria válida");
+            throw new IllegalArgumentException("notification.templates.default-time-zone is not a valid time zone");
         }
     }
 }

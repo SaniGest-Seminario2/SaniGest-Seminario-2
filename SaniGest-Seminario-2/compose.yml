@@ -115,7 +115,7 @@ services:
       # Its own client credentials (OBS-SEC-009, docs/service-to-service-auth.md). The secret has no default and
       # keycloak-provisioner registers it in Keycloak with the same value.
       GATEWAY_SERVICE_CLIENT_ID: sanigest-gateway-service
-      GATEWAY_SERVICE_CLIENT_SECRET: ${GATEWAY_SERVICE_CLIENT_SECRET:?Define GATEWAY_SERVICE_CLIENT_SECRET en .env}
+      GATEWAY_SERVICE_CLIENT_SECRET: ${GATEWAY_SERVICE_CLIENT_SECRET:?Define GATEWAY_SERVICE_CLIENT_SECRET in .env}
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
       # gRPC transport (OBS-SEC-001, docs/grpc-tls.md). PLAINTEXT only on this local network; TLS/MUTUAL_TLS by
       # mounting the PEM files as read-only secrets. With the prod profile the service rejects PLAINTEXT at
@@ -231,12 +231,12 @@ services:
       # Redis cache (libraries/cache): fail-open, it blocks neither startup nor readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
-      COMPANY_DB_PASSWORD: ${COMPANY_DB_PASSWORD:?Define COMPANY_DB_PASSWORD en .env}
+      COMPANY_DB_PASSWORD: ${COMPANY_DB_PASSWORD:?Define COMPANY_DB_PASSWORD in .env}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
       USER_GRPC_TARGET: user-service:50052
       USER_GRPC_TIMEOUT: ${USER_GRPC_TIMEOUT:-10s}
-      INVITATION_ENCRYPTION_KEY: ${INVITATION_ENCRYPTION_KEY:?Define INVITATION_ENCRYPTION_KEY en .env (Base64 de 32 bytes)}
+      INVITATION_ENCRYPTION_KEY: ${INVITATION_ENCRYPTION_KEY:?Define INVITATION_ENCRYPTION_KEY in .env (32-byte Base64)}
       INVITATION_ENCRYPTION_KEY_ID: ${INVITATION_ENCRYPTION_KEY_ID:-invitation-key-v1}
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
@@ -255,7 +255,7 @@ services:
       # Its own client credentials (OBS-SEC-009, docs/service-to-service-auth.md). The secret has no default and
       # keycloak-provisioner registers it in Keycloak with the same value.
       COMPANY_SERVICE_CLIENT_ID: sanigest-company-service
-      COMPANY_SERVICE_CLIENT_SECRET: ${COMPANY_SERVICE_CLIENT_SECRET:?Define COMPANY_SERVICE_CLIENT_SECRET en .env}
+      COMPANY_SERVICE_CLIENT_SECRET: ${COMPANY_SERVICE_CLIENT_SECRET:?Define COMPANY_SERVICE_CLIENT_SECRET in .env}
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
       # gRPC transport (OBS-SEC-001, docs/grpc-tls.md). PLAINTEXT only on this local network; TLS/MUTUAL_TLS by
       # mounting the PEM files as read-only secrets. With the prod profile the service rejects PLAINTEXT at
@@ -297,7 +297,7 @@ services:
     environment:
       POSTGRES_DB: sanigest_company
       POSTGRES_USER: company
-      POSTGRES_PASSWORD: ${COMPANY_DB_PASSWORD:?Define COMPANY_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${COMPANY_DB_PASSWORD:?Define COMPANY_DB_PASSWORD in .env}
     volumes:
       - company-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -316,13 +316,13 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       USER_DB_URL: jdbc:postgresql://user-db:5432/sanigest_user
       USER_DB_USERNAME: user_service
-      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD en .env}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD in .env}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
       # Password change (docs/user-profile.md).
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       USER_SERVICE_CLIENT_ID: sanigest-user-service
-      USER_SERVICE_CLIENT_SECRET: ${USER_SERVICE_CLIENT_SECRET:?Define USER_SERVICE_CLIENT_SECRET en .env}
+      USER_SERVICE_CLIENT_SECRET: ${USER_SERVICE_CLIENT_SECRET:?Define USER_SERVICE_CLIENT_SECRET in .env}
       # gRPC transport (OBS-SEC-001, docs/grpc-tls.md). PLAINTEXT only on this local network; TLS/MUTUAL_TLS by
       # mounting the PEM files as read-only secrets. With the prod profile the service rejects PLAINTEXT at
       # startup.
@@ -357,7 +357,7 @@ services:
     environment:
       POSTGRES_DB: sanigest_user
       POSTGRES_USER: user_service
-      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD in .env}
     volumes:
       - user-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -382,7 +382,7 @@ services:
       # Redis cache (libraries/cache): fail-open, it blocks neither startup nor readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
-      CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Define CUSTOMER_DB_PASSWORD en .env}
+      CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Define CUSTOMER_DB_PASSWORD in .env}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
       USER_GRPC_TARGET: user-service:50052
@@ -392,7 +392,7 @@ services:
       # Its own client credentials (OBS-SEC-009, docs/service-to-service-auth.md). The secret has no default and
       # keycloak-provisioner registers it in Keycloak with the same value.
       CUSTOMER_SERVICE_CLIENT_ID: sanigest-customer-service
-      CUSTOMER_SERVICE_CLIENT_SECRET: ${CUSTOMER_SERVICE_CLIENT_SECRET:?Define CUSTOMER_SERVICE_CLIENT_SECRET en .env}
+      CUSTOMER_SERVICE_CLIENT_SECRET: ${CUSTOMER_SERVICE_CLIENT_SECRET:?Define CUSTOMER_SERVICE_CLIENT_SECRET in .env}
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
       GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
       GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
@@ -434,7 +434,7 @@ services:
     environment:
       POSTGRES_DB: sanigest_customer
       POSTGRES_USER: customer
-      POSTGRES_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Define CUSTOMER_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Define CUSTOMER_DB_PASSWORD in .env}
     volumes:
       - customer-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -466,7 +466,7 @@ services:
       # Redis cache (libraries/cache): fail-open, it blocks neither startup nor readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
-      PURCHASING_DB_PASSWORD: ${PURCHASING_DB_PASSWORD:?Define PURCHASING_DB_PASSWORD en .env}
+      PURCHASING_DB_PASSWORD: ${PURCHASING_DB_PASSWORD:?Define PURCHASING_DB_PASSWORD in .env}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
       USER_GRPC_TARGET: user-service:50052
@@ -480,7 +480,7 @@ services:
       # Its own client credentials (OBS-SEC-009, docs/service-to-service-auth.md). The secret has no default and
       # keycloak-provisioner registers it in Keycloak with the same value.
       PURCHASING_SERVICE_CLIENT_ID: sanigest-purchasing-service
-      PURCHASING_SERVICE_CLIENT_SECRET: ${PURCHASING_SERVICE_CLIENT_SECRET:?Define PURCHASING_SERVICE_CLIENT_SECRET en .env}
+      PURCHASING_SERVICE_CLIENT_SECRET: ${PURCHASING_SERVICE_CLIENT_SECRET:?Define PURCHASING_SERVICE_CLIENT_SECRET in .env}
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
       GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
       GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
@@ -522,7 +522,7 @@ services:
     environment:
       POSTGRES_DB: sanigest_purchasing
       POSTGRES_USER: purchasing
-      POSTGRES_PASSWORD: ${PURCHASING_DB_PASSWORD:?Define PURCHASING_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${PURCHASING_DB_PASSWORD:?Define PURCHASING_DB_PASSWORD in .env}
     volumes:
       - purchasing-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -555,7 +555,7 @@ services:
       BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
       # Supplier payments it receives from Purchasing (docs/movement-api.md).
       PURCHASING_SUPPLIER_PAYMENTS_TOPIC: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1}
-      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD en .env}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD in .env}
       # Redis cache (libraries/cache): fail-open, it blocks neither startup nor readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
@@ -572,7 +572,7 @@ services:
       # Its own client credentials (OBS-SEC-009, docs/service-to-service-auth.md). The secret has no default and
       # keycloak-provisioner registers it in Keycloak with the same value.
       BILLING_SERVICE_CLIENT_ID: sanigest-billing-service
-      BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET en .env}
+      BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET in .env}
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
       GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
       GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
@@ -618,7 +618,7 @@ services:
     environment:
       POSTGRES_DB: sanigest_billing
       POSTGRES_USER: billing
-      POSTGRES_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD in .env}
     volumes:
       - billing-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -648,7 +648,7 @@ services:
       # Redis cache (libraries/cache): fail-open, it blocks neither startup nor readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
-      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Define CATALOG_DB_PASSWORD en .env}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Define CATALOG_DB_PASSWORD in .env}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
       USER_GRPC_TARGET: user-service:50052
@@ -659,7 +659,7 @@ services:
       # Its own client credentials (OBS-SEC-009, docs/service-to-service-auth.md). The secret has no default and
       # keycloak-provisioner registers it in Keycloak with the same value.
       CATALOG_SERVICE_CLIENT_ID: sanigest-catalog-service
-      CATALOG_SERVICE_CLIENT_SECRET: ${CATALOG_SERVICE_CLIENT_SECRET:?Define CATALOG_SERVICE_CLIENT_SECRET en .env}
+      CATALOG_SERVICE_CLIENT_SECRET: ${CATALOG_SERVICE_CLIENT_SECRET:?Define CATALOG_SERVICE_CLIENT_SECRET in .env}
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
       GRPC_TLS_MODE: ${GRPC_TLS_MODE:-PLAINTEXT}
       GRPC_TLS_CERTIFICATE_CHAIN: ${GRPC_TLS_CERTIFICATE_CHAIN:-}
@@ -704,7 +704,7 @@ services:
     environment:
       POSTGRES_DB: sanigest_catalog
       POSTGRES_USER: catalog
-      POSTGRES_PASSWORD: ${CATALOG_DB_PASSWORD:?Define CATALOG_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${CATALOG_DB_PASSWORD:?Define CATALOG_DB_PASSWORD in .env}
     volumes:
       - catalog-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -725,7 +725,7 @@ services:
       EUREKA_URL: http://eureka-service:8761/eureka/
       NOTIFICATION_DB_URL: jdbc:postgresql://notification-db:5432/sanigest_notification
       NOTIFICATION_DB_USERNAME: notification_service
-      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Define NOTIFICATION_DB_PASSWORD en .env}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Define NOTIFICATION_DB_PASSWORD in .env}
       # Emails are sent only to Mailpit (CAPTURE). A host outside the authorized list prevents startup.
       # No depends_on for mailpit: its outage prevents neither startup nor recording notifications from
       # Kafka.
@@ -756,7 +756,7 @@ services:
       # (decrypts) receive the key; gateway and user-service do not. Same variables and values as company-service.
       # Malformed key: the service starts with readiness DOWN (no restarts); no key is generated.
       NOTIFICATION_INVITATION_DECRYPTION_ENABLED: ${NOTIFICATION_INVITATION_DECRYPTION_ENABLED:-true}
-      INVITATION_ENCRYPTION_KEY: ${INVITATION_ENCRYPTION_KEY:?Define INVITATION_ENCRYPTION_KEY en .env (Base64 de 32 bytes)}
+      INVITATION_ENCRYPTION_KEY: ${INVITATION_ENCRYPTION_KEY:?Define INVITATION_ENCRYPTION_KEY in .env (32-byte Base64)}
       INVITATION_ENCRYPTION_KEY_ID: ${INVITATION_ENCRYPTION_KEY_ID:-invitation-key-v1}
       # Rotation: previous keys still authorized, "keyId:base64[,keyId:base64]".
       INVITATION_DECRYPTION_PREVIOUS_KEYS: ${INVITATION_DECRYPTION_PREVIOUS_KEYS:-}
@@ -784,7 +784,7 @@ services:
     environment:
       POSTGRES_DB: sanigest_notification
       POSTGRES_USER: notification_service
-      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Define NOTIFICATION_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Define NOTIFICATION_DB_PASSWORD in .env}
     volumes:
       - notification-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -799,7 +799,7 @@ services:
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Define KEYCLOAK_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Define KEYCLOAK_DB_PASSWORD in .env}
     volumes:
       - keycloak-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -816,9 +816,9 @@ services:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Define KEYCLOAK_DB_PASSWORD en .env}
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Define KEYCLOAK_ADMIN_USERNAME en .env}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD en .env}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Define KEYCLOAK_DB_PASSWORD in .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Define KEYCLOAK_ADMIN_USERNAME in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD in .env}
       # Canonical, stable issuer (OBS-CONFIG-004 / OBS-SEC-002): tokens always carry this public URL even though
       # the services reach Keycloak over the internal network (keycloak:8080, dynamic backchannel). It must match
       # KEYCLOAK_ISSUER_URI. In production: https URL and no start-dev.
@@ -858,17 +858,17 @@ services:
     entrypoint: ["/bin/bash", "/opt/sanigest/provision-realm.sh"]
     environment:
       KEYCLOAK_URL: http://keycloak:8080
-      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Define KEYCLOAK_ADMIN_USERNAME en .env}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD en .env}
-      GATEWAY_SERVICE_CLIENT_SECRET: ${GATEWAY_SERVICE_CLIENT_SECRET:?Define GATEWAY_SERVICE_CLIENT_SECRET en .env}
-      COMPANY_SERVICE_CLIENT_SECRET: ${COMPANY_SERVICE_CLIENT_SECRET:?Define COMPANY_SERVICE_CLIENT_SECRET en .env}
-      CUSTOMER_SERVICE_CLIENT_SECRET: ${CUSTOMER_SERVICE_CLIENT_SECRET:?Define CUSTOMER_SERVICE_CLIENT_SECRET en .env}
-      PURCHASING_SERVICE_CLIENT_SECRET: ${PURCHASING_SERVICE_CLIENT_SECRET:?Define PURCHASING_SERVICE_CLIENT_SECRET en .env}
-      CATALOG_SERVICE_CLIENT_SECRET: ${CATALOG_SERVICE_CLIENT_SECRET:?Define CATALOG_SERVICE_CLIENT_SECRET en .env}
-      BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET en .env}
-      ANALYTICS_SERVICE_CLIENT_SECRET: ${ANALYTICS_SERVICE_CLIENT_SECRET:?Define ANALYTICS_SERVICE_CLIENT_SECRET en .env}
-      ASSISTANT_SERVICE_CLIENT_SECRET: ${ASSISTANT_SERVICE_CLIENT_SECRET:?Define ASSISTANT_SERVICE_CLIENT_SECRET en .env}
-      USER_SERVICE_CLIENT_SECRET: ${USER_SERVICE_CLIENT_SECRET:?Define USER_SERVICE_CLIENT_SECRET en .env}
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Define KEYCLOAK_ADMIN_USERNAME in .env}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD in .env}
+      GATEWAY_SERVICE_CLIENT_SECRET: ${GATEWAY_SERVICE_CLIENT_SECRET:?Define GATEWAY_SERVICE_CLIENT_SECRET in .env}
+      COMPANY_SERVICE_CLIENT_SECRET: ${COMPANY_SERVICE_CLIENT_SECRET:?Define COMPANY_SERVICE_CLIENT_SECRET in .env}
+      CUSTOMER_SERVICE_CLIENT_SECRET: ${CUSTOMER_SERVICE_CLIENT_SECRET:?Define CUSTOMER_SERVICE_CLIENT_SECRET in .env}
+      PURCHASING_SERVICE_CLIENT_SECRET: ${PURCHASING_SERVICE_CLIENT_SECRET:?Define PURCHASING_SERVICE_CLIENT_SECRET in .env}
+      CATALOG_SERVICE_CLIENT_SECRET: ${CATALOG_SERVICE_CLIENT_SECRET:?Define CATALOG_SERVICE_CLIENT_SECRET in .env}
+      BILLING_SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET:?Define BILLING_SERVICE_CLIENT_SECRET in .env}
+      ANALYTICS_SERVICE_CLIENT_SECRET: ${ANALYTICS_SERVICE_CLIENT_SECRET:?Define ANALYTICS_SERVICE_CLIENT_SECRET in .env}
+      ASSISTANT_SERVICE_CLIENT_SECRET: ${ASSISTANT_SERVICE_CLIENT_SECRET:?Define ASSISTANT_SERVICE_CLIENT_SECRET in .env}
+      USER_SERVICE_CLIENT_SECRET: ${USER_SERVICE_CLIENT_SECRET:?Define USER_SERVICE_CLIENT_SECRET in .env}
       DRY_RUN: ${KEYCLOAK_PROVISION_DRY_RUN:-false}
     volumes:
       - ./infrastructure/keycloak/provision-realm.sh:/opt/sanigest/provision-realm.sh:ro
@@ -917,7 +917,7 @@ services:
       dockerfile: services/analytics-service/Dockerfile
     environment:
       ANALYTICS_DB_URL: postgresql://analytics@analytics-db:5432/sanigest_analytics
-      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Define ANALYTICS_DB_PASSWORD en .env}
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Define ANALYTICS_DB_PASSWORD in .env}
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
       PURCHASING_PURCHASES_TOPIC: ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1}
@@ -928,7 +928,7 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
       ANALYTICS_SERVICE_CLIENT_ID: sanigest-analytics-service
-      ANALYTICS_SERVICE_CLIENT_SECRET: ${ANALYTICS_SERVICE_CLIENT_SECRET:?Define ANALYTICS_SERVICE_CLIENT_SECRET en .env}
+      ANALYTICS_SERVICE_CLIENT_SECRET: ${ANALYTICS_SERVICE_CLIENT_SECRET:?Define ANALYTICS_SERVICE_CLIENT_SECRET in .env}
       # Distributed authorization: REPORTS_READ with Company Service's CheckPermissions (fail-closed).
       COMPANY_GRPC_TARGET: company-service:50051
     depends_on:
@@ -962,7 +962,7 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/token
       ASSISTANT_SERVICE_CLIENT_ID: sanigest-assistant-service
-      ASSISTANT_SERVICE_CLIENT_SECRET: ${ASSISTANT_SERVICE_CLIENT_SECRET:?Define ASSISTANT_SERVICE_CLIENT_SECRET en .env}
+      ASSISTANT_SERVICE_CLIENT_SECRET: ${ASSISTANT_SERVICE_CLIENT_SECRET:?Define ASSISTANT_SERVICE_CLIENT_SECRET in .env}
       # Reads only, and always with the JWT of the person asking: each service checks their permission again.
       COMPANY_GRPC_TARGET: company-service:50051
       CUSTOMER_GRPC_TARGET: customer-service:50053
@@ -983,7 +983,7 @@ services:
     environment:
       POSTGRES_DB: sanigest_analytics
       POSTGRES_USER: analytics
-      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Define ANALYTICS_DB_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Define ANALYTICS_DB_PASSWORD in .env}
     volumes:
       - analytics-db-data:/var/lib/postgresql/data
     healthcheck:

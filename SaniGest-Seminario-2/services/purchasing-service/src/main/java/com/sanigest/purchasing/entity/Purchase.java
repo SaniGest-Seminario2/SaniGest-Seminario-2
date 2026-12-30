@@ -252,10 +252,10 @@ public class Purchase {
      */
     public void update(PurchaseCommand values, String supplierName, Map<UUID, String> productNames) {
         if (values.companyId() != companyId) {
-            throw new IllegalArgumentException("Un registro no puede cambiar de empresa");
+            throw new IllegalArgumentException("A record cannot change company");
         }
         if (status != PurchaseStatus.DRAFT) {
-            throw new IllegalStateException("Un registro es inmutable");
+            throw new IllegalStateException("A registered record is immutable");
         }
         assign(values, supplierName, productNames);
     }
@@ -391,10 +391,10 @@ public class Purchase {
      */
     public void applyPayment(BigDecimal amount, Withholding withholding) {
         if (!isPayable()) {
-            throw new IllegalStateException("Solo un registro a crédito recibe pagos");
+            throw new IllegalStateException("Only a credit record receives payments");
         }
         if (amount == null || amount.signum() <= 0 || amount.compareTo(balance) > 0) {
-            throw new IllegalArgumentException("El pago debe ser mayor que 0 y no superar el saldo");
+            throw new IllegalArgumentException("The payment must be greater than 0 and not exceed the balance");
         }
         balance = PurchaseCalculator.round2(balance.subtract(amount));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
@@ -404,7 +404,7 @@ public class Purchase {
     /** Withholding of the payment of a cash document, which is the document itself. */
     public void withholdInCash(Withholding withholding) {
         if (!isPaidInCash()) {
-            throw new IllegalStateException("Solo un registro de contado retiene al registrarse");
+            throw new IllegalStateException("Only a cash record withholds on registration");
         }
         cashWithholding = withholding;
         addWithheld(withholding);
@@ -425,10 +425,10 @@ public class Purchase {
      */
     public BigDecimal applyNote(SupplierNoteKind kind, BigDecimal amount) {
         if (status != PurchaseStatus.REGISTERED) {
-            throw new IllegalStateException("Solo un registro admite notas");
+            throw new IllegalStateException("Only a registered record allows notes");
         }
         if (amount.signum() <= 0 || (kind == SupplierNoteKind.CREDIT && amount.compareTo(getNetTotal()) > 0)) {
-            throw new IllegalArgumentException("La nota debe ser mayor que 0 y no superar lo que queda del registro");
+            throw new IllegalArgumentException("The note must be greater than 0 and not exceed what is left of the record");
         }
         BigDecimal received = getNetTotal().subtract(balance).subtract(getIsrWithheld()).subtract(getItbisWithheld())
             .max(PurchaseCalculator.ZERO);
@@ -466,7 +466,7 @@ public class Purchase {
      */
     public void applyReception(boolean complete) {
         if (!isReceivable() || receptionStatus == ReceptionStatus.COMPLETE) {
-            throw new IllegalStateException("Solo una compra registrada con mercancía pendiente recibe recepciones");
+            throw new IllegalStateException("Only a registered purchase with pending goods gets receptions");
         }
         receptionStatus = complete ? ReceptionStatus.COMPLETE : ReceptionStatus.PARTIAL;
         updatedAt = now();

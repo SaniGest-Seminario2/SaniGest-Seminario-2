@@ -176,7 +176,7 @@ public class Quote implements Persistable<UUID> {
     }
 
     private void requireStatus(QuoteStatus expected) {
-        if (status != expected) throw new IllegalStateException("La cotización está " + status);
+        if (status != expected) throw new IllegalStateException("The quote is " + status);
     }
 
     /** The status the user sees: an open one whose validity ended is expired. */

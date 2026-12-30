@@ -434,7 +434,7 @@ class CompanyInvitationRepositoryTest {
             }
             Thread.onSpinWait();
         }
-        fail("La transacción concurrente no llegó a bloquearse");
+        fail("The concurrent transaction did not get to block");
     }
 
     private void insertRaw(long companyId, String status, String role, Instant expiresAt, UUID acceptedBy, UUID revokedBy) {
@@ -459,6 +459,6 @@ class CompanyInvitationRepositoryTest {
                 return;
             }
         }
-        fail("Se esperaba una violación de " + constraint + ": " + e);
+        fail("Expected a violation of " + constraint + ": " + e);
     }
 }

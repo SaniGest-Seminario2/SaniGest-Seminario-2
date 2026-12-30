@@ -152,14 +152,14 @@ public class CompanyInvitation {
         this.email = EmailNormalizer.normalize(email);
         this.role = requireInvitableRole(role);
         if (!InvitationTokenGenerator.isValidHash(tokenHash)) {
-            throw new IllegalArgumentException("tokenHash debe ser un SHA-256 hexadecimal en minúsculas");
+            throw new IllegalArgumentException("tokenHash must be a lowercase hexadecimal SHA-256");
         }
         this.tokenHash = tokenHash;
         this.invitedBy = Objects.requireNonNull(invitedBy, "invitedBy");
         this.createdAt = micros(Objects.requireNonNull(createdAt, "createdAt"));
         this.expiresAt = micros(Objects.requireNonNull(expiresAt, "expiresAt"));
         if (!this.expiresAt.isAfter(this.createdAt)) {
-            throw new IllegalArgumentException("expiresAt debe ser posterior a createdAt");
+            throw new IllegalArgumentException("expiresAt must be after createdAt");
         }
         this.updatedAt = this.createdAt;
         this.lastSentAt = this.createdAt;
@@ -175,15 +175,15 @@ public class CompanyInvitation {
     public void rotateToken(String newTokenHash, Instant now, Instant newExpiresAt) {
         requirePendingAndCurrent(now);
         if (!InvitationTokenGenerator.isValidHash(newTokenHash)) {
-            throw new IllegalArgumentException("tokenHash debe ser un SHA-256 hexadecimal en minúsculas");
+            throw new IllegalArgumentException("tokenHash must be a lowercase hexadecimal SHA-256");
         }
         if (newTokenHash.equals(tokenHash)) {
-            throw new IllegalArgumentException("El token nuevo debe ser distinto del anterior");
+            throw new IllegalArgumentException("The new token must be different from the previous one");
         }
         Instant at = micros(now);
         Instant expiration = micros(Objects.requireNonNull(newExpiresAt, "newExpiresAt"));
         if (!expiration.isAfter(at)) {
-            throw new IllegalArgumentException("La nueva expiración debe ser posterior al reenvío");
+            throw new IllegalArgumentException("The new expiry must be after the resend");
         }
         this.tokenHash = newTokenHash;
         this.expiresAt = expiration;

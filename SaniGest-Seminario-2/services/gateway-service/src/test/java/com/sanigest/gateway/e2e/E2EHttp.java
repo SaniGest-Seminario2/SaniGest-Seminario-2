@@ -170,7 +170,7 @@ public final class E2EHttp {
         public Tokens login(String email, String password) throws Exception {
             var resp = submitLogin(email, password);
             String code = codeFrom(resp);
-            assertNotNull(code, () -> "login fallido para " + email + " status=" + resp.statusCode()
+            assertNotNull(code, () -> "login failed for " + email + " status=" + resp.statusCode()
                 + " page=" + pageHint(resp.body()));
             return exchange(code);
         }
@@ -268,7 +268,7 @@ public final class E2EHttp {
             }
             Thread.sleep(300);
         }
-        return fail("sin correo con marcador '" + marker + "' para " + recipient);
+        return fail("no email with marker '" + marker + "' for " + recipient);
     }
 
     public static List<JsonNode> messagesTo(String mailpitBase, String address) throws Exception {
@@ -366,7 +366,7 @@ public final class E2EHttp {
     public static void await(String what, Check check, int timeoutSeconds) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         while (!check.ok()) {
-            if (System.nanoTime() > deadline) fail("timeout esperando: " + what);
+            if (System.nanoTime() > deadline) fail("timeout waiting for: " + what);
             Thread.sleep(250);
         }
     }
@@ -407,11 +407,11 @@ public final class E2EHttp {
             String tag = forms.group();
             if (tag.contains("id=\"" + formId + "\"")) {
                 Matcher action = Pattern.compile("action=\"([^\"]+)\"").matcher(tag);
-                assertTrue(action.find(), "formulario sin action: " + formId);
+                assertTrue(action.find(), "form without action: " + formId);
                 return action.group(1).replace("&amp;", "&");
             }
         }
-        return fail("formulario no encontrado: " + formId);
+        return fail("form not found: " + formId);
     }
 
     static String randomUrlSafe(int bytes) {

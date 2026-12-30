@@ -192,7 +192,7 @@ class ServiceAuthenticationInterceptorTest {
     private static void assertStatus(Status.Code expected, Runnable call) {
         var e = assertThrows(StatusRuntimeException.class, call::run);
         assertEquals(expected, e.getStatus().getCode());
-        assertFalse(String.valueOf(e.getStatus().getDescription()).contains("eyJ"), "El error no repite el token");
+        assertFalse(String.valueOf(e.getStatus().getDescription()).contains("eyJ"), "The error does not repeat the token");
     }
 
     static MethodDescriptor<String, String> method(String fullName) {

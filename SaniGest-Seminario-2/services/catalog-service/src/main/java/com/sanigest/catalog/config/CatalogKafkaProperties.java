@@ -37,13 +37,13 @@ public record CatalogKafkaProperties(
 
     public CatalogKafkaProperties {
         if (bootstrapServers == null || bootstrapServers.isBlank()) {
-            throw new IllegalArgumentException("catalog.kafka.bootstrap-servers es obligatorio");
+            throw new IllegalArgumentException("catalog.kafka.bootstrap-servers is required");
         }
         if (groupId == null || !groupId.matches("[A-Za-z0-9._-]{1,100}")) {
-            throw new IllegalArgumentException("catalog.kafka.group-id no es válido");
+            throw new IllegalArgumentException("catalog.kafka.group-id is not valid");
         }
         if (stockMovementsTopic == null || !stockMovementsTopic.matches("[A-Za-z0-9._-]{1,249}")) {
-            throw new IllegalArgumentException("catalog.kafka.stock-movements-topic no es válido");
+            throw new IllegalArgumentException("catalog.kafka.stock-movements-topic is not valid");
         }
         properties = properties == null ? Map.of() : Map.copyOf(properties);
         for (String key : properties.keySet()) {

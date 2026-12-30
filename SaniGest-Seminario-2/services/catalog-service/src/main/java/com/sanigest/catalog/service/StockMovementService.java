@@ -124,10 +124,10 @@ public class StockMovementService {
             .param("id", event.eventId())
             .update();
         if (clamped > 0) {
-            log.warn("Movimiento {} ({} {}): {} productos con salida mayor que sus existencias; quedaron en 0",
+            log.warn("Movement {} ({} {}): {} products with more units going out than in stock; left at 0",
                 event.eventId(), event.source().type(), event.source().documentId(), clamped);
         }
-        log.info("Movimiento de stock aplicado: eventId={} source={} {} direction={} aplicadas={} omitidas={}",
+        log.info("Stock movement applied: eventId={} source={} {} direction={} applied={} skipped={}",
             event.eventId(), event.source().type(), event.source().documentId(), event.direction(), applied, skipped);
         return Result.APPLIED;
     }

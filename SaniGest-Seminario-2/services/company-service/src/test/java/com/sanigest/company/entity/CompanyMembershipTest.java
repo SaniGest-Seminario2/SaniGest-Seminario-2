@@ -88,7 +88,7 @@ class CompanyMembershipTest {
         m.suspend();
         m.changeRole(CompanyRole.BILLER);
         assertEquals(CompanyRole.BILLER, m.getRole());
-        assertEquals(MembershipStatus.SUSPENDED, m.getStatus(), "Cambiar el rol no levanta una suspensión");
+        assertEquals(MembershipStatus.SUSPENDED, m.getStatus(), "Changing the role does not lift a suspension");
     }
 
     @Test

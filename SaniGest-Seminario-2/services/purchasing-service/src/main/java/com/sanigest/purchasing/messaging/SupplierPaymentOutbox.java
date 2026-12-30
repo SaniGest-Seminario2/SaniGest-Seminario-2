@@ -39,7 +39,7 @@ public class SupplierPaymentOutbox {
     /** Call within the transaction that records {@code payment}, after the flush. */
     public void registered(SupplierPayment payment, Purchase purchase) {
         if (!payment.getPurchaseId().equals(purchase.getId())) {
-            throw new IllegalArgumentException("El pago no es de ese registro");
+            throw new IllegalArgumentException("The payment does not belong to that record");
         }
         append(new SupplierPaymentRegisteredEvent.Data(payment.getId(), payment.getCompanyId(),
             payment.getNumber(), purchase.getId(), purchase.getNumber(),
@@ -53,7 +53,7 @@ public class SupplierPaymentOutbox {
     /** The same, for a cash document ({@link Purchase#isPaidInCash()}): its date is the document's. */
     public void paidInCash(Purchase purchase) {
         if (!purchase.isPaidInCash()) {
-            throw new IllegalArgumentException("El registro no es de contado");
+            throw new IllegalArgumentException("The record is not a cash one");
         }
         // A purchase's notes accept more text than a payment's: they are read in the purchase.
         append(new SupplierPaymentRegisteredEvent.Data(purchase.getId(), purchase.getCompanyId(),

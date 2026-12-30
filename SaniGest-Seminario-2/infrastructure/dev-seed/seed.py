@@ -142,7 +142,7 @@ def admin_token() -> str:
         form={"grant_type": "password", "client_id": "admin-cli", "username": ADMIN_USER, "password": ADMIN_PASSWORD},
     )
     if status != 200:
-        sys.exit(f"No se pudo entrar como administrador de Keycloak ({status}): {data}")
+        sys.exit(f"Could not log in as the Keycloak administrator ({status}): {data}")
     return data["access_token"]
 
 
@@ -182,8 +182,8 @@ def ensure_keycloak() -> None:
             },
         )
         if status != 201:
-            sys.exit(f"No se pudo crear el cliente {CLIENT_ID} ({status}): {data}")
-        log(f"Keycloak: cliente {CLIENT_ID} creado")
+            sys.exit(f"Could not create the client {CLIENT_ID} ({status}): {data}")
+        log(f"Keycloak: client {CLIENT_ID} created")
     people = [(EMAIL, *OWNER.split(), "OWNER"), *TEAM, (PLATFORM, "Paula", "Medina", None)]
     for email, first, last, _ in people:
         _, users = http("GET", f"{base}/users?email={urllib.parse.quote(email)}&exact=true", token=token)
@@ -205,7 +205,7 @@ def ensure_keycloak() -> None:
             },
         )
         if status != 201:
-            sys.exit(f"No se pudo crear el usuario {email} ({status}): {data}")
+            sys.exit(f"Could not create the user {email} ({status}): {data}")
         if email == PLATFORM:
             _, created = http("GET", f"{base}/users?email={urllib.parse.quote(email)}&exact=true", token=token)
             _, role = http("GET", f"{base}/roles/PLATFORM_ADMIN", token=token)
@@ -213,8 +213,8 @@ def ensure_keycloak() -> None:
                 "POST", f"{base}/users/{created[0]['id']}/role-mappings/realm", token=token, body=[role]
             )
             if status != 204:
-                sys.exit(f"No se pudo dar el rol de plataforma a {email} ({status}): {data}")
-        log(f"Keycloak: usuario {email} creado")
+                sys.exit(f"Could not grant the platform role to {email} ({status}): {data}")
+        log(f"Keycloak: user {email} created")
 
 
 class Session:
@@ -240,7 +240,7 @@ class Session:
             },
         )
         if status != 200:
-            sys.exit(f"No se pudo iniciar sesión con {self.email} ({status}): {data}")
+            sys.exit(f"Could not log in as {self.email} ({status}): {data}")
         self.token = data["access_token"]
 
     def call(
@@ -275,7 +275,7 @@ class Session:
             if status not in ok:
                 raise RuntimeError(f"{method} {path} -> {status}: {data}")
             return (data or {}).get("data") if isinstance(data, dict) else data
-        raise RuntimeError(f"{method} {path}: sin respuesta válida")
+        raise RuntimeError(f"{method} {path}: no valid response")
 
     def all(self, path: str) -> list[dict]:
         items, page = [], 0
@@ -297,7 +297,7 @@ def ensure_company(api: Session) -> int:
     if mine:
         return int(mine["companyId"])
     created = api.call("POST", "/companies", COMPANY)
-    log(f"Empresa '{COMPANY['name']}' creada (id {created['id']})")
+    log(f"Company '{COMPANY['name']}' created (id {created['id']})")
     return int(created["id"])
 
 
@@ -311,7 +311,7 @@ def ensure_subscription(api: Session, company: int) -> None:
     if checkout["provider"] != "SIMULATED":
         return
     api.call("POST", f"{base}/checkouts/{checkout['checkoutId']}/confirm", {"result": "APPROVED"})
-    log("Suscripción Pro pagada con la tarjeta simulada")
+    log("Pro subscription paid with the simulated card")
 
 
 def page_items(data) -> list[dict]:
@@ -329,7 +329,7 @@ def ensure_team(owner: Session, company: int) -> None:
         owner.call("POST", f"/companies/{company}/invitations", {"email": email, "role": role}, ok=(201, 409))
         pending = [i for i in page_items(member.call("GET", "/users/me/invitations")) if int(i["companyId"]) == company]
         if not pending:
-            raise RuntimeError(f"{email} no tiene una invitación pendiente de la empresa {company}")
+            raise RuntimeError(f"{email} has no pending invitation from company {company}")
         member.call("POST", f"/invitations/{pending[0]['invitationId']}/accept", {})
         log(f"  + {email} ({role})")
 
@@ -451,7 +451,7 @@ class Recorder:
         if plan.date >= self.business.electronic_from and not self.electronic:
             if self.owner.call("GET", f"{self.base}/settings")["fiscal"]["invoicingMode"] != "ELECTRONIC":
                 save_settings(self.owner, self.base, fiscal={"invoicingMode": "ELECTRONIC"})
-                log(f"Desde el {plan.date} se factura con e-CF (DGII simulada)")
+                log(f"From {plan.date} on, invoices are issued with e-CF (simulated DGII)")
             self.electronic = True
         for purchase in plan.purchases:
             self.purchase(purchase)
@@ -484,11 +484,11 @@ class Recorder:
         seller = self.admin if sale.key.int % 3 == 0 else self.biller
         try:
             self.ids[sale.key] = seller.call("POST", f"{self.base}/invoices", body, sale.key)["id"]
-            self.note("facturas")
+            self.note("invoices")
         except RuntimeError as err:
             if "Existencias insuficientes" not in str(err):
                 raise
-            log(f"Sin existencias para una venta del {sale.day}: se omite")
+            log(f"No stock for a sale on {sale.day}: skipped")
             self.ids[sale.key] = None
         return self.ids[sale.key]
 
@@ -529,7 +529,7 @@ class Recorder:
             body["taxes"] = taxes
         user = self.accountant if p.type == "EXPENSE" else self.buyer
         self.ids[p.key] = user.call("POST", f"{self.base}/purchases", body, p.key)["id"]
-        self.note("compras y gastos")
+        self.note("purchases and expenses")
         return self.ids[p.key]
 
     def cost_line(self, name: str, quantity: int) -> dict:
@@ -551,7 +551,7 @@ class Recorder:
             "purchaseVersion": self.buyer.call("GET", path)["purchaseVersion"],
         }
         self.buyer.call("POST", path, body, r.key)
-        self.note("notas de proveedores")
+        self.note("supplier notes")
 
     def collect(self, s: Settlement, day: date) -> None:
         invoice = self.sale(s.document)
@@ -578,7 +578,7 @@ class Recorder:
         if s.itbis_withheld:
             body["itbisWithheld"] = str(s.itbis_withheld)
         user.call("POST", f"{self.base}/{path}/{doc}/payments", body, s.key)
-        self.note("cobros" if kind == "receivables" else "pagos")
+        self.note("collections" if kind == "receivables" else "payments")
 
     def openings(self, day: date) -> None:
         for kind, rows, user, path, version, field in (
@@ -622,7 +622,7 @@ class Recorder:
         else:
             body |= {"category": m.category, "method": "TRANSFER", "party": m.party}
         self.accountant.call("POST", f"{self.base}/movements", body, m.key)
-        self.note("movimientos")
+        self.note("movements")
 
     def pay_itbis(self, month: date, day: date) -> None:
         """Files the month: saves the IT-1 draft and pays its total, as the screen calculates it."""
@@ -704,7 +704,7 @@ def cash_shift(rec: Recorder, upcoming: list, today: date) -> str | None:
         {"countedCash": current["totals"]["expectedCash"], "notes": None, "version": current["version"]},
         rec.business.key("shift-close", iso),
     )
-    return f"{session['number']} con {collected} cobros"
+    return f"{session['number']} with {collected} collections"
 
 
 def extras(rec: Recorder, plans: list, today: date) -> None:
@@ -837,12 +837,12 @@ def reconcile(rec: Recorder, month: date) -> None:
             ids = by_reference.get((line["date"], line["reference"]))
             if ids:
                 user.call("PUT", f"{base}/statement-lines/{line['id']}/movements", {"movementIds": ids})
-    log(f"Banco de {month:%m/%Y}: {len(rows)} líneas importadas")
+    log(f"Bank for {month:%m/%Y}: {len(rows)} lines imported")
 
 
 def main() -> None:
     if os.environ.get("DEV_SEED_ENABLED", "true").lower() == "false":
-        log("desactivado (DEV_SEED_ENABLED=false)")
+        log("disabled (DEV_SEED_ENABLED=false)")
         return
     started, today = time.monotonic(), date.today()
     ensure_keycloak()
@@ -852,9 +852,9 @@ def main() -> None:
     ensure_subscription(owner, company)
     start = start_of(owner, base, today)
     if start is None:
-        log(f"La empresa {company} es de una versión anterior de estos datos: no se toca. Ver docs/docker.md, Rehacer los datos")
+        log(f"Company {company} comes from an earlier version of this data: left untouched. See docs/docker.md, Rehacer los datos")
         return
-    log("Equipo, clientes, proveedores y artículos:")
+    log("Team, customers, suppliers and items:")
     ensure_team(owner, company)
     customers = ensure(owner, f"{base}/customers", "fullName", CUSTOMERS)
     suppliers = ensure(owner, f"{base}/suppliers", "name", SUPPLIERS)
@@ -868,18 +868,18 @@ def main() -> None:
     if not latest:
         rec.import_openings()
     plans = rec.business.days(today + timedelta(days=10))
-    log(f"Empresa {company}: del {first} al {today}...")
+    log(f"Company {company}: from {first} to {today}...")
     for plan in plans:
         if first <= plan.date <= today:
             rec.day(plan)
             if plan.date.day == 1:
                 log(f"  {plan.date:%m/%Y}...")
-    log("Registrado: " + ", ".join(f"{n} {what}" for what, n in rec.count.items()))
+    log("Recorded: " + ", ".join(f"{n} {what}" for what, n in rec.count.items()))
     shift = cash_shift(rec, [s for p in plans if p.date > today for s in p.collections], today)
-    log(f"Caja: {'turno ' + shift if shift else 'el turno de hoy ya existe'}")
+    log(f"Cash register: {'shift ' + shift if shift else 'already opened today'}")
     extras(rec, [p for p in plans if p.date <= today], today)
     log(
-        f"Listo en {time.monotonic() - started:.0f}s. Usuarios (contraseña DEV_SEED_PASSWORD): {EMAIL} (OWNER), "
+        f"Done in {time.monotonic() - started:.0f}s. Users (password DEV_SEED_PASSWORD): {EMAIL} (OWNER), "
         + ", ".join(f"{email} ({role})" for email, _, _, role in TEAM)
     )
 

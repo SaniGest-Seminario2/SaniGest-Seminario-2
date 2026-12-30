@@ -58,38 +58,38 @@ public final class SmtpTargetPolicy {
     public static void requireCaptureTarget(SmtpTarget target, List<String> allowedHosts) {
         if (allowedHosts == null || allowedHosts.isEmpty()
             || !allowedHosts.stream().allMatch(SmtpTargetPolicy::isLocalHost)) {
-            throw new IllegalStateException("notification.mail.allowed-smtp-hosts solo admite destinos locales en modo "
-                + "CAPTURE (localhost, loopback o nombre de servicio sin dominio)");
+            throw new IllegalStateException("notification.mail.allowed-smtp-hosts only allows local destinations in "
+                + "CAPTURE mode (localhost, loopback or a service name without a domain)");
         }
         if (target == null) {
-            throw new IllegalStateException("spring.mail.host es obligatorio");
+            throw new IllegalStateException("spring.mail.host is required");
         }
         if (target.jndiName() != null && !target.jndiName().isBlank()) {
-            throw new IllegalStateException("spring.mail.jndi-name no se admite en modo CAPTURE");
+            throw new IllegalStateException("spring.mail.jndi-name is not allowed in CAPTURE mode");
         }
         String host = normalize(target.host());
         if (host.isEmpty()) {
-            throw new IllegalStateException("spring.mail.host es obligatorio");
+            throw new IllegalStateException("spring.mail.host is required");
         }
         if (allowedHosts.stream().map(SmtpTargetPolicy::normalize).noneMatch(host::equals)) {
-            throw new IllegalStateException("spring.mail.host no está autorizado en modo CAPTURE "
+            throw new IllegalStateException("spring.mail.host is not authorized in CAPTURE mode "
                 + "(notification.mail.allowed-smtp-hosts)");
         }
         if (target.protocol() != null && !"smtp".equalsIgnoreCase(target.protocol().strip())) {
-            throw new IllegalStateException("spring.mail.protocol debe ser smtp en modo CAPTURE");
+            throw new IllegalStateException("spring.mail.protocol must be smtp in CAPTURE mode");
         }
         if (notBlank(target.username()) || notBlank(target.password())) {
-            throw new IllegalStateException("spring.mail.username y spring.mail.password no se admiten en modo CAPTURE");
+            throw new IllegalStateException("spring.mail.username and spring.mail.password are not allowed in CAPTURE mode");
         }
         for (String key : FORBIDDEN_TRUE) {
             String value = target.properties().get(key);
             if (value != null && Boolean.parseBoolean(value.strip())) {
-                throw new IllegalStateException("spring.mail.properties." + key + " debe ser false en modo CAPTURE");
+                throw new IllegalStateException("spring.mail.properties." + key + " must be false in CAPTURE mode");
             }
         }
         for (String key : FORBIDDEN_PRESENT) {
             if (notBlank(target.properties().get(key))) {
-                throw new IllegalStateException("spring.mail.properties." + key + " no se admite en modo CAPTURE");
+                throw new IllegalStateException("spring.mail.properties." + key + " is not allowed in CAPTURE mode");
             }
         }
     }

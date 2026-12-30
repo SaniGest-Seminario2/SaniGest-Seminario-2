@@ -31,7 +31,7 @@ CREATE INDEX IF NOT EXISTS ix_platform_accesses_actor ON platform_accesses (acto
 
 CREATE OR REPLACE FUNCTION platform_accesses_reject_change() RETURNS trigger LANGUAGE plpgsql AS '
 BEGIN
-    RAISE EXCEPTION ''platform_accesses es de solo insercion'' USING ERRCODE = ''insufficient_privilege'';
+    RAISE EXCEPTION ''platform_accesses is insert-only'' USING ERRCODE = ''insufficient_privilege'';
 END;
 ';
 

@@ -96,7 +96,7 @@ public class EventValidator implements IncomingEventValidator {
 
     public EventValidator(int maxMessageBytes) {
         if (maxMessageBytes < 1024) {
-            throw new IllegalArgumentException("maxMessageBytes debe ser al menos 1024");
+            throw new IllegalArgumentException("maxMessageBytes must be at least 1024");
         }
         this.maxMessageBytes = maxMessageBytes;
         var constraints = StreamReadConstraints.builder()

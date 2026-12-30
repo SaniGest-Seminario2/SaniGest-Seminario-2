@@ -95,7 +95,7 @@ class InvitationTokenEncryptionServiceTest {
         var key = keys.findKey(read.protectedToken().keyId()).orElseThrow().key();
         byte[] recovered = InvitationTokenCipher.decryptToBytes(key, read.protectedToken(), InvitationEncryptionContext.of(read));
 
-        assertTrue(InvitationTokenFormat.isWellFormed(recovered), "formato aceptado por el consumidor");
+        assertTrue(InvitationTokenFormat.isWellFormed(recovered), "format accepted by the consumer");
         assertTrue(generator.matches(new String(recovered, java.nio.charset.StandardCharsets.US_ASCII), generated.tokenHash()));
     }
 
@@ -129,7 +129,7 @@ class InvitationTokenEncryptionServiceTest {
         var e = assertThrows(IllegalStateException.class,
             () -> new ConfiguredInvitationEncryptionKeyProvider(new InvitationEncryptionProperties("k1", key)));
         if (key != null && !key.isBlank()) {
-            assertFalse(e.getMessage().contains(key), "El mensaje no debe incluir la clave");
+            assertFalse(e.getMessage().contains(key), "The message must not include the key");
         }
     }
 

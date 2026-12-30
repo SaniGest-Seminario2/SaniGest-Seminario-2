@@ -29,7 +29,7 @@ public record KafkaRecordMetadata(
         Objects.requireNonNull(recordTimestamp, "recordTimestamp");
         Objects.requireNonNull(receivedAt, "receivedAt");
         if (partition < 0 || offset < 0 || payloadBytes < 0) {
-            throw new IllegalArgumentException("Metadata de transporte inválida");
+            throw new IllegalArgumentException("Invalid transport metadata");
         }
     }
 

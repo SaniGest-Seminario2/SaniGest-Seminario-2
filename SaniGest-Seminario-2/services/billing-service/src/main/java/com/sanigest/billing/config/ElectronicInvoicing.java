@@ -21,7 +21,7 @@ public class ElectronicInvoicing {
 
     public ElectronicInvoiceProvider provider() {
         if (provider == null) {
-            throw new IllegalStateException("No hay proveedor de facturación electrónica configurado");
+            throw new IllegalStateException("No electronic invoicing provider is configured");
         }
         return provider;
     }

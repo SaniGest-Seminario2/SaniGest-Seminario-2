@@ -55,7 +55,7 @@ public class InboxEventService {
         var byKey = new HashMap<String, IncomingEventHandler>();
         for (IncomingEventHandler handler : handlers) {
             if (byKey.put(key(handler.eventType(), handler.eventVersion()), handler) != null) {
-                throw new IllegalStateException("Handler duplicado para " + handler.eventType() + " v" + handler.eventVersion());
+                throw new IllegalStateException("Duplicate handler for " + handler.eventType() + " v" + handler.eventVersion());
             }
         }
         this.handlers = Map.copyOf(byKey);
@@ -82,7 +82,7 @@ public class InboxEventService {
         if (inbox.insertIfAbsent(row)) {
             handler.handle(event, now);
             if (!inbox.markProcessed(row.getId(), now)) {
-                throw new IllegalStateException("El registro Inbox no estaba en RECEIVED");
+                throw new IllegalStateException("The Inbox record was not in RECEIVED");
             }
             return InboxProcessingResult.PROCESSED;
         }
@@ -110,18 +110,18 @@ public class InboxEventService {
     private InboxProcessingResult existing(java.util.UUID eventId, String fingerprint, KafkaRecordMetadata metadata,
                                            Instant now) {
         InboxEvent previous = inbox.findByConsumerNameAndEventId(metadata.consumerName(), eventId)
-            .orElseThrow(() -> new IllegalStateException("Conflicto de Inbox sin registro visible"));
+            .orElseThrow(() -> new IllegalStateException("Inbox conflict without a visible record"));
         if (!previous.getPayloadFingerprint().equals(fingerprint)) {
             rejected.insertIfAbsent(RejectedKafkaMessage.of(metadata, EVENT_ID_CONFLICT, eventId, fingerprint, now));
-            LOG.error("Inbox: eventId {} reutilizado con contenido distinto en {}; se conserva el registro original "
-                + "(estado {}) y el mensaje queda en cuarentena", eventId, metadata.coordinates(), previous.getStatus());
+            LOG.error("Inbox: eventId {} reused with different content on {}; the original record is kept "
+                + "(status {}) and the message goes to quarantine", eventId, metadata.coordinates(), previous.getStatus());
             return InboxProcessingResult.CONFLICT;
         }
         return switch (previous.getStatus()) {
             case PROCESSED -> InboxProcessingResult.DUPLICATE;
             case REJECTED -> InboxProcessingResult.REJECTED;
             // RECEIVED only exists within an uncommitted transaction; seeing it indicates an inconsistent state.
-            case RECEIVED -> throw new IllegalStateException("Registro Inbox en RECEIVED fuera de su transacción");
+            case RECEIVED -> throw new IllegalStateException("Inbox record in RECEIVED outside its transaction");
         };
     }
 

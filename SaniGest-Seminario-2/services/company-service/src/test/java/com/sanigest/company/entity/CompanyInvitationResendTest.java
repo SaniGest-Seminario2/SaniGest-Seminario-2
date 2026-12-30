@@ -38,7 +38,7 @@ class CompanyInvitationResendTest {
 
         invitation.rotateToken(NEW_HASH, now, renewed);
 
-        assertEquals(NEW_HASH, invitation.getTokenHash(), "El enlace anterior deja de servir");
+        assertEquals(NEW_HASH, invitation.getTokenHash(), "The previous link stops working");
         assertEquals(renewed, invitation.getExpiresAt());
         assertEquals(1, invitation.getResendCount());
         assertEquals(now, invitation.getLastSentAt());

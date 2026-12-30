@@ -49,7 +49,7 @@ public class OutboxEventService {
     public OutboxEvent append(OutboxMessage message) {
         Objects.requireNonNull(message, "message");
         if (!message.eventId().toString().equals(message.payload().id())) {
-            throw new IllegalArgumentException("El id del payload no coincide con eventId");
+            throw new IllegalArgumentException("The payload id does not match eventId");
         }
         String json;
         try {
@@ -60,7 +60,7 @@ public class OutboxEventService {
         var event = new OutboxEvent(message.eventId(), message.aggregateType(), message.aggregateId(),
             message.eventType(), message.eventVersion(), message.topic(), message.partitionKey(), json, clock.instant());
         var saved = repository.saveAndFlush(event);
-        log.info("Evento registrado en outbox: eventId={}, eventType={}, aggregateType={}, aggregateId={}, status={}",
+        log.info("Event recorded in the outbox: eventId={}, eventType={}, aggregateType={}, aggregateId={}, status={}",
             saved.getId(), saved.getEventType(), saved.getAggregateType(), saved.getAggregateId(), saved.getStatus());
         return saved;
     }

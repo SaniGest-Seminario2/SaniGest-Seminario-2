@@ -39,7 +39,7 @@ class UserServiceReadinessDatabaseDownTest {
 
     @Test
     void readinessFollowsDatabaseWhileLivenessIgnoresIt() throws Exception {
-        assertEquals(200, get(port, "/actuator/health/readiness").statusCode(), "UP con PostgreSQL disponible");
+        assertEquals(200, get(port, "/actuator/health/readiness").statusCode(), "UP with PostgreSQL available");
 
         postgres.stop();
 
@@ -48,7 +48,7 @@ class UserServiceReadinessDatabaseDownTest {
         assertTrue(readiness.body().contains("\"status\":\"DOWN\""), readiness.body());
         String body = readiness.body().toLowerCase();
         assertFalse(body.contains("jdbc") || body.contains("exception") || body.contains("postgres"),
-            "sin detalles del fallo: " + readiness.body());
+            "no failure details: " + readiness.body());
 
         var liveness = get(port, "/actuator/health/liveness");
         assertEquals(200, liveness.statusCode(), liveness.body());

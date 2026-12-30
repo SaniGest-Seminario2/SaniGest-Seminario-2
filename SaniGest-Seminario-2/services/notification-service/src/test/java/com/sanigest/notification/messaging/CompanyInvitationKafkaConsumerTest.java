@@ -200,11 +200,11 @@ class CompanyInvitationKafkaConsumerTest {
         consumer.onRecord(record(20, "{\"eventId\":\"x\",\"secret\":\"ana@example.com\"}"));
 
         String logs = output.getAll();
-        assertTrue(logs.contains(fixture.eventId().toString()), "los logs sí incluyen el eventId");
+        assertTrue(logs.contains(fixture.eventId().toString()), "the logs do include the eventId");
         for (String sensitive : List.of("ana@example.com", "mal formado", fixture.event().protectedToken().ciphertext(),
                                         fixture.event().protectedToken().nonce(), fixture.rawToken(), "password=secret",
                                         "Comercial del Caribe")) {
-            assertFalse(logs.contains(sensitive), "dato sensible en logs: " + sensitive.substring(0, Math.min(8, sensitive.length())));
+            assertFalse(logs.contains(sensitive), "sensitive data in logs: " + sensitive.substring(0, Math.min(8, sensitive.length())));
         }
     }
 
@@ -274,7 +274,7 @@ class CompanyInvitationKafkaConsumerTest {
     private static void await(BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) fail("condición no alcanzada");
+            if (System.nanoTime() > deadline) fail("condition not reached");
             Thread.sleep(5);
         }
     }
@@ -284,7 +284,7 @@ class CompanyInvitationKafkaConsumerTest {
     void offsetIsCommittedOnlyAfterTheTransactionReturns() throws Exception {
         var mock = startReal();
         when(inbox.process(any(), any())).thenAnswer(inv -> {
-            assertTrue(mock.commits.isEmpty(), "sin commit antes de terminar la transacción");
+            assertTrue(mock.commits.isEmpty(), "no commit before the transaction ends");
             Thread.sleep(30);
             mock.transactionFinished = true;
             return InboxProcessingResult.PROCESSED;
@@ -320,7 +320,7 @@ class CompanyInvitationKafkaConsumerTest {
         var quarantineCalls = new AtomicInteger();
         when(quarantine.quarantine(any(), any(), any(), any())).thenAnswer(inv -> {
             if (quarantineCalls.incrementAndGet() == 1) throw new CannotCreateTransactionException("db");
-            assertTrue(mock.commits.isEmpty(), "sin commit antes de la cuarentena");
+            assertTrue(mock.commits.isEmpty(), "no commit before the quarantine");
             return true;
         });
         when(inbox.process(any(), any())).thenReturn(InboxProcessingResult.PROCESSED);
@@ -328,7 +328,7 @@ class CompanyInvitationKafkaConsumerTest {
         batch(mock, "{invalido", fixture.json());
         await(() -> quarantineCalls.get() == 1);
         Thread.sleep(100);
-        assertTrue(mock.commits.isEmpty(), "el offset 1 no se confirma mientras el 0 está pendiente");
+        assertTrue(mock.commits.isEmpty(), "offset 1 is not committed while 0 is pending");
         verify(inbox, never()).process(any(), any());
 
         batch(mock, "{invalido", fixture.json());

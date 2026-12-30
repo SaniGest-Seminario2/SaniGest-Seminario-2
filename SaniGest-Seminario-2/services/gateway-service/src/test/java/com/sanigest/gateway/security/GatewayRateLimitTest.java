@@ -64,7 +64,7 @@ class GatewayRateLimitTest {
     }
 
     @Test
-    void superadoElCupoDelUsuarioResponde429YLasAnonimasNoCuentan() {
+    void aboveTheUserQuotaAnswers429AndAnonymousRequestsDoNotCount() {
         String bearer = "Bearer " + token(KEYS, b -> b.subject("rate-limit-user"));
         for (int i = 0; i < 3; i++) {
             web.get().uri("/users/me").exchange().expectStatus().isUnauthorized();

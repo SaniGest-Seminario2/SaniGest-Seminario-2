@@ -154,7 +154,7 @@ class ReceivedInvoiceIntegrationTest {
         var down = new ReceivedInvoiceProvider() {
             @Override
             public void respond(ReceivedInvoice invoice) {
-                throw new IllegalStateException("sin respuesta");
+                throw new IllegalStateException("no response");
             }
         };
         new ReceivedInvoiceResponder(service, new ElectronicReception(down)).sendDue();

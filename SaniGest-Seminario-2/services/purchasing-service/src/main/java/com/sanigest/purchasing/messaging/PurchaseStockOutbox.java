@@ -48,7 +48,7 @@ public class PurchaseStockOutbox {
     /** Call within the transaction in which {@code purchase} becomes registered, after the flush. */
     public void registered(Purchase purchase) {
         if (purchase.getStatus() != PurchaseStatus.REGISTERED) {
-            throw new IllegalStateException("Solo una compra registrada mueve existencias");
+            throw new IllegalStateException("Only a registered purchase moves stock");
         }
         if (purchase.getType() != PurchaseType.PURCHASE || purchase.getReceptionStatus() != ReceptionStatus.COMPLETE) {
             return;

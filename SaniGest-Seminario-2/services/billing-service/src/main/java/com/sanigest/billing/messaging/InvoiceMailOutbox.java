@@ -42,7 +42,7 @@ public class InvoiceMailOutbox {
      */
     public void issued(Invoice invoice, InvoiceMailing mailing, ElectronicInvoice electronic) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
-            throw new IllegalStateException("Solo se envía por correo una factura emitida");
+            throw new IllegalStateException("Only an issued invoice is sent by email");
         }
         var sender = mailing.sender();
         var data = new InvoiceIssuedEvent.Data(invoice.getId(), invoice.getCompanyId(), invoice.getNumber(),

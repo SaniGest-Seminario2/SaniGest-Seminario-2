@@ -214,7 +214,7 @@ class CreditNoteServiceIntegrationTest {
         var invoice = issue(PaymentCondition.CREDIT, TRADITIONAL);
         assertTrue(rejected(invoice, ALL, CASH).contains("refundMethod: " + CreditNoteService.NO_REFUND));
         var note = credit(invoice, ALL, CashPayment.NONE);
-        assertEquals("NC-000001", note.getNumber(), "el intento rechazado no gastó número");
+        assertEquals("NC-000001", note.getNumber(), "the rejected attempt did not use up a number");
         assertMoney("0.00", note.getRefunded());
 
         var after = reload(invoice);
@@ -335,6 +335,6 @@ class CreditNoteServiceIntegrationTest {
         assertTrue(sent.getQrUrl().contains("ENCF=E340000000008"));
         assertMoney("2624.00", reload(invoice).getCredited());
         assertThrows(ServiceException.class, () -> service.resend(10, note.getId(), TODAY));
-        assertThrows(ServiceException.class, () -> sequences.setRange(10, "E34", 8, 50, null), "ya emitido");
+        assertThrows(ServiceException.class, () -> sequences.setRange(10, "E34", 8, 50, null), "already issued");
     }
 }

@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Reads the services' code and requires every message of a 400, 415 or 429 to be in {@code error-messages.properties}:
- * without a code, whoever uses the application in English would see it in Spanish. The other statuses carry no detail for
+ * without a code, the user would only see a generic message. The other statuses carry no detail for
  * the user.
  */
 class ErrorSourcesTest {
@@ -119,9 +119,9 @@ class ErrorSourcesTest {
         }
         // The closed month is returned as text, and the file types are joined from a list.
         unused.removeAll(Set.of("monthClosed", "contentTypes"));
-        assertTrue(found > 500, "Solo se encontraron " + found + " mensajes: la búsqueda dejó de funcionar");
-        assertEquals("", String.join("\n", missing), "Faltan en error-messages.properties");
-        assertEquals(Set.of(), unused, "Sobran en error-messages.properties");
+        assertTrue(found > 500, "Only found " + found + " messages: the search stopped working");
+        assertEquals("", String.join("\n", missing), "Missing from error-messages.properties");
+        assertEquals(Set.of(), unused, "Left over in error-messages.properties");
     }
 
     /** Is it used anywhere other than the places that hide the text? With no visible uses, yes is assumed. */

@@ -78,7 +78,7 @@ public class InvitationTokenGenerator {
      */
     public boolean matches(String rawToken, String expectedHash) {
         if (!isValidHash(expectedHash)) {
-            throw new IllegalArgumentException("El hash esperado no tiene el formato SHA-256 hexadecimal");
+            throw new IllegalArgumentException("The expected hash does not have the hexadecimal SHA-256 format");
         }
         if (!isWellFormedToken(rawToken)) {
             return false;

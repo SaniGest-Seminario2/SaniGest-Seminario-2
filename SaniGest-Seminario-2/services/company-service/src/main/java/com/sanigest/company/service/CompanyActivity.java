@@ -45,7 +45,7 @@ public class CompanyActivity {
                     + "ON CONFLICT (company_id) DO UPDATE SET last_used_at = GREATEST(company_activity.last_used_at, :now)")
                 .param("companyId", companyId).param("now", Timestamp.from(now)).update();
         } catch (DataAccessException e) {
-            log.warn("No se pudo anotar la actividad: companyId={}, type={}", companyId, e.getClass().getSimpleName());
+            log.warn("Could not record the activity: companyId={}, type={}", companyId, e.getClass().getSimpleName());
         }
     }
 }
