@@ -74,7 +74,7 @@ const waitForOption = (element: HTMLElement, value: string) =>
   waitFor(() => expect([...(element as HTMLSelectElement).options].some((o) => o.value === value)).toBe(true))
 const button = (name: string) => screen.getByRole('button', { name })
 
-it('se llega desde Facturación; el listado muestra y filtra por estado', async () => {
+it('reached from Facturación; the list shows and filters by status', async () => {
   const { user } = setup('/invoices')
   await user.click(await screen.findByRole('link', { name: 'Recurrentes' }))
   const row = (await screen.findByRole('cell', { name: 'Sarai Rodríguez' })).closest('tr') as HTMLElement
@@ -85,7 +85,7 @@ it('se llega desde Facturación; el listado muestra y filtra por estado', async 
   expect(await screen.findByRole('cell', { name: 'Farmacia 2' })).toBeTruthy()
 })
 
-it('crea una de contado, con fin y el precio del catálogo', async () => {
+it('creates a cash one, with an end date and the catalog price', async () => {
   const { bodies, user } = setup('/invoices/recurring/new')
   await waitForOption(await screen.findByLabelText(/^Cliente/), CUSTOMER_2)
   await user.selectOptions(field(/^Cliente/), CUSTOMER_2)
@@ -115,7 +115,7 @@ it('crea una de contado, con fin y el precio del catálogo', async () => {
   })
 })
 
-it('el borrador que creó conserva su precio aunque suba el del catálogo, y enlaza con ella', async () => {
+it("the draft it created keeps its price even if the catalog's goes up, and links to it", async () => {
   const { router, user } = setup(ACTIVE)
   await user.click(await screen.findByRole('link', { name: 'FAC-000013' }))
   expect(await screen.findByRole('link', { name: 'Factura recurrente' })).toBeTruthy()
@@ -130,7 +130,7 @@ it('el borrador que creó conserva su precio aunque suba el del catálogo, y enl
   expect(router.state.location.pathname).toBe(ACTIVE)
 })
 
-it('se pausa y se reanuda', async () => {
+it('is paused and resumed', async () => {
   const { user } = setup(ACTIVE)
   await user.click(await screen.findByRole('button', { name: 'Pausar' }))
   expect(await screen.findByText(STATUS_NOTES.PAUSED)).toBeTruthy()
@@ -138,7 +138,7 @@ it('se pausa y se reanuda', async () => {
   expect(await screen.findByText(STATUS_NOTES.ACTIVE)).toBeTruthy()
 })
 
-it('una terminada pide otra fecha al editarla y vuelve a estar activa', async () => {
+it('a finished one asks for another date on editing and becomes active again', async () => {
   const { user } = setup(FINISHED)
   expect(await screen.findByText(STATUS_NOTES.FINISHED)).toBeTruthy()
   await user.click(screen.getByRole('link', { name: 'Editar' }))
@@ -149,7 +149,7 @@ it('una terminada pide otra fecha al editarla y vuelve a estar activa', async ()
   expect(await screen.findByText(STATUS_NOTES.ACTIVE)).toBeTruthy()
 })
 
-it('si otro usuario la cambió, se avisa', async () => {
+it('if another user changed it, it warns', async () => {
   const { user } = setup(ACTIVE)
   await screen.findByRole('button', { name: 'Pausar' })
   server.use(http.put(apiUrl(`/companies/1/recurring-invoices/${mockRecurringId(1, 2)}/status`), () => fail(409, 'Conflicto')))
@@ -157,7 +157,7 @@ it('si otro usuario la cambió, se avisa', async () => {
   expect(await screen.findByText(CHANGED)).toBeTruthy()
 })
 
-it('quien solo lee facturas la consulta, pero no la cambia', async () => {
+it('someone who only reads invoices views it, but does not change it', async () => {
   setup(ACTIVE, ['INVOICES_READ', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'COMPANY_READ'])
   expect(await screen.findByRole('heading', { name: 'Sarai Rodríguez' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Pausar' })).toBeNull()

@@ -111,11 +111,11 @@ public class NotificationSecretResolver {
             snapshot = readOnly.execute(status -> load(notificationId));
             ProtectedInvitation material = verify(Objects.requireNonNull(snapshot), claimId, clock.instant());
             DecryptedInvitationToken token = decryption.decrypt(material.token(), material.context());
-            log.debug("Token de invitación recuperado: notificationId={}, eventId={}, invitationId={}",
+            log.debug("Invitation token recovered: notificationId={}, eventId={}, invitationId={}",
                 notificationId, snapshot.sourceEventId(), snapshot.referenceId());
             return token;
         } catch (InvitationDecryptionException e) {
-            log.warn("Token de invitación no recuperado: notificationId={}, eventId={}, invitationId={}, reason={}, retryable={}",
+            log.warn("Invitation token not recovered: notificationId={}, eventId={}, invitationId={}, reason={}, retryable={}",
                 notificationId, snapshot == null ? null : snapshot.sourceEventId(),
                 snapshot == null ? null : snapshot.referenceId(), e.failure(), e.retryable());
             throw e;

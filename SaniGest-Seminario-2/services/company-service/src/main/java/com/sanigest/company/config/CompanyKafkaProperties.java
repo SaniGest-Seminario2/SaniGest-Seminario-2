@@ -52,10 +52,10 @@ public record CompanyKafkaProperties(
 
     public CompanyKafkaProperties {
         if (bootstrapServers == null || bootstrapServers.isBlank()) {
-            throw new IllegalArgumentException("company.kafka.bootstrap-servers es obligatorio");
+            throw new IllegalArgumentException("company.kafka.bootstrap-servers is required");
         }
         if (clientId == null || !clientId.matches("[A-Za-z0-9._-]{1,100}")) {
-            throw new IllegalArgumentException("company.kafka.client-id no es válido");
+            throw new IllegalArgumentException("company.kafka.client-id is not valid");
         }
         Objects.requireNonNull(closeTimeout, "close-timeout");
         if (closeTimeout.isNegative()) {
@@ -91,16 +91,16 @@ public record CompanyKafkaProperties(
             for (var entry : Map.of("request-timeout", requestTimeout, "delivery-timeout", deliveryTimeout,
                 "max-block", maxBlock, "retry-backoff", retryBackoff).entrySet()) {
                 if (entry.getValue() == null || entry.getValue().isZero() || entry.getValue().isNegative()) {
-                    throw new IllegalArgumentException("company.kafka.producer." + entry.getKey() + " debe ser positivo");
+                    throw new IllegalArgumentException("company.kafka.producer." + entry.getKey() + " must be positive");
                 }
             }
             // Kafka requires delivery.timeout.ms >= linger.ms + request.timeout.ms.
             if (deliveryTimeout.compareTo(requestTimeout.plus(LINGER)) < 0) {
                 throw new IllegalArgumentException(
-                    "company.kafka.producer.delivery-timeout debe ser mayor que request-timeout + linger");
+                    "company.kafka.producer.delivery-timeout must be greater than request-timeout + linger");
             }
             if (maxInFlight < 1 || maxInFlight > 5) {
-                throw new IllegalArgumentException("company.kafka.producer.max-in-flight debe estar entre 1 y 5 (idempotencia)");
+                throw new IllegalArgumentException("company.kafka.producer.max-in-flight must be between 1 and 5 (idempotence)");
             }
         }
 

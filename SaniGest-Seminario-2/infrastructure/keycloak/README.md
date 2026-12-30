@@ -41,7 +41,7 @@ Para detener los contenedores sin borrar datos, ejecuta `docker compose down`. E
 
 Garantías:
 
-- **Idempotente**: compara antes de escribir, así que una segunda ejecución informa `Cambios aplicados: 0`.
+- **Idempotente**: compara antes de escribir, así que una segunda ejecución informa `Changes applied: 0`.
 - **No destructivo**: nunca elimina el realm, usuarios, credenciales ni clientes, y no toca usuarios humanos. Solo quita asociaciones de scopes y roles de los dos clientes de servicio que gestiona.
 - **Sin secretos en la salida**: los secretos pasan a `kcadm` por stdin y se comparan en memoria.
 - **Fallo explícito**: si el realm no existe, o si un secreto falta o tiene menos de 32 caracteres, termina con error.

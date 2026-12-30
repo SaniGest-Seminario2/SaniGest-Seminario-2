@@ -27,7 +27,7 @@ function Page() {
   return data?.electronic ? <ElectronicSection invoice={data} electronic={data.electronic} canResend /> : null
 }
 
-it('una rechazada explica el motivo, no muestra el sello y se reenvía', async () => {
+it('a rejected one explains the reason, does not show the stamp and is resent', async () => {
   vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
   mockActorBackend('OWNER', ['INVOICES_READ', 'CUSTOMERS_UPDATE'])
   let current = REJECTED

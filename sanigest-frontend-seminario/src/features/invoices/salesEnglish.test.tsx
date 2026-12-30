@@ -72,14 +72,14 @@ it.each([
   [recurringPath(mockRecurringId(1, 1)), 'Recurring invoices', 'Total of each invoice'],
   ['/sales', 'Sales', 'Average sale'],
   ['/pos', 'Point of sale', 'Barcode, SKU or name'],
-])('%s está en inglés', async (path, title, text) => {
+])('%s is in English', async (path, title, text) => {
   open(path)
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
   await within(screen.getByRole('main')).findAllByText(text)
   expect(leftInSpanish()).toEqual([])
 })
 
-it('el encabezado impreso de la cotización sigue en español y no cuenta como texto sin traducir', async () => {
+it("the quote's printed header stays in Spanish and does not count as untranslated text", async () => {
   open(quotePath(mockQuoteId(1, 1)))
   // The header only renders once the company has loaded, after the rest of the page.
   const issuer = await screen.findByRole('group', { name: 'Emisor' })
@@ -87,7 +87,7 @@ it('el encabezado impreso de la cotización sigue en español y no cuenta como t
   expect(leftInSpanish()).toEqual([])
 })
 
-it('la factura se ve en inglés y se imprime en español', async () => {
+it('the invoice is shown in English and printed in Spanish', async () => {
   open(invoicePath(3))
   await screen.findByText('Invoice total')
   const labels = () => [...screen.getByRole('main').querySelectorAll('dt, th')].map((el) => el.textContent)
@@ -108,7 +108,7 @@ it('la factura se ve en inglés y se imprime en español', async () => {
   await waitFor(() => expect(labels()).toEqual(onScreen))
 })
 
-it('el recibo sale en español también en la vista previa, con la ventana en inglés', async () => {
+it('the receipt comes out in Spanish in the preview too, with the dialog in English', async () => {
   open(invoicePath(3))
   await userEvent.click(await screen.findByRole('button', { name: 'Print receipt' }))
   const dialog = screen.getByRole('dialog', { name: 'Receipt' })

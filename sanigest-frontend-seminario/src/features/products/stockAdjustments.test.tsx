@@ -65,8 +65,8 @@ const review = () => screen.getByRole('table', { name: 'Resumen del conteo' })
 const cells = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
   .map((row) => within(row).getAllByRole('cell').slice(0, 4).map((td) => td.textContent))
 
-describe('reglas del ajuste', () => {
-  it('solo el conteo admite que no haya diferencia; daño y pérdida solo restan', () => {
+describe('adjustment rules', () => {
+  it('only the count allows no difference; damage and loss only subtract', () => {
     expect(countedProblem('10', '10', 'COUNT', 2)).toBeNull()
     expect(countedProblem('10.0', '10', 'CORRECTION', 2)).toBe(NO_CHANGE)
     expect(countedProblem('11', '10', 'LOSS', 2)).toBe(ONLY_DECREASES)
@@ -77,13 +77,13 @@ describe('reglas del ajuste', () => {
   })
 })
 
-describe('ajustar un producto', () => {
+describe('adjusting a product', () => {
   const open = async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Ajustar existencias' }))
     await screen.findByLabelText(/^Existencias reales/)
   }
 
-  it('pide motivo y explicación, y el ajuste queda en el historial', async () => {
+  it('asks for reason and explanation, and the adjustment stays in the history', async () => {
     const { sent } = setup(`/products/${PAPER_ID}?tab=inventory`)
     await open()
     await userEvent.selectOptions(screen.getByLabelText(/^Motivo/), 'DAMAGE')
@@ -105,7 +105,7 @@ describe('ajustar un producto', () => {
     ]))
   })
 
-  it('si las existencias cambiaron mientras tanto, lo dice y compara con las nuevas', async () => {
+  it('if the stock changed in the meantime, it says so and compares with the new one', async () => {
     const { sent } = setup(`/products/${PAPER_ID}?tab=inventory`)
     await open()
     await adjustElsewhere('120', '100')
@@ -120,7 +120,7 @@ describe('ajustar un producto', () => {
     expect(sent.at(-1)?.key).not.toBe(sent.at(-2)?.key)
   })
 
-  it('sin INVENTORY_MANAGE no hay ajuste ni conteo, tampoco por la URL', async () => {
+  it('without INVENTORY_MANAGE there is no adjustment or count, not through the URL either', async () => {
     const permissions = ALL.filter((p) => p !== 'INVENTORY_MANAGE')
     setup(`/products/${PAPER_ID}?tab=inventory`, permissions)
     await screen.findByText('Stock mínimo')
@@ -135,8 +135,8 @@ describe('ajustar un producto', () => {
   })
 })
 
-describe('conteo físico', () => {
-  it('registra solo lo escrito, también lo de una búsqueda anterior', async () => {
+describe('physical count', () => {
+  it('registers only what was typed, including from a previous search', async () => {
     const { sent } = setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
     await type('Contado de Papel bond A4', '115')
@@ -152,7 +152,7 @@ describe('conteo físico', () => {
     expect(screen.queryByRole('table', { name: 'Resumen del conteo' })).toBeNull()
   })
 
-  it('una cantidad inválida impide registrar; vaciarla la quita', async () => {
+  it('an invalid quantity prevents registering; clearing it removes it', async () => {
     setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
     await type('Contado de Papel bond A4', 'x')
@@ -162,7 +162,7 @@ describe('conteo físico', () => {
     expect(screen.queryByRole('button', { name: 'Registrar conteo' })).toBeNull()
   })
 
-  it('marca el producto que cambió y exige contarlo de nuevo', async () => {
+  it('marks the product that changed and requires counting it again', async () => {
     const { sent } = setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
     await type('Contado de Papel bond A4', '115')
@@ -179,7 +179,7 @@ describe('conteo físico', () => {
     expect(sent.at(-1)?.body.lines[0]).toEqual({ productId: PAPER_ID, expectedStock: '100', countedStock: '98' })
   })
 
-  it('tras un 504, repetir usa la misma clave', async () => {
+  it('after a 504, repeating uses the same key', async () => {
     const { sent } = setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
     await type('Contado de Papel bond A4', '115')
@@ -198,7 +198,7 @@ describe('conteo físico', () => {
     expect(sent[0]).toEqual(sent[1])
   })
 
-  it('salir con cantidades escritas pide confirmación', async () => {
+  it('leaving with typed quantities asks for confirmation', async () => {
     const { router } = setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
     await type('Contado de Papel bond A4', '1')

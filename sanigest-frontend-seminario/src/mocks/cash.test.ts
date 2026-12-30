@@ -42,10 +42,10 @@ async function collect(sessionId: string, i: number, tenders: Json[], extra: Jso
   })
 }
 
-describe('mock de caja sin CASH_SESSIONS_READ', () => {
+describe('cash register mock without CASH_SESSIONS_READ', () => {
   beforeEach(() => server.use(...createCashHandlers({ latencyMs: 0, now: () => NOW, readAll: false })))
 
-  it('solo los turnos propios, cashierId se ignora y uno ajeno es 404 como uno inexistente', async () => {
+  it("only own shifts, cashierId is ignored and someone else's is a 404 like a missing one", async () => {
     const own = (await call('GET', '/cash-sessions')).data as { items: Json[] }
     expect(own.items.map((s) => s.number)).toEqual(['CAJ-000001'])
     const ignored = (await call('GET', `/cash-sessions?cashierId=${OTHER_CASHIER_ID}`)).data as { items: Json[] }
@@ -60,8 +60,8 @@ describe('mock de caja sin CASH_SESSIONS_READ', () => {
   })
 })
 
-describe('mock de caja', () => {
-  it('un turno cerrado previo con diferencia negativa y otro de otra cajera; sin turno abierto, 404', async () => {
+describe('cash register mock', () => {
+  it('a previously closed shift with a negative difference and another from another cashier; without an open shift, 404', async () => {
     expect(await call('GET', '/cash-sessions/current')).toMatchObject({ status: 404, message: NO_OPEN_SESSION })
     const history = (await call('GET', '/cash-sessions?status=CLOSED')).data as { items: Json[] }
     expect(history.items.map((s) => [s.number, s.openedBy, s.difference])).toEqual([
@@ -71,7 +71,7 @@ describe('mock de caja', () => {
     expect(filtered.items.map((s) => s.number)).toEqual(['CAJ-000002'])
   })
 
-  it('un turno abierto por usuario: el segundo es 409; otro usuario abre el suyo', async () => {
+  it('one open shift per user: the second is a 409; another user opens their own', async () => {
     const first = await open()
     expect(first.status).toBe(201)
     expect(first.data).toMatchObject({ number: 'CAJ-000003', status: 'OPEN', openingFloat: '2000.00', openedAt: NOW.toISOString() })
@@ -80,7 +80,7 @@ describe('mock de caja', () => {
     expect((await open('-1')).status).toBe(400)
   })
 
-  it('idempotencia: la misma clave devuelve el mismo turno y el mismo cobro', async () => {
+  it('idempotency: the same key returns the same shift and the same collection', async () => {
     const key = crypto.randomUUID()
     const a = await open('100.00', { key })
     const b = await open('100.00', { key })
@@ -96,7 +96,7 @@ describe('mock de caja', () => {
     expect(((await call('GET', `/receivables/${invoiceId(1)}`)).data as { payments: Json[] }).payments).toHaveLength(1)
   })
 
-  it('cobro con varios medios y cambio: aplicado, saldo, totales y versión del turno', async () => {
+  it('collection with several payment methods and change: applied, balance, totals and shift version', async () => {
     const id = (await open('2000.00')).data.id as string
     // FAC-900012: RD$ 2,950.00.
     const r = await collect(id, 11, [{ method: 'CARD', amount: '2000.00' }, { method: 'CASH', amount: '1000.00' }], { notes: 'ok' })
@@ -111,7 +111,7 @@ describe('mock de caja', () => {
     expect(payments.map((p) => [p.method, p.amount])).toEqual([['CARD', '2000.00'], ['CASH', '950.00']])
   })
 
-  it('el cambio se descuenta del último medio en efectivo, como CashPolicy.split', async () => {
+  it('the change is deducted from the last cash payment, like CashPolicy.split', async () => {
     const id = (await open('0.00')).data.id as string
     // FAC-900012: RD$ 2,950.00. Cash 2,000 + card 500 + cash 600: change 150, from the last cash.
     const r = await collect(id, 11, [{ method: 'CASH', amount: '2000.00' }, { method: 'CARD', amount: '500.00' }, { method: 'CASH', amount: '600.00' }])
@@ -123,7 +123,7 @@ describe('mock de caja', () => {
     expect(tenders.every((t) => t.reference === null)).toBe(true)
   })
 
-  it('propiedades desconocidas: 400, también dentro de los medios', async () => {
+  it('unknown properties: 400, also inside the payment methods', async () => {
     expect((await call('POST', '/cash-sessions', { body: { openingFloat: '1.00', durationHours: 8, extra: 1 } })).status).toBe(400)
     const id = (await open()).data.id as string
     const r = await collect(id, 11, [{ method: 'CASH', amount: '1.00', notes: 'x' }])
@@ -131,7 +131,7 @@ describe('mock de caja', () => {
     expect(JSON.stringify(r)).toContain('tenders[0].notes')
   })
 
-  it('reglas: excedente sin efectivo, referencia, 1–5 medios', async () => {
+  it('rules: excess without cash, reference, 1–5 payment methods', async () => {
     const id = (await open()).data.id as string
     const excess = await collect(id, 11, [{ method: 'CARD', amount: '3000.00' }])
     expect(excess.status).toBe(400)
@@ -143,7 +143,7 @@ describe('mock de caja', () => {
     expect((await collect(id, 11, Array.from({ length: 6 }, () => ({ method: 'CASH', amount: '1.00' })))).status).toBe(400)
   })
 
-  it('409: factura pagada, versión de factura o de turno vieja y turno cerrado', async () => {
+  it('409: paid invoice, old invoice or shift version and closed shift', async () => {
     const id = (await open()).data.id as string
     expect((await collect(id, 11, [{ method: 'CASH', amount: '2950.00' }])).status).toBe(201)
     expect((await collect(id, 11, [{ method: 'CASH', amount: '1.00' }])).status).toBe(409)
@@ -154,7 +154,7 @@ describe('mock de caja', () => {
     expect((await collect(id, 1, [{ method: 'CASH', amount: '1.00' }], { sessionVersion: current.version + 1 })).status).toBe(409)
   })
 
-  it('cierre: diferencia con signo, notas obligatorias si no cuadra, 409 si ya está cerrado o la versión es vieja', async () => {
+  it('close: signed difference, notes required if it does not balance, 409 if already closed or the version is old', async () => {
     const id = (await open('2000.00')).data.id as string
     await collect(id, 1, [{ method: 'CASH', amount: '500.00' }])
     const close = (body: Json) => call('POST', `/cash-sessions/${id}/close`, { body })

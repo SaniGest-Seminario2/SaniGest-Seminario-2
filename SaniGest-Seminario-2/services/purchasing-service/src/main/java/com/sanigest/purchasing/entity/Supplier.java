@@ -110,7 +110,7 @@ public class Supplier {
      */
     public void update(CreateSupplierCommand values) {
         if (values.companyId() != companyId) {
-            throw new IllegalArgumentException("Un proveedor no puede cambiar de empresa");
+            throw new IllegalArgumentException("A supplier cannot change company");
         }
         assign(values);
     }

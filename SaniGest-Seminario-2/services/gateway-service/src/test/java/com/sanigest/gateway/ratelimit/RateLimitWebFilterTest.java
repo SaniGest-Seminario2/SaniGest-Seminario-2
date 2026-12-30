@@ -74,7 +74,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void dejaPasarHastaElLimiteYLuegoResponde429ConRetryAfter() {
+    void allowsUpToTheLimitAndThenAnswers429WithRetryAfter() {
         var filter = filter(2, 10);
         filter.filter(get("ana"), chain).block();
         filter.filter(get("ana"), chain).block();
@@ -90,7 +90,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void cadaUsuarioTieneSuPropioCupo() {
+    void eachUserHasTheirOwnQuota() {
         var filter = filter(1, 10);
         filter.filter(get("ana"), chain).block();
         filter.filter(get("luis"), chain).block();
@@ -99,7 +99,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void lasEscriturasTienenUnLimiteAparteYCuentanEnElTotal() {
+    void writesHaveASeparateLimitAndCountTowardsTheTotal() {
         var filter = filter(10, 1);
         filter.filter(post("ana"), chain).block();
         filter.filter(post("ana"), chain).block();
@@ -113,7 +113,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void laClaveNoContieneElSubjectEnClaroEIncluyeLaVentana() {
+    void theKeyDoesNotContainThePlainSubjectAndIncludesTheWindow() {
         filter(10, 10).filter(get("ana@example.com"), chain).block();
 
         assertThat(limiter.counts.keySet()).singleElement().satisfies(key -> {
@@ -123,7 +123,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void sinUsuarioAutenticadoNoCuentaNiTocaRedis() {
+    void withoutAnAuthenticatedUserItNeitherCountsNorTouchesRedis() {
         filter(1, 1).filter(get(null), chain).block();
         filter(1, 1).filter(get(null), chain).block();
 
@@ -132,8 +132,8 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void siRedisFallaLaSolicitudSigue() {
-        limiter.failure = new IllegalStateException("redis caido");
+    void ifRedisFailsTheRequestGoesOn() {
+        limiter.failure = new IllegalStateException("redis down");
         filter(1, 1).filter(post("ana"), chain).block();
 
         assertThat(passed).hasValue(1);
@@ -141,7 +141,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void siRedisTardaMasQueElTimeoutLaSolicitudSigue() {
+    void ifRedisTakesLongerThanTheTimeoutTheRequestGoesOn() {
         limiter.delay = Duration.ofSeconds(2);
         filter(1, 1).filter(get("ana"), chain).block(Duration.ofSeconds(5));
 

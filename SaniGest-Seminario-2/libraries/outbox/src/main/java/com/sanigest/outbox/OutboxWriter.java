@@ -44,10 +44,10 @@ public class OutboxWriter {
     public void append(OutboxMessage message) {
         Objects.requireNonNull(message, "message");
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("OutboxWriter.append exige una transacción activa");
+            throw new IllegalStateException("OutboxWriter.append requires an active transaction");
         }
         repository.insert(message, toJson(message), clock.instant().truncatedTo(ChronoUnit.MICROS));
-        log.info("Evento registrado en outbox: eventId={}, eventType={}, aggregateType={}, aggregateId={}",
+        log.info("Event recorded in the outbox: eventId={}, eventType={}, aggregateType={}, aggregateId={}",
             message.eventId(), message.eventType(), message.aggregateType(), message.aggregateId());
     }
 
@@ -55,12 +55,12 @@ public class OutboxWriter {
         try {
             String json = mapper.writeValueAsString(message.payload());
             if (!mapper.readTree(json).isObject()) {
-                throw new IllegalStateException("El payload del evento debe ser un objeto JSON");
+                throw new IllegalStateException("The event payload must be a JSON object");
             }
             return json;
         } catch (JacksonException e) {
             // Without Jackson's message: it could include fragments of the payload.
-            throw new IllegalStateException("No se pudo serializar el evento " + message.eventType());
+            throw new IllegalStateException("Could not serialize the event " + message.eventType());
         }
     }
 }

@@ -10,7 +10,7 @@ function validation(detail: string) {
 }
 
 describe('applyServerErrors', () => {
-  it('asigna los campos conocidos y no deja mensaje general', () => {
+  it('assigns the known fields and leaves no general message', () => {
     const setError = vi.fn()
     const result = applyServerErrors<Form>(validation('taxId: Es obligatorio; email: Debe ser un correo electrónico válido'), setError, FIELDS)
     expect(result).toBeNull()
@@ -18,21 +18,21 @@ describe('applyServerErrors', () => {
     expect(setError).toHaveBeenCalledWith('email', { type: 'server', message: 'Debe ser un correo electrónico válido' }, { shouldFocus: false })
   })
 
-  it('devuelve los campos desconocidos como mensaje general, sin su nombre interno', () => {
+  it('returns the unknown fields as a general message, without their internal name', () => {
     const setError = vi.fn()
     const result = applyServerErrors<Form>(validation('taxId: Es obligatorio; body: El cuerpo es inválido'), setError, FIELDS)
     expect(result).toBe('El cuerpo es inválido')
     expect(setError).toHaveBeenCalledTimes(1)
   })
 
-  it('un 400 sin detalle por campo (Spring) da el mensaje general', () => {
+  it('a 400 without per-field detail (Spring) gives the general message', () => {
     const setError = vi.fn()
     const spring = toApiError(400, { timestamp: 'x', status: 400, error: 'Bad Request', path: '/companies' })
     expect(applyServerErrors<Form>(spring, setError, FIELDS)).toBe('Los datos enviados no son válidos.')
     expect(setError).not.toHaveBeenCalled()
   })
 
-  it('otros estados y valores desconocidos dan el mensaje de getErrorMessage', () => {
+  it('other statuses and unknown values give the getErrorMessage message', () => {
     const setError = vi.fn()
     expect(applyServerErrors<Form>(toApiError(503, undefined), setError, FIELDS)).toContain('no está disponible')
     expect(applyServerErrors<Form>(new Error('x'), setError, FIELDS)).toBe('Ocurrió un error inesperado. Inténtalo de nuevo.')

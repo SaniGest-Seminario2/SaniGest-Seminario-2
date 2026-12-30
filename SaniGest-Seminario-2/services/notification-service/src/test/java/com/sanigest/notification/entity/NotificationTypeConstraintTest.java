@@ -25,7 +25,7 @@ class NotificationTypeConstraintTest {
             String constraint = sql.substring(sql.indexOf("ADD CONSTRAINT notifications_type_check"));
             constraint = constraint.substring(0, constraint.indexOf(';'));
             for (NotificationType type : NotificationType.values()) {
-                assertTrue(constraint.contains("'" + type.name() + "'"), "falta " + type + " en notifications_type_check");
+                assertTrue(constraint.contains("'" + type.name() + "'"), "missing " + type + " in notifications_type_check");
             }
         }
     }

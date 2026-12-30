@@ -12,18 +12,18 @@ umask 077
 
 REGISTRY=${1:?registry}
 IMAGE_TAG=${2:?image tag}
-DOMAIN=${3:?dominio}
+DOMAIN=${3:?domain}
 REGION=${4:?region}
-ENVIRONMENT=${5:?ambiente}
+ENVIRONMENT=${5:?environment}
 
-[[ "$DOMAIN" =~ ^[a-z0-9.-]+$ ]] || { echo "Dominio invalido" >&2; exit 1; }
-[[ "$IMAGE_TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Tag invalido" >&2; exit 1; }
+[[ "$DOMAIN" =~ ^[a-z0-9.-]+$ ]] || { echo "Invalid domain" >&2; exit 1; }
+[[ "$IMAGE_TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Invalid tag" >&2; exit 1; }
 
 # The simulators (compose.dev.yml) only exist in dev; an unknown environment does not deploy.
 case "$ENVIRONMENT" in
   dev) COMPOSE_FILES=compose.yml:compose.prod.yml:compose.dev.yml ;;
   prod) COMPOSE_FILES=compose.yml:compose.prod.yml ;;
-  *) echo "Ambiente invalido (dev | prod)" >&2; exit 1 ;;
+  *) echo "Invalid environment (dev | prod)" >&2; exit 1 ;;
 esac
 
 BACKEND_DIR=$(cd "$(dirname "$0")/../.." && pwd)
@@ -35,7 +35,7 @@ hex() { openssl rand -hex "$1"; }
 SECRETS_CHANGED=false
 
 if [ ! -f "$SECRETS" ]; then
-  echo "Generando secretos (primer despliegue)"
+  echo "Generating secrets (first deployment)"
   cat > "$SECRETS" <<EOF
 KEYCLOAK_ADMIN_USERNAME=admin
 KEYCLOAK_ADMIN_PASSWORD=$(hex 16)
@@ -60,7 +60,7 @@ fi
 # A service added after the first deployment: adds only the missing secrets, without touching the existing ones.
 ensure_secret() {
   grep -q "^$1=" "$SECRETS" && return 0
-  echo "Generando secreto nuevo: $1"
+  echo "Generating new secret: $1"
   printf '%s=%s\n' "$1" "$(hex "$2")" >> "$SECRETS"
   SECRETS_CHANGED=true
 }
@@ -76,7 +76,7 @@ ensure_secret USER_SERVICE_CLIENT_SECRET 32
 if [ "$SECRETS_CHANGED" = "true" ]; then
   # Reference copy. If it fails (permissions, network), the deployment goes on: the original is on disk.
   aws ssm put-parameter --region "$REGION" --name /sanigest/prod/secrets --type SecureString --overwrite \
-    --value "file://$SECRETS" >/dev/null || echo "AVISO: no se pudo guardar la copia en SSM" >&2
+    --value "file://$SECRETS" >/dev/null || echo "WARNING: could not save the copy in SSM" >&2
 fi
 
 # .env = secrets + values that depend on the environment, the domain and the commit. Rewritten on every
@@ -101,12 +101,12 @@ docker compose pull --quiet
 docker compose up -d --no-build --remove-orphans
 
 # Waits for the gateway to be ready (implies config, eureka and a provisioned Keycloak). Up to 15 minutes.
-echo "Esperando al gateway..."
+echo "Waiting for the gateway..."
 for _ in $(seq 1 90); do
   cid=$(docker compose ps -q gateway-service || true)
   status=$( [ -n "$cid" ] && docker inspect -f '{{.State.Health.Status}}' "$cid" 2>/dev/null || echo starting)
   if [ "$status" = "healthy" ]; then
-    echo "Gateway listo"
+    echo "Gateway ready"
     docker compose ps --format 'table {{.Service}}\t{{.Status}}'
     docker image prune -f >/dev/null
     exit 0
@@ -114,7 +114,7 @@ for _ in $(seq 1 90); do
   sleep 10
 done
 
-echo "El gateway no quedo listo a tiempo" >&2
+echo "The gateway was not ready in time" >&2
 docker compose ps --format 'table {{.Service}}\t{{.Status}}' >&2
 docker compose logs --tail 40 gateway-service keycloak keycloak-provisioner >&2 || true
 exit 1

@@ -81,7 +81,7 @@ public final class ServiceAuthenticationInterceptor implements ServerInterceptor
     private static <Q, R> ServerCall.Listener<Q> reject(ServerCall<Q, R> call, Status status, String reason,
             String method) {
         // Only the reason and the method: never the token or its claims.
-        log.warn("Llamada de servicio rechazada: reason={}, method={}", reason, method);
+        log.warn("Service call rejected: reason={}, method={}", reason, method);
         call.close(status.withDescription(status.getCode() == Status.Code.UNAUTHENTICATED
             ? "Se requiere autenticación de servicio" : "Servicio no autorizado para esta operación"), new Metadata());
         return new ServerCall.Listener<>() {};

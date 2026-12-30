@@ -90,7 +90,7 @@ class SaniGestFullStackE2ETest {
             .matcher(page.body());
         if (proceed.find()) browser.followToPage(proceed.group(1).replace("&amp;", "&"));
         String status = E2EHttp.adminRequest("GET", kcBase(), adminToken, "/users/" + userId, null).body();
-        assertTrue(status.contains("\"emailVerified\":true"), "correo verificado en Keycloak");
+        assertTrue(status.contains("\"emailVerified\":true"), "email verified in Keycloak");
         return userId;
     }
 
@@ -113,20 +113,20 @@ class SaniGestFullStackE2ETest {
 
         // Real sign-up + email verification through Mailpit
         String kcId = registerAndVerify(ownerEmail, ownerPassword);
-        assertNotNull(kcId, "usuario creado en Keycloak");
+        assertNotNull(kcId, "user created in Keycloak");
 
         // Authorization Code + PKCE → real access token
         ownerTokens = new Browser(issuer()).login(ownerEmail, ownerPassword);
-        assertNotNull(ownerTokens.access(), "access token obtenido");
-        assertNotNull(ownerTokens.refresh(), "refresh token obtenido");
+        assertNotNull(ownerTokens.access(), "access token obtained");
+        assertNotNull(ownerTokens.refresh(), "refresh token obtained");
 
         // Bootstrap and profile query through the Gateway
         ownerUserId = bootstrapAndGetId(ownerTokens);
-        assertFalse(ownerUserId.isBlank(), "UUID interno asignado");
+        assertFalse(ownerUserId.isBlank(), "internal UUID assigned");
 
         // Idempotence: a second bootstrap returns the same UUID
         String secondId = bootstrapAndGetId(ownerTokens);
-        assertEquals(ownerUserId, secondId, "UUID interno estable (idempotencia)");
+        assertEquals(ownerUserId, secondId, "stable internal UUID (idempotency)");
 
         // Verify that the email was persisted
         JsonNode me = gatewayGet(gw(), "/users/me", ownerTokens.access());
@@ -153,7 +153,7 @@ class SaniGestFullStackE2ETest {
         ));
         assertTrue(resp.path("success").asBoolean(), "createCompany: " + resp);
         companyId = resp.path("data").path("id").asLong();
-        assertTrue(companyId > 0, "companyId asignado");
+        assertTrue(companyId > 0, "companyId assigned");
 
         // Verify the OWNER membership
         JsonNode membership = gatewayGet(gw(), "/companies/" + companyId + "/members/me", ownerTokens.access());
@@ -168,7 +168,7 @@ class SaniGestFullStackE2ETest {
         for (JsonNode p : perms.path("data").path("permissions")) {
             if ("COMPANY_OWNERSHIP_TRANSFER".equals(p.asText())) { hasOwnerTransfer = true; break; }
         }
-        assertTrue(hasOwnerTransfer, "OWNER tiene COMPANY_OWNERSHIP_TRANSFER");
+        assertTrue(hasOwnerTransfer, "OWNER has COMPANY_OWNERSHIP_TRANSFER");
 
         // Verify atomicity: the company exists in the list
         JsonNode companies = gatewayGet(gw(), "/users/me/companies", ownerTokens.access());
@@ -177,7 +177,7 @@ class SaniGestFullStackE2ETest {
         for (JsonNode c : companies.path("data")) {
             if (c.path("companyId").asLong() == companyId) { found = true; break; }
         }
-        assertTrue(found, "empresa aparece en /users/me/companies");
+        assertTrue(found, "company appears in /users/me/companies");
     }
 
     // =========================================================================================
@@ -193,12 +193,12 @@ class SaniGestFullStackE2ETest {
             Map.of("email", memberEmail, "role", "CASHIER"));
         assertTrue(inv.path("success").asBoolean(), "createInvitation: " + inv);
         invitationId = inv.path("data").path("id").asText();
-        assertFalse(invitationId.isBlank(), "invitationId asignado");
+        assertFalse(invitationId.isBlank(), "invitationId assigned");
 
         // Verify delivery: Outbox → Kafka → Inbox → Notification → Mailpit
-        await("correo de invitación en Mailpit", () -> !messagesTo(mp(), memberEmail).isEmpty(), 120);
+        await("invitation email in Mailpit", () -> !messagesTo(mp(), memberEmail).isEmpty(), 120);
         var msgs = messagesTo(mp(), memberEmail);
-        assertEquals(1, msgs.size(), "exactamente un correo de invitación");
+        assertEquals(1, msgs.size(), "exactly one invitation email");
 
         // Extract the token from the link
         String msgId = msgs.get(0).get("ID").asText();
@@ -208,11 +208,11 @@ class SaniGestFullStackE2ETest {
                     .GET().build(),
                 java.net.http.HttpResponse.BodyHandlers.ofString()).body());
         String text = msgDetail.path("Text").asText();
-        assertTrue(text.contains("invitationId=" + invitationId), "enlace contiene invitationId");
+        assertTrue(text.contains("invitationId=" + invitationId), "link contains invitationId");
 
         // Extract the token from the link
         var matcher = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(text);
-        assertTrue(matcher.find(), "token en el enlace");
+        assertTrue(matcher.find(), "token in the link");
         invitationToken = java.net.URLDecoder.decode(matcher.group(1), java.nio.charset.StandardCharsets.US_ASCII);
 
         // The recipient signs up, verifies their email, logs in and bootstraps
@@ -269,7 +269,7 @@ class SaniGestFullStackE2ETest {
         String invId = inv.path("data").path("id").asText();
 
         // Wait for the email and extract the token
-        await("correo para usuario existente", () -> !messagesTo(mp(), existingEmail).isEmpty(), 120);
+        await("email for an existing user", () -> !messagesTo(mp(), existingEmail).isEmpty(), 120);
         String link = awaitEmailLink(mp(), existingEmail, "token=");
         var m = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link);
         assertTrue(m.find());
@@ -282,7 +282,7 @@ class SaniGestFullStackE2ETest {
 
         // Internal UUID kept
         String idAfter = bootstrapAndGetId(existingTokens);
-        assertEquals(existingUserId, idAfter, "UUID interno conservado tras aceptar invitación");
+        assertEquals(existingUserId, idAfter, "internal UUID kept after accepting an invitation");
 
         // VIEWER membership in company2
         JsonNode mem = gatewayGet(gw(), "/companies/" + company2Id + "/members/me", existingTokens.access());
@@ -302,9 +302,9 @@ class SaniGestFullStackE2ETest {
         String notifInvId = inv.path("data").path("id").asText();
 
         // Wait for the email in Mailpit
-        await("correo de notificación en Mailpit", () -> !messagesTo(mp(), recipientEmail).isEmpty(), 120);
+        await("notification email in Mailpit", () -> !messagesTo(mp(), recipientEmail).isEmpty(), 120);
         var msgs = messagesTo(mp(), recipientEmail);
-        assertEquals(1, msgs.size(), "exactamente un correo");
+        assertEquals(1, msgs.size(), "exactly one email");
 
         // Verify recipient, subject and link
         String msgId = msgs.get(0).get("ID").asText();
@@ -315,15 +315,15 @@ class SaniGestFullStackE2ETest {
                 java.net.http.HttpResponse.BodyHandlers.ofString()).body());
 
         assertEquals("notifications@sanigest.local",
-            detail.path("From").path("Address").asText(), "remitente correcto");
+            detail.path("From").path("Address").asText(), "correct sender");
         String subject = detail.path("Subject").asText();
-        assertTrue(subject.contains("invitado") || subject.contains("SaniGest"), "asunto de invitación");
+        assertTrue(subject.contains("invitado") || subject.contains("SaniGest"), "invitation subject");
         String text = detail.path("Text").asText();
-        assertTrue(text.contains("invitationId=" + notifInvId), "enlace con invitationId");
-        assertTrue(text.contains("token="), "enlace con token");
+        assertTrue(text.contains("invitationId=" + notifInvId), "link with invitationId");
+        assertTrue(text.contains("token="), "link with a token");
 
         // Verify the absence of secrets in the email
-        assertFalse(text.contains(E2EStack.TEST_INVITATION_KEY), "clave de cifrado no expuesta");
+        assertFalse(text.contains(E2EStack.TEST_INVITATION_KEY), "encryption key not exposed");
         assertFalse(detail.path("HTML").asText().contains(E2EStack.TEST_INVITATION_KEY));
     }
 
@@ -338,7 +338,7 @@ class SaniGestFullStackE2ETest {
         assertTrue(inv.path("success").asBoolean(), "createInvitation e2e06: " + inv);
         String invId = inv.path("data").path("id").asText();
 
-        await("correo e2e06", () -> !messagesTo(mp(), email6).isEmpty(), 120);
+        await("e2e06 email", () -> !messagesTo(mp(), email6).isEmpty(), 120);
         String link6 = awaitEmailLink(mp(), email6, "token=");
         var m6 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link6);
         assertTrue(m6.find());
@@ -350,11 +350,11 @@ class SaniGestFullStackE2ETest {
 
         // First acceptance: it must create a membership
         JsonNode a1 = gatewayPost(gw(), "/invitations/" + invId + "/accept", t6.access(), Map.of("token", tok6));
-        assertTrue(a1.path("success").asBoolean(), "primera aceptación: " + a1);
+        assertTrue(a1.path("success").asBoolean(), "first acceptance: " + a1);
 
         // Verify the invitation's ACCEPTED status
         JsonNode invDetail = gatewayGet(gw(), "/companies/" + companyId + "/invitations/" + invId, ownerTokens.access());
-        assertEquals("ACCEPTED", invDetail.path("data").path("status").asText(), "invitación ACCEPTED");
+        assertEquals("ACCEPTED", invDetail.path("data").path("status").asText(), "invitation ACCEPTED");
 
         // BILLER membership created
         JsonNode mem = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t6.access());
@@ -364,7 +364,7 @@ class SaniGestFullStackE2ETest {
         gatewayPost(gw(), "/invitations/" + invId + "/accept", t6.access(), Map.of("token", tok6));
         // It must be an idempotent 200 or 400/409 — in no case does it create a second membership
         JsonNode mem2 = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t6.access());
-        assertEquals("BILLER", mem2.path("data").path("role").asText(), "membresía no duplicada");
+        assertEquals("BILLER", mem2.path("data").path("role").asText(), "membership not duplicated");
     }
 
     // =========================================================================================
@@ -385,7 +385,7 @@ class SaniGestFullStackE2ETest {
         assertEquals("REVOKED", revoked.path("data").path("status").asText());
 
         // Wait for the email (it may arrive before or after the revocation)
-        await("correo e2e07 o cancelación", () -> {
+        await("e2e07 email or cancellation", () -> {
             try {
                 var msgs = messagesTo(mp(), email7);
                 // If it arrived, verify that the token no longer works
@@ -403,11 +403,11 @@ class SaniGestFullStackE2ETest {
         // Try to accept with any token: it must fail
         JsonNode badAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
             t7.access(), Map.of("token", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
-        assertFalse(badAccept.path("success").asBoolean(), "token inválido rechazado");
+        assertFalse(badAccept.path("success").asBoolean(), "invalid token rejected");
 
         // No membership was created
         JsonNode mem = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t7.access());
-        assertFalse(mem.path("success").asBoolean(), "sin membresía tras revocación");
+        assertFalse(mem.path("success").asBoolean(), "no membership after revocation");
     }
 
     // =========================================================================================
@@ -422,7 +422,7 @@ class SaniGestFullStackE2ETest {
         String invId = inv.path("data").path("id").asText();
 
         // Wait for the first email
-        await("primer correo e2e08", () -> !messagesTo(mp(), email8).isEmpty(), 120);
+        await("first e2e08 email", () -> !messagesTo(mp(), email8).isEmpty(), 120);
         String link1 = awaitEmailLink(mp(), email8, "token=");
         var m1 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link1);
         assertTrue(m1.find());
@@ -437,10 +437,10 @@ class SaniGestFullStackE2ETest {
         assertTrue(resent.path("success").asBoolean(), "resend: " + resent);
 
         // Wait for the second email
-        await("segundo correo e2e08", () -> messagesTo(mp(), email8).size() >= 2, 120);
+        await("second e2e08 email", () -> messagesTo(mp(), email8).size() >= 2, 120);
         // The second email has a different token
         var msgs8 = messagesTo(mp(), email8);
-        assertEquals(2, msgs8.size(), "dos correos tras reenvío");
+        assertEquals(2, msgs8.size(), "two emails after resending");
 
         // Extract the token from the second email
         // Mailpit lists from most recent to oldest: the resend is index 0.
@@ -454,7 +454,7 @@ class SaniGestFullStackE2ETest {
         var m2 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(text2);
         assertTrue(m2.find());
         String tok2 = java.net.URLDecoder.decode(m2.group(1), java.nio.charset.StandardCharsets.US_ASCII);
-        assertNotEquals(tok1, tok2, "token rotado tras reenvío");
+        assertNotEquals(tok1, tok2, "token rotated after resending");
 
         // Register the recipient
         registerAndVerify(email8, password());
@@ -464,12 +464,12 @@ class SaniGestFullStackE2ETest {
         // Previous token rejected
         JsonNode badAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
             t8.access(), Map.of("token", tok1));
-        assertFalse(badAccept.path("success").asBoolean(), "token anterior rechazado");
+        assertFalse(badAccept.path("success").asBoolean(), "previous token rejected");
 
         // Current token accepted
         JsonNode goodAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
             t8.access(), Map.of("token", tok2));
-        assertTrue(goodAccept.path("success").asBoolean(), "token vigente aceptado: " + goodAccept);
+        assertTrue(goodAccept.path("success").asBoolean(), "current token accepted: " + goodAccept);
     }
 
     // =========================================================================================
@@ -483,7 +483,7 @@ class SaniGestFullStackE2ETest {
         assertTrue(inv.path("success").asBoolean());
         String invId = inv.path("data").path("id").asText();
 
-        await("correo e2e09", () -> !messagesTo(mp(), email9).isEmpty(), 120);
+        await("e2e09 email", () -> !messagesTo(mp(), email9).isEmpty(), 120);
         String link9 = awaitEmailLink(mp(), email9, "token=");
         var m9 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link9);
         assertTrue(m9.find());
@@ -501,11 +501,11 @@ class SaniGestFullStackE2ETest {
         // Try to accept after declining: it must fail
         JsonNode badAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
             t9.access(), Map.of("token", tok9));
-        assertFalse(badAccept.path("success").asBoolean(), "aceptación tras rechazo rechazada");
+        assertFalse(badAccept.path("success").asBoolean(), "acceptance after declining rejected");
 
         // Without a membership
         JsonNode mem = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t9.access());
-        assertFalse(mem.path("success").asBoolean(), "sin membresía tras rechazo");
+        assertFalse(mem.path("success").asBoolean(), "no membership after declining");
     }
 
     // =========================================================================================
@@ -522,7 +522,7 @@ class SaniGestFullStackE2ETest {
         assertTrue(inv.path("success").asBoolean());
         String invId = inv.path("data").path("id").asText();
 
-        await("correo e2e10", () -> !messagesTo(mp(), email10).isEmpty(), 120);
+        await("e2e10 email", () -> !messagesTo(mp(), email10).isEmpty(), 120);
         String link10 = awaitEmailLink(mp(), email10, "token=");
         var m10 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link10);
         assertTrue(m10.find());
@@ -542,11 +542,11 @@ class SaniGestFullStackE2ETest {
         // Try to accept an expired invitation: it must fail even if the scheduler has not run
         JsonNode badAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
             t10.access(), Map.of("token", tok10));
-        assertFalse(badAccept.path("success").asBoolean(), "invitación vencida rechazada");
+        assertFalse(badAccept.path("success").asBoolean(), "expired invitation rejected");
 
         // Without a membership
         JsonNode mem = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t10.access());
-        assertFalse(mem.path("success").asBoolean(), "sin membresía tras expiración");
+        assertFalse(mem.path("success").asBoolean(), "no membership after expiry");
     }
 
     // =========================================================================================
@@ -558,10 +558,10 @@ class SaniGestFullStackE2ETest {
         int before11 = messagesTo(mp(), existingEmail).size();
         JsonNode inv = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", existingEmail, "role", "CASHIER"));
-        assertTrue(inv.path("success").asBoolean(), "invitar a company1: " + inv);
+        assertTrue(inv.path("success").asBoolean(), "invite to company1: " + inv);
         String invId = inv.path("data").path("id").asText();
 
-        await("correo e2e11", () -> messagesTo(mp(), existingEmail).size() > before11, 120);
+        await("e2e11 email", () -> messagesTo(mp(), existingEmail).size() > before11, 120);
         // Get the last email for existingEmail
         var msgs11 = messagesTo(mp(), existingEmail);
         String lastMsgId = msgs11.get(0) /* Mailpit: most recent first */.get("ID").asText();
@@ -577,7 +577,7 @@ class SaniGestFullStackE2ETest {
 
         JsonNode accept11 = gatewayPost(gw(), "/invitations/" + invId + "/accept",
             existingTokens.access(), Map.of("token", tok11));
-        assertTrue(accept11.path("success").asBoolean(), "aceptar company1: " + accept11);
+        assertTrue(accept11.path("success").asBoolean(), "accept company1: " + accept11);
 
         // List companies: it must return exactly the two authorized ones
         JsonNode companies11 = gatewayGet(gw(), "/users/me/companies", existingTokens.access());
@@ -587,12 +587,12 @@ class SaniGestFullStackE2ETest {
             long cid = c.path("companyId").asLong();
             if (cid == companyId || cid == company2Id) count++;
         }
-        assertEquals(2, count, "exactamente dos empresas autorizadas");
+        assertEquals(2, count, "exactly two authorized companies");
 
         // No one else's company appears
         for (JsonNode c : companies11.path("data")) {
             long cid = c.path("companyId").asLong();
-            assertTrue(cid == companyId || cid == company2Id, "empresa no autorizada en listado: " + cid);
+            assertTrue(cid == companyId || cid == company2Id, "unauthorized company in the list: " + cid);
         }
     }
 
@@ -608,7 +608,7 @@ class SaniGestFullStackE2ETest {
         for (JsonNode p : perms1.path("data").path("permissions")) {
             if ("PAYMENTS_CREATE".equals(p.asText())) { hasPaymentsCreate = true; break; }
         }
-        assertTrue(hasPaymentsCreate, "CASHIER tiene PAYMENTS_CREATE en company1");
+        assertTrue(hasPaymentsCreate, "CASHIER has PAYMENTS_CREATE in company1");
 
         JsonNode perms2 = gatewayGet(gw(), "/companies/" + company2Id + "/permissions/me", existingTokens.access());
         assertTrue(perms2.path("success").asBoolean());
@@ -616,13 +616,13 @@ class SaniGestFullStackE2ETest {
         for (JsonNode p : perms2.path("data").path("permissions")) {
             if ("PAYMENTS_CREATE".equals(p.asText())) { hasPaymentsCreate2 = true; break; }
         }
-        assertFalse(hasPaymentsCreate2, "VIEWER no tiene PAYMENTS_CREATE en company2");
+        assertFalse(hasPaymentsCreate2, "VIEWER does not have PAYMENTS_CREATE in company2");
 
         // Try to use a company1 permission in company2: the check must return false
         JsonNode check = gatewayPost(gw(), "/companies/" + company2Id + "/permissions/check",
             existingTokens.access(), Map.of("permissions", java.util.List.of("PAYMENTS_CREATE")));
         assertTrue(check.path("success").asBoolean());
-        assertFalse(check.path("data").path("allowed").asBoolean(), "PAYMENTS_CREATE rechazado en company2");
+        assertFalse(check.path("data").path("allowed").asBoolean(), "PAYMENTS_CREATE rejected in company2");
     }
 
     // =========================================================================================
@@ -639,11 +639,11 @@ class SaniGestFullStackE2ETest {
 
         // Protected operation rejected for a suspended member
         JsonNode denied = gatewayGet(gw(), "/companies/" + companyId + "/permissions/me", memberTokens.access());
-        assertFalse(denied.path("success").asBoolean(), "suspendido no tiene permisos");
+        assertFalse(denied.path("success").asBoolean(), "suspended member has no permissions");
 
         // The suspension in company1 does not affect company2 (existingUser)
         JsonNode perms2 = gatewayGet(gw(), "/companies/" + company2Id + "/permissions/me", existingTokens.access());
-        assertTrue(perms2.path("success").asBoolean(), "existingUser no afectado en company2");
+        assertTrue(perms2.path("success").asBoolean(), "existingUser not affected in company2");
 
         // Reactivate
         JsonNode reactivated = gatewayPost(gw(),
@@ -654,7 +654,7 @@ class SaniGestFullStackE2ETest {
 
         // Permissions restored
         JsonNode restored = gatewayGet(gw(), "/companies/" + companyId + "/permissions/me", memberTokens.access());
-        assertTrue(restored.path("success").asBoolean(), "permisos restaurados");
+        assertTrue(restored.path("success").asBoolean(), "permissions restored");
     }
 
     // =========================================================================================
@@ -670,16 +670,16 @@ class SaniGestFullStackE2ETest {
 
         // No permissions after the removal
         JsonNode denied = gatewayGet(gw(), "/companies/" + companyId + "/members/me", memberTokens.access());
-        assertFalse(denied.path("success").asBoolean(), "sin membresía tras remoción");
+        assertFalse(denied.path("success").asBoolean(), "no membership after removal");
 
         // Create a new invitation to rejoin
         int before14 = messagesTo(mp(), memberEmail).size();
         JsonNode inv14 = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", memberEmail, "role", "PURCHASING_MANAGER"));
-        assertTrue(inv14.path("success").asBoolean(), "nueva invitación: " + inv14);
+        assertTrue(inv14.path("success").asBoolean(), "new invitation: " + inv14);
         String invId14 = inv14.path("data").path("id").asText();
 
-        await("correo reincorporación", () -> messagesTo(mp(), memberEmail).size() > before14, 120);
+        await("rejoining email", () -> messagesTo(mp(), memberEmail).size() > before14, 120);
         var msgs14 = messagesTo(mp(), memberEmail);
         String lastId14 = msgs14.get(0) /* Mailpit: most recent first */.get("ID").asText();
         JsonNode detail14 = JSON.readTree(
@@ -693,11 +693,11 @@ class SaniGestFullStackE2ETest {
 
         JsonNode accept14 = gatewayPost(gw(), "/invitations/" + invId14 + "/accept",
             memberTokens.access(), Map.of("token", tok14));
-        assertTrue(accept14.path("success").asBoolean(), "reincorporación: " + accept14);
+        assertTrue(accept14.path("success").asBoolean(), "rejoining: " + accept14);
 
         // New role (PURCHASING_MANAGER), not the previous one (CASHIER)
         JsonNode mem14 = gatewayGet(gw(), "/companies/" + companyId + "/members/me", memberTokens.access());
-        assertEquals("PURCHASING_MANAGER", mem14.path("data").path("role").asText(), "rol nuevo sin restaurar anterior");
+        assertEquals("PURCHASING_MANAGER", mem14.path("data").path("role").asText(), "new role without restoring the previous one");
 
         // SUSPENDED cannot use an invitation to bypass a suspension Suspend existingUser in
         // company1
@@ -713,7 +713,7 @@ class SaniGestFullStackE2ETest {
         assertTrue(inv14b.path("success").asBoolean());
         String invId14b = inv14b.path("data").path("id").asText();
 
-        await("correo suspenso", () -> messagesTo(mp(), existingEmail).size() > before14b, 120);
+        await("suspended member email", () -> messagesTo(mp(), existingEmail).size() > before14b, 120);
         var msgs14b = messagesTo(mp(), existingEmail);
         String lastId14b = msgs14b.get(0) /* Mailpit: most recent first */.get("ID").asText();
         JsonNode detail14b = JSON.readTree(
@@ -728,7 +728,7 @@ class SaniGestFullStackE2ETest {
         // The suspended user tries to accept: it must be rejected
         JsonNode bypassAttempt = gatewayPost(gw(), "/invitations/" + invId14b + "/accept",
             existingTokens.access(), Map.of("token", tok14b));
-        assertFalse(bypassAttempt.path("success").asBoolean(), "suspenso no puede evadir suspensión");
+        assertFalse(bypassAttempt.path("success").asBoolean(), "suspended member cannot get around the suspension");
 
         // Reactivate so as not to affect the following scenarios
         gatewayPost(gw(), "/companies/" + companyId + "/members/" + existingUserId + "/reactivate",
@@ -745,7 +745,7 @@ class SaniGestFullStackE2ETest {
         JsonNode promote = gatewayPatch(gw(),
             "/companies/" + company2Id + "/members/" + existingUserId + "/role",
             ownerTokens.access(), Map.of("role", "ADMIN"));
-        assertTrue(promote.path("success").asBoolean(), "promover a ADMIN: " + promote);
+        assertTrue(promote.path("success").asBoolean(), "promote to ADMIN: " + promote);
 
         // Transfer the ownership
         JsonNode transfer = gatewayPost(gw(), "/companies/" + company2Id + "/transfer-ownership",
@@ -754,11 +754,11 @@ class SaniGestFullStackE2ETest {
 
         // Verify the new OWNER
         JsonNode newOwnerMem = gatewayGet(gw(), "/companies/" + company2Id + "/members/me", existingTokens.access());
-        assertEquals("OWNER", newOwnerMem.path("data").path("role").asText(), "existingUser es nuevo OWNER");
+        assertEquals("OWNER", newOwnerMem.path("data").path("role").asText(), "existingUser is the new OWNER");
 
         // Verify that the former OWNER is now ADMIN
         JsonNode oldOwnerMem = gatewayGet(gw(), "/companies/" + company2Id + "/members/me", ownerTokens.access());
-        assertEquals("ADMIN", oldOwnerMem.path("data").path("role").asText(), "ownerUser ahora es ADMIN");
+        assertEquals("ADMIN", oldOwnerMem.path("data").path("role").asText(), "ownerUser is now ADMIN");
 
         // The former OWNER no longer has COMPANY_OWNERSHIP_TRANSFER
         JsonNode oldPerms = gatewayGet(gw(), "/companies/" + company2Id + "/permissions/me", ownerTokens.access());
@@ -766,7 +766,7 @@ class SaniGestFullStackE2ETest {
         for (JsonNode p : oldPerms.path("data").path("permissions")) {
             if ("COMPANY_OWNERSHIP_TRANSFER".equals(p.asText())) { hasTransfer = true; break; }
         }
-        assertFalse(hasTransfer, "antiguo OWNER no tiene COMPANY_OWNERSHIP_TRANSFER");
+        assertFalse(hasTransfer, "former OWNER does not have COMPANY_OWNERSHIP_TRANSFER");
 
         // The new OWNER has COMPANY_OWNERSHIP_TRANSFER
         JsonNode newPerms = gatewayGet(gw(), "/companies/" + company2Id + "/permissions/me", existingTokens.access());
@@ -774,7 +774,7 @@ class SaniGestFullStackE2ETest {
         for (JsonNode p : newPerms.path("data").path("permissions")) {
             if ("COMPANY_OWNERSHIP_TRANSFER".equals(p.asText())) { newHasTransfer = true; break; }
         }
-        assertTrue(newHasTransfer, "nuevo OWNER tiene COMPANY_OWNERSHIP_TRANSFER");
+        assertTrue(newHasTransfer, "new OWNER has COMPANY_OWNERSHIP_TRANSFER");
 
         // A single OWNER: verify that there are not two OWNERs in company2
         JsonNode members = gatewayGet(gw(), "/companies/" + company2Id + "/members", existingTokens.access());
@@ -782,7 +782,7 @@ class SaniGestFullStackE2ETest {
         for (JsonNode mem : members.path("data").path("items")) {
             if ("OWNER".equals(mem.path("role").asText())) ownerCount++;
         }
-        assertEquals(1, ownerCount, "exactamente un OWNER");
+        assertEquals(1, ownerCount, "exactly one OWNER");
     }
 
     // =========================================================================================
@@ -797,12 +797,12 @@ class SaniGestFullStackE2ETest {
 
         // Additional check: a call that requires a service identity works
         JsonNode me = gatewayGet(gw(), "/users/me", ownerTokens.access());
-        assertTrue(me.path("success").asBoolean(), "llamada con service token válido: " + me);
+        assertTrue(me.path("success").asBoolean(), "call with a valid service token: " + me);
 
         // Verify that the Gateway's service token has the right audience (indirect: if the audience
         // were wrong, User Service would reject with UNAUTHENTICATED)
         JsonNode bootstrap = gatewayPost(gw(), "/users/me/bootstrap", ownerTokens.access(), Map.of());
-        assertTrue(bootstrap.path("success").asBoolean(), "bootstrap con service token: " + bootstrap);
+        assertTrue(bootstrap.path("success").asBoolean(), "bootstrap with a service token: " + bootstrap);
 
         // Verify independent identities: company-service calls user-service (indirect evidence:
         // createInvitation in E2E-03 required company-service to call user-service with its own
@@ -810,7 +810,7 @@ class SaniGestFullStackE2ETest {
         JsonNode inv16 = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", uniqueEmail("svc16"), "role", "VIEWER"));
         assertTrue(inv16.path("success").asBoolean(),
-            "company-service llamó a user-service con su propio service token: " + inv16);
+            "company-service called user-service with its own service token: " + inv16);
     }
 
     // =========================================================================================
@@ -822,14 +822,14 @@ class SaniGestFullStackE2ETest {
         JsonNode check = gatewayPost(gw(), "/companies/" + companyId + "/permissions/check",
             ownerTokens.access(), Map.of("permissions", java.util.List.of("MEMBERS_INVITE", "COMPANY_OWNERSHIP_TRANSFER")));
         assertTrue(check.path("success").asBoolean());
-        assertTrue(check.path("data").path("allowed").asBoolean(), "OWNER tiene todos los permisos");
+        assertTrue(check.path("data").path("allowed").asBoolean(), "OWNER has every permission");
 
         // Multi-company isolation: company1's OWNER has no permissions in company2 (they are now ADMIN)
         JsonNode crossTenant = gatewayPost(gw(), "/companies/" + company2Id + "/permissions/check",
             ownerTokens.access(), Map.of("permissions", java.util.List.of("COMPANY_OWNERSHIP_TRANSFER")));
         assertTrue(crossTenant.path("success").asBoolean());
         assertFalse(crossTenant.path("data").path("allowed").asBoolean(),
-            "ADMIN no tiene COMPANY_OWNERSHIP_TRANSFER en company2");
+            "ADMIN does not have COMPANY_OWNERSHIP_TRANSFER in company2");
 
         // Fail-closed: user without a membership
         String noMemberEmail = uniqueEmail("nomember17");
@@ -840,7 +840,7 @@ class SaniGestFullStackE2ETest {
         JsonNode noMember = gatewayPost(gw(), "/companies/" + companyId + "/permissions/check",
             noMemberTokens.access(), Map.of("permissions", java.util.List.of("COMPANY_READ")));
         assertTrue(noMember.path("success").asBoolean());
-        assertFalse(noMember.path("data").path("allowed").asBoolean(), "sin membresía: fail-closed");
+        assertFalse(noMember.path("data").path("allowed").asBoolean(), "no membership: fail-closed");
     }
 
     // =========================================================================================
@@ -853,7 +853,7 @@ class SaniGestFullStackE2ETest {
             java.net.http.HttpRequest.newBuilder(java.net.URI.create(gw() + "/users/me"))
                 .GET().build(),
             java.net.http.HttpResponse.BodyHandlers.ofString());
-        assertEquals(401, resp401.statusCode(), "sin token: 401");
+        assertEquals(401, resp401.statusCode(), "no token: 401");
 
         // Invalid token (fabricated): the Gateway returns 401
         var respBad = java.net.http.HttpClient.newHttpClient().send(
@@ -861,7 +861,7 @@ class SaniGestFullStackE2ETest {
                 .header("Authorization", "Bearer eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJmYWtlIn0.invalidsig")
                 .GET().build(),
             java.net.http.HttpResponse.BodyHandlers.ofString());
-        assertEquals(401, respBad.statusCode(), "token inválido: 401");
+        assertEquals(401, respBad.statusCode(), "invalid token: 401");
 
         // User token without the sanigest-api audience: the Gateway returns 401 (we cannot
         // fabricate a real token with a wrong audience without Direct Access Grants, but we can
@@ -871,7 +871,7 @@ class SaniGestFullStackE2ETest {
             Map.of("grant_type", "password", "client_id", "sanigest-local",
                 "username", ownerEmail, "password", ownerPassword));
         assertEquals("unauthorized_client", E2EHttp.json(respDag.body()).get("error"),
-            "Direct Access Grants deshabilitados");
+            "Direct Access Grants disabled");
 
         // Access to a nonexistent company with a valid token: 403 (it does not reveal existence)
         JsonNode denied = gatewayGet(gw(), "/companies/999999999/members/me", ownerTokens.access());
@@ -881,7 +881,7 @@ class SaniGestFullStackE2ETest {
             java.net.http.HttpRequest.newBuilder(java.net.URI.create(gw() + "/companies/999999999/members/me"))
                 .header("Authorization", "Bearer " + ownerTokens.access()).GET().build(),
             java.net.http.HttpResponse.BodyHandlers.ofString());
-        assertEquals(403, respDenied.statusCode(), "empresa inexistente: 403 no 404");
+        assertEquals(403, respDenied.statusCode(), "missing company: 403, not 404");
     }
 
     // =========================================================================================
@@ -895,22 +895,22 @@ class SaniGestFullStackE2ETest {
 
         // Renew: new access token and new refresh token
         Tokens t19b = refresh(issuer(), t19.refresh());
-        assertNotNull(t19b, "renovación exitosa");
-        assertNotEquals(t19.refresh(), t19b.refresh(), "refresh token rotado");
-        assertNotEquals(t19.access(), t19b.access(), "nuevo access token");
+        assertNotNull(t19b, "successful renewal");
+        assertNotEquals(t19.refresh(), t19b.refresh(), "refresh token rotated");
+        assertNotEquals(t19.access(), t19b.access(), "new access token");
 
         // Reuse the consumed refresh token: it must be rejected
         // The new refresh token works (it is used before reusing the consumed one: Keycloak revokes the whole
         // session when it detects reuse, which is the expected safe behavior).
         Tokens t19c = refresh(issuer(), t19b.refresh());
-        assertNotNull(t19c, "nuevo refresh token válido");
+        assertNotNull(t19c, "new valid refresh token");
         String err = refreshError(issuer(), t19.refresh());
-        assertEquals("invalid_grant", err, "refresh token consumido rechazado");
+        assertEquals("invalid_grant", err, "consumed refresh token rejected");
 
         // Logout invalidates the refresh token
         logout(issuer(), t19c.refresh());
         String errAfterLogout = refreshError(issuer(), t19c.refresh());
-        assertEquals("invalid_grant", errAfterLogout, "refresh token inválido tras logout");
+        assertEquals("invalid_grant", errAfterLogout, "refresh token invalid after logout");
     }
 
     // =========================================================================================
@@ -941,25 +941,25 @@ class SaniGestFullStackE2ETest {
         String userId20b = bootstrapAndGetId(t20b);
 
         // Internal UUID kept
-        assertEquals(userId20, userId20b, "UUID interno conservado tras cambio de nombre");
+        assertEquals(userId20, userId20b, "internal UUID kept after a name change");
 
         // Synchronized name
         JsonNode me20 = gatewayGet(gw(), "/users/me", t20b.access());
-        assertEquals("NuevoNombre", me20.path("data").path("firstName").asText(), "nombre sincronizado");
-        assertEquals("NuevoApellido", me20.path("data").path("lastName").asText(), "apellido sincronizado");
+        assertEquals("NuevoNombre", me20.path("data").path("firstName").asText(), "first name synchronized");
+        assertEquals("NuevoApellido", me20.path("data").path("lastName").asText(), "last name synchronized");
 
         // The old token (t20) does not revert the change: earlier iat ignored
         bootstrapAndGetId(t20); // throws no exception but does not revert
         JsonNode me20old = gatewayGet(gw(), "/users/me", t20b.access());
         assertEquals("NuevoNombre", me20old.path("data").path("firstName").asText(),
-            "token antiguo no revierte cambio de nombre");
+            "an old token does not revert the name change");
 
         // Unverified email rejected
         updateUser(kcBase(), adminToken, kcId20, Map.of("emailVerified", false));
         // The realm requires verifyEmail: Keycloak does not issue tokens to an account whose email is no longer
         // verified, so an email_verified=false cannot reach user-service through this flow. (The service's
         // rejection of a token with email_verified=false is covered by user-service's tests.)
-        assertNull(new Browser(issuer()).tryLogin(email20, password()), "login bloqueado con correo no verificado");
+        assertNull(new Browser(issuer()).tryLogin(email20, password()), "login blocked with an unverified email");
 
         // Restore
         updateUser(kcBase(), adminToken, kcId20, Map.of("emailVerified", true));
@@ -975,25 +975,25 @@ class SaniGestFullStackE2ETest {
         String email21 = uniqueEmail("resilience21");
         JsonNode inv21 = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", email21, "role", "VIEWER"));
-        assertTrue(inv21.path("success").asBoolean(), "invitación creada: " + inv21);
+        assertTrue(inv21.path("success").asBoolean(), "invitation created: " + inv21);
         String invId21 = inv21.path("data").path("id").asText();
 
         // Verify that the email arrives (Outbox Publisher recovers and publishes)
-        await("correo e2e21", () -> !messagesTo(mp(), email21).isEmpty(), 120);
-        assertFalse(messagesTo(mp(), email21).isEmpty(), "correo entregado tras recuperación del Outbox");
+        await("e2e21 email", () -> !messagesTo(mp(), email21).isEmpty(), 120);
+        assertFalse(messagesTo(mp(), email21).isEmpty(), "email delivered after the Outbox recovered");
 
         // 2. No duplicate membership: the invitation is still PENDING (not accepted)
         JsonNode invDetail21 = gatewayGet(gw(), "/companies/" + companyId + "/invitations/" + invId21,
             ownerTokens.access());
         assertEquals("PENDING", invDetail21.path("data").path("status").asText(),
-            "invitación PENDING, sin membresía creada");
+            "invitation PENDING, no membership created");
 
         // 3. No authorization bypass: an operation without a token is still 401
         var resp401 = java.net.http.HttpClient.newHttpClient().send(
             java.net.http.HttpRequest.newBuilder(java.net.URI.create(gw() + "/companies/" + companyId + "/members"))
                 .GET().build(),
             java.net.http.HttpResponse.BodyHandlers.ofString());
-        assertEquals(401, resp401.statusCode(), "sin token: 401 incluso tras resiliencia");
+        assertEquals(401, resp401.statusCode(), "no token: 401 even after resilience");
 
         // 4. Kafka consumer recovery: Notification Service keeps processing (evidence: e2e21's
         //    email arrived, which implies that the consumer is active)
@@ -1001,8 +1001,8 @@ class SaniGestFullStackE2ETest {
         JsonNode inv21b = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", email21b, "role", "VIEWER"));
         assertTrue(inv21b.path("success").asBoolean());
-        await("correo e2e21b", () -> !messagesTo(mp(), email21b).isEmpty(), 120);
-        assertFalse(messagesTo(mp(), email21b).isEmpty(), "consumidor Kafka activo");
+        await("e2e21b email", () -> !messagesTo(mp(), email21b).isEmpty(), 120);
+        assertFalse(messagesTo(mp(), email21b).isEmpty(), "Kafka consumer active");
 
         // 5. No silent loss: the invitation created in step 1 is still in the DB
         JsonNode listed21 = gatewayGet(gw(), "/companies/" + companyId + "/invitations?status=PENDING",
@@ -1012,6 +1012,6 @@ class SaniGestFullStackE2ETest {
         for (JsonNode i : listed21.path("data").path("items")) {
             if (invId21.equals(i.path("id").asText())) { found21 = true; break; }
         }
-        assertTrue(found21, "invitación no perdida silenciosamente");
+        assertTrue(found21, "invitation not silently lost");
     }
 }

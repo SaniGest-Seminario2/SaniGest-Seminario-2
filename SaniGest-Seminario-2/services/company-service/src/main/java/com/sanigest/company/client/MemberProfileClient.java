@@ -90,7 +90,7 @@ public class MemberProfileClient {
                     "El servicio de usuarios no respondió a tiempo");
                 case UNAUTHENTICATED -> CommonErrors.authenticationRequired();
                 default -> {
-                    log.warn("Error inesperado de User Service en GetUserProfiles: {}", e.getStatus().getCode());
+                    log.warn("Unexpected error from User Service in GetUserProfiles: {}", e.getStatus().getCode());
                     yield CommonErrors.internal();
                 }
             };

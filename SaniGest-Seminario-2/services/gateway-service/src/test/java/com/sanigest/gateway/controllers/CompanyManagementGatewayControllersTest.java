@@ -198,7 +198,7 @@ class CompanyManagementGatewayControllersTest {
             .jsonPath("$.message").isEqualTo("Propiedad transferida")
             .jsonPath("$.data.previousOwner.role").isEqualTo("CASHIER")
             .jsonPath("$.data.newOwner.userId").isEqualTo(USER);
-        assertEquals(USER, ((TransferOwnershipRequest) received.get(0)).getNewOwnerUserId(), "UUID canónico");
+        assertEquals(USER, ((TransferOwnershipRequest) received.get(0)).getNewOwnerUserId(), "Canonical UUID");
 
         web.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("newOwnerUserId", "x", "extra", 1))
@@ -235,7 +235,7 @@ class CompanyManagementGatewayControllersTest {
         get("/companies/10/members").expectStatus().isOk();
         var defaults = (ListMembersRequest) received.get(1);
         assertEquals("", defaults.getQuery());
-        assertEquals(0, defaults.getSize(), "0 = tamaño por defecto del servicio");
+        assertEquals(0, defaults.getSize(), "0 = the service's default size");
         assertEquals(MembershipStatus.MEMBERSHIP_STATUS_UNSPECIFIED, defaults.getStatus());
     }
 
@@ -367,7 +367,7 @@ class CompanyManagementGatewayControllersTest {
         responseRole.set(CompanyRole.UNRECOGNIZED);
         get("/companies/10/members/me").expectStatus().isEqualTo(500)
             .expectBody().jsonPath("$.success").isEqualTo(false);
-        assertEquals(2, received.size(), "La segunda respuesta sí llegó: el 500 lo produce el mapeo del Gateway");
+        assertEquals(2, received.size(), "The second response did arrive: the 500 comes from the Gateway's mapping");
     }
 
     @Test

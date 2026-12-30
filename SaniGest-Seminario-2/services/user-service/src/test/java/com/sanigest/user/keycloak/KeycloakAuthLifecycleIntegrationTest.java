@@ -109,7 +109,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         var response = post(issuer + "/protocol/openid-connect/token", Map.of("grant_type", "password",
             "client_id", CLIENT, "username", "nadie@example.com", "password", "x".repeat(12)));
         assertEquals("unauthorized_client", json(response.body()).get("error"),
-            "El password grant está deshabilitado en el cliente del frontend");
+            "The password grant is disabled in the frontend client");
     }
 
     @Test
@@ -122,7 +122,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         assertEquals("Bearer", claims.get("typ"));
         assertTrue(String.valueOf(claims.get("aud")).contains("sanigest-api"));
         assertEquals(900L, ((Number) claims.get("exp")).longValue() - ((Number) claims.get("iat")).longValue(),
-            "access token de 15 minutos");
+            "15-minute access token");
         decoder(Clock.systemUTC()).decode(tokens.access());
     }
 
@@ -143,11 +143,11 @@ class KeycloakAuthLifecycleIntegrationTest {
         Tokens first = new Browser().login(user.email, user.password);
 
         Tokens second = refresh(first.refresh()).tokens();
-        assertNotEquals(first.refresh(), second.refresh(), "rotación: refresh token nuevo");
+        assertNotEquals(first.refresh(), second.refresh(), "rotation: new refresh token");
         decoder(Clock.systemUTC()).decode(second.access());
 
         var replay = refresh(first.refresh());
-        assertEquals("invalid_grant", replay.error(), "reutilizar un refresh token ya usado se rechaza");
+        assertEquals("invalid_grant", replay.error(), "reusing an already used refresh token is rejected");
     }
 
     @Test
@@ -169,7 +169,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         admin("PUT", "/users/" + user.id, "{\"enabled\":false}");
 
         assertEquals("invalid_grant", refresh(tokens.refresh()).error());
-        assertNull(new Browser().tryLogin(user.email, user.password), "sin código de autorización");
+        assertNull(new Browser().tryLogin(user.email, user.password), "no authorization code");
     }
 
     @Test
@@ -180,7 +180,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         admin("PUT", "/users/" + user.id + "/reset-password",
             "{\"type\":\"password\",\"value\":\"" + newPassword + "\",\"temporary\":false}");
 
-        assertNull(new Browser().tryLogin(user.email, user.password), "la contraseña anterior ya no sirve");
+        assertNull(new Browser().tryLogin(user.email, user.password), "the previous password no longer works");
         assertNotNull(new Browser().login(user.email, newPassword).access());
     }
 
@@ -198,7 +198,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         var updatePage = browser.followToPage(actionLink);
         var done = browser.submit(updatePage.body(), "kc-passwd-update-form",
             Map.of("password-new", newPassword, "password-confirm", newPassword));
-        assertNotNull(browser.codeFrom(done), "tras restablecer la contraseña se completa el login");
+        assertNotNull(browser.codeFrom(done), "after resetting the password the login completes");
 
         assertNull(new Browser().tryLogin(user.email, user.password));
         assertNotNull(new Browser().login(user.email, newPassword).access());
@@ -212,7 +212,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         var browser = new Browser();
 
         var page = browser.submitLogin(user.email, user.password);
-        assertNull(browser.codeFrom(page), "sin correo verificado no se emite código");
+        assertNull(browser.codeFrom(page), "without a verified email no code is issued");
 
         String verifyLink = awaitEmailLink(user.email, "action-token");
         var verified = browser.followToPage(verifyLink);
@@ -221,7 +221,7 @@ class KeycloakAuthLifecycleIntegrationTest {
             // Some versions show an intermediate page with a link to continue.
             code = browser.codeFrom(browser.followToPage(absolute(link(verified.body(), "login-actions"))));
         }
-        assertNotNull(code, "tras verificar el correo se completa el login");
+        assertNotNull(code, "after verifying the email the login completes");
         Map<String, Object> claims = claims(browser.exchange(code).access());
         assertEquals(Boolean.TRUE, claims.get("email_verified"));
     }
@@ -251,7 +251,7 @@ class KeycloakAuthLifecycleIntegrationTest {
 
         Tokens login(String email, String password) throws Exception {
             String code = tryLogin(email, password);
-            assertNotNull(code, "login correcto");
+            assertNotNull(code, "successful login");
             return exchange(code);
         }
 
@@ -301,7 +301,7 @@ class KeycloakAuthLifecycleIntegrationTest {
                 return null;
             }
             Map<String, String> query = query(URI.create(location).getRawQuery());
-            assertEquals(state, query.get("state"), "state devuelto sin alterar");
+            assertEquals(state, query.get("state"), "state returned unaltered");
             return query.get("code");
         }
 
@@ -412,7 +412,7 @@ class KeycloakAuthLifecycleIntegrationTest {
             }
             Thread.sleep(250);
         }
-        return fail("sin correo para el destinatario de prueba");
+        return fail("no email for the test recipient");
     }
 
     static HttpResponse<String> post(String url, Map<String, String> fields) throws Exception {
@@ -435,16 +435,16 @@ class KeycloakAuthLifecycleIntegrationTest {
             String tag = forms.group();
             if (tag.contains("id=\"" + formId + "\"")) {
                 Matcher action = Pattern.compile("action=\"([^\"]+)\"").matcher(tag);
-                assertTrue(action.find(), "formulario sin action");
+                assertTrue(action.find(), "form without action");
                 return unescape(action.group(1));
             }
         }
-        return fail("no se encontró el formulario " + formId);
+        return fail("the form was not found " + formId);
     }
 
     static String link(String html, String containing) {
         Matcher m = Pattern.compile("href=\"([^\"]*" + Pattern.quote(containing) + "[^\"]*)\"").matcher(html);
-        assertTrue(m.find(), "sin enlace " + containing);
+        assertTrue(m.find(), "no link " + containing);
         return unescape(m.group(1));
     }
 

@@ -107,7 +107,7 @@ class CompanyGrpcServiceTest {
                 mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper())
                 .createCompany(request,
                 new StreamObserver<>() {
-                    @Override public void onNext(CompanyResponse value) { fail("No se esperaba respuesta"); }
+                    @Override public void onNext(CompanyResponse value) { fail("No response was expected"); }
                     @Override public void onError(Throwable t) { error.set(t); }
                     @Override public void onCompleted() { }
                 });

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { SelectField } from './SelectField'
 
 describe('FormField', () => {
-  it('el clic en la etiqueta enfoca el select sin reenviarle el clic (no abre el desplegable)', async () => {
+  it('clicking the label focuses the select without forwarding the click (does not open the dropdown)', async () => {
     const onClick = vi.fn()
     render(<SelectField label="Estado" options={[{ value: 'A', label: 'Activo' }]} onClick={onClick} />)
     await userEvent.click(screen.getByText('Estado'))

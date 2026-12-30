@@ -8,14 +8,14 @@ const variable = (name: string) => `VITE_${isMock(name) ? '' : 'FEATURE_'}${name
 
 afterEach(() => vi.unstubAllEnvs())
 
-describe('featureFlags sin .env (así se construye la imagen que se despliega)', () => {
-  it.each(names)('%s: los módulos encendidos y los mocks apagados', (name) => {
+describe('featureFlags without .env (this is how the deployed image is built)', () => {
+  it.each(names)('%s: the modules that are on and the mocks off', (name) => {
     vi.stubEnv(variable(name), '')
     // English is turned on when all the modules are translated (docs/i18n.md).
     expect(featureFlags[name]).toBe(!isMock(name) && name !== 'english')
   })
 
-  it.each(names)('%s: obedece a su variable', (name) => {
+  it.each(names)('%s: obeys its variable', (name) => {
     vi.stubEnv(variable(name), isMock(name) ? 'true' : 'false')
     expect(featureFlags[name]).toBe(isMock(name))
   })

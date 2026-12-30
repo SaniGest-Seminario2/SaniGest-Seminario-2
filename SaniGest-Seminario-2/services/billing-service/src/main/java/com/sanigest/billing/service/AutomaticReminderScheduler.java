@@ -42,7 +42,7 @@ public class AutomaticReminderScheduler {
             try {
                 reminders.process(companyId, today);
             } catch (RuntimeException e) {
-                log.error("Recordatorios automáticos sin procesar: companyId={}, error={}", companyId, e.getClass().getSimpleName());
+                log.error("Automatic reminders not processed: companyId={}, error={}", companyId, e.getClass().getSimpleName());
             }
         }
     }

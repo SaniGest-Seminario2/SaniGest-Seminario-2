@@ -91,7 +91,7 @@ class ServiceCredentialsInterceptorTest {
             () -> ClientCalls.blockingUnaryCall(intercepted, method(METHOD), CallOptions.DEFAULT, "r"));
 
         assertEquals(Status.Code.UNAVAILABLE, e.getStatus().getCode());
-        assertTrue(received.isEmpty(), "La llamada no llegó al servidor");
+        assertTrue(received.isEmpty(), "The call did not reach the server");
     }
 
     /** Real provider against a nonexistent endpoint (null) or a single-token HTTP server. */

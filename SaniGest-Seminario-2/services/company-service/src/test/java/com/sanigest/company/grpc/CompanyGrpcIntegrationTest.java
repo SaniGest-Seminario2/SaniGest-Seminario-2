@@ -116,7 +116,7 @@ class CompanyGrpcIntegrationTest {
                 assertTrue(description(missingName).contains("name: Es obligatorio"));
                 var created = validStub.createCompany(request.toBuilder().clearLegalName().clearAddress().build());
                 assertEquals(INTERNAL_ID.toString(), created.getOwnerId());
-                assertNotEquals("owner-123", created.getOwnerId(), "No debe usar el subject de Keycloak");
+                assertNotEquals("owner-123", created.getOwnerId(), "It must not use the Keycloak subject");
                 var captured = org.mockito.ArgumentCaptor.forClass(CompanyRequest.class);
                 verify(service).create(captured.capture(), eq(INTERNAL_ID));
                 // Invalid requests are rejected before querying User Service.

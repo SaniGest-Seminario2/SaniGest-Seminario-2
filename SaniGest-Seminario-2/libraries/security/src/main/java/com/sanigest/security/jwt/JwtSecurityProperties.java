@@ -18,7 +18,7 @@ public record JwtSecurityProperties(@DefaultValue(JwtSecurityProperties.DEFAULT_
 
     public JwtSecurityProperties {
         if (audience == null || audience.isBlank()) {
-            throw new IllegalArgumentException("sanigest.security.jwt.audience es obligatoria");
+            throw new IllegalArgumentException("sanigest.security.jwt.audience is required");
         }
     }
 }

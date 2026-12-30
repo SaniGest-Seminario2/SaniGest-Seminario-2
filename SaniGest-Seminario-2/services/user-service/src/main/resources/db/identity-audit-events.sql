@@ -4,7 +4,7 @@
 
 CREATE OR REPLACE FUNCTION identity_audit_events_reject_change() RETURNS trigger LANGUAGE plpgsql AS '
 BEGIN
-    RAISE EXCEPTION ''identity_audit_events es de solo insercion'' USING ERRCODE = ''insufficient_privilege'';
+    RAISE EXCEPTION ''identity_audit_events is insert-only'' USING ERRCODE = ''insufficient_privilege'';
 END;
 ';
 

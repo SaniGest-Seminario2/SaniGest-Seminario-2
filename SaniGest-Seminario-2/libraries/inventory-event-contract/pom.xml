@@ -5,7 +5,7 @@
     <groupId>com.sanigest</groupId>
     <artifactId>inventory-event-contract</artifactId>
     <version>0.1.0-SNAPSHOT</version>
-    <description>Contratos de eventos de inventario publicados por Billing y Purchasing Service (sin Spring, JPA ni dominio interno).</description>
+    <description>Contracts of the inventory events published by Billing and Purchasing Service (no Spring, JPA or internal domain).</description>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

@@ -34,8 +34,8 @@ const detail = async (i: number) => (await call('GET', `/receivables/${idOf(i)}`
 const pay = (i: number, body: Json, key?: string) => call('POST', `/invoices/${idOf(i)}/payments`, { body: { account: ACCOUNT, ...body }, key })
 const ACCOUNT = '00000000-0000-4000-ac00-000100000000'
 
-describe('mock de cuentas por cobrar', () => {
-  it('15 cuentas: por vencer, vencidas en cada tramo, 3 parciales y 2 pagadas; clientes repetidos', async () => {
+describe('receivables mock', () => {
+  it('15 accounts: coming due, overdue in each bucket, 3 partial and 2 paid; repeated customers', async () => {
     const all = await list('?includePaid=true&size=100')
     expect(all.totalElements).toBe(RECEIVABLES_SEED)
     const byStatus = (s: string) => all.items.filter((r) => r.paymentStatus === s).length
@@ -50,7 +50,7 @@ describe('mock de cuentas por cobrar', () => {
     expect(dates).toEqual([...dates].sort())
   })
 
-  it('por defecto excluye las pagadas; OVERDUE es saldo > 0 y vencimiento anterior a hoy', async () => {
+  it('excludes paid ones by default; OVERDUE is balance > 0 and due date before today', async () => {
     expect((await list()).totalElements).toBe(13)
     expect((await list('?status=PAID')).totalElements).toBe(2)
     const overdue = await list('?status=OVERDUE')
@@ -60,7 +60,7 @@ describe('mock de cuentas por cobrar', () => {
     expect(dueToday?.daysOverdue).toBe(0)
   })
 
-  it('summary: sobre todo el filtro y cuadrado (outstanding = tramos, overdue = outstanding − current)', async () => {
+  it('summary: over the whole filter and balanced (outstanding = buckets, overdue = outstanding − current)', async () => {
     const whole = (await list('?size=100')).summary
     expect((await list('?size=2')).summary).toEqual(whole)
     const cents = (v: string) => Math.round(Number(v) * 100)
@@ -68,7 +68,7 @@ describe('mock de cuentas por cobrar', () => {
     expect(cents(whole.overdue)).toBe(cents(whole.outstanding) - cents(whole.current))
   })
 
-  it('filtros: cliente, búsqueda y rango de vencimiento; parámetros inválidos → 400', async () => {
+  it('filters: customer, search and due date range; invalid parameters → 400', async () => {
     expect((await list(`?customerId=${SARAI}`)).items.every((r) => r.customerId === SARAI)).toBe(true)
     expect((await list('?search=fac-900004')).items.map((r) => r.invoiceNumber)).toEqual(['FAC-900004'])
     expect((await list(`?from=${TODAY}&to=${TODAY}`)).items.map((r) => r.dueDate)).toEqual([TODAY])
@@ -76,7 +76,7 @@ describe('mock de cuentas por cobrar', () => {
     expect((await call('GET', '/receivables?from=2026-12-02&to=2026-12-01')).status).toBe(400)
   })
 
-  it('un cobro baja el saldo y pasa a PARTIAL y luego a PAID', async () => {
+  it('a collection lowers the balance and moves to PARTIAL and then to PAID', async () => {
     const before = await detail(0)
     expect(before.paymentStatus).toBe('PENDING')
     const first = await pay(0, { amount: '500.25', paymentDate: TODAY, method: 'CASH', invoiceVersion: before.invoiceVersion })
@@ -88,7 +88,7 @@ describe('mock de cuentas por cobrar', () => {
     expect((await detail(0)).payments).toHaveLength(2)
   })
 
-  it('validaciones: monto > saldo, referencia, fechas y campos no permitidos', async () => {
+  it('validations: amount > balance, reference, dates and disallowed fields', async () => {
     const d = await detail(0)
     const base = { paymentDate: TODAY, method: 'CASH', invoiceVersion: d.invoiceVersion }
     const errorOf = async (body: Json) => {
@@ -106,7 +106,7 @@ describe('mock de cuentas por cobrar', () => {
     expect(await errorOf({ ...base, amount: '1.00', account: 'x' })).toBe('account: Debe ser un UUID')
   })
 
-  it('409 enmascarado si la factura ya está pagada o si su versión cambió', async () => {
+  it('masked 409 if the invoice is already paid or its version changed', async () => {
     const paid = await detail(13)
     expect(paid.paymentStatus).toBe('PAID')
     expect((await pay(13, { amount: '1.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: paid.invoiceVersion })).status).toBe(409)
@@ -114,7 +114,7 @@ describe('mock de cuentas por cobrar', () => {
     expect((await pay(1, { amount: '1.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: d.invoiceVersion + 1 })).status).toBe(409)
   })
 
-  it('idempotencia: la misma clave devuelve el primer cobro sin registrar otro; sin clave → 400', async () => {
+  it('idempotency: the same key returns the first collection without registering another; without a key → 400', async () => {
     const d = await detail(1)
     const key = crypto.randomUUID()
     const body = { amount: '100.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: d.invoiceVersion }
@@ -128,29 +128,29 @@ describe('mock de cuentas por cobrar', () => {
 })
 
 /** The server calculates the aging; the mock replicates it with this logic (the screen does not use it). */
-describe('antigüedad y vencida', () => {
+describe('aging and overdue', () => {
   it.each([
-    { label: 'vence hoy', due: '2026-12-23', days: 0, bucket: 'CURRENT', overdue: false },
-    { label: 'vence mañana', due: '2026-12-24', days: 0, bucket: 'CURRENT', overdue: false },
-    { label: 'venció ayer', due: '2026-12-22', days: 1, bucket: 'D1_30', overdue: true },
-    { label: '30 días', due: '2026-11-23', days: 30, bucket: 'D1_30', overdue: true },
-    { label: '31 días', due: '2026-11-22', days: 31, bucket: 'D31_60', overdue: true },
-    { label: '60 días', due: '2026-10-24', days: 60, bucket: 'D31_60', overdue: true },
-    { label: '61 días', due: '2026-10-23', days: 61, bucket: 'D61_90', overdue: true },
-    { label: '90 días', due: '2026-09-24', days: 90, bucket: 'D61_90', overdue: true },
-    { label: '91 días', due: '2026-09-23', days: 91, bucket: 'D90_PLUS', overdue: true },
-  ])('$label → $days días, $bucket', ({ due, days, bucket, overdue }) => {
+    { label: 'due today', due: '2026-12-23', days: 0, bucket: 'CURRENT', overdue: false },
+    { label: 'due tomorrow', due: '2026-12-24', days: 0, bucket: 'CURRENT', overdue: false },
+    { label: 'due yesterday', due: '2026-12-22', days: 1, bucket: 'D1_30', overdue: true },
+    { label: '30 days late', due: '2026-11-23', days: 30, bucket: 'D1_30', overdue: true },
+    { label: '31 days late', due: '2026-11-22', days: 31, bucket: 'D31_60', overdue: true },
+    { label: '60 days late', due: '2026-10-24', days: 60, bucket: 'D31_60', overdue: true },
+    { label: '61 days late', due: '2026-10-23', days: 61, bucket: 'D61_90', overdue: true },
+    { label: '90 days late', due: '2026-09-24', days: 90, bucket: 'D61_90', overdue: true },
+    { label: '91 days late', due: '2026-09-23', days: 91, bucket: 'D90_PLUS', overdue: true },
+  ])('$label → $days days, $bucket', ({ due, days, bucket, overdue }) => {
     expect(daysOverdue(due, '100.00', TODAY)).toBe(days)
     expect(agingOf(due, '100.00', TODAY)).toBe(bucket)
     expect(isOverdue(due, '100.00', TODAY)).toBe(overdue)
   })
 
-  it('cruza años y meses sin depender de la zona del navegador', () => {
+  it("crosses years and months without depending on the browser's time zone", () => {
     expect(daysOverdue('2026-12-31', '1.00', '2027-01-01')).toBe(1)
     expect(daysOverdue('2026-02-28', '1.00', '2026-03-01')).toBe(1)
   })
 
-  it('sin saldo no hay atraso ni tramo', () => {
+  it('without a balance there is no delay or bucket', () => {
     expect(daysOverdue('2026-01-01', '0.00', TODAY)).toBe(0)
     expect(agingOf('2026-01-01', '0.00', TODAY)).toBeNull()
     expect(isOverdue('2026-01-01', '0.00', TODAY)).toBe(false)

@@ -211,7 +211,7 @@ public class RecurringInvoice implements Persistable<UUID> {
     }
 
     private void requireStatus(RecurringInvoiceStatus expected) {
-        if (status != expected) throw new IllegalStateException("La factura recurrente está " + status);
+        if (status != expected) throw new IllegalStateException("The recurring invoice is " + status);
     }
 
     /** The id comes assigned: without this Spring Data would do a {@code merge} on creation. */

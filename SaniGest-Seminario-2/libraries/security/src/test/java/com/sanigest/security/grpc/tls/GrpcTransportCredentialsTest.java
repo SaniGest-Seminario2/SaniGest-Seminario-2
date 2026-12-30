@@ -127,7 +127,7 @@ class GrpcTransportCredentialsTest {
             new GrpcTlsProperties(Mode.TLS, null, null, dir.resolve("no-existe.pem"))));
         assertFalse(missing.getMessage().contains("no-existe"));
         assertEquals(Mode.PLAINTEXT, new GrpcTlsProperties(Mode.PLAINTEXT, Path.of(""), Path.of(""), Path.of(""))
-            .mode(), "Rutas vacías de ${VAR:} se tratan como ausentes");
+            .mode(), "Empty ${VAR:} paths are treated as absent");
     }
 
     private void start(GrpcTlsProperties tls) throws Exception {

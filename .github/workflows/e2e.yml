@@ -52,15 +52,15 @@ jobs:
     env:
       MODULE: ${{ matrix.module }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Java 21 y la caché de Maven
+      - name: Set up Java 21 and the Maven cache
         uses: ./.github/actions/setup-maven
 
-      - name: Descargar las imágenes base
+      - name: Pull the base images
         env:
           IMAGES: ${{ matrix.images }}
         run: |
@@ -70,7 +70,7 @@ jobs:
 
       # The tests expect the names Compose generates: sanigest-seminario-2-<service>:latest. Compose requires the
       # .env variables even if it only builds.
-      - name: Construir las imágenes de los servicios
+      - name: Build the service images
         env:
           SERVICES: ${{ matrix.services }}
         run: |
@@ -79,24 +79,24 @@ jobs:
           # No "--ansi always": it requires an interactive console, which the runner does not have.
           docker compose --progress plain build "${services[@]}"
           source ../.github/scripts/log.sh
-          log_ok "Imágenes construidas: $SERVICES"
+          log_ok "Images built: $SERVICES"
 
-      - name: Preparar las librerías internas
+      - name: Install the internal libraries
         run: mvn -q -T1C install -DskipTests -pl "$MODULE" -am
 
-      - name: Ejecutar las pruebas
+      - name: Run the tests
         env:
           TESTS: ${{ matrix.tests }}
           PROPERTY: ${{ matrix.property }}
         run: mvn test -pl "$MODULE" "-Dtest=$TESTS" "-D$PROPERTY"
 
-      - name: Resumen de las pruebas
+      - name: Test summary
         if: ${{ !cancelled() }}
         env:
           NAME: ${{ matrix.name }}
         run: python3 ../.github/scripts/test_report.py "E2E · $NAME" "$MODULE/target/surefire-reports/TEST-*.xml"
 
-      - name: Publicar los registros
+      - name: Upload the logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:

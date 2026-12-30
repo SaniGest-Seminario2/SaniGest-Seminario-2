@@ -60,7 +60,7 @@ const respondWith = (change: object) =>
   server.use(http.get(apiUrl('/companies/1/reports/606'), () => ok({ ...mockReport606('2026-11'), ...change })))
 
 describe('606', () => {
-  it('abre el mes anterior, dice qué falta corregir y descarga el resto', async () => {
+  it('opens the previous month, says what needs fixing and downloads the rest', async () => {
     const { user } = setup()
     expect(await screen.findByRole('heading', { name: '606 de noviembre de 2026' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Mes anterior' })).toBeNull()
@@ -84,7 +84,7 @@ describe('606', () => {
     expect(content.size).toBeGreaterThan(0)
   })
 
-  it('el mes elegido queda en la URL; sin registros se declara en cero', async () => {
+  it('the chosen month stays in the URL; without records it is filed at zero', async () => {
     const { user, router } = setup()
     await user.selectOptions(await screen.findByLabelText('Mes'), '2026-09')
     expect(await screen.findByText(new RegExp(`${NO_ROWS}.*en cero.*15/10/2026`))).toBeTruthy()
@@ -92,19 +92,19 @@ describe('606', () => {
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
-  it('un mes futuro o inválido en la URL abre el anterior', async () => {
+  it('a future or invalid month in the URL opens the previous one', async () => {
     setup(ALL, '/reports/606?month=2027-01')
     expect(await screen.findByRole('heading', { name: '606 de noviembre de 2026' })).toBeTruthy()
   })
 
-  it('sin el RNC de la empresa no se descarga', async () => {
+  it("without the company's RNC it is not downloaded", async () => {
     setup()
     respondWith({ taxId: null })
     expect(await screen.findByText('Falta el RNC de la empresa')).toBeTruthy()
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
-  it('si la descarga falla lo dice y no guarda nada', async () => {
+  it('if the download fails it says so and saves nothing', async () => {
     const { user } = setup()
     server.use(http.get(apiUrl('/companies/1/reports/606/file'), () => respond(503, false, 'Servicio no disponible', null)))
     await user.click(await screen.findByRole('button', { name: DOWNLOAD_TXT }))
@@ -113,27 +113,27 @@ describe('606', () => {
     expect(downloadFile).not.toHaveBeenCalled()
   })
 
-  it('sin REPORTS_EXPORT no se descarga', async () => {
+  it('without REPORTS_EXPORT it is not downloaded', async () => {
     setup(READ)
     await screen.findByRole('heading', { name: '606 de noviembre de 2026' })
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
-  it('sin ver gastos no hay 606', async () => {
+  it('without seeing expenses there is no 606', async () => {
     setup(ALL.filter((p) => p !== 'EXPENSES_READ'))
     expect(await screen.findByText(/Sin acceso/i)).toBeTruthy()
     expect(screen.queryByRole('tab', { name: '606' })).toBeNull()
   })
 })
 
-describe('meses y códigos del 606', () => {
-  it('ofrece del mes en curso hacia atrás y vence el 15 del siguiente', () => {
+describe('606 months and codes', () => {
+  it('offers from the current month backwards and is due on the 15th of the next one', () => {
     expect(offeredMonths('2026-01-10').slice(0, 2)).toEqual(['2026-01', '2025-12'])
     expect(defaultMonth('2026-01-10')).toBe('2025-12')
     expect(dueDate('2026-12')).toBe('2027-01-15')
   })
 
-  it('los once tipos de gasto tienen nombre', () => {
+  it('the eleven expense types have a name', () => {
     for (let code = 1; code <= 11; code++) expect(costTypeLabel(String(code).padStart(2, '0'))).toContain(' · ')
   })
 })

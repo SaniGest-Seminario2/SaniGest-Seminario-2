@@ -17,7 +17,7 @@ beforeEach(() => {
 })
 
 describe('pendingInvitation', () => {
-  it('captura la invitación del fragmento, como llega en el correo, y limpia la URL', () => {
+  it('captures the invitation from the fragment, as it comes in the email, and cleans the URL', () => {
     visit(`/invitations/accept#invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation()
     expect(window.location.pathname).toBe('/invitations/accept')
@@ -25,20 +25,20 @@ describe('pendingInvitation', () => {
     expect(takePendingInvitation()).toEqual({ invitationId: ID, token: TOKEN })
   })
 
-  it('un fragmento inválido no guarda nada pero se borra de la URL', () => {
+  it('an invalid fragment stores nothing but is removed from the URL', () => {
     visit(`/invitations/accept#invitationId=${ID}&token=abc`)
     capturePendingInvitation()
     expect(sessionStorage.length).toBe(0)
     expect(window.location.hash).toBe('')
   })
 
-  it('un enlace pegado se lee del fragmento o del query', () => {
+  it('a pasted link is read from the fragment or the query', () => {
     const expected = { invitationId: ID, token: TOKEN }
     expect(parseInvitationLink(`http://localhost:3000/invitations/accept#invitationId=${ID}&token=${TOKEN}`)).toEqual(expected)
     expect(parseInvitationLink(`http://localhost:3000/invitations/accept?invitationId=${ID}&token=${TOKEN}`)).toEqual(expected)
   })
 
-  it('captura la invitación y limpia el query de la URL', () => {
+  it('captures the invitation and cleans the query from the URL', () => {
     visit(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation()
     expect(window.location.pathname).toBe('/invitations/accept')
@@ -47,7 +47,7 @@ describe('pendingInvitation', () => {
     expect(takePendingInvitation()).toEqual({ invitationId: ID, token: TOKEN })
   })
 
-  it('take borra: la segunda lectura es null', () => {
+  it('take deletes: the second read is null', () => {
     visit(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation()
     takePendingInvitation()
@@ -55,7 +55,7 @@ describe('pendingInvitation', () => {
     expect(sessionStorage.getItem('sanigest.pendingInvitation')).toBeNull()
   })
 
-  it('vencida devuelve null y también se borra', () => {
+  it('expired returns null and is also deleted', () => {
     visit(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation(1_000)
     expect(takePendingInvitation(1_000 + PENDING_INVITATION_TTL_MS + 1)).toBeNull()
@@ -63,19 +63,19 @@ describe('pendingInvitation', () => {
   })
 
   it.each([
-    ['UUID en mayúsculas', `invitationId=${ID.toUpperCase()}&token=${TOKEN}`],
-    ['UUID inválido', `invitationId=abc&token=${TOKEN}`],
-    ['token corto', `invitationId=${ID}&token=abc`],
-    ['token con caracteres inválidos', `invitationId=${ID}&token=${'A'.repeat(42)}=`],
-    ['sin token', `invitationId=${ID}`],
-  ])('con %s no guarda nada pero limpia la URL', (_name, query) => {
+    ['an uppercase UUID', `invitationId=${ID.toUpperCase()}&token=${TOKEN}`],
+    ['an invalid UUID', `invitationId=abc&token=${TOKEN}`],
+    ['a short token', `invitationId=${ID}&token=abc`],
+    ['a token with invalid characters', `invitationId=${ID}&token=${'A'.repeat(42)}=`],
+    ['no token', `invitationId=${ID}`],
+  ])('with %s it stores nothing but cleans the URL', (_name, query) => {
     visit(`/invitations/accept?${query}`)
     capturePendingInvitation()
     expect(sessionStorage.length).toBe(0)
     expect(window.location.search).toBe('')
   })
 
-  it('no actúa fuera de /invitations/accept', () => {
+  it('does nothing outside /invitations/accept', () => {
     visit(`/team?invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation()
     expect(sessionStorage.length).toBe(0)

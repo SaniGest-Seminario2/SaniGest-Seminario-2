@@ -147,7 +147,7 @@ class NotificationSecretResolverTest {
         assertFailure(DecryptionFailure.INVITATION_EXPIRED, consumed.notification(), consumed.payload(), clock(expiresAt), null);
         assertFailure(DecryptionFailure.INVITATION_EXPIRED, consumed.notification(), consumed.payload(), clock(expiresAt.plusSeconds(1)), null);
         try (var t = resolve(consumed, clock(expiresAt.minusNanos(1000)), null)) {
-            assertFalse(t.closed(), "un microsegundo antes sigue vigente");
+            assertFalse(t.closed(), "one microsecond earlier it is still valid");
         }
     }
 
@@ -309,9 +309,9 @@ class NotificationSecretResolverTest {
         var t = fixture.event().protectedToken();
         for (String sensitive : new String[] {EMAIL, fixture.rawToken(), t.ciphertext(), t.nonce(),
             InvitationEventFixtures.TEST_KEY_BASE64, "Comercial del Caribe"}) {
-            assertFalse(line.contains(sensitive), "dato sensible en log");
+            assertFalse(line.contains(sensitive), "sensitive data in log");
         }
-        assertNull(logs.list.getFirst().getThrowableProxy(), "sin stack trace en el log");
+        assertNull(logs.list.getFirst().getThrowableProxy(), "no stack trace in the log");
     }
 
     // ---------- helpers ----------

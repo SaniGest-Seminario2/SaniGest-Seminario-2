@@ -40,7 +40,7 @@ class RedisRequestCounterIntegrationTest {
     }
 
     @Test
-    void cuentaYDejaLaClaveConExpiracion() {
+    void countsAndLeavesTheKeyWithExpiry() {
         var limiter = new RedisRequestCounter(redis);
         String key = "test:" + UUID.randomUUID();
 

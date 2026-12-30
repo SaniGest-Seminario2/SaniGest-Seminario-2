@@ -36,7 +36,7 @@ final class QrCode {
             ImageIO.write(image, "png", png);
             return png.toByteArray();
         } catch (WriterException e) {
-            throw new IllegalArgumentException("El contenido no cabe en un código QR");
+            throw new IllegalArgumentException("The content does not fit in a QR code");
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

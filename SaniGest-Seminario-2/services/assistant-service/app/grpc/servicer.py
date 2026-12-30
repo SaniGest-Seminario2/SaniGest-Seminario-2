@@ -77,10 +77,10 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
         except (LimitExceeded, BackendExhausted) as e:
             await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(e))
         except ModelUnavailable as e:
-            log.warning("El asistente no pudo responder: %s", e)
+            log.warning("The assistant could not answer: %s", e)
             await context.abort(grpc.StatusCode.UNAVAILABLE, "El asistente no está disponible")
         except BackendUnavailable:
-            log.warning("No se pudieron verificar los permisos con Company Service")
+            log.warning("Could not verify the permissions with Company Service")
             await context.abort(grpc.StatusCode.UNAVAILABLE, "Servicio de empresas no disponible")
 
     async def GetCapabilities(self, request, context):
@@ -108,7 +108,7 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
             access = await self._permissions.access(caller, catalog.PERMISSIONS)
             self._limiter.check(self._subject(caller))
             if not self._agent.available:
-                raise ModelUnavailable("sin ANTHROPIC_API_KEY ni ASSISTANT_BASE_URL")
+                raise ModelUnavailable("no ANTHROPIC_API_KEY or ASSISTANT_BASE_URL")
             async with self._quota.question(caller):
                 answer = await self._agent.ask(caller, access, question, history, datetime.now(self._timezone).date(),
                                                _english(request))

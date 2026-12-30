@@ -66,7 +66,7 @@ async function download(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('607', () => {
-  it('muestra las ventas del mes anterior, lo que no irá en el archivo y el resumen de consumo', async () => {
+  it("shows the previous month's sales, what will not go in the file and the consumer sales summary", async () => {
     const { user } = setup('/reports/607')
     expect(await screen.findByRole('heading', { name: '607 de noviembre de 2026' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Mes anterior' })).toBeNull()
@@ -89,27 +89,27 @@ describe('607', () => {
     expect(await download(user)).toBe('DGII_F_607_130862346_202611.TXT')
   })
 
-  it('con solo facturas de consumo dice qué marcar en la Oficina Virtual', async () => {
+  it('with only consumer invoices it says what to tick in the Oficina Virtual', async () => {
     setup('/reports/607')
     respond607({ rows: [] })
     expect(await screen.findByText((text) => text.includes(ONLY_CONSUMER))).toBeTruthy()
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
-  it('sin ventas se declara en cero', async () => {
+  it('without sales it is filed at zero', async () => {
     setup('/reports/607?month=2026-09')
     expect(await screen.findByText(/No hay ventas que enviar.*en cero.*15\/10\/2026/)).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('sin el RNC de la empresa no se descarga', async () => {
+  it("without the company's RNC it is not downloaded", async () => {
     setup('/reports/607')
     respond607({ taxId: null })
     expect(await screen.findByText('Falta el RNC de la empresa')).toBeTruthy()
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
-  it('sin REPORTS_EXPORT no se descarga', async () => {
+  it('without REPORTS_EXPORT it is not downloaded', async () => {
     setup('/reports/607', READ)
     await screen.findByRole('heading', { name: '607 de noviembre de 2026' })
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
@@ -117,7 +117,7 @@ describe('607', () => {
 })
 
 describe('608', () => {
-  it('lista los rangos anulados, avisa de los que no tienen tipo y descarga el resto', async () => {
+  it('lists the voided ranges, warns about those without a type and downloads the rest', async () => {
     const { user } = setup('/reports/608')
     expect(await screen.findByRole('heading', { name: '608 de noviembre de 2026' })).toBeTruthy()
     expect(screen.getByText(/11 números van en el archivo.*15\/12\/2026/)).toBeTruthy()
@@ -128,20 +128,20 @@ describe('608', () => {
     expect(await download(user)).toBe('DGII_F_608_130862346_202611.TXT')
   })
 
-  it('con más números de los que admite la DGII no hay archivo', async () => {
+  it('with more numbers than the DGII allows there is no file', async () => {
     setup('/reports/608')
     respond608({ records: 5000 })
     expect(await screen.findByText('Son demasiados números para un archivo')).toBeTruthy()
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
-  it('sin anulaciones se declara en cero', async () => {
+  it('without voided numbers it is filed at zero', async () => {
     setup('/reports/608?month=2026-09')
     expect(await screen.findByText(/No anulaste comprobantes.*en cero.*15\/10\/2026/)).toBeTruthy()
   })
 })
 
-it.each(['/reports/607', '/reports/608'])('sin ver los cobros no hay %s', async (path) => {
+it.each(['/reports/607', '/reports/608'])('without seeing the collections there is no %s', async (path) => {
   setup(path, ALL.filter((p) => p !== 'PAYMENTS_READ'))
   expect(await screen.findByText(/Sin acceso/i)).toBeTruthy()
   expect(screen.queryByRole('tab', { name: '607' })).toBeNull()

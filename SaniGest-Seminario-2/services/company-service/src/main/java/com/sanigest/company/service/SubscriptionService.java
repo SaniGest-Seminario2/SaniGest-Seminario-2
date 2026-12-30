@@ -176,7 +176,7 @@ public class SubscriptionService {
             checkout.complete();
             audit.record(AuditAction.SUBSCRIPTION_ACTIVATED, actorId, companyId, null, "SUBSCRIPTION", companyId,
                 "plan=" + checkout.getPlan() + ",upgrade=" + checkout.isUpgrade());
-            log.info("Suscripción pagada: companyId={}, plan={}", companyId, checkout.getPlan());
+            log.info("Subscription paid: companyId={}, plan={}", companyId, checkout.getPlan());
         }
         subscriptions.flush();
         return view(subscription);
@@ -229,7 +229,7 @@ public class SubscriptionService {
             }
             subscription.renewalDeclined(now, properties.retryInterval());
         }
-        log.info("Renovación: companyId={}, plan={}, approved={}", charge.companyId(), charge.plan(), result.approved());
+        log.info("Renewal: companyId={}, plan={}, approved={}", charge.companyId(), charge.plan(), result.approved());
     }
 
     @Transactional(readOnly = true)

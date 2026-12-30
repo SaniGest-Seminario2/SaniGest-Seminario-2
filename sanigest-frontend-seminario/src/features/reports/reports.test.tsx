@@ -61,8 +61,8 @@ const FISCAL = /^Ejercicio fiscal$/
 const amountOf = async (label: string) =>
   within((await screen.findByRole('rowheader', { name: label })).closest('tr')!).getByRole('cell').textContent
 
-describe('reportes financieros', () => {
-  it('ofrece el ejercicio fiscal de la empresa si no empieza en enero', async () => {
+describe('financial reports', () => {
+  it("offers the company's fiscal year if it does not start in January", async () => {
     const settings = initialCompanySettings(1)
     server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ ...settings, general: { ...settings.general, fiscalYearStartMonth: 7 } })))
     const { urls, user } = setup('/reports', [...READ, 'COMPANY_READ'])
@@ -72,7 +72,7 @@ describe('reportes financieros', () => {
     expect(fiscalYearRange(7, new Date('2026-06-30T15:00:00Z'))).toEqual({ from: '2025-07-01', to: '2026-06-30' })
   })
 
-  it('abre el estado de resultados del mes, con lo que resta en negativo y el aviso de costo desconocido', async () => {
+  it("opens the month's income statement, with deductions as negatives and the unknown cost notice", async () => {
     const { urls, router } = setup()
     expect(await amountOf('Ventas netas')).toBe('RD$ 115,000.00')
     expect(router.state.location.pathname).toBe('/reports/income-statement')
@@ -85,7 +85,7 @@ describe('reportes financieros', () => {
     expect(screen.queryByRole('button', { name: 'Exportar CSV' })).toBeNull()
   })
 
-  it('el flujo de efectivo conserva el período al cambiar de pestaña', async () => {
+  it('the cash flow keeps the period when switching tabs', async () => {
     const { urls, user } = setup('/reports/income-statement?from=2026-11-01&to=2026-11-30')
     await amountOf('Ventas netas')
     await user.click(screen.getByRole('tab', { name: 'Flujo de efectivo' }))
@@ -98,7 +98,7 @@ describe('reportes financieros', () => {
     expect(screen.queryByText(BALANCES_DIFFER)).toBeNull()
   })
 
-  it('cambiar el período vuelve a consultar; uno inválido no consulta', async () => {
+  it('changing the period queries again; an invalid one does not query', async () => {
     const { urls, user } = setup()
     await amountOf('Ventas netas')
     await user.click(screen.getByRole('button', { name: 'Mes anterior' }))
@@ -106,39 +106,39 @@ describe('reportes financieros', () => {
     expect(urls.at(-1)?.searchParams.get('to')).toBe('2026-11-30')
   })
 
-  it('un rango de más de 366 días se explica sin pedir el reporte', async () => {
+  it('a range of more than 366 days is explained without requesting the report', async () => {
     const { urls } = setup('/reports/cash-flow?from=2024-01-01&to=2026-12-23')
     expect((await screen.findByRole('alert')).textContent).toMatch(/no puede superar 366 días/)
     expect(urls).toHaveLength(0)
   })
 
-  it('avisa si no hay saldos de partida', async () => {
+  it('warns if there are no starting balances', async () => {
     setup('/reports/cash-flow')
     server.use(http.get(apiUrl('/companies/1/reports/cash-flow'), () => ok(flow({ openingBalance: null, closingBalance: null }))))
     expect(await screen.findByText(NO_BALANCES)).toBeTruthy()
     expect(screen.queryByRole('rowheader', { name: 'Saldo inicial de las cuentas' })).toBeNull()
   })
 
-  it('un error se puede reintentar', async () => {
+  it('an error can be retried', async () => {
     const { user } = setup()
     server.use(http.get(apiUrl('/companies/1/reports/income-statement'), () => respond(503, false, 'Servicio no disponible', null), { once: true }))
     await user.click(await screen.findByRole('button', { name: 'Reintentar' }))
     expect(await amountOf('Ventas netas')).toBe('RD$ 115,000.00')
   })
 
-  it('exporta con REPORTS_EXPORT', async () => {
+  it('exports with REPORTS_EXPORT', async () => {
     setup('/reports', [...READ, 'REPORTS_EXPORT'])
     expect(await screen.findByRole('button', { name: 'Exportar CSV' })).toBeTruthy()
   })
 
-  it.each([['REPORTS_READ'], ['FINANCE_READ']])('solo con %s no hay acceso ni menú', async (permission) => {
+  it.each([['REPORTS_READ'], ['FINANCE_READ']])('with only %s there is no access or menu', async (permission) => {
     const { urls } = setup('/reports/income-statement', [permission])
     expect(await screen.findByRole('heading', { name: /acceso/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Reportes financieros' })).toBeNull()
     expect(urls).toHaveLength(0)
   })
 
-  it('con el flag apagado la página no existe', async () => {
+  it('with the flag off the page does not exist', async () => {
     vi.stubEnv('VITE_FEATURE_REPORTS', 'false')
     setup('/reports/income-statement')
     expect(await screen.findByRole('heading', { name: /no encontrada/i })).toBeTruthy()
@@ -160,8 +160,8 @@ const statement: IncomeStatement = {
 const linesTotal = (rows: readonly StatementRow[]) =>
   rows.filter((r) => r.kind === 'line' && !r.label.startsWith('Saldo')).reduce((n, r) => n + signedCents(r.amount!), 0n)
 
-describe('filas de los reportes', () => {
-  it('las líneas suman el total, también con pérdida y categorías desconocidas', () => {
+describe('report rows', () => {
+  it('the lines add up to the total, also with a loss and unknown categories', () => {
     const rows = incomeRows(statement)
     expect(linesTotal(rows)).toBe(-7650n)
     expect(rows.find((r) => r.label === 'Descuentos')?.amount).toBe('0.00')
@@ -170,14 +170,14 @@ describe('filas de los reportes', () => {
     expect(linesTotal(cashFlowRows(flow()))).toBe(10000n)
   })
 
-  it('el CSV lleva los importes como número y las secciones sin importe', () => {
+  it('the CSV carries the amounts as numbers and the sections without an amount', () => {
     expect(statementCsv(incomeRows(statement)).split('\r\n').slice(0, 7)).toEqual([
       `${BOM}"Concepto";"Importe"`, '"Ventas";"100.00"', '"Descuentos";"0.00"', '"Ventas netas";"100.00"',
       '"Costo de ventas";"-150.00"', '"Utilidad bruta";"-50.00"', '"Gastos operativos";""',
     ])
   })
 
-  it('detecta cuándo los saldos no explican la variación', () => {
+  it('detects when the balances do not explain the variation', () => {
     expect(balancesMatch(flow())).toBe(true)
     expect(balancesMatch(flow({ closingBalance: '90.00' }))).toBe(false)
     // Overdrawn: from -30 to -80 is -50.

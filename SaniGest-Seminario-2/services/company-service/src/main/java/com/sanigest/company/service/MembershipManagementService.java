@@ -154,7 +154,7 @@ public class MembershipManagementService {
         memberships.saveAndFlush(target);
         audit.record(AuditAction.MEMBER_ROLE_CHANGED, actorId, companyId, targetUserId, "MEMBERSHIP", target.getId(),
             "fromRole=" + previous + ",toRole=" + newRole);
-        log.info("Rol de miembro cambiado: companyId={}, membershipId={}, fromRole={}, toRole={}", companyId,
+        log.info("Member role changed: companyId={}, membershipId={}, fromRole={}, toRole={}", companyId,
             target.getId(), previous, newRole);
         return MembershipView.of(target, companyId);
     }
@@ -235,7 +235,7 @@ public class MembershipManagementService {
 
         audit.record(AuditAction.OWNERSHIP_TRANSFERRED, actorId, companyId, newOwnerId, "COMPANY", companyId,
             "previousOwnerMembership=" + current.getId() + ",newOwnerPreviousRole=" + targetPreviousRole);
-        log.info("Propiedad transferida: companyId={}, previousOwnerMembership={}, newOwnerMembership={}", companyId,
+        log.info("Ownership transferred: companyId={}, previousOwnerMembership={}, newOwnerMembership={}", companyId,
             current.getId(), target.getId());
         return new OwnershipTransfer(companyId, MembershipView.of(current, companyId), MembershipView.of(target, companyId));
     }
@@ -244,7 +244,7 @@ public class MembershipManagementService {
         memberships.saveAndFlush(target);
         audit.record(action, actorId, companyId, target.getUserId(), "MEMBERSHIP", target.getId(),
             "role=" + target.getRole());
-        log.info("Membresía actualizada: companyId={}, membershipId={}, action={}, status={}", companyId,
+        log.info("Membership updated: companyId={}, membershipId={}, action={}, status={}", companyId,
             target.getId(), action, target.getStatus());
         return MembershipView.of(target, companyId);
     }

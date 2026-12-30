@@ -42,8 +42,8 @@ const mark = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }))
 }
 
-describe('presentado a la DGII', () => {
-  it('se marca, se quita y queda en el historial', async () => {
+describe('filed with the DGII', () => {
+  it('is marked, unmarked and stays in the history', async () => {
     const user = setup()
     expect(await screen.findByRole('heading', { name: 'Sin presentar: venció el 15/12/2026' })).toBeTruthy()
     await mark(user)
@@ -58,14 +58,14 @@ describe('presentado a la DGII', () => {
     expect(history.getByText('Presentado el 16/12/2026')).toBeTruthy()
   })
 
-  it('si otra persona se adelanta, lo dice', async () => {
+  it('if someone else gets there first, it says so', async () => {
     const user = setup()
     server.use(http.post(apiUrl('/companies/1/tax-filings/mark'), () => maskedConflict()))
     await mark(user)
     expect(await screen.findByText(FILING_CHANGED)).toBeTruthy()
   })
 
-  it('sin REPORTS_EXPORT se ve, pero no se marca', async () => {
+  it('without REPORTS_EXPORT it is visible, but cannot be marked', async () => {
     setup(READ)
     expect(await screen.findByRole('heading', { name: /Sin presentar/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: MARK_FILED })).toBeNull()

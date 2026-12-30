@@ -142,7 +142,7 @@ public class ReceivedInvoice {
 
     /** @param rejection reason for the rejection; {@code null} if it is approved */
     public void respond(String rejection, UUID actorId, String actorName, Instant now) {
-        if (status != ReceivedInvoiceStatus.PENDING) throw new IllegalStateException("Ya respondida");
+        if (status != ReceivedInvoiceStatus.PENDING) throw new IllegalStateException("Already answered");
         status = rejection == null ? ReceivedInvoiceStatus.APPROVED : ReceivedInvoiceStatus.REJECTED;
         reason = rejection;
         respondedBy = actorId;

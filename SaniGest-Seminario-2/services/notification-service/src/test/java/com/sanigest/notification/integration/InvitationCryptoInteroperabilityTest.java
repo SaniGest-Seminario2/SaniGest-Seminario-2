@@ -76,11 +76,11 @@ class InvitationCryptoInteroperabilityTest {
         assertEquals(produced.eventVersion(), aad.get("eventVersion").intValue());
 
         try (var token = resolve(consumed, keys("invitation-key-v1", V1, ""))) {
-            assertEquals(f.rawToken(), read(token), "token idéntico al generado");
-            assertEquals(producerHash, InvitationEventFixtures.sha256Hex(read(token)), "mismo tokenHash que persistió Company");
+            assertEquals(f.rawToken(), read(token), "token identical to the generated one");
+            assertEquals(producerHash, InvitationEventFixtures.sha256Hex(read(token)), "same tokenHash that Company persisted");
         }
         assertEquals(f.event().protectedToken().ciphertext(), JSON.readTree(consumed.payload().getProtectedData())
-            .get("token").get("ciphertext").stringValue(), "ciphertext sin modificar manualmente");
+            .get("token").get("ciphertext").stringValue(), "ciphertext not modified by hand");
     }
 
     // ---------- TC-04 / TC-05 ----------

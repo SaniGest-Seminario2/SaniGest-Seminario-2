@@ -133,7 +133,7 @@ public class User {
             boolean newEmailVerified, Instant issuedAt) {
         Objects.requireNonNull(issuedAt, "issuedAt");
         if (isStaleIdentity(issuedAt)) {
-            throw new IllegalStateException("Actualización de identidad obsoleta");
+            throw new IllegalStateException("Stale identity update");
         }
         var changed = new LinkedHashSet<String>();
         if (hasText(newFirstName) && !newFirstName.strip().equals(firstName)) {

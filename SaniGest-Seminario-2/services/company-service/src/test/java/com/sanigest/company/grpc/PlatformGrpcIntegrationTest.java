@@ -187,7 +187,7 @@ class PlatformGrpcIntegrationTest {
         assertFalse(detail.getPayments(0).getApproved());
         var log = call(client::listPlatformAccesses, ListPlatformAccessesRequest.getDefaultInstance());
         var opened = log.getAccessesList().stream().filter(a -> a.getAction().equals("COMPANY_OPENED")).toList();
-        assertEquals(2, opened.size(), "Cada apertura se anota, aunque sea la misma empresa");
+        assertEquals(2, opened.size(), "Each opening is recorded, even for the same company");
         assertEquals("paula@sanigest.test", opened.getFirst().getActorEmail());
         assertEquals("Comercial Uno", opened.getFirst().getCompanyName());
         assertEquals("Revisar un cobro", opened.getFirst().getReason());
@@ -274,7 +274,7 @@ class PlatformGrpcIntegrationTest {
         String dashed = taxId.substring(0, 1) + "-" + taxId.substring(1, 3) + "-" + taxId.substring(3);
         assertEquals(uno, onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery(dashed).build()).getCompanyId());
         assertEquals("Ferretería 100%",
-            onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery("%").build()).getName(), "% es texto, no comodín");
+            onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery("%").build()).getName(), "% is text, not a wildcard");
         assertFalse(onlyCompany(ListPlatformCompaniesRequest.newBuilder().setStatus("TRIAL").build()).hasLastActivity());
         assertEquals(uno, onlyCompany(ListPlatformCompaniesRequest.newBuilder().setPlan("BASIC").build()).getCompanyId());
 
@@ -311,7 +311,7 @@ class PlatformGrpcIntegrationTest {
         var statuses = summary.getStatusesList().stream()
             .collect(Collectors.toMap(PlatformStatusCount::getStatus, PlatformStatusCount::getCompanies));
         assertEquals(Map.of("TRIAL", 1, "ACTIVE", 3, "PAST_DUE", 1, "READ_ONLY", 0, "CANCELED", 0, "SUSPENDED", 0), statuses);
-        assertEquals("5000.00", summary.getExpectedMonthly(), "Pro (3500) más Básico (1500); la cancelada no cuenta");
+        assertEquals("5000.00", summary.getExpectedMonthly(), "Pro (3500) plus Basic (1500); the cancelled one does not count");
         assertEquals(4, summary.getFinishedTrials());
         assertEquals(3, summary.getConvertedTrials());
         assertEquals(1, summary.getFailedRenewals());
@@ -350,7 +350,7 @@ class PlatformGrpcIntegrationTest {
         assertEquals("0.00", call(client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance()).getExpectedMonthly());
         var log = call(client::listPlatformAccesses, ListPlatformAccessesRequest.getDefaultInstance()).getAccessesList()
             .stream().filter(a -> a.getAction().equals("COMPLIMENTARY_GRANTED")).toList();
-        assertEquals(1, log.size(), "Repetirlo no cambia nada ni se anota");
+        assertEquals(1, log.size(), "Repeating it neither changes nor records anything");
         assertEquals("Empresa propia", log.getFirst().getReason());
     }
 
@@ -363,7 +363,7 @@ class PlatformGrpcIntegrationTest {
 
         clock.advance(Duration.ofDays(10));
         call(client::setComplimentaryPlan, complimentary(trial, false));
-        assertEquals(SubscriptionStatus.TRIAL, status(trial), "Le quedaban 20 días");
+        assertEquals(SubscriptionStatus.TRIAL, status(trial), "It had 20 days left");
 
         clock.advance(Duration.ofDays(100));
         call(client::setComplimentaryPlan, complimentary(expired, false));
@@ -418,7 +418,7 @@ class PlatformGrpcIntegrationTest {
         clock.advance(Duration.ofDays(20));
         assertEquals(SubscriptionStatus.READ_ONLY, status(id));
         call(client::extendTrial, trialUntil(id, now.plusDays(100).toString()));
-        assertEquals(SubscriptionStatus.TRIAL, status(id), "Una prueba vencida también se puede extender");
+        assertEquals(SubscriptionStatus.TRIAL, status(id), "An expired trial can also be extended");
     }
 
     @Test
@@ -452,13 +452,13 @@ class PlatformGrpcIntegrationTest {
         assertEquals("SUSPENDED", call(client::setCompanySuspension, suspension(id, true)).getCompany().getStatus());
         call(client::setCompanySuspension, suspension(id, true));
 
-        assertEquals(1, logged("COMPANY_SUSPENDED"), "Repetirlo no cambia nada ni se anota");
+        assertEquals(1, logged("COMPANY_SUSPENDED"), "Repeating it neither changes nor records anything");
         var access = authorization.requirePermission(id, OWNER, CompanyPermission.COMPANY_READ);
         assertTrue(access.readOnly());
         assertFalse(access.can(CompanyPermission.COMPANY_SETTINGS_UPDATE));
         assertTrue(access.can(CompanyPermission.REPORTS_EXPORT));
         assertNull(billing.get(id, OWNER).upgradePrice());
-        assertEquals("Uso indebido", billing.get(id, OWNER).suspensionReason(), "La empresa sabe por qué");
+        assertEquals("Uso indebido", billing.get(id, OWNER).suspensionReason(), "The company knows why");
         assertThrows(ServiceException.class, () -> billing.startCheckout(id, OWNER, SubscriptionPlan.PRO));
         assertThrows(ServiceException.class, () -> billing.confirmCheckout(id, OWNER, checkout.getId(), "APPROVED"));
         assertThrows(ServiceException.class, () -> billing.updateRenewal(id, OWNER, false, SubscriptionPlan.BASIC));
@@ -488,7 +488,7 @@ class PlatformGrpcIntegrationTest {
         assertEquals(SubscriptionStatus.TRIAL, status(trial));
         assertNull(billing.get(trial, OWNER).suspensionReason());
         assertEquals(SubscriptionStatus.ACTIVE, status(paying));
-        assertTrue(subscriptionRows.findById(paying).orElseThrow().isAutoRenew(), "Su renovación sigue como estaba");
+        assertTrue(subscriptionRows.findById(paying).orElseThrow().isAutoRenew(), "Its renewal stays as it was");
         assertEquals(SubscriptionStatus.ACTIVE, status(exempt));
 
         call(client::setCompanySuspension, suspension(paying, true));
@@ -553,7 +553,7 @@ class PlatformGrpcIntegrationTest {
         clock.advance(Duration.ofMinutes(1));
         activity.used(id);
         assertEquals(START.plusSeconds(600).getEpochSecond(), lastUsed(id));
-        assertDoesNotThrow(() -> activity.used(id + 1000), "Una empresa borrada no rompe la operación");
+        assertDoesNotThrow(() -> activity.used(id + 1000), "A deleted company does not break the operation");
     }
 
     private long company(String name) {

@@ -73,7 +73,7 @@ public class NotificationPayload {
     public void clearProtectedData(Instant now) {
         Instant at = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
         if (at.isBefore(createdAt)) {
-            throw new IllegalArgumentException("now es anterior a createdAt");
+            throw new IllegalArgumentException("now is before createdAt");
         }
         if (protectedData != null) {
             protectedData = null;
@@ -87,7 +87,7 @@ public class NotificationPayload {
 
     private static String requireJson(String value, String field) {
         if (value == null || value.isBlank() || !value.strip().startsWith("{")) {
-            throw new IllegalArgumentException(field + " debe ser un objeto JSON");
+            throw new IllegalArgumentException(field + " must be a JSON object");
         }
         return value;
     }

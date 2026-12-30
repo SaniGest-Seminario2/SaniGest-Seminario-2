@@ -28,7 +28,7 @@ public record ServiceAuthenticationProperties(String audience, String requiredSc
         requireText(requiredScope, "sanigest.security.service-auth.required-scope");
         callers = List.copyOf(Objects.requireNonNull(callers, "callers"));
         if (callers.isEmpty()) {
-            throw new IllegalArgumentException("sanigest.security.service-auth.callers no puede estar vacío");
+            throw new IllegalArgumentException("sanigest.security.service-auth.callers cannot be empty");
         }
         if (callers.stream().map(Caller::clientId).distinct().count() != callers.size()) {
             throw new IllegalArgumentException("sanigest.security.service-auth.callers tiene clientes repetidos");
@@ -51,13 +51,13 @@ public record ServiceAuthenticationProperties(String audience, String requiredSc
             requireText(clientId, "sanigest.security.service-auth.callers[].client-id");
             methods = List.copyOf(Objects.requireNonNull(methods, "methods"));
             if (methods.isEmpty()) {
-                throw new IllegalArgumentException("Los métodos permitidos de " + clientId + " no pueden estar vacíos");
+                throw new IllegalArgumentException("The allowed methods of " + clientId + " cannot be empty");
             }
             for (String method : methods) {
                 requireText(method, "sanigest.security.service-auth.callers[].methods[]");
                 int slash = method.indexOf('/');
                 if (slash <= 0 || slash == method.length() - 1 || method.indexOf('/', slash + 1) >= 0) {
-                    throw new IllegalArgumentException("Método gRPC inválido en la matriz de servicios: " + method);
+                    throw new IllegalArgumentException("Invalid gRPC method in the service matrix: " + method);
                 }
             }
         }
@@ -79,7 +79,7 @@ public record ServiceAuthenticationProperties(String audience, String requiredSc
 
     private static void requireText(String value, String name) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " es obligatorio");
+            throw new IllegalArgumentException(name + " is required");
         }
     }
 }

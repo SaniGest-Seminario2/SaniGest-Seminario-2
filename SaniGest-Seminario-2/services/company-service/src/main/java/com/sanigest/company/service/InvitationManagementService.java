@@ -131,7 +131,7 @@ public class InvitationManagementService {
         deliveryOutbox.appendClosed(invitation, CompanyInvitationClosedEvent.Reason.REVOKED, now);
         audit.record(AuditAction.INVITATION_REVOKED, actorId, companyId, null, "INVITATION", invitation.getId(),
             "role=" + invitation.getRole());
-        log.info("Invitación revocada: invitationId={}, companyId={}", invitation.getId(), companyId);
+        log.info("Invitation revoked: invitationId={}, companyId={}", invitation.getId(), companyId);
         return InvitationView.of(invitation, companyId, now);
     }
 
@@ -179,7 +179,7 @@ public class InvitationManagementService {
         UUID eventId = deliveryOutbox.append(invitation, invitation.getCompany(), token.rawToken(), now);
         audit.record(AuditAction.INVITATION_RESENT, actorId, companyId, null, "INVITATION", invitation.getId(),
             "resendCount=" + invitation.getResendCount() + ",eventId=" + eventId);
-        log.info("Invitación reenviada: invitationId={}, companyId={}, resendCount={}, eventId={}",
+        log.info("Invitation resent: invitationId={}, companyId={}, resendCount={}, eventId={}",
             invitation.getId(), companyId, invitation.getResendCount(), eventId);
         return InvitationView.of(invitation, companyId, now);
     }
@@ -215,7 +215,7 @@ public class InvitationManagementService {
         deliveryOutbox.appendClosed(invitation, CompanyInvitationClosedEvent.Reason.DECLINED, now);
         audit.record(AuditAction.INVITATION_DECLINED, recipient.userId(), companyId, recipient.userId(), "INVITATION",
             invitation.getId(), "role=" + invitation.getRole());
-        log.info("Invitación rechazada por el destinatario: invitationId={}, companyId={}", invitation.getId(), companyId);
+        log.info("Invitation declined by the recipient: invitationId={}, companyId={}", invitation.getId(), companyId);
         return new DeclinedInvitation(invitation.getId(), companyId, invitation.getStatus(), invitation.getDeclinedAt(),
             false);
     }

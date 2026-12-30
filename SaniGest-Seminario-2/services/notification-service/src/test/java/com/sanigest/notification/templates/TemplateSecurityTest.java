@@ -64,8 +64,8 @@ class TemplateSecurityTest {
     void tc02InjectedElementsAreEscaped(String name) {
         String html = engine.renderHtml(COMPANY_INVITATION_V1, variables(name));
         assertSameStructure(html);
-        assertFalse(html.contains(name), "nunca literal");
-        assertFalse(html.contains("evil.example\""), "sin atributos inyectados");
+        assertFalse(html.contains(name), "never literal");
+        assertFalse(html.contains("evil.example\""), "no injected attributes");
     }
 
     @ParameterizedTest
@@ -111,7 +111,7 @@ class TemplateSecurityTest {
         var e = assertThrows(NotificationRenderingException.class,
             () -> EmailSubjectPolicy.requireSafe("Has sido invitado a " + companyName + " en SaniGest"));
         assertEquals(RenderingFailure.INVALID_EMAIL_SUBJECT, e.failure());
-        assertFalse(e.getMessage().contains("Empresa"), "el mensaje no repite el asunto");
+        assertFalse(e.getMessage().contains("Empresa"), "the message does not repeat the subject");
         assertFalse(EmailSubjectPolicy.isSafeFragment(companyName));
     }
 
@@ -141,7 +141,7 @@ class TemplateSecurityTest {
         var data = new CompanyInvitationTemplateData("SaniGest", "Empresa", "demo@example.com", "ACCOUNTANT", "Contador",
             secretLink, java.time.Instant.parse("2026-12-16T14:30:00Z"), "16 de diciembre");
         assertFalse(data.toString().contains(secretLink) || data.toString().contains("demo@example.com"));
-        assertFalse(data.getClass().isRecord(), "un record imprimiría el enlace en toString");
+        assertFalse(data.getClass().isRecord(), "a record would print the link in toString");
         assertNoContentInJson(data, secretLink);
     }
 
@@ -157,6 +157,6 @@ class TemplateSecurityTest {
 
     private void assertSameStructure(String html) {
         assertEquals(TAG.matcher(baseline).results().count(), TAG.matcher(html).results().count(),
-            "el número de elementos HTML no depende de los datos");
+            "the number of HTML elements does not depend on the data");
     }
 }

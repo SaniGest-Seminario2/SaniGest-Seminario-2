@@ -31,11 +31,11 @@ public record GrpcTlsProperties(@DefaultValue("PLAINTEXT") Mode mode, Path certi
         privateKey = blankToNull(privateKey);
         trustCertificates = blankToNull(trustCertificates);
         if (mode != Mode.PLAINTEXT && trustCertificates == null) {
-            throw new IllegalArgumentException("sanigest.grpc.tls.trust-certificates es obligatorio con " + mode);
+            throw new IllegalArgumentException("sanigest.grpc.tls.trust-certificates is required with " + mode);
         }
         if (mode == Mode.MUTUAL_TLS && (certificateChain == null || privateKey == null)) {
             throw new IllegalArgumentException(
-                "sanigest.grpc.tls.certificate-chain y private-key son obligatorios con MUTUAL_TLS");
+                "sanigest.grpc.tls.certificate-chain and private-key are required with MUTUAL_TLS");
         }
     }
 

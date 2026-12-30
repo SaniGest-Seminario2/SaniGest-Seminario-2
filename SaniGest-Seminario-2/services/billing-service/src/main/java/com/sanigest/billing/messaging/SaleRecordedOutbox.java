@@ -39,7 +39,7 @@ public class SaleRecordedOutbox {
     /** Call it within the transaction in which {@code invoice} becomes issued, after the flush. */
     public void issued(Invoice invoice) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
-            throw new IllegalStateException("Solo una factura emitida es una venta");
+            throw new IllegalStateException("Only an issued invoice is a sale");
         }
         var lines = invoice.getLines().stream().map(SaleRecordedOutbox::line).toList();
         var data = new SaleRecordedEvent.Data(invoice.getId(), invoice.getCompanyId(), invoice.getNumber(),

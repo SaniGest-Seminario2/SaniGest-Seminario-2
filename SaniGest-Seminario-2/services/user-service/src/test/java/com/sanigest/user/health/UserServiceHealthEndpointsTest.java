@@ -58,7 +58,7 @@ class UserServiceHealthEndpointsTest {
         for (String path : HEALTH_PATHS) {
             String body = get(port, path).body().toLowerCase();
             for (String forbidden : new String[] {"components", "details", "jdbc", "postgres", "password", "token"}) {
-                assertFalse(body.contains(forbidden), path + " expone '" + forbidden + "': " + body);
+                assertFalse(body.contains(forbidden), path + " exposes '" + forbidden + "': " + body);
             }
         }
     }

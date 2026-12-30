@@ -39,7 +39,7 @@ public class PurchaseRecordedOutbox {
     /** Call within the transaction in which {@code purchase} becomes registered, after the flush. */
     public void registered(Purchase purchase) {
         if (purchase.getStatus() != PurchaseStatus.REGISTERED) {
-            throw new IllegalStateException("Solo se publica un documento registrado");
+            throw new IllegalStateException("Only a registered document is published");
         }
         var lines = purchase.getLines().stream().map(PurchaseRecordedOutbox::line).toList();
         var data = new PurchaseRecordedEvent.Data(purchase.getId(), purchase.getCompanyId(), purchase.getNumber(),

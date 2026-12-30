@@ -459,7 +459,7 @@ class CompanyInvitationServiceTest {
         String invitationId = result.invitationId().toString();
         assertEquals(message.eventId(), event.eventId());
         assertEquals(message.eventId().toString(), event.id());
-        assertNotEquals(result.invitationId(), message.eventId(), "El id del evento no es el de la invitación");
+        assertNotEquals(result.invitationId(), message.eventId(), "The event id is not the invitation's");
         assertEquals("company.invitation.created", message.eventType());
         assertEquals(1, message.eventVersion());
         assertEquals("COMPANY_INVITATION", message.aggregateType());

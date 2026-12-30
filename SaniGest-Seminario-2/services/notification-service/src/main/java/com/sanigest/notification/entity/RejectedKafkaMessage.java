@@ -67,7 +67,7 @@ public class RejectedKafkaMessage {
                                           String payloadFingerprint, Instant now) {
         Objects.requireNonNull(metadata, "metadata");
         if (errorCode == null || errorCode.isBlank()) {
-            throw new IllegalArgumentException("errorCode es obligatorio");
+            throw new IllegalArgumentException("errorCode is required");
         }
         var m = new RejectedKafkaMessage();
         m.id = UUID.randomUUID();

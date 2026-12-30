@@ -50,7 +50,7 @@ public class OutboxClaimService {
         this.metrics = metrics;
         this.clock = clock;
         if (workerId == null || workerId.isBlank() || workerId.length() > OutboxEvent.LOCKED_BY_MAX) {
-            throw new IllegalArgumentException("workerId no es válido");
+            throw new IllegalArgumentException("workerId is not valid");
         }
         this.workerId = workerId;
     }
@@ -72,9 +72,9 @@ public class OutboxClaimService {
             int reclaimed = (int) claimed.stream().filter(OutboxClaimedEvent::reclaimedAfterExpiry).count();
             metrics.claimed(claimed.size(), reclaimed);
             if (reclaimed > 0) {
-                log.warn("Outbox: {} eventos recuperados tras vencer su lease (posible publicación duplicada)", reclaimed);
+                log.warn("Outbox: {} events recovered after their lease expired (possible duplicate publication)", reclaimed);
             }
-            log.debug("Outbox: {} eventos reclamados por {}", claimed.size(), workerId);
+            log.debug("Outbox: {} events claimed by {}", claimed.size(), workerId);
         }
         return claimed;
     }
@@ -89,7 +89,7 @@ public class OutboxClaimService {
         for (OutboxStatus status : previous) {
             metrics.failed(status == OutboxStatus.PROCESSING ? "LEASE_EXPIRED_MAX_ATTEMPTS" : OutboxRetryPolicy.MAX_ATTEMPTS_EXCEEDED);
         }
-        log.error("Outbox: {} eventos pasados a FAILED por agotar sus intentos ({} con lease vencido); requieren revisión",
+        log.error("Outbox: {} events moved to FAILED after exhausting their attempts ({} with an expired lease); they need review",
             previous.size(), stale);
     }
 

@@ -42,7 +42,7 @@ async function rejection(store: AppStore, path: string): Promise<ApiError> {
   } catch (error) {
     return apiError(error)
   }
-  throw new Error('se esperaba un error')
+  throw new Error('expected an error')
 }
 
 /** Answers 401 except with the new token; it counts the calls. */
@@ -54,13 +54,13 @@ function protectedEndpoint(path: string, calls: { count: number }) {
 }
 
 describe('baseQuery', () => {
-  it('desenvuelve data en un 200', async () => {
+  it('unwraps data on a 200', async () => {
     server.use(http.get(url('/a'), () => ok({ id: 7 })))
     const result = await get(storeWithToken(), '/a')
     expect(result.data).toEqual({ id: 7 })
   })
 
-  it('envía Authorization solo si hay token', async () => {
+  it('sends Authorization only if there is a token', async () => {
     const seen: (string | null)[] = []
     server.use(http.get(url('/h'), ({ request }) => (seen.push(request.headers.get('Authorization')), ok(null))))
     await get(storeWithToken('abc'), '/h')
@@ -68,7 +68,7 @@ describe('baseQuery', () => {
     expect(seen).toEqual(['Bearer abc', null])
   })
 
-  it('un 400 produce ApiError con fieldErrors', async () => {
+  it('a 400 produces an ApiError with fieldErrors', async () => {
     server.use(http.get(url('/v'), () =>
       HttpResponse.json({ success: false, message: 'Error de validación', data: 'taxId: Es obligatorio' }, { status: 400 })))
     const error = apiError((await get(storeWithToken(), '/v')).error)
@@ -76,7 +76,7 @@ describe('baseQuery', () => {
     expect(error.fieldErrors).toEqual({ taxId: 'Es obligatorio' })
   })
 
-  it('503 con HTML y 504 vacío dan un ApiError genérico', async () => {
+  it('503 with HTML and an empty 504 give a generic ApiError', async () => {
     server.use(
       http.get(url('/html'), () => new HttpResponse('<html>Service Unavailable</html>', { status: 503, headers: { 'Content-Type': 'text/html' } })),
       http.get(url('/empty'), () => new HttpResponse(null, { status: 504 })),
@@ -89,7 +89,7 @@ describe('baseQuery', () => {
     expect(empty).toMatchObject({ status: 504, detail: null })
   })
 
-  it('tras un 401 renueva el token y repite una sola vez', async () => {
+  it('after a 401 it renews the token and repeats only once', async () => {
     const calls = { count: 0 }
     server.use(protectedEndpoint('/p', calls))
     const refresh = vi.fn(async () => 'new')
@@ -102,7 +102,7 @@ describe('baseQuery', () => {
     expect(store.getState().auth.accessToken).toBe('new')
   })
 
-  it('dos 401 concurrentes hacen un solo refresh', async () => {
+  it('two concurrent 401s trigger a single refresh', async () => {
     const calls = { count: 0 }
     server.use(protectedEndpoint('/c1', calls), protectedEndpoint('/c2', calls))
     const refresh = vi.fn(() => new Promise<string>((resolve) => setTimeout(() => resolve('new'), 50)))
@@ -114,7 +114,7 @@ describe('baseQuery', () => {
     expect(r2.data).toEqual({ path: '/c2' })
   })
 
-  it('si el refresh devuelve null expira la sesión sin repetir', async () => {
+  it('if the refresh returns null the session expires without repeating', async () => {
     const calls = { count: 0 }
     server.use(protectedEndpoint('/x', calls))
     setRefreshHandler(async () => null)
@@ -126,7 +126,7 @@ describe('baseQuery', () => {
     expect(store.getState().auth).toEqual({ accessToken: null, status: 'expired' })
   })
 
-  it('N peticiones con 401 y refresh fallido: un refresh y una llamada por petición', async () => {
+  it('N requests with 401 and a failed refresh: one refresh and one call per request', async () => {
     const paths = ['/n1', '/n2', '/n3', '/n4', '/n5']
     const calls: Record<string, number> = {}
     server.use(...paths.map((path) => http.get(url(path), () => {
@@ -142,15 +142,15 @@ describe('baseQuery', () => {
     expect(Object.values(calls)).toEqual([1, 1, 1, 1, 1])
   })
 
-  it('si el refresh lanza también expira la sesión', async () => {
+  it('if the refresh throws the session also expires', async () => {
     server.use(protectedEndpoint('/t', { count: 0 }))
-    setRefreshHandler(async () => { throw new Error('keycloak caído') })
+    setRefreshHandler(async () => { throw new Error('keycloak down') })
     const store = storeWithToken()
     expect((await rejection(store, '/t')).status).toBe(401)
     await vi.waitFor(() => expect(store.getState().auth.status).toBe('expired'))
   })
 
-  it('un 403 no dispara refresh ni cierra la sesión', async () => {
+  it('a 403 neither triggers a refresh nor closes the session', async () => {
     server.use(http.get(url('/f'), () =>
       HttpResponse.json({ success: false, message: 'No se pudo procesar la solicitud', data: null }, { status: 403 })))
     const refresh = vi.fn(async () => 'new')
@@ -161,7 +161,7 @@ describe('baseQuery', () => {
     expect(store.getState().auth).toEqual({ accessToken: 'old', status: 'authenticated' })
   })
 
-  it('una mutación con 504 se llama una sola vez y es escritura incierta', async () => {
+  it('a mutation with 504 is called only once and is an uncertain write', async () => {
     let calls = 0
     server.use(http.post(url('/w'), () => (calls++, new HttpResponse(null, { status: 504 }))))
     const result = await storeWithToken().dispatch(testApi.endpoints.testPost.initiate('/w'))
@@ -171,7 +171,7 @@ describe('baseQuery', () => {
 })
 
 describe('store', () => {
-  it('companySelected vacía la caché de baseApi', async () => {
+  it('companySelected clears the baseApi cache', async () => {
     server.use(http.get(url('/cached'), () => ok(1)))
     const store = storeWithToken()
     await get(store, '/cached')
@@ -184,11 +184,11 @@ describe('store', () => {
 })
 
 describe('companyPath', () => {
-  it.each([0, -1, 1.5])('lanza con %s', (id) => {
+  it.each([0, -1, 1.5])('throws with %s', (id) => {
     expect(() => companyPath(id, '/customers')).toThrow()
   })
 
-  it('construye la ruta', () => {
+  it('builds the path', () => {
     expect(companyPath(1, '/customers')).toBe('/companies/1/customers')
     expect(companyPath(1, 'members/me')).toBe('/companies/1/members/me')
   })

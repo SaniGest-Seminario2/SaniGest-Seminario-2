@@ -33,22 +33,22 @@ public class ConfiguredInvitationEncryptionKeyProvider implements InvitationEncr
         String keyId = properties.keyId();
         if (keyId == null || !KEY_ID.matcher(keyId).matches()) {
             throw new IllegalStateException(
-                "INVITATION_ENCRYPTION_KEY_ID debe tener entre 1 y 64 caracteres [A-Za-z0-9._-]");
+                "INVITATION_ENCRYPTION_KEY_ID must have between 1 and 64 characters [A-Za-z0-9._-]");
         }
         String encoded = properties.key();
         if (encoded == null || encoded.isBlank()) {
-            throw new IllegalStateException("INVITATION_ENCRYPTION_KEY no está configurada");
+            throw new IllegalStateException("INVITATION_ENCRYPTION_KEY is not configured");
         }
         byte[] material;
         try {
             material = Base64.getDecoder().decode(encoded.strip());
         } catch (IllegalArgumentException e) {
             // Without the value or the cause: they could contain part of the key.
-            throw new IllegalStateException("INVITATION_ENCRYPTION_KEY no es Base64 válido");
+            throw new IllegalStateException("INVITATION_ENCRYPTION_KEY is not valid Base64");
         }
         try {
             if (material.length != InvitationTokenCipher.KEY_BYTES) {
-                throw new IllegalStateException("INVITATION_ENCRYPTION_KEY debe decodificar exactamente 32 bytes");
+                throw new IllegalStateException("INVITATION_ENCRYPTION_KEY must decode to exactly 32 bytes");
             }
             this.activeKey = new InvitationEncryptionKey(keyId, new SecretKeySpec(material, "AES"));
         } finally {

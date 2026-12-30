@@ -36,7 +36,7 @@ class DecryptedInvitationTokenTest {
             assertEquals("DecryptedInvitationToken[REDACTED]", t.toString());
             assertEquals("DecryptedInvitationToken[REDACTED]", String.valueOf(t));
             t.withToken(chars -> {
-                assertEquals("[REDACTED]", chars.toString(), "la vista tampoco se convierte en String");
+                assertEquals("[REDACTED]", chars.toString(), "the view is not converted to a String either");
                 assertEquals("x[REDACTED]", "x" + chars);
                 return null;
             });
@@ -70,7 +70,7 @@ class DecryptedInvitationTokenTest {
         t.close();
         assertTrue(t.closed());
         for (byte b : owned) {
-            assertEquals(0, b, "el arreglo administrado queda en ceros");
+            assertEquals(0, b, "the managed array is zeroed");
         }
         assertThrows(IllegalStateException.class, () -> t.withToken(c -> c));
         assertThrows(IllegalStateException.class, t::length);
@@ -97,9 +97,9 @@ class DecryptedInvitationTokenTest {
             assertNotEquals(byte[].class, m.getReturnType(), m.getName());
             assertNotEquals(char[].class, m.getReturnType(), m.getName());
             if (m.getReturnType() == String.class) {
-                assertEquals("toString", m.getName(), "el único String es el redactado");
+                assertEquals("toString", m.getName(), "the only String is the redacted one");
             }
-            assertFalse(m.getName().startsWith("get"), "sin getters de JavaBean: " + m.getName());
+            assertFalse(m.getName().startsWith("get"), "no JavaBean getters: " + m.getName());
         }
         // Non-public constructor: only the decryption service creates instances.
         for (var c : DecryptedInvitationToken.class.getDeclaredConstructors()) {

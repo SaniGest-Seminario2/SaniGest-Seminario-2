@@ -173,7 +173,7 @@ class InvitationDecryptionKafkaIntegrationTest {
         String companyStoredHash = InvitationEventFixtures.sha256Hex(f.rawToken());
 
         send(f.json(), f.eventId());
-        await("offset confirmado", () -> committed() == 1);
+        await("offset committed", () -> committed() == 1);
 
         UUID notificationId = notificationId(f.eventId());
         // TC-03: the material read from PostgreSQL (jsonb) is exactly what was published.
@@ -191,7 +191,7 @@ class InvitationDecryptionKafkaIntegrationTest {
         }
         assertTokenNeverPersisted(f.rawToken());
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM notifications WHERE id = ?", String.class, notificationId),
-            "el descifrado no cambia estados");
+            "decryption does not change statuses");
         verifyNoInteractions(mailSender);
     }
 
@@ -201,17 +201,17 @@ class InvitationDecryptionKafkaIntegrationTest {
     void tc02DuplicateEventKeepsTheOriginalPayloadAndMaterial() throws Exception {
         Fixture f = fresh();
         send(f.json(), f.eventId());
-        await("primer offset", () -> committed() == 1);
+        await("first offset", () -> committed() == 1);
         UUID notificationId = notificationId(f.eventId());
         var before = jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads");
 
         send(f.json(), f.eventId());
-        await("segundo offset", () -> committed() == 2);
+        await("second offset", () -> committed() == 2);
 
         assertEquals(1, count("notifications"));
         assertEquals(1, count("notification_payloads"));
         assertEquals(before, jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads"),
-            "el payload no se reemplaza");
+            "the payload is not replaced");
         try (var token = resolver.resolveInvitationToken(notificationId, null)) {
             assertEquals(f.rawToken(), read(token));
         }
@@ -230,7 +230,7 @@ class InvitationDecryptionKafkaIntegrationTest {
             token.put("ciphertext", Base64.getEncoder().encodeToString(ct));
         });
         send(tampered, f.eventId());
-        await("offset confirmado", () -> committed() == 1);
+        await("offset committed", () -> committed() == 1);
         // The consumer's structural validation accepts it: it does not prove authenticity.
         assertEquals("PROCESSED", jdbc.queryForObject("SELECT status FROM inbox_events WHERE event_id = ?", String.class, f.eventId()));
 
@@ -250,7 +250,7 @@ class InvitationDecryptionKafkaIntegrationTest {
             now.minus(Duration.ofHours(3)), now.minus(Duration.ofHours(1)), InvitationEventFixtures.TEST_KEY_ID,
             InvitationEventFixtures.TEST_KEY);
         send(late.json(), late.eventId());
-        await("offset confirmado", () -> committed() == 1);
+        await("offset committed", () -> committed() == 1);
         UUID expiredId = notificationId(late.eventId());
         assertEquals(0, count("notification_payloads"));
         assertEquals(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE, assertThrows(InvitationDecryptionException.class,
@@ -259,7 +259,7 @@ class InvitationDecryptionKafkaIntegrationTest {
         // b) Valid on arrival, expired when decryption is attempted.
         Fixture f = fresh();
         send(f.json(), f.eventId());
-        await("segundo offset", () -> committed() == 2);
+        await("second offset", () -> committed() == 2);
         var later = new NotificationSecretResolver(notifications, payloads, transactionManager,
             new InvitationTokenDecryptionService(ConfiguredDecryptionKeyProvider.from(decryptionProperties),
                 new InvitationDecryptionMetrics(new SimpleMeterRegistry())),
@@ -275,7 +275,7 @@ class InvitationDecryptionKafkaIntegrationTest {
     void tc05AfterARestartWithTheSameKeysTheSecretIsStillRecoverable() throws Exception {
         Fixture f = fresh();
         send(f.json(), f.eventId());
-        await("offset confirmado", () -> committed() == 1);
+        await("offset committed", () -> committed() == 1);
         UUID notificationId = notificationId(f.eventId());
 
         // Simulated restart of the component: new provider and resolver built from the same configuration (same
@@ -336,7 +336,7 @@ class InvitationDecryptionKafkaIntegrationTest {
     private static void await(String what, Check check) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!check.ok()) {
-            if (System.nanoTime() > deadline) fail("no se alcanzó: " + what);
+            if (System.nanoTime() > deadline) fail("not reached: " + what);
             Thread.sleep(50);
         }
     }

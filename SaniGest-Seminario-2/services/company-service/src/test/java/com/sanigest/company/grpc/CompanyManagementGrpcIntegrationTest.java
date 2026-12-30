@@ -199,7 +199,7 @@ class CompanyManagementGrpcIntegrationTest {
 
         var me = call(owner, client::getMyMembership,
             GetMyMembershipRequest.newBuilder().setCompanyId(company.getId()).build());
-        assertEquals(owner.id.toString(), me.getUserId(), "UUID interno de User Service, no el sub de Keycloak");
+        assertEquals(owner.id.toString(), me.getUserId(), "Internal UUID from User Service, not the Keycloak sub");
 
         var permissions = call(owner, client::getMyPermissions,
             GetMyPermissionsRequest.newBuilder().setCompanyId(company.getId()).build());
@@ -265,7 +265,7 @@ class CompanyManagementGrpcIntegrationTest {
 
         var page = call(owner, client::listMembers,
             ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
-        assertEquals(1, page.getPage().getTotalElements(), "La baja no aparece por defecto");
+        assertEquals(1, page.getPage().getTotalElements(), "The removed member does not appear by default");
         assertEquals(20, page.getPage().getSize());
     }
 
@@ -318,7 +318,7 @@ class CompanyManagementGrpcIntegrationTest {
 
         var page = call(owner, client::listMembers, ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
         assertEquals(1, page.getMembersCount());
-        assertFalse(page.getMembers(0).hasEmail(), "Sin User Service el listado sigue, sin perfil");
+        assertFalse(page.getMembers(0).hasEmail(), "Without User Service the list goes on, without a profile");
 
         assertEquals(Status.Code.UNAVAILABLE, failure(owner, client::listMembers,
             ListMembersRequest.newBuilder().setCompanyId(company.getId()).setQuery("owner").build()).getCode());
@@ -364,7 +364,7 @@ class CompanyManagementGrpcIntegrationTest {
         var recipient = user("nuevo");
         users.put(recipient.token, users.get(recipient.token).toBuilder().setEmail("nuevo@example.com").build());
         var mine = call(recipient, client::listMyInvitations, ListMyInvitationsRequest.getDefaultInstance());
-        assertEquals(0, mine.getInvitationsCount(), "Una invitación revocada ya no se muestra");
+        assertEquals(0, mine.getInvitationsCount(), "A revoked invitation is no longer shown");
     }
 
     @Test
@@ -436,10 +436,10 @@ class CompanyManagementGrpcIntegrationTest {
         var saved = call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0).build());
         assertEquals(1, saved.getVersion());
         assertEquals("16.00", saved.getFiscal().getItbisRate());
-        assertEquals(List.of("B01", "B02"), saved.getFiscal().getEnabledReceiptTypesList(), "orden estable, sin repetidos");
+        assertEquals(List.of("B01", "B02"), saved.getFiscal().getEnabledReceiptTypesList(), "stable order, without repeats");
         assertEquals(45, saved.getFinance().getDefaultCreditTermDays());
         assertTrue(saved.getInventory().getLowStockAlert());
-        assertEquals(owner.id.toString(), saved.getUpdatedBy(), "UUID interno del JWT, nunca del mensaje");
+        assertEquals(owner.id.toString(), saved.getUpdatedBy(), "Internal UUID from the JWT, never from the message");
         assertTrue(saved.hasUpdatedAt());
 
         var read = call(owner, client::getCompanySettings,
@@ -490,7 +490,7 @@ class CompanyManagementGrpcIntegrationTest {
             .setMonth(lastMonth.toString()).setReason(" Faltó una compra ").build());
         assertEquals(lastMonth.atDay(1).minusDays(1).toString(), reopened.getClosedThrough());
         assertEquals("Faltó una compra", reopened.getEvents(0).getReason());
-        assertEquals("", reopened.getEvents(0).getActorName(), "sin User Service, el cierre funciona sin nombres");
+        assertEquals("", reopened.getEvents(0).getActorName(), "without User Service, closing works without names");
 
         var shape = failure(owner, client::reopenMonth,
             ReopenMonthRequest.newBuilder().setCompanyId(company).setMonth("2026-13").setReason("ya").build());
@@ -548,7 +548,7 @@ class CompanyManagementGrpcIntegrationTest {
                 "documents.quotePrefix: Solo letras mayúsculas, números y guion",
                 "documents.receiptPrefix: Es obligatorio",
                 "documents.invoiceFooter: Debe tener como máximo 300 caracteres")) {
-            assertTrue(details.contains(expected), () -> "Falta «" + expected + "» en: " + details);
+            assertTrue(details.contains(expected), () -> "Missing «" + expected + "» in: " + details);
         }
 
         var missingSection = failure(owner, client::updateCompanySettings,
@@ -611,7 +611,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals("COT-", defaults.getQuotePrefix());
         assertEquals("REC-", defaults.getReceiptPrefix());
         assertTrue(defaults.getShowContact());
-        assertEquals(0, defaults.getEnabledReceiptTypesCount(), "vacío: todos");
+        assertEquals(0, defaults.getEnabledReceiptTypesCount(), "empty: all");
         assertTrue(defaults.getCollectionReminders());
         assertTrue(defaults.getBankReconciliation());
 

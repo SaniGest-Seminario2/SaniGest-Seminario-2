@@ -108,12 +108,12 @@ class CompanyInvitationEmailRendererTest {
 
         assertEquals(consumed.notification().getId(), email.notificationId());
         assertEquals("Has sido invitado a Comercial del Caribe SRL en SaniGest", email.subject());
-        assertEquals("ana.perez+ventas@example.com", email.recipient(), "Notification.recipient canónico");
+        assertEquals("ana.perez+ventas@example.com", email.recipient(), "canonical Notification.recipient");
         String html = email.htmlBody();
         String text = email.textBody();
         assertTrue(html.contains("Comercial del Caribe SRL") && text.contains("Comercial del Caribe SRL"));
         assertTrue(html.contains(">Contador</span>") && text.contains("Rol asignado: Contador"));
-        assertFalse(html.contains("ACCOUNTANT") || text.contains("ACCOUNTANT"), "sin nombres internos de enums");
+        assertFalse(html.contains("ACCOUNTANT") || text.contains("ACCOUNTANT"), "no internal enum names");
         assertTrue(html.contains(EXPECTED_EXPIRATION) && text.contains(EXPECTED_EXPIRATION));
         assertTrue(html.contains("ana.perez+ventas@example.com") && text.contains("ana.perez+ventas@example.com"));
 
@@ -131,7 +131,7 @@ class CompanyInvitationEmailRendererTest {
         String token = fragment.substring(fragment.indexOf("&token=") + "&token=".length());
         assertEquals(fixture.rawToken(), token);
         assertEquals(InvitationEventFixtures.sha256Hex(fixture.rawToken()), InvitationEventFixtures.sha256Hex(token),
-            "coincide con el tokenHash que guardó Company Service");
+            "matches the tokenHash stored by Company Service");
     }
 
     @Test
@@ -161,7 +161,7 @@ class CompanyInvitationEmailRendererTest {
         assertTrue(email.htmlBody().contains(expiration));
         assertTrue(email.textBody().contains("Assigned role: Accountant"));
         assertTrue(email.htmlBody().contains("<html lang=\"en\">"));
-        assertTrue(email.textBody().contains(fixture.rawToken()), "el idioma no forma parte del AAD del token");
+        assertTrue(email.textBody().contains(fixture.rawToken()), "the language is not part of the token's AAD");
         String visible = email.subject() + email.textBody() + email.htmlBody();
         for (String spanish : List.of("invitación", "empresa", "correo", "Hola", "enlace")) {
             assertFalse(visible.contains(spanish), spanish);
@@ -185,8 +185,8 @@ class CompanyInvitationEmailRendererTest {
         assertFailure(RenderingFailure.NOTIFICATION_EXPIRED, () -> renderer(EXPIRES.plusSeconds(1), spy).render(data(), null));
         verifyNoInteractions(spy);
         assertTrue(renderer(EXPIRES.minusNanos(1000), spy).render(data(), null).textBody().contains(fixture.rawToken()),
-            "un microsegundo antes sigue vigente");
-        assertEquals(NotificationStatus.PENDING, consumed.notification().getStatus(), "el renderer no la marca EXPIRED");
+            "one microsecond earlier it is still valid");
+        assertEquals(NotificationStatus.PENDING, consumed.notification().getStatus(), "the renderer does not mark it EXPIRED");
     }
 
     @Test
@@ -298,7 +298,7 @@ class CompanyInvitationEmailRendererTest {
         var spyTemplates = spy(templates);
         assertFailure(RenderingFailure.INVALID_INVITATION_LINK,
             () -> renderer(NOW, TemplateTestSupport.properties(), failingLinks, spyTemplates).render(data(), null));
-        assertTrue(seen.get().closed(), "el token se cierra aunque falle el enlace");
+        assertTrue(seen.get().closed(), "the token is closed even if the link fails");
         verifyNoInteractions(spyTemplates);
     }
 
@@ -355,7 +355,7 @@ class CompanyInvitationEmailRendererTest {
         assertEquals(NotificationStatus.PENDING, n.getStatus());
         assertEquals(0, n.getAttempts());
         assertNull(n.getSentAt());
-        assertTrue(consumed.payload().hasProtectedData(), "el material cifrado no se toca");
+        assertTrue(consumed.payload().hasProtectedData(), "the encrypted material is not touched");
         // Without dependencies on SMTP, Kafka, Company/User Service or memberships in the renderer.
         for (var field : CompanyInvitationEmailRenderer.class.getDeclaredFields()) {
             String type = field.getType().getName();
@@ -369,9 +369,9 @@ class CompanyInvitationEmailRendererTest {
         var tokenTracking = spyResolver();
         renderer(NOW, tokenTracking, trackingLinks()).render(data(), null);
         assertEquals(1, issuedTokens.size());
-        assertTrue(issuedTokens.get(0).closed(), "token cerrado tras construir el enlace");
+        assertTrue(issuedTokens.get(0).closed(), "token closed after building the link");
         assertEquals(1, issuedLinks.size());
-        assertTrue(issuedLinks.get(0).closed(), "enlace cerrado tras renderizar");
+        assertTrue(issuedLinks.get(0).closed(), "link closed after rendering");
     }
 
     @Test
@@ -383,9 +383,9 @@ class CompanyInvitationEmailRendererTest {
         for (ILoggingEvent event : logs.list) {
             String line = event.getFormattedMessage();
             for (String secret : new String[] {fixture.rawToken(), link, "ana.perez", "Comercial del Caribe", "<html", "Hola,"}) {
-                assertFalse(line.contains(secret), "log con dato sensible: " + secret);
+                assertFalse(line.contains(secret), "log with sensitive data: " + secret);
             }
-            assertNull(event.getThrowableProxy(), "sin trazas con contenido");
+            assertNull(event.getThrowableProxy(), "no traces with content");
         }
         assertFalse(email.toString().contains(fixture.rawToken()));
         registry.getMeters().forEach(m -> m.getId().getTags().forEach(tag -> {
@@ -403,7 +403,7 @@ class CompanyInvitationEmailRendererTest {
         consumed = ConsumedInvitations.consume(withCompanyName(fixture.json(), name), NOW);
         stack(consumed, InvitationEventFixtures.TEST_KEY_ID, InvitationEventFixtures.TEST_KEY_BASE64);
         RenderedEmail email = renderer(NOW).render(data(), null);
-        assertEquals("Has sido invitado a " + name + " en SaniGest", email.subject(), "el asunto es texto, no HTML");
+        assertEquals("Has sido invitado a " + name + " en SaniGest", email.subject(), "the subject is text, not HTML");
         assertTrue(email.htmlBody().contains("Ñandú &amp; &quot;Hermanos&quot; &lt;Distribuciones&gt; &#39;Caribe&#39; — 東京"));
         assertFalse(email.htmlBody().contains("<Distribuciones>"));
         assertTrue(email.textBody().contains(name));

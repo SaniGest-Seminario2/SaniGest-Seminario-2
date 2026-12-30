@@ -46,7 +46,7 @@ public class CompanyInvitationClosedEventHandler implements IncomingEventHandler
         boolean recorded = obsolescence.recordClosure(data.invitationId(), data.companyId(), data.reason().name(),
             event.occurredAt(), event.eventId(), now);
         int cancelled = obsolescence.cancelAll(data.invitationId(), InvitationObsolescenceRepository.CLOSED, now);
-        log.info("Invitación cerrada: invitationId={}, reason={}, cierreNuevo={}, correosCancelados={}",
+        log.info("Invitation closed: invitationId={}, reason={}, newClosure={}, cancelledEmails={}",
             data.invitationId(), data.reason(), recorded, cancelled);
     }
 }

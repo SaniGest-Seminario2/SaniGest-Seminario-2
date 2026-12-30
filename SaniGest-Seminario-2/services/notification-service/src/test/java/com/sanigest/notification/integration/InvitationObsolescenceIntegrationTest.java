@@ -117,7 +117,7 @@ class InvitationObsolescenceIntegrationTest {
 
     private ClaimedNotification claimOne() {
         List<ClaimedNotification> claimed = claim(1);
-        assertEquals(1, claimed.size(), "una notificación reclamada");
+        assertEquals(1, claimed.size(), "one notification claimed");
         return claimed.getFirst();
     }
 
@@ -148,7 +148,7 @@ class InvitationObsolescenceIntegrationTest {
 
         assertEquals(new Row("CANCELLED", InvitationObsolescenceRepository.CLOSED, false), row(late.eventId()));
         assertTrue(claim(10).isEmpty(),
-            "nada queda disponible para enviar");
+            "nothing is left available to send");
     }
 
     @Test
@@ -200,7 +200,7 @@ class InvitationObsolescenceIntegrationTest {
 
         assertEquals("CANCELLED", row(mail.eventId()).status());
         assertFalse(started(claimed),
-            "el inicio de SMTP se rechaza: la reclamación ya no es la vigente");
+            "starting SMTP is rejected: the claim is no longer the current one");
     }
 
     @Test
@@ -239,9 +239,9 @@ class InvitationObsolescenceIntegrationTest {
         boolean started = send.get(30, TimeUnit.SECONDS);
         String status = row(mail.eventId()).status();
         if (started) {
-            assertEquals("PROCESSING", status, "SMTP empezó antes: no se cancela");
+            assertEquals("PROCESSING", status, "SMTP started earlier: it is not cancelled");
         } else {
-            assertEquals("CANCELLED", status, "el cierre ganó: no se envía");
+            assertEquals("CANCELLED", status, "the closure won: it is not sent");
         }
     }
 

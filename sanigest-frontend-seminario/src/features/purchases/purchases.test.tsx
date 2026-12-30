@@ -114,11 +114,11 @@ const valueOf = (label: string) => screen.getByText(label, { selector: 'small' }
 const totalOf = (label: string) => within(screen.getByLabelText('Totales')).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
 const line = (n: number) => screen.getByRole('group', { name: `Artículo ${n}` })
 
-describe('listado', () => {
+describe('list', () => {
   const rowOf = async (text: string) => (await screen.findByRole('cell', { name: text })).closest('tr') as HTMLElement
   const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(0, 8).map((td) => td.textContent)
 
-  it('encabezado, menú, seis indicadores, filtros y columnas de la maqueta', async () => {
+  it('header, menu, six indicators, filters and columns from the mockup', async () => {
     setup('/purchases')
     await screen.findByRole('table')
     expect(screen.getByRole('heading', { level: 1, name: 'Compras y gastos' })).toBeTruthy()
@@ -139,7 +139,7 @@ describe('listado', () => {
     expect(screen.getByText('Mostrando 12 de 12 registros')).toBeTruthy()
   })
 
-  it('filas: la primera línea y "+N", saldo y estado; "Ver detalle" lleva a la ficha', async () => {
+  it('rows: the first line and "+N", balance and status; "Ver detalle" leads to the detail page', async () => {
     const { router } = setup('/purchases')
     expect(cells(await rowOf('CMP-000001')))
       .toEqual(['CMP-000001', 'Papel bond A4', 'OfiCentro Dominicana', '03/11/2026', 'Compra', 'RD$ 2,950.00', 'RD$ 0.00', 'Pagado'])
@@ -150,7 +150,7 @@ describe('listado', () => {
     expect(router.state.location.pathname).toBe(FIRST)
   })
 
-  it('los filtros van a la URL y recalculan los indicadores; Desde > Hasta no consulta', async () => {
+  it('filters go to the URL and recalculate the indicators; Desde > Hasta does not query', async () => {
     const { router } = setup('/purchases')
     await screen.findByRole('table')
     await userEvent.selectOptions(select('Tipo'), 'Gasto')
@@ -169,7 +169,7 @@ describe('listado', () => {
     expect(new URLSearchParams(router.state.location.search).get('to')).toBe('2026-12-01')
   })
 
-  it('búsqueda con debounce en ?q= y vacío "No hay operaciones para mostrar"', async () => {
+  it('debounced search in ?q= and empty "No hay operaciones para mostrar"', async () => {
     const { router } = setup('/purchases?q=electricidad')
     expect(await screen.findByRole('cell', { name: 'Factura de electricidad de noviembre' })).toBeTruthy()
     expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('electricidad')
@@ -180,33 +180,33 @@ describe('listado', () => {
     expect(screen.getByText('Mostrando 0 de 0 registros')).toBeTruthy()
   })
 
-  it('solo con PURCHASES_READ no hay "+ Registrar compra o gasto"', async () => {
+  it('with only PURCHASES_READ there is no "+ Registrar compra o gasto"', async () => {
     setup('/purchases', { permissions: ['PURCHASES_READ'] })
     await screen.findByRole('table')
     expect(screen.queryByRole('link', { name: '+ Registrar compra o gasto' })).toBeNull()
   })
 })
 
-describe('acceso', () => {
-  it('sin VITE_FEATURE_PURCHASES las rutas no existen ni está en el menú', async () => {
+describe('access', () => {
+  it('without VITE_FEATURE_PURCHASES the routes do not exist and it is not in the menu', async () => {
     vi.stubEnv('VITE_FEATURE_PURCHASES', 'false')
     setup('/purchases')
     expect(await screen.findByText('Página no encontrada')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Compras y gastos' })).toBeNull()
   })
 
-  it('sin PURCHASES_READ: sin acceso; sin PURCHASES_CREATE no se abre el alta', async () => {
+  it('without PURCHASES_READ: no access; without PURCHASES_CREATE the creation form does not open', async () => {
     setup('/purchases', { permissions: ['COMPANY_READ'] })
     expect(await screen.findByText(/no tienes acceso|sin acceso/i)).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Compras y gastos' })).toBeNull()
   })
 
-  it('el menú muestra Compras y gastos con PURCHASES_READ', async () => {
+  it('the menu shows Compras y gastos with PURCHASES_READ', async () => {
     setup('/purchases', { permissions: ['PURCHASES_READ'] })
     expect(await screen.findByRole('link', { name: 'Compras y gastos' })).toBeTruthy()
   })
 
-  it('solo con EXPENSES_READ también hay acceso, y el filtro "Tipo" solo ofrece gastos', async () => {
+  it('with only EXPENSES_READ there is access too, and the "Tipo" filter only offers expenses', async () => {
     setup('/purchases', { permissions: ['EXPENSES_READ'] })
     expect(await screen.findByRole('link', { name: 'Compras y gastos' })).toBeTruthy()
     await screen.findByRole('table')
@@ -215,7 +215,7 @@ describe('acceso', () => {
     expect(labels).toEqual(['Todas las operaciones', 'Gasto'])
   })
 
-  it('por rol: indicadores de los tipos legibles y un tipo no permitido en la URL se descarta', async () => {
+  it('by role: indicators of the readable types, and a disallowed type in the URL is discarded', async () => {
     const MANAGER = ['PURCHASES_READ', 'PURCHASES_CREATE', 'PURCHASES_UPDATE', 'SUPPLIERS_READ', 'PRODUCTS_READ']
     const VIEWER = ['PURCHASES_READ', 'EXPENSES_READ', 'SUPPLIERS_READ', 'PRODUCTS_READ']
     const types: (string | null)[] = []
@@ -233,13 +233,13 @@ describe('acceso', () => {
     expect(screen.queryByRole('link', { name: '+ Registrar compra o gasto' })).toBeNull()
   })
 
-  it('sin PRODUCTS_READ no se ofrece "Compra" en el alta', async () => {
+  it('without PRODUCTS_READ "Compra" is not offered in the creation form', async () => {
     setup('/purchases/new', { permissions: ALL.filter((p) => p !== 'PRODUCTS_READ') })
     const type = await screen.findByRole('combobox', { name: 'Tipo de operación' }) as HTMLSelectElement
     expect(Array.from(type.options).map((o) => o.value)).toEqual(['EXPENSE', 'ASSET'])
   })
 
-  it('con solo EXPENSES_CREATE el alta abre como gasto y no ofrece compras ni activos', async () => {
+  it('with only EXPENSES_CREATE the creation form opens as an expense and offers neither purchases nor assets', async () => {
     setup({ pathname: '/purchases/new', state: { from: '/purchases' } }, { permissions: ACCOUNTANT })
     await screen.findByRole('heading', { name: 'Registrar compra o gasto' })
     const type = await screen.findByRole('combobox', { name: 'Tipo de operación' }) as HTMLSelectElement
@@ -247,7 +247,7 @@ describe('acceso', () => {
     expect(Array.from(type.options).map((o) => o.value)).toEqual(['EXPENSE'])
   })
 
-  it('"Editar" depende del permiso del tipo: un contador edita gastos pero no compras', async () => {
+  it('"Editar" depends on the type\'s permission: an accountant edits expenses but not purchases', async () => {
     setup(EXPENSE_DRAFT, { permissions: ACCOUNTANT })
     await screen.findByRole('heading', { name: /^CMP-000012/ })
     expect(screen.getByRole('link', { name: 'Editar' })).toBeTruthy()
@@ -258,7 +258,7 @@ describe('acceso', () => {
   })
 })
 
-describe('formulario', () => {
+describe('form', () => {
   async function openNew(options?: Parameters<typeof setup>[1]) {
     const view = setup({ pathname: '/purchases/new', state: { from: '/purchases' } }, options)
     await screen.findByRole('heading', { name: 'Registrar compra o gasto' })
@@ -274,7 +274,7 @@ describe('formulario', () => {
     await userEvent.selectOptions(select(/^Cuenta\*?$/), 'Caja chica')
   }
 
-  it('estructura de la maqueta, hoy por defecto, costo propuesto del catálogo y totales', async () => {
+  it('mockup structure, today by default, cost proposed from the catalog and totals', async () => {
     await openNew()
     expect(optionsOf(select(/^Tipo de operación/))).toEqual(['Compra de mercancía o suministros', 'Gasto operativo', 'Adquisición de activos'])
     expect(field(/^Fecha del documento/).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -298,7 +298,7 @@ describe('formulario', () => {
     expect(totalOf('Total')).toBe('RD$ 2,655.00')
   })
 
-  it('agregar y quitar artículos; sin ninguno no se guarda', async () => {
+  it('add and remove items; without any it is not saved', async () => {
     const { writes } = await openNew()
     await fillPurchase()
     await userEvent.click(button('+ Agregar artículo'))
@@ -312,7 +312,7 @@ describe('formulario', () => {
     expect(writes).toHaveLength(0)
   })
 
-  it('cambiar de tipo con artículos pide confirmación y descarta lo anterior', async () => {
+  it('changing the type with items asks for confirmation and discards the previous data', async () => {
     const { writes } = await openNew()
     await fillPurchase()
     await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
@@ -343,7 +343,7 @@ describe('formulario', () => {
     expect(writes).toHaveLength(0)
   })
 
-  it('gasto: el tipo de gasto sigue a la categoría y se separan bienes y servicios', async () => {
+  it('expense: the expense type follows the category, and goods and services are separated', async () => {
     const { writes } = await openNew()
     expect(select(/^Tipo de gasto/).value).toBe('COST_OF_SALES')
     expect(screen.queryByLabelText(/^Qué se compró/)).toBeNull()
@@ -373,7 +373,7 @@ describe('formulario', () => {
     expect(totalOf('Servicios sin ITBIS')).toBe('RD$ 700.00')
   })
 
-  it('propina legal y destino del ITBIS: suman al total, se guardan y la ficha y la nota los tienen en cuenta', async () => {
+  it('legal tip and ITBIS destination: they add to the total, are saved, and the detail page and the note take them into account', async () => {
     const { writes } = await openNew()
     await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
     await userEvent.selectOptions(select(/^Proveedor/), 'OfiCentro Dominicana')
@@ -427,7 +427,7 @@ describe('formulario', () => {
     expect(row.getByText('Propina legal RD$ 50.00')).toBeTruthy()
   })
 
-  it('gasto de contado con retención: solo se envía al registrar, y la ficha la muestra', async () => {
+  it('cash expense with withholding: only sent on registering, and the detail page shows it', async () => {
     vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
     const { writes } = await openNew({ permissions: [...ALL, 'PAYABLES_READ'] })
     await userEvent.selectOptions(select(/^Tipo de operación/), 'Gasto operativo')
@@ -451,7 +451,7 @@ describe('formulario', () => {
     expect(valueOf('Pagado')).toBe('RD$ 1,180.00')
   })
 
-  it('las retenciones no se ofrecen a crédito ni sin acceso a Cuentas por pagar', async () => {
+  it('withholdings are not offered on credit or without access to payables', async () => {
     vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
     await openNew({ permissions: [...ALL, 'PAYABLES_READ'] })
     expect(screen.getByLabelText('Retener impuestos al proveedor')).toBeTruthy()
@@ -462,7 +462,7 @@ describe('formulario', () => {
     expect(screen.queryByLabelText('Retener impuestos al proveedor')).toBeNull()
   })
 
-  it('crédito: vencimiento propuesto con el plazo de la configuración y el aviso de Cuentas por pagar', async () => {
+  it("credit: due date proposed from the settings' term and the payables notice", async () => {
     await openNew()
     await userEvent.clear(field(/^Fecha del documento/))
     await userEvent.type(field(/^Fecha del documento/), '2026-12-15')
@@ -471,7 +471,7 @@ describe('formulario', () => {
     expect(screen.getByText(CREDIT_NOTICE)).toBeTruthy()
   })
 
-  it('NCF inválido y vencimiento anterior no se envían', async () => {
+  it('an invalid NCF and an earlier due date are not sent', async () => {
     const { writes } = await openNew()
     await fillPurchase()
     await userEvent.type(field(/^NCF o e-NCF/), 'B01123')
@@ -484,7 +484,7 @@ describe('formulario', () => {
     expect(writes).toHaveLength(0)
   })
 
-  it('"Guardar borrador" guarda sin preguntar; con doble clic, una sola petición', async () => {
+  it('"Guardar borrador" saves without asking; with a double click, a single request', async () => {
     const { writes, router } = await openNew()
     await fillPurchase()
     await userEvent.dblClick(button('Guardar borrador'))
@@ -498,7 +498,7 @@ describe('formulario', () => {
     expect(screen.getAllByText('Borrador').length).toBeGreaterThan(0)
   })
 
-  it('registrar exige NCF y costo mayor que 0; un borrador puede dejarlos pendientes', async () => {
+  it('registering requires NCF and cost greater than 0; a draft may leave them pending', async () => {
     const { writes } = await openNew()
     await fillPurchase()
     await userEvent.clear(within(line(1)).getByLabelText(/^Costo unitario/))
@@ -513,7 +513,7 @@ describe('formulario', () => {
     expect(writes[0].body.status).toBe('DRAFT')
   })
 
-  it('contado: registrar exige la cuenta y, con cheque, la referencia; con crédito no se piden', async () => {
+  it('cash: registering requires the account and, with a check, the reference; with credit they are not asked for', async () => {
     const { writes } = await openNew()
     await fillPurchase()
     await userEvent.type(field(/^NCF o e-NCF/), 'B0100000001')
@@ -531,7 +531,7 @@ describe('formulario', () => {
     expect(writes).toHaveLength(0)
   })
 
-  it('"Registrar operación" confirma que no podrá editarse y registra', async () => {
+  it('"Registrar operación" confirms that it cannot be edited later and registers', async () => {
     const { writes } = await openNew()
     await fillPurchase()
     await userEvent.type(field(/^NCF o e-NCF/), 'B0100000001')
@@ -549,7 +549,7 @@ describe('formulario', () => {
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
   })
 
-  it('504: "No sabemos si se guardó", sin reintentar; el reintento manual usa la misma clave', async () => {
+  it('504: "No sabemos si se guardó", without retrying; the manual retry uses the same key', async () => {
     const keys: (string | null)[] = []
     const { writes } = await openNew()
     server.use(http.post(PURCHASES_URL, ({ request }) => {
@@ -569,7 +569,7 @@ describe('formulario', () => {
     expect(writes).toHaveLength(1)
   })
 
-  it('400 del servidor en una línea se muestra en su campo', async () => {
+  it('400 from the server in a line is shown in its field', async () => {
     await openNew()
     server.use(http.post(PURCHASES_URL, () => fail(400, 'Error de validación', 'lines[0].quantity: Excede la existencia permitida')))
     await fillPurchase()
@@ -577,7 +577,7 @@ describe('formulario', () => {
     expect(await within(line(1)).findByText('Excede la existencia permitida')).toBeTruthy()
   })
 
-  it('tras un 400 la clave se renueva solo si cambian los datos', async () => {
+  it('after a 400 the key is renewed only if the data changes', async () => {
     const keys: (string | null)[] = []
     await openNew()
     server.use(http.post(PURCHASES_URL, ({ request }) => {
@@ -597,14 +597,14 @@ describe('formulario', () => {
   })
 })
 
-describe('edición de borradores', () => {
+describe('editing drafts', () => {
   const openEdit = async (path: string) => {
     const view = setup(`${path}/edit`)
     await screen.findByRole('heading', { name: /^Editar borrador CMP-/ })
     return view
   }
 
-  it('carga el borrador y guarda con su versión', async () => {
+  it('loads the draft and saves with its version', async () => {
     const { writes } = await openEdit(DRAFT)
     await waitFor(() => expect(select(/^Proveedor/).value).not.toBe(''))
     expect((within(line(1)).getByLabelText(/^Producto del catálogo/) as HTMLSelectElement).selectedOptions[0].text).toBe('Cartucho de tinta')
@@ -616,7 +616,7 @@ describe('edición de borradores', () => {
     expect((writes[0].body.lines as Json[])[0].quantity).toBe('3')
   })
 
-  it('409 por versión: aviso con "Cargar la versión actual"', async () => {
+  it('409 by version: notice with "Cargar la versión actual"', async () => {
     await openEdit(DRAFT)
     await editElsewhere(DRAFT, { notes: 'De otra sesión' })
     await userEvent.type(field('Observaciones'), 'Mío')
@@ -626,7 +626,7 @@ describe('edición de borradores', () => {
     await waitFor(() => expect(field('Observaciones').value).toBe('De otra sesión'))
   })
 
-  it('409 porque otra sesión lo registró: ya no se puede editar', async () => {
+  it('409 because another session registered it: it can no longer be edited', async () => {
     await openEdit(DRAFT)
     await editElsewhere(DRAFT, { status: 'REGISTERED', paymentMethod: 'CASH', paymentAccount: accountIdOf(1, 'GENERAL_CASH') })
     await userEvent.type(field('Observaciones'), 'Mío')
@@ -634,15 +634,15 @@ describe('edición de borradores', () => {
     expect(await screen.findByText(ALREADY_REGISTERED)).toBeTruthy()
   })
 
-  it('un registro no abre el formulario', async () => {
+  it('a registered record does not open the form', async () => {
     setup(`${FIRST}/edit`)
     expect(await screen.findByText(ALREADY_REGISTERED)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull()
   })
 })
 
-describe('ficha', () => {
-  it('título, indicadores, detalle con líneas, pestañas y acciones', async () => {
+describe('detail page', () => {
+  it('title, indicators, detail with lines, tabs and actions', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {})
     const { router } = setup({ pathname: FIRST, state: { from: '/purchases?type=PURCHASE' } })
     expect(await screen.findByRole('heading', { name: 'CMP-000001 · OfiCentro Dominicana' })).toBeTruthy()
@@ -666,7 +666,7 @@ describe('ficha', () => {
     expect(print).toHaveBeenCalledOnce()
   })
 
-  it('Recepciones dice si la compra sumó existencias; un gasto no tiene esa pestaña', async () => {
+  it('Recepciones says whether the purchase added stock; an expense does not have that tab', async () => {
     const stored = await callApiWithHandlers(FIRST)
     for (const [changes, text] of [
       [{}, COMPLETE_RECEPTION], [{ status: 'DRAFT', receptionStatus: 'COMPLETE' }, DRAFT_RECEPTION],
@@ -683,7 +683,7 @@ describe('ficha', () => {
     expect(await screen.findByText(DRAFT_PAYMENTS)).toBeTruthy()
   })
 
-  it('Pagos de una compra a crédito: los de Cuentas por pagar, solo con PAYABLES_READ', async () => {
+  it('Pagos of a credit purchase: those from payables, only with PAYABLES_READ', async () => {
     vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
     const stored = await callApiWithHandlers(FIRST)
     const credit = () => server.use(
@@ -704,21 +704,21 @@ describe('ficha', () => {
     expect(await screen.findByText(NO_PAYABLES_ACCESS)).toBeTruthy()
   })
 
-  it('un borrador lleva su badge y "Editar" solo con PURCHASES_UPDATE', async () => {
+  it('a draft carries its badge and "Editar" only with PURCHASES_UPDATE', async () => {
     setup(DRAFT)
     await screen.findByRole('heading', { name: 'CMP-000011 · Comercial La Duarte' })
     expect(screen.getAllByText('Borrador').length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: 'Editar' }).getAttribute('href')).toBe(`${DRAFT}/edit`)
   })
 
-  it('sin PURCHASES_UPDATE no hay "Editar" ni en un borrador', async () => {
+  it('without PURCHASES_UPDATE there is no "Editar", not even on a draft', async () => {
     setup(DRAFT, { permissions: ['PURCHASES_READ'] })
     await screen.findByRole('heading', { name: 'CMP-000011 · Comercial La Duarte' })
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
   })
 })
 
-describe('recepciones', () => {
+describe('receptions', () => {
   /** CMP-000002: 5 × Cartucho de tinta and 20 × Papel bond A4, pending receipt. */
   const PENDING = purchasePath(1)
   const RECEPTIONS_URL = apiUrl(`/companies/1${PENDING}/receptions`)
@@ -737,7 +737,7 @@ describe('recepciones', () => {
     return view
   }
 
-  it('una entrega parcial y luego el resto completan la compra', async () => {
+  it('a partial delivery and then the rest complete the purchase', async () => {
     await open()
     expect(screen.getByText(NO_RECEPTIONS)).toBeTruthy()
     expect(productRow('Cartucho de tinta')).toEqual(['5', '0', '5'])
@@ -759,7 +759,7 @@ describe('recepciones', () => {
     expect(screen.queryByRole('button', { name: 'Registrar recepción' })).toBeNull()
   })
 
-  it('no admite más de lo pendiente ni una recepción vacía', async () => {
+  it('allows neither more than what is pending nor an empty reception', async () => {
     let calls = 0
     await open()
     server.use(http.post(RECEPTIONS_URL, () => { calls++ }))
@@ -774,12 +774,12 @@ describe('recepciones', () => {
     expect(calls).toBe(0)
   })
 
-  it('sin PURCHASES_UPDATE se consulta, pero no se registra', async () => {
+  it('without PURCHASES_UPDATE it is viewed, but not registered', async () => {
     await open({ permissions: ALL.filter((p) => p !== 'PURCHASES_UPDATE') })
     expect(screen.queryByRole('button', { name: 'Registrar recepción' })).toBeNull()
   })
 
-  it('409: otra persona recibió antes; se avisa y se propone lo que queda', async () => {
+  it('409: someone else received first; it warns and proposes what is left', async () => {
     await open()
     await userEvent.click(button('Registrar recepción'))
     const current = await callApi('GET', `${PENDING}/receptions`)
@@ -796,7 +796,7 @@ describe('recepciones', () => {
     await waitFor(() => expect(quantityOf('Cartucho de tinta').value).toBe('1'))
   })
 
-  it('504: no reintenta sola; el reintento manual usa la misma clave', async () => {
+  it('504: does not retry on its own; the manual retry uses the same key', async () => {
     const keys: (string | null)[] = []
     await open()
     server.use(http.post(RECEPTIONS_URL, ({ request }) => {
@@ -814,7 +814,7 @@ describe('recepciones', () => {
   })
 })
 
-describe('notas del proveedor', () => {
+describe('supplier notes', () => {
   /** CMP-000002: on credit, not received, 10,507.90 to pay. */
   const CREDIT = purchasePath(1)
   const dialog = () => within(screen.getByRole('dialog', { name: NOTE_TITLE }))
@@ -844,7 +844,7 @@ describe('notas del proveedor', () => {
     return view
   }
 
-  it('una de crédito baja el saldo sin mover dinero; una de débito lo sube', async () => {
+  it('a credit one lowers the balance without moving money; a debit one raises it', async () => {
     await open(CREDIT)
     await userEvent.click(button(NOTE_TITLE))
     // Without goods received there is nothing to return.
@@ -868,7 +868,7 @@ describe('notas del proveedor', () => {
     expect(valueOf('Notas de débito')).toBe('+RD$ 118.00')
   })
 
-  it('en una de contado el proveedor devuelve el dinero, y lo devuelto sale de existencias', async () => {
+  it('on a cash one the supplier returns the money, and what is returned leaves the stock', async () => {
     let sent: Json = {}
     await open(FIRST)
     server.use(http.post(apiUrl(`/companies/1${FIRST}/supplier-notes`), async ({ request }) => { sent = await request.clone().json() as Json }))
@@ -894,7 +894,7 @@ describe('notas del proveedor', () => {
     expect(dialog().getByText('Recibido y sin devolver: 7')).toBeTruthy()
   })
 
-  it('valida el NCF, el ITBIS y que no supere la operación', async () => {
+  it('validates the NCF, the ITBIS and that it does not exceed the operation', async () => {
     await open(CREDIT)
     await userEvent.click(button(NOTE_TITLE))
     await fill({ ncf: 'B0100000001', itbis: '200' })
@@ -906,7 +906,7 @@ describe('notas del proveedor', () => {
     expect(await screen.findByText('La nota supera lo que queda de la operación: RD$ 10,507.90')).toBeTruthy()
   })
 
-  it('calcula el ITBIS con la tasa y deja escribir otro monto', async () => {
+  it('calculates the ITBIS from the rate and allows typing another amount', async () => {
     await open(CREDIT)
     await userEvent.click(button(NOTE_TITLE))
     const rate = () => input(/^Tasa de ITBIS/) as unknown as HTMLSelectElement
@@ -926,7 +926,7 @@ describe('notas del proveedor', () => {
     expect(preview()[0]).toBe('RD$ 2,000.00')
   })
 
-  it('409: conserva lo escrito y usa el saldo nuevo', async () => {
+  it('409: keeps what was typed and uses the new balance', async () => {
     // The store notifies the screen later than the response: the retry cannot go out with the previous version.
     vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0)
     onTestFinished(() => { vi.restoreAllMocks() })
@@ -949,7 +949,7 @@ describe('notas del proveedor', () => {
     expect(await screen.findByText('Nota NPR-000002 registrada.')).toBeTruthy()
   })
 
-  it('ni un borrador, ni sin NCF, ni sin permiso de edición', async () => {
+  it('not on a draft, nor without NCF, nor without the edit permission', async () => {
     setup(`${DRAFT}?tab=notes`)
     expect(await screen.findByText(DRAFT_NOTES)).toBeTruthy()
     cleanup()

@@ -86,7 +86,7 @@ class CompanyServiceTest {
     @Test
     void propagatesMembershipFailureSoTheTransactionRollsBack() {
         when(companies.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(memberships.save(any())).thenThrow(new IllegalStateException("fallo de persistencia"));
+        when(memberships.save(any())).thenThrow(new IllegalStateException("persistence failure"));
 
         assertThrows(IllegalStateException.class, () -> service.create(request(), OWNER));
     }

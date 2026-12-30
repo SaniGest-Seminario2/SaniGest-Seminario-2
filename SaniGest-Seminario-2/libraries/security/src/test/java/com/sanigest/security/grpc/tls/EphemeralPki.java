@@ -79,7 +79,7 @@ final class EphemeralPki {
         Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         if (!process.waitFor(60, TimeUnit.SECONDS) || process.exitValue() != 0) {
-            throw new IOException("keytool falló: " + output);
+            throw new IOException("keytool failed: " + output);
         }
     }
 }

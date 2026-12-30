@@ -70,7 +70,7 @@ const summary = (dialog: Dialog, label: string) =>
 const issue = (dialog: Dialog) => userEvent.click(dialog.getByRole('button', { name: 'Emitir nota de crédito' }))
 const indicator = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
 
-it('una parcial sobre una factura sin cobrar baja el saldo y no pide devolver dinero', async () => {
+it('a partial one on an uncollected invoice lowers the balance and does not ask to return money', async () => {
   const { router, sent } = setup(UNPAID)
   const dialog = await open()
   await issue(dialog)
@@ -103,7 +103,7 @@ it('una parcial sobre una factura sin cobrar baja el saldo y no pide devolver di
   expect((await open()).getByText(/^Quedan 6 de 10/)).toBeTruthy()
 })
 
-it('la propina se acredita en proporción a lo devuelto', async () => {
+it('the tip is credited in proportion to what is returned', async () => {
   setup(UNPAID)
   const taxes = { ...NO_ADDED_TAXES, legalTip: '100.00' }
   const lines = [{
@@ -126,7 +126,7 @@ it('la propina se acredita en proporción a lo devuelto', async () => {
   expect(summary(dialog, 'Total de la nota')).toBe('RD$ 151.33')
 })
 
-it('acreditar entera una factura cobrada devuelve el dinero y la deja anulada', async () => {
+it('crediting a whole collected invoice returns the money and leaves it voided', async () => {
   const { sent } = setup(PAID)
   const dialog = await open()
   await userEvent.click(dialog.getByRole('button', { name: 'Acreditar todo' }))
@@ -149,7 +149,7 @@ it('acreditar entera una factura cobrada devuelve el dinero y la deja anulada', 
   expect(screen.queryByRole('button', { name: 'Nota de crédito' })).toBeNull()
 })
 
-it('pasados 30 días devuelve solo el precio y el cliente sigue debiendo el ITBIS', async () => {
+it('after 30 days it returns only the price and the customer still owes the ITBIS', async () => {
   vi.setSystemTime(new Date('2026-12-09T15:00:00Z'))
   setup(PAID)
   const dialog = await open()
@@ -169,7 +169,7 @@ it('pasados 30 días devuelve solo el precio y el cliente sigue debiendo el ITBI
   expect((await open()).getByText(NOTHING_LEFT)).toBeTruthy()
 })
 
-it('el día 30 todavía devuelve el ITBIS', async () => {
+it('on day 30 it still returns the ITBIS', async () => {
   vi.setSystemTime(new Date('2026-12-08T15:00:00Z'))
   setup(PAID)
   const dialog = await open()
@@ -178,7 +178,7 @@ it('el día 30 todavía devuelve el ITBIS', async () => {
   expect(summary(dialog, 'Total de la nota')).toBe('RD$ 826.00')
 })
 
-it('un error del servidor se muestra en su línea aunque se omitan otras; un 409 avisa que cambió', async () => {
+it('a server error is shown in its line even if others are omitted; a 409 warns that it changed', async () => {
   setup(UNPAID)
   const dialog = await open()
   await userEvent.type(dialog.getByLabelText(/^Cartucho de tinta/), '1')
@@ -197,13 +197,13 @@ it('un error del servidor se muestra en su línea aunque se omitan otras; un 409
   expect(await dialog.findByText(CHANGED)).toBeTruthy()
 })
 
-it('sin INVOICES_CANCEL, o en un borrador, no se ofrece', async () => {
+it('without INVOICES_CANCEL, or in a draft, it is not offered', async () => {
   setup(UNPAID, OWNER.filter((p) => p !== 'INVOICES_CANCEL'))
   await screen.findByRole('button', { name: 'Imprimir' })
   expect(screen.queryByRole('button', { name: 'Nota de crédito' })).toBeNull()
 })
 
-it('una electrónica rechazada se reenvía desde su ficha', async () => {
+it('a rejected electronic one is resent from its detail page', async () => {
   const note = {
     id: 'n1', number: 'NC-000009', ncf: 'E340000000001', invoiceId: idOf(2), invoiceNumber: 'FAC-000003', invoiceNcf: 'E320000000001',
     customerName: 'Ángel', customerTaxId: null, issuerName: 'Ferretería Central', issuerTaxId: '131000009', issuer: null, itbisExcluded: false, issueDate: '2026-12-25',

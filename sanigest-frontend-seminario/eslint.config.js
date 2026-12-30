@@ -5,11 +5,12 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
-const USE_T = 'Texto visible sin traducir: va en src/shared/i18n (docs/i18n.md).'
+const USE_T = 'Untranslated visible text: it belongs in src/shared/i18n (docs/i18n.md).'
 const TEXT_PROPS = 'label|title|description|placeholder|hint|caption|aria-label|aria-valuetext|loadingText|confirmLabel|cancelLabel|emptyText|noResultsText|actionsHeader|subtitle|message|noun'
 
 /** In Spanish on purpose: what goes on paper and names that are data or that are in Spanish at the DGII. */
-const SPANISH = ['src/features/invoices/PrintedReceipt.tsx', 'src/features/invoices/model/printedTexts.ts', 'src/features/pos/model/walkIn.ts',
+const SPANISH = ['src/features/invoices/PrintedReceipt.tsx', 'src/features/invoices/model/printedTexts.ts', 'src/features/invoices/model/electronicMessage.ts',
+  'src/features/pos/model/walkIn.ts',
   'src/features/movements/model/serverTexts.ts', 'src/features/reports/model/officialTexts.ts', 'src/features/reports/model/it1.ts']
 
 /** What is already translated. Each module is added here in the same PR that translates it. */

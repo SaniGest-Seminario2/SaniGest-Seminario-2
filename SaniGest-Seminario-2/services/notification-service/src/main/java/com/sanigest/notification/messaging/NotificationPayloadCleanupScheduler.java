@@ -35,7 +35,7 @@ public class NotificationPayloadCleanupScheduler {
         try {
             cleanup.clearRetiredSecrets();
         } catch (RuntimeException error) {
-            log.warn("Delivery: limpieza de material cifrado no completada ({}); se reintentará",
+            log.warn("Delivery: cleanup of encrypted material not completed ({}); it will be retried",
                 error.getClass().getSimpleName());
         }
     }

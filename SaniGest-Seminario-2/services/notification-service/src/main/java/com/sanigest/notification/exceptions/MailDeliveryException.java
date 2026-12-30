@@ -25,7 +25,7 @@ public class MailDeliveryException extends RuntimeException {
     }
 
     public MailDeliveryException(MailDeliveryFailure failure, Integer smtpReplyCode, String causeType) {
-        super("No se pudo entregar el correo al servidor SMTP: " + Objects.requireNonNull(failure, "failure").name()
+        super("Could not deliver the email to the SMTP server: " + Objects.requireNonNull(failure, "failure").name()
             + (smtpReplyCode == null ? "" : " (SMTP " + smtpReplyCode + ")"), null, false, false);
         this.failure = failure;
         this.smtpReplyCode = smtpReplyCode;

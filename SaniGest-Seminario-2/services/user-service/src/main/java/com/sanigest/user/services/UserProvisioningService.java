@@ -113,7 +113,7 @@ public class UserProvisioningService {
                 }
                 audit(changed.contains("email") ? IdentityAuditAction.EMAIL_CHANGED
                                 : IdentityAuditAction.PROFILE_SYNCHRONIZED, user.getId(), changed, identity);
-                log.info("Identidad sincronizada userId={} fields={}", user.getId(), String.join(",", changed));
+                log.info("Identity synchronized userId={} fields={}", user.getId(), String.join(",", changed));
         }
 
         private void audit(IdentityAuditAction action, UUID userId, Set<String> changed,

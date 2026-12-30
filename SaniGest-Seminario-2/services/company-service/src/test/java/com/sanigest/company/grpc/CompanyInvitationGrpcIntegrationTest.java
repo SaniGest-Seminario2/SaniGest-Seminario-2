@@ -177,12 +177,12 @@ class CompanyInvitationGrpcIntegrationTest {
         assertEquals("ACCOUNTANT", row.get("role"));
         assertEquals("accountant@example.com", row.get("email"));
         assertEquals(owner.id, row.get("invited_by"));
-        assertNotEquals("kc-" + owner.token, String.valueOf(row.get("invited_by")), "Nunca el sub de Keycloak");
+        assertNotEquals("kc-" + owner.token, String.valueOf(row.get("invited_by")), "Never the Keycloak sub");
 
         var event = jdbc.queryForMap("SELECT status, event_type FROM outbox_events WHERE aggregate_id = ?", response.getId());
         assertEquals("PENDING", event.get("status"));
         assertEquals("company.invitation.created", event.get("event_type"));
-        assertEquals(List.of("Bearer " + owner.token), tokensSeenByUserService, "Se propaga el JWT original");
+        assertEquals(List.of("Bearer " + owner.token), tokensSeenByUserService, "The original JWT is propagated");
 
         // The recipient gets no membership and no user is created.
         assertEquals(1, membershipCount(company));
@@ -202,7 +202,7 @@ class CompanyInvitationGrpcIntegrationTest {
         assertEquals(Status.Code.UNAUTHENTICATED, failureRaw("Basic b3duZXI6cHc=", request).getCode());
 
         assertEquals(0, invitationCount(company));
-        assertTrue(tokensSeenByUserService.isEmpty(), "Un JWT inválido no llega a User Service");
+        assertTrue(tokensSeenByUserService.isEmpty(), "An invalid JWT does not reach User Service");
     }
 
     @Test
@@ -235,9 +235,9 @@ class CompanyInvitationGrpcIntegrationTest {
         var inC = failure(actor.token, request(companyC.getId(), "c@example.com", com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
         var missing = failure(actor.token, request(9_999_999L, "d@example.com", com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
 
-        assertEquals(Status.Code.PERMISSION_DENIED, inB.getCode(), "CASHIER en B no tiene MEMBERS_INVITE");
-        assertEquals(Status.Code.PERMISSION_DENIED, inC.getCode(), "Sin membresía en C");
-        assertEquals(Status.Code.PERMISSION_DENIED, missing.getCode(), "No revela si la empresa existe");
+        assertEquals(Status.Code.PERMISSION_DENIED, inB.getCode(), "CASHIER in B does not have MEMBERS_INVITE");
+        assertEquals(Status.Code.PERMISSION_DENIED, inC.getCode(), "No membership in C");
+        assertEquals(Status.Code.PERMISSION_DENIED, missing.getCode(), "It does not reveal whether the company exists");
         assertEquals(inC.getDescription(), missing.getDescription());
         assertEquals(1, invitationCount(companyA));
         assertEquals(0, invitationCount(companyB));
@@ -301,7 +301,7 @@ class CompanyInvitationGrpcIntegrationTest {
             com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
 
         assertEquals(Status.Code.INTERNAL, error.getCode());
-        assertEquals("Error interno del servidor", error.getDescription(), "Sin detalles SQL");
+        assertEquals("Error interno del servidor", error.getDescription(), "No SQL details");
         assertEquals(0, invitationCount(company));
         assertEquals(0, eventCount(company));
     }

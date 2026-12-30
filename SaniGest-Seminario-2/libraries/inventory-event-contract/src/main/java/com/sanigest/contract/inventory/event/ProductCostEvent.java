@@ -31,7 +31,7 @@ public record ProductCostEvent(UUID eventId, String eventType, int eventVersion,
             Objects.requireNonNull(productId, "productId");
             Objects.requireNonNull(openingStock, "openingStock");
             Objects.requireNonNull(unitCost, "unitCost");
-            if (companyId <= 0) throw new IllegalArgumentException("companyId debe ser positivo");
+            if (companyId <= 0) throw new IllegalArgumentException("companyId must be positive");
         }
     }
 

@@ -1,9 +1,9 @@
--- Costo de la ficha de cada producto y la existencia con que se registró: el costo de la mercancía que la empresa ya tenía al
--- empezar a usar el sistema, que no está en ninguna compra (docs/report-api.md).
+-- Cost in each product's record and the stock it was registered with: the cost of the goods the company already had when
+-- it started using the system, which is in no purchase (docs/report-api.md).
 CREATE TABLE product_costs (
     product_id    UUID PRIMARY KEY,
     company_id    BIGINT  NOT NULL,
     opening_stock NUMERIC NOT NULL,
-    -- 0 si no se conoce.
+    -- 0 if unknown.
     unit_cost     NUMERIC NOT NULL
 );

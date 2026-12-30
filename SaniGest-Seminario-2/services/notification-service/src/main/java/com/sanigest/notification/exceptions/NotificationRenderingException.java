@@ -23,7 +23,7 @@ public class NotificationRenderingException extends RuntimeException {
     }
 
     public NotificationRenderingException(RenderingFailure failure, boolean retryable, DecryptionFailure decryptionFailure) {
-        super("No se pudo preparar la notificación: " + Objects.requireNonNull(failure, "failure").name()
+        super("Could not prepare the notification: " + Objects.requireNonNull(failure, "failure").name()
             + (decryptionFailure == null ? "" : " (" + decryptionFailure.name() + ")"), null, false, false);
         this.failure = failure;
         this.retryable = retryable;

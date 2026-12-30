@@ -28,7 +28,7 @@ final class RemoteErrors {
             case DEADLINE_EXCEEDED -> new ServiceException(ErrorCode.DEADLINE_EXCEEDED,
                 "El servicio de " + dependency + " no respondió a tiempo");
             default -> {
-                log.warn("Error inesperado de la dependencia {}: {}", dependency, status.getCode());
+                log.warn("Unexpected error from dependency {}: {}", dependency, status.getCode());
                 yield CommonErrors.internal();
             }
         };

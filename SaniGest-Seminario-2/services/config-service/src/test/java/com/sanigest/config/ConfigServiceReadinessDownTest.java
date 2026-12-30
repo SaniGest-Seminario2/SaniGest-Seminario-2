@@ -35,13 +35,13 @@ class ConfigServiceReadinessDownTest {
         assertEquals(503, readiness.statusCode(), readiness.body());
         assertTrue(readiness.body().contains("\"status\":\"DOWN\""), readiness.body());
         assertFalse(readiness.body().contains("components"), readiness.body());
-        assertFalse(readiness.body().contains("exception"), "sin detalles del error: " + readiness.body());
+        assertFalse(readiness.body().contains("exception"), "no error details: " + readiness.body());
 
         var liveness = get(port, "/actuator/health/liveness");
         assertEquals(200, liveness.statusCode());
         assertTrue(liveness.body().contains("\"status\":\"UP\""), liveness.body());
 
         var health = get(port, "/actuator/health");
-        assertEquals(503, health.statusCode(), "la salud agregada también refleja el fallo");
+        assertEquals(503, health.statusCode(), "the aggregate health also reflects the failure");
     }
 }

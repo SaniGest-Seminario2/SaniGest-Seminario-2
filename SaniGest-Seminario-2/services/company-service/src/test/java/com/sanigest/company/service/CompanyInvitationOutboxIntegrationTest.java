@@ -105,7 +105,7 @@ class CompanyInvitationOutboxIntegrationTest {
                 @Override
                 public InvitationEncryptionKey activeKey() {
                     if (FAIL_ENCRYPTION.get()) {
-                        throw new IllegalStateException("clave no disponible (fallo inyectado)");
+                        throw new IllegalStateException("key unavailable (injected failure)");
                     }
                     return real.activeKey();
                 }
@@ -187,7 +187,7 @@ class CompanyInvitationOutboxIntegrationTest {
         String storedHash = jdbc.queryForObject("SELECT token_hash FROM company_invitations WHERE id = ?", String.class,
             result.invitationId());
         assertEquals(tokens.hash(raw), storedHash);
-        assertFalse(payload.contains(raw), "El token no aparece en texto plano");
+        assertFalse(payload.contains(raw), "The token does not appear in plaintext");
     }
 
     // --- TC-02 ---
@@ -268,7 +268,7 @@ class CompanyInvitationOutboxIntegrationTest {
         assertEquals(2, invitationCount(company));
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM outbox_events WHERE aggregate_id = ?", String.class,
             result.invitationId().toString()));
-        assertEquals(1, eventCount(company), "La invitación anterior (creada fuera del caso de uso) no tiene evento");
+        assertEquals(1, eventCount(company), "The previous invitation (created outside the use case) has no event");
     }
 
     @Test
@@ -393,7 +393,7 @@ class CompanyInvitationOutboxIntegrationTest {
             }
             Thread.onSpinWait();
         }
-        fail("La transacción concurrente no llegó a bloquearse");
+        fail("The concurrent transaction did not get to block");
     }
 
     private static CurrentUserIdentity actor() {

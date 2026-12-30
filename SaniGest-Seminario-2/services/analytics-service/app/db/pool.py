@@ -54,5 +54,5 @@ async def migrate(conn: AsyncConnection) -> list[str]:
             await conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (version,))
             applied.append(version)
     for version in applied:
-        log.info("Migración aplicada: %s", version)
+        log.info("Migration applied: %s", version)
     return applied

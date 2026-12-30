@@ -178,7 +178,7 @@ public class CompanyManagementFacade {
             return profiles.find(userIds, null);
         } catch (ServiceException e) {
             if (e.getCode() != ErrorCode.UNAVAILABLE && e.getCode() != ErrorCode.DEADLINE_EXCEEDED) throw e;
-            log.warn("Respuesta sin perfiles: User Service respondió {}", e.getCode());
+            log.warn("Response without profiles: User Service answered {}", e.getCode());
             return Map.of();
         }
     }
@@ -321,7 +321,7 @@ public class CompanyManagementFacade {
 
     private <T> T run(String operation, boolean requireTokenEmail, Function<CurrentUserIdentity, T> action) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("CompanyManagementFacade no debe invocarse dentro de una transacción");
+            throw new IllegalStateException("CompanyManagementFacade must not be invoked inside a transaction");
         }
         long started = System.nanoTime();
         try {

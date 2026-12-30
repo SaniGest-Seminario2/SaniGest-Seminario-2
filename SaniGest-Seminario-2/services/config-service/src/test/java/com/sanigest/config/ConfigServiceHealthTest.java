@@ -78,7 +78,7 @@ class ConfigServiceHealthTest {
                                    "/actuator/threaddump", "/actuator/loggers", "/actuator/mappings",
                                    "/actuator/info")) {
             var response = get(port, path);
-            assertFalse(contentType(response).startsWith(ACTUATOR_MEDIA_TYPE), path + " servido por Actuator");
+            assertFalse(contentType(response).startsWith(ACTUATOR_MEDIA_TYPE), path + " served by Actuator");
             // Signatures of Actuator's real responses (env, beans/configprops/mappings, threaddump). The endpoint's id
             // is not searched for: Config Server returns it as a profile ("profiles":["beans"]) in its empty
             // Environment.
@@ -100,14 +100,14 @@ class ConfigServiceHealthTest {
             var response = get(port, "/" + client + "/default");
             assertEquals(200, response.statusCode(), client);
             String body = response.body();
-            assertTrue(body.contains(client + ".yml"), client + ": falta la fuente -> " + body);
-            assertTrue(probes.matcher(body).find(), client + ": probes deshabilitadas");
-            assertTrue(details.matcher(body).find(), client + ": show-details distinto de never");
+            assertTrue(body.contains(client + ".yml"), client + ": missing the source -> " + body);
+            assertTrue(probes.matcher(body).find(), client + ": probes disabled");
+            assertTrue(details.matcher(body).find(), client + ": show-details other than never");
 
             var matcher = exposure.matcher(body);
-            assertTrue(matcher.find(), client + ": sin management.endpoints.web.exposure.include");
+            assertTrue(matcher.find(), client + ": without management.endpoints.web.exposure.include");
             for (String endpoint : matcher.group(1).split(",")) {
-                assertTrue(Set.of("health", "info").contains(endpoint.trim()), client + " expone '" + endpoint + "'");
+                assertTrue(Set.of("health", "info").contains(endpoint.trim()), client + " exposes '" + endpoint + "'");
             }
         }
     }
@@ -123,7 +123,7 @@ class ConfigServiceHealthTest {
             "notification-service", Set.of("readinessState", "db", "invitationDecryption"));
         for (String client : CLIENTS) {
             var matcher = include.matcher(get(port, "/" + client + "/default").body());
-            assertTrue(matcher.find(), client + ": sin grupo readiness explícito");
+            assertTrue(matcher.find(), client + ": without an explicit readiness group");
             assertEquals(expected.get(client), Set.of(matcher.group(1).split(",")), client);
         }
     }
@@ -136,7 +136,7 @@ class ConfigServiceHealthTest {
                 return candidate.normalize();
             }
         }
-        throw new IllegalStateException("No se encontró config-data/ desde " + Path.of("").toAbsolutePath());
+        throw new IllegalStateException("config-data/ not found from " + Path.of("").toAbsolutePath());
     }
 
     static HttpResponse<String> get(int port, String path) throws Exception {

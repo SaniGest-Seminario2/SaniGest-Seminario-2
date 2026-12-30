@@ -55,8 +55,8 @@ async function closeNovember(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar noviembre de 2026' }))
 }
 
-describe('cierre de mes', () => {
-  it('cierra el último mes terminado y después lo reabre con motivo', async () => {
+describe('month closing', () => {
+  it('closes the last finished month and later reopens it with a reason', async () => {
     const user = setup()
     expect(await screen.findByRole('heading', { name: NOTHING_CLOSED })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Cierre de mes' }).getAttribute('aria-selected')).toBe('true')
@@ -83,7 +83,7 @@ describe('cierre de mes', () => {
     expect(history.getAllByRole('row')).toHaveLength(3)
   })
 
-  it('si otra persona se adelanta, lo dice sin cerrar el diálogo', async () => {
+  it('if someone else gets there first, it says so without closing the dialog', async () => {
     const user = setup()
     await screen.findByRole('heading', { name: NOTHING_CLOSED })
     server.use(http.post(apiUrl('/companies/1/month-closing/close'), () => maskedConflict(), { once: true }))
@@ -91,7 +91,7 @@ describe('cierre de mes', () => {
     expect(await within(screen.getByRole('dialog')).findByText(STATE_CHANGED)).toBeTruthy()
   })
 
-  it('el contador cierra y no reabre; quien solo consulta no hace ninguna', async () => {
+  it('the accountant closes and does not reopen; someone who only views does neither', async () => {
     const user = setup([...VIEW, 'MONTHS_CLOSE'])
     await closeNovember(user)
     await screen.findByRole('heading', { name: 'Libros cerrados hasta el 30/11/2026' })
@@ -99,17 +99,17 @@ describe('cierre de mes', () => {
     expect(screen.queryByRole('button', { name: 'Reabrir mes' })).toBeNull()
   })
 
-  it('sin permisos de cierre solo se ve el estado', async () => {
+  it('without closing permissions only the status is visible', async () => {
     setup(VIEW)
     await screen.findByRole('heading', { name: NOTHING_CLOSED })
     expect(screen.queryByRole('button', { name: 'Cerrar mes' })).toBeNull()
   })
 })
 
-describe('meses que se ofrecen', () => {
+describe('months offered', () => {
   const closing = (closedThrough: string | null): MonthClosing => ({ companyId: 1, closedThrough, lastClosableMonth: '2026-11', events: [] })
 
-  it('cerrar: los terminados que siguen abiertos; reabrir: los cerrados', () => {
+  it('close: the finished ones still open; reopen: the closed ones', () => {
     expect(closableMonths(closing('2026-08-31'))).toEqual(['2026-11', '2026-10', '2026-09'])
     expect(closableMonths(closing('2026-11-30'))).toEqual([])
     expect(closableMonths(closing(null))).toHaveLength(24)
@@ -117,7 +117,7 @@ describe('meses que se ofrecen', () => {
     expect(reopenableMonths(closing('2026-02-28')).slice(0, 3)).toEqual(['2026-02', '2026-01', '2025-12'])
   })
 
-  it('fin de mes y nombre', () => {
+  it('end of month and name', () => {
     expect([endOfMonth('2028-02'), endOfMonth('2026-12')]).toEqual(['2028-02-29', '2026-12-31'])
     expect(monthLabel('2027-01')).toBe('enero de 2027')
   })

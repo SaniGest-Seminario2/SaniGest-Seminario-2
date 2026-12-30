@@ -32,9 +32,9 @@ public class InvitationDecryptionConfiguration {
     public ConfiguredDecryptionKeyProvider decryptionKeyProvider(InvitationDecryptionProperties properties) {
         var provider = ConfiguredDecryptionKeyProvider.from(properties);
         switch (provider.state()) {
-            case DISABLED -> log.info("Descifrado de invitaciones deshabilitado");
-            case AVAILABLE -> log.info("Descifrado de invitaciones disponible: keyIds={}", provider.authorizedKeyIds());
-            case MISCONFIGURED -> log.error("Descifrado de invitaciones NO disponible por configuración inválida: {}",
+            case DISABLED -> log.info("Invitation decryption disabled");
+            case AVAILABLE -> log.info("Invitation decryption available: keyIds={}", provider.authorizedKeyIds());
+            case MISCONFIGURED -> log.error("Invitation decryption NOT available due to invalid configuration: {}",
                 provider.configurationError());
         }
         return provider;

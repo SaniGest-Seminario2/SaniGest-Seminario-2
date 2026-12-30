@@ -36,7 +36,7 @@ public final class RecipientPolicy {
     /** @throws IllegalArgumentException with a message that does not include the received value */
     public static String normalize(NotificationChannel channel, String recipient) {
         if (recipient == null || recipient.isBlank()) {
-            throw new IllegalArgumentException("recipient es obligatorio");
+            throw new IllegalArgumentException("recipient is required");
         }
         return switch (channel) {
             case EMAIL -> email(recipient);
@@ -49,7 +49,7 @@ public final class RecipientPolicy {
             throw new IllegalArgumentException("recipient excede " + EMAIL_MAX_LENGTH + " caracteres");
         }
         if (!VALIDATOR.validate(new EmailCandidate(normalized)).isEmpty()) {
-            throw new IllegalArgumentException("recipient no es un correo electrónico válido");
+            throw new IllegalArgumentException("recipient is not a valid email address");
         }
         return normalized;
     }

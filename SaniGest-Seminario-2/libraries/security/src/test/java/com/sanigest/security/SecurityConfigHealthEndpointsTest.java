@@ -88,7 +88,7 @@ class SecurityConfigHealthEndpointsTest {
         for (String path : SecurityConfig.PUBLIC_HEALTH_ENDPOINTS) {
             String body = send(get(path)).body().toLowerCase();
             for (String forbidden : new String[] {"components", "details", "jdbc", "password", "token", "secret"}) {
-                assertFalse(body.contains(forbidden), path + " expone '" + forbidden + "': " + body);
+                assertFalse(body.contains(forbidden), path + " exposes '" + forbidden + "': " + body);
             }
         }
     }
@@ -127,13 +127,13 @@ class SecurityConfigHealthEndpointsTest {
 
     @Test
     void invalidJwtsAreRejected() throws Exception {
-        assertEquals(401, send(withToken("/business", "no-es-un-jwt")).statusCode(), "token mal formado");
+        assertEquals(401, send(withToken("/business", "no-es-un-jwt")).statusCode(), "malformed token");
         assertEquals(401, send(withToken("/business", token(FOREIGN_KEYS, ISSUER, Instant.now().plusSeconds(300))))
-            .statusCode(), "firma de otra clave");
+            .statusCode(), "signature from another key");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, "https://otro-issuer.test",
-            Instant.now().plusSeconds(300)))).statusCode(), "issuer distinto");
+            Instant.now().plusSeconds(300)))).statusCode(), "different issuer");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, Instant.now().minusSeconds(600))))
-            .statusCode(), "token expirado");
+            .statusCode(), "expired token");
         assertEquals(401, send(withToken("/actuator/env", "no-es-un-jwt")).statusCode());
     }
 
@@ -143,18 +143,18 @@ class SecurityConfigHealthEndpointsTest {
         Instant exp = Instant.now().plusSeconds(300);
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
             c -> c.audience(List.of("account")).claim("azp", "sanigest-postman")))).statusCode(),
-            "aud=account aunque azp sea un cliente de SaniGest");
+            "aud=account even if azp is a SaniGest client");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claims(m -> m.remove("aud"))))).statusCode(), "sin audiencia");
+            c -> c.claims(m -> m.remove("aud"))))).statusCode(), "no audience");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claim("typ", "ID")))).statusCode(), "ID token usado como access token");
+            c -> c.claim("typ", "ID")))).statusCode(), "ID token used as an access token");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claim("typ", "Refresh")))).statusCode(), "refresh token usado como access token");
+            c -> c.claim("typ", "Refresh")))).statusCode(), "refresh token used as an access token");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claims(m -> m.remove("sub"))))).statusCode(), "sin sujeto");
+            c -> c.claims(m -> m.remove("sub"))))).statusCode(), "no subject");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.notBefore(Instant.now().plusSeconds(600))))).statusCode(), "nbf en el futuro");
-        assertEquals(401, send(withToken("/business", hmacToken(exp))).statusCode(), "algoritmo HS256 no permitido");
+            c -> c.notBefore(Instant.now().plusSeconds(600))))).statusCode(), "nbf in the future");
+        assertEquals(401, send(withToken("/business", hmacToken(exp))).statusCode(), "HS256 algorithm not allowed");
     }
 
     @Test
@@ -163,7 +163,7 @@ class SecurityConfigHealthEndpointsTest {
         assertEquals(200, response.statusCode());
         assertEquals("ok", response.body());
         // Stateless: no response creates an HTTP session.
-        assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "no debe crear sesión");
+        assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "it must not create a session");
     }
 
     private HttpRequest get(String path) {

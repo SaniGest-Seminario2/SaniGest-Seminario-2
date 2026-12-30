@@ -28,7 +28,7 @@ public record OutboxProperties(@DefaultValue Topics topics) {
 
         private static void requireTopic(String topic, String property) {
             if (topic == null || !TOPIC_NAME.matcher(topic).matches()) {
-                throw new IllegalArgumentException("company.outbox.topics." + property + " no es un nombre de topic válido");
+                throw new IllegalArgumentException("company.outbox.topics." + property + " is not a valid topic name");
             }
         }
     }

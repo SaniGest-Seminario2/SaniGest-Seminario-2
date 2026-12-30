@@ -37,7 +37,7 @@ public record ClaimedNotification(
         Objects.requireNonNull(channel, "channel");
         Objects.requireNonNull(lockedUntil, "lockedUntil");
         if (attempts < 1) {
-            throw new IllegalArgumentException("attempts debe ser al menos 1 en una notificación reclamada");
+            throw new IllegalArgumentException("attempts must be at least 1 on a claimed notification");
         }
     }
 

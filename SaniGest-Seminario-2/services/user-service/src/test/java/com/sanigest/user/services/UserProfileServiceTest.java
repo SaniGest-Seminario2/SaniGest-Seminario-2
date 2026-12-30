@@ -21,7 +21,7 @@ class UserProfileServiceTest {
     private final UserProfileService service = new UserProfileService(repository);
 
     @Test
-    void rechazaListaVaciaOMayorQueElMaximoSinConsultar() {
+    void rejectsAnEmptyListOrOneAboveTheMaximumWithoutQuerying() {
         assertInvalid(() -> service.getProfiles(List.of(), null));
         var tooMany = Stream.generate(UUID::randomUUID).limit(UserProfileService.MAX_IDS + 1).toList();
         assertInvalid(() -> service.getProfiles(tooMany, null));
@@ -29,13 +29,13 @@ class UserProfileServiceTest {
     }
 
     @Test
-    void rechazaTextoDemasiadoLargo() {
+    void rejectsTextThatIsTooLong() {
         assertInvalid(() -> service.getProfiles(List.of(UUID.randomUUID()), "x".repeat(101)));
         verifyNoInteractions(repository);
     }
 
     @Test
-    void elPatronEscapaComodinesYVaEnMinusculas() {
+    void thePatternEscapesWildcardsAndIsLowercase() {
         assertThat(UserProfileService.likePattern("Ana_50%\\")).isEqualTo("%ana\\_50\\%\\\\%");
     }
 

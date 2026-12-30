@@ -44,7 +44,7 @@ jobs:
       # release-dev → dev: remote-deploy.sh adds compose.dev.yml (simulated payments and DGII).
       ENVIRONMENT: dev
     steps:
-      - name: Obtener los scripts
+      - name: Check out the scripts
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -55,21 +55,21 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
 
       # If the instance is off to save money, it is turned on: deploying implies wanting to see it running.
-      - name: Encender la instancia si está apagada
+      - name: Start the instance if it is stopped
         run: bash SaniGest-Seminario-2/infrastructure/aws/instance-power.sh ready
 
       # The GitHub token expires when this job ends: the instance uses it only to download the commit and the
       # images, and logs out of GHCR when done.
-      - name: Desplegar por SSM
+      - name: Deploy over SSM
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash SaniGest-Seminario-2/infrastructure/aws/ssm-deploy.sh
 
-      - name: Resumen
+      - name: Summary
         run: |
           source .github/scripts/log.sh
-          log_ok "SaniGest desplegado (${GITHUB_SHA::7}): https://${DOMAIN}"
-          summary "### 🚀 SaniGest desplegado (${GITHUB_SHA::7})"
+          log_ok "SaniGest deployed (${GITHUB_SHA::7}): https://${DOMAIN}"
+          summary "### 🚀 SaniGest deployed (${GITHUB_SHA::7})"
           summary "- App: https://${DOMAIN}"
           summary "- API: https://api.${DOMAIN}"
           summary "- Keycloak: https://auth.${DOMAIN}"

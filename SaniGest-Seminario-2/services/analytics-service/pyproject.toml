@@ -1,7 +1,7 @@
 [project]
 name = "analytics-service"
 version = "0.1.0"
-description = "Analítica de SaniGest: proyecciones de ventas y compras a partir de eventos de Kafka."
+description = "SaniGest analytics: sales and purchase projections built from Kafka events."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115,<1",

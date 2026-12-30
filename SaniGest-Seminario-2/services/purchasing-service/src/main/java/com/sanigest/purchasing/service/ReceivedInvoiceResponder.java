@@ -33,9 +33,9 @@ public class ReceivedInvoiceResponder {
             if (invoice.isEmpty()) return;
             reception.provider().respond(invoice.get());
             service.responseSent(id);
-            log.info("Respuesta de la factura recibida {} enviada: {}", id, invoice.get().getStatus());
+            log.info("Answer to the received invoice {} sent: {}", id, invoice.get().getStatus());
         } catch (RuntimeException e) {
-            log.warn("Respuesta de la factura recibida {} sin enviar: {}", id, e.getClass().getSimpleName());
+            log.warn("Answer to the received invoice {} not sent: {}", id, e.getClass().getSimpleName());
             postpone(id);
         }
     }
@@ -45,7 +45,7 @@ public class ReceivedInvoiceResponder {
             service.postponeResponse(id);
         } catch (RuntimeException e) {
             // The attempt's reservation expires on its own and it is retried.
-            log.warn("No se pudo reprogramar la respuesta {}: {}", id, e.getClass().getSimpleName());
+            log.warn("Could not reschedule the answer {}: {}", id, e.getClass().getSimpleName());
         }
     }
 }

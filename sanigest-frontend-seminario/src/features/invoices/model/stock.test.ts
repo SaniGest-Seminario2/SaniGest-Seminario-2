@@ -9,14 +9,14 @@ describe('linesOverStock', () => {
     { productId: 'c', quantity: '9' },
   ]
 
-  it('suma las líneas del producto y marca todas; sin control o sin datos no se limita', () => {
+  it("adds up the product's lines and marks them all; without tracking or data there is no limit", () => {
     // a: 3.5 > 3; b: without tracking (null); c: unknown stock.
     expect(linesOverStock(lines, { a: '3', b: null })).toEqual([
       { index: 0, available: '3' }, { index: 2, available: '3' },
     ])
   })
 
-  it('la cantidad exacta alcanza y una cantidad no válida no cuenta', () => {
+  it('the exact quantity is enough and an invalid quantity does not count', () => {
     expect(linesOverStock(lines, { a: '3.5' })).toEqual([])
     expect(linesOverStock([{ productId: 'a', quantity: 'x' }], { a: '0' })).toEqual([])
   })

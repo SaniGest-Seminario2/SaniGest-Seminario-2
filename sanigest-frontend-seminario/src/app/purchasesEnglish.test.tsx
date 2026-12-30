@@ -103,7 +103,7 @@ it.each([
   ['/payables/by-supplier', 'Aging by supplier', /^Balances as of/],
   ['/payables/import', 'Import balances payable', 'Prepare your file'],
   [payable(4), 'Accounts payable', 'Payment no.'],
-])('%s está en inglés', async (path, title, text) => {
+])('%s is in English', async (path, title, text) => {
   open(path)
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
   await main().findAllByText(text)
@@ -120,14 +120,14 @@ it.each([
   [receivable(4), 'Send reminder', /will receive an email with account FAC-900005/],
   [receivable(4), 'Record payment', /^Between the issue date/],
   [payable(4), 'Record payment', /^Between the document date/],
-])('en %s, la ventana de "%s" está en inglés', async (path, button, text) => {
+])('in %s, the "%s" dialog is in English', async (path, button, text) => {
   open(path)
   await click(button)
   await within(await screen.findByRole('dialog')).findByText(text)
   expect(leftInSpanish()).toEqual([])
 })
 
-it('las retenciones del cobro y del pago están en inglés', async () => {
+it('the withholdings of a collection and of a payment are in English', async () => {
   open(payable(1))
   await click('Record payment')
   await userEvent.click(await screen.findByRole('checkbox', { name: /^Withhold taxes from the supplier/ }))
@@ -142,7 +142,7 @@ it('las retenciones del cobro y del pago están en inglés', async () => {
   expect(leftInSpanish()).toEqual([])
 })
 
-it('una compra se ve en inglés y se imprime en español', async () => {
+it('a purchase is shown in English and printed in Spanish', async () => {
   open(purchase(4))
   await main().findByText('IT equipment')
   const labels = () => [...screen.getByRole('main').querySelectorAll('dt, dd, th, small, [class*=badge]')].map((el) => el.textContent)
@@ -160,7 +160,7 @@ it('una compra se ve en inglés y se imprime en español', async () => {
   expect(leftInSpanish()).toEqual([])
 })
 
-it('la antigüedad se exporta en inglés y los días concuerdan', () => {
+it('the aging report is exported in English and the days match', () => {
   expect(agingCsv('Customer', []).match(/"[^"]+"/g)).toEqual(
     ['"Customer"', '"Not due yet"', '"1–30 days"', '"31–60 days"', '"61–90 days"', '"Over 90 days"', '"Overdue"', '"Balance due"'])
   expect([overdueText(1), overdueText(3)]).toEqual(['1 day overdue', '3 days overdue'])
@@ -172,7 +172,7 @@ const read = <F extends string>(columns: readonly ImportColumn<F>[], cells: Reco
   return row.values
 }
 
-it('un archivo de saldos en español o en inglés da los mismos datos', () => {
+it('a balances file in Spanish or in English yields the same data', () => {
   const receivables = ([
     { Cliente: 'Ana SRL', RNC: '401-00755-1', 'No. factura': 'F-1', Emisión: '15/11/2026', Vence: '15/12/2026', 'Balance pendiente': '118', ITBIS: '18' },
     { Customer: 'Ana SRL', 'Tax ID': '401-00755-1', 'Invoice number': 'F-1', 'Invoice date': '15/11/2026', 'Due date': '15/12/2026', 'Balance due': '118', 'ITBIS included in the balance': '18' },
@@ -189,8 +189,8 @@ it('un archivo de saldos en español o en inglés da los mismos datos', () => {
 })
 
 it.each([
-  ['cobrar', RECEIVABLE_COLUMNS], ['pagar', PAYABLE_COLUMNS],
-] as const)('la plantilla de saldos por %s se puede leer y ningún nombre vale para dos columnas', (_name, columns) => {
+  ['receivable', RECEIVABLE_COLUMNS], ['payable', PAYABLE_COLUMNS],
+] as const)('the %s balances template can be read back and no name stands for two columns', (_name, columns) => {
   const all = columns as readonly ImportColumn[]
   const [sheet, help] = templateSheets('Sheet', all)
   read(all, Object.fromEntries(sheet.columns.map((c, i) => [c.header, help.rows?.[i][3] ?? ''])))

@@ -36,7 +36,7 @@ function renderHeader(path = '/team/company', permissions = ['COMPANY_READ']) {
 }
 
 describe('Header', () => {
-  it('muestra el módulo actual, la empresa y el usuario con el rol de la empresa activa', async () => {
+  it("shows the current module, the company and the user with the active company's role", async () => {
     renderHeader()
     expect(screen.getByRole('navigation', { name: 'Ruta' }).textContent).toBe('Empresa y equipo')
     expect(document.title).toBe('Empresa y equipo · SaniGest')
@@ -46,13 +46,13 @@ describe('Header', () => {
     expect(((await screen.findByLabelText('Empresa')) as HTMLSelectElement).value).toBe('1')
   })
 
-  it.each(['/cash', '/cash/sessions'])('el título de %s es el texto del menú: Caja', async (path) => {
+  it.each(['/cash', '/cash/sessions'])('the title of %s is the menu text: Caja', async (path) => {
     renderHeader(path)
     expect(screen.getByText('Caja')).toBeTruthy()
     await screen.findByText('Ana Martínez')
   })
 
-  it('dentro de un módulo, la ruta lleva a su listado y nombra la pantalla actual', async () => {
+  it('inside a module, the breadcrumb leads to its list and names the current screen', async () => {
     vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
     renderHeader('/customers/7/edit', ['CUSTOMERS_READ'])
     const trail = within(screen.getByRole('navigation', { name: 'Ruta' }))
@@ -62,7 +62,7 @@ describe('Header', () => {
     expect(document.title).toBe('Editar · Clientes · SaniGest')
   })
 
-  it('sin permiso para el listado, el módulo es solo texto', async () => {
+  it('without permission for the list, the module is just text', async () => {
     vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
     renderHeader('/customers/new', ['CUSTOMERS_CREATE'])
     await screen.findByText('Ana Martínez')
@@ -71,7 +71,7 @@ describe('Header', () => {
     expect(trail.queryByRole('link')).toBeNull()
   })
 
-  it('no muestra la campana de notificaciones', async () => {
+  it('does not show the notification bell', async () => {
     renderHeader()
     await screen.findByText('Ana Martínez')
     expect(screen.queryByRole('button', { name: /notificaci/i })).toBeNull()

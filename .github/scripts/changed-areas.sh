@@ -24,8 +24,6 @@ else
       sanigest-frontend-seminario/*) enable frontend ;;
       SaniGest-Seminario-2/services/analytics-service/*) enable analytics ;;
       SaniGest-Seminario-2/services/assistant-service/*) enable assistant ;;
-      # The assistant tests read the permissions from this document.
-      SaniGest-Seminario-2/docs/company-rbac.md) enable assistant ;;
       # A frontend test checks that every error code is translated.
       SaniGest-Seminario-2/libraries/http-response/src/main/resources/*) all ;;
       SaniGest-Seminario-2/docs/* | SaniGest-Seminario-2/jmeter/*) ;;
@@ -36,17 +34,17 @@ else
   done <<< "$files"
 fi
 
-log_title "Qué se ejecuta"
-summary "### 🧭 Qué se ejecuta"
-summary "| Área | |"
+log_title "What runs"
+summary "### 🧭 What runs"
+summary "| Area | |"
 summary "|---|---|"
 for area in java analytics assistant frontend; do
   if [ "${run[$area]}" = true ]; then
     log_ok "$area"
     summary "| $area | ✅ |"
   else
-    log_skip "$area (sin cambios)"
-    summary "| $area | ⏭️ sin cambios |"
+    log_skip "$area (no changes)"
+    summary "| $area | ⏭️ no changes |"
   fi
   echo "$area=${run[$area]}" >> "${GITHUB_OUTPUT:-/dev/null}"
 done

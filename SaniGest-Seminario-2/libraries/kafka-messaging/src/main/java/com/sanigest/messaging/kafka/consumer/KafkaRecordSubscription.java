@@ -111,8 +111,8 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
                     pollFailures++;
                     Duration delay = backoff(pollFailures);
                     int attempt = pollFailures;
-                    LOG.log(Level.WARNING, () -> "Fallo en poll de " + topic + " (intento " + attempt + ", "
-                        + error.getClass().getSimpleName() + "); nuevo intento en " + delay.toMillis() + " ms");
+                    LOG.log(Level.WARNING, () -> "Poll failed for " + topic + " (attempt " + attempt + ", "
+                        + error.getClass().getSimpleName() + "); retrying in " + delay.toMillis() + " ms");
                     waitQuietly(delay);
                     continue;
                 }
@@ -126,7 +126,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
                 resumeDuePartitions(consumer);
             }
         } catch (Throwable error) {
-            LOG.log(Level.SEVERE, () -> "El consumidor de " + topic + " se detuvo inesperadamente: "
+            LOG.log(Level.SEVERE, () -> "The consumer of " + topic + " stopped unexpectedly: "
                 + error.getClass().getName());
         } finally {
             running = false;
@@ -134,7 +134,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
                 try {
                     consumer.close(options.closeTimeout());
                 } catch (RuntimeException error) {
-                    LOG.log(Level.WARNING, () -> "Error al cerrar el consumidor de " + topic + ": "
+                    LOG.log(Level.WARNING, () -> "Error closing the consumer of " + topic + ": "
                         + error.getClass().getName());
                 }
             }
@@ -151,8 +151,8 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
                 attempts++;
                 Duration delay = backoff(attempts);
                 int attempt = attempts;
-                LOG.log(Level.WARNING, () -> "No se pudo crear el consumidor de " + topic + " (intento " + attempt
-                    + ", " + error.getClass().getSimpleName() + "); nuevo intento en " + delay.toMillis() + " ms");
+                LOG.log(Level.WARNING, () -> "Could not create the consumer of " + topic + " (attempt " + attempt
+                    + ", " + error.getClass().getSimpleName() + "); retrying in " + delay.toMillis() + " ms");
                 waitQuietly(delay);
             }
         }
@@ -176,8 +176,8 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
         } catch (KafkaException error) {
             if (!consumer.assignment().contains(partition)) {
                 // The partition was reassigned: another consumer will pick it up from the last committed offset.
-                LOG.log(Level.WARNING, () -> "Commit no realizado en " + partition + " offset " + record.offset()
-                    + ": partición revocada (" + error.getClass().getSimpleName() + ")");
+                LOG.log(Level.WARNING, () -> "Commit not made on " + partition + " offset " + record.offset()
+                    + ": partition revoked (" + error.getClass().getSimpleName() + ")");
                 backoffs.remove(partition);
                 return false;
             }
@@ -208,9 +208,9 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
         if (level == Level.SEVERE && attempt != options.maxImmediateAttempts() && attempt % 10 != 0) {
             level = Level.WARNING;
         }
-        String suspended = attempt >= options.maxImmediateAttempts() ? " Partición suspendida;" : "";
-        LOG.log(level, () -> "Fallo (" + stage + ") en " + partition + " offset " + record.offset() + ", intento "
-            + attempt + ": " + error.getClass().getSimpleName() + "." + suspended + " Reanudación en "
+        String suspended = attempt >= options.maxImmediateAttempts() ? " Partition suspended;" : "";
+        LOG.log(level, () -> "Failure (" + stage + ") on " + partition + " offset " + record.offset() + ", attempt "
+            + attempt + ": " + error.getClass().getSimpleName() + "." + suspended + " Resuming in "
             + delay.toMillis() + " ms");
     }
 
@@ -275,7 +275,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
 
         @Override
         public void onPartitionsAssigned(Collection<TopicPartition> partitions) {
-            LOG.log(Level.INFO, () -> "Particiones asignadas de " + topic + ": " + partitions.size());
+            LOG.log(Level.INFO, () -> "Partitions assigned for " + topic + ": " + partitions.size());
         }
 
         @Override
@@ -304,7 +304,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
             Thread.currentThread().interrupt();
         }
         if (thread.isAlive()) {
-            LOG.log(Level.WARNING, () -> "El consumidor de " + topic + " no terminó dentro del tiempo de cierre");
+            LOG.log(Level.WARNING, () -> "The consumer of " + topic + " did not finish within the shutdown time");
         }
     }
 }

@@ -242,10 +242,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
      */
     public void update(InvoiceCommand values, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
         if (values.companyId() != companyId) {
-            throw new IllegalArgumentException("Una factura no puede cambiar de empresa");
+            throw new IllegalArgumentException("An invoice cannot change company");
         }
         if (status != InvoiceStatus.DRAFT) {
-            throw new IllegalStateException("Una factura emitida es inmutable");
+            throw new IllegalStateException("An issued invoice is immutable");
         }
         assign(values, ncf, customer, products);
     }
@@ -282,7 +282,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     private void assign(InvoiceCommand c, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
         status = Objects.requireNonNull(c.status(), "status");
         if ((status == InvoiceStatus.ISSUED) != (ncf != null)) {
-            throw new IllegalArgumentException("Solo una factura emitida tiene NCF");
+            throw new IllegalArgumentException("Only an issued invoice has an NCF");
         }
         this.ncf = ncf;
         receiptType = Objects.requireNonNull(c.receiptType(), "receiptType");
@@ -343,7 +343,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     /** Sets who issues it. Call it in the transaction that issues it, before saving it. */
     public void issuedBy(InvoiceIssuer issuer) {
         if (status != InvoiceStatus.ISSUED) {
-            throw new IllegalStateException("Un borrador no tiene emisor");
+            throw new IllegalStateException("A draft has no issuer");
         }
         issuerName = issuer.name();
         issuerTaxId = issuer.taxId();
@@ -360,7 +360,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
      */
     public void replaceRejectedNcf(String ncf, InvoiceCustomer customer) {
         if (status != InvoiceStatus.ISSUED || !customer.id().equals(customerId)) {
-            throw new IllegalStateException("Solo se reenvía una factura emitida, al mismo cliente");
+            throw new IllegalStateException("Only an issued invoice is resent, to the same customer");
         }
         this.ncf = Objects.requireNonNull(ncf, "ncf");
         customerName = customer.name();
@@ -387,10 +387,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
      */
     public void applyPayment(BigDecimal amount) {
         if (!isReceivable()) {
-            throw new IllegalStateException("Solo una factura emitida a crédito recibe cobros");
+            throw new IllegalStateException("Only an invoice issued on credit receives collections");
         }
         if (amount == null || amount.signum() <= 0 || amount.compareTo(balance) > 0) {
-            throw new IllegalArgumentException("El cobro debe ser mayor que 0 y no superar el saldo");
+            throw new IllegalArgumentException("The collection must be greater than 0 and not exceed the balance");
         }
         balance = InvoiceCalculator.round2(balance.subtract(amount));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
@@ -411,10 +411,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
      */
     public BigDecimal applyCredit(BigDecimal amount) {
         if (status != InvoiceStatus.ISSUED) {
-            throw new IllegalStateException("Solo una factura emitida admite notas de crédito");
+            throw new IllegalStateException("Only an issued invoice allows credit notes");
         }
         if (amount == null || amount.signum() <= 0 || amount.compareTo(getNetTotal()) > 0) {
-            throw new IllegalArgumentException("La nota debe ser mayor que 0 y no superar lo facturado");
+            throw new IllegalArgumentException("The note must be greater than 0 and not exceed the invoiced amount");
         }
         BigDecimal received = getCollected().subtract(getIsrWithheld()).subtract(getItbisWithheld())
             .max(InvoiceCalculator.ZERO);

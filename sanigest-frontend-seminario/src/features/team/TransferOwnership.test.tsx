@@ -39,14 +39,14 @@ async function openDialog() {
   return screen.getByRole('dialog', { name: 'Transferir propiedad' })
 }
 
-describe('Transferir propiedad', () => {
-  it('no ofrece al propio actor como candidato', async () => {
+describe('Transfer ownership', () => {
+  it('does not offer the actor as a candidate', async () => {
     setup(() => ok({}))
     const select = await screen.findByLabelText(/^Nuevo propietario/)
     expect(within(select).queryByRole('option', { name: 'Tú' })).toBeNull()
   })
 
-  it('exige escribir el nombre de la empresa; al transferir recarga los permisos', async () => {
+  it('requires typing the company name; on transferring it reloads the permissions', async () => {
     const { calls, state } = setup(() => ok({ companyId: 1, previousOwner: member(ME, 'ADMIN'), newOwner: member(ANA, 'OWNER') }))
     const dialog = await openDialog()
     expect(within(dialog).getByText(/Esta acción no se puede deshacer por tu cuenta\./)).toBeTruthy()
@@ -61,7 +61,7 @@ describe('Transferir propiedad', () => {
     await waitFor(() => expect(calls.permissions).toBeGreaterThan(permissionCallsBefore))
   })
 
-  it('400: muestra el detalle del backend', async () => {
+  it("400: shows the backend's detail", async () => {
     const { state } = setup(() => fail(400, 'Error de validación', 'newOwnerUserId: debe ser un UUID'))
     const dialog = await openDialog()
     await userEvent.type(within(dialog).getByLabelText(/^Escribe «Ferretería Sol» para confirmar/), 'Ferretería Sol')

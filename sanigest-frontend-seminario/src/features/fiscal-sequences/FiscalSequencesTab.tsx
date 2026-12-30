@@ -3,6 +3,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission } from '@/features/company/usePermission'
 import { ELECTRONIC_STATUS_LABELS, POLL_MS } from '@/features/invoices/model/types'
+import { electronicMessage } from '@/features/invoices/model/electronicMessage'
 import { getErrorMessage } from '@/shared/api'
 import { useToast } from '@/shared/components/Toast'
 import { translator } from '@/shared/i18n'
@@ -43,7 +44,7 @@ const VOID_COLUMNS: readonly Column<VoidedRange>[] = [
   { key: 'by', header: t('voidedBy'), render: (v) => `${v.createdBy} · ${formatDateTime(v.createdAt)}` },
   {
     key: 'status', header: 'DGII',
-    render: (v) => (v.status === null ? (v.dgiiType ? VOID_TYPE_LABELS[v.dgiiType] : t('reportIn608')) : [ELECTRONIC_STATUS_LABELS[v.status], v.message].filter(Boolean).join(': ')),
+    render: (v) => (v.status === null ? (v.dgiiType ? VOID_TYPE_LABELS[v.dgiiType] : t('reportIn608')) : [ELECTRONIC_STATUS_LABELS[v.status], v.message && electronicMessage(v.message)].filter(Boolean).join(': ')),
   },
 ]
 const isWaiting = (v: VoidedRange) => v.status === 'PENDING' || v.status === 'IN_PROCESS'
