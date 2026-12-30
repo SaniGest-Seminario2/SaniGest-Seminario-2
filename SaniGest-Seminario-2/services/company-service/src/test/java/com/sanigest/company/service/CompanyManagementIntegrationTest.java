@@ -58,9 +58,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,7 +72,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @Testcontainers
 @DataJpaTest(properties = {
-    "spring.jpa.hibernate.ddl-auto=create-drop",
     InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
     InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY,
     "company.invitation.resend-cooldown=60s",
@@ -125,7 +122,6 @@ class CompanyManagementIntegrationTest {
     @Autowired private ConfiguredInvitationEncryptionKeyProvider keys;
     @Autowired private MutableClock clock;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private javax.sql.DataSource dataSource;
 
     @BeforeEach
     void realTime() {
@@ -760,40 +756,8 @@ class CompanyManagementIntegrationTest {
     }
 
     @Test
-    void migrationReplacesTheLegacyHibernateStatusChecksOfAnExistingDatabase() {
-        // Database created before DECLINED: Hibernate left its CHECKs with the earlier values. NOT VALID only because
-        // the test's shared database already has rows with the new values; the CHECK still governs writes.
-        jdbc.execute("ALTER TABLE company_invitations DROP CONSTRAINT IF EXISTS ck_company_invitations_status, "
-            + "DROP CONSTRAINT IF EXISTS company_invitations_status_check, ADD CONSTRAINT company_invitations_status_check "
-            + "CHECK (status IN ('PENDING', 'ACCEPTED', 'EXPIRED', 'REVOKED')) NOT VALID");
-        jdbc.execute("ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS ck_audit_events_action, "
-            + "DROP CONSTRAINT IF EXISTS audit_events_action_check, ADD CONSTRAINT audit_events_action_check "
-            + "CHECK (action IN ('COMPANY_CREATED', 'INVITATION_CREATED')) NOT VALID");
-
-        new ResourceDatabasePopulator(new ClassPathResource("db/company-invitations.sql"),
-            new ClassPathResource("db/audit-events.sql")).execute(dataSource);
-
-        var f = fixture();
-        UUID invitationId = invite(f, "migracion@example.com", CompanyRole.VIEWER);
-        assertEquals(InvitationStatus.DECLINED,
-            invitationManagement.decline(invitationId, recipient("migracion@example.com")).status());
-        assertEquals(List.of(), jdbc.queryForList("SELECT conname FROM pg_constraint WHERE conname IN "
-            + "('company_invitations_status_check', 'audit_events_action_check')", String.class));
-    }
-
-    @Test
-    void migrationAdmitsEveryCurrentRoleInAnExistingDatabase() {
-        // Database created before SELLER: Hibernate's CHECKs only accept the roles of that time.
-        for (String table : List.of("company_invitations", "company_memberships")) {
-            jdbc.execute("ALTER TABLE " + table + " DROP CONSTRAINT IF EXISTS ck_" + table + "_role, "
-                + "DROP CONSTRAINT IF EXISTS " + table + "_role_check, ADD CONSTRAINT " + table + "_role_check "
-                + "CHECK (role IN ('OWNER', 'ADMIN', 'BILLER', 'CASHIER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER')) NOT VALID");
-        }
-
-        new ResourceDatabasePopulator(new ClassPathResource("db/company-invitations.sql"),
-            new ClassPathResource("db/company-memberships.sql")).execute(dataSource);
-
-        // Inviting and accepting writes to both tables. A new role missing from the scripts fails here.
+    void everyRoleCanBeInvitedAndAccepted() {
+        // Inviting and accepting writes to both tables. A new role missing from the migrations fails here.
         var f = fixture();
         for (CompanyRole role : CompanyRole.values()) {
             if (role == CompanyRole.OWNER) continue;

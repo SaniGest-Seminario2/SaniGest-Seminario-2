@@ -37,7 +37,7 @@ import java.util.UUID;
  * themselves an authorization.
  * <p>
  * The partial unique index of pending invitations and the CHECK constraints are in
- * {@code db/company-invitations.sql}, because Hibernate cannot express them.
+ * the migrations, because Hibernate cannot express them.
  */
 @Entity
 @Table(
@@ -55,7 +55,7 @@ import java.util.UUID;
 )
 public class CompanyInvitation {
 
-    /** Partial unique index (db/company-invitations.sql): a single PENDING invitation per company and email. */
+    /** Partial unique index: a single PENDING invitation per company and email. */
     public static final String PENDING_EMAIL_UNIQUE_INDEX = "uk_company_invitations_pending_email";
 
     @Id

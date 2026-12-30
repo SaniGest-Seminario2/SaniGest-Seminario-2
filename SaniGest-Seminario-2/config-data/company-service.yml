@@ -6,15 +6,13 @@ spring:
     username: ${COMPANY_DB_USERNAME:company}
     password: ${COMPANY_DB_PASSWORD}
   jpa:
+    # Flyway owns the schema; if it does not match the entities, the service does not start.
     hibernate:
-      ddl-auto: ${COMPANY_DDL_AUTO:update}
-    # Runs the SQL scripts after Hibernate updates the schema.
-    defer-datasource-initialization: true
-  sql:
-    init:
-      # Partial indexes and CHECKs for company_invitations and outbox_events (idempotent).
-      mode: always
-      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql,classpath:db/platform.sql,classpath:db/month-closings.sql,classpath:db/tax-filings.sql
+      ddl-auto: validate
+  # Migrations in db/migration. A database from before Flyway is marked as version 1 without running it.
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 1
   security:
     oauth2:
       resourceserver:

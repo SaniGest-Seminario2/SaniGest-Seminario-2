@@ -52,7 +52,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Full subscription cycle with a real PostgreSQL, the simulated gateway and a clock that moves forward. */
 @Testcontainers
-@DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "company.subscription.gateway=simulated"})
+@DataJpaTest(properties = "company.subscription.gateway=simulated")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({CompanyService.class, SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class,

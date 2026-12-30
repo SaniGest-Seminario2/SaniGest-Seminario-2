@@ -98,7 +98,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @Testcontainers
 @DataJpaTest(properties = {
-    "spring.jpa.hibernate.ddl-auto=create-drop",
     com.sanigest.company.service.InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
     com.sanigest.company.service.InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
 })
