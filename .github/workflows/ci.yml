@@ -36,13 +36,13 @@ jobs:
       assistant: ${{ steps.areas.outputs.assistant }}
       frontend: ${{ steps.areas.outputs.frontend }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 2
 
-      - name: Detectar las áreas con cambios
+      - name: Detect the changed areas
         id: areas
         run: bash .github/scripts/changed-areas.sh
 
@@ -53,15 +53,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Java 21 y la caché de Maven
+      - name: Set up Java 21 and the Maven cache
         uses: ./.github/actions/setup-maven
 
-      - name: Compilar el código de producción y de pruebas
+      - name: Compile the production and test code
         working-directory: SaniGest-Seminario-2
         run: mvn -U test-compile
 
@@ -98,36 +98,36 @@ jobs:
       MODULES: ${{ matrix.modules }}
       IMAGES: ${{ matrix.images }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Java 21 y la caché de Maven
+      - name: Set up Java 21 and the Maven cache
         uses: ./.github/actions/setup-maven
         with:
           cache-scope: test-${{ matrix.name }}
 
-      - name: Descargar las imágenes de Testcontainers
+      - name: Pull the Testcontainers images
         run: |
           read -ra images <<< "$IMAGES"
           bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 "${images[@]}"
 
       # The repository's libraries are installed without repeating their tests: the "rest" group runs them.
-      - name: Preparar las librerías internas
+      - name: Install the internal libraries
         if: ${{ !startsWith(matrix.modules, '!') }}
         run: mvn -U -T1C install -DskipTests -pl "$MODULES" -am
 
-      - name: Ejecutar las pruebas
+      - name: Run the tests
         run: mvn -U --fail-at-end verify -pl "$MODULES"
 
-      - name: Resumen de las pruebas
+      - name: Test summary
         if: ${{ !cancelled() }}
         env:
           NAME: ${{ matrix.name }}
-        run: python3 ../.github/scripts/test_report.py "Pruebas Java · $NAME" "**/target/surefire-reports/TEST-*.xml"
+        run: python3 ../.github/scripts/test_report.py "Java tests · $NAME" "**/target/surefire-reports/TEST-*.xml"
 
-      - name: Publicar los reportes de pruebas
+      - name: Upload the test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
@@ -144,24 +144,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: .github
 
-      - name: Comprobar el resultado de los grupos
+      - name: Check the result of the groups
         env:
           JAVA: ${{ needs.changes.outputs.java }}
           RESULT: ${{ needs.test-group.result }}
         run: |
           source .github/scripts/log.sh
           if [ "$RESULT" = success ]; then
-            log_ok "Todos los grupos de pruebas pasan"
+            log_ok "All test groups passed"
           elif [ "$RESULT" = skipped ] && [ "$JAVA" = false ]; then
-            log_skip "Sin cambios en el backend Java"
+            log_skip "No changes in the Java backend"
           else
-            log_error "Las pruebas de Java no han pasado (resultado: $RESULT)"
+            log_error "The Java tests did not pass (result: $RESULT)"
             exit 1
           fi
 
@@ -172,12 +172,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Revisar y probar
+      - name: Lint and test
         uses: ./.github/actions/python-service
         with:
           service: analytics-service
@@ -190,13 +190,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       # No AI API key: the model is simulated.
-      - name: Revisar y probar
+      - name: Lint and test
         uses: ./.github/actions/python-service
         with:
           service: assistant-service
@@ -211,37 +211,37 @@ jobs:
       run:
         working-directory: sanigest-frontend-seminario
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: sanigest-frontend-seminario/package-lock.json
 
-      - name: Instalar dependencias
+      - name: Install dependencies
         run: npm ci
 
       - name: Lint
         run: npm run lint
 
       # --pretty: tsc does not use color on its own outside a terminal.
-      - name: Comprobar los tipos
+      - name: Type check
         run: npm run typecheck -- --pretty
 
-      - name: Compilar
+      - name: Build
         run: npm run build
 
-      - name: Pruebas
+      - name: Tests
         env:
           REPORT: ${{ runner.temp }}/frontend.xml
         run: npx vitest run --passWithNoTests --reporter=default --reporter=junit --outputFile.junit="$REPORT"
 
-      - name: Resumen de las pruebas
+      - name: Test summary
         if: ${{ !cancelled() }}
         env:
           REPORT: ${{ runner.temp }}/frontend.xml

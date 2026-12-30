@@ -24,12 +24,12 @@ bash SaniGest-Seminario-2/infrastructure/aws/remote-deploy.sh "${registry}" "${G
 REMOTE
 )
 
-log_title "Desplegando ${GITHUB_SHA::7}"
+log_title "Deploying ${GITHUB_SHA::7}"
 params=$(jq -n --arg s "$script" '{commands: [$s], executionTimeout: ["2400"]}')
 command_id=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
   --comment "SaniGest deploy ${GITHUB_SHA::7}" --parameters "$params" \
   --query 'Command.CommandId' --output text)
-log_info "Comando SSM: $command_id"
+log_info "SSM command: $command_id"
 
 invocation() {
   aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" --query "$1" --output text
@@ -42,15 +42,15 @@ for _ in $(seq 1 240); do
   case "$status" in Pending | InProgress | Delayed) continue ;; *) break ;; esac
 done
 
-echo "::group::Salida de la instancia"
+echo "::group::Instance output"
 invocation StandardOutputContent
 echo "::endgroup::"
-echo "::group::Errores de la instancia"
+echo "::group::Instance errors"
 invocation StandardErrorContent
 echo "::endgroup::"
 
 if [ "$status" != "Success" ]; then
-  log_error "El despliegue terminó con estado $status"
+  log_error "The deployment ended with status $status"
   exit 1
 fi
-log_ok "Despliegue terminado"
+log_ok "Deployment finished"

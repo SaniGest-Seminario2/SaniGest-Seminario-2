@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       push:
-        description: Publicar en GHCR
+        description: Publish to GHCR
         type: boolean
         default: false
 
@@ -21,25 +21,25 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 2
 
-      - name: Comprobar la configuración
+      - name: Check the configuration
         if: ${{ inputs.push }}
         env:
           DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
         run: |
           source .github/scripts/log.sh
           if [ -z "$DOMAIN" ]; then
-            log_error "Falta la variable del repositorio SANIGEST_DOMAIN (ver docs/deploy-aws.md)"
+            log_error "The repository variable SANIGEST_DOMAIN is missing (see docs/deploy-aws.md)"
             exit 1
           fi
-          log_ok "Dominio: $DOMAIN"
+          log_ok "Domain: $DOMAIN"
 
-      - name: Elegir las imágenes
+      - name: Select the images
         id: plan
         env:
           PUSH: ${{ inputs.push }}
@@ -57,12 +57,12 @@ jobs:
       matrix:
         image: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Nombre de la imagen
+      - name: Image name
         id: image
         env:
           NAME: ${{ matrix.image.name }}
@@ -78,7 +78,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Only the deployment writes to the cache: it fits within GitHub's limit and the checks reuse it.
-      - name: Construir
+      - name: Build
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.image.context }}

@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 10
     steps:
       # Full history: a secret deleted in a later commit is still public.
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -37,9 +37,9 @@ jobs:
           source .github/scripts/log.sh
           if docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
               git . --verbose --redact --no-banner; then
-            log_ok "Sin secretos en el historial"
+            log_ok "No secrets in the history"
           else
-            log_error "Posibles secretos en el historial. Si alguno es real, revócalo: borrarlo del código no basta."
+            log_error "Possible secrets in the history. If any is real, revoke it: deleting it from the code is not enough."
             exit 1
           fi
 
@@ -55,19 +55,19 @@ jobs:
       matrix:
         language: [java-kotlin, javascript-typescript, python, actions]
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       # build-mode none: analyzes the code without compiling it.
-      - name: Preparar CodeQL
+      - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           build-mode: none
 
-      - name: Analizar
+      - name: Analyze
         uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
