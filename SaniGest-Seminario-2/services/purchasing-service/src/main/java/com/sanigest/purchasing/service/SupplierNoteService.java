@@ -15,6 +15,7 @@ import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.messaging.PurchaseRecordedOutbox;
 import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
 import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
+import com.sanigest.purchasing.policy.SupplierNotePolicy;
 import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
 import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
@@ -126,7 +127,7 @@ public class SupplierNoteService {
         purchases.saveAndFlush(purchase);
         if (!returned.isEmpty()) stockOutbox.returned(purchase, saved);
         if (settled.signum() > 0) paymentOutbox.settled(saved, purchase);
-        recordedOutbox.noted(saved, purchase);
+        recordedOutbox.noted(saved, purchase, SupplierNotePolicy.itbisLeft(purchase, previous));
         return saved;
     }
 
@@ -140,9 +141,7 @@ public class SupplierNoteService {
         repository.findByCompanyIdAndSupplierIdAndNcf(command.companyId(), purchase.getSupplierId(), command.ncf())
             .ifPresent(other -> errors.reject("ncf", DUPLICATE_NCF + other.getNumber()));
         if (command.kind() == SupplierNoteKind.DEBIT) return;
-        BigDecimal itbisLeft = previous.stream()
-            .map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getItbis() : n.getItbis().negate())
-            .reduce(purchase.getItbis(), BigDecimal::add);
+        BigDecimal itbisLeft = SupplierNotePolicy.itbisLeft(purchase, previous);
         if (command.total().compareTo(purchase.getNetTotal()) > 0) {
             errors.reject(command.goodsAmount().signum() > 0 ? "goodsAmount" : "servicesAmount",
                 OVER_TOTAL + purchase.getNetTotal().toPlainString());

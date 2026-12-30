@@ -65,9 +65,10 @@ public final class Report606Policy {
      * or note in this one
      * @param payments  dated in the month
      * @param notes     dated in the month
+     * @param noteHistory by purchase, every note of those with some in the month, in the order they were recorded
      */
     public record Source(Collection<Purchase> purchases, List<SupplierPayment> payments, List<SupplierNote> notes,
-        Map<UUID, Supplier> suppliers, int drafts) {}
+        Map<UUID, List<SupplierNote>> noteHistory, Map<UUID, Supplier> suppliers, int drafts) {}
 
     public static Report606 build(YearMonth month, String companyTaxId, Source source) {
         String own = isTaxId(companyTaxId) ? companyTaxId : null;
@@ -93,7 +94,9 @@ public final class Report606Policy {
             else if (withheldNow) {
                 rows.add(purchaseRow(Kind.WITHHOLDING, purchase, taxId, paid, noted));
             }
-            for (var note : noted) rows.add(noteRow(note, purchase, taxId));
+            for (var note : noted) {
+                rows.add(noteRow(note, purchase, taxId, source.noteHistory().get(purchase.getId())));
+            }
         }
         rows.sort(Comparator.comparing(Row::documentDate).thenComparing(Row::number));
         excluded.sort(Comparator.comparing(Excluded::documentDate).thenComparing(Excluded::number));
@@ -152,13 +155,14 @@ public final class Report606Policy {
         return due.compareTo(sum(payments, SupplierPayment::getAmount)) <= 0;
     }
 
-    private static Row noteRow(SupplierNote n, Purchase p, String taxId) {
+    private static Row noteRow(SupplierNote n, Purchase p, String taxId, List<SupplierNote> history) {
+        var previous = history.stream().takeWhile(other -> !other.getId().equals(n.getId())).toList();
         boolean credit = n.getKind() == SupplierNoteKind.CREDIT;
         boolean paid = !credit && n.getPaymentMethod() != null;
         return new Row(Kind.NOTE, p.getId(), n.getNumber(), p.getSupplierId(), p.getSupplierName(), taxId,
             p.getCostType().code(), n.getNcf(), p.getNcf(), n.getNoteDate(), paid ? n.getNoteDate() : null,
             n.getServicesAmount(), n.getGoodsAmount(), n.getItbis(),
-            p.getTaxes().ofNote(n.getTaxes(), n.getItbis(), p.getItbis()),
+            p.getTaxes().ofNote(n.getKind(), n.getTaxes(), SupplierNotePolicy.itbisLeft(p, previous), n.getItbis(), p.getItbis()),
             PurchaseCalculator.ZERO, null, PurchaseCalculator.ZERO,
             credit ? CREDIT_NOTE : paid ? form(List.of(n.getPaymentMethod())) : ON_CREDIT, List.of());
     }

@@ -529,11 +529,13 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done when: adding a repository import to a `policy` class makes the build fail in CI.
   - Done: the Java rules are in `libraries/architecture-rules` and each service runs them with its `ArchitectureTest`; the Python ones are in each `pyproject.toml` and CI runs `lint-imports`. The violations were fixed: there is no list of frozen ones.
   - For INV-01, FND-06 and ACC-01: the rest of the service only sees what is directly in the package `inventory`, `assets` or `budget`, and there only interfaces, records, enums and exceptions can be public. The implementation goes in subpackages.
-- [ ] **STK-05 · Property-based tests for money** · S · Needs: none
+- [x] **STK-05 · Property-based tests for money** · S · Needs: none
   - jqwik in Java and Hypothesis in Python. They try thousands of random cases and find roundings that a hand-written example misses.
   - Properties: every entry balances; invoice lines add up to the total; several partial credit notes add up exactly to the invoice; a balance is never negative; Kardex quantity × average equals its value within rounding, and zero units are worth zero; repeating or reordering duplicate events does not change the result.
   - Start with `InvoiceCalculator`, `SaleTaxes.credited`, `PurchaseTaxes.ofNote` and payments. Then apply to `INV-02`, `ACC-04`, `AST-02` and `PAY-04`.
   - Done when: each property runs at least 1,000 cases in CI in under 30 seconds per service, and a failure prints the seed to repeat it.
+  - Done: `MoneyPropertiesTest` in billing and purchasing, and `test_event_properties.py` in analytics. They found that several partial notes of a supplier did not add up to the ITBIS the invoice had taken to cost or left subject to proportionality (606, IT-1 and analytics); `PurchaseTaxes.ofNote` is fixed.
+  - Still to come, each with its task: Kardex with `INV-02`, balanced entries with `ACC-04`, and those of `AST-02` and `PAY-04`.
 - [ ] **STK-06 · Frontend types generated from the API** · M · gateway, frontend · Needs: none
   - The gateway publishes its OpenAPI document at build time (not in production without a session) and the frontend generates its types from it; today they are written by hand in each feature.
   - Migrate feature by feature, starting with customers. The generated file is committed and never edited by hand.
