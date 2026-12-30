@@ -1,18 +1,18 @@
 # Company service
 
-Servicio para registrar empresas del usuario autenticado. Requiere Java 21, PostgreSQL, Config Server, Eureka y un token de acceso JWT emitido por el realm `sanigest` de Keycloak.
+Service to register companies of the authenticated user. It requires Java 21, PostgreSQL, Config Server, Eureka and a JWT access token issued by Keycloak's `sanigest` realm.
 
-La configuración se encuentra en `config-data/company-service.yml`. Para ejecución local, cree la base `sanigest_company` y el usuario correspondiente, y configure `COMPANY_DB_PASSWORD`. Opcionalmente configure `COMPANY_DB_URL`, `COMPANY_DB_USERNAME`, `CONFIG_SERVER_URL`, `EUREKA_URL`, `KEYCLOAK_ISSUER_URI` y `KEYCLOAK_JWK_SET_URI`. El issuer debe coincidir exactamente con el campo `iss` de los tokens; la URL de claves debe ser accesible desde el servicio. `COMPANY_DDL_AUTO` usa `update` por defecto para desarrollo; en producción se deben gestionar migraciones y configurar un valor apropiado.
+The configuration is in `config-data/company-service.yml`. To run it locally, create the `sanigest_company` database and its user, and set `COMPANY_DB_PASSWORD`. Optionally set `COMPANY_DB_URL`, `COMPANY_DB_USERNAME`, `CONFIG_SERVER_URL`, `EUREKA_URL`, `KEYCLOAK_ISSUER_URI` and `KEYCLOAK_JWK_SET_URI`. The issuer must match the tokens' `iss` field exactly; the keys URL must be reachable from the service. `COMPANY_DDL_AUTO` uses `update` by default for development; in production, migrations must be managed and an appropriate value configured.
 
-Con Docker Compose, agregue `COMPANY_DB_PASSWORD` al archivo `.env` y ejecute `docker compose up --build`. Compose crea una base PostgreSQL independiente con almacenamiento persistente sin publicar los puertos de company-service en el host. El issuer debe coincidir con el `iss` del token; las claves públicas se consultan por separado mediante `KEYCLOAK_JWK_SET_URI` en la red interna de Compose. Si cambia el puerto o la URL pública de Keycloak, ajuste `KEYCLOAK_ISSUER_URI` para que coincida con los tokens emitidos.
+With Docker Compose, add `COMPANY_DB_PASSWORD` to the `.env` file and run `docker compose up --build`. Compose creates a separate PostgreSQL database with persistent storage, without publishing company-service's ports on the host. The issuer must match the token's `iss`; the public keys are queried separately through `KEYCLOAK_JWK_SET_URI` on Compose's internal network. If Keycloak's port or public URL changes, adjust `KEYCLOAK_ISSUER_URI` so that it matches the issued tokens.
 
-Para ejecutarlo localmente, instale primero las librerías compartidas con `mvn install`, en este orden: `libraries/http-response` y `libraries/security`. Después ejecute `mvn spring-boot:run` en este directorio. El endpoint requiere `Authorization: Bearer <token>`:
+To run it locally, first install the shared libraries with `mvn install`, in this order: `libraries/http-response` and `libraries/security`. Then run `mvn spring-boot:run` in this directory. The endpoint requires `Authorization: Bearer <token>`:
 
-* `POST /companies`: crea una empresa y toma el dueño del `sub` del token.
+* `POST /companies`: creates a company and takes the owner from the token's `sub`.
 
-Una creación exitosa responde con HTTP 201 y el formato `{"success":true,"message":"Empresa creada","data":{...}}`.
+A successful creation answers with HTTP 201 and the format `{"success":true,"message":"Empresa creada","data":{...}}`.
 
-Ejemplo de cuerpo para crear:
+Example body to create one:
 
 ```json
 {
@@ -29,12 +29,12 @@ Ejemplo de cuerpo para crear:
 }
 ```
 
-Los campos `legalName` y `address` son opcionales. Si `legalName` no se envía o está vacío, se utiliza `name`; si se omite `address`, se guarda como texto vacío. `economicActivity` y `municipality` siguen siendo obligatorios.
+The `legalName` and `address` fields are optional. If `legalName` is not sent or is empty, `name` is used; if `address` is omitted, it is stored as empty text. `economicActivity` and `municipality` are still required.
 
-El RNC (9 dígitos) o la cédula (11) se recibe con o sin guiones, se valida con su dígito verificador y se guarda solo con dígitos. `PERSONA_JURIDICA` exige RNC; `PERSONA_FISICA` acepta cédula o RNC. El correo debe tener un formato válido y un dominio con punto. La moneda debe ser un código ISO 4217 de tres letras mayúsculas reconocido por Java, por ejemplo `DOP` o `USD`. Provincia y municipio son texto: un catálogo geográfico relacionado sería preferible a enums si se necesita validar que un municipio pertenezca a una provincia.
+The RNC (9 digits) or the cédula (11) is accepted with or without hyphens, validated with its check digit and stored as digits only. `PERSONA_JURIDICA` requires an RNC; `PERSONA_FISICA` accepts a cédula or an RNC. The email must have a valid format and a domain with a dot. The currency must be an ISO 4217 code of three uppercase letters recognized by Java, for example `DOP` or `USD`. Province and municipality are text: a related geographic catalog would be preferable to enums if it becomes necessary to validate that a municipality belongs to a province.
 
 ## gRPC
 
-El contrato compartido se encuentra en `libraries/company-contract/src/main/proto/company.proto`. El servidor inicia en `COMPANY_GRPC_PORT` (por defecto `50051`) y valida el token JWT enviado en los metadatos `authorization`; el propietario proviene exclusivamente del `sub`. El puerto gRPC solo est? disponible en la red interna de Compose. Localmente instale tambi?n `libraries/validation`, `libraries/grpc-communication` y `libraries/company-contract` con `mvn install` antes de compilar este servicio. El servicio no expone un endpoint HTTP de empresas; el frontend debe usar `http://localhost:8082/companies` a trav?s del gateway.
+The shared contract is in `libraries/company-contract/src/main/proto/company.proto`. The server starts on `COMPANY_GRPC_PORT` (`50051` by default) and validates the JWT sent in the `authorization` metadata; the owner comes exclusively from the `sub`. The gRPC port is only available on Compose's internal network. Locally, also install `libraries/validation`, `libraries/grpc-communication` and `libraries/company-contract` with `mvn install` before compiling this service. The service exposes no HTTP endpoint for companies; the frontend must use `http://localhost:8082/companies` through the gateway.
 
-La configuraci?n actual usa gRPC sin TLS para desarrollo. Antes de usar una red no confiable configure credenciales TLS en ambos extremos para proteger los tokens.
+The current configuration uses gRPC without TLS for development. Before using an untrusted network, configure TLS credentials at both ends to protect the tokens.

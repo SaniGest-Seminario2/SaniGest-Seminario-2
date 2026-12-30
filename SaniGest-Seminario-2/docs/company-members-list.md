@@ -1,41 +1,41 @@
-# Listado de miembros con nombre y correo
+# Member list with name and email
 
 `GET /companies/{companyId}/members?page=0&size=20&status=ACTIVE&role=CASHIER&q=ana`
 
-Pantalla: `/team/members` (pestaña Usuarios). Permiso: `MEMBERS_READ` (lo tienen todos los roles de la empresa; ver
+Screen: `/team/members` (users tab). Permission: `MEMBERS_READ` (every role in the company has it; see
 [company-rbac.md](company-rbac.md)).
 
-## Respuesta
+## Response
 
-`ApiResponse.success("Miembros obtenidos", PageBody<MembershipBody>)`. Cada elemento:
+`ApiResponse.success("Miembros obtenidos", PageBody<MembershipBody>)`. Each element:
 
-| Campo | Origen | Nota |
+| Field | Source | Note |
 |---|---|---|
-| `firstName`, `lastName`, `email` | user-service | `null` si user-service no respondió o el usuario no existe |
+| `firstName`, `lastName`, `email` | user-service | `null` if user-service did not respond or the user does not exist |
 | `role` | company-service | `OWNER`, `ADMIN`, … |
-| `status` | company-service | `ACTIVE`, `SUSPENDED`, `INACTIVE` (sin `status`: ACTIVE y SUSPENDED) |
-| `joinedAt` | company-service | instante UTC (ISO-8601) de alta de la membresía; el frontend lo muestra en `America/Santo_Domingo` |
+| `status` | company-service | `ACTIVE`, `SUSPENDED`, `INACTIVE` (without `status`: ACTIVE and SUSPENDED) |
+| `joinedAt` | company-service | UTC instant (ISO-8601) when the membership was created; the frontend shows it in `America/Santo_Domingo` |
 | `membershipId`, `userId`, `companyId`, `updatedAt` | company-service | |
 
-`q` (opcional, máx. 100 caracteres) busca, sin distinguir mayúsculas, en "nombre apellido" y en el correo. Los
-comodines `%` y `_` se buscan literalmente. Orden: fecha de ingreso ascendente.
+`q` (optional, max. 100 characters) searches, case-insensitively, in "first name last name" and in the email. The
+wildcards `%` and `_` are searched literally. Order: join date, ascending.
 
-## Flujo
+## Flow
 
-Nombre y correo viven en user-service, los roles en company-service. Para no copiar datos personales entre servicios,
-company-service los pide por gRPC (`UserService/GetUserProfiles`) en cada listado, **fuera** de toda transacción
+Name and email live in user-service, roles in company-service. To avoid copying personal data between services,
+company-service requests them over gRPC (`UserService/GetUserProfiles`) on each listing, **outside** any transaction
 (`CompanyManagementFacade`):
 
-- **Sin `q`**: página de membresías (autoriza `MEMBERS_READ`) → perfiles de esos IDs. Si user-service no está
-  disponible (UNAVAILABLE / DEADLINE_EXCEEDED), se devuelve la página sin perfiles: rol y estado siguen siendo útiles.
-- **Con `q`**: IDs candidatos por estado y rol (autoriza) → user-service filtra por texto → página restringida a las
-  coincidencias (autoriza de nuevo). Aquí un fallo de user-service se propaga (503/504): sin él no se puede filtrar.
-  Tope: 2 000 candidatos (400 si se supera; filtrar por estado o rol).
+- **Without `q`**: page of memberships (authorizes `MEMBERS_READ`) → profiles of those IDs. If user-service is not
+  available (UNAVAILABLE / DEADLINE_EXCEEDED), the page is returned without profiles: role and status are still useful.
+- **With `q`**: candidate IDs by status and role (authorizes) → user-service filters by text → page restricted to the
+  matches (authorizes again). Here a user-service failure is propagated (503/504): without it, filtering is not possible.
+  Limit: 2,000 candidates (400 if exceeded; filter by status or role).
 
-## Seguridad
+## Security
 
-- `GetUserProfiles` solo acepta IDs (1–500 por llamada) y nunca busca en toda la tabla de usuarios. user-service no
-  conoce las empresas: confía en que el llamador autorizó antes, por eso la matriz `service-auth` solo la permite a
-  `sanigest-company-service` ([service-to-service-auth.md](service-to-service-auth.md)); el gateway no la expone.
-- Los mensajes y records con nombre o correo están marcados `SENSIBLE` y sus `toString()` solo muestran IDs.
-- Sin caché: el nombre y el correo deben verse actualizados.
+- `GetUserProfiles` only accepts IDs (1–500 per call) and never searches the whole users table. user-service does not
+  know the companies: it trusts that the caller authorized beforehand, which is why the `service-auth` matrix only allows it to
+  `sanigest-company-service` ([service-to-service-auth.md](service-to-service-auth.md)); the gateway does not expose it.
+- The messages and records with a name or an email are marked as `SENSITIVE` and their `toString()` only shows IDs.
+- No cache: the name and the email must be seen up to date.

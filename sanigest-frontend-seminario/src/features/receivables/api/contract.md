@@ -1,50 +1,50 @@
-# Cuentas por cobrar y cobros: contrato
+# Accounts receivable and payments: contract
 
-**Contrato oficial**: `docs/receivable-api.md` del backend (SaniGest-Seminario-2). Manda sobre este archivo.
-Referencias: `ReceivableGatewayController.java`, `libraries/billing-contract/.../receivable.proto` y
+**Official contract**: the backend's `docs/receivable-api.md` (SaniGest-Seminario-2). It takes precedence over this file.
+References: `ReceivableGatewayController.java`, `libraries/billing-contract/.../receivable.proto` and
 `CompanyRolePermissions.java`.
 
-Las pantallas van contra billing-service (`VITE_FEATURE_RECEIVABLES=true`, `VITE_MOCK_RECEIVABLES=false`).
-`src/mocks/receivables.ts` simula el contrato oficial para los tests (y, con `VITE_MOCK_RECEIVABLES=true`, en el
-navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas notas en el mismo PR.
+The screens go against billing-service (`VITE_FEATURE_RECEIVABLES=true`, `VITE_MOCK_RECEIVABLES=false`).
+`src/mocks/receivables.ts` simulates the official contract for the tests (and, with `VITE_MOCK_RECEIVABLES=true`, in the
+browser). If the backend changes, update `model/types.ts`, the mock and these notes in the same PR.
 
-## Notas del frontend
+## Frontend notes
 
-- **Acceso** (`model/receivablesAccess.ts`): flag + `RECEIVABLES_READ` para la pantalla y el menú; `PAYMENTS_READ` para
-  el historial; `PAYMENTS_CREATE` (OWNER, ADMIN, CASHIER, SELLER) para "Registrar cobro", y solo con saldo > 0. Sin
-  `PAYMENTS_READ` el backend envía `payments: []`: la pantalla decide por el permiso ("No tienes acceso al historial de
-  cobros"), nunca por la lista vacía. Los enlaces a `/invoices/:id` exigen `INVOICES_READ`.
-- **"Hoy" lo define el servidor** (`America/Santo_Domingo`): `daysOverdue`, vencida y los tramos se muestran tal cual.
-  El cálculo local de antigüedad (`model/aging.ts`) solo lo usa el mock. El cliente solo calcula hoy en esa zona para
-  el valor por defecto y el máximo de "Fecha" del cobro (`shared/lib/businessDate.ts#todayIso`).
-- **Listado**: búsqueda en la URL como `q` y al API como `search`; `status`, `aging`, `includePaid`, `customerId`,
-  `from` y `to` en la URL. `includePaid=true` solo se envía sin `status`. `sort` no se envía (`dueDate`). Clic en un
-  tramo aplica ese `aging` (otro clic lo quita).
-- **Antigüedad por cliente** (`/receivables/by-customer`, `shared-ledger/AgingReportView.tsx`): cada importe abre el listado con ese
-  cliente y ese tramo. "Exportar CSV" exige `REPORTS_EXPORT`, recorre las páginas y lleva la fecha `asOf` en el nombre.
-- **Cuerpo del POST** (`model/schemas.ts#toPaymentRequest`): solo `amount, paymentDate, method, account, reference, notes,
-  invoiceVersion` y, si el cliente retuvo, `isrWithheld` e `itbisWithheld` ([reglas](../../../../../SaniGest-Seminario-2/docs/withholdings.md)); `reference` y
-  `notes` vacías van `null`. Si todo el monto es retención, no se piden ni se envían método y cuenta.
-- **Respuesta del POST** `{ payment, balance, paymentStatus, invoiceVersion }`: actualiza el detalle en caché
-  (`api/receivablesApi.ts#applyPayment`) y se invalidan `Receivable` (listado y `summary`), `Invoice` (ficha y listado
-  de facturas) y `Customer`.
-- **Idempotencia** (`RegisterPaymentModal.tsx`): una `Idempotency-Key` por apertura del modal. 504 → "Reintentar" con
-  la misma clave. 409 → clave nueva y relectura del detalle: si ahora está `PAID`, se cierra el modal con "Esta
-  factura ya está pagada"; si no, "La factura cambió; revisa el saldo", con el monto escrito intacto y revalidado
-  contra el saldo nuevo. 400 → la clave se renueva si cambia el cuerpo.
-- **Saldos iniciales** (`openingBalance`): se importan en `/receivables/import` con `RECEIVABLES_MANAGE` y `CUSTOMERS_READ` (`model/importSpec.ts`,
-  columnas y reglas comunes en `shared-ledger/model/openingBalance.ts`). No enlazan a una factura y se eliminan desde la ficha mientras no
-  tengan cobros.
-- **Recordatorio de cobro** (`SendReminder.tsx`): exige `RECEIVABLES_MANAGE` y `CUSTOMERS_READ`, y saldo > 0. Uno al día por cuenta: el botón se
-  deshabilita si `lastReminderOn` es hoy. El plan Pro y el correo del cliente los comprueba el servidor; su motivo (400) se muestra en el diálogo.
-- **Recordatorios automáticos** (`AutomaticReminders.tsx`, en el listado): exige `RECEIVABLES_MANAGE`. `GET`/`PUT /receivables/reminder-schedule`; el
-  `PUT` envía la lista completa de días. Sin el plan (`included: false`) solo se pueden quitar días.
-- **404** del detalle (no existe, borrador, contado u otra empresa): "No es una cuenta por cobrar", con "Ver factura"
-  si el id existe en facturación.
-- **Mock autónomo**: facturas propias `FAC-9xxxxx` (no existen en billing-service) y clientes del mock. Con el mock
-  activo se muestra "Datos de prueba" y se deshabilitan los enlaces a facturas. Fecha inyectable
+- **Access** (`model/receivablesAccess.ts`): flag + `RECEIVABLES_READ` for the screen and the menu; `PAYMENTS_READ` for
+  the history; `PAYMENTS_CREATE` (OWNER, ADMIN, CASHIER, SELLER) for "Record payment", and only with a balance > 0. Without
+  `PAYMENTS_READ` the backend sends `payments: []`: the screen decides by the permission (it says there is no access to the payment
+  history), never by the empty list. The links to `/invoices/:id` require `INVOICES_READ`.
+- **"Today" is defined by the server** (`America/Santo_Domingo`): `daysOverdue`, overdue and the aging ranges are shown as they arrive.
+  The local aging calculation (`model/aging.ts`) is only used by the mock. The client only calculates today in that zone for
+  the default value and the maximum of the payment's "Date" (`shared/lib/businessDate.ts#todayIso`).
+- **List**: the search is `q` in the URL and `search` in the API; `status`, `aging`, `includePaid`, `customerId`,
+  `from` and `to` in the URL. `includePaid=true` is only sent without `status`. `sort` is not sent (`dueDate`). Clicking a
+  range applies that `aging` (another click removes it).
+- **Aging by customer** (`/receivables/by-customer`, `shared-ledger/AgingReportView.tsx`): each amount opens the list with that
+  customer and that range. "Export CSV" requires `REPORTS_EXPORT`, goes through the pages and carries the `asOf` date in the name.
+- **POST body** (`model/schemas.ts#toPaymentRequest`): only `amount, paymentDate, method, account, reference, notes,
+  invoiceVersion` and, if the customer withheld, `isrWithheld` and `itbisWithheld` ([rules](../../../../../SaniGest-Seminario-2/docs/withholdings.md)); empty `reference` and
+  `notes` go as `null`. If the whole amount is a withholding, method and account are neither asked for nor sent.
+- **POST response** `{ payment, balance, paymentStatus, invoiceVersion }`: it updates the cached detail
+  (`api/receivablesApi.ts#applyPayment`) and `Receivable` (list and `summary`), `Invoice` (record and list
+  of invoices) and `Customer` are invalidated.
+- **Idempotency** (`RegisterPaymentModal.tsx`): one `Idempotency-Key` each time the modal is opened. 504 → "Try again" with
+  the same key. 409 → a new key and the detail is read again: if it is now `PAID`, the modal closes saying the
+  invoice is already paid; if not, it says the invoice changed and the balance must be checked, with the typed amount intact and revalidated
+  against the new balance. 400 → the key is renewed if the body changes.
+- **Opening balances** (`openingBalance`): they are imported in `/receivables/import` with `RECEIVABLES_MANAGE` and `CUSTOMERS_READ` (`model/importSpec.ts`,
+  common columns and rules in `shared-ledger/model/openingBalance.ts`). They do not link to an invoice and are deleted from their record as long as they
+  have no payments.
+- **Payment reminder** (`SendReminder.tsx`): requires `RECEIVABLES_MANAGE` and `CUSTOMERS_READ`, and a balance > 0. One a day per account: the button is
+  disabled if `lastReminderOn` is today. The server checks the Pro plan and the customer's email; its reason (400) is shown in the dialog.
+- **Automatic reminders** (`AutomaticReminders.tsx`, in the list): requires `RECEIVABLES_MANAGE`. `GET`/`PUT /receivables/reminder-schedule`; the
+  `PUT` sends the full list of days. Without the plan (`included: false`) days can only be removed.
+- **404** of the detail (it does not exist, is a draft, is a cash one or belongs to another company): "Not an account receivable", with "View invoice"
+  if the id exists in invoicing.
+- **Self-contained mock**: its own `FAC-9xxxxx` invoices (they do not exist in billing-service) and the mock's customers. With the mock
+  active, "Test data" is shown and the links to invoices are disabled. Injectable date
   (`createReceivablesHandlers({ now })`).
 
-## Pendiente en el backend
+## Pending in the backend
 
-- Anular un cobro.
+- Voiding a payment.

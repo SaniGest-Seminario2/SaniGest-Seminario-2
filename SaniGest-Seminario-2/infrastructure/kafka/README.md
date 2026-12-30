@@ -1,14 +1,14 @@
 # Kafka
 
-Docker Compose incluye un broker Apache Kafka en modo KRaft para desarrollo, con datos persistentes en el volumen `kafka-data`. Para iniciarlo:
+Docker Compose includes an Apache Kafka broker in KRaft mode for development, with persistent data in the `kafka-data` volume. To start it:
 
 ```sh
 docker compose up -d kafka
 ```
 
-Los servicios dentro de Compose pueden conectarse a `kafka:19092`. Las aplicaciones en la máquina anfitriona pueden conectarse a `localhost:9092`; el puerto se puede cambiar con `KAFKA_PORT` en `.env`. El acceso usa PLAINTEXT, sin autenticación ni cifrado, y esta configuración de un solo nodo está destinada al desarrollo local.
+Services inside Compose can connect to `kafka:19092`. Applications on the host machine can connect to `localhost:9092`; the port can be changed with `KAFKA_PORT` in `.env`. Access uses PLAINTEXT, without authentication or encryption, and this single-node configuration is meant for local development.
 
-Para comprobar la conexión y listar los topics:
+To check the connection and list the topics:
 
 ```sh
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:19092 --list
@@ -16,15 +16,15 @@ docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server loca
 
 ## Topics
 
-El servicio `kafka-init` crea los topics de forma explícita e idempotente (`--if-not-exists`) y termina. Se ejecuta con `docker compose up -d kafka-init`, o junto al resto del stack.
+The `kafka-init` service creates the topics explicitly and idempotently (`--if-not-exists`) and exits. It runs with `docker compose up -d kafka-init`, or together with the rest of the stack.
 
-| Topic | Productor | Particiones | Retención | Notas |
+| Topic | Producer | Partitions | Retention | Notes |
 |---|---|---|---|---|
-| `company.invitation.delivery.v1` | Company Service (Outbox Publisher) | 3 | 7 días | Transporta tokens cifrados: restringirlo al consumidor autorizado (ver `docs/company-outbox-publisher.md`). |
+| `company.invitation.delivery.v1` | Company Service (Outbox Publisher) | 3 | 7 days | Carries encrypted tokens: restrict it to the authorized consumer (see `docs/company-outbox-publisher.md`). |
 
-En producción hace falta además:
+Production also needs:
 
-- TLS y SASL.
-- ACLs por topic.
+- TLS and SASL.
+- ACLs per topic.
 - `auto.create.topics.enable=false`.
-- `replication.factor >= 3` y `min.insync.replicas >= 2`, para que `acks=all` ofrezca durabilidad real.
+- `replication.factor >= 3` and `min.insync.replicas >= 2`, so that `acks=all` offers real durability.

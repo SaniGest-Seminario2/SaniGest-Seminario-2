@@ -1,9 +1,9 @@
-﻿# Comunicación gRPC
+# gRPC communication
 
-Esta biblioteca contiene utilidades para canales, servidores y errores gRPC, además de clientes reutilizables como `com.sanigest.grpc.company.CompanyServiceClient`. El contrato y los mensajes de empresas están en `libraries/company-contract`, que genera los stubs Java a partir de `company.proto`.
+This library contains utilities for gRPC channels, servers and errors, as well as reusable clients such as `com.sanigest.grpc.company.CompanyServiceClient`. The company contract and messages are in `libraries/company-contract`, which generates the Java stubs from `company.proto`.
 
-El cliente recibe un `GrpcClient` y un plazo; `createCompany` acepta el mensaje generado, el encabezado de autorización y un `StreamObserver`. El servicio que lo utiliza administra el canal y su cierre. La implementación que recibe la llamada y aplica la lógica de negocio permanece en company-service.
+The client receives a `GrpcClient` and a deadline; `createCompany` accepts the generated message, the authorization header and a `StreamObserver`. The service that uses it manages the channel and its closing. The implementation that receives the call and applies the business logic stays in company-service.
 
-Desde la raíz, Maven resuelve los módulos en orden con `mvn -pl services/gateway-service -am test`. Para instalar bibliotecas por separado, instale primero `libraries/company-contract` y después `libraries/grpc-communication`. Se requiere Java 21.
+From the root, Maven resolves the modules in order with `mvn -pl services/gateway-service -am test`. To install libraries separately, first install `libraries/company-contract` and then `libraries/grpc-communication`. Java 21 is required.
 
-Las conexiones actuales usan texto plano para desarrollo. Para redes no confiables, configure TLS en ambos extremos.
+The current connections use plaintext for development. For untrusted networks, configure TLS at both ends.

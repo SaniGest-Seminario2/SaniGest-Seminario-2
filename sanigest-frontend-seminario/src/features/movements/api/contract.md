@@ -1,41 +1,41 @@
-# Ingresos y egresos: contrato
+# Income and expenses: contract
 
-El contrato oficial es [`docs/movement-api.md`](../../../../../SaniGest-Seminario-2/docs/movement-api.md) del backend
-(SaniGest-Seminario-2), implementado en billing-service. Referencias: `MovementGatewayController.java` y
-`libraries/billing-contract/src/main/proto/movement.proto`. Si algo de aquí lo contradice, manda la doc.
+The official contract is the backend's [`docs/movement-api.md`](../../../../../SaniGest-Seminario-2/docs/movement-api.md)
+(SaniGest-Seminario-2), implemented in billing-service. References: `MovementGatewayController.java` and
+`libraries/billing-contract/src/main/proto/movement.proto`. If anything here contradicts it, the doc takes precedence.
 
-Las pantallas van detrás de `VITE_FEATURE_MOVEMENTS=true` (encendido en `.env.example`). `VITE_MOCK_MOVEMENTS=false`: el
-mock (`src/mocks/movements.ts`) queda para los tests. Si el contrato cambia, actualizar `model/types.ts`, el mock y estas
-notas en el mismo PR.
+The screens are behind `VITE_FEATURE_MOVEMENTS=true` (on in `.env.example`). `VITE_MOCK_MOVEMENTS=false`: the
+mock (`src/mocks/movements.ts`) is kept for the tests. If the contract changes, update `model/types.ts`, the mock and these
+notes in the same PR.
 
-## Notas del frontend
+## Frontend notes
 
-- **Acceso** (`model/movementsAccess.ts`, el único sitio que lo decide; solo oculta, el servidor autoriza):
-  `FINANCE_READ` para ver, `FINANCE_MANAGE` para registrar, anular y adjuntar soportes, y `REPORTS_EXPORT` para el CSV. "Consultar origen" exige
-  además el acceso al módulo de ese origen: Cuentas por cobrar, Facturación, Cuentas por pagar o Compras.
-- **Cuentas**: el botón "Cuentas" (`FINANCE_MANAGE`) gestiona el catálogo de la empresa. El formulario solo ofrece las
-  activas; el detalle muestra el nombre actual.
-- **Elegir la cuenta** (`features/shared-ledger/AccountField.tsx`): común a cobros, pagos, caja y operaciones de contado.
-  Según el medio propone la cuenta solo si es la única activa de su tipo; con varias, elige el usuario.
-- **Operaciones antiguas**: sin cuenta se muestra "No especificada" y, si son de contado, sin medio, "No especificado".
-- **Filtros en la URL**: `q` (al API como `search`), `from`, `to`, `type`, `origin`, `method`, `category` y `page`.
-- **Vistas**: un botón alterna el listado y "Flujo de efectivo por fecha" (`view=flow` en la URL, no va al API). Los
-  filtros solo se ven en el listado, pero siguen aplicados en el flujo, que lo avisa.
-- **Indicadores y gráficos**: siempre del `summary`; el cliente no suma filas ni calcula saldos.
-- **Saldos**: suman las cuentas con saldo de partida y solo dependen de las fechas. Con `null` se muestra "Sin datos". Una
-  nota bajo los indicadores dice qué cuentas activas faltan (`balanceNotes`, con `GET /money-accounts/balances`).
-- **Saldo de partida**: se fija o corrige en "Cuentas", que también muestra el saldo actual de cada una.
-- **Pagos a proveedores y compras de contado**: llegan a billing-service por Kafka; uno recién registrado puede tardar unos segundos en
-  aparecer.
-- **Idempotencia**: una clave por apertura del formulario. Tras un 504 los campos se bloquean y solo cabe "Reintentar"
-  (mismo cuerpo y misma clave) o cerrar: con otro cuerpo, el servidor devolvería el movimiento anterior.
-- **Exportar CSV**: lo arma el servidor con los filtros de la pantalla, sin la página; si se pasa del máximo, se muestra su
-  motivo. `shared/lib/csv.ts` queda para ventas y para el mock.
-- **Anular** (solo manuales, en el detalle): pide el motivo. Un 409 (otra persona se adelantó) o un 504 vuelven al detalle
-  releído, con un aviso. En el listado queda "Anulado" y con el importe tachado.
-- **Soporte** (solo manuales): tipo y tamaño se comprueban antes de subir (`supportProblem`). Subir y descargar tienen 60 s
-  de plazo. El archivo no pasa por el store: la mutación lo descarga y devuelve `null`.
-- **Conciliación bancaria** (`features/reconciliation`, ruta `/movements/reconciliation`): contrato en
-  [`docs/bank-reconciliation.md`](../../../../../SaniGest-Seminario-2/docs/bank-reconciliation.md); mismo flag, permisos y mock que esta pantalla.
-- **Mock autónomo**: sus `REC-9xxxxx` y `PAG-9xxxxx` no existen en otros módulos. Muestra "Datos de prueba" y "Consultar
-  origen" deshabilitado. Fecha inyectable (`createMovementsHandlers({ now })`).
+- **Access** (`model/movementsAccess.ts`, the only place that decides it; it only hides, the server authorizes):
+  `FINANCE_READ` to view, `FINANCE_MANAGE` to record, void and attach supporting documents, and `REPORTS_EXPORT` for the CSV. "View origin" also
+  requires access to that origin's module: Accounts receivable, Invoices, Accounts payable or Purchases.
+- **Accounts**: the "Accounts" button (`FINANCE_MANAGE`) manages the company's catalog. The form only offers the
+  active ones; the detail shows the current name.
+- **Choosing the account** (`features/shared-ledger/AccountField.tsx`): shared by collections, payments, the cash register and cash transactions.
+  Depending on the method, it suggests the account only if it is the only active one of its type; with several, the user chooses.
+- **Old transactions**: without an account, "Not specified" is shown and, if they are cash ones without a method, "Not specified" too.
+- **Filters in the URL**: `q` (sent to the API as `search`), `from`, `to`, `type`, `origin`, `method`, `category` and `page`.
+- **Views**: a button switches between the list and "Cash flow by date" (`view=flow` in the URL, not sent to the API). The
+  filters are only visible in the list, but they still apply in the flow, which says so.
+- **Indicators and charts**: always from the `summary`; the client does not add up rows or calculate balances.
+- **Balances**: they add up the accounts with a starting balance and depend only on the dates. With `null`, "No data" is shown. A
+  note under the indicators says which active accounts are missing (`balanceNotes`, with `GET /money-accounts/balances`).
+- **Starting balance**: it is set or corrected in "Accounts", which also shows each one's current balance.
+- **Supplier payments and cash purchases**: they reach billing-service over Kafka; a newly recorded one may take a few seconds to
+  appear.
+- **Idempotency**: one key each time the form is opened. After a 504 the fields are locked and the only options are "Try again"
+  (same body and same key) or closing: with another body, the server would return the previous transaction.
+- **Export CSV**: the server builds it with the screen's filters, without the page; if it exceeds the maximum, its
+  reason is shown. `shared/lib/csv.ts` is kept for sales and for the mock.
+- **Voiding** (manual ones only, in the detail): it asks for the reason. A 409 (someone else got there first) or a 504 return to the
+  detail, read again, with a notice. In the list it stays as "Voided" with the amount struck through.
+- **Supporting document** (manual ones only): type and size are checked before uploading (`supportProblem`). Uploading and downloading have a 60 s
+  deadline. The file does not go through the store: the mutation downloads it and returns `null`.
+- **Bank reconciliation** (`features/reconciliation`, route `/movements/reconciliation`): contract in
+  [`docs/bank-reconciliation.md`](../../../../../SaniGest-Seminario-2/docs/bank-reconciliation.md); same flag, permissions and mock as this screen.
+- **Self-contained mock**: its `REC-9xxxxx` and `PAG-9xxxxx` do not exist in other modules. It shows "Test data" and "View
+  origin" disabled. Injectable date (`createMovementsHandlers({ now })`).
