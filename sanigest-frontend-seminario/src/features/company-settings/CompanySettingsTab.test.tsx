@@ -57,7 +57,7 @@ function renderSettings(path = '/team/settings') {
   return { router }
 }
 
-it('con el inglés apagado, el único idioma es el español', async () => {
+it('with English off, the only language is Spanish', async () => {
   setup()
   renderSettings('/team/settings?section=general')
   await loaded()
@@ -76,7 +76,7 @@ async function loaded() {
 }
 
 describe('CompanySettingsTab', () => {
-  it('carga la configuración en la pestaña, en el orden de la maqueta', async () => {
+  it('loads the settings in the tab, in the mockup order', async () => {
     setup()
     renderSettings()
     await loaded()
@@ -106,7 +106,7 @@ describe('CompanySettingsTab', () => {
     expect(within(visible[0] as HTMLElement).getByRole('heading', { level: 3 }).textContent).toBe('General')
   })
 
-  it('cambiar de subpestaña conserva lo escrito, la guarda en ?section= y marca los cambios', async () => {
+  it('switching subtab keeps what was typed, stores it in ?section= and marks the changes', async () => {
     setup()
     const { router } = renderSettings()
     await loaded()
@@ -123,7 +123,7 @@ describe('CompanySettingsTab', () => {
     expect(subtab(/^General/).getAttribute('aria-label')).toBeNull()
   })
 
-  it('abre la subpestaña de la URL y pasa los prefijos a mayúsculas al escribir', async () => {
+  it('opens the subtab from the URL and uppercases the prefixes while typing', async () => {
     setup()
     renderSettings('/team/settings?section=documents')
     await loaded()
@@ -133,7 +133,7 @@ describe('CompanySettingsTab', () => {
     expect(field(/^Prefijo recibos/).value).toBe('RC-1')
   })
 
-  it('con errores marca la subpestaña, la abre y enfoca el campo', async () => {
+  it('with errors it marks the subtab, opens it and focuses the field', async () => {
     setup()
     renderSettings('/team/settings?section=general')
     await loaded()
@@ -147,7 +147,7 @@ describe('CompanySettingsTab', () => {
     await waitFor(() => expect(document.activeElement).toBe(field(/^Prefijo recibos/)))
   })
 
-  it('guarda con éxito y limpia las marcas de cambios', async () => {
+  it('saves successfully and clears the change marks', async () => {
     setup()
     const puts: unknown[] = []
     server.events.on('request:start', ({ request }) => {
@@ -182,7 +182,7 @@ describe('CompanySettingsTab', () => {
     expect(screen.queryByText(MESSAGES.conflict)).toBeNull()
   })
 
-  it('400 con campo anidado: lo asigna al campo y abre su subpestaña', async () => {
+  it('400 with a nested field: assigns it to the field and opens its subtab', async () => {
     setup()
     server.use(http.put(apiUrl('/companies/:id/settings'), () =>
       fail(400, 'Error de validación', 'finance.defaultCreditTermDays: Excede el máximo permitido; otro: Algo más')))
@@ -199,7 +199,7 @@ describe('CompanySettingsTab', () => {
     await waitFor(() => expect(document.activeElement).toBe(field(/^Plazo habitual de crédito/)))
   })
 
-  it('409: "Seguir editando" conserva lo escrito y "Cargar la versión actual" lo descarta', async () => {
+  it('409: "Seguir editando" keeps what was typed and "Cargar la versión actual" discards it', async () => {
     setup()
     renderSettings('/team/settings?section=documents')
     await loaded()
@@ -226,7 +226,7 @@ describe('CompanySettingsTab', () => {
     expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
   })
 
-  it('403 y 504 muestran su mensaje; tras el 504 recarga lo del servidor', async () => {
+  it("403 and 504 show their message; after the 504 it reloads the server's data", async () => {
     setup()
     let status = 403
     server.use(http.put(apiUrl('/companies/:id/settings'), () => fail(status)))
@@ -242,7 +242,7 @@ describe('CompanySettingsTab', () => {
     await waitFor(() => expect(field('Nombre en facturas').value).toBe('Ferretería Sol'))
   })
 
-  it('modo edición: deshabilitado al cargar, conserva todas las subpestañas y se bloquea al guardar', async () => {
+  it('edit mode: disabled while loading, keeps every subtab and locks while saving', async () => {
     setup()
     renderSettings()
     await screen.findByRole('button', { name: 'Editar' })
@@ -273,7 +273,7 @@ describe('CompanySettingsTab', () => {
     expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy()
   })
 
-  it('cancelar descarta los cambios de todas las subpestañas y vuelve a deshabilitar', async () => {
+  it('cancel discards the changes in every subtab and disables again', async () => {
     setup()
     renderSettings()
     await loaded()
@@ -285,7 +285,7 @@ describe('CompanySettingsTab', () => {
     expect(field('Nombre en facturas').matches(':disabled')).toBe(true)
   })
 
-  it('sin permiso de edición (ACCOUNTANT): solo lectura y sin "Guardar"', async () => {
+  it('without the edit permission (ACCOUNTANT): read-only and no "Guardar"', async () => {
     setup('ACCOUNTANT', ['COMPANY_READ', 'COMPANY_SETTINGS_READ'])
     renderSettings()
     await screen.findByLabelText('Nombre en facturas')
@@ -296,7 +296,7 @@ describe('CompanySettingsTab', () => {
     expect(field(CONTACT).matches(':disabled')).toBe(true)
   })
 
-  it('al salir de la pestaña con cambios pide confirmación', async () => {
+  it('leaving the tab with changes asks for confirmation', async () => {
     setup()
     const { router } = renderSettings('/team/settings?section=documents')
     await loaded()
@@ -313,7 +313,7 @@ describe('CompanySettingsTab', () => {
     expect(await screen.findByText('Datos de la empresa')).toBeTruthy()
   })
 
-  it('sin cambios sale sin preguntar', async () => {
+  it('leaves without asking when there are no changes', async () => {
     setup()
     renderSettings()
     await loaded()
@@ -321,14 +321,14 @@ describe('CompanySettingsTab', () => {
     expect(await screen.findByText('Datos de la empresa')).toBeTruthy()
   })
 
-  it('404 del backend: la configuración aún no está disponible', async () => {
+  it('404 from the backend: the settings are not available yet', async () => {
     mockActorBackend('ADMIN', EDITOR)
     server.use(http.get(apiUrl('/companies/:id/settings'), () => fail(404)))
     renderSettings()
     expect(await screen.findByText(MESSAGES.notAvailable)).toBeTruthy()
   })
 
-  it('comprobantes: se marcan en una lista y viajan en su orden', async () => {
+  it('receipts: ticked in a list and sent in their order', async () => {
     setup()
     const puts: { fiscal: { enabledReceiptTypes: string[]; itbisRate: string } }[] = []
     server.events.on('request:start', ({ request }) => {
@@ -347,7 +347,7 @@ describe('CompanySettingsTab', () => {
     expect([field('B01 · Crédito fiscal').checked, field('B02 · Consumo').checked, field('B15 · Gubernamental').checked]).toEqual([true, true, false])
   })
 
-  it('decimales y plazo se eligen de una lista y se envían como números', async () => {
+  it('decimals and term are chosen from a list and sent as numbers', async () => {
     setup()
     const puts: { general: { quantityDecimals: number }; finance: { defaultCreditTermDays: number } }[] = []
     server.events.on('request:start', ({ request }) => {
@@ -355,9 +355,9 @@ describe('CompanySettingsTab', () => {
     })
     renderSettings('/team/settings?section=finance')
     await loaded()
-    const plazo = screen.getByLabelText(/^Plazo habitual de crédito/) as HTMLSelectElement
-    expect([...plazo.options].map((o) => o.value)).toEqual(['15', '30', '45', '60', '90'])
-    await userEvent.selectOptions(plazo, '45')
+    const term = screen.getByLabelText(/^Plazo habitual de crédito/) as HTMLSelectElement
+    expect([...term.options].map((o) => o.value)).toEqual(['15', '30', '45', '60', '90'])
+    await userEvent.selectOptions(term, '45')
     await userEvent.selectOptions(screen.getByLabelText(/^Decimales/), '4')
     await save()
     expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
@@ -367,8 +367,8 @@ describe('CompanySettingsTab', () => {
   })
 })
 
-describe('flag VITE_FEATURE_COMPANY_SETTINGS', () => {
-  it('apagado: sin pestaña y la ruta responde "No encontrado"', async () => {
+describe('VITE_FEATURE_COMPANY_SETTINGS flag', () => {
+  it('off: no tab and the route answers "No encontrado"', async () => {
     vi.stubEnv('VITE_FEATURE_COMPANY_SETTINGS', 'false')
     setup()
     renderSettings('/team/settings')
@@ -378,7 +378,7 @@ describe('flag VITE_FEATURE_COMPANY_SETTINGS', () => {
     expect(screen.queryByRole('heading', { name: 'Configuración de empresa' })).toBeNull()
   })
 
-  it('encendido, sin COMPANY_SETTINGS_READ (p. ej. CASHIER): sin pestaña', async () => {
+  it('on, without COMPANY_SETTINGS_READ (e.g. CASHIER): no tab', async () => {
     setup('CASHIER', ['COMPANY_READ', 'MEMBERS_READ'])
     renderSettings('/team/members')
     expect(await screen.findByRole('tab', { name: 'Usuarios' })).toBeTruthy()

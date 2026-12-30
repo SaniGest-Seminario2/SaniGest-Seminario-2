@@ -19,7 +19,7 @@ function ModalHarness({ busy = false }: { busy?: boolean }) {
 }
 
 describe('Modal', () => {
-  it('se etiqueta con el título, mueve el foco dentro y lo devuelve al cerrar con Escape', async () => {
+  it('is labelled with the title, moves the focus inside and returns it on closing with Escape', async () => {
     const user = userEvent.setup()
     render(<ModalHarness />)
     const trigger = screen.getByRole('button', { name: 'Abrir' })
@@ -31,7 +31,7 @@ describe('Modal', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  it('no se cierra mientras está ocupado', async () => {
+  it('does not close while busy', async () => {
     const user = userEvent.setup()
     render(<ModalHarness busy />)
     await user.click(screen.getByRole('button', { name: 'Abrir' }))
@@ -43,7 +43,7 @@ describe('Modal', () => {
 describe('ConfirmDialog', () => {
   const base = { open: true, title: 'Dar de baja', description: 'Texto', confirmLabel: 'Confirmar', onCancel: () => {} }
 
-  it('exige escribir confirmText antes de habilitar la confirmación', async () => {
+  it('requires typing confirmText before enabling the confirmation', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()
     render(<ConfirmDialog {...base} confirmText="Ferretería Sol" onConfirm={onConfirm} />)
@@ -57,7 +57,7 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
-  it('muestra el error y no se cierra con Escape mientras carga', () => {
+  it('shows the error and does not close with Escape while loading', () => {
     const onCancel = vi.fn()
     render(<ConfirmDialog {...base} loading error="Algo falló" onConfirm={() => {}} onCancel={onCancel} />)
     expect(screen.getByText('Algo falló')).toBeTruthy()

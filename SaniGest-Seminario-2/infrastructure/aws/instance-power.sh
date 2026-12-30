@@ -22,40 +22,40 @@ start() {
 report_state() {
   local state
   state=$(instance_state)
-  log_info "Estado: $state"
-  summary "Estado: **$state**"
+  log_info "State: $state"
+  summary "State: **$state**"
 }
 
 case "${1:-}" in
   start)
-    log_title "Encendiendo la instancia"
+    log_title "Starting the instance"
     start
-    log_ok "Encendida. La app estará disponible en unos minutos: https://${DOMAIN:-}"
-    summary "🟢 Encendida. La app estará disponible en unos minutos: https://${DOMAIN:-}"
+    log_ok "Started. The app will be available in a few minutes: https://${DOMAIN:-}"
+    summary "🟢 Started. The app will be available in a few minutes: https://${DOMAIN:-}"
     report_state
     ;;
   stop)
-    log_title "Apagando la instancia"
+    log_title "Stopping the instance"
     aws ec2 stop-instances --instance-ids "$INSTANCE_ID" >/dev/null
     aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID"
-    log_ok "Apagada"
-    summary "🔴 Apagada."
+    log_ok "Stopped"
+    summary "🔴 Stopped."
     report_state
     ;;
   status)
     report_state
     ;;
   ready)
-    log_title "Preparando la instancia"
+    log_title "Preparing the instance"
     state=$(instance_state)
-    log_info "Estado: $state"
+    log_info "State: $state"
     if [ "$state" = "stopping" ]; then
       aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID"
       state=stopped
     fi
     if [ "$state" = "stopped" ]; then
       start
-      log_ok "Encendida"
+      log_ok "Started"
     fi
     # The SSM agent takes a while to register after startup (and on the first startup, user_data installs Docker).
     for _ in $(seq 1 60); do
@@ -63,16 +63,16 @@ case "${1:-}" in
         --filters "Key=InstanceIds,Values=$INSTANCE_ID" \
         --query 'InstanceInformationList[0].PingStatus' --output text)
       if [ "$ping" = "Online" ]; then
-        log_ok "La instancia acepta comandos por SSM"
+        log_ok "The instance accepts commands over SSM"
         exit 0
       fi
       sleep 10
     done
-    log_error "La instancia no aparece en SSM"
+    log_error "The instance does not show up in SSM"
     exit 1
     ;;
   *)
-    log_error "Uso: instance-power.sh start|stop|status|ready"
+    log_error "Usage: instance-power.sh start|stop|status|ready"
     exit 2
     ;;
 esac

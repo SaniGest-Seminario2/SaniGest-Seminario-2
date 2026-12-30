@@ -23,12 +23,12 @@ function errorsOf(schema: typeof companySettingsSchema, data: unknown) {
   return errors
 }
 
-describe('companySettingsSchema (contrato)', () => {
-  it('acepta los valores iniciales, con la lista de comprobantes vacía', () => {
+describe('companySettingsSchema (contract)', () => {
+  it('accepts the initial values, with the receipt list empty', () => {
     expect(errorsOf(companySettingsSchema, contract())).toEqual({})
   })
 
-  it('ITBIS: solo las tasas de la DGII', () => {
+  it('ITBIS: only the DGII rates', () => {
     for (const bad of ['17.00', '100.00', '18', '']) {
       const data = contract()
       data.fiscal.itbisRate = bad as '18.00'
@@ -36,7 +36,7 @@ describe('companySettingsSchema (contrato)', () => {
     }
   })
 
-  it('plazo de crédito: entero 1–365', () => {
+  it('credit term: integer 1–365', () => {
     for (const [days, valid] of [[1, true], [365, true], [0, false], [366, false], [30.5, false], [Number.NaN, false]] as const) {
       const data = contract()
       data.finance.defaultCreditTermDays = days
@@ -44,13 +44,13 @@ describe('companySettingsSchema (contrato)', () => {
     }
   })
 
-  it('decimales en cantidades: 0–4', () => {
+  it('quantity decimals: 0–4', () => {
     const data = contract() as unknown as { general: { quantityDecimals: number } }
     data.general.quantityDecimals = 5
     expect(errorsOf(companySettingsSchema, data)['general.quantityDecimals']).toBe('Debe estar entre 0 y 4')
   })
 
-  it('rechaza comprobantes desconocidos o repetidos', () => {
+  it('rejects unknown or repeated receipts', () => {
     const data = contract() as unknown as { fiscal: { enabledReceiptTypes: string[] } }
     data.fiscal.enabledReceiptTypes = ['B04']
     expect(errorsOf(companySettingsSchema, data)['fiscal.enabledReceiptTypes.0']).toBe('Valores permitidos: B01, B02, B14, B15')
@@ -63,13 +63,13 @@ describe('companySettingsSchema (contrato)', () => {
     ['', 'Es obligatorio'],
     ['ABCDEFGHIJK', 'Debe tener como máximo 10 caracteres'],
     ['CO T', 'Solo letras mayúsculas, números y guion'],
-  ])('rechaza el prefijo %j', (prefix, message) => {
+  ])('rejects the prefix %j', (prefix, message) => {
     const data = contract()
     data.documents.quotePrefix = prefix
     expect(errorsOf(companySettingsSchema, data)['documents.quotePrefix']).toBe(message)
   })
 
-  it('limita las longitudes de los textos', () => {
+  it('limits the text lengths', () => {
     const data = contract()
     data.documents.invoiceDisplayName = 'a'.repeat(151)
     data.documents.invoiceFooter = 'a'.repeat(301)
@@ -79,8 +79,8 @@ describe('companySettingsSchema (contrato)', () => {
   })
 })
 
-describe('valores de la pantalla', () => {
-  it('muestra los datos del servidor como en la maqueta', () => {
+describe('screen values', () => {
+  it("shows the server's data as in the mockup", () => {
     const values = form()
     expect(values.fiscal.itbisRate).toBe('18.00')
     expect(values.fiscal.enabledReceiptTypes).toEqual([])
@@ -88,7 +88,7 @@ describe('valores de la pantalla', () => {
     expect(withReceipts.fiscal).toMatchObject({ itbisRate: '16.00', enabledReceiptTypes: ['B01', 'B15'] })
   })
 
-  it('un número vacío (NaN) es un error de rango', () => {
+  it('an empty number (NaN) is a range error', () => {
     const values = form() as unknown as { general: { quantityDecimals: number }; finance: { defaultCreditTermDays: number } }
     values.general.quantityDecimals = Number.NaN
     values.finance.defaultCreditTermDays = Number.NaN
@@ -98,14 +98,14 @@ describe('valores de la pantalla', () => {
   })
 })
 
-describe('utilidades', () => {
+describe('utilities', () => {
 
-  it('sectionOf toma la sección del campo anidado', () => {
+  it('sectionOf takes the section of the nested field', () => {
     expect(sectionOf('finance.defaultCreditTermDays')).toBe('finance')
     expect(sectionOf('desconocido')).toBe('general')
   })
 
-  it('toValidationDetail produce el formato del backend', () => {
+  it("toValidationDetail produces the backend's format", () => {
     const data = contract()
     data.documents.quotePrefix = 'cot'
     data.finance.defaultCreditTermDays = 400

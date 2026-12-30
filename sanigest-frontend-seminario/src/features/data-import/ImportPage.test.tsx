@@ -76,8 +76,8 @@ const choose = async (file: File) => {
 const reviewed = async () => (await within(await screen.findByRole('table', { name: 'Contenido del archivo' })).findAllByRole('row'))
   .slice(1).map((row) => within(row).getAllByRole('cell')).map((cells) => [cells[0].textContent, cells.at(-1)?.textContent])
 
-describe('importar artículos', () => {
-  it('se llega desde el listado; revisa, registra lo nuevo y repetirlo no duplica', async () => {
+describe('import items', () => {
+  it('reached from the list; reviews, registers what is new and repeating it does not duplicate', async () => {
     const router = setup('/products')
     await userEvent.click(await screen.findByRole('link', { name: 'Importar desde Excel' }))
     const file = excel(['Nombre', 'Código', 'Precio', 'Proveedor'], ['Grapadora', 'GRA-1', '350'], ['Papel bond A4', '', '350'], ['Regla', 'GRA-1', '50'], ['Lápiz', '', 'gratis'])
@@ -101,15 +101,15 @@ describe('importar artículos', () => {
     expect(await screen.findByText('32')).toBeTruthy()
   })
 
-  it('exige el permiso del alta', async () => {
+  it('requires the creation permission', async () => {
     setup('/products/import', ['PRODUCTS_READ', 'COMPANY_READ'])
     await waitFor(() => expect(screen.queryByRole('heading', { name: /acceso/i })).toBeTruthy())
     expect(screen.queryByLabelText(FILE_LABEL)).toBeNull()
   })
 })
 
-describe('importar clientes', () => {
-  it('muestra en su fila lo que rechaza el servidor y comprueba el resto', async () => {
+describe('import customers', () => {
+  it('shows in its row what the server rejects and checks the rest', async () => {
     const bodies: Body[] = []
     setup('/customers/import')
     server.use(http.post(apiUrl('/companies/1/customers/import'), async ({ request }) => {
@@ -125,7 +125,7 @@ describe('importar clientes', () => {
     expect(bodies.map((b) => [b.rows.length, b.validateOnly])).toEqual([[3, true], [2, true]])
   })
 
-  it('si se interrumpe, avisa y se puede completar', async () => {
+  it('if interrupted, it warns and can be completed', async () => {
     let failing = true
     setup('/customers/import')
     server.use(http.post(apiUrl('/companies/1/customers/import'), async ({ request }) => {
@@ -143,7 +143,7 @@ describe('importar clientes', () => {
     expect(screen.getByRole('button', { name: CHOOSE_ANOTHER })).toBeTruthy()
   })
 
-  it('un archivo que no es de Excel no llega al servidor', async () => {
+  it('a file that is not Excel does not reach the server', async () => {
     setup('/customers/import')
     await choose(new File(['Nombre;RNC'], 'datos.xlsx', { type: XLSX_TYPE }))
     expect((await screen.findByRole('alert')).textContent).toBe(NOT_XLSX)
@@ -151,10 +151,10 @@ describe('importar clientes', () => {
   })
 })
 
-describe('importar proveedores', () => {
+describe('import suppliers', () => {
   const SUPPLIERS = ['SUPPLIERS_READ', 'SUPPLIERS_CREATE', 'COMPANY_READ']
 
-  it('del listado al archivo: registra lo nuevo y el proveedor aparece en el listado', async () => {
+  it('from the list to the file: registers what is new and the supplier appears in the list', async () => {
     setup('/suppliers', SUPPLIERS)
     await userEvent.click(await screen.findByRole('link', { name: 'Importar desde Excel' }))
     const file = excel(['Suplidor', 'RNC', 'Condición'], ['Abanicos del Este', '401007551', ''], ['Repetido', '401-00755-1', ''], ['Sin RNC', '', ''], ['Fiador', '113918205', 'Crédito'])
@@ -169,7 +169,7 @@ describe('importar proveedores', () => {
     expect(await screen.findByText('Abanicos del Este')).toBeTruthy()
   })
 
-  it('sin permiso para registrar no se ofrece ni se abre', async () => {
+  it('without the registration permission it is neither offered nor opened', async () => {
     const router = setup('/suppliers', ['SUPPLIERS_READ', 'COMPANY_READ'])
     await screen.findByText(/^Mostrando/)
     expect(screen.queryByRole('link', { name: 'Importar desde Excel' })).toBeNull()
@@ -179,11 +179,11 @@ describe('importar proveedores', () => {
   })
 })
 
-describe('importar saldos iniciales', () => {
+describe('import opening balances', () => {
   const RECEIVABLES = ['RECEIVABLES_READ', 'RECEIVABLES_MANAGE', 'CUSTOMERS_READ', 'PAYMENTS_READ', 'INVOICES_READ', 'COMPANY_READ']
   const PAYABLES = ['PAYABLES_READ', 'PAYABLES_MANAGE', 'SUPPLIERS_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'COMPANY_READ']
 
-  it('por cobrar: del listado al archivo, muestra las fechas de Excel y el saldo queda como inicial hasta eliminarlo', async () => {
+  it('receivable: from the list to the file, shows the Excel dates and the balance stays as opening until deleted', async () => {
     const router = setup('/receivables', RECEIVABLES)
     await userEvent.click(await screen.findByRole('link', { name: IMPORT_OPENING }))
     await choose(excel(['Cliente', 'Factura', 'Fecha', 'Saldo'], ['Ana Pérez 1', 'V-77', '45356', '1500'], ['Nadie', 'V-78', '05/03/2024', '10']))
@@ -206,7 +206,7 @@ describe('importar saldos iniciales', () => {
     expect(screen.queryByText('V-77')).toBeNull()
   })
 
-  it('por pagar: el concepto es "Saldo inicial"; con pagos hechos en otra sesión no se elimina', async () => {
+  it('payable: the concept is "Saldo inicial"; with payments made in another session it is not deleted', async () => {
     setup('/payables/import', PAYABLES)
     await choose(excel(['Proveedor', 'Tipo', 'Factura', 'Fecha', 'Saldo'], ['OfiCentro Dominicana', 'Servicio', 'Z-9', '05/03/2024', '1500']))
     await userEvent.click(await screen.findByRole('button', { name: 'Importar 1 saldo por pagar' }))
@@ -223,7 +223,7 @@ describe('importar saldos iniciales', () => {
   it.each([
     ['/receivables', RECEIVABLES.filter((p) => p !== 'RECEIVABLES_MANAGE')], ['/receivables', RECEIVABLES.filter((p) => p !== 'CUSTOMERS_READ')],
     ['/payables', PAYABLES.filter((p) => p !== 'PAYABLES_MANAGE')],
-  ])('%s: sin permiso no se ofrece ni se abre', async (path, permissions) => {
+  ])('%s: without permission it is neither offered nor opened', async (path, permissions) => {
     const router = setup(path, permissions)
     await screen.findByText(/^Mostrando/)
     expect(screen.queryByRole('link', { name: IMPORT_OPENING })).toBeNull()

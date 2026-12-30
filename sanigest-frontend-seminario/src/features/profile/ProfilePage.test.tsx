@@ -44,7 +44,7 @@ const phoneInput = () => screen.findByLabelText<HTMLInputElement>('Teléfono')
 const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Guardar cambios' })
 
 describe('ProfilePage', () => {
-  it('muestra los datos de la cuenta', async () => {
+  it('shows the account data', async () => {
     renderPage('/profile', <ProfilePage />)
     expect(await screen.findByRole('heading', { name: 'Ana María Pérez' })).toBeTruthy()
     expect(screen.getByText('AP')).toBeTruthy()
@@ -54,7 +54,7 @@ describe('ProfilePage', () => {
     expect(save().disabled).toBe(true)
   })
 
-  it('guarda el teléfono y deja el formulario sin cambios pendientes', async () => {
+  it('saves the phone and leaves the form without pending changes', async () => {
     renderPage('/profile', <ProfilePage />)
     const input = await phoneInput()
     await userEvent.clear(input)
@@ -66,14 +66,14 @@ describe('ProfilePage', () => {
     expect(save().disabled).toBe(true)
   })
 
-  it('vacío quita el teléfono', async () => {
+  it('empty removes the phone', async () => {
     renderPage('/profile', <ProfilePage />)
     await userEvent.clear(await phoneInput())
     await userEvent.click(save())
     await waitFor(() => expect(bodies).toEqual([{ phone: null }]))
   })
 
-  it('no envía un teléfono inválido y muestra el error de campo del backend', async () => {
+  it("does not send an invalid phone and shows the backend's field error", async () => {
     renderPage('/profile', <ProfilePage />)
     const input = await phoneInput()
     await userEvent.clear(input)
@@ -89,7 +89,7 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('Rechazado')).toBeTruthy()
   })
 
-  it('cambia la contraseña sin salir de la página', async () => {
+  it('changes the password without leaving the page', async () => {
     server.use(http.post(apiUrl('/users/me/password'), () => ok(null)))
     renderPage('/profile', <ProfilePage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
@@ -102,13 +102,13 @@ describe('ProfilePage', () => {
     expect(startAccountAction).not.toHaveBeenCalled()
   })
 
-  it('el selector de idioma no aparece mientras esté apagado', async () => {
+  it('the language selector does not appear while it is off', async () => {
     renderPage('/profile', <ProfilePage />)
     await phoneInput()
     expect(screen.queryByLabelText('Idioma')).toBeNull()
   })
 
-  it('guarda el idioma en el usuario, sin tocar el teléfono, y lo aplica', async () => {
+  it('saves the language on the user, without touching the phone, and applies it', async () => {
     vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
     renderPage('/profile', <ProfilePage />)
     await userEvent.selectOptions(await screen.findByLabelText('Idioma'), 'English')
@@ -116,7 +116,7 @@ describe('ProfilePage', () => {
     expect(bodies).toEqual([{ locale: 'en-US' }])
   })
 
-  it('si no se guarda el idioma lo avisa y no lo aplica', async () => {
+  it('if the language is not saved it warns and does not apply it', async () => {
     vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
     server.use(http.patch(apiUrl('/users/me'), () => fail(503)))
     renderPage('/profile', <ProfilePage />)
@@ -125,7 +125,7 @@ describe('ProfilePage', () => {
     expect(switchLanguage).not.toHaveBeenCalled()
   })
 
-  it('con el teléfono sin guardar pide confirmación antes de ir a Keycloak', async () => {
+  it('with the phone unsaved it asks for confirmation before going to Keycloak', async () => {
     renderPage('/profile', <ProfilePage />)
     await userEvent.type(await phoneInput(), '1')
     await userEvent.click(screen.getByRole('button', { name: 'Cambiar nombre' }))
@@ -134,7 +134,7 @@ describe('ProfilePage', () => {
     expect(startAccountAction).toHaveBeenCalledWith('UPDATE_PROFILE')
   })
 
-  it('si no se puede abrir Keycloak lo avisa y permite reintentar', async () => {
+  it('if Keycloak cannot be opened it warns and allows retrying', async () => {
     vi.mocked(startAccountAction).mockRejectedValueOnce(new Error('sin red'))
     renderPage('/profile', <ProfilePage />)
     const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Cambiar nombre' })
@@ -143,7 +143,7 @@ describe('ProfilePage', () => {
     expect(button.disabled).toBe(false)
   })
 
-  it('muestra una sola vez el resultado al volver de Keycloak', async () => {
+  it('shows the result only once on returning from Keycloak', async () => {
     recordAccountAction('success', 'UPDATE_PROFILE')
     const { unmount } = renderPage('/profile', <ProfilePage />)
     expect(await screen.findByText('Tu nombre se actualizó.')).toBeTruthy()
@@ -153,7 +153,7 @@ describe('ProfilePage', () => {
     expect(screen.queryByText('Tu nombre se actualizó.')).toBeNull()
   })
 
-  it('con error al cargar permite reintentar', async () => {
+  it('with a load error it allows retrying', async () => {
     server.use(http.get(apiUrl('/users/me'), () => fail(503), { once: true }))
     renderPage('/profile', <ProfilePage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }))

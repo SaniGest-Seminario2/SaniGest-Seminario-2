@@ -3,10 +3,10 @@ import { resources } from './index'
 
 const variables = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort()
 
-describe('traducciones', () => {
+describe('translations', () => {
   const { es, en } = resources
   for (const ns of Object.keys(es) as (keyof typeof es)[]) {
-    it(`${ns}: el inglés tiene las mismas claves y variables, y ninguna vacía`, () => {
+    it(`${ns}: English has the same keys and variables, and none is empty`, () => {
       const [from, to] = [es[ns], en[ns]] as Record<string, string>[]
       expect(Object.keys(to).sort()).toEqual(Object.keys(from).sort())
       for (const key of Object.keys(from)) {
@@ -17,7 +17,7 @@ describe('traducciones', () => {
   }
 })
 
-describe('idioma', () => {
+describe('language', () => {
   const store = new Map<string, string>()
   const reload = vi.fn()
   beforeEach(() => {
@@ -33,14 +33,14 @@ describe('idioma', () => {
     reload.mockClear()
   })
 
-  it('sin elección previa es español', async () => {
+  it('without a previous choice it is Spanish', async () => {
     const { language, translator } = await import('./index')
     expect(language).toBe('es')
     expect(translator('cash')('hours', { count: 1 })).toBe('1 hora')
     expect(translator('cash')('hours', { count: 1_000_000 })).toBe('1000000 horas')
   })
 
-  it('cambia una vez, recarga y arranca en inglés', async () => {
+  it('changes once, reloads and starts in English', async () => {
     const before = await import('./index')
     expect(before.switchLanguage('en-US')).toBe(true)
     expect(reload).toHaveBeenCalledTimes(1)
@@ -51,17 +51,17 @@ describe('idioma', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  it('no recarga sin idioma, con uno desconocido o si no se puede guardar', async () => {
+  it('does not reload without a language, with an unknown one or if it cannot be saved', async () => {
     const { switchLanguage } = await import('./index')
     for (const value of ['', null, undefined, 'fr-FR']) expect(switchLanguage(value)).toBe(false)
-    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('bloqueado') } })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('blocked') } })
     expect(switchLanguage('en-US')).toBe(false)
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
     expect(switchLanguage('en-US')).toBe(false)
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('con el selector apagado siempre es español', async () => {
+  it('with the selector off it is always Spanish', async () => {
     store.set('sanigest.language', 'en-US')
     vi.stubEnv('VITE_FEATURE_ENGLISH', 'false')
     const { language, switchLanguage } = await import('./index')
@@ -69,7 +69,7 @@ describe('idioma', () => {
     expect(switchLanguage('en-US')).toBe(false)
   })
 
-  it('en inglés las fechas siguen siendo DD/MM/AAAA', async () => {
+  it('in English the dates are still DD/MM/YYYY', async () => {
     store.set('sanigest.language', 'en-US')
     const { formatDate, formatDateTime } = await import('@/shared/lib/formatDate')
     expect(formatDate('2026-04-03T12:00:00Z')).toBe('03/04/2026')

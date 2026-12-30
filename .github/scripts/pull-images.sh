@@ -29,15 +29,15 @@ pull() {
       return 0
     fi
     if [ "$attempt" -lt 3 ]; then
-      log_info "Reintentando $image (intento $attempt de 3)"
+      log_info "Retrying $image (attempt $attempt of 3)"
       sleep $((attempt * 15))
     fi
   done
-  log_error "No se pudo descargar $image"
+  log_error "Could not pull $image"
   return 1
 }
 
-log_title "Imágenes de contenedor"
+log_title "Container images"
 for image in "$@"; do
   pull "$image"
 done

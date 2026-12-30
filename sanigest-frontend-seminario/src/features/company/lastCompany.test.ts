@@ -5,7 +5,7 @@ import { forgetLastCompany, readLastCompanyId, selectCompany } from './lastCompa
 beforeEach(() => sessionStorage.clear())
 
 describe('lastCompany', () => {
-  it('recuerda la empresa elegida solo en la pestaña y la olvida al cerrar sesión', () => {
+  it('remembers the chosen company only in the tab and forgets it on logout', () => {
     selectCompany(vi.fn(), 7)
     expect(readLastCompanyId()).toBe(7)
     expect(localStorage.getItem('sanigest.lastCompanyId')).toBeNull()

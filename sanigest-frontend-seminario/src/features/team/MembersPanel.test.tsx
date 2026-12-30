@@ -33,8 +33,8 @@ async function openDetail(text: RegExp) {
 const footerButtons = (dialog: HTMLElement) =>
   within(dialog).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Cerrar').map((b) => b.textContent)
 
-describe('Usuarios: tabla y detalle', () => {
-  it('columnas en orden, "Ver detalle" también para el propietario y sin paginación con una página', async () => {
+describe('Users: table and detail', () => {
+  it('columns in order, "Ver detalle" for the owner too and no pagination with one page', async () => {
     mockActorBackend('ADMIN', MANAGER)
     mockMembers()
     render()
@@ -47,7 +47,7 @@ describe('Usuarios: tabla y detalle', () => {
     expect(screen.queryByRole('button', { name: 'Siguiente' })).toBeNull()
   })
 
-  it('el detalle muestra las acciones de la política en el orden de la maqueta', async () => {
+  it("the detail shows the policy's actions in the mockup order", async () => {
     mockActorBackend('ADMIN', MANAGER)
     mockMembers()
     render()
@@ -55,7 +55,7 @@ describe('Usuarios: tabla y detalle', () => {
     expect(footerButtons(dialog)).toEqual(['Cambiar rol', 'Suspender', 'Retirar acceso', 'Cerrar'])
   })
 
-  it('para el propietario, solo "Cerrar"', async () => {
+  it('for the owner, only "Cerrar"', async () => {
     mockActorBackend('ADMIN', MANAGER)
     mockMembers()
     render()
@@ -64,7 +64,7 @@ describe('Usuarios: tabla y detalle', () => {
   })
 })
 
-describe('Invitar usuario', () => {
+describe('Invite user', () => {
   function setup(role: 'OWNER' | 'ADMIN', respond: () => Response, permissions = [...MANAGER, 'MEMBERS_INVITE']) {
     mockActorBackend(role, permissions)
     mockMembers()
@@ -91,27 +91,27 @@ describe('Invitar usuario', () => {
   const roleOptions = (dialog: HTMLElement) =>
     within(within(dialog).getByLabelText(/Rol asignado/)).getAllByRole('option').map((o) => o.textContent)
 
-  it('oculto sin MEMBERS_INVITE', async () => {
+  it('hidden without MEMBERS_INVITE', async () => {
     setup('ADMIN', () => ok({}), MANAGER)
     await screen.findByText('Tú')
     expect(screen.queryByRole('button', { name: '+ Invitar usuario' })).toBeNull()
   })
 
-  it('roles: nunca Propietario; un ADMIN tampoco Administrador', async () => {
+  it('roles: never Propietario; for an ADMIN, not Administrador either', async () => {
     setup('ADMIN', () => ok({}, 201))
     const dialog = await openInvite()
     expect(roleOptions(dialog)).not.toContain('Propietario')
     expect(roleOptions(dialog)).not.toContain('Administrador')
   })
 
-  it('un OWNER puede invitar Administrador, pero no Propietario', async () => {
+  it('an OWNER can invite an Administrador, but not a Propietario', async () => {
     setup('OWNER', () => ok({}, 201))
     const dialog = await openInvite()
     expect(roleOptions(dialog)).toContain('Administrador')
     expect(roleOptions(dialog)).not.toContain('Propietario')
   })
 
-  it('201: cierra y avisa', async () => {
+  it('201: closes and notifies', async () => {
     const state = setup('ADMIN', () => ok({}, 201))
     await send(await openInvite())
     expect(await screen.findByText('Invitación enviada a nuevo@example.com. Vence en 48 horas.')).toBeTruthy()
@@ -119,21 +119,21 @@ describe('Invitar usuario', () => {
     expect(screen.queryByRole('dialog', { name: 'Invitar usuario' })).toBeNull()
   })
 
-  it('400: error en el campo', async () => {
+  it('400: error in the field', async () => {
     setup('ADMIN', () => fail(400, 'Error de validación', 'email: No puedes invitarte a ti mismo'))
     const dialog = await openInvite()
     await send(dialog)
     expect(await within(dialog).findByText('No puedes invitarte a ti mismo')).toBeTruthy()
   })
 
-  it('409: explica el conflicto', async () => {
+  it('409: explains the conflict', async () => {
     setup('ADMIN', () => fail(409, 'Conflicto'))
     const dialog = await openInvite()
     await send(dialog)
     expect(await within(dialog).findByText('Ya hay una invitación pendiente para ese correo o la persona ya es miembro.')).toBeTruthy()
   })
 
-  it('504: avisa y no reintenta', async () => {
+  it('504: warns and does not retry', async () => {
     const state = setup('ADMIN', () => fail(504, 'Tiempo agotado'))
     const dialog = await openInvite()
     await send(dialog)

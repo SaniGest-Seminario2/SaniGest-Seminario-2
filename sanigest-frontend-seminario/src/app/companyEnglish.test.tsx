@@ -181,13 +181,13 @@ it.each<[string, string | RegExp, Options?]>([
   ['/platform/subscriptions?view=TRIAL_ENDING', 'Subscriptions and billing', { accessToken: PLATFORM }],
   ['/platform/accesses', 'Access log', { accessToken: PLATFORM }],
   ['/platform/summary', 'Verification code required', { accessToken: token({ realm_access: { roles: ['PLATFORM_ADMIN'] }, amr: ['pwd'] }) }],
-])('%s está en inglés: %s', async (path, title, options) => {
+])('%s is in English: %s', async (path, title, options) => {
   open(path, options)
   expect((await screen.findAllByRole('heading', { name: title })).length).toBeGreaterThan(0)
   await expectEnglish()
 })
 
-it('registrar una empresa: errores en inglés y los valores de siempre', async () => {
+it('registering a company: errors in English and the usual values', async () => {
   const bodies = open('/companies/new')
   await click('Register company')
   expect((await screen.findAllByText('Required')).length).toBeGreaterThan(3)
@@ -206,7 +206,7 @@ it('registrar una empresa: errores en inglés y los valores de siempre', async (
   expect(bodies[0]).toMatchObject({ companyType: 'PERSONA_JURIDICA', economicActivity: 'SERVICIOS', province: 'Azua', currency: 'DOP' })
 })
 
-it('la configuración: opciones, pestañas con cambios y errores en inglés', async () => {
+it('settings: options, tabs with changes and errors in English', async () => {
   open('/team/settings?section=general')
   await click('Edit')
   const language = screen.getByRole('combobox', { name: /Language/ })
@@ -226,7 +226,7 @@ it('la configuración: opciones, pestañas con cambios y errores en inglés', as
   await expectEnglish()
 })
 
-it('comprobantes fiscales: cargar un rango y anular números', async () => {
+it('fiscal receipts: load a range and void numbers', async () => {
   open('/team/receipts')
   expect(await screen.findByText('B01 · Tax credit')).toBeTruthy()
   expect(screen.getByText('10 · Lost or stolen receipt books')).toBeTruthy()
@@ -241,7 +241,7 @@ it('comprobantes fiscales: cargar un rango y anular números', async () => {
   await expectEnglish()
 })
 
-it('las acciones sobre un miembro y sobre una invitación están en inglés', async () => {
+it('the actions on a member and on an invitation are in English', async () => {
   open('/team/members')
   for (const [action, title] of [
     ['Change role', 'Change role'], ['Suspend', 'Suspend member'], ['Remove access', 'Remove access'], ['Transfer ownership', 'Transfer ownership'],
@@ -272,7 +272,7 @@ it('las acciones sobre un miembro y sobre una invitación están en inglés', as
   }
 })
 
-it('pagar un plan con la tarjeta de prueba y escribir a SaniGest', async () => {
+it('pay for a plan with the test card and write to SaniGest', async () => {
   server.use(http.post(apiUrl('/companies/1/subscription/checkouts'), () => ok(
     { checkoutId: 'c1', plan: 'BASIC', amount: '1500.00', currency: 'DOP', provider: 'SIMULATED', expiresAt: SOON, upgrade: false }, 201)))
   open('/team/subscription')
@@ -288,7 +288,7 @@ it('pagar un plan con la tarjeta de prueba y escribir a SaniGest', async () => {
   await expectEnglish()
 })
 
-it('la ficha de una empresa en el panel de plataforma y sus acciones', async () => {
+it("a company's detail page in the platform panel and its actions", async () => {
   open('/platform/companies/2', { accessToken: PLATFORM })
   await screen.findByRole('heading', { name: 'Why do you need to see this company?' })
   await expectEnglish()
@@ -304,13 +304,13 @@ it('la ficha de una empresa en el panel de plataforma y sus acciones', async () 
   }
 })
 
-it('cada acción del registro de accesos es una frase completa', () => {
+it('every action in the access log is a full sentence', () => {
   const text = (action: PlatformActionCode, companyName: string | null) => actionText({ action, companyName })
   expect(text('SUMMARY_VIEWED', null)).toBe('Viewed the summary')
   expect(text('TRIAL_EXTENDED', 'Demo')).toBe('Extended the trial of Demo')
 })
 
-it('aceptar una invitación sin marcar la casilla lo dice en inglés', async () => {
+it('accepting an invitation without ticking the checkbox says so in English', async () => {
   open('/invitations', { invitations: [{ invitationId: INVITATION_ID, companyId: 3, companyName: 'Colmado Tres', role: 'CASHIER', createdAt: SOON, expiresAt: SOON }] })
   await click('Decline')
   expect(await screen.findByText('Decline the invitation from Colmado Tres? You won’t be able to accept it later.')).toBeTruthy()
@@ -323,14 +323,14 @@ it('aceptar una invitación sin marcar la casilla lo dice en inglés', async () 
   await expectEnglish()
 })
 
-it('la entrada desde el correo de invitación está en inglés', async () => {
+it('the entry from the invitation email is in English', async () => {
   render(<InvitationLanding />)
   await click('Create account')
   expect(await screen.findByText(/^We couldn’t connect to the sign-in service/)).toBeTruthy()
   await expectEnglish()
 })
 
-it('el asistente está en inglés; sus preguntas y respuestas las escribe el servidor', async () => {
+it('the assistant is in English; the server writes its questions and answers', async () => {
   const languages: unknown[] = []
   open('/team/company')
   server.use(

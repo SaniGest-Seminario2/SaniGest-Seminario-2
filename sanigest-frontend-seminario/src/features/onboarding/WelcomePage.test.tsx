@@ -25,7 +25,7 @@ const company = (companyId: number, companyName = `Empresa ${companyId}`, joined
   ({ companyId, companyName, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt })
 
 describe('WelcomePage', () => {
-  it('sin empresas solo ofrece registrar una y cerrar sesión', async () => {
+  it('without companies it only offers registering one and logging out', async () => {
     renderPage('/welcome', <WelcomePage />)
     expect((await screen.findByRole('link', { name: /Registrar mi empresa/ })).getAttribute('href')).toBe('/companies/new')
     expect(screen.getAllByRole('link')).toHaveLength(1)
@@ -33,14 +33,14 @@ describe('WelcomePage', () => {
     expect(screen.queryByText(/Unirme|asesor|demostración/i)).toBeNull()
   })
 
-  it('una membresía suspendida no se lista', async () => {
+  it('a suspended membership is not listed', async () => {
     server.use(http.get(apiUrl('/users/me/companies'), () => ok([{ ...company(1), membershipStatus: 'SUSPENDED' }])))
     renderPage('/welcome', <WelcomePage />)
     expect(await screen.findByRole('link', { name: /Registrar mi empresa/ })).toBeTruthy()
     expect(screen.queryByRole('article')).toBeNull()
   })
 
-  it('muestra cada empresa con rol y fecha de ingreso; dos con el mismo nombre no se agrupan', async () => {
+  it('shows each company with role and joining date; two with the same name are not grouped', async () => {
     server.use(http.get(apiUrl('/users/me/companies'), () =>
       ok([company(1, 'Caribe SRL', '2026-03-05T12:00:00Z'), company(2, 'Caribe SRL')])))
     const { router, store } = renderPage('/welcome', <WelcomePage />)
@@ -57,7 +57,7 @@ describe('WelcomePage', () => {
     expect(store.getState().activeCompany.companyId).toBe(2)
   })
 
-  it('con más de 6 empresas muestra el buscador', async () => {
+  it('with more than 6 companies it shows the search box', async () => {
     server.use(http.get(apiUrl('/users/me/companies'), () => ok([1, 2, 3, 4, 5, 6, 7].map((id) => company(id)))))
     renderPage('/welcome', <WelcomePage />)
     const search = await screen.findByRole('searchbox', { name: 'Buscar empresa' })
@@ -65,7 +65,7 @@ describe('WelcomePage', () => {
     expect(screen.getAllByRole('article')).toHaveLength(1)
   })
 
-  it('muestra las invitaciones pendientes con sus acciones', async () => {
+  it('shows the pending invitations with their actions', async () => {
     server.use(http.get(apiUrl('/users/me/invitations'), () => ok([
       { invitationId: 'x', companyId: 1, companyName: 'Colmado Uno', role: 'CASHIER', createdAt: '2026-12-15T14:03:00Z', expiresAt: '2026-12-17T14:03:00Z' },
       { invitationId: 'y', companyId: 2, companyName: 'Colmado Dos', role: 'ADMIN', createdAt: '2026-12-15T14:03:00Z', expiresAt: '2026-12-17T14:03:00Z' },

@@ -1,4 +1,4 @@
-import { language, translator } from '@/shared/i18n'
+import { translator } from '@/shared/i18n'
 import serverMessages from '@/shared/i18n/es/server'
 
 const t = translator('common')
@@ -24,7 +24,7 @@ export type ApiResponse<T> = {
   errors?: readonly ServerError[] | null
 }
 
-/** A server error. Without a code (a new message missing from the catalog) it only has its text in Spanish. */
+/** A server error. Without a code, `message` is an internal text of the server: it is never shown. */
 type ServerError = {
   field: string | null
   code: string | null
@@ -155,10 +155,13 @@ function serverErrors(value: unknown): ServerError[] {
 const isServerCode = (code: string | null): code is keyof typeof serverMessages =>
   code !== null && Object.hasOwn(serverMessages, code)
 
-/** The text of the errors in the user's language, in the form of `data`: `"field: message; field2: message"`. */
-function translated(errors: readonly ServerError[]): string {
-  return errors.map(({ field, code, params, message }) =>
-    `${field ? `${field}: ` : ''}${isServerCode(code) ? server(code, params) : message}`).join('; ')
+/**
+ * The text of the errors in the user's language, in the form of `data`: `"field: message; field2: message"`. One
+ * without a code gives the status's generic message: its text is technical and does not depend on the user's language.
+ */
+function translated(status: ApiErrorStatus, errors: readonly ServerError[]): string {
+  return errors.map(({ field, code, params }) =>
+    `${field ? `${field}: ` : ''}${isServerCode(code) ? server(code, params) : genericMessage(status)}`).join('; ')
 }
 
 /**
@@ -168,7 +171,7 @@ function translated(errors: readonly ServerError[]): string {
 export function toApiError(status: ApiErrorStatus, body: unknown): ApiError {
   if (isApiResponse(body)) {
     const errors = serverErrors(body.errors)
-    const text = language !== 'es' && errors.length > 0 ? translated(errors) : null
+    const text = errors.length > 0 ? translated(status, errors) : null
     const detail = typeof body.data === 'string' ? text ?? body.data : null
     return {
       status,

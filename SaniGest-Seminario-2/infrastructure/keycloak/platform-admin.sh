@@ -24,11 +24,11 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 kc() { "$KCADM" "$@" --config "$CONFIG"; }
 
 action=${1:-}; email=${2:-}
-case "$action" in grant|revoke) [ -n "$email" ] || fail "indica el correo";; list) ;; *) fail "uso: grant|revoke <correo> | list";; esac
+case "$action" in grant|revoke) [ -n "$email" ] || fail "specify the email";; list) ;; *) fail "usage: grant|revoke <email> | list";; esac
 
 "$KCADM" config credentials --config "$CONFIG" --server "$KEYCLOAK_URL" --realm master \
   --user "${KEYCLOAK_ADMIN_USERNAME:?}" --password "${KEYCLOAK_ADMIN_PASSWORD:?}" >/dev/null 2>&1 \
-  || fail "no se pudo autenticar contra $KEYCLOAK_URL"
+  || fail "could not authenticate against $KEYCLOAK_URL"
 
 if [ "$action" = list ]; then
   kc get "roles/$ROLE/users" -r "$REALM" --fields email,enabled --format csv --noquotes
@@ -36,26 +36,26 @@ if [ "$action" = list ]; then
 fi
 
 user=$(kc get users -r "$REALM" -q "email=$email" -q exact=true --fields id,emailVerified --format csv --noquotes)
-[ -n "$user" ] || fail "no existe ninguna cuenta con ese correo"
-[ "$(wc -l <<<"$user")" = 1 ] || fail "hay mas de una cuenta con ese correo"
+[ -n "$user" ] || fail "there is no account with that email"
+[ "$(wc -l <<<"$user")" = 1 ] || fail "there is more than one account with that email"
 IFS=, read -r id verified <<<"$user"
 
 if [ "$action" = revoke ]; then
   kc remove-roles -r "$REALM" --uid "$id" --rolename "$ROLE"
   # The current access token lasts at most 15 minutes; without a session it is not renewed.
   kc create "users/$id/logout" -r "$REALM" -b '{}' >/dev/null
-  echo "Acceso retirado."
+  echo "Access revoked."
   exit 0
 fi
 
-[ "$verified" = true ] || fail "la cuenta no tiene el correo verificado"
+[ "$verified" = true ] || fail "the account does not have a verified email"
 if ! kc get "users/$id/credentials" -r "$REALM" --fields type --format csv --noquotes | grep -qx otp; then
   pending=$(kc get "users/$id" -r "$REALM" --fields requiredActions | tr -d ' \r\n' | sed -n 's/.*"requiredActions":\[\([^]]*\)\].*/\1/p')
   case "$pending" in
     *CONFIGURE_TOTP*) ;;
     *) kc update "users/$id" -r "$REALM" -s "requiredActions=[${pending:+$pending,}\"CONFIGURE_TOTP\"]" ;;
   esac
-  fail "la cuenta no tiene verificacion en dos pasos. Se le pedira al iniciar sesion; despues repite este comando"
+  fail "the account does not have two-step verification. It will be requested at the next login; then run this command again"
 fi
 kc add-roles -r "$REALM" --uid "$id" --rolename "$ROLE"
-echo "Acceso concedido. Debe cerrar sesion y volver a entrar."
+echo "Access granted. They must log out and log in again."

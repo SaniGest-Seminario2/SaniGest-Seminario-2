@@ -28,8 +28,8 @@ const calculate = ({ sales = {}, purchases = {}, entries = {} }: {
 const boxes = (sections: It1['annex']) => Object.fromEntries(sections.flatMap((s) => s.boxes).map((b) => [b.box, b.amount]))
 const paid = (it1: It1) => Object.fromEntries(it1.paid.boxes.map((b) => [b.box, b.columns]))
 
-describe('cálculo del IT-1', () => {
-  it('sigue las fórmulas del formulario', () => {
+describe('IT-1 calculation', () => {
+  it("follows the form's formulas", () => {
     const it1 = calculate()
     const annex = boxes(it1.annex)
     // The note of more than 30 days subtracts in box 4 and comes back in box 9.
@@ -42,7 +42,7 @@ describe('cálculo del IT-1', () => {
     expect(form).toMatchObject({ 39: '7000.00', 43: '10000.00', 47: '2000.00', 50: '1260.00', 52: '540.00', 58: '360.00', 60: '2160.00', 68: '28630.00' })
   })
 
-  it('reparte el ITBIS pagado y admite lo proporcional según las ventas gravadas', () => {
+  it('splits the ITBIS paid and allows the proportional part according to the taxed sales', () => {
     const it1 = calculate({ entries: { importItbis: '1000.00', importItbisProportional: '100.00' } })
     expect(it1.coefficient).toBe('75.00')
     expect(paid(it1)).toMatchObject({
@@ -52,7 +52,7 @@ describe('cálculo del IT-1', () => {
     expect(paid(calculate({ sales: { mostlyServices: true } }))[51][3]).toBe('32400.00')
   })
 
-  it('el ejemplo del instructivo de la DGII usa el coeficiente sin redondear', () => {
+  it('the example in the DGII instructions uses the unrounded coefficient', () => {
     const it1 = calculate({
       sales: {
         fiscalCredit: { count: 1, amount: '2002000.00' }, consumer: { count: 0, amount: '0.00' }, creditNotes: { count: 0, amount: '0.00' },
@@ -63,29 +63,29 @@ describe('cálculo del IT-1', () => {
     expect(paid(it1)[55][0]).toBe('18588.37')
   })
 
-  it('lo vendido a regímenes especiales es exento por destino y no reduce la proporcionalidad', () => {
+  it('what is sold to special regimes is exempt by destination and does not reduce the proportionality', () => {
     const it1 = calculate({ sales: { specialRegime: { count: 2, amount: '20000.00' }, government: { count: 1, amount: '0.00' }, exemptByDestination: '20000.00' } })
     expect(boxes(it1.annex)).toMatchObject({ 6: '20000.00', 7: '0.00', 11: '500000.00' })
     expect(boxes(it1.form)).toMatchObject({ 1: '500000.00', 4: '120000.00', 5: '20000.00', 9: '140000.00', 10: '360000.00' })
     expect(it1.coefficient).toBe('76.00')
   })
 
-  it('un saldo a favor pasa al mes siguiente y los créditos lo aumentan', () => {
+  it('a balance in favor carries over to the next month and the credits increase it', () => {
     const it1 = calculate({ entries: { previousCredit: '20000.00', cardWithheld: '5000.00', compensations: '2000.00' } })
     expect(it1).toMatchObject({ due: '0.00', newCredit: '530.00', total: '2160.00' })
   })
 
-  it('los retiros se gravan al 18 % y cuentan como operaciones', () => {
+  it('withdrawals are taxed at 18 % and count as operations', () => {
     const it1 = calculate({ entries: { adjustmentCount: 2, adjustmentAmount: '1000.00' } })
     expect(boxes(it1.annex)).toMatchObject({ 9: '11000.00', 11: '481000.00', 26: '481000.00' })
     expect(boxes(it1.form)).toMatchObject({ 11: '301000.00', 10: '361000.00', 16: '54180.00' })
   })
 
-  it('separa lo que retuvo el Estado sin cambiar el total', () => {
+  it('separates what the State withheld without changing the total', () => {
     expect(boxes(calculate({ entries: { stateWithheld: '80.00' } }).annex)).toMatchObject({ 29: '1000.00', 31: '80.00', 33: '1080.00' })
   })
 
-  it('sin ventas nada proporcional se deduce, y avisa de lo negativo', () => {
+  it('without sales nothing proportional is deducted, and it warns about negative values', () => {
     const none = { count: 0, amount: '0.00' }
     const empty = {
       fiscalCredit: none, consumer: none, specialRegime: none, government: none, creditNotes: none, lateCreditNotes: none, income: [], taxed18: '0.00', taxed16: '0.00', assetSales: '0.00',
@@ -101,7 +101,7 @@ describe('cálculo del IT-1', () => {
 const READ = ['REPORTS_READ', 'FINANCE_READ', 'INVOICES_READ', 'PAYMENTS_READ', 'PURCHASES_READ', 'EXPENSES_READ']
 const ALL = [...READ, 'REPORTS_EXPORT']
 
-describe('pantalla del IT-1', () => {
+describe('IT-1 screen', () => {
   beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -135,7 +135,7 @@ describe('pantalla del IT-1', () => {
   const amountOf = (table: string, box: RegExp) =>
     within(within(screen.getByRole('table', { name: table })).getByRole('rowheader', { name: box }).closest('tr')!).getAllByRole('cell').at(-1)!.textContent
 
-  it('muestra el Anexo A y el IT-1 del mes anterior con sus avisos', async () => {
+  it("shows the previous month's Anexo A and IT-1 with their notices", async () => {
     setup()
     expect(await screen.findByRole('heading', { name: 'Anexo A de noviembre de 2026' })).toBeTruthy()
     expect(amountOf('III. Liquidación', /^33/)).toBe('26,470.00')
@@ -146,7 +146,7 @@ describe('pantalla del IT-1', () => {
     expect(screen.queryByText(/El plazo para declarar/)).toBeNull()
   })
 
-  it('recalcula al escribir, guarda y propone el saldo al mes siguiente', async () => {
+  it('recalculates while typing, saves and proposes the balance for the next month', async () => {
     const { user } = setup()
     await user.type(await screen.findByLabelText('Saldo a favor anterior'), '30000')
     expect(amountOf('III. Liquidación', /^34/)).toBe('3,530.00')
@@ -162,7 +162,7 @@ describe('pantalla del IT-1', () => {
     await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Saldo a favor anterior').value).toBe('30,000.00'))
   })
 
-  it('valida lo escrito antes de guardar', async () => {
+  it('validates what was typed before saving', async () => {
     const { user } = setup()
     await user.type(await screen.findByLabelText('ITBIS retenido por el Estado'), '1080.01')
     await user.type(screen.getByLabelText('Retiros, muestras y faltantes: monto'), '10')
@@ -172,18 +172,18 @@ describe('pantalla del IT-1', () => {
     expect(screen.queryByText(/^Guardado el/)).toBeNull()
   })
 
-  it('sin REPORTS_EXPORT se ve pero no se escribe', async () => {
+  it('without REPORTS_EXPORT it is visible but not writable', async () => {
     setup(READ)
     expect((await screen.findByLabelText('Saldo a favor anterior')).hasAttribute('disabled')).toBe(true)
     expect(screen.queryByRole('button', { name: SAVE_DRAFT })).toBeNull()
   })
 
-  it('exige ver ventas y compras', async () => {
+  it('requires seeing sales and purchases', async () => {
     setup(ALL.filter((p) => p !== 'PURCHASES_READ'))
     expect(await screen.findByText(/Sin acceso/i)).toBeTruthy()
   })
 
-  it('avisa si el plazo venció', async () => {
+  it('warns if the deadline passed', async () => {
     setup(ALL, '/reports/it1?month=2026-10')
     expect(await screen.findByText(/El plazo para declarar octubre de 2026 venció el 20\/11\/2026/)).toBeTruthy()
   })

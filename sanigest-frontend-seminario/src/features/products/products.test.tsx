@@ -100,11 +100,11 @@ const openEdit = async (path: string, options?: Parameters<typeof setup>[1]) => 
   return view
 }
 
-describe('listado', () => {
+describe('list', () => {
   const rowOf = async (name: string) => (await screen.findByRole('cell', { name })).closest('tr') as HTMLElement
   const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(0, 8).map((td) => td.textContent)
 
-  it('encabezado, menú, indicadores, filtros y columnas de la maqueta', async () => {
+  it('header, menu, indicators, filters and columns from the mockup', async () => {
     setup('/products')
     await screen.findByRole('table')
     expect(screen.getByRole('heading', { level: 1, name: 'Productos y servicios' })).toBeTruthy()
@@ -122,7 +122,7 @@ describe('listado', () => {
     expect(screen.queryByText('Datos de demostración')).toBeNull()
   })
 
-  it('estados de stock con su color; sin control, "—" y solo "Activo"', async () => {
+  it('stock statuses with their color; without tracking, "—" and only "Activo"', async () => {
     setup('/products?q=PRO-00')
     expect(cells(await rowOf('Papel bond A4')))
       .toEqual(['PRO-004', 'Papel bond A4', 'Producto', 'RD$ 250.00', 'RD$ 350.00', '20', '120', 'Activo · Disponible'])
@@ -138,7 +138,7 @@ describe('listado', () => {
     expect(await colorOf('Consultoría administrativa')).toMatch(/none/)
   })
 
-  it('los filtros van en la URL, vuelven a la primera página y se combinan', async () => {
+  it('filters go in the URL, go back to the first page and are combined', async () => {
     const { router } = setup('/products?page=1&type=INVALIDO')
     await screen.findByRole('table')
     await userEvent.selectOptions(select('Tipo'), 'Producto')
@@ -149,7 +149,7 @@ describe('listado', () => {
     expect(await screen.findByText('No hay resultados.')).toBeTruthy()
   })
 
-  it('vacío; el resumen con error deja "—" y no impide usar el listado', async () => {
+  it('empty; the summary with an error leaves "—" and does not prevent using the list', async () => {
     setup('/products')
     server.use(
       http.get(apiUrl('/companies/1/products'), () => ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })),
@@ -159,13 +159,13 @@ describe('listado', () => {
     expect(valueOf('Total de artículos')).toBe('—')
   })
 
-  it('"Datos de demostración" solo con el mock', async () => {
+  it('"Datos de demostración" only with the mock', async () => {
     vi.stubEnv('VITE_MOCK_PRODUCTS', 'true')
     setup('/products')
     expect(await screen.findByText('Datos de demostración')).toBeTruthy()
   })
 
-  it('con solo PRODUCTS_READ no hay "+ Nuevo artículo" ni "Editar"', async () => {
+  it('with only PRODUCTS_READ there is no "+ Nuevo artículo" or "Editar"', async () => {
     const { router } = setup('/products', { permissions: ['PRODUCTS_READ'] })
     const row = await rowOf('Cartucho de tinta')
     expect(within(row).getByRole('link', { name: 'Ver ficha' })).toBeTruthy()
@@ -177,13 +177,13 @@ describe('listado', () => {
     }
   })
 
-  it('sin PRODUCTS_READ, "Sin acceso"; con el flag apagado no hay ruta ni menú', async () => {
+  it('without PRODUCTS_READ, "Sin acceso"; with the flag off there is no route or menu', async () => {
     setup('/products', { permissions: ['COMPANY_READ'] })
     expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Productos y servicios' })).toBeNull()
   })
 
-  it.each(['/products', '/products/new', PAPER, `${PAPER}/edit`])('con el flag apagado %s no existe', async (path) => {
+  it.each(['/products', '/products/new', PAPER, `${PAPER}/edit`])('with the flag off %s does not exist', async (path) => {
     vi.stubEnv('VITE_FEATURE_PRODUCTS', 'false')
     setup(path)
     expect(await screen.findByText('Página no encontrada')).toBeTruthy()
@@ -192,8 +192,8 @@ describe('listado', () => {
   })
 })
 
-describe('alta', () => {
-  it('valores iniciales y secciones de la maqueta', async () => {
+describe('creation', () => {
+  it('initial values and sections from the mockup', async () => {
     await openNew()
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
       .toEqual(['Información general', 'Información financiera', 'Control de inventario', 'Información comercial'])
@@ -206,7 +206,7 @@ describe('alta', () => {
     expect(screen.queryByLabelText(/^Stock mínimo/)).toBeNull()
   })
 
-  it('cambiar el tipo recarga categorías y unidades y limpia lo que no aplica', async () => {
+  it('changing the type reloads categories and units and clears what does not apply', async () => {
     const { writes } = await openNew()
     await userEvent.type(field(/^Nombre/), 'Asesoría')
     await userEvent.type(field(/^Precio de venta/), '100')
@@ -237,7 +237,7 @@ describe('alta', () => {
     expect(screen.queryByText('Existencias')).toBeNull()
   })
 
-  it('cálculos en vivo y aviso por debajo del costo', async () => {
+  it('live calculations and a below-cost warning', async () => {
     await openNew()
     const warning = 'El precio está por debajo del costo.'
     expect(valueOf('Margen bruto estimado')).toBe('—')
@@ -255,7 +255,7 @@ describe('alta', () => {
     expect(valueOf('Margen bruto estimado')).toBe('-25.00%')
   })
 
-  it('valida antes de enviar', async () => {
+  it('validates before sending', async () => {
     const { writes } = await openNew()
     await retype(/^Stock mínimo/, '10')
     await userEvent.type(field(/^Stock máximo/), '9')
@@ -274,7 +274,7 @@ describe('alta', () => {
     expect(writes).toHaveLength(0)
   })
 
-  it('decimales de las cantidades: los de la configuración si se puede leer; si falla, 2', async () => {
+  it('quantity decimals: those from the settings if they can be read; if that fails, 2', async () => {
     server.use(http.get(apiUrl('/companies/1/settings'), () => fail(503)))
     const permissions = [...ALL, 'COMPANY_READ']
     await openNew({ permissions })
@@ -289,7 +289,7 @@ describe('alta', () => {
     expect(await screen.findByText('Debe tener como máximo 3 decimales')).toBeTruthy()
   })
 
-  it('éxito: resumen con el SKU generado, otro artículo y "Ver artículos"', async () => {
+  it('success: summary with the generated SKU, another item and "Ver artículos"', async () => {
     const { router, writes } = await openNew()
     await userEvent.type(field(/^Nombre/), 'Grapadora')
     await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
@@ -307,7 +307,7 @@ describe('alta', () => {
     await waitFor(() => expect(router.state.location.pathname).not.toBe('/products/new'))
   })
 
-  it('409: error en el SKU; 400, 403 y 404 del servidor; 504 con una sola petición', async () => {
+  it('409: error in the SKU; 400, 403 and 404 from the server; 504 with a single request', async () => {
     await openNew()
     await userEvent.type(field(/^Nombre/), 'Grapadora')
     await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
@@ -339,7 +339,7 @@ describe('alta', () => {
     expect(calls).toBe(1)
   })
 
-  it('doble envío: una sola petición', async () => {
+  it('double submit: a single request', async () => {
     const { writes } = await openNew({ latencyMs: 30 })
     await userEvent.type(field(/^Nombre/), 'Grapadora')
     await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
@@ -350,7 +350,7 @@ describe('alta', () => {
     expect(writes).toHaveLength(1)
   })
 
-  it('"Cancelar" con cambios pide confirmación y vuelve al listado con sus filtros', async () => {
+  it('"Cancelar" with changes asks for confirmation and goes back to the list with its filters', async () => {
     const { router } = setup({ pathname: '/products/new', state: { from: '/products?type=SERVICE' } })
     await screen.findByRole('heading', { name: 'Nuevo artículo' })
     await userEvent.type(field(/^Nombre/), 'X')
@@ -360,7 +360,7 @@ describe('alta', () => {
   })
 })
 
-describe('proveedor principal', () => {
+describe('main supplier', () => {
   const picker = () => select('Proveedor principal')
   const fillRequired = async () => {
     await userEvent.type(field(/^Nombre/), 'Grapadora')
@@ -368,7 +368,7 @@ describe('proveedor principal', () => {
     await userEvent.type(field(/^Precio de venta/), '10')
   }
 
-  it('lista los activos y busca en el servidor; Enter no envía y el elegido sigue a la vista', async () => {
+  it('lists the active ones and searches on the server; Enter does not submit and the chosen one stays in view', async () => {
     const { writes, searches } = await openNew()
     await fillRequired()
     const search = await screen.findByRole('searchbox', { name: 'Buscar proveedor' })
@@ -388,7 +388,7 @@ describe('proveedor principal', () => {
     expect(writes[0].mainSupplierId).toBe(supplierId(0))
   })
 
-  it('si falla la carga, el alta funciona y se puede reintentar', async () => {
+  it('if loading fails, the creation form works and it can be retried', async () => {
     let down = true
     const { writes } = await openNew()
     server.use(http.get(apiUrl('/companies/1/suppliers'), () => (down ? fail(503) : undefined)))
@@ -404,7 +404,7 @@ describe('proveedor principal', () => {
     expect(writes[0]).not.toHaveProperty('mainSupplierId')
   })
 
-  it('en la edición conserva el actual: inactivo, sin permiso o con la API caída', async () => {
+  it('on editing it keeps the current one: inactive, without permission or with the API down', async () => {
     const inactive = supplierId(8)
     const saveAndCheck = async (writes: Json[]) => {
       await userEvent.type(field(/^Nombre/), 'X')
@@ -435,8 +435,8 @@ describe('proveedor principal', () => {
   })
 })
 
-describe('edición', () => {
-  it('precarga; tipo y existencias bloqueados; sin cambios no se guarda', async () => {
+describe('editing', () => {
+  it('preloads; type and stock locked; without changes it is not saved', async () => {
     const { writes, router } = await openEdit(PAPER)
     expect([field(/^Nombre/).value, field('SKU').value, field(/^Precio de venta/).value]).toEqual(['Papel bond A4', 'PRO-004', '350.00'])
     expect(select(/^Categoría\*?$/).selectedOptions[0].text).toBe('Materiales de oficina')
@@ -458,7 +458,7 @@ describe('edición', () => {
     expect(valueOf('Precio final')).toBe('RD$ 472.00')
   })
 
-  it('sin existencias se puede dejar de controlar', async () => {
+  it('without stock, tracking can be turned off', async () => {
     const { writes } = await openEdit(LAPTOP)
     await userEvent.click(field('Controlar existencias'))
     await userEvent.click(button('Guardar cambios'))
@@ -467,7 +467,7 @@ describe('edición', () => {
     expect(writes[0]).not.toHaveProperty('minStock')
   })
 
-  it('409 por SKU: error en el campo, sin aviso de versión', async () => {
+  it('409 by SKU: error in the field, without a version notice', async () => {
     await openEdit(PAPER)
     await retype(/^SKU/, 'PRO-005')
     await userEvent.click(button('Guardar cambios'))
@@ -476,7 +476,7 @@ describe('edición', () => {
     expect(screen.queryByText(/Otro usuario modificó/)).toBeNull()
   })
 
-  it('409 por versión: se puede cargar la actual y guardar con ella', async () => {
+  it('409 by version: the current one can be loaded and saved', async () => {
     const { writes } = await openEdit(PAPER)
     await editElsewhere(PAPER, { name: 'Cambio ajeno' })
     await retype(/^Nombre/, 'Mi cambio')
@@ -491,7 +491,7 @@ describe('edición', () => {
     expect(writes.at(-1)).toMatchObject({ name: 'Definitivo', version: 1 })
   })
 
-  it('504 con una sola petición y enlace a la ficha; 404: no existe', async () => {
+  it('504 with a single request and a link to the detail page; 404: does not exist', async () => {
     await openEdit(PAPER)
     await userEvent.type(field(/^Nombre/), 'X')
     let calls = 0
@@ -507,10 +507,10 @@ describe('edición', () => {
   })
 })
 
-describe('ficha', () => {
+describe('detail page', () => {
   const tabs = () => within(screen.getByRole('group', { name: 'Ficha del artículo' })).getAllByRole('button').map((b) => b.textContent)
 
-  it('muestra los importes que devuelve el servidor, sin recalcularlos', async () => {
+  it('shows the amounts the server returns, without recalculating them', async () => {
     const detail = { finalPrice: '999.99', grossProfit: '-1234.50', grossMargin: '-7.77' }
     setup(PAPER)
     server.use(http.get(apiUrl(`/companies/1${PAPER}`), async () => ok({
@@ -532,7 +532,7 @@ describe('ficha', () => {
     expect(screen.getByText('Este artículo no controla existencias.')).toBeTruthy()
   })
 
-  it('pestañas en la URL; "Volver al listado" conserva los filtros', async () => {
+  it('tabs in the URL; "Volver al listado" keeps the filters', async () => {
     const { router } = setup({ pathname: PAPER, search: '?tab=inventory', state: { from: '/products?q=papel' } })
     await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
     expect(tabs()).toEqual(['Información', 'Proveedores', 'Inventario', 'Historial'])
@@ -548,7 +548,7 @@ describe('ficha', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?q=papel'))
   })
 
-  it('historial: entradas y salidas con signo; el documento se enlaza solo si se puede abrir', async () => {
+  it('history: signed entries and exits; the document is linked only if it can be opened', async () => {
     vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
     vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
     const movements = [
@@ -576,20 +576,20 @@ describe('ficha', () => {
     expect(within(table).getByText('CMP-000003')).toBeTruthy()
   })
 
-  it('sin INVENTORY_READ no hay "Historial", tampoco por la URL', async () => {
+  it('without INVENTORY_READ there is no "Historial", not through the URL either', async () => {
     setup(`${PAPER}?tab=history`, { permissions: ALL.filter((p) => p !== 'INVENTORY_READ') })
     await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
     expect(tabs()).toEqual(['Información', 'Proveedores', 'Inventario'])
   })
 
-  it('un servicio no tiene "Inventario" ni "Historial", tampoco por la URL', async () => {
+  it('a service has no "Inventario" or "Historial", not through the URL either', async () => {
     setup(`${SERVICE}?tab=inventory`)
     await screen.findByRole('heading', { level: 2, name: 'Consultoría administrativa' })
     expect(tabs()).toEqual(['Información', 'Proveedores'])
     expect(button('Información').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('sin PRODUCTS_COST_READ (BILLER, CASHIER) no hay costo, beneficio, margen ni valor de existencias', async () => {
+  it('without PRODUCTS_COST_READ (BILLER, CASHIER) there is no cost, profit, margin or stock value', async () => {
     setup('/products', { permissions: ['PRODUCTS_READ'] })
     await screen.findByRole('table')
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
@@ -604,7 +604,7 @@ describe('ficha', () => {
     expect(screen.queryByText('Valor estimado')).toBeNull()
   })
 
-  it('el proveedor se enlaza con SUPPLIERS_READ; sin él no hay pestaña, tampoco por la URL', async () => {
+  it('the supplier is linked with SUPPLIERS_READ; without it there is no tab, not through the URL either', async () => {
     server.use(...createProductsHandlers({ latencyMs: 0 }))
     await editElsewhere(PAPER, { mainSupplierId: supplierId(0) })
     setup(`${PAPER}?tab=suppliers`)

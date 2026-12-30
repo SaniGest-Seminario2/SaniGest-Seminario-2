@@ -20,13 +20,13 @@ const input = () => screen.getByLabelText('Caja general') as HTMLInputElement
 const value = () => screen.getByTestId('value').textContent
 
 describe('MoneyInput', () => {
-  it('muestra el prefijo RD$ y el monto formateado fuera del campo', () => {
+  it('shows the RD$ prefix and the formatted amount outside the field', () => {
     render(<Harness initial="1234.5" />)
     expect(screen.getByText('RD$')).toBeTruthy()
     expect(input().value).toBe('1,234.50')
   })
 
-  it('al escribir entrega el string normalizado y al salir formatea', async () => {
+  it('on typing it delivers the normalized string and on leaving it formats', async () => {
     render(<Harness />)
     await userEvent.click(input())
     expect(input().value).toBe('')
@@ -37,7 +37,7 @@ describe('MoneyInput', () => {
     expect(input().value).toBe('1,234.50')
   })
 
-  it('acepta un monto pegado con separador de miles', async () => {
+  it('accepts a pasted amount with a thousands separator', async () => {
     render(<Harness />)
     await userEvent.click(input())
     await userEvent.paste('1,234.5')
@@ -46,14 +46,14 @@ describe('MoneyInput', () => {
     expect(input().value).toBe('1,234.50')
   })
 
-  it('no deja escribir más de 2 decimales ni el signo negativo', async () => {
+  it('does not allow typing more than 2 decimals or the negative sign', async () => {
     render(<Harness />)
     await userEvent.type(input(), '-12.345')
     expect(input().value).toBe('12.34')
     expect(value()).toBe('12.34')
   })
 
-  it('vacío vale "0.00"', async () => {
+  it('empty is "0.00"', async () => {
     render(<Harness initial="50.00" />)
     await userEvent.clear(input())
     expect(value()).toBe('0.00')
@@ -61,7 +61,7 @@ describe('MoneyInput', () => {
     expect(input().value).toBe('0.00')
   })
 
-  it('con showPrefix={false} se ve como un input simple y el cero como "0"', async () => {
+  it('with showPrefix={false} it looks like a simple input and zero like "0"', async () => {
     render(<Harness showPrefix={false} />)
     expect(screen.queryByText('RD$')).toBeNull()
     expect(input().value).toBe('0')

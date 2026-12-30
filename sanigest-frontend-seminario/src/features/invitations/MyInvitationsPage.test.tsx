@@ -21,7 +21,7 @@ const invitation = { invitationId: ID, companyId: 5, companyName: 'Distribuidora
   createdAt: '2026-12-15T14:03:00Z', expiresAt: '2026-12-17T14:03:00Z' }
 
 describe('MyInvitationsPage', () => {
-  it('lista las invitaciones con rol y fechas en hora dominicana', async () => {
+  it('lists the invitations with role and dates in Dominican time', async () => {
     server.use(http.get(apiUrl('/users/me/invitations'), () => ok([invitation])))
     renderPage('/invitations', <MyInvitationsPage />)
     expect(await screen.findByRole('heading', { name: 'Distribuidora La Económica' })).toBeTruthy()
@@ -30,7 +30,7 @@ describe('MyInvitationsPage', () => {
     expect(screen.getByText('17/12/2026 10:03 a. m.')).toBeTruthy()
   })
 
-  it('sin invitaciones muestra el estado vacío con enlace a registrar empresa', async () => {
+  it('without invitations it shows the empty state with a link to register a company', async () => {
     server.use(http.get(apiUrl('/users/me/invitations'), () => ok([])))
     renderPage('/invitations', <MyInvitationsPage />)
     expect(await screen.findByText('No tienes invitaciones pendientes')).toBeTruthy()
@@ -38,7 +38,7 @@ describe('MyInvitationsPage', () => {
     expect(screen.getByRole('link', { name: 'Registrar empresa' }).getAttribute('href')).toBe('/companies/new')
   })
 
-  it('rechaza solo tras confirmar y refresca la lista', async () => {
+  it('rejects only after confirming and refreshes the list', async () => {
     let declined = 0
     let list = [invitation]
     server.use(
@@ -60,7 +60,7 @@ describe('MyInvitationsPage', () => {
     expect(await screen.findByText('No tienes invitaciones pendientes')).toBeTruthy()
   })
 
-  it('cancelar la confirmación no rechaza; 403 dice que ya no está disponible', async () => {
+  it('cancelling the confirmation does not reject; 403 says it is no longer available', async () => {
     server.use(
       http.get(apiUrl('/users/me/invitations'), () => ok([invitation])),
       http.post(apiUrl(`/invitations/${ID}/decline`), () => fail(403)),
@@ -75,7 +75,7 @@ describe('MyInvitationsPage', () => {
     expect(await screen.findByText('Esta invitación ya no está disponible.')).toBeTruthy()
   })
 
-  it('un enlace pegado válido navega a aceptar con la invitación en el state, sin token en la URL', async () => {
+  it('a valid pasted link navigates to accept with the invitation in the state, without a token in the URL', async () => {
     server.use(http.get(apiUrl('/users/me/invitations'), () => ok([])))
     const user = userEvent.setup()
     const { router } = renderPage('/invitations', <MyInvitationsPage />)
@@ -90,10 +90,10 @@ describe('MyInvitationsPage', () => {
   })
 
   it.each([
-    ['texto que no es URL', 'hola'],
-    ['otra ruta', `http://localhost:3000/team?invitationId=${ID}&token=${'x'.repeat(43)}`],
-    ['token incompleto', `http://localhost:3000/invitations/accept?invitationId=${ID}&token=abc`],
-  ])('un enlace inválido (%s) muestra el mensaje y no navega', async (_name, link) => {
+    ['text that is not a URL', 'hola'],
+    ['another path', `http://localhost:3000/team?invitationId=${ID}&token=${'x'.repeat(43)}`],
+    ['incomplete token', `http://localhost:3000/invitations/accept?invitationId=${ID}&token=abc`],
+  ])('an invalid link (%s) shows the message and does not navigate', async (_name, link) => {
     server.use(http.get(apiUrl('/users/me/invitations'), () => ok([])))
     const user = userEvent.setup()
     const { router } = renderPage('/invitations', <MyInvitationsPage />)
@@ -105,7 +105,7 @@ describe('MyInvitationsPage', () => {
     expect(router.state.location.pathname).toBe('/invitations')
   })
 
-  it('"Aceptar" lleva a la página de aceptación sin token', async () => {
+  it('"Aceptar" leads to the acceptance page without a token', async () => {
     server.use(http.get(apiUrl('/users/me/invitations'), () => ok([invitation])))
     const user = userEvent.setup()
     const { router } = renderPage('/invitations', <MyInvitationsPage />)

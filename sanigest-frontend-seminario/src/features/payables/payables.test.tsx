@@ -94,8 +94,8 @@ async function formReady(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(dialog()).getByLabelText(/^Monto/))
 }
 
-describe('listado', () => {
-  it('encabezado, menú, indicadores, filtros y columnas de la maqueta, sin "Sin conexión al backend"', async () => {
+describe('list', () => {
+  it('header, menu, indicators, filters and columns from the mockup, without "Sin conexión al backend"', async () => {
     setup('/payables')
     await screen.findByRole('table')
     expect(screen.getByRole('heading', { level: 1, name: 'Cuentas por pagar' })).toBeTruthy()
@@ -118,7 +118,7 @@ describe('listado', () => {
     expect(screen.queryByText(MOCK_BADGE)).toBeNull()
   })
 
-  it('concepto con "+N", número y factura del proveedor debajo; vencida en rojo', async () => {
+  it('concept with "+N", number and supplier invoice below; overdue in red', async () => {
     setup('/payables')
     const first = (await screen.findByText('CMP-900001')).closest('tr') as HTMLElement
     expect(within(first).getByText('Resma de papel bond 8½ × 11 +2')).toBeTruthy()
@@ -128,7 +128,7 @@ describe('listado', () => {
     expect(within(old).getByText('Vencida')).toBeTruthy()
   })
 
-  it('filtros en la URL: estado, tramo, tipo e "Incluir pagadas"', async () => {
+  it('filters in the URL: status, bucket, type and "Incluir pagadas"', async () => {
     const { router, user } = setup('/payables')
     await screen.findByText('Mostrando 13 de 13 registros')
     await user.selectOptions(select('Estado'), 'Vencida')
@@ -136,12 +136,12 @@ describe('listado', () => {
     expect((screen.getByLabelText(INCLUDE_PAID) as HTMLInputElement).disabled).toBe(true)
     await user.selectOptions(select('Estado'), 'Todos')
 
-    const tramo = screen.getByRole('button', { name: /31–60 días/ })
-    await user.click(tramo)
+    const bucket = screen.getByRole('button', { name: /31–60 días/ })
+    await user.click(bucket)
     expect(search(router).get('aging')).toBe('D31_60')
-    expect(tramo.getAttribute('aria-pressed')).toBe('true')
+    expect(bucket.getAttribute('aria-pressed')).toBe('true')
     expect(await screen.findByText('Mostrando 2 de 2 registros')).toBeTruthy()
-    await user.click(tramo)
+    await user.click(bucket)
     expect(search(router).get('aging')).toBeNull()
 
     await user.selectOptions(select('Tipo'), 'Gasto')
@@ -154,13 +154,13 @@ describe('listado', () => {
     expect(await screen.findByText('Mostrando 15 de 15 registros')).toBeTruthy()
   })
 
-  it('al abrir con filtros en la URL, los aplica (proveedor incluido)', async () => {
+  it('on opening with filters in the URL, it applies them (supplier included)', async () => {
     setup('/payables?supplierId=00000000-0000-4000-8000-000100000000&status=PENDING')
     expect(await screen.findByText('Mostrando 3 de 3 registros')).toBeTruthy()
     expect(screen.getAllByRole('row').slice(1).every((tr) => within(tr).queryByText('OfiCentro Dominicana'))).toBe(true)
   })
 
-  it('"Ver detalle" lleva a la ficha', async () => {
+  it('"Ver detalle" leads to the detail page', async () => {
     const { router, user } = setup('/payables')
     const row = (await screen.findByText('CMP-900001')).closest('tr') as HTMLElement
     await user.click(within(row).getByRole('link', { name: 'Ver detalle' }))
@@ -169,14 +169,14 @@ describe('listado', () => {
   })
 })
 
-describe('filtro Tipo según los permisos de lectura', () => {
-  it('solo PURCHASES_READ: Compra y Activo', async () => {
+describe('Tipo filter depending on the read permissions', () => {
+  it('only PURCHASES_READ: Compra and Activo', async () => {
     setup('/payables', { permissions: PURCHASING_MANAGER })
     await screen.findByRole('table')
     expect(optionsOf(select('Tipo'))).toEqual(['Todos los tipos', 'Compra', 'Activo'])
   })
 
-  it('solo EXPENSES_READ: Gasto; un tipo no legible en la URL se ignora', async () => {
+  it('only EXPENSES_READ: Gasto; an unreadable type in the URL is ignored', async () => {
     const urls: URL[] = []
     setup('/payables?type=PURCHASE', { permissions: ['PAYABLES_READ', 'EXPENSES_READ'] })
     server.use(http.get(apiUrl('/companies/1/payables'), ({ request }) => { urls.push(new URL(request.url)) }))
@@ -187,8 +187,8 @@ describe('filtro Tipo según los permisos de lectura', () => {
   })
 })
 
-describe('ficha', () => {
-  it('indicadores, datos, historial y enlace a la compra (con backend real)', async () => {
+describe('detail page', () => {
+  it('indicators, data, history and link to the purchase (with the real backend)', async () => {
     setup(`/payables/${PARTIAL}`)
     await screen.findByRole('heading', { name: 'CMP-900003 · Comercial La Duarte' })
     expect(indicator('Total')).toBe('RD$ 12,200.00')
@@ -208,18 +208,18 @@ describe('ficha', () => {
     expect(screen.getByRole('link', { name: 'Volver al listado' }).getAttribute('href')).toBe('/payables')
   })
 
-  it('sin pagos: "Aún no hay pagos registrados"', async () => {
+  it('without payments: "Aún no hay pagos registrados"', async () => {
     setup(`/payables/${FIRST}`)
     expect(await screen.findByText(NO_PAYMENTS)).toBeTruthy()
   })
 
-  it('"Ver compra" exige el permiso del tipo: un gasto sin EXPENSES_READ va deshabilitado', async () => {
+  it('"Ver compra" requires the type\'s permission: an expense without EXPENSES_READ is disabled', async () => {
     setup(`/payables/${EXPENSE}`, { permissions: PURCHASING_MANAGER })
     await screen.findByRole('heading', { name: /CMP-900002/ })
     expect((screen.getByRole('button', { name: 'Ver compra' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('404: "No es una cuenta por pagar" (contado o borrador), con "Ver compra" si existe en compras', async () => {
+  it('404: "No es una cuenta por pagar" (cash or draft), with "Ver compra" if it exists in purchases', async () => {
     const CASH = idOf(15)
     server.use(http.get(apiUrl(`/companies/1/purchases/${CASH}`), () => ok({ id: CASH })))
     setup(`/payables/${CASH}`)
@@ -228,8 +228,8 @@ describe('ficha', () => {
   })
 })
 
-describe('ficha: errores y nulos', () => {
-  it('403 por tipo: "No tienes acceso a este tipo de registro"', async () => {
+describe('detail page: errors and nulls', () => {
+  it('403 by type: "No tienes acceso a este tipo de registro"', async () => {
     setup(`/payables/${EXPENSE}`, { permissions: PURCHASING_MANAGER })
     server.use(http.get(apiUrl(`/companies/1/payables/${EXPENSE}`), () => fail(403, 'Sin permiso')))
     expect(await screen.findByText(NO_TYPE_ACCESS)).toBeTruthy()
@@ -237,7 +237,7 @@ describe('ficha: errores y nulos', () => {
 
   const dd = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
 
-  it('factura del proveedor null: "—" en la ficha y sin línea en el listado', async () => {
+  it('null supplier invoice: "—" on the detail page and no line in the list', async () => {
     setup(`/payables/${PARTIAL}`)
     await screen.findByRole('heading', { name: /CMP-900003/ })
     expect(dd('Factura del proveedor')).toBe('—')
@@ -247,15 +247,15 @@ describe('ficha: errores y nulos', () => {
     expect(within(row).queryByText(/ · /)).toBeNull()
   })
 
-  it('NCF null: "—" en la ficha', async () => {
+  it('null NCF: "—" on the detail page', async () => {
     setup(`/payables/${EXPENSE}`)
     await screen.findByRole('heading', { name: /CMP-900002/ })
     expect(dd('NCF')).toBe('—')
   })
 })
 
-describe('mock autónomo', () => {
-  it('marca "Datos de prueba" y deshabilita los enlaces a las compras', async () => {
+describe('standalone mock', () => {
+  it('marks "Datos de prueba" and disables the links to the purchases', async () => {
     vi.stubEnv('VITE_MOCK_PAYABLES', 'true')
     const { user } = setup('/payables')
     const number = await screen.findByText('CMP-900001')
@@ -270,13 +270,13 @@ describe('mock autónomo', () => {
     expect(viewPurchase.title).toBe(MOCK_LINK_HINT)
   })
 
-  it('con el backend real, el número enlaza a la compra', async () => {
+  it('with the real backend, the number links to the purchase', async () => {
     setup('/payables')
     expect((await screen.findByRole('link', { name: 'CMP-900001' })).getAttribute('href')).toBe(`/purchases/${FIRST}`)
   })
 })
 
-describe('registrar pago', () => {
+describe('register payment', () => {
   async function openFromDetail(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByRole('heading', { name: 'CMP-900001 · OfiCentro Dominicana' })
     const opener = screen.getByRole('button', { name: 'Registrar pago' })
@@ -287,7 +287,7 @@ describe('registrar pago', () => {
   const amount = () => within(dialog()).getByLabelText(/^Monto/) as HTMLInputElement
   const submit = () => within(dialog()).getByRole('button', { name: 'Registrar pago' }) as HTMLButtonElement
 
-  it('el mismo modal que el cobro: saldo completo, "Saldo después del pago" y tope en el saldo', async () => {
+  it('the same modal as the collection: full balance, "Saldo después del pago" and capped at the balance', async () => {
     const { user } = setup(`/payables/${FIRST}`)
     await openFromDetail(user)
     expect(amount().value).toBe('21450.00')
@@ -301,7 +301,7 @@ describe('registrar pago', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('cuerpo exacto del POST: solo el contrato, con purchaseVersion y null en lo vacío; toast y caché', async () => {
+  it('exact POST body: only the contract, with purchaseVersion and null where empty; toast and cache', async () => {
     const bodies: unknown[] = []
     const { user } = setup(`/payables/${FIRST}`)
     server.use(http.post(PAYMENTS_URL, async ({ request }) => { bodies.push(await request.clone().json()) }))
@@ -315,7 +315,7 @@ describe('registrar pago', () => {
     expect(screen.getByText('PAG-000007')).toBeTruthy()
   })
 
-  it('retiene ISR e ITBIS: base proporcional al monto, lo que recibe el proveedor y el historial', async () => {
+  it('withholds ISR and ITBIS: base proportional to the amount, what the supplier receives and the history', async () => {
     const bodies: Record<string, unknown>[] = []
     const { user } = setup(`/payables/${EXPENSE}`)
     server.use(http.post(apiUrl(`/companies/1/purchases/${EXPENSE}/payments`), async ({ request }) => { bodies.push(await request.clone().json() as Record<string, unknown>) }))
@@ -354,7 +354,7 @@ describe('registrar pago', () => {
     expect(optionsOf(await within(dialog()).findByLabelText(/^Retención de ISR/) as HTMLSelectElement)).toEqual(['No retener', 'Honorarios · 15 %'])
   })
 
-  it('en una compra de bienes solo se ofrece retener ITBIS', async () => {
+  it('on a purchase of goods only withholding ITBIS is offered', async () => {
     const { user } = setup(`/payables/${FIRST}`)
     await openFromDetail(user)
     await user.click(within(dialog()).getByLabelText('Retener impuestos al proveedor'))
@@ -362,7 +362,7 @@ describe('registrar pago', () => {
     expect((within(dialog()).getByLabelText(/^Retención de ITBIS/) as HTMLSelectElement).disabled).toBe(false)
   })
 
-  it('la respuesta actualiza el detalle sin esperar la relectura e invalida la compra y el proveedor', async () => {
+  it('the response updates the detail without waiting for the refetch and invalidates the purchase and the supplier', async () => {
     let purchaseReads = 0
     let supplierReads = 0
     const SUPPLIER = '00000000-0000-4000-8000-000100000000'
@@ -390,7 +390,7 @@ describe('registrar pago', () => {
     supplier.unsubscribe()
   })
 
-  it('409 por versión: relee, avisa y reintenta con una clave nueva', async () => {
+  it('409 by version: refetches, warns and retries with a new key', async () => {
     const keys: (string | null)[] = []
     const { user } = setup(`/payables/${FIRST}`)
     await openFromDetail(user)
@@ -408,7 +408,7 @@ describe('registrar pago', () => {
     expect(keys[1]).not.toBe(keys[0])
   })
 
-  it('409 con la compra ya pagada: cierra el modal y avisa "Esta compra ya está pagada"', async () => {
+  it('409 with the purchase already paid: closes the modal and shows "Esta compra ya está pagada"', async () => {
     const { user } = setup(`/payables/${FIRST}`)
     await openFromDetail(user)
     await payElsewhere(FIRST, '21450.00')
@@ -417,7 +417,7 @@ describe('registrar pago', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('504: "Reintentar" repite el pago con la misma Idempotency-Key, sin duplicarlo', async () => {
+  it('504: "Reintentar" repeats the payment with the same Idempotency-Key, without duplicating it', async () => {
     const keys: (string | null)[] = []
     const { user } = setup(`/payables/${FIRST}`)
     server.use(http.post(PAYMENTS_URL, ({ request }) => {
@@ -433,7 +433,7 @@ describe('registrar pago', () => {
     expect(keys[1]).toBe(keys[0])
   })
 
-  it('desde el listado: solo en filas con saldo', async () => {
+  it('from the list: only on rows with a balance', async () => {
     const { user } = setup('/payables?includePaid=true')
     await screen.findByText('Mostrando 15 de 15 registros')
     const paidRow = within(screen.getByRole('table')).getAllByText('Pagada')[0].closest('tr') as HTMLElement
@@ -446,13 +446,13 @@ describe('registrar pago', () => {
   })
 })
 
-describe('permisos', () => {
-  it('ACCOUNTANT: ve y paga', async () => {
+describe('permissions', () => {
+  it('ACCOUNTANT: views and pays', async () => {
     setup(`/payables/${FIRST}`, { permissions: ACCOUNTANT })
     expect(await screen.findByRole('button', { name: 'Registrar pago' })).toBeTruthy()
   })
 
-  it.each([['PURCHASING_MANAGER', PURCHASING_MANAGER], ['VIEWER', VIEWER]])('%s: ve el listado y la ficha, pero no paga', async (_role, permissions) => {
+  it.each([['PURCHASING_MANAGER', PURCHASING_MANAGER], ['VIEWER', VIEWER]])('%s: sees the list and the detail page, but does not pay', async (_role, permissions) => {
     setup('/payables', { permissions })
     await screen.findByRole('table')
     expect(screen.queryByRole('button', { name: 'Registrar pago' })).toBeNull()
@@ -463,23 +463,23 @@ describe('permisos', () => {
     expect(screen.getByText(NO_PAYMENTS)).toBeTruthy()
   })
 
-  it('sin PAYABLES_READ: sin menú y "Sin acceso"', async () => {
+  it('without PAYABLES_READ: no menu and "Sin acceso"', async () => {
     setup('/payables', { permissions: ['PURCHASES_READ'] })
     expect(await screen.findByRole('heading', { name: /acceso/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Cuentas por pagar' })).toBeNull()
   })
 
-  it('con el flag apagado, la ruta no existe', async () => {
+  it('with the flag off, the route does not exist', async () => {
     vi.stubEnv('VITE_FEATURE_PAYABLES', 'false')
     setup('/payables')
     expect(await screen.findByText(/no encontrada/i)).toBeTruthy()
   })
 })
 
-describe('antigüedad por proveedor', () => {
+describe('aging by supplier', () => {
   const READER = ['PAYABLES_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'SUPPLIERS_READ']
 
-  it('del listado al reporte: una fila por proveedor y los mismos totales', async () => {
+  it('from the list to the report: one row per supplier and the same totals', async () => {
     const { router, user } = setup('/payables')
     await screen.findByRole('table')
     await waitFor(() => expect(indicator('Saldo pendiente')).toMatch(/^RD/))
@@ -494,7 +494,7 @@ describe('antigüedad por proveedor', () => {
     expect(new Set(names).size).toBe(names.length)
   })
 
-  it('un importe abre el listado con ese proveedor y ese tramo', async () => {
+  it('an amount opens the list with that supplier and that bucket', async () => {
     const { router, user } = setup('/payables/by-supplier')
     await screen.findByText(/^Saldos al /)
     const amount = screen.getAllByRole('link').find((a) => a.getAttribute('href')?.includes('aging=D31_60')) as HTMLElement
@@ -505,7 +505,7 @@ describe('antigüedad por proveedor', () => {
     await waitFor(() => expect(indicator('Saldo pendiente')).toBe(text))
   })
 
-  it('"Exportar CSV" exige REPORTS_EXPORT y lleva la fecha de los saldos', async () => {
+  it('"Exportar CSV" requires REPORTS_EXPORT and carries the date of the balances', async () => {
     setup('/payables/by-supplier', { permissions: READER })
     await screen.findByText(/^Saldos al /)
     expect(screen.queryByRole('button', { name: 'Exportar CSV' })).toBeNull()
@@ -525,7 +525,7 @@ describe('antigüedad por proveedor', () => {
     click.mockRestore()
   })
 
-  it('sin permiso no se abre', async () => {
+  it('does not open without permission', async () => {
     setup('/payables/by-supplier', { permissions: ['CUSTOMERS_READ'] })
     await waitFor(() => expect(screen.queryByRole('table')).toBeNull())
     expect(screen.queryByRole('heading', { name: 'Antigüedad por proveedor' })).toBeNull()

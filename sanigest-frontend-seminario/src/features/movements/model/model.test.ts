@@ -10,25 +10,25 @@ const row = (changes: Partial<MovementRow> = {}): MovementRow => ({
   method: 'TRANSFER', amount: '1500.50', voided: false, ...changes,
 })
 
-describe('importe', () => {
-  it('"+" en ingresos, "−" en egresos y sin signo en transferencias', () => {
+describe('amount', () => {
+  it('"+" on income, "−" on expenses and no sign on transfers', () => {
     expect(signedAmount({ type: 'INCOME', amount: '54870.00' })).toBe('+ RD$ 54,870.00')
     expect(signedAmount({ type: 'EXPENSE', amount: '21450.00' })).toBe('− RD$ 21,450.00')
     expect(signedAmount({ type: 'INTERNAL_TRANSFER', amount: '5000.00' })).toBe('RD$ 5,000.00')
   })
 
-  it('las barras se miden contra el mayor importe, sin dividir por cero', () => {
+  it('the bars are measured against the largest amount, without dividing by zero', () => {
     expect(barWidths(['200.00', '50.00', '0.00'])).toEqual([100, 25, 0])
     expect(barWidths(['0.00'])).toEqual([0])
     expect(barWidths([])).toEqual([])
   })
 })
 
-describe('soporte', () => {
+describe('attachment', () => {
   const file = (changes: Partial<Pick<File, 'name' | 'type' | 'size'>> = {}) =>
     supportProblem({ name: 'recibo.pdf', type: 'application/pdf', size: SUPPORT_MAX_BYTES, ...changes })
 
-  it('solo PDF, PNG o JPEG, de 1 byte a 5 MB', () => {
+  it('only PDF, PNG or JPEG, from 1 byte to 5 MB', () => {
     expect(file()).toBeNull()
     expect(file({ type: 'image/png' })).toBeNull()
     expect(file({ type: 'text/html' })).toContain('PDF, PNG o JPEG')
@@ -37,19 +37,19 @@ describe('soporte', () => {
     expect(file({ name: 'a'.repeat(151) })).toContain('150')
   })
 
-  it('tamaño legible', () => {
+  it('readable size', () => {
     expect([1, 348_160, 1_258_291].map(fileSize)).toEqual(['1 KB', '340 KB', '1.2 MB'])
   })
 })
 
-describe('validación', () => {
+describe('validation', () => {
   const errorsOf = (changes: Partial<MovementFormValues>) => {
     const base = { ...movementFormDefaults(TODAY), concept: 'Aporte', account: 'GENERAL_CASH', amount: '10.00' }
     const result = movementSchema({ today: TODAY }).safeParse({ ...base, ...changes })
     return Object.fromEntries((result.error?.issues ?? []).map((i) => [String(i.path[0]), i.message]))
   }
 
-  it('concepto y cuenta obligatorios; importe mayor que 0; fecha no futura', () => {
+  it('concept and account required; amount greater than 0; date not in the future', () => {
     expect(errorsOf({})).toEqual({})
     expect(errorsOf({ concept: '  ' })).toHaveProperty('concept')
     expect(errorsOf({ account: '' })).toHaveProperty('account')
@@ -60,7 +60,7 @@ describe('validación', () => {
     expect(errorsOf({ date: '' })).toHaveProperty('date')
   })
 
-  it('referencia obligatoria con transferencia o cheque; límites de texto', () => {
+  it('reference required with transfer or check; text limits', () => {
     expect(errorsOf({ method: 'TRANSFER' })).toHaveProperty('reference')
     expect(errorsOf({ method: 'CHECK' })).toHaveProperty('reference')
     expect(errorsOf({ method: 'CARD' })).toEqual({})
@@ -68,14 +68,14 @@ describe('validación', () => {
     expect(errorsOf({ notes: 'x'.repeat(501) })).toHaveProperty('notes')
   })
 
-  it('transferencia interna: destino obligatorio y distinto; no exige referencia ni categoría', () => {
+  it('internal transfer: destination required and different; requires neither reference nor category', () => {
     const transfer = { type: 'INTERNAL_TRANSFER', category: '', method: 'TRANSFER' } as const
     expect(Object.keys(errorsOf(transfer))).toEqual(['destinationAccount'])
     expect(errorsOf({ ...transfer, destinationAccount: 'GENERAL_CASH' })).toEqual({ destinationAccount: SAME_ACCOUNT })
     expect(errorsOf({ ...transfer, destinationAccount: 'PETTY_CASH' })).toEqual({})
   })
 
-  it('el cuerpo no lleva lo que el tipo oculta, aunque se hubiera escrito antes', () => {
+  it('the body does not carry what the type hides, even if it was typed before', () => {
     const values = {
       ...movementFormDefaults(TODAY), concept: 'X', account: 'GENERAL_CASH', destinationAccount: 'PETTY_CASH', party: 'Ana', amount: '10.00',
     }
@@ -87,8 +87,8 @@ describe('validación', () => {
   })
 })
 
-describe('summary del mock', () => {
-  it('excluye las transferencias de los totales y de los gráficos, y suma sin coma flotante', () => {
+describe('mock summary', () => {
+  it('excludes transfers from the totals and the charts, and adds without floating point', () => {
     expect(summaryOf([
       row({ amount: '0.10' }), row({ amount: '0.20' }),
       row({ type: 'EXPENSE', category: 'Servicios', amount: '1.00', date: '2026-12-02' }),
