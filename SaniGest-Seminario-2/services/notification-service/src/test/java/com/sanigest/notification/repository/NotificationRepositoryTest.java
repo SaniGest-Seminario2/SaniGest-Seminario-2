@@ -39,11 +39,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * notifications against a real PostgreSQL 17, with Hibernate's schema and the constraints of
- * db/notifications.sql. Without a test transaction: each operation commits as in production.
+ * notifications against a real PostgreSQL 17, with the schema of the Flyway migrations.
+ * Without a test transaction: each operation commits as in production.
  */
 @Testcontainers
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -68,6 +68,16 @@ class NotificationRepositoryTest {
     @BeforeEach
     void clean() {
         jdbc.update("DELETE FROM notifications");
+    }
+
+    /** Without a migration that extends the rule, the rows of a new type would be rejected (PERSISTENCE_REJECTED). */
+    @Test
+    void theDatabaseAcceptsEveryNotificationType() {
+        String rule = jdbc.queryForObject(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'notifications_type_check'", String.class);
+        for (NotificationType type : NotificationType.values()) {
+            assertTrue(rule.contains("'" + type.name() + "'"), "missing " + type + " in notifications_type_check");
+        }
     }
 
     private static Notification.Draft draft(UUID eventId, String recipient) {
@@ -276,7 +286,8 @@ class NotificationRepositoryTest {
         assertEquals("notification_service", jdbc.queryForObject("SELECT current_user", String.class));
         var tables = jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name", String.class);
-        assertEquals(List.of("inbox_events", "invitation_closures", "notification_payloads", "notifications",
+        assertEquals(List.of("flyway_schema_history", "inbox_events", "invitation_closures", "notification_payloads",
+                "notifications",
                 "rejected_kafka_messages"), tables,
             "only the service's own tables exist (no Company Service tables)");
         var mapped = emf.getMetamodel().getEntities().stream().map(e -> e.getJavaType().getName()).sorted().toList();

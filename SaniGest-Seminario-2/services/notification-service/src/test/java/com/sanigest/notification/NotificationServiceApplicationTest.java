@@ -66,10 +66,10 @@ class NotificationServiceApplicationTest {
         assertEquals(0, repository.count());
         assertEquals(1, jdbc.queryForObject(
             "SELECT count(*) FROM pg_indexes WHERE indexname = 'uk_notifications_source_delivery'", Integer.class),
-            "db/notifications.sql ran on startup");
+            "the migrations ran on startup");
         assertEquals(1, jdbc.queryForObject(
             "SELECT count(*) FROM pg_indexes WHERE indexname = 'uk_inbox_events_consumer_event'", Integer.class),
-            "db/inbox.sql ran on startup");
+            "the migrations ran on startup");
     }
 
     @Test
