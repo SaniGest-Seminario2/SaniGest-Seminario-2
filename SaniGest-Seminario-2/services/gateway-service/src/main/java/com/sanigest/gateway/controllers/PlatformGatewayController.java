@@ -15,8 +15,11 @@ import com.sanigest.contract.company.v1.PlatformCompany;
 import com.sanigest.contract.company.v1.PlatformCompanyDetailResponse;
 import com.sanigest.contract.company.v1.SetCompanySuspensionRequest;
 import com.sanigest.contract.company.v1.SetComplimentaryPlanRequest;
+import com.sanigest.gateway.dtos.PageBody;
+import com.sanigest.gateway.dtos.PlatformBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PlatformRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.PlatformUsageServiceClient;
 import com.sanigest.grpc.company.PlatformServiceClient;
@@ -66,6 +69,7 @@ public class PlatformGatewayController {
     }
 
     @GetMapping("/summary")
+    @Returns(PlatformBodies.Summary.class)
     public Mono<ResponseEntity<ApiResponse<?>>> summary(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -78,6 +82,7 @@ public class PlatformGatewayController {
 
     /** Filters: {@code q}, {@code status}, {@code plan} and {@code situation}; the service validates their values. */
     @GetMapping("/companies")
+    @Returns(value = PlatformBodies.Company.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> companies(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -108,6 +113,7 @@ public class PlatformGatewayController {
 
     /** POST because it leaves a trace: the reason goes in the body, never in the URL. Body: {@code {reason}}. */
     @PostMapping("/companies/{companyId}/open")
+    @Returns(PlatformBodies.CompanyDetail.class)
     public Mono<ResponseEntity<ApiResponse<?>>> open(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -132,6 +138,7 @@ public class PlatformGatewayController {
 
     /** Grants or removes the Pro plan at no cost. Body: {@code {complimentary, reason}}. */
     @PutMapping("/companies/{companyId}/complimentary")
+    @Returns(PlatformBodies.CompanyDetail.class)
     public Mono<ResponseEntity<ApiResponse<?>>> complimentary(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -143,6 +150,7 @@ public class PlatformGatewayController {
 
     /** Extends the trial to the end of that day. Body: {@code {endsOn, reason}}, with the date YYYY-MM-DD. */
     @PutMapping("/companies/{companyId}/trial")
+    @Returns(PlatformBodies.CompanyDetail.class)
     public Mono<ResponseEntity<ApiResponse<?>>> trial(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -154,6 +162,7 @@ public class PlatformGatewayController {
 
     /** Suspends or reactivates. Body: {@code {suspended, reason}}. */
     @PutMapping("/companies/{companyId}/suspension")
+    @Returns(PlatformBodies.CompanyDetail.class)
     public Mono<ResponseEntity<ApiResponse<?>>> suspension(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -195,6 +204,7 @@ public class PlatformGatewayController {
 
     /** Filter: {@code result} (APPROVED, DECLINED). */
     @GetMapping("/payments")
+    @Returns(value = PlatformBodies.CompanyPayment.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> payments(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -214,6 +224,7 @@ public class PlatformGatewayController {
     }
 
     @GetMapping("/accesses")
+    @Returns(value = PlatformBodies.Access.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> accesses(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,

@@ -15,8 +15,13 @@ import com.sanigest.contract.purchasing.v1.SupplyType;
 import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.gateway.dtos.ImportResultBody;
+import com.sanigest.gateway.dtos.PageBody;
+import com.sanigest.gateway.dtos.SupplierBody;
+import com.sanigest.gateway.dtos.SupplierDetailBody;
+import com.sanigest.gateway.dtos.SupplierListItemBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.SupplierRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.purchasing.SupplierServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -80,6 +85,7 @@ public class SupplierGatewayController {
      * accepts {@code name,asc} (default) or {@code createdAt,desc}. Read without effects: safe to retry.
      */
     @GetMapping
+    @Returns(value = SupplierListItemBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -118,6 +124,7 @@ public class SupplierGatewayController {
      * not accepted with {@code CASH}.
      */
     @PostMapping
+    @Returns(SupplierBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -143,6 +150,7 @@ public class SupplierGatewayController {
      * only checks. It requires {@code SUPPLIERS_CREATE}.
      */
     @PostMapping("/import")
+    @Returns(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -172,6 +180,7 @@ public class SupplierGatewayController {
      * that does not exist in the company (the service decides it, after validating the user). Safe to retry.
      */
     @GetMapping("/{supplierId}")
+    @Returns(SupplierDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("supplierId") String supplierId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -197,6 +206,7 @@ public class SupplierGatewayController {
      * value. 409 if the version is not the current one or if the document belongs to another supplier of the company.
      */
     @PutMapping("/{supplierId}")
+    @Returns(SupplierDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("supplierId") String supplierId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

@@ -1,3 +1,4 @@
+import type { Schemas } from '@/shared/api'
 import { z } from 'zod'
 import { ADDED_TAXES, NO_ADDED_TAXES, withTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { PaymentMethod } from '@/features/shared-ledger/model/types'
@@ -12,52 +13,15 @@ import {
 } from '@/shared/lib/decimal'
 import { addQuantities, compareQuantities, formatQuantity, normalizeQuantity, subtractQuantities } from '@/shared/lib/quantity'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
-import type { ElectronicInvoice, InvoiceDetail, InvoiceLine, IssuerDetails } from './types'
+import type { InvoiceDetail, InvoiceLine } from './types'
 
 const t = translator('invoices')
 
 /** Credit notes. Contract: the backend's docs/credit-note-api.md. */
 
-export type CreditNoteLine = Omit<InvoiceLine, 'productId'> & {
-  /** Position of the line on the invoice, from 0. */
-  line: number
-}
+export type CreditNoteLine = Schemas['CreditNoteBody.Line']
 
-export type CreditNote = {
-  id: string
-  /** `NC-000001`. */
-  number: string
-  /** Series B04 or E34. */
-  ncf: string
-  invoiceId: string
-  invoiceNumber: string
-  /** The receipt it modifies. */
-  invoiceNcf: string
-  customerName: string
-  customerTaxId: string | null
-  issuerName: string | null
-  issuerTaxId: string | null
-  issuer: IssuerDetails | null
-  /** Issued more than 30 days after the invoice: it does not return the ITBIS. */
-  itbisExcluded: boolean
-  issueDate: string
-  reason: string
-  /** The products went back to inventory. */
-  restocked: boolean
-  lines: CreditNoteLine[]
-  totals: Amounts
-  /** Those of the invoice, in proportion to what was credited; inside the total. */
-  taxes: AddedTaxes
-  /** Part of the total that was returned in money; the rest lowered the balance. */
-  refunded: string
-  refundMethod: PaymentMethod | null
-  refundAccount: string | null
-  refundReference: string | null
-  createdBy: string
-  createdAt: string
-  /** `null` if it is not electronic. */
-  electronic: ElectronicInvoice | null
-}
+export type CreditNote = Schemas['CreditNoteBody']
 
 export type CreateCreditNoteRequest = {
   invoiceVersion: number

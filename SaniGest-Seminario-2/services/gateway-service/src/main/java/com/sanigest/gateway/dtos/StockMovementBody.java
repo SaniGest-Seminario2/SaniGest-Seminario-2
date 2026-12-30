@@ -1,11 +1,26 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
+import com.sanigest.contract.catalog.v1.StockMovementKind;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Movement of the stock history. {@code quantity} is signed ({@code "-2.5"} is stock going out);
  * {@code documentId} and {@code documentNumber} are {@code null} if it was not caused by a purchase, an
  * invoice or an adjustment. {@code reason} and {@code notes} only come in an adjustment.
  */
-public record StockMovementBody(String id, String kind, String quantity, String stockAfter, String documentId,
-        String documentNumber, Instant occurredAt, String reason, String notes) {}
+public record StockMovementBody(
+    String id,
+    @Values(of = StockMovementKind.class) String kind,
+    String quantity,
+    String stockAfter,
+    @Nullable String documentId,
+    @Nullable String documentNumber,
+    Instant occurredAt,
+    @Values(of = StockAdjustmentReason.class) @Nullable String reason,
+    @Nullable String notes
+) {}

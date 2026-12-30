@@ -1,7 +1,20 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.purchasing.v1.AssetCategory;
+import com.sanigest.contract.purchasing.v1.CostType;
+import com.sanigest.contract.purchasing.v1.PaymentCondition;
+import com.sanigest.contract.purchasing.v1.PurchasePaymentStatus;
+import com.sanigest.contract.purchasing.v1.PurchaseStatus;
+import com.sanigest.contract.purchasing.v1.PurchaseType;
+import com.sanigest.contract.purchasing.v1.ReceiptType;
+import com.sanigest.contract.purchasing.v1.ReceptionStatus;
+import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Record of a purchase, expense or asset. Money, quantities and rates are decimal strings; optional ones without a value are
@@ -13,26 +26,26 @@ public record PurchaseBody(
     String id,
     long companyId,
     String number,
-    String type,
-    String status,
+    @Values(of = PurchaseType.class) String type,
+    @Values(of = PurchaseStatus.class) String status,
     String supplierId,
     String supplierName,
     String documentDate,
-    String supplierInvoiceNumber,
-    String receiptType,
-    String ncf,
-    String paymentCondition,
-    String dueDate,
-    String notes,
-    String paymentMethod,
-    String paymentAccount,
-    String paymentReference,
+    @Nullable String supplierInvoiceNumber,
+    @Values(of = ReceiptType.class) String receiptType,
+    @Nullable String ncf,
+    @Values(of = PaymentCondition.class) String paymentCondition,
+    @Nullable String dueDate,
+    @Nullable String notes,
+    @Values(of = SupplierPaymentMethod.class) @Nullable String paymentMethod,
+    @Nullable String paymentAccount,
+    @Nullable String paymentReference,
     List<PurchaseLineBody> lines,
-    String receptionStatus,
-    String warehouse,
-    String assetCategory,
-    PurchaseExpenseBody expense,
-    String costType,
+    @Values(of = ReceptionStatus.class) @Nullable String receptionStatus,
+    @Nullable String warehouse,
+    @Values(of = AssetCategory.class) @Nullable String assetCategory,
+    @Nullable PurchaseExpenseBody expense,
+    @Values(of = CostType.class) String costType,
     String goodsAmount,
     String servicesAmount,
     String subtotal,
@@ -42,7 +55,7 @@ public record PurchaseBody(
     String credited,
     String debited,
     String balance,
-    String paymentStatus,
+    @Values(of = PurchasePaymentStatus.class) @Nullable String paymentStatus,
     long version,
     String createdBy,
     Instant createdAt,

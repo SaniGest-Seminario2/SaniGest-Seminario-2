@@ -1,19 +1,51 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.IncomeType;
+import com.sanigest.contract.billing.v1.Problem607;
+import com.sanigest.contract.billing.v1.Row607Kind;
+import com.sanigest.gateway.openapi.Values;
+
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * A month's 607 ({@code /companies/{companyId}/reports/607}). Money as decimal text; what is missing is {@code null}.
  * {@code taxId} is the company's and {@code withheld}, everything customers withheld, in e-CFs too.
  */
-public record Report607Body(String month, String taxId, List<Row> rows, Totals totals, Consumer consumer, int electronic,
-    int drafts, Withheld withheld) {
+public record Report607Body(
+    String month,
+    @Nullable String taxId,
+    List<Row> rows,
+    Totals totals,
+    Consumer consumer,
+    int electronic,
+    int drafts,
+    Withheld withheld
+) {
 
     public record PaymentForms(String cash, String transfer, String card, String credit) {}
 
-    public record Row(String kind, String invoiceId, String number, String customerId, String customerName, String taxId,
-        String ncf, String modifiedNcf, String issueDate, String withheldOn, String amount, String itbis, String itbisWithheld,
-        String isrWithheld, PaymentForms paymentForms, List<String> problems, String incomeType, SaleTaxesBody taxes) {}
+    public record Row(
+        @Values(of = Row607Kind.class) String kind,
+        String invoiceId,
+        String number,
+        String customerId,
+        String customerName,
+        @Nullable String taxId,
+        String ncf,
+        @Nullable String modifiedNcf,
+        String issueDate,
+        @Nullable String withheldOn,
+        String amount,
+        String itbis,
+        String itbisWithheld,
+        String isrWithheld,
+        PaymentForms paymentForms,
+        @Values(of = Problem607.class) List<String> problems,
+        @Values(of = IncomeType.class) String incomeType,
+        SaleTaxesBody taxes
+    ) {}
 
     public record Totals(String invoiced, String itbis, String itbisWithheld, String isrWithheld, SaleTaxesBody taxes) {}
 

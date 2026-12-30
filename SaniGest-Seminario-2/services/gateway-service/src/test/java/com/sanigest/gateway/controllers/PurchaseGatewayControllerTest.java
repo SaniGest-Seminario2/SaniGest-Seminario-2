@@ -2,8 +2,10 @@ package com.sanigest.gateway.controllers;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.protobuf.Timestamp;
 import com.sanigest.contract.purchasing.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.purchasing.PurchaseServiceClient;
@@ -31,6 +33,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
  */
 class PurchaseGatewayControllerTest {
 
+    private static final Timestamp AT = Timestamp.newBuilder().setSeconds(1_797_256_800L).build();
     private static final String TOKEN = "Bearer test-token";
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
@@ -66,7 +69,7 @@ class PurchaseGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(
                 new PurchaseGatewayController(new PurchaseServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 
@@ -449,7 +452,7 @@ class PurchaseGatewayControllerTest {
         }
 
         private SupplierNote supplierNote() {
-            return SupplierNote.newBuilder().setId(KEY).setNumber("NPR-000001")
+            return SupplierNote.newBuilder().setCreatedAt(AT).setId(KEY).setNumber("NPR-000001")
                 .setKind(SupplierNoteKind.SUPPLIER_NOTE_KIND_CREDIT).setNcf("B0400000001").setNoteDate("2026-03-15")
                 .setReason("Dañada").setGoodsAmount("50.00").setServicesAmount("0.00").setItbis("9.00")
                 .setTotal("59.00").setSettled("0.00")
@@ -463,7 +466,7 @@ class PurchaseGatewayControllerTest {
                 .setReceptionStatus(ReceptionStatus.RECEPTION_STATUS_PARTIAL)
                 .addProducts(ReceptionProduct.newBuilder().setProductId(PRODUCT).setProductName("Papel bond")
                     .setOrdered("2").setReceived("0.5").setPending("1.5"))
-                .addReceptions(Reception.newBuilder().setId(KEY).setNumber("RCP-000001").setReceptionDate("2026-03-12")
+                .addReceptions(Reception.newBuilder().setCreatedAt(AT).setId(KEY).setNumber("RCP-000001").setReceptionDate("2026-03-12")
                     .setCreatedBy("Luis Gómez").addLines(ReceptionLine.newBuilder().setProductId(PRODUCT)
                         .setProductName("Papel bond").setQuantity("0.5")))
                 .build();
@@ -471,7 +474,7 @@ class PurchaseGatewayControllerTest {
 
         private PurchaseResponse response(PurchaseInput input, long version) {
             var registered = input.getStatus() == PurchaseStatus.PURCHASE_STATUS_REGISTERED;
-            var builder = PurchaseResponse.newBuilder()
+            var builder = PurchaseResponse.newBuilder().setCreatedAt(AT).setUpdatedAt(AT)
                 .setId(ID).setCompanyId(10).setNumber("CMP-000001").setType(input.getType())
                 .setStatus(input.getStatus()).setSupplierId(SUPPLIER).setSupplierName("Distribuidora Sol")
                 .setDocumentDate("2026-03-10").setReceiptType(ReceiptType.RECEIPT_TYPE_CREDITO_FISCAL)

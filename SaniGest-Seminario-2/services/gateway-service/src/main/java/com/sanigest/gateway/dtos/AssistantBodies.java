@@ -1,5 +1,8 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.assistant.v1.AnswerOutcome;
+import com.sanigest.gateway.openapi.Values;
+
 import java.util.List;
 
 /** REST bodies of the assistant (docs/assistant-api.md). */
@@ -16,5 +19,10 @@ public final class AssistantBodies {
 
     public record Link(String label, String path) {}
 
-    public record Answer(String answer, String outcome, List<Link> links, List<Suggestion> suggestions) {}
+    public record Answer(
+        String answer,
+        @Values(of = AnswerOutcome.class) String outcome,
+        List<Link> links,
+        List<Suggestion> suggestions
+    ) {}
 }

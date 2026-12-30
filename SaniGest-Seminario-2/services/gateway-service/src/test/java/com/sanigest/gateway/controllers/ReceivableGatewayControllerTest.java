@@ -2,8 +2,10 @@ package com.sanigest.gateway.controllers;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.protobuf.Timestamp;
 import com.sanigest.contract.billing.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.billing.ReceivableServiceClient;
@@ -28,6 +30,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /** Accounts receivable and collections against a simulated gRPC Billing Service: filters, form of the collection and errors. */
 class ReceivableGatewayControllerTest {
 
+    private static final Timestamp AT = Timestamp.newBuilder().setSeconds(1_797_256_800L).build();
     private static final String TOKEN = "Bearer test-token";
     private static final String INVOICE = "00000000-0000-4000-c000-000100000011";
     private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
@@ -50,7 +53,7 @@ class ReceivableGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(
                 new ReceivableGatewayController(new ReceivableServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 
@@ -436,7 +439,7 @@ class ReceivableGatewayControllerTest {
             registered.add(request);
             if (failed(observer)) return;
             observer.onNext(RegisterPaymentResponse.newBuilder()
-                .setPayment(Payment.newBuilder().setId(KEY).setNumber("REC-000001").setAmount(request.getAmount())
+                .setPayment(Payment.newBuilder().setCreatedAt(AT).setId(KEY).setNumber("REC-000001").setAmount(request.getAmount())
                     .setPaymentDate(request.getPaymentDate()).setMethod(request.getMethod())
                     .setReference(request.getReference()).setCreatedBy("Ana Cajera")
                     .setIsrWithheld(request.getIsrWithheld()).setItbisWithheld(request.getItbisWithheld()))

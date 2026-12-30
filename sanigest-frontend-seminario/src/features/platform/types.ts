@@ -1,71 +1,26 @@
-import type { PlanCode, SubscriptionPaymentBody, SubscriptionStatus } from '@/features/subscription/model/types'
+import type { SubscriptionStatus } from '@/features/subscription/model/types'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('platform')
 
 /** Contract: the backend's docs/platform-panel.md. Usage and status; never a company's sales, customers or invoices. */
 
-export type PlatformMonth = { month: string; newCompanies: number; cancellations: number; collected: string }
+export type PlatformMonth = Schemas['PlatformBodies.Month']
 
-export type PlatformSummary = {
-  currency: string
-  statuses: Record<SubscriptionStatus, number>
-  /** What will be charged per month if all the ones with an active renewal renew. */
-  expectedMonthly: string
-  /** The last six; the current one is the last. */
-  months: PlatformMonth[]
-  finishedTrials: number
-  convertedTrials: number
-  endingTrials: number
-  failedRenewals: number
-}
+export type PlatformSummary = Schemas['PlatformBodies.Summary']
 
-export type PlatformUsage = { used: number | null; max: number }
+export type PlatformUsage = Schemas['PlatformBodies.Usage']
 
-export type PlatformCompany = {
-  companyId: number
-  name: string
-  taxId: string
-  plan: PlanCode
-  status: SubscriptionStatus
-  periodEnd: string
-  /** From when it becomes read-only if it does not pay. */
-  blockedAt: string
-  autoRenew: boolean
-  failedRenewals: number
-  users: PlatformUsage
-  /** Of the current month; `used` is `null` if it could not be queried. */
-  invoices: PlatformUsage
-  assistantQuestions: PlatformUsage
-  lastActivity: string | null
-  createdAt: string
-  /** Pro at no cost, given by SaniGest: it neither expires nor is charged. */
-  complimentary: boolean
-  /** It has or had a paid plan; if not, its trial can be extended. */
-  paid: boolean
-}
+export type PlatformCompany = Schemas['PlatformBodies.Company']
 
-export type PlatformCompanyDetail = {
-  company: PlatformCompany
-  legalName: string
-  email: string
-  payments: SubscriptionPaymentBody[]
-}
+export type PlatformCompanyDetail = Schemas['PlatformBodies.CompanyDetail']
 
-export type PlatformPayment = { companyId: number; companyName: string; payment: SubscriptionPaymentBody }
+export type PlatformPayment = Schemas['PlatformBodies.CompanyPayment']
 
-export type PlatformActionCode = 'SUMMARY_VIEWED' | 'COMPANIES_VIEWED' | 'COMPANY_OPENED' | 'PAYMENTS_VIEWED' | 'ACCESSES_VIEWED'
-  | 'COMPLIMENTARY_GRANTED' | 'COMPLIMENTARY_REVOKED' | 'TRIAL_EXTENDED' | 'COMPANY_SUSPENDED' | 'COMPANY_REACTIVATED'
+export type PlatformActionCode = PlatformAccessEntry['action']
 
-export type PlatformAccessEntry = {
-  id: string
-  occurredAt: string
-  actorEmail: string
-  action: PlatformActionCode
-  companyId: number | null
-  companyName: string | null
-  reason: string | null
-}
+export type PlatformAccessEntry = Schemas['PlatformBodies.Access']
 
 export const SITUATIONS = ['TRIAL_ENDING', 'RENEWAL_FAILED', 'CANCELLATION', 'COMPLIMENTARY'] as const
 export type Situation = (typeof SITUATIONS)[number]

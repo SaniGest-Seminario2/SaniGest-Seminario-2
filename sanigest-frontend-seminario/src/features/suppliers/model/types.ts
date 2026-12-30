@@ -1,3 +1,4 @@
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('suppliers')
@@ -6,12 +7,11 @@ const doc = translator('documents')
 
 /** Contract in docs/api/suppliers.md: if the backend changes something, update both in the same PR. */
 
-export type SupplyType = 'PRODUCTS' | 'SERVICES' | 'BOTH'
-export type SupplierCategory = 'MATERIALS_AND_SUPPLIES' | 'TECHNOLOGY_EQUIPMENT' | 'MERCHANDISE'
-  | 'FOOD_AND_BEVERAGES' | 'MAINTENANCE' | 'PROFESSIONAL_SERVICES' | 'OTHER'
-export type SupplierPaymentTerm = 'CASH' | 'CREDIT' | 'BOTH'
-export type CreditTermDays = 15 | 30 | 60 | 90
-export type SupplierStatus = 'ACTIVE' | 'INACTIVE'
+export type SupplyType = SupplierBody['supplyType']
+export type SupplierCategory = NonNullable<SupplierBody['category']>
+export type SupplierPaymentTerm = SupplierBody['paymentTerm']
+export type CreditTermDays = NonNullable<SupplierBody['creditTermDays']>
+export type SupplierStatus = SupplierBody['status']
 
 /** Only the properties with a value: the server sets the default values. */
 export type CreateSupplierRequest = {
@@ -29,38 +29,16 @@ export type CreateSupplierRequest = {
   notes?: string
 }
 
-export type SupplierBody = CreateSupplierRequest & {
-  id: string
-  companyId: number
-  createdBy: string
-  createdAt: string | null
-  updatedAt: string | null
-}
+export type SupplierBody = Schemas['SupplierBody']
 
 /** Body of the `PUT`: it replaces all the editable fields; an optional one that is not sent becomes empty. */
 export type UpdateSupplierRequest = CreateSupplierRequest & { version: number }
 
 /** Detail (`GET` and `PUT` by id). */
-export type SupplierDetail = SupplierBody & {
-  /** Optimistic locking: it is returned as is in the `PUT`. */
-  version: number
-  /** What is owed to them in purchases and expenses on credit (2 decimals); `null` without permission to see Cuentas por pagar. */
-  outstandingBalance: string | null
-}
+export type SupplierDetail = Schemas['SupplierDetailBody']
 
 /** Row of `GET /companies/{companyId}/suppliers`. */
-export type SupplierListItem = {
-  id: string
-  name: string
-  taxId: string | null
-  contactName: string | null
-  phone: string | null
-  category: SupplierCategory | null
-  paymentTerm: SupplierPaymentTerm
-  status: SupplierStatus
-  /** What is owed to them (2 decimals); `null` without permission to see Cuentas por pagar. */
-  outstandingBalance: string | null
-}
+export type SupplierListItem = Schemas['SupplierListItemBody']
 
 export type SupplierSort = 'name,asc' | 'createdAt,desc'
 

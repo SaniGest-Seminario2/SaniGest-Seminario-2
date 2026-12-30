@@ -5,11 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sanigest.contract.billing.v1.ConsumerSummary607;
 import com.sanigest.contract.billing.v1.IncomeType;
-import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.PaymentForms607;
 import com.sanigest.contract.billing.v1.Problem607;
 import com.sanigest.contract.billing.v1.Row607;
 import com.sanigest.contract.billing.v1.Row607Kind;
+import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.Sales607Response;
 import com.sanigest.contract.billing.v1.SalesTaxReportFileResponse;
 import com.sanigest.contract.billing.v1.SalesTaxReportRequest;
@@ -17,6 +17,7 @@ import com.sanigest.contract.billing.v1.SalesTaxReportServiceGrpc;
 import com.sanigest.contract.billing.v1.Voided608Response;
 import com.sanigest.contract.billing.v1.VoidedRange608;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.billing.SalesTaxReportServiceClient;
@@ -56,7 +57,7 @@ class SalesTaxReportGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(new SalesTaxReportGatewayController(
                 new SalesTaxReportServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter()).configureClient()
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter()).configureClient()
             .codecs(c -> c.defaultCodecs().maxInMemorySize(16 * 1024 * 1024)).build();
     }
 

@@ -3,8 +3,12 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.billing.v1.SalesTaxReportRequest;
+import com.sanigest.gateway.dtos.Report607Body;
+import com.sanigest.gateway.dtos.Report608Body;
+import com.sanigest.gateway.dtos.TaxReportFileBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.SalesTaxReportRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.SalesTaxReportServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -41,6 +45,7 @@ public class SalesTaxReportGatewayController {
     }
 
     @GetMapping("/607")
+    @Returns(Report607Body.class)
     public Mono<ResponseEntity<ApiResponse<?>>> sales(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
@@ -50,6 +55,7 @@ public class SalesTaxReportGatewayController {
 
     /** The TXT, inside the response: {@code fileName}, {@code content} and {@code records}. */
     @GetMapping("/607/file")
+    @Returns(TaxReportFileBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> salesFile(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
@@ -58,6 +64,7 @@ public class SalesTaxReportGatewayController {
     }
 
     @GetMapping("/608")
+    @Returns(Report608Body.class)
     public Mono<ResponseEntity<ApiResponse<?>>> voided(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
@@ -67,6 +74,7 @@ public class SalesTaxReportGatewayController {
 
     /** The TXT, inside the response: {@code fileName}, {@code content} and {@code records}. */
     @GetMapping("/608/file")
+    @Returns(TaxReportFileBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> voidedFile(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {

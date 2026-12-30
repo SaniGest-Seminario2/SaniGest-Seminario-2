@@ -8,8 +8,11 @@ import com.sanigest.contract.purchasing.v1.ReceivedInvoiceStatus;
 import com.sanigest.contract.purchasing.v1.RespondReceivedInvoiceRequest;
 import com.sanigest.contract.purchasing.v1.SimulateReceivedInvoiceRequest;
 import com.sanigest.contract.purchasing.v1.SimulatedInvoiceKind;
+import com.sanigest.gateway.dtos.ReceivedInvoiceBody;
+import com.sanigest.gateway.dtos.ReceivedInvoicePageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReceivedInvoiceRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.purchasing.ReceivedInvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -55,6 +58,7 @@ public class ReceivedInvoiceGatewayController {
     }
 
     @GetMapping
+    @Returns(ReceivedInvoicePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -81,6 +85,7 @@ public class ReceivedInvoiceGatewayController {
     }
 
     @GetMapping("/{id}")
+    @Returns(ReceivedInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("id") String id,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -94,6 +99,7 @@ public class ReceivedInvoiceGatewayController {
 
     /** {@code decision}: APPROVED or REJECTED, the latter with {@code reason}. 409 if it was already answered. */
     @PostMapping("/{id}/response")
+    @Returns(ReceivedInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> respond(@PathVariable("companyId") String companyId,
             @PathVariable("id") String id,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -120,6 +126,7 @@ public class ReceivedInvoiceGatewayController {
 
     /** Development only (404 in the other environments). Without {@code supplierId}, someone who is not registered issues it. */
     @PostMapping("/simulation")
+    @Returns(ReceivedInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> simulate(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {

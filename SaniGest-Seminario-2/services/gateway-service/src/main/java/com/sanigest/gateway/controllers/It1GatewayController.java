@@ -8,6 +8,7 @@ import com.sanigest.contract.purchasing.v1.Purchases606Request;
 import com.sanigest.gateway.dtos.It1Body;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.It1RestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.SalesTaxReportServiceClient;
 import com.sanigest.grpc.purchasing.PurchaseTaxReportServiceClient;
@@ -46,6 +47,7 @@ public class It1GatewayController {
     }
 
     @GetMapping("/sales")
+    @Returns(It1Body.Sales.class)
     public Mono<ResponseEntity<ApiResponse<?>>> sales(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
@@ -58,6 +60,7 @@ public class It1GatewayController {
     }
 
     @GetMapping("/purchases")
+    @Returns(It1Body.Purchases.class)
     public Mono<ResponseEntity<ApiResponse<?>>> purchases(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
@@ -71,6 +74,7 @@ public class It1GatewayController {
 
     /** Replaces what was saved for that month. */
     @PutMapping("/draft")
+    @Returns(It1Body.Draft.class)
     public Mono<ResponseEntity<ApiResponse<?>>> save(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month, @RequestBody It1Body.Draft body) {

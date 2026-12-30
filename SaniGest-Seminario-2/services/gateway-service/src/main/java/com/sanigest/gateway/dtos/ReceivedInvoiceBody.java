@@ -1,7 +1,13 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.purchasing.v1.PaymentCondition;
+import com.sanigest.contract.purchasing.v1.ReceivedInvoiceStatus;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /** Received electronic invoice. {@code lines} comes empty in the list. */
 public record ReceivedInvoiceBody(
@@ -10,21 +16,21 @@ public record ReceivedInvoiceBody(
     String issuerName,
     String ncf,
     String issueDate,
-    String paymentCondition,
-    String dueDate,
+    @Values(of = PaymentCondition.class) String paymentCondition,
+    @Nullable String dueDate,
     String subtotal,
     String discount,
     String itbis,
     AddedTaxesBody taxes,
     String total,
     Instant receivedAt,
-    String status,
-    String reason,
-    String respondedBy,
-    Instant respondedAt,
+    @Values(of = ReceivedInvoiceStatus.class) String status,
+    @Nullable String reason,
+    @Nullable String respondedBy,
+    @Nullable Instant respondedAt,
     boolean responseSent,
-    String supplierId,
-    Purchase purchase,
+    @Nullable String supplierId,
+    @Nullable Purchase purchase,
     List<Line> lines
 ) {
 

@@ -1,17 +1,17 @@
 package com.sanigest.gateway.controllers;
 
-import com.sanigest.errors.CommonErrors;
 import com.google.protobuf.Timestamp;
-
 import com.sanigest.contract.user.v1.BootstrapUserRequest;
 import com.sanigest.contract.user.v1.ChangePasswordRequest;
 import com.sanigest.contract.user.v1.ChangePasswordResponse;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
 import com.sanigest.contract.user.v1.UpdateCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
-
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorMapper;
+import com.sanigest.gateway.dtos.UserBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.user.UserServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -20,18 +20,25 @@ import io.grpc.Context;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.UnsupportedMediaTypeStatusException;
-
-import reactor.core.publisher.Mono;
-
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.UnsupportedMediaTypeStatusException;
+
+import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/users/me")
@@ -43,22 +50,8 @@ public class UserGatewayController {
         this.client = client;
     }
 
-    public record UserBody(
-        String id,
-        String firstName,
-        String lastName,
-        String email,
-        String phone,
-        String avatarUrl,
-        boolean emailVerified,
-        String locale,
-        String timezone,
-        String status,
-        Instant createdAt,
-        Instant updatedAt
-    ) {}
-
     @PostMapping("/bootstrap")
+    @Returns(UserBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> bootstrap(
         @RequestHeader(
             value = HttpHeaders.AUTHORIZATION,
@@ -80,6 +73,7 @@ public class UserGatewayController {
     }
 
     @GetMapping
+    @Returns(UserBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> getCurrentUser(
         @RequestHeader(
             value = HttpHeaders.AUTHORIZATION,
@@ -106,6 +100,7 @@ public class UserGatewayController {
      * Keycloak: here they are 400.
      */
     @PatchMapping
+    @Returns(UserBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> updateCurrentUser(
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
         @RequestBody Mono<Map<String, Object>> body
@@ -140,6 +135,7 @@ public class UserGatewayController {
 
     /** Body: {@code {currentPassword, newPassword}}. A wrong current password is 400 on that field, not 401. */
     @PostMapping("/password")
+    @Returns(Void.class)
     public Mono<ResponseEntity<ApiResponse<?>>> changePassword(
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
         @RequestBody Mono<Map<String, Object>> body

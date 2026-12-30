@@ -1,4 +1,5 @@
-import { TAX_RATES, type TaxRate } from '@/features/products/model/types'
+import { TAX_RATES } from '@/features/products/model/types'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('company')
@@ -20,61 +21,20 @@ export const ITBIS_RATES = TAX_RATES
 
 export const COMPANY_LANGUAGES = ['es-DO', 'en-US'] as const
 
-export type GeneralSettings = {
-  language: (typeof COMPANY_LANGUAGES)[number]
-  timezone: 'America/Santo_Domingo'
-  /** "Ejercicio fiscal" period of the reports. */
-  fiscalYearStartMonth: (typeof FISCAL_YEAR_START_MONTHS)[number]
-  /** Money always uses 2 decimals; this applies only to quantities (inventory, sales). */
-  quantityDecimals: (typeof QUANTITY_DECIMALS)[number]
-}
+export type GeneralSettings = Schemas['CompanySettingsBody.General']
 
-export type FiscalSettings = {
-  /** General rate in %; the exempt ones are marked in the catalog. */
-  itbisRate: TaxRate
-  invoicingMode: (typeof INVOICING_MODES)[number]
-  /** The ones offered when invoicing; empty, all of them. The credit note is not chosen. */
-  enabledReceiptTypes: ReceiptType[]
-}
+export type FiscalSettings = Schemas['CompanySettingsBody.Fiscal']
 
-export type FinanceSettings = {
-  /** Days, integer 1–365. */
-  defaultCreditTermDays: number
-}
+export type FinanceSettings = Schemas['CompanySettingsBody.Finance']
 
-export type InventorySettings = {
-  /** The "Stock bajo" card on the home page. */
-  lowStockAlert: boolean
-}
+export type InventorySettings = Schemas['CompanySettingsBody.Inventory']
 
-export type DocumentSettings = {
-  /** Empty = the company's trade name is used. */
-  invoiceDisplayName: string
-  invoiceFooter: string
-  quotePrefix: string
-  receiptPrefix: string
-  /** The company's email on the printed documents. */
-  showContact: boolean
-  emailInvoiceOnIssue: boolean
-}
+export type DocumentSettings = Schemas['CompanySettingsBody.Documents']
 
 /** The 5 sections: what the form edits and what is sent in the PUT. */
-export type CompanySettingsSections = {
-  general: GeneralSettings
-  fiscal: FiscalSettings
-  finance: FinanceSettings
-  inventory: InventorySettings
-  documents: DocumentSettings
-}
+export type CompanySettingsSections = Pick<CompanySettingsBody, 'general' | 'fiscal' | 'finance' | 'inventory' | 'documents'>
 
-export type CompanySettingsBody = CompanySettingsSections & {
-  companyId: number
-  /** Optimistic concurrency: the PUT returns it and the server answers 409 if it already changed. */
-  version: number
-  updatedAt: string | null
-  /** Internal UUID of the user who last saved. */
-  updatedBy: string | null
-}
+export type CompanySettingsBody = Schemas['CompanySettingsBody']
 
 export type UpdateCompanySettingsRequest = CompanySettingsSections & { version: number }
 

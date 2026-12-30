@@ -1,10 +1,10 @@
+import type { Schemas } from '@/shared/api'
 import { z } from 'zod'
 import { INCOME_TYPES, type IncomeType } from '@/features/invoices/model/types'
 import { moneyField } from '@/shared/forms/decimalFields'
 import { translator } from '@/shared/i18n'
 import { divideHalfUp, fromCents, percentOf, signedCents, toCents } from '@/shared/lib/decimal'
 import { addMonths } from './monthClosing'
-import type { PaymentForms } from './salesTaxReports'
 
 const t = translator('reports')
 const common = translator('common')
@@ -15,57 +15,12 @@ const common = translator('common')
  * to be found in the Oficina Virtual.
  */
 
-type Counted = { count: number; amount: string }
-type Split = { goods: string; services: string }
+type Split = Schemas['It1Body.Split']
 
 /** Bases without taxes, minus the credit notes of up to 30 days: they can be negative. */
-export type SalesIt1 = {
-  month: string
-  fiscalCredit: Counted
-  consumer: Counted
-  specialRegime: Counted
-  government: Counted
-  /** All of the month's. */
-  creditNotes: Counted
-  /** Those of more than 30 days. */
-  lateCreditNotes: Counted
-  /** Sales with taxes, without subtracting notes. */
-  paymentForms: PaymentForms
-  income: { incomeType: IncomeType; amount: string }[]
-  /** Without `assetSales`. */
-  taxed18: string
-  taxed16: string
-  assetSales: string
-  exempt: string
-  /** What is taxed and was sold without ITBIS to a special regime; it is not in `exempt`. */
-  exemptByDestination: string
-  mostlyServices: boolean
-  /** The invoiced one, minus that of the notes. */
-  itbis: string
-  /** By the customers. */
-  itbisWithheld: string
-  drafts: number
-  /** `null` if it has not been saved. */
-  draft: It1Draft | null
-  /** Credit balance of the previous month's draft; `null` if there is none. */
-  carriedCredit: string | null
-}
+export type SalesIt1 = Schemas['It1Body.Sales']
 
-export type PurchasesIt1 = {
-  month: string
-  toCost: Split
-  /** Without `proportional`. */
-  deductible: Split
-  proportional: Split
-  /** ITBIS of what does not go in the 606 file. */
-  leftOut: string
-  drafts: number
-  /** ITBIS withheld from suppliers, per box. */
-  withheld: {
-    individuals: string; companiesFull: string; companiesPartial: string; simplified18: string; simplified16: string
-    informal18: string; informal16: string
-  }
-}
+export type PurchasesIt1 = Schemas['It1Body.Purchases']
 
 const ENTRY_AMOUNTS = [
   'importItbis', 'importItbisProportional', 'adjustmentAmount', 'cardWithheld', 'stateWithheld', 'compensable', 'previousCredit',
@@ -75,7 +30,7 @@ type EntryAmount = (typeof ENTRY_AMOUNTS)[number]
 
 /** What does not come out of the registered documents and the company types. */
 export type It1Entries = Record<EntryAmount, string> & { adjustmentCount: number }
-export type It1Draft = It1Entries & { newCredit: string; savedAt: string }
+export type It1Draft = Schemas['It1Body.Draft']
 export type It1FormValues = Record<EntryAmount, string> & { adjustmentCount: string }
 export const IT1_FIELDS = [...ENTRY_AMOUNTS, 'adjustmentCount'] as const
 

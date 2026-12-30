@@ -7,12 +7,13 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.contract.billing.v1.FiscalSequence;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
 import com.sanigest.contract.billing.v1.VoidFiscalRangeRequest;
 import com.sanigest.contract.billing.v1.VoidedFiscalRange;
-import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 
 import io.grpc.stub.StreamObserver;
@@ -28,7 +29,7 @@ class FiscalSequenceGatewayControllerTest {
 
     private static final String TOKEN = "Bearer t";
     private final InvoiceServiceClient client = mock(InvoiceServiceClient.class);
-    private final WebTestClient web = WebTestClient.bindToController(new FiscalSequenceGatewayController(client)).build();
+    private final WebTestClient web = WebTestClient.bindToController(new FiscalSequenceGatewayController(client)).webFilter(new ContractCheck()).build();
 
     @Test
     void setsTheRangeOfASeries() {

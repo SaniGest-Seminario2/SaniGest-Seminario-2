@@ -1,6 +1,7 @@
+import type { Schemas } from '@/shared/api'
 import { z } from 'zod'
 import { REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
-import { cashPaymentShape, type CashPaymentDetail, type CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
+import { cashPaymentShape, type CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import {
   ADDED_TAXES, addedTaxes, addedTaxesOf, addedTaxesShape, hasAddedTaxes, type AddedTaxes, type AddedTaxesFormValues,
 } from '@/features/shared-ledger/model/addedTaxes'
@@ -28,35 +29,10 @@ export const NOTE_KINDS = ['CREDIT', 'DEBIT'] as const
 export type SupplierNoteKind = (typeof NOTE_KINDS)[number]
 export const NOTE_KIND_LABELS: Readonly<Record<SupplierNoteKind, string>> = { CREDIT: doc('creditNote'), DEBIT: doc('debitNote') }
 
-export type SupplierNote = CashPaymentDetail & {
-  id: string
-  /** `NPR-000123`. */
-  number: string
-  kind: SupplierNoteKind
-  ncf: string
-  noteDate: string
-  reason: string
-  goodsAmount: string
-  servicesAmount: string
-  itbis: string
-  /** Inside the total. 0 in the notes from before they were separated. */
-  taxes: AddedTaxes
-  total: string
-  /** Money it moved; `"0.00"` if only the balance changed. */
-  settled: string
-  returned: ReceptionLine[]
-  createdBy: string
-  createdAt: string
-}
+export type SupplierNote = Schemas['SupplierNoteBody']
 
 /** `GET /companies/{companyId}/purchases/{id}/supplier-notes`. */
-export type SupplierNotes = {
-  purchaseId: string
-  purchaseVersion: number
-  notes: SupplierNote[]
-  /** What was received that can still be returned; empty in expenses and assets. */
-  returnable: ReceptionLine[]
-}
+export type SupplierNotes = Schemas['SupplierNotesBody']
 
 export type CreateSupplierNoteRequest = CashPaymentInput & {
   kind: SupplierNoteKind

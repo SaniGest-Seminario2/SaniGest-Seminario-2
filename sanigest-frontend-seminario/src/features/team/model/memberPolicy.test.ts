@@ -10,7 +10,8 @@ const owner: Actor = { userId: 'owner', role: 'OWNER', permissions: ALL }
 const admin: Actor = { userId: 'admin', role: 'ADMIN', permissions: ADMIN_PERMS }
 
 function member(role: Role, status: MembershipBody['status'] = 'ACTIVE', userId = 'target'): MembershipBody {
-  return { membershipId: `m-${userId}`, companyId: 1, userId, role, status, joinedAt: null, updatedAt: null }
+  return { membershipId: `m-${userId}`, companyId: 1, userId, role, status, joinedAt: '2026-01-10T14:00:00Z', updatedAt: '2026-01-10T14:00:00Z',
+    firstName: null, lastName: null, email: null }
 }
 
 describe('getMemberActions', () => {

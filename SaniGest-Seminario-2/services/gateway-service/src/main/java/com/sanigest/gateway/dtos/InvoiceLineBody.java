@@ -1,10 +1,16 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.InvoiceProductType;
+import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.gateway.openapi.Values;
+
+import org.jspecify.annotations.Nullable;
+
 /** Line of an invoice: product or service with its name, type and unit when saved ({@code unit} is {@code null} in old ones). */
 public record InvoiceLineBody(
     String productId,
     String productName,
-    String productType,
+    @Values(of = InvoiceProductType.class) String productType,
     String quantity,
     String unitPrice,
     String discountPercent,
@@ -14,5 +20,5 @@ public record InvoiceLineBody(
     String discount,
     String itbis,
     String total,
-    String unit
+    @Values(of = ProductUnit.class) @Nullable String unit
 ) {}

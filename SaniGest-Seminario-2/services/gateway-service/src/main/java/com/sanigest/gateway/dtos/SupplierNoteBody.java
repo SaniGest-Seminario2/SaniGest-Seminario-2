@@ -1,7 +1,13 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.purchasing.v1.SupplierNoteKind;
+import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * A supplier's credit or debit note ({@code NPR-000123}). {@code settled} is the money it moved; if it is
@@ -10,7 +16,7 @@ import java.util.List;
 public record SupplierNoteBody(
     String id,
     String number,
-    String kind,
+    @Values(of = SupplierNoteKind.class) String kind,
     String ncf,
     String noteDate,
     String reason,
@@ -20,9 +26,9 @@ public record SupplierNoteBody(
     AddedTaxesBody taxes,
     String total,
     String settled,
-    String paymentMethod,
-    String paymentAccount,
-    String paymentReference,
+    @Values(of = SupplierPaymentMethod.class) @Nullable String paymentMethod,
+    @Nullable String paymentAccount,
+    @Nullable String paymentReference,
     List<ReceptionBody.Line> returned,
     String createdBy,
     Instant createdAt

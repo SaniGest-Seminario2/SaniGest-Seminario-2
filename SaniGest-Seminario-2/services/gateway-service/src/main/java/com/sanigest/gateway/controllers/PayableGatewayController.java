@@ -18,13 +18,21 @@ import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentRequest;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
 import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.AgingPageBody;
 import com.sanigest.gateway.dtos.ImportResultBody;
+import com.sanigest.gateway.dtos.PayableBody;
+import com.sanigest.gateway.dtos.PayablePageBody;
+import com.sanigest.gateway.dtos.RegisteredSupplierPaymentBody;
+import com.sanigest.gateway.dtos.SupplierAgingBody;
+import com.sanigest.gateway.dtos.WithholdingRateBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PayableRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.purchasing.PayableServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -88,6 +96,7 @@ public class PayableGatewayController {
      * excluded unless {@code includePaid=true}. Read without effects: safe to retry.
      */
     @GetMapping("/payables")
+    @Returns(PayablePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -141,6 +150,7 @@ public class PayableGatewayController {
      * {@code summary}; it requires {@code PAYABLES_READ}. Safe to retry.
      */
     @GetMapping("/payables/by-supplier")
+    @Returns(value = SupplierAgingBody.class, in = AgingPageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> bySupplier(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -167,6 +177,7 @@ public class PayableGatewayController {
      * cash or the id is not a UUID; 403 if the user cannot read its type. Safe to retry.
      */
     @GetMapping("/payables/{purchaseId}")
+    @Returns(PayableBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -191,6 +202,7 @@ public class PayableGatewayController {
      * Safe to retry.
      */
     @GetMapping("/withholding-rates")
+    @Returns(value = WithholdingRateBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> withholdingRates(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -213,6 +225,7 @@ public class PayableGatewayController {
      * payment's date.
      */
     @PostMapping("/purchases/{purchaseId}/payments")
+    @Returns(RegisteredSupplierPaymentBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> registerPayment(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -267,6 +280,7 @@ public class PayableGatewayController {
      * It requires {@code PAYABLES_MANAGE}.
      */
     @PostMapping("/payables/opening-balances/import")
+    @Returns(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importOpeningBalances(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -310,6 +324,7 @@ public class PayableGatewayController {
      * 409 if it already has payments.
      */
     @DeleteMapping("/payables/opening-balances/{purchaseId}")
+    @Returns(Void.class)
     public Mono<ResponseEntity<ApiResponse<?>>> deleteOpeningBalance(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {

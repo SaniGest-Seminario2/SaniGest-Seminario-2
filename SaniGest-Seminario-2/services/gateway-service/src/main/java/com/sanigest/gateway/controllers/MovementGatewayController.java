@@ -14,10 +14,13 @@ import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.RegisterMovementRequest;
 import com.sanigest.contract.billing.v1.SupportFile;
 import com.sanigest.contract.billing.v1.VoidMovementRequest;
+import com.sanigest.gateway.dtos.MovementDetailBody;
+import com.sanigest.gateway.dtos.MovementPageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls.FileBody;
 import com.sanigest.gateway.mappers.MovementRestMapper;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -84,6 +87,7 @@ public class MovementGatewayController {
      * concept and reference; {@code from}/{@code to} are on the movement's date. Safe to retry.
      */
     @GetMapping
+    @Returns(MovementPageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -111,6 +115,7 @@ public class MovementGatewayController {
      * The errors arrive as {@link ApiResponse}.
      */
     @GetMapping("/export")
+    @Returns(byte[].class)
     public Mono<ResponseEntity<?>> export(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "search", required = false) String search,
@@ -146,6 +151,7 @@ public class MovementGatewayController {
 
     /** Detail; 404 if it does not exist, belongs to another company or the id is not a UUID. Safe to retry. */
     @GetMapping("/{movementId}")
+    @Returns(MovementDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -163,6 +169,7 @@ public class MovementGatewayController {
      * had already been used: after a 504 the client can repeat it with the same key, without duplicating it.
      */
     @PostMapping
+    @Returns(MovementDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> register(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
@@ -198,6 +205,7 @@ public class MovementGatewayController {
 
     /** Voids a manual movement with {@code reason}. 409 if it was already voided; 400 if it is not manual. */
     @PostMapping("/{movementId}/void")
+    @Returns(MovementDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> voidMovement(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -220,6 +228,7 @@ public class MovementGatewayController {
      * is not accepted; 409 if the movement is voided. Repeating it gives the same result.
      */
     @PutMapping("/{movementId}/support")
+    @Returns(MovementDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> attachSupport(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -255,6 +264,7 @@ public class MovementGatewayController {
 
     /** The supporting document's file, as a download; 404 if it has none. */
     @GetMapping("/{movementId}/support")
+    @Returns(byte[].class)
     public Mono<ResponseEntity<?>> support(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {

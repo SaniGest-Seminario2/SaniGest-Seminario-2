@@ -1,15 +1,11 @@
-import type { AgingReport, AgingReportParams, AgingRow } from '@/features/shared-ledger/model/agingReport'
+import type { AgingReport, AgingReportParams } from '@/features/shared-ledger/model/agingReport'
 import type { ImportResult } from '@/features/data-import/model/importer'
-import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
+import { baseApi, companyPath, isUncertainWrite, type Schemas } from '@/shared/api'
 import { fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
   CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, OpeningReceivable, ReceivableDetail, ReceivableListParams, ReceivablesPage,
   ReminderDay, ReminderSchedule, SentReminder,
 } from '../model/types'
-
-type ReceivablesByParty = Omit<AgingReport, 'items'> & {
-  items: (Omit<AgingRow, 'id' | 'name'> & { customerId: string; customerName: string })[]
-}
 
 /** The receivable after the collection: the server's balance, status and version; the collection is added to the history if it is shown. */
 export function applyPayment(draft: ReceivableDetail, { payment, balance, ...rest }: CreatePaymentResponse): void {
@@ -41,7 +37,7 @@ export const receivablesApi = baseApi.injectEndpoints({
     /** Aging of balances: one row per customer with a balance, from highest to lowest. */
     getReceivablesByCustomer: build.query<AgingReport, AgingReportParams>({
       query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/receivables/by-customer'), params }),
-      transformResponse: ({ items, ...rest }: ReceivablesByParty) => ({
+      transformResponse: ({ items, ...rest }: Schemas['AgingPageBody.CustomerAgingBody']) => ({
         ...rest, items: items.map(({ customerId, customerName, ...amounts }) => ({ id: customerId, name: customerName, ...amounts })),
       }),
       providesTags: ['Receivable'],

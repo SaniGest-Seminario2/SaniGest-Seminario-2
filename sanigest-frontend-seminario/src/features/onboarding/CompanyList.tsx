@@ -36,11 +36,10 @@ export function CompanyList({ companies }: { companies: readonly MyCompanyBody[]
 
 function CompanyItem({ company, onSelect }: { company: MyCompanyBody; onSelect: () => void }) {
   const headingId = `company-${company.companyId}`
-  const role = ROLE_LABELS[company.role]
   return (
     <Panel as="article" className={`${s.panel} ${s.company}`} aria-labelledby={headingId}>
       <h2 id={headingId}>{company.companyName}</h2>
-      <p>{company.joinedAt ? t('memberSince', { role, date: formatDate(company.joinedAt) }) : role}</p>
+      <p>{t('memberSince', { role: ROLE_LABELS[company.role], date: formatDate(company.joinedAt) })}</p>
       <Button variant="secondary" className={s.link} aria-describedby={headingId} onClick={onSelect}>
         {t('enterCompany')}
       </Button>

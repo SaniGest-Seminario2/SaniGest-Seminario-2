@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.billing.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.billing.MovementServiceClient;
@@ -52,7 +53,7 @@ class MovementGatewayControllerTest {
         var client = new MovementServiceClient(channel, Duration.ofSeconds(5));
         web = WebTestClient.bindToController(new MovementGatewayController(client),
                 new MoneyAccountGatewayController(client))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 

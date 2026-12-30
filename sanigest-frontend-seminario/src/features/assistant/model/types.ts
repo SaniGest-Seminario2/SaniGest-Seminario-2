@@ -1,27 +1,17 @@
+import type { Schemas } from '@/shared/api'
+
 /** Contract of the assistant (the backend's docs/assistant-api.md). */
 
 /** `complete: false`: the text is missing something (a name, a number); it is left typed so that the user completes it. */
-export type Suggestion = { label: string; prompt: string; complete: boolean }
+export type Suggestion = Schemas['AssistantBodies.Suggestion']
 
-export type Topic = { id: string; name: string; suggestions: Suggestion[] }
+export type Topic = Schemas['AssistantBodies.Topic']
 
-export type AssistantCapabilities = {
-  /** `false`: the server does not have the AI provider configured. */
-  available: boolean
-  starters: Suggestion[]
-  /** Only the topics the role allows in the active company. */
-  topics: Topic[]
-}
+export type AssistantCapabilities = Schemas['AssistantBodies.Capabilities']
 
-export type AnswerOutcome = 'ANSWERED' | 'NO_PERMISSION' | 'NO_DATA' | 'NOT_SUPPORTED' | 'OFF_TOPIC'
+export type AnswerOutcome = AssistantAnswer['outcome']
 
-export type AssistantAnswer = {
-  /** Plain text. */
-  answer: string
-  outcome: AnswerOutcome
-  links: { label: string; path: string }[]
-  suggestions: Suggestion[]
-}
+export type AssistantAnswer = Schemas['AssistantBodies.Answer']
 
 export type HistoryMessage = { author: 'USER' | 'ASSISTANT'; text: string }
 

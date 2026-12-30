@@ -1,14 +1,15 @@
 package com.sanigest.gateway.controllers;
 
-import com.sanigest.errors.CommonErrors;
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.company.v1.AcceptInvitationRequest;
 import com.sanigest.contract.company.v1.AcceptInvitationResponse;
 import com.sanigest.contract.company.v1.MembershipStatus;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorMapper;
 import com.sanigest.gateway.dtos.AcceptInvitationBody;
 import com.sanigest.gateway.dtos.AcceptedInvitationBody;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.validation.ValidationErrors;
@@ -18,13 +19,13 @@ import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 
-import jakarta.validation.Validator;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import jakarta.validation.Validator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,6 +79,7 @@ public class InvitationGatewayController {
     }
 
     @PostMapping("/{invitationId}/accept")
+    @Returns(AcceptedInvitationBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> acceptInvitation(
         @PathVariable("invitationId") String invitationId,
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

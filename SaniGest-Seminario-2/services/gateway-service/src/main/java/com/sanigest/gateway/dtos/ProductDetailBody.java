@@ -1,6 +1,15 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.catalog.v1.ProductCategory;
+import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ProductType;
+import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.StockStatus;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Record of a product or service. Money and quantities are decimal strings (never {@code number}). Optional ones without a
@@ -11,32 +20,32 @@ import java.time.Instant;
 public record ProductDetailBody(
     String id,
     long companyId,
-    String type,
+    @Values(of = ProductType.class) String type,
     String name,
     String sku,
-    String category,
-    String barcode,
-    String unit,
-    String description,
-    String cost,
+    @Values(of = ProductCategory.class) @Nullable String category,
+    @Nullable String barcode,
+    @Values(of = ProductUnit.class) String unit,
+    @Nullable String description,
+    @Nullable String cost,
     String price,
-    String taxRate,
+    @Values({"18.00", "16.00", "0.00"}) String taxRate,
     boolean taxExempt,
     boolean trackInventory,
-    String minStock,
-    String maxStock,
-    String location,
-    String mainSupplierId,
-    String mainSupplierName,
-    String status,
+    @Nullable String minStock,
+    @Nullable String maxStock,
+    @Nullable String location,
+    @Nullable String mainSupplierId,
+    @Nullable String mainSupplierName,
+    @Values(of = ProductStatus.class) String status,
     boolean availableForSale,
     boolean availableForPurchase,
     String finalPrice,
-    String grossProfit,
-    String grossMargin,
-    String currentStock,
-    String stockStatus,
-    String stockValue,
+    @Nullable String grossProfit,
+    @Nullable String grossMargin,
+    @Nullable String currentStock,
+    @Values(of = StockStatus.class) @Nullable String stockStatus,
+    @Nullable String stockValue,
     String createdBy,
     Instant createdAt,
     Instant updatedAt,

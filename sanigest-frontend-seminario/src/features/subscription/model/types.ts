@@ -1,66 +1,21 @@
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('subscription')
 
 /** Contract: the backend's docs/subscriptions.md. */
-export type PlanCode = 'BASIC' | 'PRO'
-export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'READ_ONLY' | 'CANCELED' | 'SUSPENDED'
+export type PlanCode = PlanBody['code']
+export type SubscriptionStatus = SubscriptionBody['status']
 
-export type PlanBody = {
-  code: PlanCode
-  price: string
-  maxUsers: number
-  maxInvoicesPerMonth: number
-  assistantQuestionsPerMonth: number
-}
+export type PlanBody = Schemas['SubscriptionBodies.Plan']
 
-export type SubscriptionPaymentBody = {
-  id: string
-  plan: PlanCode
-  amount: string
-  currency: string
-  approved: boolean
-  declineReason: string | null
-  createdAt: string
-}
+export type SubscriptionPaymentBody = Schemas['SubscriptionBodies.Payment']
 
-export type SubscriptionBody = {
-  companyId: number
-  plan: PlanCode
-  nextPlan: PlanCode
-  status: SubscriptionStatus
-  periodEnd: string
-  graceUntil: string
-  autoRenew: boolean
-  card: { brand: string; last4: string } | null
-  /** Without a gateway configured nobody can pay, and the backend blocks nobody. */
-  paymentsAvailable: boolean
-  currency: string
-  plans: PlanBody[]
-  payments: SubscriptionPaymentBody[]
-  /** Usage of the plan: active members and questions to the assistant in the month. */
-  activeUsers: number
-  assistantQuestionsUsed: number
-  /** What it costs to move to Pro now; `null` if it is not possible. */
-  upgradePrice: string | null
-  /** Pro at no cost, given by SaniGest: it neither expires nor is charged. */
-  complimentary: boolean
-  /** Why SaniGest suspended it; `null` if it is not suspended. */
-  suspensionReason: string | null
-}
+export type SubscriptionBody = Schemas['SubscriptionBodies.Subscription']
 
-export type CheckoutBody = {
-  checkoutId: string
-  plan: PlanCode
-  amount: string
-  currency: string
-  provider: string
-  expiresAt: string
-  /** It charges only the difference for what is left of the period. */
-  upgrade: boolean
-}
+export type CheckoutBody = Schemas['SubscriptionBodies.Checkout']
 
-export type ConfirmationBody = { approved: boolean; declineReason: string | null; subscription: SubscriptionBody }
+export type ConfirmationBody = Schemas['SubscriptionBodies.Confirmation']
 
 const DAY_MS = 86_400_000
 

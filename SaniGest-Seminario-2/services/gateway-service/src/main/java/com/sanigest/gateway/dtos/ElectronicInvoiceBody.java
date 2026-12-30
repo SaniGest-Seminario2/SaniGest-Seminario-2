@@ -1,7 +1,18 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
 
+import org.jspecify.annotations.Nullable;
+
 /** Status of an electronic invoice with the DGII. {@code simulated}: no fiscal validity (development). */
-public record ElectronicInvoiceBody(String status, String message, String securityCode, String qrUrl, Instant signedAt,
-    boolean simulated) {}
+public record ElectronicInvoiceBody(
+    @Values(of = ElectronicInvoiceStatus.class) String status,
+    @Nullable String message,
+    @Nullable String securityCode,
+    @Nullable String qrUrl,
+    @Nullable Instant signedAt,
+    boolean simulated
+) {}

@@ -1,6 +1,6 @@
-import type { IncomeType, InvoiceLine, InvoiceLineInput } from '@/features/invoices/model/types'
+import type { IncomeType, InvoiceLineInput } from '@/features/invoices/model/types'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
-import type { Amounts } from '@/shared/lib/decimal'
 
 const t = translator('recurring')
 
@@ -41,31 +41,10 @@ export type CreateRecurringRequest = {
 }
 export type UpdateRecurringRequest = CreateRecurringRequest & { version: number }
 
-export type RecurringDetail = {
-  id: string
-  companyId: number
-  status: RecurringStatus
-  customerId: string
-  customerName: string
-  customerTaxId: string | null
-  frequency: Frequency
-  /** `null` if it finished. */
-  nextDate: string | null
-  endDate: string | null
-  creditDays: number
-  notes: string | null
-  incomeType: IncomeType
-  lines: InvoiceLine[]
-  totals: Amounts
-  /** Last draft created. */
-  lastInvoice: { id: string; number: string } | null
-  version: number
-  createdAt: string
-  updatedAt: string
-}
+export type RecurringDetail = Schemas['RecurringInvoiceBody']
 
-export type RecurringSummary = Pick<RecurringDetail, 'id' | 'status' | 'customerName' | 'frequency' | 'nextDate'> & { total: string }
-export type RecurringPage = { items: RecurringSummary[]; page: number; size: number; totalElements: number; totalPages: number }
+export type RecurringSummary = Schemas['RecurringInvoicePageBody.Item']
+export type RecurringPage = Schemas['RecurringInvoicePageBody']
 export type RecurringListParams = { companyId: number; page?: number; size?: number; search?: string; status?: RecurringStatus }
 
 export const RECURRING_PATH = '/invoices/recurring'

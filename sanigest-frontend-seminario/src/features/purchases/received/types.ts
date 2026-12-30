@@ -1,8 +1,5 @@
-import type { AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
-import type { Page } from '@/shared/api'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
-import type { Amounts } from '@/shared/lib/decimal'
-import type { PaymentCondition } from '../model/types'
 
 const t = translator('purchases')
 
@@ -16,46 +13,13 @@ export const RECEIVED_STATUS_LABELS: Readonly<Record<ReceivedStatus, string>> = 
   PENDING: t('received_PENDING'), APPROVED: t('received_APPROVED'), REJECTED: t('received_REJECTED'),
 }
 
-export type ReceivedLine = {
-  description: string
-  quantity: string
-  unitPrice: string
-  discountPercent: string
-  itbisRate: string
-  /** With discount and ITBIS. */
-  total: string
-}
+export type ReceivedLine = Schemas['ReceivedInvoiceBody.Line']
 
 /** Electronic invoice a supplier issued to the company. */
-export type ReceivedInvoice = Amounts & {
-  id: string
-  /** Digits only. */
-  issuerTaxId: string
-  issuerName: string
-  ncf: string
-  issueDate: string
-  paymentCondition: PaymentCondition
-  dueDate: string | null
-  /** Inside the total. */
-  taxes: AddedTaxes
-  receivedAt: string
-  status: ReceivedStatus
-  /** Reason, if it was rejected. */
-  reason: string | null
-  respondedBy: string | null
-  respondedAt: string | null
-  /** The response was already communicated to the supplier and to the DGII. */
-  responseSent: boolean
-  /** Supplier with the issuer's RNC; `null` if it is not registered. */
-  supplierId: string | null
-  /** What was registered with that supplier and e-NCF. */
-  purchase: { id: string; number: string } | null
-  /** Empty in the list. */
-  lines: ReceivedLine[]
-}
+export type ReceivedInvoice = Schemas['ReceivedInvoiceBody']
 
 /** `available`: there is an invoicing provider that receives them. `simulated`: it is the development one. */
-export type ReceivedInvoicesPage = Page<ReceivedInvoice> & { available: boolean; simulated: boolean }
+export type ReceivedInvoicesPage = Schemas['ReceivedInvoicePageBody']
 export type ReceivedInvoicesParams = { companyId: number; page?: number; size?: number; search?: string; status?: ReceivedStatus }
 export type ReceivedResponse = { decision: 'APPROVED' } | { decision: 'REJECTED'; reason: string }
 

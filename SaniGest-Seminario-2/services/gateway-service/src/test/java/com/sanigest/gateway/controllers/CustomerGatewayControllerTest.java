@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.customer.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.customer.CustomerServiceClient;
@@ -31,6 +32,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
  */
 class CustomerGatewayControllerTest {
 
+    private static final Timestamp AT = Timestamp.newBuilder().setSeconds(1_797_256_800L).build();
     private static final String TOKEN = "Bearer test-token";
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
@@ -62,7 +64,7 @@ class CustomerGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         var client = new CustomerServiceClient(channel, Duration.ofSeconds(5));
         web = WebTestClient.bindToController(new CustomerGatewayController(client))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 
@@ -220,7 +222,7 @@ class CustomerGatewayControllerTest {
         @Override
         public void updateCustomer(UpdateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
             updated.set(request);
-            observer.onNext(CustomerResponse.newBuilder().setId(request.getCustomerId())
+            observer.onNext(CustomerResponse.newBuilder().setCreatedAt(AT).setUpdatedAt(AT).setId(request.getCustomerId())
                 .setCompanyId(request.getCustomer().getCompanyId()).setCustomerType(request.getCustomer().getCustomerType())
                 .setFullName(request.getCustomer().getFullName()).setCountry("República Dominicana")
                 .setFiscalReceiptType(FiscalReceiptType.FISCAL_RECEIPT_TYPE_FINAL_CONSUMER)

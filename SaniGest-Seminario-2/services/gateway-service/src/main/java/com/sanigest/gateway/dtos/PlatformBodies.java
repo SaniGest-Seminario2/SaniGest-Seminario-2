@@ -1,9 +1,12 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.gateway.dtos.SubscriptionBodies.Payment;
+import com.sanigest.gateway.openapi.Values;
 
 import java.util.List;
 import java.util.Map;
+
+import org.jspecify.annotations.Nullable;
 
 /** REST bodies of the platform panel. Money travels as decimal text and dates in ISO-8601 UTC. */
 public final class PlatformBodies {
@@ -17,23 +20,47 @@ public final class PlatformBodies {
     public record Summary(String currency, Map<String, Integer> statuses, String expectedMonthly, List<Month> months,
                           int finishedTrials, int convertedTrials, int endingTrials, int failedRenewals) {}
 
-    public record Usage(Integer used, int max) {}
+    public record Usage(@Nullable Integer used, int max) {}
 
     /**
      * {@code blockedAt}: from when it becomes read-only if it does not pay. {@code lastActivity} is {@code null} if
      * there is none; {@code invoices.used}, if billing-service did not respond. {@code paid}: it has or had a paid
      * plan.
      */
-    public record Company(long companyId, String name, String taxId, String plan, String status, String periodEnd,
-                          String blockedAt, boolean autoRenew, int failedRenewals, Usage users, Usage invoices,
-                          Usage assistantQuestions, String lastActivity, String createdAt, boolean complimentary,
-                          boolean paid) {}
+    public record Company(
+        long companyId,
+        String name,
+        String taxId,
+        @Values({"BASIC", "PRO"}) String plan,
+        @Values({"TRIAL", "ACTIVE", "PAST_DUE", "READ_ONLY", "CANCELED", "SUSPENDED"}) String status,
+        String periodEnd,
+        String blockedAt,
+        boolean autoRenew,
+        int failedRenewals,
+        Usage users,
+        Usage invoices,
+        Usage assistantQuestions,
+        @Nullable String lastActivity,
+        String createdAt,
+        boolean complimentary,
+        boolean paid
+    ) {}
 
     public record CompanyDetail(Company company, String legalName, String email, List<Payment> payments) {}
 
     public record CompanyPayment(long companyId, String companyName, Payment payment) {}
 
     /** {@code companyId}, {@code companyName} and {@code reason} are {@code null} on the general screens. */
-    public record Access(String id, String occurredAt, String actorEmail, String action, Long companyId, String companyName,
-                         String reason) {}
+    public record Access(
+        String id,
+        String occurredAt,
+        String actorEmail,
+        @Values({
+            "SUMMARY_VIEWED", "COMPANIES_VIEWED", "COMPANY_OPENED", "PAYMENTS_VIEWED", "ACCESSES_VIEWED",
+            "COMPLIMENTARY_GRANTED", "COMPLIMENTARY_REVOKED", "TRIAL_EXTENDED", "COMPANY_SUSPENDED",
+            "COMPANY_REACTIVATED"}) String action,
+        @Nullable Long companyId,
+        @Nullable String companyName,
+        @Nullable String reason
+    ) {}
 }

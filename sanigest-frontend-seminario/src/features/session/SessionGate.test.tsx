@@ -29,7 +29,7 @@ const user = { id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@examp
   emailVerified: true, locale: 'es-DO', timezone: 'America/Santo_Domingo', status: 'ACTIVE', createdAt: null, updatedAt: null }
 
 function company(companyId: number, membershipStatus: MembershipStatus = 'ACTIVE'): MyCompanyBody {
-  return { companyId, companyName: `Empresa ${companyId}`, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus, joinedAt: null }
+  return { companyId, companyName: `Empresa ${companyId}`, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus, joinedAt: '2026-01-10T14:00:00Z' }
 }
 
 function useBackend(companies: MyCompanyBody[], permissions: Record<number, string[]> = {}) {
@@ -113,7 +113,7 @@ describe('SessionGate', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
     expect(store.getState().activeCompany.companyId).toBeNull()
     const item = await screen.findByRole('article', { name: 'Empresa 2' })
-    expect(within(item).getByText('Administrador')).toBeTruthy()
+    expect(within(item).getByText(/^Administrador/)).toBeTruthy()
     expect(within(item).getByRole('button', { name: 'Acceder a empresa' })).toBeTruthy()
   })
 

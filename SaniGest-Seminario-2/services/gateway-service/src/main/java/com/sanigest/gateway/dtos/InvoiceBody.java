@@ -1,7 +1,17 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.IncomeType;
+import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
+import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
+import com.sanigest.contract.billing.v1.InvoiceReceiptType;
+import com.sanigest.contract.billing.v1.InvoiceStatus;
+import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * An invoice's record. Money, quantities and rates are decimal strings; optional ones without a value are {@code null}.
@@ -14,37 +24,37 @@ public record InvoiceBody(
     String id,
     long companyId,
     String number,
-    String status,
-    String receiptType,
-    String ncf,
+    @Values(of = InvoiceStatus.class) String status,
+    @Values(of = InvoiceReceiptType.class) String receiptType,
+    @Nullable String ncf,
     String customerId,
     String customerName,
-    String customerTaxId,
-    String paymentCondition,
+    @Nullable String customerTaxId,
+    @Values(of = InvoicePaymentCondition.class) String paymentCondition,
     String issueDate,
-    String dueDate,
-    String notes,
-    String paymentMethod,
-    String paymentAccount,
-    String paymentReference,
+    @Nullable String dueDate,
+    @Nullable String notes,
+    @Values(of = PaymentMethod.class) @Nullable String paymentMethod,
+    @Nullable String paymentAccount,
+    @Nullable String paymentReference,
     List<InvoiceLineBody> lines,
     InvoiceAmountsBody totals,
     String balance,
-    String paymentStatus,
+    @Values(of = InvoicePaymentStatus.class) @Nullable String paymentStatus,
     long version,
     Instant createdAt,
     Instant updatedAt,
-    ElectronicInvoiceBody electronic,
-    String issuerName,
-    String issuerTaxId,
+    @Nullable ElectronicInvoiceBody electronic,
+    @Nullable String issuerName,
+    @Nullable String issuerTaxId,
     String credited,
-    IssuerDetailsBody issuer,
-    String ncfExpiresOn,
+    @Nullable IssuerDetailsBody issuer,
+    @Nullable String ncfExpiresOn,
     String isrWithheld,
     String itbisWithheld,
-    DocumentRefBody quote,
-    String recurringInvoiceId,
-    String incomeType,
+    @Nullable DocumentRefBody quote,
+    @Nullable String recurringInvoiceId,
+    @Values(of = IncomeType.class) String incomeType,
     SaleTaxesBody taxes
 ) {
 

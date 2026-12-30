@@ -1,56 +1,22 @@
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('common')
 
 /** Types of the gateway's REST contract (see the backend's docs/api-reference.md). */
 
-export type Role = 'OWNER' | 'ADMIN' | 'BILLER' | 'CASHIER' | 'SELLER' | 'PURCHASING_MANAGER' | 'ACCOUNTANT' | 'VIEWER'
+export type Role = Schemas['MembershipBody']['role']
 
-export type MembershipStatus = 'ACTIVE' | 'SUSPENDED' | 'INACTIVE'
+export type MembershipStatus = Schemas['MembershipBody']['status']
 
-export type UserBody = {
-  id: string
-  firstName: string
-  lastName: string
-  email: string
-  phone: string | null
-  avatarUrl: string | null
-  emailVerified: boolean
-  /** `es-DO` or `en-US`; empty if they have not chosen a language yet. */
-  locale: string
-  timezone: string
-  status: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
-  createdAt: string | null
-  updatedAt: string | null
-}
+export type UserBody = Schemas['UserBody']
 
-export type MyCompanyBody = {
-  companyId: number
-  companyName: string
-  membershipId: string
-  role: Role
-  membershipStatus: MembershipStatus
-  joinedAt: string | null
-}
+export type MyCompanyBody = Schemas['MyCompanyBody']
 
-export type MyInvitationBody = {
-  invitationId: string
-  companyId: number
-  companyName: string
-  role: Role
-  createdAt: string | null
-  expiresAt: string | null
-}
+export type MyInvitationBody = Schemas['MyInvitationBody']
 
 /** Indicative for the UI: the backend is still the authority. */
-export type EffectivePermissionsBody = {
-  companyId: number
-  membershipId: string
-  role: Role
-  permissions: string[]
-  /** The subscription expired: `permissions` no longer includes the writes. */
-  readOnly?: boolean
-}
+export type EffectivePermissionsBody = Schemas['EffectivePermissionsBody']
 
 export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   OWNER: t('roleOwner'),
@@ -63,25 +29,11 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   VIEWER: t('roleViewer'),
 }
 
-export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED' | 'DECLINED'
+export type InvitationStatus = Schemas['InvitationDetailBody']['status']
 
-export type AcceptedInvitationBody = {
-  invitationId: string
-  membershipId: string
-  companyId: number
-  userId: string
-  role: Role
-  membershipStatus: MembershipStatus
-  invitationStatus: InvitationStatus
-  acceptedAt: string | null
-}
+export type AcceptedInvitationBody = Schemas['AcceptedInvitationBody']
 
-export type DeclinedInvitationBody = {
-  invitationId: string
-  companyId: number
-  status: InvitationStatus
-  declinedAt: string | null
-}
+export type DeclinedInvitationBody = Schemas['DeclinedInvitationBody']
 
 export const MEMBERSHIP_STATUS_LABELS: Readonly<Record<MembershipStatus, string>> = {
   ACTIVE: t('membershipActive'),

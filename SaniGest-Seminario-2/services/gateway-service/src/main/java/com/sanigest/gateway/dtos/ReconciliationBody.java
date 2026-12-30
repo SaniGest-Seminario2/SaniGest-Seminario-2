@@ -1,7 +1,12 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.MovementOrigin;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Reconciliation of an account in a period. The amounts are signed: positive, it comes into the
@@ -19,11 +24,28 @@ public record ReconciliationBody(List<Line> items, int page, int size, long tota
      * @param suggestion   single match of a pending one, or {@code null}
      * @param reconciledBy {@code null} if it is pending, same as {@code reconciledAt}
      */
-    public record Line(String id, String date, String description, String reference, String amount, List<Movement> movements,
-        Movement suggestion, String reconciledBy, Instant reconciledAt) {}
+    public record Line(
+        String id,
+        String date,
+        String description,
+        @Nullable String reference,
+        String amount,
+        List<Movement> movements,
+        @Nullable Movement suggestion,
+        @Nullable String reconciledBy,
+        @Nullable Instant reconciledAt
+    ) {}
 
-    public record Movement(String id, String number, String date, String concept, String party, String reference,
-        String amount, String origin) {}
+    public record Movement(
+        String id,
+        String number,
+        String date,
+        String concept,
+        @Nullable String party,
+        @Nullable String reference,
+        String amount,
+        @Values(of = MovementOrigin.class) String origin
+    ) {}
 
     public record Summary(long lines, long pendingLines, long suggestedLines, long pendingMovements, String statementNet,
         String movementsNet, String difference) {}

@@ -1,11 +1,14 @@
 package com.sanigest.gateway.controllers;
 
-import com.sanigest.errors.CommonErrors;
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CompanyRole;
 import com.sanigest.contract.company.v1.CreateInvitationRequest;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorMapper;
+import com.sanigest.gateway.dtos.CompanyInvitationBody;
+import com.sanigest.gateway.dtos.CreateInvitationBody;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.validation.ValidationErrors;
@@ -15,12 +18,12 @@ import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 
-import jakarta.validation.Validator;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
+import jakarta.validation.Validator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,8 +41,6 @@ import org.springframework.web.server.ServerWebInputException;
 import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 
 import reactor.core.publisher.Mono;
-import com.sanigest.gateway.dtos.CompanyInvitationBody;
-import com.sanigest.gateway.dtos.CreateInvitationBody;
 
 /**
  * REST adapter of {@code CreateInvitation}. It neither authenticates nor authorizes: it forwards the original
@@ -67,6 +68,7 @@ public class CompanyInvitationGatewayController {
     }
 
     @PostMapping
+    @Returns(CompanyInvitationBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> createInvitation(
         @PathVariable("companyId") String companyId,
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

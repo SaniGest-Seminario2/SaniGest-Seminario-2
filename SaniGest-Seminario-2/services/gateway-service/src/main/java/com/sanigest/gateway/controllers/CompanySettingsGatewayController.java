@@ -3,8 +3,10 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.company.v1.GetCompanySettingsRequest;
+import com.sanigest.gateway.dtos.CompanySettingsBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanySettingsRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -49,6 +51,7 @@ public class CompanySettingsGatewayController {
     }
 
     @GetMapping
+    @Returns(CompanySettingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -69,6 +72,7 @@ public class CompanySettingsGatewayController {
      * settings). {@code version} is the one that was read: 0 if they were never saved. 409 if another user saved first.
      */
     @PutMapping
+    @Returns(CompanySettingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {

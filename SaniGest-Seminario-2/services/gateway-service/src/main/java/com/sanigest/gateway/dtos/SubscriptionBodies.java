@@ -1,16 +1,33 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.gateway.openapi.Values;
+
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /** REST bodies of the subscription. Money travels as decimal text and dates in ISO-8601 UTC. */
 public final class SubscriptionBodies {
 
     private SubscriptionBodies() {}
 
-    public record Plan(String code, String price, int maxUsers, int maxInvoicesPerMonth, int assistantQuestionsPerMonth) {}
+    public record Plan(
+        @Values({"BASIC", "PRO"}) String code,
+        String price,
+        int maxUsers,
+        int maxInvoicesPerMonth,
+        int assistantQuestionsPerMonth
+    ) {}
 
-    public record Payment(String id, String plan, String amount, String currency, boolean approved, String declineReason,
-                          String createdAt) {}
+    public record Payment(
+        String id,
+        @Values({"BASIC", "PRO"}) String plan,
+        String amount,
+        String currency,
+        boolean approved,
+        @Nullable String declineReason,
+        String createdAt
+    ) {}
 
     public record Card(String brand, String last4) {}
 
@@ -20,14 +37,35 @@ public final class SubscriptionBodies {
      * {@code complimentary}: Pro by courtesy of SaniGest, it neither expires nor is charged. {@code suspensionReason}:
      * why SaniGest suspended it, or {@code null}.
      */
-    public record Subscription(long companyId, String plan, String nextPlan, String status, String periodEnd,
-                               String graceUntil, boolean autoRenew, Card card, boolean paymentsAvailable, String currency,
-                               List<Plan> plans, List<Payment> payments, int activeUsers,
-                               int assistantQuestionsUsed, String upgradePrice, boolean complimentary,
-                               String suspensionReason) {}
+    public record Subscription(
+        long companyId,
+        @Values({"BASIC", "PRO"}) String plan,
+        @Values({"BASIC", "PRO"}) String nextPlan,
+        @Values({"TRIAL", "ACTIVE", "PAST_DUE", "READ_ONLY", "CANCELED", "SUSPENDED"}) String status,
+        String periodEnd,
+        String graceUntil,
+        boolean autoRenew,
+        @Nullable Card card,
+        boolean paymentsAvailable,
+        String currency,
+        List<Plan> plans,
+        List<Payment> payments,
+        int activeUsers,
+        int assistantQuestionsUsed,
+        @Nullable String upgradePrice,
+        boolean complimentary,
+        @Nullable String suspensionReason
+    ) {}
 
-    public record Checkout(String checkoutId, String plan, String amount, String currency, String provider,
-                           String expiresAt, boolean upgrade) {}
+    public record Checkout(
+        String checkoutId,
+        @Values({"BASIC", "PRO"}) String plan,
+        String amount,
+        String currency,
+        String provider,
+        String expiresAt,
+        boolean upgrade
+    ) {}
 
-    public record Confirmation(boolean approved, String declineReason, Subscription subscription) {}
+    public record Confirmation(boolean approved, @Nullable String declineReason, Subscription subscription) {}
 }

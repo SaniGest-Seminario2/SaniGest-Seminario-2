@@ -1,6 +1,7 @@
 import type { PaymentStatus } from '@/features/invoices/model/types'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
-import type { Withholding, WithholdingInput } from './withholding'
+import type { WithholdingInput } from './withholding'
 
 const doc = translator('documents')
 
@@ -16,41 +17,14 @@ export type { PaymentStatus }
 export type LedgerStatusFilter = PaymentStatus | 'OVERDUE'
 /** Aging buckets by days overdue. `CURRENT` = not due yet (due today or later). */
 export type AgingBucket = 'CURRENT' | 'D1_30' | 'D31_60' | 'D61_90' | 'D90_PLUS'
-export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD' | 'CHECK'
+export type PaymentMethod = NonNullable<LedgerPayment['method']>
 export type LedgerSort = 'dueDate' | '-dueDate' | '-balance'
 
 /** Balances by age over the **whole** filter (not only the page). */
-export type AgingTotals = {
-  outstanding: string
-  overdue: string
-  current: string
-  d1_30: string
-  d31_60: string
-  d61_90: string
-  d90Plus: string
-}
+export type AgingTotals = Schemas['AgingTotalsBody']
 
 /** A collection or a payment: immutable, with the company's sequence number (`REC-000001` or `PAG-000001`). */
-export type LedgerPayment = {
-  id: string
-  number: string
-  /** What the balance went down by, including what was withheld. */
-  amount: string
-  paymentDate: string
-  /** `null` if the customer handed over only the withholding certificate: no money came in. */
-  method: PaymentMethod | null
-  reference: string | null
-  notes: string | null
-  /** Visible name of whoever recorded it. */
-  createdBy: string
-  createdAt: string
-  isrWithheld: string
-  itbisWithheld: string
-  /** The money that moved: `amount` minus what was withheld. */
-  net: string
-  /** Concept, rate and base; only in the supplier payments that withheld. */
-  withholding: Withholding | null
-}
+export type LedgerPayment = Schemas['PaymentBody']
 
 /** Body of the payment without the document's version (each module adds its own). */
 export type LedgerPaymentFields = {

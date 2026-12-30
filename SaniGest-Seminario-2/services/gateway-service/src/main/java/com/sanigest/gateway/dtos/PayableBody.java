@@ -1,6 +1,12 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.purchasing.v1.PurchasePaymentStatus;
+import com.sanigest.contract.purchasing.v1.PurchaseType;
+import com.sanigest.gateway.openapi.Values;
+
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Record: the row's fields, the purchase's version and the payment history (from oldest to most recent).
@@ -9,13 +15,13 @@ import java.util.List;
 public record PayableBody(
     String purchaseId,
     String purchaseNumber,
-    String type,
+    @Values(of = PurchaseType.class) String type,
     String concept,
     int lineCount,
     String supplierId,
     String supplierName,
-    String supplierInvoiceNumber,
-    String ncf,
+    @Nullable String supplierInvoiceNumber,
+    @Nullable String ncf,
     String documentDate,
     String dueDate,
     String total,
@@ -23,7 +29,7 @@ public record PayableBody(
     String debited,
     String paid,
     String balance,
-    String paymentStatus,
+    @Values(of = PurchasePaymentStatus.class) String paymentStatus,
     int daysOverdue,
     long purchaseVersion,
     List<PaymentBody> payments,

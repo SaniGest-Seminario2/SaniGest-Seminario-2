@@ -5,3 +5,7 @@ SaniGest-Seminario-2/services/notification-service/src/main/resources/templates/
 # Scripts run inside Linux containers: always LF.
 *.sh text eol=lf
 Caddyfile text eol=lf
+
+# Generated files: the same bytes on every system, so that regenerating them shows no differences.
+SaniGest-Seminario-2/services/gateway-service/openapi.json text eol=lf linguist-generated
+sanigest-frontend-seminario/src/shared/api/schema.d.ts text eol=lf linguist-generated

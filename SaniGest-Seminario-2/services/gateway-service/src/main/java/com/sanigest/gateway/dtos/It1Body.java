@@ -1,6 +1,11 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.IncomeType;
+import com.sanigest.gateway.openapi.Values;
+
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the IT-1 draft takes from each service ({@code /companies/{companyId}/reports/it1}). Money as decimal text; what is missing
@@ -12,13 +17,30 @@ public final class It1Body {
 
     public record Counted(int count, String amount) {}
 
-    public record Income(String incomeType, String amount) {}
+    public record Income(@Values(of = IncomeType.class) String incomeType, String amount) {}
 
-    public record Sales(String month, Counted fiscalCredit, Counted consumer, Counted specialRegime,
-        Counted government, Counted creditNotes, Counted lateCreditNotes,
-        Report607Body.PaymentForms paymentForms, List<Income> income, String taxed18, String taxed16, String assetSales,
-        String exempt, String exemptByDestination, boolean mostlyServices, String itbis, String itbisWithheld, int drafts, Draft draft,
-        String carriedCredit) {
+    public record Sales(
+        String month,
+        Counted fiscalCredit,
+        Counted consumer,
+        Counted specialRegime,
+        Counted government,
+        Counted creditNotes,
+        Counted lateCreditNotes,
+        Report607Body.PaymentForms paymentForms,
+        List<Income> income,
+        String taxed18,
+        String taxed16,
+        String assetSales,
+        String exempt,
+        String exemptByDestination,
+        boolean mostlyServices,
+        String itbis,
+        String itbisWithheld,
+        int drafts,
+        @Nullable Draft draft,
+        @Nullable String carriedCredit
+    ) {
 
         /** No amounts. */
         @Override

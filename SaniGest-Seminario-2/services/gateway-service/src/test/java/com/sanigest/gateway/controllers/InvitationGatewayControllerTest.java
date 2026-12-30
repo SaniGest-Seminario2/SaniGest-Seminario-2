@@ -10,6 +10,7 @@ import com.sanigest.contract.company.v1.CompanyServiceGrpc;
 import com.sanigest.contract.company.v1.InvitationStatus;
 import com.sanigest.contract.company.v1.MembershipStatus;
 import com.sanigest.gateway.dtos.AcceptInvitationBody;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.company.CompanyServiceClient;
@@ -108,7 +109,7 @@ class InvitationGatewayControllerTest {
         validation = Validation.buildDefaultValidatorFactory();
         controller = new InvitationGatewayController(new CompanyServiceClient(channel, Duration.ofSeconds(5)),
             validation.getValidator());
-        web = WebTestClient.bindToController(controller).build();
+        web = WebTestClient.bindToController(controller).webFilter(new ContractCheck()).build();
     }
 
     @AfterEach
@@ -360,7 +361,7 @@ class InvitationGatewayControllerTest {
     void deadlineExceededIs504AndIsNotRetried() {
         silent = true;
         var slow = WebTestClient.bindToController(new InvitationGatewayController(
-            new CompanyServiceClient(channel, Duration.ofMillis(200)), validation.getValidator())).build();
+            new CompanyServiceClient(channel, Duration.ofMillis(200)), validation.getValidator())).webFilter(new ContractCheck()).build();
 
         slow.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isEqualTo(504);

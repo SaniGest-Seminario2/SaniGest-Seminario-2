@@ -1,9 +1,10 @@
+import type { Schemas } from '@/shared/api'
 import { addMonths } from './monthClosing'
 
 /** Common to the DGII's submission forms (606, 607 and 608). */
 export type TaxReportParams = { companyId: number; month: string }
 /** The TXT, as the server writes it. */
-export type TaxReportFile = { fileName: string; content: string; records: number }
+export type TaxReportFile = Schemas['TaxReportFileBody']
 
 const OFFERED = 24
 /** From the current month backwards. */

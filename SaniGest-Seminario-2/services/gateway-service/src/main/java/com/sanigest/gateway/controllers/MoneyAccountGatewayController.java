@@ -8,12 +8,16 @@ import com.sanigest.contract.billing.v1.ListMoneyAccountsRequest;
 import com.sanigest.contract.billing.v1.MoneyAccountType;
 import com.sanigest.contract.billing.v1.SetStartingBalanceRequest;
 import com.sanigest.contract.billing.v1.UpdateMoneyAccountRequest;
+import com.sanigest.gateway.dtos.AccountBalanceBody;
+import com.sanigest.gateway.dtos.MoneyAccountBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.MovementRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -55,6 +59,7 @@ public class MoneyAccountGatewayController {
 
     /** All of them, active and inactive, by name. */
     @GetMapping
+    @Returns(value = MoneyAccountBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
@@ -67,6 +72,7 @@ public class MoneyAccountGatewayController {
 
     /** 201 with the account, active; 409 if the name already exists. */
     @PostMapping
+    @Returns(MoneyAccountBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -84,6 +90,7 @@ public class MoneyAccountGatewayController {
 
     /** Replaces name, type and status. It is not deleted: {@code active: false} withdraws it from new movements. */
     @PutMapping("/{accountId}")
+    @Returns(MoneyAccountBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -103,6 +110,7 @@ public class MoneyAccountGatewayController {
 
     /** All the accounts with their balances between {@code from} and {@code to}, both optional and inclusive. */
     @GetMapping("/balances")
+    @Returns(value = AccountBalanceBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> balances(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
@@ -118,6 +126,7 @@ public class MoneyAccountGatewayController {
 
     /** Sets or corrects the opening balance. Repeating it gives the same result. */
     @PutMapping("/{accountId}/starting-balance")
+    @Returns(AccountBalanceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> startWith(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

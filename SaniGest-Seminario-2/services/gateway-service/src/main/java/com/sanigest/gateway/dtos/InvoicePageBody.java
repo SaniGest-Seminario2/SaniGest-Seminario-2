@@ -2,6 +2,8 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Page of the list ({@code page} 0-based) plus {@code summary}, calculated over the full filter; {@code null} if the user
  * does not have {@code SALES_READ}.
@@ -12,5 +14,5 @@ public record InvoicePageBody(
     int size,
     long totalElements,
     int totalPages,
-    InvoiceTotalsBody summary
+    @Nullable InvoiceTotalsBody summary
 ) {}

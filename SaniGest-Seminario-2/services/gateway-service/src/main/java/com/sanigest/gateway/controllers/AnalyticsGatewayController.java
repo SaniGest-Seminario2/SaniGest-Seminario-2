@@ -7,8 +7,10 @@ import com.sanigest.contract.analytics.v1.AnalyticsRangeRequest;
 import com.sanigest.contract.analytics.v1.ItemType;
 import com.sanigest.contract.analytics.v1.SalesProjectionRequest;
 import com.sanigest.contract.analytics.v1.TopProductsRequest;
+import com.sanigest.gateway.dtos.AnalyticsBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.AnalyticsRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.analytics.AnalyticsServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -51,6 +53,7 @@ public class AnalyticsGatewayController {
     }
 
     @GetMapping("/summary")
+    @Returns(AnalyticsBodies.Summary.class)
     public Mono<ResponseEntity<ApiResponse<?>>> summary(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
@@ -68,6 +71,7 @@ public class AnalyticsGatewayController {
     }
 
     @GetMapping("/sales/daily")
+    @Returns(AnalyticsBodies.DailySales.class)
     public Mono<ResponseEntity<ApiResponse<?>>> dailySales(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
@@ -86,6 +90,7 @@ public class AnalyticsGatewayController {
 
     /** Estimated close of the current month; it does not accept a range. */
     @GetMapping("/sales/projection")
+    @Returns(AnalyticsBodies.SalesProjection.class)
     public Mono<ResponseEntity<ApiResponse<?>>> salesProjection(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -102,6 +107,7 @@ public class AnalyticsGatewayController {
 
     /** Drop in sales and customers who stopped buying, as of today; it does not accept a range. */
     @GetMapping("/alerts")
+    @Returns(AnalyticsBodies.Alerts.class)
     public Mono<ResponseEntity<ApiResponse<?>>> alerts(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -117,6 +123,7 @@ public class AnalyticsGatewayController {
     }
 
     @GetMapping("/purchases/daily")
+    @Returns(AnalyticsBodies.DailyPurchases.class)
     public Mono<ResponseEntity<ApiResponse<?>>> dailyPurchases(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
@@ -135,6 +142,7 @@ public class AnalyticsGatewayController {
 
     /** {@code limit} 1–50 (10 by default); {@code itemType} PRODUCT or SERVICE (both if omitted). */
     @GetMapping("/products/top")
+    @Returns(AnalyticsBodies.TopProducts.class)
     public Mono<ResponseEntity<ApiResponse<?>>> topProducts(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,

@@ -31,7 +31,10 @@ describe.each([
     const [row] = await firstTwo(resource)
     const detail = await call('GET', `1/${resource}/${String(row.id)}`)
     expect(detail.status).toBe(200)
-    expect(detail.data).toMatchObject({ ...row, companyId: 1, version: 0 })
+    const { outstandingBalance, ...fields } = row
+    expect(detail.data).toMatchObject({ ...fields, companyId: 1, version: 0 })
+    // A customer's record does not carry it.
+    expect(detail.data.outstandingBalance ?? null).toBe(outstandingBalance)
     expect((await call('GET', `2/${resource}/${String(row.id)}`)).status).toBe(404)
     expect((await call('PUT', `2/${resource}/${String(row.id)}`, { ...body, version: 0 })).status).toBe(404)
   })
@@ -41,7 +44,8 @@ describe.each([
     const path = `1/${resource}/${String(row.id)}`
     const updated = await call('PUT', path, { ...body, version: 0 })
     expect(updated.status).toBe(200)
-    expect(updated.data).toMatchObject({ [nameKey]: 'Nuevo', version: 1, id: row.id, outstandingBalance: row.outstandingBalance })
+    expect(updated.data).toMatchObject({ [nameKey]: 'Nuevo', version: 1, id: row.id })
+    expect(updated.data.outstandingBalance ?? null).toBe(row.outstandingBalance)
     // The optional ones that were not sent stay empty.
     expect(updated.data[phoneKey] ?? null).toBeNull()
     expect(updated.data.taxId ?? null).toBe((body as Json).taxId ?? null)

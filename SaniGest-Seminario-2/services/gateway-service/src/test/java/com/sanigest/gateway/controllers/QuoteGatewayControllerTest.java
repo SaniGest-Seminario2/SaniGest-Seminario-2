@@ -3,6 +3,7 @@ package com.sanigest.gateway.controllers;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.billing.v1.*;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.billing.QuoteServiceClient;
@@ -44,7 +45,7 @@ class QuoteGatewayControllerTest {
         server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(new Backend())).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(
-            new QuoteGatewayController(new QuoteServiceClient(channel, Duration.ofSeconds(5)))).build();
+            new QuoteGatewayController(new QuoteServiceClient(channel, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
     }
 
     @AfterEach

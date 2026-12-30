@@ -1,49 +1,22 @@
-import type { ElectronicStatus } from '@/features/invoices/model/types'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('sequences')
 
 /** Contract: the backend's docs/electronic-invoicing.md. */
-export type FiscalSeries = 'B01' | 'B02' | 'B04' | 'B14' | 'B15' | 'E31' | 'E32' | 'E34' | 'E44' | 'E45'
+export type FiscalSeries = FiscalSequence['series']
 
-export type FiscalSequence = {
-  series: FiscalSeries
-  /** Next number to be issued. */
-  next: number
-  /** Last authorized number; `null` without a loaded range. */
-  rangeEnd: number | null
-  expiresOn: string | null
-}
+export type FiscalSequence = Schemas['FiscalSequencesBody.Sequence']
 
-export type SimulatedResult = 'ACCEPTED' | 'ACCEPTED_CONDITIONAL' | 'REJECTED' | 'IN_PROCESS' | 'UNAVAILABLE'
+export type SimulatedResult = NonNullable<FiscalSequences['simulatedResult']>
 
-export type FiscalSequences = {
-  sequences: FiscalSequence[]
-  electronicAvailable: boolean
-  /** What the simulated DGII answers; `null` with a real provider. */
-  simulatedResult: SimulatedResult | null
-  /** The most recent first. */
-  voids: VoidedRange[]
-}
+export type FiscalSequences = Schemas['FiscalSequencesBody']
 
 /** Numbers the company declared it will not use. It cannot be undone. */
-export type VoidedRange = {
-  id: string
-  series: FiscalSeries
-  from: number
-  to: number
-  reason: string
-  createdBy: string
-  createdAt: string
-  /** The DGII's response; `null` in the traditional series, which are reported in form 608. */
-  status: ElectronicStatus | null
-  message: string | null
-  /** For the 608; `null` in the electronic series and in the voids from before it was requested. */
-  dgiiType: VoidType | null
-}
+export type VoidedRange = Schemas['FiscalSequencesBody.Voided']
 
 /** The DGII's void types that work for an unused number. */
-export type VoidType = '01' | '02' | '03' | '08' | '09' | '10'
+export type VoidType = NonNullable<VoidedRange['dgiiType']>
 export const VOID_TYPE_LABELS: Readonly<Record<VoidType, string>> = {
   '01': t('voidType_01'), '02': t('voidType_02'), '03': t('voidType_03'), '08': t('voidType_08'), '09': t('voidType_09'), '10': t('voidType_10'),
 }

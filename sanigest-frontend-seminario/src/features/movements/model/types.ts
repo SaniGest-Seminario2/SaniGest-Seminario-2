@@ -1,4 +1,5 @@
 import { PAYMENT_METHODS, type PaymentMethod } from '@/features/shared-ledger/model/types'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('movements')
@@ -36,71 +37,30 @@ export const ACCOUNT_TYPE_LABELS: Readonly<Record<MoneyAccountType, string>> = {
 }
 
 /** The company's money account. It is not deleted: an inactive one accepts no new movements. */
-export type MoneyAccount = { id: string; name: string; type: MoneyAccountType; active: boolean }
+export type MoneyAccount = Schemas['MoneyAccountBody']
 /** What the account had at the start of that day. */
 export type StartingBalance = { amount: string; date: string }
 /** Account with its balances in the queried period. They can be negative. */
-export type AccountBalance = MoneyAccount & {
-  startingBalance: string | null
-  startingDate: string | null
-  /** Both `null` if it has no opening balance or if it is later than the period. */
-  openingBalance: string | null
-  closingBalance: string | null
-}
+export type AccountBalance = Schemas['AccountBalanceBody']
 /** Account cited by a movement, with its current name. */
-export type MoneyAccountRef = Pick<MoneyAccount, 'id' | 'name'>
+export type MoneyAccountRef = Schemas['MoneyAccountBody.Ref']
 
 /** Money that actually came in or went out. It is not edited; a manual one can be voided. Money: string with 2 decimals, always positive. */
-export type MovementRow = {
-  id: string
-  /** `REC-…`, `FAC-…`, `PAG-…`, `CMP-…` or `MOV-…`, depending on the source. */
-  number: string
-  date: string
-  concept: string
-  /** `null` in an internal transfer. */
-  category: string | null
-  type: MovementType
-  origin: MovementOrigin
-  /** `null` in an internal transfer and in the cash operations from before it was requested. */
-  method: PaymentMethod | null
-  amount: string
-  /** Voided: it stays in the list, but does not count in totals or balances. Only the manual ones. */
-  voided: boolean
-}
+export type MovementRow = Schemas['MovementBody']
 
 /** Types and size the supporting document accepts (billing-service's `SupportPolicy`). */
 export const SUPPORT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const
 export const SUPPORT_MAX_BYTES = 5 * 1024 * 1024
 /** Data of the attached document; the file is downloaded separately. `size` in bytes. */
-export type MovementSupport = { fileName: string; contentType: string; size: number; uploadedBy: string; uploadedAt: string }
+export type MovementSupport = Schemas['MovementDetailBody.Support']
 
-export type DayFlow = { day: string; income: string; expense: string }
-export type CategoryTotal = { category: string; total: string }
+export type DayFlow = Schemas['MovementSummaryBody.DayFlow']
+export type CategoryTotal = Schemas['MovementSummaryBody.CategoryTotal']
 
 /** Over the **whole** filter (not only the page), without internal transfers. The client does not recalculate it. */
-export type MovementsSummary = {
-  income: string
-  expense: string
-  /** `income − expense`; it can be negative. */
-  net: string
-  /** Sum of the accounts with a balance; `null` if none has one. They only depend on the filter's dates. */
-  openingBalance: string | null
-  closingBalance: string | null
-  /** From the oldest day to the most recent, only the ones with money in or out. */
-  byDay: DayFlow[]
-  expensesByCategory: CategoryTotal[]
-  /** Options of the Category filter: those of the rest of the filter, without applying `category`. */
-  categories: string[]
-}
+export type MovementsSummary = Schemas['MovementSummaryBody']
 
-export type MovementsPageData = {
-  items: MovementRow[]
-  page: number
-  size: number
-  totalElements: number
-  totalPages: number
-  summary: MovementsSummary
-}
+export type MovementsPageData = Schemas['MovementPageBody']
 
 export type MovementListParams = {
   companyId: number
@@ -115,25 +75,7 @@ export type MovementListParams = {
   category?: string
 }
 
-export type MovementDetail = MovementRow & {
-  /** `null` in what was recorded before the account was requested. */
-  account: MoneyAccountRef | null
-  /** Only in an internal transfer. */
-  destinationAccount: MoneyAccountRef | null
-  party: string | null
-  reference: string | null
-  notes: string | null
-  /** `invoiceId` of a collection or sale, `purchaseId` of a payment or purchase; `null` if it is manual. */
-  sourceId: string | null
-  /** `null` in the cash operations: the invoice and the purchase do not store who recorded them. */
-  createdBy: string | null
-  createdAt: string
-  /** All three, `null` if it is not voided. */
-  voidReason: string | null
-  voidedBy: string | null
-  voidedAt: string | null
-  support: MovementSupport | null
-}
+export type MovementDetail = Schemas['MovementDetailBody']
 
 type CreateCommon = {
   date: string

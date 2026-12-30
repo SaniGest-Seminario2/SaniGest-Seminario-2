@@ -1,8 +1,21 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.MoneyAccountType;
+import com.sanigest.gateway.openapi.Values;
+
+import org.jspecify.annotations.Nullable;
+
 /**
  * Money account with its opening balance and its balances in the queried period. The last four fields are
  * {@code null} when there is no data (docs/movement-api.md).
  */
-public record AccountBalanceBody(String id, String name, String type, boolean active, String startingBalance,
-        String startingDate, String openingBalance, String closingBalance) {}
+public record AccountBalanceBody(
+    String id,
+    String name,
+    @Values(of = MoneyAccountType.class) String type,
+    boolean active,
+    @Nullable String startingBalance,
+    @Nullable String startingDate,
+    @Nullable String openingBalance,
+    @Nullable String closingBalance
+) {}

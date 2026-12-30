@@ -9,7 +9,7 @@ const ago = (seconds: number) => new Date(NOW.getTime() - seconds * 1000).toISOS
 function invitation(overrides: Partial<InvitationDetailBody> = {}): InvitationDetailBody {
   return {
     id: 'i1', companyId: 1, email: 'a@b.do', role: 'CASHIER', status: 'PENDING', invitedBy: 'u1',
-    createdAt: ago(3600), expiresAt: '2026-12-17T12:00:00Z', updatedAt: null, resendCount: 0, lastSentAt: ago(120),
+    createdAt: ago(3600), expiresAt: '2026-12-17T12:00:00Z', updatedAt: ago(3600), resendCount: 0, lastSentAt: ago(120),
     acceptedAt: null, acceptedBy: null, revokedAt: null, revokedBy: null, declinedAt: null, declinedBy: null, ...overrides,
   }
 }

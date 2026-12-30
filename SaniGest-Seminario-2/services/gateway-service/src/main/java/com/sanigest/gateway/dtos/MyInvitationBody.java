@@ -1,7 +1,16 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.company.v1.CompanyRole;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
 
 /** Pending invitation addressed to the authenticated user. Accepting it still requires the email's link (token). */
-public record MyInvitationBody(String invitationId, long companyId, String companyName, String role,
-                               Instant createdAt, Instant expiresAt) {}
+public record MyInvitationBody(
+    String invitationId,
+    long companyId,
+    String companyName,
+    @Values(of = CompanyRole.class) String role,
+    Instant createdAt,
+    Instant expiresAt
+) {}

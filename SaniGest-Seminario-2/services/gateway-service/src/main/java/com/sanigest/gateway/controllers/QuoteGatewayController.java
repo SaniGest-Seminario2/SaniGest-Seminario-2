@@ -10,9 +10,12 @@ import com.sanigest.contract.billing.v1.ListQuotesRequest;
 import com.sanigest.contract.billing.v1.QuoteInput;
 import com.sanigest.contract.billing.v1.QuoteStatus;
 import com.sanigest.contract.billing.v1.UpdateQuoteRequest;
+import com.sanigest.gateway.dtos.QuoteBody;
+import com.sanigest.gateway.dtos.QuotePageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRequestMapper;
 import com.sanigest.gateway.mappers.QuoteRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.QuoteServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -56,6 +59,7 @@ public class QuoteGatewayController {
 
     /** Paginated list. Filters: {@code search} (number or customer) and {@code status} (OPEN, EXPIRED, REJECTED, INVOICED). */
     @GetMapping
+    @Returns(QuotePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -86,6 +90,7 @@ public class QuoteGatewayController {
     }
 
     @GetMapping("/{quoteId}")
+    @Returns(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -103,6 +108,7 @@ public class QuoteGatewayController {
 
     /** It requires {@code Idempotency-Key}: repeating it with the same key returns the already created quote. */
     @PostMapping
+    @Returns(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
@@ -129,6 +135,7 @@ public class QuoteGatewayController {
 
     /** The creation body plus {@code version}. 409 if it is not the current one or if it is rejected or invoiced. */
     @PutMapping("/{quoteId}")
+    @Returns(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -153,6 +160,7 @@ public class QuoteGatewayController {
 
     /** {@code status: REJECTED} if the customer rejected it, {@code OPEN} to reopen it; plus {@code version}. */
     @PutMapping("/{quoteId}/status")
+    @Returns(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> changeStatus(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -183,6 +191,7 @@ public class QuoteGatewayController {
      * Repeating it returns the same invoice. 409 if it expired, was rejected or changed.
      */
     @PostMapping("/{quoteId}/invoice")
+    @Returns(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> convert(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

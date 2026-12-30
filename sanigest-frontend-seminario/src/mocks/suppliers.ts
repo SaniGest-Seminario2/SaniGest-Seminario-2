@@ -30,6 +30,11 @@ const ALLOWED = new Set<string>([
 const TEXT = ['name', 'taxId', 'contactName', 'phone', 'email', 'address', 'notes'] as const
 const ENUMS = ['supplyType', 'category', 'paymentTerm', 'status'] as const
 
+/** The optional fields without a value come as `null` in the responses. */
+const NO_OPTIONALS = {
+  taxId: null, contactName: null, phone: null, email: null, address: null, category: null, creditTermDays: null, notes: null,
+}
+
 type SeedRow = { name: string; contactName: string | null; phone: string | null; outstandingBalance: string | null }
 
 const store = new Map<number, SupplierDetail[]>()
@@ -52,13 +57,14 @@ function seed(companyId: number): SupplierDetail[] {
   const make = (i: number, row: SeedRow, active: boolean): SupplierDetail => {
     const at = new Date(SEED_BASE_TIME + i * DAY_MS).toISOString()
     return {
+      ...NO_OPTIONALS,
       id: `00000000-0000-4000-8000-${String(companyId).padStart(4, '0')}${String(i).padStart(8, '0')}`,
       companyId, createdBy: MOCK_CREATED_BY, createdAt: at, updatedAt: at,
       name: row.name, supplyType: 'BOTH', paymentTerm: 'CASH', status: active ? 'ACTIVE' : 'INACTIVE',
       category: SUPPLIER_CATEGORIES[i % SUPPLIER_CATEGORIES.length],
       taxId: seedRnc(i),
-      ...(row.contactName ? { contactName: row.contactName } : {}),
-      ...(row.phone ? { phone: row.phone } : {}),
+      contactName: row.contactName,
+      phone: row.phone,
       version: 0,
       outstandingBalance: row.outstandingBalance,
     }
@@ -95,19 +101,19 @@ export function matchesSupplier(s: SupplierDetail, q: string): boolean {
 }
 
 const toListItem = (s: SupplierDetail): SupplierListItem => ({
-  id: s.id, name: s.name, taxId: s.taxId ?? null, contactName: s.contactName ?? null, phone: s.phone ?? null,
-  category: s.category ?? null, paymentTerm: s.paymentTerm ?? 'CASH', status: s.status ?? 'ACTIVE',
+  id: s.id, name: s.name, taxId: s.taxId, contactName: s.contactName, phone: s.phone,
+  category: s.category, paymentTerm: s.paymentTerm, status: s.status,
   outstandingBalance: s.outstandingBalance,
 })
 
 /** For other mocks (purchases): the supplier of the simulated data with that id, if it exists. */
 export function findMockSupplier(companyId: number, id: string): { name: string; status: string; taxId: string | null } | null {
   const supplier = suppliersOf(companyId).find((s) => s.id === id)
-  return supplier ? { name: supplier.name, status: supplier.status ?? 'ACTIVE', taxId: supplier.taxId ?? null } : null
+  return supplier ? { name: supplier.name, status: supplier.status, taxId: supplier.taxId } : null
 }
 
 /** To import balances: the suppliers the rows are compared with. */
-export const mockSuppliers = (companyId: number) => suppliersOf(companyId).map(({ id, name, taxId }) => ({ id, name, taxId: taxId ?? null }))
+export const mockSuppliers = (companyId: number) => suppliersOf(companyId).map(({ id, name, taxId }) => ({ id, name, taxId }))
 
 /** Empties the memory (between tests). */
 export function resetSuppliersMock(): void {
@@ -205,7 +211,7 @@ export function createSuppliersHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       }
       const now = new Date().toISOString()
       const created: SupplierBody = {
-        ...result.request, id: crypto.randomUUID(), companyId, createdBy: MOCK_CREATED_BY, createdAt: now, updatedAt: now,
+        ...NO_OPTIONALS, ...result.request, id: crypto.randomUUID(), companyId, createdBy: MOCK_CREATED_BY, createdAt: now, updatedAt: now,
       }
       // The creation returns no version or balance: the response is still the contract's `SupplierBody`.
       store.set(companyId, [...suppliers, { ...created, version: 0, outstandingBalance: null }])
@@ -229,7 +235,7 @@ export function createSuppliersHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
           return
         }
         suppliers.push({
-          ...result.request, id: crypto.randomUUID(), companyId, createdBy: MOCK_CREATED_BY, createdAt: now, updatedAt: now,
+          ...NO_OPTIONALS, ...result.request, id: crypto.randomUUID(), companyId, createdBy: MOCK_CREATED_BY, createdAt: now, updatedAt: now,
           version: 0, outstandingBalance: null,
         })
       })
@@ -261,7 +267,7 @@ export function createSuppliersHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       if (version !== current.version || duplicated) return maskedConflict()
       // Full replacement: of what was there before only what is not editable stays.
       const updated: SupplierDetail = {
-        ...result.request, id: current.id, companyId, createdBy: current.createdBy, createdAt: current.createdAt,
+        ...NO_OPTIONALS, ...result.request, id: current.id, companyId, createdBy: current.createdBy, createdAt: current.createdAt,
         updatedAt: new Date().toISOString(), version: current.version + 1, outstandingBalance: current.outstandingBalance,
       }
       store.set(companyId, suppliers.map((s) => (s === current ? updated : s)))

@@ -1,10 +1,12 @@
 package com.sanigest.gateway.dtos;
 
+import org.jspecify.annotations.Nullable;
+
 /** Line of a purchase ({@code productId}, {@code productName}) or of an asset ({@code description}). */
 public record PurchaseLineBody(
-    String productId,
-    String productName,
-    String description,
+    @Nullable String productId,
+    @Nullable String productName,
+    @Nullable String description,
     String quantity,
     String unitCost,
     String discountPercent,

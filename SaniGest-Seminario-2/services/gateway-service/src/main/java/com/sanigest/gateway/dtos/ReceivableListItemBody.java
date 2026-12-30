@@ -1,5 +1,8 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
+import com.sanigest.gateway.openapi.Values;
+
 /**
  * Row of the accounts receivable list: an invoice issued on credit or, with {@code openingBalance}, an opening balance
  * (without an {@code ncf} or an invoice to open). Money as a string with 2 decimals.
@@ -15,7 +18,7 @@ public record ReceivableListItemBody(
     String total,
     String collected,
     String balance,
-    String paymentStatus,
+    @Values(of = InvoicePaymentStatus.class) String paymentStatus,
     int daysOverdue,
     String credited,
     boolean openingBalance

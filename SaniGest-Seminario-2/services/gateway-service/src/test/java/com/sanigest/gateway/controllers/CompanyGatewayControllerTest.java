@@ -1,6 +1,7 @@
 package com.sanigest.gateway.controllers;
 
 import com.sanigest.contract.company.v1.*;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.*;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import io.grpc.*;
@@ -22,13 +23,14 @@ class CompanyGatewayControllerTest {
         var backend = new CompanyServiceGrpc.CompanyServiceImplBase() {
             @Override public void createCompany(CreateCompanyRequest request, StreamObserver<CompanyResponse> observer) {
                 if (request.getName().isBlank()) { observer.onError(Status.INVALID_ARGUMENT.withDescription("name required").asRuntimeException()); return; }
-                observer.onNext(CompanyResponse.newBuilder().setId(42).setName(request.getName()).setOwnerId("user-1").build()); observer.onCompleted();
+                observer.onNext(CompanyResponse.newBuilder().setId(42).setName(request.getName()).setOwnerId("user-1")
+                    .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("COMERCIO").build()); observer.onCompleted();
             }
         };
         try (var server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(backend, checkAuth))) {
             server.start();
             try (var client = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create())) {
-            var web = WebTestClient.bindToController(new CompanyGatewayController(new CompanyServiceClient(client, Duration.ofSeconds(5)))).build();
+            var web = WebTestClient.bindToController(new CompanyGatewayController(new CompanyServiceClient(client, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
             web.post().uri("/companies").bodyValue(Map.of("name", "Acme")).exchange().expectStatus().isUnauthorized();
             web.post().uri("/companies").header("Authorization", "Bearer wrong").bodyValue(Map.of("name", "Acme")).exchange().expectStatus().isUnauthorized();
             web.post().uri("/companies").header("Authorization", "Bearer test-token").bodyValue(Map.of("name", "")).exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("name required");

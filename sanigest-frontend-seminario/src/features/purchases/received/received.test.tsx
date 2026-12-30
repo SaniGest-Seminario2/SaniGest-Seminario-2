@@ -57,7 +57,7 @@ function setup(path: string, { invoice = INVOICE, permissions = ALL, simulated =
     permissionsHandler({ 1: permissions }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
     http.get(apiUrl('/users/me/companies'), () => ok([
-      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'OWNER', membershipStatus: 'ACTIVE', joinedAt: null },
+      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'OWNER', membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z' },
     ])),
     http.get(URL, () => ok({
       items: [{ ...current, lines: [] }], page: 0, size: 20, totalElements: 1, totalPages: 1, available: simulated, simulated,

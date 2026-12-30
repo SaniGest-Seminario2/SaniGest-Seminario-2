@@ -15,6 +15,7 @@ import com.sanigest.contract.billing.v1.CashFlowResponse;
 import com.sanigest.contract.billing.v1.MovementServiceGrpc;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.analytics.AnalyticsServiceClient;
@@ -68,7 +69,7 @@ class ReportGatewayControllerTest {
         web = WebTestClient.bindToController(new ReportGatewayController(
                 new AnalyticsServiceClient(channel, Duration.ofSeconds(5)),
                 new MovementServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 

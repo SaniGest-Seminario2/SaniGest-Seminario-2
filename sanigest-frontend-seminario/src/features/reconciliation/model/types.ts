@@ -1,5 +1,4 @@
-import type { MovementOrigin } from '@/features/movements/model/types'
-import type { Page } from '@/shared/api'
+import type { Schemas } from '@/shared/api'
 import { addDays } from '@/shared/lib/businessDate'
 
 /**
@@ -9,48 +8,12 @@ import { addDays } from '@/shared/lib/businessDate'
  */
 
 /** Money in or out seen from the account being reconciled. */
-export type AccountMovement = {
-  id: string
-  number: string
-  date: string
-  concept: string
-  party: string | null
-  reference: string | null
-  amount: string
-  origin: MovementOrigin
-}
+export type AccountMovement = Schemas['ReconciliationBody.Movement']
 
 /** Bank statement line. */
-export type StatementLine = {
-  id: string
-  date: string
-  description: string
-  reference: string | null
-  amount: string
-  /** The ones it is reconciled with; empty if it is pending. */
-  movements: AccountMovement[]
-  /** Single match of a pending one. */
-  suggestion: AccountMovement | null
-  /** Both, `null` if it is pending. */
-  reconciledBy: string | null
-  reconciledAt: string | null
-}
+export type StatementLine = Schemas['ReconciliationBody.Line']
 
-export type Reconciliation = Page<StatementLine> & {
-  /** Of the whole period, without the status filter. */
-  summary: {
-    lines: number
-    pendingLines: number
-    suggestedLines: number
-    pendingMovements: number
-    /** Money in minus money out according to the bank and according to what is recorded. */
-    statementNet: string
-    movementsNet: string
-    difference: string
-  }
-  /** The plan allows importing and reconciling. */
-  included: boolean
-}
+export type Reconciliation = Schemas['ReconciliationBody']
 
 export const LINE_STATUSES = ['PENDING', 'RECONCILED'] as const
 export type LineStatus = (typeof LINE_STATUSES)[number]

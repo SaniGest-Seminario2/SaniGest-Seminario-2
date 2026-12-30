@@ -1,6 +1,10 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.gateway.openapi.Values;
+
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * A month's returns marked as filed (docs/tax-filings.md).
@@ -17,5 +21,11 @@ public record TaxFilingsBody(long companyId, String month, List<Event> filings, 
      * @param filedOn   {@code null} if the mark was removed
      * @param actorName {@code null} if it could not be obtained
      */
-    public record Event(String form, String action, String filedOn, String actorName, String occurredAt) {}
+    public record Event(
+        @Values({"606", "607", "608", "IT1"}) String form,
+        @Values({"FILED", "UNDONE"}) String action,
+        @Nullable String filedOn,
+        @Nullable String actorName,
+        String occurredAt
+    ) {}
 }

@@ -62,7 +62,7 @@ function setup(entry: InitialEntry, { permissions = ALL, latencyMs = 0 } = {}) {
     permissionsHandler({ 1: permissions, 2: permissions }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
     http.get(apiUrl('/users/me/companies'), () => ok([1, 2].map((companyId) => ({
-      companyId, companyName: `Empresa ${companyId}`, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt: null,
+      companyId, companyName: `Empresa ${companyId}`, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z',
     })))),
     http.put(apiUrl('/companies/:companyId/:resource/:id'), async ({ request }) => {
       puts.push(await request.clone().json() as Record<string, unknown>)

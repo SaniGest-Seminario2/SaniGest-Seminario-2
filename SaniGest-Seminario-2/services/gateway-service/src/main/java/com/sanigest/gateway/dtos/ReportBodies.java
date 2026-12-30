@@ -2,6 +2,8 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 /** REST responses of the financial reports ({@code /companies/{companyId}/reports/...}). Money as decimal text. */
 public final class ReportBodies {
 
@@ -26,5 +28,5 @@ public final class ReportBodies {
 
     /** Balances {@code null} if no account has a balance in the period. */
     public record CashFlow(Range range, Activity operating, Activity investing, Activity financing, String net,
-            String openingBalance, String closingBalance) {}
+            @Nullable String openingBalance, @Nullable String closingBalance) {}
 }

@@ -6,6 +6,7 @@ import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
@@ -73,7 +74,7 @@ class CompanyManagementGatewayControllersTest {
         web = WebTestClient.bindToController(new MyAccountGatewayController(client),
                 new CompanyContextGatewayController(client), new CompanyMemberGatewayController(client),
                 new CompanyInvitationManagementGatewayController(client), new InvitationDeclineGatewayController(client))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 
@@ -397,7 +398,7 @@ class CompanyManagementGatewayControllersTest {
     }
 
     private MembershipResponse membership() {
-        var builder = MembershipResponse.newBuilder().setMembershipId(MEMBERSHIP).setCompanyId(10).setUserId(USER)
+        var builder = MembershipResponse.newBuilder().setUpdatedAt(T0).setMembershipId(MEMBERSHIP).setCompanyId(10).setUserId(USER)
             .setStatus(MembershipStatus.MEMBERSHIP_STATUS_ACTIVE).setJoinedAt(T0);
         // Enum number that this Gateway does not know (a newer contract in the service).
         return (responseRole.get() == CompanyRole.UNRECOGNIZED ? builder.setRoleValue(99) : builder.setRole(responseRole.get()))
@@ -407,7 +408,7 @@ class CompanyManagementGatewayControllersTest {
     private CompanyInvitationResponse invitation() {
         return CompanyInvitationResponse.newBuilder().setId(INVITATION).setCompanyId(10).setEmail("a@example.com")
             .setRole(CompanyRole.COMPANY_ROLE_VIEWER).setStatus(InvitationStatus.INVITATION_STATUS_EXPIRED)
-            .setInvitedBy(USER).setCreatedAt(T0).setExpiresAt(T0).setResendCount(2).setLastSentAt(T0).build();
+            .setInvitedBy(USER).setCreatedAt(T0).setUpdatedAt(T0).setExpiresAt(T0).setResendCount(2).setLastSentAt(T0).build();
     }
 
     private static PageInfo page(int page, int size) {
@@ -428,7 +429,8 @@ class CompanyManagementGatewayControllersTest {
         }
 
         @Override public void getCompany(GetCompanyRequest r, StreamObserver<CompanyResponse> o) {
-            reply(r, o, CompanyResponse.newBuilder().setId(r.getCompanyId()).setName("Comercial del Caribe").setOwnerId(USER).build());
+            reply(r, o, CompanyResponse.newBuilder().setId(r.getCompanyId()).setName("Comercial del Caribe").setOwnerId(USER)
+                .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("COMERCIO").build());
         }
 
         @Override public void listMyCompanies(ListMyCompaniesRequest r, StreamObserver<ListMyCompaniesResponse> o) {

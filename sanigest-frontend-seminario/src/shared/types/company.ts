@@ -1,9 +1,10 @@
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('common')
 
-export type CompanyType = 'PERSONA_JURIDICA' | 'PERSONA_FISICA'
-export type EconomicActivity = 'COMERCIO' | 'SERVICIOS' | 'MANUFACTURA' | 'OTRO'
+export type CompanyType = CompanyBody['companyType']
+export type EconomicActivity = CompanyBody['economicActivity']
 
 export const COMPANY_TYPE_LABELS: Readonly<Record<CompanyType, string>> = {
   PERSONA_JURIDICA: t('companyType_PERSONA_JURIDICA'),
@@ -18,17 +19,6 @@ export const ECONOMIC_ACTIVITY_LABELS: Readonly<Record<EconomicActivity, string>
 }
 
 /** Body of `POST /companies`. `taxId` with digits only; empty `legalName` ⇒ the backend uses `name`. */
-export type CreateCompanyRequest = {
-  name: string
-  legalName: string
-  taxId: string
-  companyType: CompanyType
-  economicActivity: EconomicActivity
-  email: string
-  province: string
-  municipality: string
-  currency: string
-  address: string
-}
+export type CreateCompanyRequest = Omit<CompanyBody, 'id' | 'ownerId'>
 
-export type CompanyBody = CreateCompanyRequest & { id: number; ownerId: string }
+export type CompanyBody = Schemas['CompanyBody']

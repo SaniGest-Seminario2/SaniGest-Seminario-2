@@ -1,4 +1,4 @@
-import { isApiError } from '@/shared/api'
+import { isApiError, type Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import { readXlsx } from '@/shared/lib/xlsx/readXlsx'
 import { XlsxError } from '@/shared/lib/xlsx/zip'
@@ -7,7 +7,7 @@ import { readContent, type ImportColumn, type RawRow } from './columns'
 const t = translator('imports')
 
 /** Response of `POST /{resource}/import`. `existingRows`: position in the batch of the ones skipped because they already existed. */
-export type ImportResult = { newCount: number; existingRows: number[] }
+export type ImportResult = Schemas['ImportResultBody']
 /** Sends a batch; it throws `ApiError`. With `validateOnly` it only checks. */
 export type SendRows<T> = (rows: T[], validateOnly: boolean) => Promise<ImportResult>
 

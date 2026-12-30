@@ -1,7 +1,15 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.MoneyAccountType;
+import com.sanigest.gateway.openapi.Values;
+
 /** The company's money account. An inactive one accepts no new movements. */
-public record MoneyAccountBody(String id, String name, String type, boolean active) {
+public record MoneyAccountBody(
+    String id,
+    String name,
+    @Values(of = MoneyAccountType.class) String type,
+    boolean active
+) {
 
     /** Account cited by a movement, with its current name. */
     public record Ref(String id, String name) {}

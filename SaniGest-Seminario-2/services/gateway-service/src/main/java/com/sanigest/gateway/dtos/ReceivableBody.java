@@ -1,6 +1,11 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
+import com.sanigest.gateway.openapi.Values;
+
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Record: the row's fields, the invoice's version and the collection history (empty without PAYMENTS_READ).
@@ -19,7 +24,7 @@ public record ReceivableBody(
     String total,
     String collected,
     String balance,
-    String paymentStatus,
+    @Values(of = InvoicePaymentStatus.class) String paymentStatus,
     int daysOverdue,
     long invoiceVersion,
     List<PaymentBody> payments,
@@ -30,5 +35,5 @@ public record ReceivableBody(
     String itbisWithholdable,
     boolean openingBalance,
     /** Last payment reminder sent; {@code null} if none. */
-    String lastReminderOn
+    @Nullable String lastReminderOn
 ) {}

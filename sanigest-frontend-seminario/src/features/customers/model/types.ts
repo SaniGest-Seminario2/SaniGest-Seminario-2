@@ -1,14 +1,15 @@
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('customers')
 const common = translator('common')
 const doc = translator('documents')
 
-export type CustomerType = 'INDIVIDUAL' | 'LEGAL_ENTITY'
-export type FiscalReceiptType = 'FINAL_CONSUMER' | 'TAX_CREDIT' | 'SPECIAL_REGIME' | 'GOVERNMENTAL'
-export type PaymentTerm = 'CASH' | 'CREDIT' | 'BOTH'
-export type CustomerCategory = 'REGULAR' | 'FREQUENT' | 'WHOLESALE' | 'CORPORATE'
-export type CustomerStatus = 'ACTIVE' | 'INACTIVE'
+export type CustomerType = CustomerBody['customerType']
+export type FiscalReceiptType = CustomerBody['fiscalReceiptType']
+export type PaymentTerm = CustomerBody['paymentTerm']
+export type CustomerCategory = CustomerBody['category']
+export type CustomerStatus = CustomerBody['status']
 
 /** Only the properties with a value: the gateway rejects the ones that are not allowed and the server sets the default values. */
 export type CreateCustomerRequest = {
@@ -29,28 +30,7 @@ export type CreateCustomerRequest = {
   notes?: string
 }
 
-export type CustomerBody = {
-  id: string
-  companyId: number
-  customerType: CustomerType
-  fullName: string
-  taxId: string | null
-  primaryPhone: string | null
-  email: string | null
-  secondaryPhone: string | null
-  address: string | null
-  province: string | null
-  municipality: string | null
-  country: string
-  fiscalReceiptType: FiscalReceiptType
-  paymentTerm: PaymentTerm
-  category: CustomerCategory
-  status: CustomerStatus
-  notes: string | null
-  createdBy: string
-  createdAt: string | null
-  updatedAt: string | null
-}
+export type CustomerBody = Schemas['CustomerBody']
 
 /**
  * List and record: official contract in docs/invoice-api.md (customers section) and, for the edit, the backend's
@@ -65,19 +45,10 @@ export type UpdateCustomerRequest = CreateCustomerRequest & { version: number }
  * Record (`GET` by id): the same body as the creation. The server may omit the empty fields instead of sending them
  * as `null`; that is also why the optional texts may be missing.
  */
-export type CustomerDetail = Omit<CustomerBody, 'country'> & {
-  country: string | null
-  /** Optimistic locking of the `PUT`. */
-  version: number
-  /** It is not used: the balance is requested from `/receivables/customer-balances` (customer-service does not know the invoices). */
-  outstandingBalance?: string | null
-}
+export type CustomerDetail = CustomerBody
 
 /** Row of `GET /companies/{companyId}/customers`. `outstandingBalance` is always `null`: see `getCustomerBalances`. */
-export type CustomerListItem = Pick<CustomerBody,
-  'id' | 'customerType' | 'fullName' | 'taxId' | 'primaryPhone' | 'paymentTerm' | 'status'> & {
-  outstandingBalance: string | null
-}
+export type CustomerListItem = Schemas['CustomerListItemBody']
 
 /** Indicators of the list (proposed, only in the mock). The balance ones are `null` until Cuentas por cobrar exists. */
 export type CustomersSummary = {
