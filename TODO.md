@@ -509,7 +509,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **How:** migrations in `resources/db/migration/V1__baseline.sql`, `V2__….sql`. `V1` is the real schema (`pg_dump --schema-only`) of a database that already ran the current version, scripts included. Use `baselineOnMigrate` with version 1 for databases that exist, and `ddl-auto=validate` always.
   - `libraries/outbox` has its own `sanigest-outbox.sql`: each service copies it into its own migration.
   - **Order:** customer-service (one script), then user, notification, catalog, purchasing, company and billing. One PR per service. New services start with Flyway.
-  - **Progress:** [x] customer · [ ] user · [ ] notification · [ ] catalog · [ ] purchasing · [ ] company · [ ] billing.
+  - **Progress:** [x] customer · [x] user · [ ] notification · [ ] catalog · [ ] purchasing · [ ] company · [ ] billing.
   - `customer-service` is the model: `V1__baseline.sql`, `before-flyway.sql` (frozen dump with rows) and `SchemaMigrationTest`. In the frozen dump write the enum CHECKs with `IN (...)`: PostgreSQL stores the text of a reloaded dump in another form, and the comparison would fail.
   - A merged migration is never edited: a mistake is fixed with another one. A migration that rewrites a large table says how long it takes.
   - Done when: for each service, a test creates the database from zero, another upgrades one with data without losing rows, both end with the same schema, and the service does not start if the schema does not match.

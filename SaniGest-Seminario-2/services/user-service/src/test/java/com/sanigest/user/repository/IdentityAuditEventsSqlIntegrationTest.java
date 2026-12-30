@@ -11,24 +11,19 @@ import com.sanigest.user.enums.IdentityAuditAction;
 import java.time.Instant;
 import java.util.UUID;
 
-import javax.sql.DataSource;
-
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code db/identity-audit-events.sql} against a real PostgreSQL: the identity audit is insert-only, the script
- * is idempotent (it runs on each startup) and only accepts the known actions.
+ * Schema of the migrations on a real PostgreSQL: the identity audit is insert-only and only accepts the known
+ * actions.
  */
 @DataJpaTest
 @ContextConfiguration(classes = UserJpaTestConfig.class)
@@ -42,16 +37,6 @@ class IdentityAuditEventsSqlIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
-
-    @Autowired
-    private DataSource dataSource;
-
-    @BeforeEach
-    void applyScriptTwice() {
-        var populator = new ResourceDatabasePopulator(new ClassPathResource("db/identity-audit-events.sql"));
-        populator.execute(dataSource);
-        populator.execute(dataSource);
-    }
 
     @Test
     void rowsCannotBeUpdatedDeletedOrTruncated() {
