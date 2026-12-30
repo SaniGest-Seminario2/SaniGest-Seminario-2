@@ -23,11 +23,12 @@ case "$tool" in
 esac
 cat "$report"
 
-# Both tools use 1 for "there are vulnerabilities". pip-audit also uses it when it fails, but then there is no table.
+# Both tools use 1 for "there are vulnerabilities". pip-audit also uses it when it fails, but then there is no table
+# (pip-audit's has no border).
 if [ "$code" -eq 0 ]; then
   log_ok "No known vulnerabilities"
   summary "### ✅ $title: no known vulnerabilities"
-elif [ "$code" -eq 1 ] && grep -q '^|' "$report"; then
+elif [ "$code" -eq 1 ] && grep -q '^--- | ---\|^|' "$report"; then
   summary "### ⚠️ $title: dependencies with known vulnerabilities"
   summary ""
   summary "$(cat "$report")"
