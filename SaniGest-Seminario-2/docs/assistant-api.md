@@ -1,6 +1,6 @@
 # Asistente (chat sobre los datos de la empresa)
 
-Responde preguntas en español sobre ventas, facturas, cobros, clientes, productos, ingresos y egresos y analítica, y
+Responde preguntas, en español o en inglés, sobre ventas, facturas, cobros, clientes, productos, ingresos y egresos y analítica, y
 explica cómo usar SaniGest. **Solo lee, y solo lo que permite el rol de quien pregunta.** No calcula: las cifras las da
 cada servicio y el modelo solo las redacta.
 
@@ -39,6 +39,13 @@ facturas una a una, igual que en la pantalla de Facturación.
 
 Compras, cuentas por pagar, proveedores y caja aún no se consultan: responde `NOT_SUPPORTED`.
 
+## Idioma
+
+`language` (opcional, `es-DO` o `en-US`; sin él, español) es el idioma de la interfaz de quien pregunta. Con `en-US` salen en
+inglés los temas, las sugerencias, los enlaces y la respuesta, aunque se pregunte en español. Las instrucciones, las
+herramientas y sus datos siguen en español y el modelo los traduce. Los textos fijos y la guía de uso en inglés están en
+`app/assistant/english.py`: un texto nuevo se añade ahí o falla `test_english.py`.
+
 ## Cifras
 
 Un importe solo se muestra si está en los datos consultados para esa pregunta o ya se había mostrado en la conversación. Si
@@ -57,7 +64,7 @@ el modelo escribe otro (inventado o mal sumado), se le pide una vez que lo corri
 
 Header `Authorization: Bearer <token>`; respuesta `{ success, message, data }`.
 
-### `GET /companies/{companyId}/assistant/capabilities`
+### `GET /companies/{companyId}/assistant/capabilities?language=en-US`
 
 ```json
 {
@@ -77,7 +84,7 @@ Header `Authorization: Bearer <token>`; respuesta `{ success, message, data }`.
   "history": [{ "author": "USER", "text": "¿Cuánto vendimos este mes?" }, { "author": "ASSISTANT", "text": "…" }] }
 ```
 
-`question`: 1 a 1000 caracteres. `history` (opcional): hasta 10 mensajes de 4000 caracteres, del más antiguo al más reciente.
+`question`: 1 a 1000 caracteres. `language` (opcional): ver «Idioma». `history` (opcional): hasta 10 mensajes de 4000 caracteres, del más antiguo al más reciente.
 
 ```json
 { "answer": "Tu rol no incluye las ventas de la empresa.", "outcome": "NO_PERMISSION", "links": [],
@@ -89,7 +96,7 @@ negocio, pero aún no se consulta) u `OFF_TOPIC`. `suggestions` trae alternativa
 
 | Estado | Cuándo |
 |---|---|
-| 400 | Forma inválida (campos desconocidos, longitudes, `history`) |
+| 400 | Forma inválida (campos desconocidos, longitudes, `history`, `language`) |
 | 401 / 403 | Sin sesión / sin membresía activa en la empresa |
 | 429 | Límite por usuario: 10 preguntas por minuto y 200 por día (en memoria; se reinicia con el servicio). También si la empresa agotó las del plan este mes o su suscripción venció ([subscriptions.md](subscriptions.md)); `data` dice cuál |
 | 503 | Sin clave, API de Claude o Company Service no disponibles |

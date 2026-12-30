@@ -19,6 +19,7 @@ from pydantic import Field, ValidationError
 
 from app.assistant import catalog, figures
 from app.assistant.catalog import Suggestion
+from app.assistant.english import translate
 from app.assistant.prompt import system_prompt
 from app.assistant.tools import TOOLS, Args, Context, Link, Tool, allowed_tools
 from app.clients.backends import (
@@ -54,7 +55,7 @@ _UNREADABLE = "No pude preparar bien la respuesta. Prueba a preguntarlo de otra 
 _RETRY_FIGURES = ("Estos importes de tu respuesta no están en los datos: {}. Escribe la respuesta otra vez, sin "
                   "mencionar este aviso. Copia los importes tal cual de los resultados, sin sumar filas. Si necesitas "
                   "otro dato, consulta su herramienta; si ninguna lo da, llama a informar_sin_respuesta.")
-_RETRY_TEXT = "Escribiste una llamada en lugar de hacerla. Haz la llamada, o responde al usuario en español claro."
+_RETRY_TEXT = "Escribiste una llamada en lugar de hacerla. Haz la llamada, o responde al usuario con un texto claro."
 
 
 class ModelUnavailable(Exception):
@@ -142,14 +143,16 @@ class Agent:
     def available(self) -> bool:
         return self._client is not None
 
-    async def ask(self, caller: Caller, access: Access, question: str, history: Sequence[Turn], today: date) -> Answer:
+    async def ask(self, caller: Caller, access: Access, question: str, history: Sequence[Turn], today: date,
+                  english: bool = False) -> Answer:
         if self._client is None:
             raise ModelUnavailable("sin ANTHROPIC_API_KEY ni ASSISTANT_BASE_URL")
         tools = allowed_tools(access)
-        state = _State(Context(self._backends, caller, access, today), {t.name: t for t in tools})
+        state = _State(Context(self._backends, caller, access, today, english), {t.name: t for t in tools})
         try:
             async with asyncio.timeout(self._settings.answer_timeout):
-                text = await self._loop(state, _definitions(tools), system_prompt(access, today), question, history)
+                text = await self._loop(state, _definitions(tools), system_prompt(access, today, english),
+                                        question, history)
         except TimeoutError:
             raise ModelUnavailable("tiempo agotado") from None
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError, anthropic.NotFoundError) as e:
@@ -166,7 +169,8 @@ class Agent:
         log.info("Pregunta atendida: outcome=%s, topic=%s, role=%s, tools=%s", state.outcome, state.topic or "-",
                  access.role, state.calls)
         suggestions = [] if state.outcome == ANSWERED else catalog.alternatives(access, state.topic)
-        return Answer(text, state.outcome, state.links[:MAX_LINKS], suggestions)
+        links = [Link(translate(link.label, english), link.path) for link in state.links[:MAX_LINKS]]
+        return Answer(text, state.outcome, links, suggestions)
 
     async def _loop(self, state: _State, tools: list[dict], system: str, question: str, history: Sequence[Turn]) -> str:
         messages: list[dict[str, Any]] = [{"role": t.role, "content": t.text} for t in history]
@@ -184,7 +188,7 @@ class Agent:
             response = await self._create(tools, system, messages, final=last)
             if response.stop_reason == "refusal":
                 state.outcome, state.topic = OFF_TOPIC, None
-                return _DECLINED
+                return translate(_DECLINED, state.context.english)
             content, calls = _after_fallback(response.content)
             if response.stop_reason != "tool_use" or not calls:
                 raw = _plain("\n".join(b.text for b in content if b.type == "text"))
@@ -200,8 +204,8 @@ class Agent:
                     log.warning("Respuesta descartada: %s", reason)
                     if state.outcome == ANSWERED:
                         state.outcome = NO_DATA
-                        return shown
-                    return _EXPLAINED[state.outcome]
+                        return translate(shown, state.context.english)
+                    return translate(_EXPLAINED[state.outcome], state.context.english)
                 retried = True
                 messages += [{"role": "assistant", "content": content},
                              {"role": "user", "content": retry}]

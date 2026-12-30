@@ -33,6 +33,7 @@ class AssistantGatewayControllerTest {
 
     private final List<AskRequest> asked = Collections.synchronizedList(new ArrayList<>());
     private final List<Long> companies = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> languages = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<AskResponse> answer = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
@@ -102,6 +103,20 @@ class AssistantGatewayControllerTest {
     }
 
     @Test
+    void theLanguageIsOptionalAndOnlyTheSupportedOnesPass() {
+        ask(Map.of("question", "hello", "language", "en-US")).expectStatus().isOk();
+        ask(Map.of("question", "hola")).expectStatus().isOk();
+        assertEquals(List.of("en-US", ""), asked.stream().map(AskRequest::getLanguage).toList());
+        ask(Map.of("question", "hola", "language", "fr-FR")).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("language: Valor no permitido. Valores: es-DO, en-US");
+        for (String language : List.of("en-US", "fr-FR")) {
+            web.get().uri("/companies/10/assistant/capabilities?language=" + language).header("Authorization", TOKEN)
+                .exchange().expectStatus().isEqualTo(language.equals("en-US") ? 200 : 400);
+        }
+        assertEquals(List.of("en-US"), languages);
+    }
+
+    @Test
     void everyOutcomeHasADomainName() {
         for (var outcome : List.of("ANSWERED", "NO_PERMISSION", "NO_DATA", "NOT_SUPPORTED", "OFF_TOPIC")) {
             answer.set(AskResponse.newBuilder().setAnswer("x").addSuggestions(SUGGESTION)
@@ -151,6 +166,7 @@ class AssistantGatewayControllerTest {
         @Override
         public void getCapabilities(GetCapabilitiesRequest request, StreamObserver<CapabilitiesResponse> observer) {
             companies.add(request.getCompanyId());
+            languages.add(request.getLanguage());
             observer.onNext(CapabilitiesResponse.newBuilder().setAvailable(true).addStarters(SUGGESTION)
                 .addTopics(Topic.newBuilder().setId("invoices").setName("Facturas").addSuggestions(SUGGESTION)).build());
             observer.onCompleted();
