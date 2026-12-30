@@ -9,8 +9,8 @@ from app.assistant import catalog, help_guide
 from app.assistant.prompt import system_prompt
 from app.assistant.tools import TOOLS, Context, allowed_tools
 from app.clients.backends import BackendDenied, Caller
-from app.clients.company_permissions import Access
 from app.grpc.generated import receivable_pb2
+from app.security.access import Access
 from tests.fakes import CUSTOMER, INVOICE, MATRIX, PRODUCT, ROLES, RPC_PERMISSION, SECRETS, FakeBackends, access
 
 CALLER = Caller(10, "Bearer x")

@@ -5,19 +5,10 @@ They are checked on every question: a role change or a suspension applies on the
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
 
 from app.clients.backends import BackendDenied, Backends, Caller
 from app.grpc.generated import company_pb2 as pb
-
-
-@dataclass(frozen=True)
-class Access:
-    role: str  # for metrics only: the permissions decide, the role never does
-    permissions: frozenset[str]
-
-    def allows(self, required: Iterable[str]) -> bool:
-        return set(required) <= self.permissions
+from app.security.access import Access
 
 
 class CompanyPermissionClient:

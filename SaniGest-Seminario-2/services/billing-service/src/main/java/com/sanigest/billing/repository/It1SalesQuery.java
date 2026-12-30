@@ -1,15 +1,12 @@
 package com.sanigest.billing.repository;
 
-import com.sanigest.billing.enums.IncomeType;
-import com.sanigest.billing.enums.InvoiceReceiptType;
+import com.sanigest.billing.dtos.It1SalesTotals.Lines;
+import com.sanigest.billing.dtos.It1SalesTotals.Notes;
+import com.sanigest.billing.dtos.It1SalesTotals.Sales;
 import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.enums.ProductType;
 
 import jakarta.persistence.EntityManager;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -18,16 +15,6 @@ import org.springframework.stereotype.Repository;
 /** Sales and credit notes of a date range, added up in the database for the IT-1. The amounts are without taxes. */
 @Repository
 public class It1SalesQuery {
-
-    /** {@code total} includes the taxes. {@code method} and {@code incomeType} are {@code null} in those from before they were requested. */
-    public record Sales(InvoiceReceiptType type, PaymentCondition condition, PaymentMethod method, IncomeType incomeType,
-        long count, BigDecimal net, BigDecimal total) {}
-
-    /** @param late more than 30 days old; {@code null}, meaning no, in those from before the rule */
-    public record Notes(Boolean late, IncomeType incomeType, long count, BigDecimal net) {}
-
-    public record Lines(InvoiceReceiptType receiptType, BigDecimal rate, boolean itbisExempt, ProductType productType,
-        IncomeType incomeType, BigDecimal net, BigDecimal itbis) {}
 
     private final EntityManager entityManager;
 

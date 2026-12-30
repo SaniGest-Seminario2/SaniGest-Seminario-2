@@ -37,7 +37,7 @@ cd services/assistant-service
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 python scripts/generate_grpc.py
-ruff check . && pytest                             # sin clave ni red: el modelo se simula
+ruff check . && lint-imports && pytest             # sin clave ni red: el modelo se simula
 ```
 
 Para obtener respuestas reales, pon `ANTHROPIC_API_KEY` en `SaniGest-Seminario-2/.env` y ejecuta

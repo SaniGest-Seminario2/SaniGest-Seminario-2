@@ -12,8 +12,6 @@ import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.DoubleSupplier;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 import com.sanigest.notification.enums.MailDeliveryFailure;
 import com.sanigest.notification.exceptions.MailDeliveryException;
 
@@ -33,7 +31,6 @@ import com.sanigest.notification.exceptions.MailDeliveryException;
  * expire now. An ambiguous result never becomes EXPIRED or FAILED: the expiration does not hide that the email may have
  * been sent.
  */
-@Component
 public class NotificationRetryPolicy {
 
     /** What we know after the failure. */
@@ -92,7 +89,6 @@ public class NotificationRetryPolicy {
     private final boolean retryAmbiguousDelivery;
     private final DoubleSupplier random;
 
-    @Autowired
     public NotificationRetryPolicy(NotificationDeliveryProperties properties) {
         this(properties, () -> ThreadLocalRandom.current().nextDouble());
     }

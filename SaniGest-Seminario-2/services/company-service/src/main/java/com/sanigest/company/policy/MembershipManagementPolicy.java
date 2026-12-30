@@ -8,8 +8,6 @@ import com.sanigest.errors.ServiceException;
 import java.util.Objects;
 import java.util.UUID;
 
-import org.springframework.stereotype.Component;
-
 /**
  * Which members and invitations an actor can manage, besides the operation's RBAC permission. It centralizes the owner
  * protection invariants described in {@code docs/company-rbac.md}:
@@ -24,7 +22,6 @@ import org.springframework.stereotype.Component;
  * </ol>
  * Denied by default and without database access. The messages do not reveal the target's data.
  */
-@Component
 public class MembershipManagementPolicy {
 
     static final String SELF_MANAGEMENT = "No puede modificar su propia membresía";

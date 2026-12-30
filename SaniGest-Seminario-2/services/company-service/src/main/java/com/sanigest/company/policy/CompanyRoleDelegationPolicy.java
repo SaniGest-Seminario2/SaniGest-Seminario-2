@@ -10,8 +10,6 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.stereotype.Component;
-
 /**
  * Which roles each company role can assign. It is independent of {@link CompanyRolePermissions}: having
  * {@code MEMBERS_INVITE} or {@code MEMBERS_UPDATE_ROLE} means that the actor can run the action, not which
@@ -27,7 +25,6 @@ import org.springframework.stereotype.Component;
  * It is reusable for other role assignments, but it does not replace each use case's specific rules
  * (self-elevation, last OWNER, etc.). Stateless and without database access.
  */
-@Component
 public class CompanyRoleDelegationPolicy {
 
     static final String DELEGATION_DENIED = "No tienes permisos para asignar el rol solicitado";

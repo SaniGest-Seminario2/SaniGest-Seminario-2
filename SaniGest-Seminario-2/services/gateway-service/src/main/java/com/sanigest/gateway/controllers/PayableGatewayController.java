@@ -70,7 +70,6 @@ public class PayableGatewayController {
     static final Set<String> OPENING_PROPERTIES = Set.of("supplierTaxId", "supplierName", "type", "number", "documentDate", "dueDate", "balance",
         "itbis");
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
-    static final int MAX_QUERY_LENGTH = 100;
     static final String RATES_MESSAGE = "Tasas de retención obtenidas";
     static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "account", "reference", "notes",
         "purchaseVersion", "withholding");
@@ -107,8 +106,8 @@ public class PayableGatewayController {
         }
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
-        if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
+            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
         }
         var request = ListPayablesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))

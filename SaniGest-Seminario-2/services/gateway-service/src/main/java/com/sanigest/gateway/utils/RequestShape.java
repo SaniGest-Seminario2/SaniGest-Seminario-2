@@ -26,6 +26,8 @@ public final class RequestShape {
 
     public static final int MAX_PAGE = 10_000;
     public static final int MAX_SIZE = 100;
+    public static final int MAX_QUERY_LENGTH = 100;
+    public static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     private static final int MAX_FIELD_NAME = 40;
 
     private final List<String> problems;
@@ -166,6 +168,13 @@ public final class RequestShape {
             return fallback;
         }
         return parsed;
+    }
+
+    /** Required value of a domain enum in a JSON body; absent or unknown ⇒ problem and {@code unspecified}. */
+    public <E> E requiredEnum(Map<String, Object> json, String field, Function<String, E> parser, E unspecified,
+            String allowed) {
+        String text = requiredText(json, field);
+        return text == null ? unspecified : enumParam(field, text, parser, unspecified, allowed);
     }
 
     /** Required text of a JSON body. */

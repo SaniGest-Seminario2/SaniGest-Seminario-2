@@ -11,6 +11,7 @@ import com.sanigest.contract.billing.v1.QuoteInput;
 import com.sanigest.contract.billing.v1.QuoteStatus;
 import com.sanigest.contract.billing.v1.UpdateQuoteRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.mappers.InvoiceRequestMapper;
 import com.sanigest.gateway.mappers.QuoteRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.QuoteServiceClient;
@@ -46,7 +47,6 @@ import reactor.core.publisher.Mono;
 public class QuoteGatewayController {
 
     private static final Set<String> PROPERTIES = Set.of("customerId", "validUntil", "notes", "lines");
-    private static final String IDEMPOTENCY_KEY = InvoiceGatewayController.IDEMPOTENCY_KEY;
 
     private final QuoteServiceClient client;
 
@@ -67,8 +67,8 @@ public class QuoteGatewayController {
         }
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
-        if (text.length() > InvoiceGatewayController.MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + InvoiceGatewayController.MAX_QUERY_LENGTH + " caracteres");
+        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
+            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
         }
         var request = ListQuotesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -105,7 +105,7 @@ public class QuoteGatewayController {
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
         if (RequestShape.missing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticated());
@@ -115,9 +115,9 @@ public class QuoteGatewayController {
             var request = CreateQuoteRequest.newBuilder()
                 .setQuote(quoteInput(shape.companyId(companyId), json, shape, Set.of()));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(RequestShape.IDEMPOTENCY_KEY + ": Es obligatorio");
             } else {
-                request.setIdempotencyKey(shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
+                request.setIdempotencyKey(shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip()));
             }
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
@@ -167,7 +167,7 @@ public class QuoteGatewayController {
                 .setCompanyId(shape.companyId(companyId))
                 .setQuoteId(quoteId)
                 .setVersion(shape.requiredLong(json, "version"))
-                .setStatus(InvoiceGatewayController.requiredEnum(shape, json, "status", QuoteRestMapper::parseStatus,
+                .setStatus(shape.requiredEnum(json, "status", QuoteRestMapper::parseStatus,
                     QuoteStatus.QUOTE_STATUS_UNSPECIFIED, QuoteRestMapper.STATUSES))
                 .build();
             if (shape.hasProblems()) {
@@ -217,7 +217,7 @@ public class QuoteGatewayController {
             .setCustomerId(customerId == null ? "" : customerId)
             .setValidUntil(validUntil == null ? "" : validUntil)
             .setNotes(shape.optionalText(json, "notes"))
-            .addAllLines(InvoiceGatewayController.lineInputs(json, shape))
+            .addAllLines(InvoiceRequestMapper.lineInputs(json, shape))
             .build();
     }
 

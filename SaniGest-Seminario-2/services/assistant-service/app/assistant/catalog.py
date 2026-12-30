@@ -7,7 +7,7 @@ that will later be denied, and a role change or a new tool updates them on its o
 from dataclasses import dataclass
 
 from app.assistant import help_guide
-from app.clients.company_permissions import Access
+from app.security.access import Access
 
 MAX_STARTERS = 4
 MAX_ALTERNATIVES = 3

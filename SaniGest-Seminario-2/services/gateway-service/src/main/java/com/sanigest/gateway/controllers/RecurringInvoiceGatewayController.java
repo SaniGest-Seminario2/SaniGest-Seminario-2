@@ -11,6 +11,7 @@ import com.sanigest.contract.billing.v1.RecurringInvoiceInput;
 import com.sanigest.contract.billing.v1.RecurringInvoiceStatus;
 import com.sanigest.contract.billing.v1.UpdateRecurringInvoiceRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.mappers.InvoiceRequestMapper;
 import com.sanigest.gateway.mappers.RecurringInvoiceRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.RecurringInvoiceServiceClient;
@@ -48,7 +49,6 @@ public class RecurringInvoiceGatewayController {
 
     private static final Set<String> PROPERTIES = Set.of("customerId", "frequency", "nextDate", "endDate",
         "creditDays", "notes", "lines", "incomeType");
-    private static final String IDEMPOTENCY_KEY = InvoiceGatewayController.IDEMPOTENCY_KEY;
 
     private final RecurringInvoiceServiceClient client;
 
@@ -69,8 +69,8 @@ public class RecurringInvoiceGatewayController {
         }
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
-        if (text.length() > InvoiceGatewayController.MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + InvoiceGatewayController.MAX_QUERY_LENGTH + " caracteres");
+        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
+            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
         }
         var request = ListRecurringInvoicesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -108,7 +108,7 @@ public class RecurringInvoiceGatewayController {
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
         if (RequestShape.missing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticated());
@@ -118,9 +118,9 @@ public class RecurringInvoiceGatewayController {
             var request = CreateRecurringInvoiceRequest.newBuilder()
                 .setRecurringInvoice(input(shape.companyId(companyId), json, shape, Set.of()));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(RequestShape.IDEMPOTENCY_KEY + ": Es obligatorio");
             } else {
-                request.setIdempotencyKey(shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
+                request.setIdempotencyKey(shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip()));
             }
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
@@ -172,7 +172,7 @@ public class RecurringInvoiceGatewayController {
                 .setCompanyId(shape.companyId(companyId))
                 .setRecurringInvoiceId(recurringInvoiceId)
                 .setVersion(shape.requiredLong(json, "version"))
-                .setStatus(InvoiceGatewayController.requiredEnum(shape, json, "status",
+                .setStatus(shape.requiredEnum(json, "status",
                     RecurringInvoiceRestMapper::parseStatus,
                     RecurringInvoiceStatus.RECURRING_INVOICE_STATUS_UNSPECIFIED, RecurringInvoiceRestMapper.STATUSES))
                 .build();
@@ -195,15 +195,15 @@ public class RecurringInvoiceGatewayController {
         return RecurringInvoiceInput.newBuilder()
             .setCompanyId(companyId)
             .setCustomerId(customerId == null ? "" : customerId)
-            .setFrequency(InvoiceGatewayController.requiredEnum(shape, json, "frequency",
+            .setFrequency(shape.requiredEnum(json, "frequency",
                 RecurringInvoiceRestMapper::parseFrequency, RecurrenceFrequency.RECURRENCE_FREQUENCY_UNSPECIFIED,
                 RecurringInvoiceRestMapper.FREQUENCIES))
             .setNextDate(nextDate == null ? "" : nextDate)
             .setEndDate(shape.optionalText(json, "endDate"))
             .setCreditDays(shape.optionalInt(json, "creditDays"))
             .setNotes(shape.optionalText(json, "notes"))
-            .setIncomeType(InvoiceGatewayController.incomeType(shape, json))
-            .addAllLines(InvoiceGatewayController.lineInputs(json, shape))
+            .setIncomeType(InvoiceRequestMapper.incomeType(shape, json))
+            .addAllLines(InvoiceRequestMapper.lineInputs(json, shape))
             .build();
     }
 

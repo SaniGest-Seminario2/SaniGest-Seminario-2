@@ -1,11 +1,14 @@
 package com.sanigest.notification.config;
 
+import com.sanigest.notification.policy.NotificationRetryPolicy;
+
 import java.time.Duration;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.mail.autoconfigure.MailProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
@@ -32,6 +35,11 @@ public class NotificationDeliveryConfiguration {
                     + "retry-ambiguous-delivery={}", mail.mode(), delivery.maxConcurrency(), delivery.batchSize(),
                 delivery.leaseDuration(), delivery.maxAttempts(), delivery.retryAmbiguousDelivery());
         }
+    }
+
+    @Bean
+    public NotificationRetryPolicy notificationRetryPolicy(NotificationDeliveryProperties delivery) {
+        return new NotificationRetryPolicy(delivery);
     }
 
     /** Sum of the SMTP timeouts in milliseconds ({@link MailConfiguration} already requires them to be positive). */

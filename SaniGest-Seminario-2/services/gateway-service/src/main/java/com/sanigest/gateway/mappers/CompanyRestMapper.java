@@ -42,6 +42,8 @@ import java.util.Locale;
  */
 public final class CompanyRestMapper {
 
+    /** Those {@link #parseRole} accepts, for the validation messages. */
+    public static final String ROLES = "OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER";
     private static final String ROLE_PREFIX = "COMPANY_ROLE_";
     private static final String INVITATION_STATUS_PREFIX = "INVITATION_STATUS_";
     private static final String MEMBERSHIP_STATUS_PREFIX = "MEMBERSHIP_STATUS_";

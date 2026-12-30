@@ -51,6 +51,9 @@ RUN mvn -B -ntp -f libraries/inventory-event-contract/pom.xml install -DskipTest
 COPY libraries/outbox ./libraries/outbox
 RUN mvn -B -ntp -f libraries/outbox/pom.xml install -DskipTests
 
+COPY libraries/architecture-rules ./libraries/architecture-rules
+RUN mvn -B -ntp -f libraries/architecture-rules/pom.xml install -DskipTests
+
 WORKDIR /workspace/services/catalog-service
 
 COPY services/catalog-service/pom.xml ./

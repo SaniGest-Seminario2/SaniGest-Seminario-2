@@ -55,6 +55,9 @@ RUN mvn -B -ntp -f libraries/purchasing-event-contract/pom.xml install -DskipTes
 COPY libraries/outbox ./libraries/outbox
 RUN mvn -B -ntp -f libraries/outbox/pom.xml install -DskipTests
 
+COPY libraries/architecture-rules ./libraries/architecture-rules
+RUN mvn -B -ntp -f libraries/architecture-rules/pom.xml install -DskipTests
+
 WORKDIR /workspace/services/billing-service
 
 COPY services/billing-service/pom.xml ./

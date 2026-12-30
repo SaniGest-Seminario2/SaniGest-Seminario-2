@@ -1,5 +1,6 @@
 package com.sanigest.company.config;
 
+import com.sanigest.company.policy.OutboxRetryPolicy;
 import com.sanigest.messaging.kafka.KafkaMessagingService;
 import com.sanigest.messaging.kafka.contract.MessagingService;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -21,5 +22,10 @@ public class KafkaConfiguration {
     @Lazy
     public MessagingService messagingService(CompanyKafkaProperties kafka) {
         return new KafkaMessagingService(kafka.bootstrapServers(), kafka.clientId(), kafka.clientProperties(), kafka.closeTimeout());
+    }
+
+    @Bean
+    public OutboxRetryPolicy outboxRetryPolicy(OutboxPublisherProperties properties) {
+        return new OutboxRetryPolicy(properties);
     }
 }

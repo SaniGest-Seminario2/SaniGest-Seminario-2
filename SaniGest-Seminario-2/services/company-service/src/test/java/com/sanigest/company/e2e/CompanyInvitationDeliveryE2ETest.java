@@ -19,7 +19,6 @@ import com.sanigest.company.service.OutboxEventService;
 import com.sanigest.company.metrics.OutboxMetrics;
 import com.sanigest.company.mappers.OutboxPayloadSerializer;
 import com.sanigest.company.messaging.OutboxPublisher;
-import com.sanigest.company.policy.OutboxRetryPolicy;
 import com.sanigest.company.service.OutboxStateService;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
@@ -112,7 +111,7 @@ import org.testcontainers.utility.MountableFile;
     CompanyInvitationService.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, com.sanigest.company.service.AuditTrail.class, OutboxPayloadSerializer.class,
-    OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class, OutboxRetryPolicy.class,
+    OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class,
     OutboxPublisher.class, KafkaConfiguration.class, CompanyInvitationDeliveryE2ETest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)

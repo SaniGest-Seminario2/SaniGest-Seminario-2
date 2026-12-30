@@ -26,6 +26,7 @@ backend.hcl
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+.import_linter_cache/
 *.egg-info/
 # Generated gRPC code (scripts/generate_grpc.py)
 SaniGest-Seminario-2/services/analytics-service/app/grpc/generated/

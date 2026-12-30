@@ -24,7 +24,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.assistant import help_guide
 from app.assistant.english import help_article
 from app.clients.backends import BackendDenied, BackendNotFound, Backends, BackendUnavailable, Caller
-from app.clients.company_permissions import Access
 from app.grpc.generated import (
     analytics_pb2,
     customer_pb2,
@@ -34,6 +33,7 @@ from app.grpc.generated import (
     receivable_pb2,
     sale_pb2,
 )
+from app.security.access import Access
 
 ROWS = 10
 MAX_ROWS = 100  # maximum the services accept

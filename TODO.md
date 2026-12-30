@@ -522,11 +522,13 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - `customer-service` is the model: `V1__baseline.sql`, `before-flyway.sql` (frozen dump with rows) and `SchemaMigrationTest`. In the frozen dump write the enum CHECKs with `IN (...)`: PostgreSQL stores the text of a reloaded dump in another form, and the comparison would fail.
   - A merged migration is never edited: a mistake is fixed with another one. A migration that rewrites a large table says how long it takes.
   - Done when: for each service, a test creates the database from zero, another upgrades one with data without losing rows, both end with the same schema, and the service does not start if the schema does not match.
-- [ ] **STK-04 · Architecture tests** · S · Needs: none
+- [x] **STK-04 · Architecture tests** · S · Needs: none
   - ArchUnit in every Java service: `policy` does not depend on Spring, JPA, repositories or clients; `entity` classes do not appear in `grpc` signatures; controllers of the gateway do not call each other; `*Facade` does not open transactions; and `inventory`, `assets` and `budget` are only used through their interface (this is what keeps D1 true).
   - An equivalent import rule in the Python services (import-linter).
   - Existing violations: fix them if they are few; otherwise freeze them in a list that can only shrink.
   - Done when: adding a repository import to a `policy` class makes the build fail in CI.
+  - Done: the Java rules are in `libraries/architecture-rules` and each service runs them with its `ArchitectureTest`; the Python ones are in each `pyproject.toml` and CI runs `lint-imports`. The violations were fixed: there is no list of frozen ones.
+  - For INV-01, FND-06 and ACC-01: the rest of the service only sees what is directly in the package `inventory`, `assets` or `budget`, and there only interfaces, records, enums and exceptions can be public. The implementation goes in subpackages.
 - [ ] **STK-05 · Property-based tests for money** · S · Needs: none
   - jqwik in Java and Hypothesis in Python. They try thousands of random cases and find roundings that a hand-written example misses.
   - Properties: every entry balances; invoice lines add up to the total; several partial credit notes add up exactly to the invoice; a balance is never negative; Kardex quantity × average equals its value within rounding, and zero units are worth zero; repeating or reordering duplicate events does not change the result.

@@ -11,7 +11,6 @@ import com.sanigest.notification.service.NotificationDeliveryStateService;
 import com.sanigest.notification.service.NotificationDeliveryWorker;
 import com.sanigest.notification.messaging.NotificationPayloadCleanupScheduler;
 import com.sanigest.notification.service.NotificationPayloadCleanupService;
-import com.sanigest.notification.policy.NotificationRetryPolicy;
 import com.sanigest.notification.mail.SmtpEmailSender;
 import com.sanigest.notification.service.NotificationDeliveryDataLoader;
 import com.sanigest.notification.templates.NotificationRendererRegistry;
@@ -37,7 +36,7 @@ class NotificationDeliveryConfigurationTest {
         .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class, MailSenderAutoConfiguration.class))
         .withUserConfiguration(MailConfiguration.class, NotificationDeliveryConfiguration.class, ClockConfig.class,
             SmtpEmailSender.class, EmailDeliveryMetrics.class, NotificationDeliveryMetrics.class,
-            NotificationRetryPolicy.class, NotificationDeliveryWorker.class, NotificationDeliveryScheduler.class,
+            NotificationDeliveryWorker.class, NotificationDeliveryScheduler.class,
             NotificationPayloadCleanupScheduler.class)
         .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
         .withBean(NotificationClaimService.class, () -> mock(NotificationClaimService.class))

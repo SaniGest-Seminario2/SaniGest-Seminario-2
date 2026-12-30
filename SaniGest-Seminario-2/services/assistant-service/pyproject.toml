@@ -23,6 +23,7 @@ dev = [
     "pyyaml>=6,<7",
     "grpcio-tools>=1.68,<2",
     "ruff>=0.8,<1",
+    "import-linter>=2.18,<3",
 ]
 
 [build-system]
@@ -43,3 +44,43 @@ extend-exclude = ["app/grpc/generated"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+# Architecture rules: "lint-imports" checks them. A layer only imports from the ones below it, and "a | b" do not
+# import each other. A new package has to be placed in a layer.
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers"
+type = "layers"
+containers = ["app"]
+exhaustive = true
+layers = [
+    "__main__",
+    "main",
+    "api | grpc",
+    "assistant",
+    "clients",
+    "security",
+    "config",
+]
+# Generated messages, not the server.
+ignored_imports = [
+    "app.clients.** -> app.grpc.generated.**",
+    "app.assistant.tools -> app.grpc.generated.**",
+]
+
+[[tool.importlinter.contracts]]
+name = "Rules and texts of the assistant are pure"
+type = "forbidden"
+source_modules = [
+    "app.assistant.catalog",
+    "app.assistant.english",
+    "app.assistant.figures",
+    "app.assistant.help_guide",
+    "app.assistant.limits",
+    "app.assistant.prompt",
+    "app.security.access",
+]
+forbidden_modules = ["app.clients", "app.grpc", "app.config", "anthropic", "grpc", "fastapi", "httpx"]
