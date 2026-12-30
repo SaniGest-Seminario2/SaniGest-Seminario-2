@@ -31,9 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -105,22 +103,6 @@ class StockMovementConsumerIntegrationTest {
         assertNull(initial.documentId());
 
         assertThrows(ServiceException.class, () -> products.movements(new StockMovementQuery(20, ink, 0, 20)));
-    }
-
-    /** Products from before the history start from their stock, only once even if the service restarts. */
-    @Test
-    void productsOlderThanTheHistoryGetOneOpeningMovement() throws Exception {
-        UUID ink = products.create(tracked(10, "Tinta", "TIN-1", "5", "1"), ACTOR).getId();
-        jdbc.update("TRUNCATE stock_movements");
-        for (int start = 0; start < 2; start++) {
-            try (var connection = jdbc.getDataSource().getConnection()) {
-                ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/stock-history.sql"));
-            }
-        }
-        var page = products.movements(new StockMovementQuery(10, ink, 0, 20));
-        assertEquals(1, page.totalElements());
-        assertEquals(StockMovementKind.OPENING, page.items().getFirst().kind());
-        assertEquals(0, page.items().getFirst().stockAfter().compareTo(new BigDecimal("5")));
     }
 
     @Test

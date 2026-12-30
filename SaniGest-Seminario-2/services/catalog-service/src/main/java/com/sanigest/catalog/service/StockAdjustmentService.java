@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Corrects stock with what was counted (db/stock-adjustments.sql). All or nothing.
+ * Corrects stock with what was counted ({@code stock_adjustments}). All or nothing.
  * <ul>
  *   <li>It locks the products in id order, same as {@link StockMovementService} and {@link StockReservationService}.</li>
  *   <li>If the stock is no longer what whoever counted saw, it rejects the line: writing what was counted would erase the
