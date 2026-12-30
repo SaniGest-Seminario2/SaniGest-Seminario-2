@@ -5,6 +5,6 @@ useDefault = true
 # The tests use fake idempotency and encryption keys. Only the generic rule is excluded: a private key or a token with
 # a known format is still detected in the tests too.
 [[allowlists]]
-description = "Valores ficticios en pruebas"
+description = "Dummy values in tests"
 targetRules = ["generic-api-key"]
 paths = ['''src/test/''']
