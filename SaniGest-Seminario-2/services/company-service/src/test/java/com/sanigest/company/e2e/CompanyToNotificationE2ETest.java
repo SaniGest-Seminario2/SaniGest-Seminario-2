@@ -152,13 +152,12 @@ class CompanyToNotificationE2ETest {
             .withNetwork(NETWORK)
             .withExposedPorts(8085)
             .withCopyFileToContainer(MountableFile.forHostPath(config), "/config/notification-service.yml")
-            // Without Config Server or Eureka: the same versioned configuration, loaded as a file instead of
+            // Without Config Server: the same versioned configuration, loaded as a file instead of
             // application.yml (which only imports Config Server and sets name and port).
             .withEnv("SPRING_CONFIG_LOCATION", "file:/config/notification-service.yml")
             .withEnv("SPRING_APPLICATION_NAME", "notification-service")
             .withEnv("SERVER_PORT", "8085")
             .withEnv("SPRING_CLOUD_CONFIG_ENABLED", "false")
-            .withEnv("EUREKA_CLIENT_ENABLED", "false")
             .withEnv("NOTIFICATION_DB_URL", "jdbc:postgresql://notification-db:5432/sanigest_notification")
             .withEnv("NOTIFICATION_DB_USERNAME", "notification_service")
             .withEnv("NOTIFICATION_DB_PASSWORD", NOTIFICATION_DB_PASSWORD)

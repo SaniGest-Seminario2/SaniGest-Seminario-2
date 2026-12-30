@@ -15,9 +15,6 @@ spring:
     init:
       mode: always
       schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/movements.sql,classpath:db/reconciliation.sql,classpath:db/credit-notes.sql,classpath:db/quotes.sql,classpath:db/recurring-invoices.sql,classpath:db/sanigest-outbox.sql
-eureka:
-  client:
-    enabled: false
 
 billing:
   grpc:

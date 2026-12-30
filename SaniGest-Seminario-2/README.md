@@ -16,7 +16,6 @@ libraries/
   company-event-contract  Eventos Kafka y cifrado de tokens de invitación
 services/
   config-service       Configuración centralizada (lee config-data/)
-  eureka-service       Descubrimiento de servicios
   gateway-service      API REST pública → gRPC
   user-service         Usuarios e identidad interna
   company-service      Empresas, membresías, roles, invitaciones, outbox
@@ -42,7 +41,7 @@ docs/                  Documentación de diseño
 | purchasing-service | 8087 | 50054 |
 | catalog-service | 8088 | 50055 |
 | billing-service | 8089 | 50056 |
-| config / eureka | 8081 / 8761 | — |
+| config-service | 8081 | — |
 | Keycloak / Mailpit / Kafka | 8080 / 8025 (SMTP 1025) / 9092 | — |
 
 ## Comandos

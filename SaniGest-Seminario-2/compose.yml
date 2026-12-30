@@ -92,7 +92,6 @@ services:
       - "127.0.0.1:${GATEWAY_PORT:-8082}:8082"
 
     environment:
-      EUREKA_URL: http://eureka-service:8761/eureka/
       CONFIG_SERVER_URL: http://config-service:8081
 
       COMPANY_GRPC_TARGET: company-service:50051
@@ -138,8 +137,6 @@ services:
     # must not prevent the gateway from starting.
     depends_on:
       config-service:
-        condition: service_healthy
-      eureka-service:
         condition: service_healthy
       redis:
         condition: service_started
@@ -203,29 +200,12 @@ services:
       start_period: 60s
     restart: unless-stopped
 
-  eureka-service:
-    build: ./services/eureka-service
-    ports:
-      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          wget -q -T 4 -O - http://127.0.0.1:8761/actuator/health/readiness
-          | grep -q '"status":"UP"'
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 60s
-    restart: unless-stopped
-
   company-service:
     build:
       context: .
       dockerfile: services/company-service/Dockerfile
     environment:
       CONFIG_SERVER_URL: http://config-service:8081
-      EUREKA_URL: http://eureka-service:8761/eureka/
       COMPANY_DB_URL: jdbc:postgresql://company-db:5432/sanigest_company
       COMPANY_DB_USERNAME: company
       # Redis cache (libraries/cache): fail-open, it blocks neither startup nor readiness.
@@ -273,8 +253,6 @@ services:
         condition: service_started
       config-service:
         condition: service_healthy
-      eureka-service:
-        condition: service_healthy
       keycloak:
         condition: service_started
       keycloak-provisioner:
@@ -313,7 +291,6 @@ services:
       dockerfile: services/user-service/Dockerfile
     environment:
       CONFIG_SERVER_URL: http://config-service:8081
-      EUREKA_URL: http://eureka-service:8761/eureka/
       USER_DB_URL: jdbc:postgresql://user-db:5432/sanigest_user
       USER_DB_USERNAME: user_service
       USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Define USER_DB_PASSWORD in .env}
@@ -334,8 +311,6 @@ services:
       user-db:
         condition: service_healthy
       config-service:
-        condition: service_healthy
-      eureka-service:
         condition: service_healthy
       keycloak:
         condition: service_started
@@ -376,7 +351,6 @@ services:
       dockerfile: services/customer-service/Dockerfile
     environment:
       CONFIG_SERVER_URL: http://config-service:8081
-      EUREKA_URL: http://eureka-service:8761/eureka/
       CUSTOMER_DB_URL: jdbc:postgresql://customer-db:5432/sanigest_customer
       CUSTOMER_DB_USERNAME: customer
       # Redis cache (libraries/cache): fail-open, it blocks neither startup nor readiness.
@@ -405,8 +379,6 @@ services:
       redis:
         condition: service_started
       config-service:
-        condition: service_healthy
-      eureka-service:
         condition: service_healthy
       user-service:
         condition: service_started
@@ -452,7 +424,6 @@ services:
       dockerfile: services/purchasing-service/Dockerfile
     environment:
       CONFIG_SERVER_URL: http://config-service:8081
-      EUREKA_URL: http://eureka-service:8761/eureka/
       PURCHASING_DB_URL: jdbc:postgresql://purchasing-db:5432/sanigest_purchasing
       PURCHASING_DB_USERNAME: purchasing
       # Suppliers' electronic invoices (docs/received-invoice-api.md).
@@ -493,8 +464,6 @@ services:
       redis:
         condition: service_started
       config-service:
-        condition: service_healthy
-      eureka-service:
         condition: service_healthy
       user-service:
         condition: service_started
@@ -542,7 +511,6 @@ services:
       dockerfile: services/billing-service/Dockerfile
     environment:
       CONFIG_SERVER_URL: http://config-service:8081
-      EUREKA_URL: http://eureka-service:8761/eureka/
       BILLING_DB_URL: jdbc:postgresql://billing-db:5432/sanigest_billing
       BILLING_DB_USERNAME: billing
       # Electronic invoicing (docs/electronic-invoicing.md).
@@ -585,8 +553,6 @@ services:
       redis:
         condition: service_started
       config-service:
-        condition: service_healthy
-      eureka-service:
         condition: service_healthy
       user-service:
         condition: service_started
@@ -637,7 +603,6 @@ services:
       dockerfile: services/catalog-service/Dockerfile
     environment:
       CONFIG_SERVER_URL: http://config-service:8081
-      EUREKA_URL: http://eureka-service:8761/eureka/
       CATALOG_DB_URL: jdbc:postgresql://catalog-db:5432/sanigest_catalog
       CATALOG_DB_USERNAME: catalog
       # Stock movements over Kafka (docs/stock-movements.md). No depends_on: the broker is not needed to start.
@@ -673,8 +638,6 @@ services:
       redis:
         condition: service_started
       config-service:
-        condition: service_healthy
-      eureka-service:
         condition: service_healthy
       user-service:
         condition: service_started
@@ -722,7 +685,6 @@ services:
       dockerfile: services/notification-service/Dockerfile
     environment:
       CONFIG_SERVER_URL: http://config-service:8081
-      EUREKA_URL: http://eureka-service:8761/eureka/
       NOTIFICATION_DB_URL: jdbc:postgresql://notification-db:5432/sanigest_notification
       NOTIFICATION_DB_USERNAME: notification_service
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Define NOTIFICATION_DB_PASSWORD in .env}
@@ -767,8 +729,6 @@ services:
       notification-db:
         condition: service_healthy
       config-service:
-        condition: service_healthy
-      eureka-service:
         condition: service_healthy
     # Liveness does not depend on PostgreSQL, Kafka or SMTP: a temporary outage does not cause a restart loop.
     healthcheck:

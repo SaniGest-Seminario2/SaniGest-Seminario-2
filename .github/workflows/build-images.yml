@@ -34,7 +34,7 @@ jobs:
         run: |
           source .github/scripts/log.sh
           if [ -z "$DOMAIN" ]; then
-            log_error "The repository variable SANIGEST_DOMAIN is missing (see docs/deploy-aws.md)"
+            log_error "The repository variable SANIGEST_DOMAIN is missing"
             exit 1
           fi
           log_ok "Domain: $DOMAIN"

@@ -29,15 +29,10 @@ spring:
           # RS256 only (Keycloak's asymmetric signature). An HS256/none token is rejected before validating claims.
           jws-algorithms: RS256
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
-
 # Without a JWT only GET /actuator/health, /health/liveness and /health/readiness (libraries/security); info
 # requires a JWT.
 # Liveness: only the internal state (a PostgreSQL outage does not cause restarts). Readiness: PostgreSQL.
-# Keycloak, Eureka and Config Server are left out: the JWKS is downloaded on demand and their outage does not
+# Keycloak and Config Server are left out: the JWKS is downloaded on demand and their outage does not
 # prevent operating.
 management:
   endpoints:

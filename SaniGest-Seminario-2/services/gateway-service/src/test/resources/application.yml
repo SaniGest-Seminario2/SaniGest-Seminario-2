@@ -4,9 +4,6 @@ spring:
   cloud:
     config:
       enabled: false
-eureka:
-  client:
-    enabled: false
 # Same as config-data/gateway-service.yml (Config Server is not used in the tests).
 management:
   endpoints:

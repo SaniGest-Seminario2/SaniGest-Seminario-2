@@ -178,7 +178,6 @@ class CompanyInvitationDeliveryE2ETest {
             .withEnv("SPRING_APPLICATION_NAME", "notification-service")
             .withEnv("SERVER_PORT", "8085")
             .withEnv("SPRING_CLOUD_CONFIG_ENABLED", "false")
-            .withEnv("EUREKA_CLIENT_ENABLED", "false")
             .withEnv("NOTIFICATION_DB_URL", "jdbc:postgresql://notification-db:5432/sanigest_notification")
             .withEnv("NOTIFICATION_DB_USERNAME", "notification_service")
             .withEnv("NOTIFICATION_DB_PASSWORD", NOTIFICATION_DB_PASSWORD)
@@ -377,7 +376,9 @@ class CompanyInvitationDeliveryE2ETest {
         await("closure recorded in Notification Service", () -> "1".equals(notificationQuery(
             "SELECT count(*) FROM invitation_closures WHERE invitation_id = '" + invitationId + "'")));
 
-        jdbc.update("UPDATE outbox_events SET next_attempt_at = now() " + delivery, invitationId.toString());
+        // One minute back: PostgreSQL's clock can be slightly ahead of this JVM's, and the publisher runs only once here.
+        jdbc.update("UPDATE outbox_events SET next_attempt_at = now() - interval '1 minute' " + delivery,
+            invitationId.toString());
         publisher.publishAvailableEvents();
         String byInvitation = " FROM notifications WHERE reference_id = '" + invitationId + "'";
         await("delivery recorded", () -> notificationQuery("SELECT status" + byInvitation) != null);

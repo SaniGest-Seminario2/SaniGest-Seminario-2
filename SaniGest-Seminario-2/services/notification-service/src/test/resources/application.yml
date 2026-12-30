@@ -1,5 +1,5 @@
-# Test configuration: it replaces src/main/resources/application.yml so as not to depend on Config Server
-# or Eureka. It reproduces what is needed from config-data/notification-service.yml.
+# Test configuration: it replaces src/main/resources/application.yml so as not to depend on Config Server.
+# It reproduces what is needed from config-data/notification-service.yml.
 spring:
   application:
     name: notification-service
@@ -32,9 +32,6 @@ spring:
           timeout: 10000
           writetimeout: 10000
         debug: false
-eureka:
-  client:
-    enabled: false
 management:
   endpoints:
     web:
