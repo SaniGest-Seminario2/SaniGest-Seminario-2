@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const css = readFileSync(new URL('./CompanySettingsTab.module.css', import.meta.url), 'utf8')
-const rule = (selector: string) => new RegExp(`\\n${selector.replace(/[.[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+const rule = (selector: string) => new RegExp(`\\n${selector.replace(/[\\.[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
 
 describe('Configuración: estilos de la maqueta', () => {
   it('el formulario va en una sola columna (`.form-grid` sin columnas)', () => {

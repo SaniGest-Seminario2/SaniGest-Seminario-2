@@ -269,6 +269,18 @@ class SmtpEmailSenderTest {
             .tag("errorCategory", "INVALID_EMAIL_CONTENT").tag("disposition", "PERMANENT").counter().count());
     }
 
+    @Test
+    void t16AcceptsCommentsBeforeTheHtmlTagAndRejectsAnUnclosedOne() {
+        for (String start : List.of("<html>", " \n<!doctype HTML>\n<!-- a\n - b --> <!----><HTML lang=\"es\">", "<!-- <html> --><html>")) {
+            assertDoesNotThrow(() -> SmtpEmailSender.requireContent(start + "</html>", TEXT), start);
+        }
+        String many = "<!-- a -->".repeat(20_000);
+        assertDoesNotThrow(() -> SmtpEmailSender.requireContent(many + "<html></html>", TEXT));
+        for (String start : List.of("<!-- <html>", many + "<!-- <html>", "<!-- a --> texto <html>", "<htmlx>")) {
+            assertFailure(MailDeliveryFailure.INVALID_EMAIL_CONTENT, () -> SmtpEmailSender.requireContent(start, TEXT), "contenido");
+        }
+    }
+
     // ---------- 17-18: configuration ----------
 
     @Test

@@ -80,8 +80,8 @@ public class SmtpEmailSender implements EmailSender {
      */
     private static final Pattern FORBIDDEN_IN_RECIPIENT =
         Pattern.compile("[\\p{Cc}\\p{Z}\\s,;:<>()\\[\\]\"\\\\\\u2028\\u2029]");
-    private static final Pattern HTML_START = Pattern.compile("^(?:<!doctype html[^>]*>\\s*)?(?:<!--.*?-->\\s*)*<html[\\s>]",
-        Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern DOCTYPE = Pattern.compile("<!doctype html[^>]*>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HTML_TAG = Pattern.compile("<html[\\s>]", Pattern.CASE_INSENSITIVE);
 
     private final JavaMailSender mailSender;
     private final NotificationMailProperties properties;
@@ -199,9 +199,31 @@ public class SmtpEmailSender implements EmailSender {
         if (html == null || text == null || html.isBlank() || text.isBlank()
             || html.length() > MAX_BODY_LENGTH || text.length() > MAX_BODY_LENGTH
             || html.indexOf('\0') >= 0 || text.indexOf('\0') >= 0
-            || !HTML_START.matcher(html.stripLeading()).lookingAt()) {
+            || !startsAsHtml(html)) {
             throw new MailDeliveryException(MailDeliveryFailure.INVALID_EMAIL_CONTENT);
         }
+    }
+
+    /**
+     * Optional doctype, any number of comments and {@code <html>}. The comments are skipped one by one: a single
+     * expression for all of them could take exponential time.
+     */
+    private static boolean startsAsHtml(String html) {
+        String rest = html.stripLeading();
+        var doctype = DOCTYPE.matcher(rest);
+        int at = skipSpaces(rest, doctype.lookingAt() ? doctype.end() : 0);
+        while (rest.startsWith("<!--", at)) {
+            int end = rest.indexOf("-->", at + 4);
+            if (end < 0) return false;
+            at = skipSpaces(rest, end + 3);
+        }
+        return HTML_TAG.matcher(rest).region(at, rest.length()).lookingAt();
+    }
+
+    private static int skipSpaces(String text, int from) {
+        int at = from;
+        while (at < text.length() && Character.isWhitespace(text.charAt(at))) at++;
+        return at;
     }
 
     // ---------- MIME message ----------
