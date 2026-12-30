@@ -1,20 +1,20 @@
-# Punto de venta (`/pos`)
+# Point of sale (`/pos`)
 
-No tiene API propia: una venta es una factura `ISSUED`, `CASH` o `CREDIT` (fiada), de billing-service (`docs/invoice-api.md` del backend), así que
-hereda NCF o e-NCF, existencias, cuenta de dinero y turno de caja. Exige lo mismo que crear facturas: lo usan OWNER, ADMIN,
-BILLER y SELLER (vendedor de mostrador, que además cobra en su turno). CASHIER no entra (segregación de funciones,
+It has no API of its own: a sale is an `ISSUED` invoice, `CASH` or `CREDIT` (sold on credit), from billing-service (the backend's `docs/invoice-api.md`), so it
+inherits the NCF or e-NCF, stock, money account and cash register shift. It requires the same as creating invoices: it is used by OWNER, ADMIN,
+BILLER and SELLER (counter salesperson, who also takes payments in their shift). CASHIER has no access (segregation of duties,
 `docs/company-rbac.md`).
 
-- **Lector**: escribe como un teclado y termina en Enter. Se busca primero por código exacto (`GET /products?code=`); si no
-  hay ninguno, por texto (`q`). El código de barras no es único: con varios, elige quien vende.
-- **Cobrar solo con el botón**: Enter en "Recibido" no envía nada, para que un código leído ahí no emita una factura.
-- **Consumidor final**: la factura exige un cliente. Se usa la ficha con ese nombre, que se crea en la primera venta con la
-  importación de clientes, porque esta no duplica nombres.
-- **Sin respuesta (504)**: la venta queda bloqueada hasta reintentar con el mismo cuerpo y la misma `Idempotency-Key`.
-- **Recibido y cambio** no se guardan: solo salen en el recibo impreso al vender.
-- **Recibo** (`features/invoices/Receipt.tsx`, `shared/lib/printReceipt.ts`): imprime el navegador, sin ESC/POS. No abre el cajón
-  de dinero ni corta el papel por su cuenta: eso lo decide el controlador de la impresora.
-- **Fiar** (`CreditSaleDialog.tsx`): factura `CREDIT`. Exige un cliente que no sea «Consumidor final»; el alta rápida usa la
-  importación, que no repite nombres. La deuda se cobra por factura en `/cash`.
-- **Cuenta**: se propone la última usada con cada medio (`model/lastAccounts.ts`, en el navegador y por empresa).
-- **Fuera**: descuentos, abonar varias facturas de una vez, varios medios de pago en una venta y los comprobantes B14 y B15.
+- **Scanner**: it types like a keyboard and ends with Enter. The exact code is searched first (`GET /products?code=`); if there
+  is none, by text (`q`). The barcode is not unique: with several matches, the salesperson chooses.
+- **Charge only with the button**: Enter in "Received" sends nothing, so that a code scanned there does not issue an invoice.
+- **Final consumer**: the invoice requires a customer. The record named "Consumidor final" is used; it is created on the first sale with the
+  customer import, because the import does not duplicate names.
+- **No response (504)**: the sale stays locked until it is retried with the same body and the same `Idempotency-Key`.
+- **Amount received and change** are not stored: they only appear on the receipt printed at the time of the sale.
+- **Receipt** (`features/invoices/Receipt.tsx`, `shared/lib/printReceipt.ts`): the browser prints it, without ESC/POS. It does not open the
+  cash drawer or cut the paper by itself: the printer's driver decides that.
+- **Selling on credit** (`CreditSaleDialog.tsx`): a `CREDIT` invoice. It requires a customer other than "Consumidor final"; quick creation uses the
+  import, which does not repeat names. The debt is collected per invoice in `/cash`.
+- **Account**: the last one used with each payment method is suggested (`model/lastAccounts.ts`, in the browser and per company).
+- **Out of scope**: discounts, paying several invoices at once, several payment methods in one sale, and B14 and B15 receipts.

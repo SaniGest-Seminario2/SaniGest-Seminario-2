@@ -1,3 +1,3 @@
-# Contrato gRPC de usuarios
+# User gRPC contract
 
-El archivo `src/main/proto/user.proto` define el servicio y los mensajes compartidos de usuarios. Maven genera las clases Java y los stubs durante `generate-sources`.
+The file `src/main/proto/user.proto` defines the shared user service and messages. Maven generates the Java classes and the stubs during `generate-sources`.

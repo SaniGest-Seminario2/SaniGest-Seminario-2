@@ -1,13 +1,13 @@
-# Contrato gRPC de clientes
+# Customer gRPC contract
 
-`src/main/proto/customer.proto` define el servicio `sanigest.customer.v1.CustomerService` que implementa
-customer-service y consume el gateway. Maven genera las clases Java y los stubs durante `generate-sources`; no se
-editan a mano.
+`src/main/proto/customer.proto` defines the `sanigest.customer.v1.CustomerService` service, implemented by
+customer-service and consumed by the gateway. Maven generates the Java classes and the stubs during `generate-sources`;
+they are not edited by hand.
 
-Después de cambiar el `.proto`:
+After changing the `.proto`:
 
 ```sh
 mvn -pl libraries/customer-contract install -DskipTests
 ```
 
-Los mensajes con datos personales están marcados como `SENSIBLE`: no se registran ni se usa su `toString()`.
+The messages with personal data are marked as `SENSITIVE`: they are not logged and their `toString()` is not used.

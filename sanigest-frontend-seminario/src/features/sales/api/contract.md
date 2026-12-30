@@ -1,40 +1,40 @@
-# Ventas: contrato
+# Sales: contract
 
-**Contrato oficial**: `docs/sale-api.md` del backend (SaniGest-Seminario-2). Manda sobre este archivo.
-Referencias: `SaleGatewayController.java`, `libraries/billing-contract/.../sale.proto` y `CompanyRolePermissions.java`.
+**Official contract**: the backend's `docs/sale-api.md` (SaniGest-Seminario-2). It takes precedence over this file.
+References: `SaleGatewayController.java`, `libraries/billing-contract/.../sale.proto` and `CompanyRolePermissions.java`.
 
-Las pantallas van contra billing-service (`VITE_FEATURE_SALES=true`, `VITE_MOCK_SALES=false`). `src/mocks/sales.ts`
-simula el contrato oficial para los tests (y, con `VITE_MOCK_SALES=true`, en el navegador). Si el backend cambia,
-actualizar `model/types.ts`, el mock y estas notas en el mismo PR.
+The screens go against billing-service (`VITE_FEATURE_SALES=true`, `VITE_MOCK_SALES=false`). `src/mocks/sales.ts`
+simulates the official contract for the tests (and, with `VITE_MOCK_SALES=true`, in the browser). If the backend changes,
+update `model/types.ts`, the mock and these notes in the same PR.
 
-- `GET /companies/{id}/sales`: facturas emitidas (nunca borradores) con `search`, `from`/`to` sobre `issueDate`,
-  `paymentCondition`, `paymentStatus`, `customerId`, `sort` (`-issueDate`, `issueDate`, `-total`), `page` y `size`
-  (≤ 100). `summary` sobre todo el filtro: `total`, `cash`, `credit`, `count`, `averageTicket` (HALF_UP) y
+- `GET /companies/{id}/sales`: issued invoices (never drafts) with `search`, `from`/`to` over `issueDate`,
+  `paymentCondition`, `paymentStatus`, `customerId`, `sort` (`-issueDate`, `issueDate`, `-total`), `page` and `size`
+  (≤ 100). `summary` over the whole filter: `total`, `cash`, `credit`, `count`, `averageTicket` (HALF_UP) and
   `outstanding`.
-- `GET /companies/{id}/sales/{invoiceId}`: una fila; 404 si no existe, es borrador o de otra empresa.
-- Permiso: `SALES_READ`.
+- `GET /companies/{id}/sales/{invoiceId}`: one row; 404 if it does not exist, is a draft or belongs to another company.
+- Permission: `SALES_READ`.
 
-## Notas del frontend
+## Frontend notes
 
-- **Acceso** (`model/salesAccess.ts`): flag + `SALES_READ` para el menú (antes de Facturación) y la ruta (sin él,
-  "Sin acceso"). "Ver detalle" abre `/invoices/:id` solo con `INVOICES_READ` y sin el mock; la ficha muestra
-  "Volver a ventas" con los filtros.
-  Si no, "Ver detalle" abre la ficha propia de la venta (`/sales/:invoiceId`, `SaleDetailPage.tsx`): cabecera e
-  importes en `DetailList`, sin líneas, con "Volver a ventas" conservando los filtros. Sin `INVOICES_READ`, "Ver factura"
-  se oculta; con el mock, aparece deshabilitado.
-- **Filtros en la URL**: `q` (al API como `search`, con debounce), `from`, `to`, `paymentCondition`, `paymentStatus`,
-  `customerId` y `page`. Sin `from` ni `to`, el período es el mes en curso; el selector rápido (Hoy, Esta semana,
-  Este mes, Mes anterior, Este año) escribe ambos. La semana va de lunes a domingo; los límites se calculan en
+- **Access** (`model/salesAccess.ts`): flag + `SALES_READ` for the menu (before Invoices) and the route (without it,
+  "No access"). "View details" opens `/invoices/:id` only with `INVOICES_READ` and without the mock; the record shows
+  "Back to sales" with the filters.
+  Otherwise, "View details" opens the sale's own record (`/sales/:invoiceId`, `SaleDetailPage.tsx`): header and
+  amounts in a `DetailList`, without lines, with "Back to sales" keeping the filters. Without `INVOICES_READ`, "View invoice"
+  is hidden; with the mock, it appears disabled.
+- **Filters in the URL**: `q` (sent to the API as `search`, with debounce), `from`, `to`, `paymentCondition`, `paymentStatus`,
+  `customerId` and `page`. Without `from` or `to`, the period is the current month; the quick selector (today, this week,
+  this month, last month, this year) sets both. The week runs from Monday to Sunday; the limits are calculated in
   `America/Santo_Domingo` (`model/period.ts`).
-- **Indicadores**: siempre el `summary` del servidor; el cliente no suma filas.
-- **Exportar CSV** (`model/csv.ts`): recorre las páginas con `size=100` hasta 5.000 filas; si el filtro tiene más,
-  avisa y pide acotar el período. `;`, BOM UTF-8, comillas duplicadas y fórmulas neutralizadas (`=`, `+`, `-`, `@`
-  al inicio → `'`). Importes como decimales sin formato; fechas ISO.
-- **Mock autónomo** (solo tests o `VITE_MOCK_SALES=true`): 30 ventas propias (`FAC-95xxxx`) en los últimos 3 meses, con clientes repetidos del mock de
-  clientes; fecha inyectable (`createSalesHandlers({ now })`). Con el mock se muestra "Datos de prueba" y no se navega
-  a `/invoices`.
+- **Indicators**: always the server's `summary`; the client does not add up rows.
+- **Export CSV** (`model/csv.ts`): goes through the pages with `size=100` up to 5,000 rows; if the filter has more,
+  it warns and asks to narrow the period. `;`, UTF-8 BOM, doubled quotes and neutralized formulas (`=`, `+`, `-`, `@`
+  at the start → `'`). Amounts as unformatted decimals; ISO dates.
+- **Self-contained mock** (tests only or `VITE_MOCK_SALES=true`): 30 sales of its own (`FAC-95xxxx`) in the last 3 months, with repeated customers from the
+  customers mock; injectable date (`createSalesHandlers({ now })`). With the mock, "Test data" is shown and there is no navigation
+  to `/invoices`.
 
-## Pendiente en el backend
+## Pending in the backend
 
-- Exportación en el servidor (`GET /sales/export`, `text/csv` en streaming), sin el tope de 5.000 filas del cliente;
-  con `REPORTS_EXPORT` o `SALES_READ`, a decidir.
+- Export on the server (`GET /sales/export`, streamed `text/csv`), without the client's limit of 5,000 rows;
+  with `REPORTS_EXPORT` or `SALES_READ`, to be decided.

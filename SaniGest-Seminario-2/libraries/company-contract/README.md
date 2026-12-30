@@ -1,15 +1,15 @@
-# Contrato gRPC de empresas
+# Company gRPC contract
 
-El archivo `src/main/proto/company.proto` define los mensajes y el servicio compartidos. Maven genera las clases Java y los stubs durante `generate-sources`; no se editan manualmente.
+The file `src/main/proto/company.proto` defines the shared messages and service. Maven generates the Java classes and the stubs during `generate-sources`; they are not edited by hand.
 
-Para trabajar desde el repositorio completo, importe el `pom.xml` de la ra?z en el IDE como proyecto Maven. Desde la ra?z puede generar el contrato y compilar company-service y sus bibliotecas con:
+To work from the full repository, import the root `pom.xml` into the IDE as a Maven project. From the root you can generate the contract and compile company-service and its libraries with:
 
 ```sh
 mvn -pl services/company-service -am test
 ```
 
-Para el gateway use `mvn -pl services/gateway-service -am test`. El proyecto ra?z permite a Maven resolver los m?dulos locales en orden. Si el IDE ya estaba abierto, actualice los proyectos Maven; en VS Code ejecute **Java: Clean Java Language Server Workspace** si persisten los diagn?sticos antiguos y vuelva a importar el proyecto. La generaci?n requiere Java 21 y acceso a los artefactos Maven de protoc y gRPC.
+For the gateway use `mvn -pl services/gateway-service -am test`. The root project lets Maven resolve the local modules in order. If the IDE was already open, update the Maven projects; in VS Code run **Java: Clean Java Language Server Workspace** if the old diagnostics persist and import the project again. Generation requires Java 21 and access to the protoc and gRPC Maven artifacts.
 
-Si se compila un servicio aislado con `mvn -f services/company-service/pom.xml`, instale primero sus bibliotecas en el mismo repositorio local de Maven que utilice el IDE. Si se utiliza `-Dmaven.repo.local`, configure esa misma ubicaci?n en el IDE; una cach? distinta no comparte los artefactos instalados.
+If a single service is compiled with `mvn -f services/company-service/pom.xml`, first install its libraries in the same local Maven repository the IDE uses. If `-Dmaven.repo.local` is used, configure that same location in the IDE; a different cache does not share the installed artifacts.
 
-El IDE no ejecuta protoc. Después de cambiar un `.proto`, o si el IDE no encuentra las clases generadas, ejecute `mvn -pl libraries/company-contract,libraries/user-contract install -DskipTests` y luego **Java: Rebuild Projects**.
+The IDE does not run protoc. After changing a `.proto`, or if the IDE does not find the generated classes, run `mvn -pl libraries/company-contract,libraries/user-contract install -DskipTests` and then **Java: Rebuild Projects**.
