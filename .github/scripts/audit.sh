@@ -11,7 +11,7 @@ title=$1 tool=$2 dir=$3
 report=$(mktemp)
 trap 'rm -f "$report"' EXIT
 
-log_title "Dependencias · $title"
+log_title "Dependencies · $title"
 code=0
 case "$tool" in
   osv)
@@ -19,25 +19,25 @@ case "$tool" in
       scan source -r /audit --format markdown > "$report" || code=$?
     ;;
   pip) pip-audit --progress-spinner off --format markdown "$dir" > "$report" || code=$? ;;
-  *) log_error "Herramienta desconocida: $tool"; exit 2 ;;
+  *) log_error "Unknown tool: $tool"; exit 2 ;;
 esac
 cat "$report"
 
 # Both tools use 1 for "there are vulnerabilities". pip-audit also uses it when it fails, but then there is no table.
 if [ "$code" -eq 0 ]; then
-  log_ok "Sin vulnerabilidades conocidas"
-  summary "### ✅ $title: sin vulnerabilidades conocidas"
+  log_ok "No known vulnerabilities"
+  summary "### ✅ $title: no known vulnerabilities"
 elif [ "$code" -eq 1 ] && grep -q '^|' "$report"; then
-  summary "### ⚠️ $title: dependencias con vulnerabilidades conocidas"
+  summary "### ⚠️ $title: dependencies with known vulnerabilities"
   summary ""
   summary "$(cat "$report")"
   if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
-    log_warn "$title: hay dependencias con vulnerabilidades conocidas (detalle en el resumen)"
+    log_warn "$title: dependencies with known vulnerabilities (details in the summary)"
   else
-    log_error "$title: hay dependencias con vulnerabilidades conocidas (detalle en el resumen)"
+    log_error "$title: dependencies with known vulnerabilities (details in the summary)"
     exit 1
   fi
 else
-  log_error "$title: la herramienta de análisis falló (código $code)"
+  log_error "$title: the scanning tool failed (exit code $code)"
   exit 1
 fi

@@ -1,28 +1,28 @@
 name: Python service checks
-description: Instala, genera el código gRPC, revisa y prueba un servicio Python del monorepo
+description: Installs, generates the gRPC code, lints and tests a Python service of the monorepo
 inputs:
   service:
-    description: Carpeta dentro de SaniGest-Seminario-2/services
+    description: Folder inside SaniGest-Seminario-2/services
     required: true
   images:
-    description: Imágenes que usan las pruebas con Testcontainers, separadas por espacios
+    description: Images used by the Testcontainers tests, separated by spaces
     default: ""
 runs:
   using: composite
   steps:
-    - name: Configurar Python 3.12
+    - name: Set up Python 3.12
       uses: actions/setup-python@v6
       with:
         python-version: "3.12"
         cache: pip
         cache-dependency-path: SaniGest-Seminario-2/services/${{ inputs.service }}/pyproject.toml
 
-    - name: Instalar dependencias
+    - name: Install dependencies
       shell: bash
       working-directory: SaniGest-Seminario-2/services/${{ inputs.service }}
       run: pip install -e ".[dev]"
 
-    - name: Generar el código gRPC
+    - name: Generate the gRPC code
       shell: bash
       working-directory: SaniGest-Seminario-2/services/${{ inputs.service }}
       run: python scripts/generate_grpc.py
@@ -32,7 +32,7 @@ runs:
       working-directory: SaniGest-Seminario-2/services/${{ inputs.service }}
       run: ruff check .
 
-    - name: Descargar las imágenes de Testcontainers
+    - name: Pull the Testcontainers images
       if: ${{ inputs.images != '' }}
       shell: bash
       env:
@@ -41,14 +41,14 @@ runs:
         read -ra images <<< "$IMAGES"
         bash .github/scripts/pull-images.sh "${images[@]}"
 
-    - name: Pruebas
+    - name: Tests
       shell: bash
       working-directory: SaniGest-Seminario-2/services/${{ inputs.service }}
       env:
         REPORT: ${{ runner.temp }}/${{ inputs.service }}.xml
       run: pytest -v --junitxml="$REPORT"
 
-    - name: Resumen de las pruebas
+    - name: Test summary
       if: ${{ !cancelled() }}
       shell: bash
       env:

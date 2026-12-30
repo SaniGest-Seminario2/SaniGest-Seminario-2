@@ -28,6 +28,6 @@ elif [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
     | map(del(.dir))' <<< "$images")
 fi
 
-log_title "Imágenes a construir"
+log_title "Images to build"
 jq -r '.[].name' <<< "$images" | while IFS= read -r name; do log_ok "$name"; done
 echo "matrix=$images" >> "${GITHUB_OUTPUT:-/dev/null}"
