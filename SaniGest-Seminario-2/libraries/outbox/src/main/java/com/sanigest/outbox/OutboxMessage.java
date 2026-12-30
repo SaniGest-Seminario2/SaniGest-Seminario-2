@@ -35,19 +35,19 @@ public record OutboxMessage(
         text(partitionKey, "partitionKey", 200);
         Objects.requireNonNull(payload, "payload");
         if (eventVersion < 1) {
-            throw new IllegalArgumentException("eventVersion debe ser positivo");
+            throw new IllegalArgumentException("eventVersion must be positive");
         }
         if (topic == null || !TOPIC_NAME.matcher(topic).matches()) {
-            throw new IllegalArgumentException("topic no es un nombre de topic válido");
+            throw new IllegalArgumentException("topic is not a valid topic name");
         }
         if (!eventId.toString().equals(payload.id())) {
-            throw new IllegalArgumentException("El id del payload no coincide con eventId");
+            throw new IllegalArgumentException("The payload id does not match eventId");
         }
     }
 
     private static void text(String value, String name, int max) {
         if (value == null || value.isBlank() || value.length() > max) {
-            throw new IllegalArgumentException(name + " es obligatorio y admite hasta " + max + " caracteres");
+            throw new IllegalArgumentException(name + " is required and allows up to " + max + " characters");
         }
     }
 

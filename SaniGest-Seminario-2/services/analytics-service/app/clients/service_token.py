@@ -46,7 +46,7 @@ class ServiceTokenProvider:
                 body = response.json()
                 token, expires_in = body["access_token"], int(body.get("expires_in", 60))
             except (httpx.HTTPError, KeyError, ValueError) as e:
-                raise ServiceTokenError(f"No se pudo obtener la credencial de servicio ({type(e).__name__})") from None
+                raise ServiceTokenError(f"Could not obtain the service credential ({type(e).__name__})") from None
             self._token = token
             self._expires_at = time.monotonic() + max(expires_in - _RENEW_BEFORE_SECONDS, 1)
             return token

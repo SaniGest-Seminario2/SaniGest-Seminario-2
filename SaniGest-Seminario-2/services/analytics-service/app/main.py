@@ -46,7 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         server, port = create_server(AnalyticsServicer(settings, pool, permissions),
                                      AuthenticationInterceptor(TokenValidator(settings)), settings.grpc_port)
         await server.start()
-        log.info("gRPC escuchando en el puerto %s", port)
+        log.info("gRPC listening on port %s", port)
 
         consumer = EventConsumer(settings, pool)
         if settings.kafka_enabled:

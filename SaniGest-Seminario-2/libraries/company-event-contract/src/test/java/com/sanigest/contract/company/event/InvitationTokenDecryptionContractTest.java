@@ -162,7 +162,7 @@ class InvitationTokenDecryptionContractTest {
         assertEquals(expected, e.reason());
         assertFalse(e.getMessage().contains(KAT_TOKEN));
         assertFalse(e.getMessage().contains(token.ciphertext().isEmpty() ? "\u0000" : token.ciphertext()));
-        assertNull(e.getCause(), "sin causa que pueda acabar en un log");
+        assertNull(e.getCause(), "no cause that could end up in a log");
     }
 
     private static EncryptedInvitationToken with(String algorithm, String nonce, String ciphertext) {

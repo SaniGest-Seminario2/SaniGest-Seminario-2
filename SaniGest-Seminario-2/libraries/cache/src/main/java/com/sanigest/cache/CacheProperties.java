@@ -14,7 +14,7 @@ public record CacheProperties(
 
     public CacheProperties {
         if (keyPrefix == null || keyPrefix.isBlank() || !keyPrefix.matches("[a-z0-9-]+")) {
-            throw new IllegalArgumentException("sanigest.cache.key-prefix debe ser [a-z0-9-]+");
+            throw new IllegalArgumentException("sanigest.cache.key-prefix must be [a-z0-9-]+");
         }
     }
 }

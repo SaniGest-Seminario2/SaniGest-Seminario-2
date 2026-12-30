@@ -1,4 +1,4 @@
--- SaniGest - Datos de prueba
+-- SaniGest - Test data
 \c sanigest_user
 INSERT INTO users (id, identity_issuer, identity_subject, first_name, last_name, email,
                    phone, email_verified, status, created_at, updated_at)

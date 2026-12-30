@@ -20,7 +20,7 @@ class CompanyRolePermissionsTest {
     @ParameterizedTest
     @EnumSource(CompanyRole.class)
     void everyRoleHasAnExplicitNonEmptyPolicy(CompanyRole role) {
-        assertFalse(CompanyRolePermissions.getPermissions(role).isEmpty(), role + " sin política");
+        assertFalse(CompanyRolePermissions.getPermissions(role).isEmpty(), role + " without a policy");
         assertTrue(CompanyRolePermissions.hasPermission(role, COMPANY_READ));
     }
 

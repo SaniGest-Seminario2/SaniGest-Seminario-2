@@ -104,7 +104,7 @@ class OutboxConfigurationTest {
             assertFalse(error.getMessage().contains("secreto-valor"));
         }
         assertThrows(IllegalArgumentException.class, () -> producer(S5, S5, 5), "delivery < request + linger");
-        assertThrows(IllegalArgumentException.class, () -> producer(S5, Duration.ofSeconds(10), 6), "idempotencia exige <= 5");
+        assertThrows(IllegalArgumentException.class, () -> producer(S5, Duration.ofSeconds(10), 6), "idempotence requires <= 5");
         assertThrows(IllegalArgumentException.class, () -> new CompanyKafkaProperties(" ", "company-service", S5,
             producer(S5, Duration.ofSeconds(10), 5), null));
     }
@@ -127,7 +127,7 @@ class OutboxConfigurationTest {
         assertNull(throttle.admit("broker"));
         assertEquals(0, throttle.admit("otra-clave"));
         clock.advance(Duration.ofMinutes(1));
-        assertEquals(2, throttle.admit("broker"), "informa las repeticiones omitidas");
+        assertEquals(2, throttle.admit("broker"), "reports the skipped repetitions");
         assertNull(throttle.admit("broker"));
     }
 

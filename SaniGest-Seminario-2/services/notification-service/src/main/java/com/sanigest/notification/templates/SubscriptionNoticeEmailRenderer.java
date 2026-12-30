@@ -84,7 +84,7 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
             return email;
         } catch (NotificationRenderingException e) {
             metrics.failure(supportedType().name(), e.failure(), Duration.ofNanos(System.nanoTime() - start));
-            log.warn("Correo de suscripción no preparado: notificationId={}, reason={}", notification.notificationId(),
+            log.warn("Subscription email not prepared: notificationId={}, reason={}", notification.notificationId(),
                 e.failure());
             throw e;
         }
@@ -163,7 +163,7 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
                 "La tarjeta fue rechazada. Lo volveremos a intentar, pero puedes pagar ahora con otra tarjeta. Si no se "
                     + "completa el pago antes del " + date + ", la empresa quedará en solo lectura.", "Pagar ahora",
                 "Fecha límite para pagar");
-            case SUPPORT_REQUEST -> throw new IllegalArgumentException("No es un aviso para la empresa");
+            case SUPPORT_REQUEST -> throw new IllegalArgumentException("It is not a notice for the company");
         };
     }
 
@@ -186,7 +186,7 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
             case RENEWAL_DECLINED -> new Copy("We couldn’t renew the plan for " + company, "We couldn’t charge the renewal",
                 "The card was declined. We’ll try again, but you can pay now with another card. If the payment isn’t "
                     + "completed before " + date + ", the company becomes read-only.", "Pay now", "Payment deadline");
-            case SUPPORT_REQUEST -> throw new IllegalArgumentException("No es un aviso para la empresa");
+            case SUPPORT_REQUEST -> throw new IllegalArgumentException("It is not a notice for the company");
         };
     }
 

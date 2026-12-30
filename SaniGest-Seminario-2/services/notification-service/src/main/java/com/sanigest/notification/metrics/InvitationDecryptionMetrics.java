@@ -29,7 +29,7 @@ public class InvitationDecryptionMetrics {
     public InvitationDecryptionMetrics(MeterRegistry registry) {
         this.registry = registry;
         this.success = Counter.builder("sanigest.notification.decryption.success")
-            .description("Tokens de invitación recuperados").register(registry);
+            .description("Invitation tokens recovered").register(registry);
     }
 
     public void success(Duration duration) {
@@ -39,7 +39,7 @@ public class InvitationDecryptionMetrics {
 
     public void failure(DecryptionFailure failure, Duration duration) {
         Counter.builder("sanigest.notification.decryption.failure")
-            .description("Tokens de invitación no recuperados")
+            .description("Invitation tokens not recovered")
             .tag("reason", failure.name())
             .tag("category", failure.category().name())
             .register(registry).increment();

@@ -180,8 +180,8 @@ class NotificationClaimIntegrationTest {
         assertEquals(p.notificationId(), c.notificationId());
         assertEquals(1, c.attempts());
         assertFalse(c.reclaimedAfterLeaseExpiry());
-        assertTrue(hasProtectedData(p.notificationId()), "el material sigue disponible para el envío");
-        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "con lease vigente no se reclama otra vez");
+        assertTrue(hasProtectedData(p.notificationId()), "the material stays available for sending");
+        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "with a current lease it is not claimed again");
     }
 
     // ---------- TC-02 ----------
@@ -201,11 +201,11 @@ class NotificationClaimIntegrationTest {
                 return claimed; // commit on exit
             }));
             assertTrue(locked.await(10, TimeUnit.SECONDS));
-            assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "SKIP LOCKED: la fila bloqueada se salta");
+            assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "SKIP LOCKED: the locked row is skipped");
             release.countDown();
             assertEquals(1, a.get(10, TimeUnit.SECONDS).size());
             assertEquals("worker-b", row(p.notificationId()).get("locked_by"));
-            assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "tras el commit, el lease vigente la protege");
+            assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "after the commit, the current lease protects it");
         } finally {
             pool.shutdownNow();
         }
@@ -245,9 +245,9 @@ class NotificationClaimIntegrationTest {
                     claimIds.add(c.claimId());
                 }
             }
-            assertEquals(total, all.size(), "todas reclamadas exactamente una vez");
-            assertEquals(total, new HashSet<>(all).size(), "ninguna duplicada");
-            assertEquals(total, claimIds.size(), "claimId único por reclamación");
+            assertEquals(total, all.size(), "all claimed exactly once");
+            assertEquals(total, new HashSet<>(all).size(), "none duplicated");
+            assertEquals(total, claimIds.size(), "unique claimId per claim");
             assertEquals(total, jdbc.queryForObject(
                 "SELECT count(*) FROM notifications WHERE status = 'PROCESSING' AND attempts = 1", Integer.class));
         } finally {
@@ -278,7 +278,7 @@ class NotificationClaimIntegrationTest {
         assertEquals("PROCESSING", r.get("status"));
         assertEquals(second.claimId(), r.get("claim_id"));
         assertTrue(hasProtectedData(p.notificationId()));
-        assertTrue(state.markDeliveryStarted(p.notificationId(), second.claimId()), "la reclamación vigente sí puede");
+        assertTrue(state.markDeliveryStarted(p.notificationId(), second.claimId()), "the current claim can");
     }
 
     // ---------- TC-04 / TC-10 ----------
@@ -300,16 +300,16 @@ class NotificationClaimIntegrationTest {
         assertNull(r.get("locked_until"));
         assertNull(r.get("claim_id"));
         assertNull(r.get("last_error_code"));
-        assertNotNull(r.get("delivery_started_at"), "trazabilidad del envío");
-        assertFalse(hasProtectedData(p.notificationId()), "material cifrado eliminado en la misma transacción");
+        assertNotNull(r.get("delivery_started_at"), "sending traceability");
+        assertFalse(hasProtectedData(p.notificationId()), "encrypted material removed in the same transaction");
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM notification_payloads WHERE template_data IS NOT NULL",
-            Integer.class), "los datos de plantilla y la fila se conservan");
+            Integer.class), "the template data and the row are kept");
 
         // TC-10
         CLOCK.advance(Duration.ofDays(30));
         claims.recoverAbandoned();
         assertTrue(claims.claimAvailableNotifications(5).isEmpty());
-        assertEquals("SENT", status(p.notificationId()), "SENT nunca vuelve a PENDING ni pasa a EXPIRED");
+        assertEquals("SENT", status(p.notificationId()), "SENT never goes back to PENDING nor moves to EXPIRED");
         assertFalse(state.scheduleRetry(p.notificationId(), c.claimId(), CLOCK.instant(), "X", false));
         assertEquals("SENT", status(p.notificationId()));
     }
@@ -326,10 +326,10 @@ class NotificationClaimIntegrationTest {
         assertThrows(DataAccessResourceFailureException.class, () -> state.markSent(p.notificationId(), c.claimId(), accepted()));
 
         Map<String, Object> r = row(p.notificationId());
-        assertEquals("PROCESSING", r.get("status"), "SENT revertido junto con la limpieza");
+        assertEquals("PROCESSING", r.get("status"), "SENT rolled back together with the cleanup");
         assertNull(r.get("sent_at"));
         assertEquals(c.claimId(), r.get("claim_id"));
-        assertTrue(hasProtectedData(p.notificationId()), "material intacto: nada se confirmó a medias");
+        assertTrue(hasProtectedData(p.notificationId()), "material intact: nothing was half committed");
         // PostgreSQL's rollback does not undo the accepted email: when the lease expires it becomes DELIVERY_UNKNOWN.
         reset(payloads);
         expireLease();
@@ -354,12 +354,12 @@ class NotificationClaimIntegrationTest {
         assertEquals("MAIL_CONNECTION_FAILED", r.get("last_error_code"));
         assertNull(r.get("claim_id"));
         assertNull(r.get("locked_until"));
-        assertNull(r.get("delivery_started_at"), "no aceptación cierta: se reinicia el marcador");
-        assertTrue(hasProtectedData(p.notificationId()), "disponible para el próximo intento");
+        assertNull(r.get("delivery_started_at"), "certain non-acceptance: the marker is reset");
+        assertTrue(hasProtectedData(p.notificationId()), "available for the next attempt");
 
-        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "respeta next_attempt_at");
+        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "respects next_attempt_at");
         CLOCK.advance(Duration.ofSeconds(5));
-        assertEquals(2, claimOne().attempts(), "un intento por reclamación, sin doble incremento");
+        assertEquals(2, claimOne().attempts(), "one attempt per claim, no double increment");
     }
 
     @Test
@@ -379,7 +379,7 @@ class NotificationClaimIntegrationTest {
         expireLease();
         var result = claims.recoverAbandoned();
         assertEquals(0, result.unknown());
-        assertEquals("PROCESSING", status(p.notificationId()), "la recuperación no la toca: la reclama de nuevo el worker");
+        assertEquals("PROCESSING", status(p.notificationId()), "recovery does not touch it: the worker claims it again");
 
         ClaimedNotification recovered = claimOne();
         assertTrue(recovered.reclaimedAfterLeaseExpiry());
@@ -394,12 +394,12 @@ class NotificationClaimIntegrationTest {
             assertEquals(i, claimOne().attempts());
             expireLease();
         }
-        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "sin intentos restantes no se reclama");
+        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "without attempts left it is not claimed");
         assertEquals(1, claims.recoverAbandoned().failed());
         Map<String, Object> r = row(p.notificationId());
         assertEquals("FAILED", r.get("status"));
         assertEquals("LEASE_EXPIRED_MAX_ATTEMPTS", r.get("last_error_code"));
-        assertNull(r.get("claim_id"), "nunca queda indefinidamente PROCESSING");
+        assertNull(r.get("claim_id"), "it never stays PROCESSING indefinitely");
     }
 
     // ---------- TC-08 ----------
@@ -417,8 +417,8 @@ class NotificationClaimIntegrationTest {
         assertEquals("LEASE_EXPIRED_AFTER_DELIVERY_START", r.get("last_error_code"));
         assertNotNull(r.get("delivery_started_at"));
         assertNull(r.get("claim_id"));
-        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "sin reenvío automático");
-        assertTrue(hasProtectedData(p.notificationId()), "conservado solo hasta que la invitación vence");
+        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "no automatic resend");
+        assertTrue(hasProtectedData(p.notificationId()), "kept only until the invitation expires");
 
         // Late response of the old worker: it does not change the status, it leaves sanitized evidence.
         EmailDeliveryResult late = accepted();
@@ -432,7 +432,7 @@ class NotificationClaimIntegrationTest {
         // When the invitation expires the secret is deleted even if the result is still unknown.
         CLOCK.advance(Duration.ofHours(49));
         claims.recoverAbandoned();
-        assertEquals("DELIVERY_UNKNOWN", status(p.notificationId()), "la expiración no oculta la ambigüedad");
+        assertEquals("DELIVERY_UNKNOWN", status(p.notificationId()), "the expiry does not hide the ambiguity");
         assertEquals(1, cleanup.clearRetiredSecrets());
         assertFalse(hasProtectedData(p.notificationId()));
     }
@@ -466,17 +466,17 @@ class NotificationClaimIntegrationTest {
         assertEquals(abandoned.notificationId(), c.notificationId());
         CLOCK.advance(Duration.ofHours(1));
 
-        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "vencidas no se reclaman");
+        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "expired ones are not claimed");
         assertEquals(2, claims.recoverAbandoned().expired());
         for (UUID id : List.of(pending.notificationId(), abandoned.notificationId())) {
             Map<String, Object> r = row(id);
             assertEquals("EXPIRED", r.get("status"));
             assertNull(r.get("sent_at"));
             assertNull(r.get("claim_id"));
-            assertFalse(hasProtectedData(id), "secreto eliminado");
+            assertFalse(hasProtectedData(id), "secret removed");
         }
         assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM inbox_events WHERE status = 'PROCESSED'", Integer.class),
-            "historial y deduplicación conservados");
+            "history and deduplication kept");
         assertFalse(state.markExpired(abandoned.notificationId(), c.claimId(), "X"));
     }
 
@@ -494,11 +494,11 @@ class NotificationClaimIntegrationTest {
         assertEquals(InboxProcessingResult.DUPLICATE,
             InboxDeliveries.deliver(validator, inbox, p.fixture().json(), CLOCK.instant()));
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM notifications", Integer.class));
-        assertFalse(hasProtectedData(p.notificationId()), "el payload no se reconstruye");
+        assertFalse(hasProtectedData(p.notificationId()), "the payload is not rebuilt");
         Map<String, Object> r = row(p.notificationId());
         assertEquals("SENT", r.get("status"));
         assertEquals(1, r.get("attempts"));
-        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "la entrega no se reinicia");
+        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "the delivery is not restarted");
     }
 
     // ---------- TC-12 ----------
@@ -516,11 +516,11 @@ class NotificationClaimIntegrationTest {
 
         Map<String, Object> r = row(p.notificationId());
         assertEquals("PROCESSING", r.get("status"));
-        assertNotNull(r.get("delivery_started_at"), "estado suficiente para reconocer la ambigüedad");
+        assertNotNull(r.get("delivery_started_at"), "enough state to recognize the ambiguity");
         expireLease();
         claims.recoverAbandoned();
         assertEquals("DELIVERY_UNKNOWN", status(p.notificationId()));
-        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "sin reenvío automático");
+        assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "no automatic resend");
     }
 
     // ---------- cleanup and schema ----------
@@ -534,7 +534,7 @@ class NotificationClaimIntegrationTest {
         UUID pendingId = failedId.equals(failed.notificationId()) ? pending.notificationId() : failed.notificationId();
         assertTrue(state.markFailed(failedId, c.claimId(), "MAIL_PERMANENT_REJECTION"));
 
-        assertEquals(0, cleanup.clearRetiredSecrets(), "FAILED vigente y PENDING conservan el material");
+        assertEquals(0, cleanup.clearRetiredSecrets(), "current FAILED and PENDING keep the material");
         assertTrue(hasProtectedData(failedId));
         CLOCK.advance(Duration.ofHours(49));
         assertEquals(2, cleanup.clearRetiredSecrets());
@@ -553,10 +553,10 @@ class NotificationClaimIntegrationTest {
         var p = persist();
         assertThrows(Exception.class, () -> jdbc.update(
             "UPDATE notifications SET status = 'DELIVERY_UNKNOWN' WHERE id = ?", p.notificationId()),
-            "DELIVERY_UNKNOWN sin inicio de entrega");
+            "DELIVERY_UNKNOWN without a delivery start");
         assertThrows(Exception.class, () -> jdbc.update(
             "UPDATE notifications SET delivery_started_at = created_at WHERE id = ?", p.notificationId()),
-            "PENDING no conserva el marcador de inicio");
+            "PENDING does not keep the start marker");
         assertThrows(Exception.class, () -> jdbc.update(
             "UPDATE notifications SET status = 'BOUNCED' WHERE id = ?", p.notificationId()));
     }

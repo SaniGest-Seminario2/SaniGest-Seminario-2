@@ -148,7 +148,7 @@ class CompanySettingsGatewayControllerTest {
                         "general.timezone: Es obligatorio", "general.fiscalYearStartMonth: Es obligatorio",
                         "finance.openingCash: campo no permitido", "fiscal.itbisRate: Debe ser texto", "finance.defaultCreditTermDays: Debe ser un número entero",
                         "inventory: Es obligatorio")) {
-                    assertTrue(text.contains(expected), () -> "Falta «" + expected + "» en: " + text);
+                    assertTrue(text.contains(expected), () -> "Missing «" + expected + "» in: " + text);
                 }
             });
         web.get().uri("/companies/0/settings").header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();

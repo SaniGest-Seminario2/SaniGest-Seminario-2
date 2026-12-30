@@ -21,14 +21,14 @@ public record ServiceClientProperties(String clientId, String clientSecret, URI 
 
     public ServiceClientProperties {
         if (clientId == null || clientId.isBlank()) {
-            throw new IllegalArgumentException("sanigest.security.service-client.client-id es obligatorio");
+            throw new IllegalArgumentException("sanigest.security.service-client.client-id is required");
         }
         if (clientSecret == null || clientSecret.isBlank()) {
-            throw new IllegalArgumentException("sanigest.security.service-client.client-secret es obligatorio");
+            throw new IllegalArgumentException("sanigest.security.service-client.client-secret is required");
         }
-        Objects.requireNonNull(tokenUri, "sanigest.security.service-client.token-uri es obligatorio");
+        Objects.requireNonNull(tokenUri, "sanigest.security.service-client.token-uri is required");
         if (!"https".equals(tokenUri.getScheme()) && !"http".equals(tokenUri.getScheme())) {
-            throw new IllegalArgumentException("sanigest.security.service-client.token-uri debe ser http(s)");
+            throw new IllegalArgumentException("sanigest.security.service-client.token-uri must be http(s)");
         }
         if (refreshSkew.isNegative() || timeout.isNegative() || timeout.isZero()) {
             throw new IllegalArgumentException("refresh-skew y timeout deben ser positivos");

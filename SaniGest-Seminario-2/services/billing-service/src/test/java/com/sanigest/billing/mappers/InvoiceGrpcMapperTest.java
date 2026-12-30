@@ -79,7 +79,7 @@ class InvoiceGrpcMapperTest {
         String details = e.getMessage();
         for (String field : new String[] {"customerId", "receiptType", "paymentCondition", "issueDate", "status",
                 "lines", "idempotencyKey"}) {
-            assertTrue(details.contains(field + ": "), field + " en " + details);
+            assertTrue(details.contains(field + ": "), field + " on " + details);
         }
     }
 

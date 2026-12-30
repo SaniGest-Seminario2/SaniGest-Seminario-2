@@ -52,7 +52,7 @@ class RedisCacheServiceIntegrationTest {
     }
 
     @Test
-    void guardaLeeYBorraConPrefijoYTtl() {
+    void storesReadsAndDeletesWithPrefixAndTtl() {
         var cache = cache();
         var value = new Sample(UUID.randomUUID(), "uno");
 
@@ -68,7 +68,7 @@ class RedisCacheServiceIntegrationTest {
     }
 
     @Test
-    void valorIlegibleEsFalloDeCacheYSeBorra() {
+    void unreadableValueIsACacheMissAndIsDeleted() {
         template.opsForValue().set("test:corrupto", "{no-json");
 
         assertThat(cache().get("corrupto", Sample.class)).isEmpty();
@@ -76,12 +76,12 @@ class RedisCacheServiceIntegrationTest {
     }
 
     @Test
-    void exigeTtlPositivo() {
+    void requiresAPositiveTtl() {
         assertThatThrownBy(() -> cache().put("k", "v", Duration.ZERO)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    void redisCaidoFallaAbiertoSinBloquear() {
+    void redisDownFailsOpenWithoutBlocking() {
         // Port without a server: every operation must end at the command timeout without throwing.
         var down = connectionFactory("127.0.0.1", 1);
         try {

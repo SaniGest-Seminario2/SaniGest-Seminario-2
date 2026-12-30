@@ -38,12 +38,12 @@ public class CatalogOperationMetrics {
     }
 
     private void count(String operation, String outcome) {
-        Counter.builder(OPERATIONS).description("Operaciones de Catalog Service por resultado")
+        Counter.builder(OPERATIONS).description("Catalog Service operations by result")
             .tag("operation", operation).tag("outcome", outcome).register(registry).increment();
     }
 
     private Timer timer(String operation, String outcome) {
-        return Timer.builder(DURATION).description("Duración de las operaciones de Catalog Service")
+        return Timer.builder(DURATION).description("Duration of Catalog Service operations")
             .tag("operation", operation).tag("outcome", outcome).register(registry);
     }
 }

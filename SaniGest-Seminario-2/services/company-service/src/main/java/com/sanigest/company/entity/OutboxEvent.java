@@ -125,13 +125,13 @@ public class OutboxEvent {
         this.aggregateId = text(aggregateId, "aggregateId", AGGREGATE_ID_MAX);
         this.eventType = text(eventType, "eventType", EVENT_TYPE_MAX);
         if (eventVersion <= 0) {
-            throw new IllegalArgumentException("eventVersion debe ser mayor que cero");
+            throw new IllegalArgumentException("eventVersion must be greater than zero");
         }
         this.eventVersion = eventVersion;
         this.topic = text(topic, "topic", TOPIC_MAX);
         this.partitionKey = text(partitionKey, "partitionKey", PARTITION_KEY_MAX);
         if (payload == null || payload.isBlank()) {
-            throw new IllegalArgumentException("payload es obligatorio");
+            throw new IllegalArgumentException("payload is required");
         }
         this.payload = payload;
         Instant at = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
@@ -144,7 +144,7 @@ public class OutboxEvent {
 
     private static String text(String value, String field, int max) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " es obligatorio");
+            throw new IllegalArgumentException(field + " is required");
         }
         if (value.length() > max) {
             throw new IllegalArgumentException(field + " excede " + max + " caracteres");

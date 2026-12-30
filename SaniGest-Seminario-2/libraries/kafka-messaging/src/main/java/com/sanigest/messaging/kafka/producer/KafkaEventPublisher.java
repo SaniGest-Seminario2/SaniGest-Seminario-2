@@ -74,10 +74,10 @@ public final class KafkaEventPublisher implements AutoCloseable {
                 node = mapper.readTree(jsonPayload);
             } catch (Exception invalid) {
                 // Without the original message: it could quote part of the payload.
-                return CompletableFuture.failedFuture(new IllegalArgumentException("El payload no es JSON válido"));
+                return CompletableFuture.failedFuture(new IllegalArgumentException("The payload is not valid JSON"));
             }
             if (node == null || !node.isObject()) {
-                return CompletableFuture.failedFuture(new IllegalArgumentException("El payload debe ser un objeto JSON"));
+                return CompletableFuture.failedFuture(new IllegalArgumentException("The payload must be a JSON object"));
             }
             return send(topic, partitionKey, eventId, jsonPayload);
         } catch (Exception error) {

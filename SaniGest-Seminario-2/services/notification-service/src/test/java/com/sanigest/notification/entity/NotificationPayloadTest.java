@@ -42,7 +42,7 @@ class NotificationPayloadTest {
         assertNull(p.getProtectedData());
         var updated = p.getUpdatedAt();
         p.clearProtectedData(NOW.plusSeconds(10));
-        assertEquals(updated, p.getUpdatedAt(), "segunda llamada sin cambios");
+        assertEquals(updated, p.getUpdatedAt(), "second call without changes");
     }
 
     @Test

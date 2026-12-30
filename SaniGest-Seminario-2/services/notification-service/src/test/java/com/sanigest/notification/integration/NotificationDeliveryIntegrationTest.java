@@ -16,11 +16,15 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -160,7 +164,7 @@ class NotificationDeliveryIntegrationTest {
     void await(String what, BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) fail("no se alcanzó: " + what);
+            if (System.nanoTime() > deadline) fail("not reached: " + what);
             TimeUnit.MILLISECONDS.sleep(100);
         }
     }
@@ -194,19 +198,20 @@ class NotificationDeliveryIntegrationTest {
         String to = recipient("owner");
         var f = invitation(to, Duration.ofHours(48));
         UUID id = consume(f);
+        Instant expiresAt = jdbc.queryForObject("SELECT expires_at FROM notifications WHERE id = ?", Timestamp.class, id).toInstant();
 
         await("SENT", () -> "SENT".equals(status(id)));
         Map<String, Object> r = row(id);
         assertEquals(1, r.get("attempts"));
         assertNotNull(r.get("sent_at"));
         assertNull(r.get("claim_id"));
-        assertFalse(hasProtectedData(id), "payload sensible eliminado tras la aceptación");
+        assertFalse(hasProtectedData(id), "sensitive payload removed after acceptance");
 
         List<JsonNode> captured = messagesTo(to);
-        assertEquals(1, captured.size(), "Mailpit capturó exactamente un correo");
+        assertEquals(1, captured.size(), "Mailpit captured exactly one email");
         JsonNode summary = captured.get(0);
         assertEquals("<" + summary.get("MessageID").stringValue() + ">", r.get("smtp_message_id"),
-            "Message-ID registrado = capturado");
+            "recorded Message-ID = captured one");
         JsonNode message = get("/api/v1/message/" + summary.get("ID").stringValue());
         String html = message.get("HTML").stringValue();
         String text = message.get("Text").stringValue();
@@ -216,14 +221,16 @@ class NotificationDeliveryIntegrationTest {
         assertEquals(to, message.get("To").get(0).get("Address").stringValue());
         assertEquals(1, message.get("To").size());
         assertEquals("Has sido invitado a Comercial del Caribe en SaniGest", message.get("Subject").stringValue());
-        assertTrue(html.contains("Comercial del Caribe") && text.contains("Comercial del Caribe"), "empresa");
-        assertTrue(html.contains("Cajero") && text.contains("Rol asignado: Cajero"), "rol");
-        assertTrue(html.contains("de diciembre de 2026") && text.contains("de diciembre de 2026"), "expiración");
-        assertTrue(html.contains("href=\"" + link.replace("&", "&amp;") + "\""), "botón con el enlace sintético");
-        assertTrue(text.contains(link), "texto con el enlace sintético");
+        assertTrue(html.contains("Comercial del Caribe") && text.contains("Comercial del Caribe"), "company");
+        assertTrue(html.contains("Cajero") && text.contains("Rol asignado: Cajero"), "role");
+        String expiry = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.of("es", "DO"))
+            .format(expiresAt.atZone(ZoneId.of("America/Santo_Domingo")));
+        assertTrue(html.contains(expiry) && text.contains(expiry), "expiry");
+        assertTrue(html.contains("href=\"" + link.replace("&", "&amp;") + "\""), "button with the synthetic link");
+        assertTrue(text.contains(link), "text with the synthetic link");
         String sentToken = text.substring(text.indexOf("&token=") + 7).split("\\s")[0];
         assertEquals(InvitationEventFixtures.sha256Hex(f.rawToken()), InvitationEventFixtures.sha256Hex(sentToken),
-            "el token del enlace enviado corresponde al hash del token original");
+            "the token in the link sent matches the hash of the original token");
 
         log.info("TC-01/02 Mailpit: id={}, messageId={}, to={}, subject={}", summary.get("ID").stringValue(),
             summary.get("MessageID").stringValue(), to, summary.get("Subject").stringValue());
@@ -237,23 +244,23 @@ class NotificationDeliveryIntegrationTest {
         String to = recipient("accountant");
         UUID id = consume(invitation(to, Duration.ofHours(48))); // the Inbox records even though SMTP is down
 
-        await("reintento programado", () -> {
+        await("retry scheduled", () -> {
             Map<String, Object> r = row(id);
             return "PENDING".equals(r.get("status")) && ((Integer) r.get("attempts")) >= 2;
         });
         Map<String, Object> r = row(id);
         assertEquals("MAIL_CONNECTION_FAILED", r.get("last_error_code"));
-        assertNull(r.get("sent_at"), "no se marca SENT");
-        assertNull(r.get("delivery_started_at"), "no aceptación cierta");
-        assertTrue(hasProtectedData(id), "material disponible para el próximo intento");
+        assertNull(r.get("sent_at"), "it is not marked SENT");
+        assertNull(r.get("delivery_started_at"), "certain non-acceptance");
+        assertTrue(hasProtectedData(id), "material available for the next attempt");
         assertTrue(messagesTo(to).isEmpty());
         assertTrue(registry.find("sanigest.notification.delivery.retry").tag("reason", "MAIL_CONNECTION_FAILED")
             .counter().count() >= 1);
-        assertEquals("127.0.0.1", mailSender.getHost(), "nunca se cambia a otro servidor");
+        assertEquals("127.0.0.1", mailSender.getHost(), "it never switches to another server");
         assertTrue(List.of("localhost", "127.0.0.1", "mailpit").contains(mailProperties.getHost()));
 
         proxy().up();
-        await("SENT tras la recuperación", () -> "SENT".equals(status(id)));
+        await("SENT after the recovery", () -> "SENT".equals(status(id)));
         assertEquals(1, messagesTo(to).size());
         assertFalse(hasProtectedData(id));
     }
@@ -272,10 +279,10 @@ class NotificationDeliveryIntegrationTest {
         Map<String, Object> r = row(id);
         assertEquals("EXPIRED", r.get("status"));
         assertNull(r.get("sent_at"));
-        assertFalse(hasProtectedData(id), "material innecesario eliminado");
-        assertTrue(messagesTo(to).isEmpty(), "nunca se envió");
+        assertFalse(hasProtectedData(id), "unneeded material removed");
+        assertTrue(messagesTo(to).isEmpty(), "never sent");
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM inbox_events WHERE event_id = (SELECT source_event_id "
-            + "FROM notifications WHERE id = ?)", Integer.class, id), "historial conservado");
+            + "FROM notifications WHERE id = ?)", Integer.class, id), "history kept");
     }
 
     // ---------- TC-06 ----------
@@ -292,7 +299,7 @@ class NotificationDeliveryIntegrationTest {
         TimeUnit.SECONDS.sleep(2); // several scheduler rounds
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM notifications WHERE source_event_id = ?", Integer.class,
             f.eventId()));
-        assertEquals(1, messagesTo(to).size(), "un solo correo en condiciones normales (no prueba exactly-once ante fallos)");
+        assertEquals(1, messagesTo(to).size(), "a single email under normal conditions (does not prove exactly-once under failures)");
         assertEquals("SENT", status(id));
     }
 

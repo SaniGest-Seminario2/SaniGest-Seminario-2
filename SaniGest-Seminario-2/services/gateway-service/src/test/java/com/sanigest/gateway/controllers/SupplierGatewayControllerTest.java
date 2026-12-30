@@ -306,7 +306,7 @@ class SupplierGatewayControllerTest {
         put(body).expectStatus().isForbidden();
         failWith.set(Status.UNAVAILABLE);
         put(body).expectStatus().isEqualTo(503);
-        assertEquals(4, updated.size(), "una escritura nunca se reintenta");
+        assertEquals(4, updated.size(), "a write is never retried");
     }
 
     @Test

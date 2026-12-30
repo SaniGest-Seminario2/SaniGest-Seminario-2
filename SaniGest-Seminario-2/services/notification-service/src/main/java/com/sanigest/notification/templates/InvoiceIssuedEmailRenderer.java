@@ -96,7 +96,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
             return email;
         } catch (NotificationRenderingException e) {
             metrics.failure(NotificationType.INVOICE_ISSUED.name(), e.failure(), Duration.ofNanos(System.nanoTime() - start));
-            log.warn("Correo de factura no preparado: notificationId={}, reason={}", notification.notificationId(),
+            log.warn("Invoice email not prepared: notificationId={}, reason={}", notification.notificationId(),
                 e.failure());
             throw e;
         }

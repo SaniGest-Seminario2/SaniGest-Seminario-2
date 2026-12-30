@@ -27,10 +27,10 @@ public record ConsumerOptions(
         positive(maxBackoff, "maxBackoff");
         positive(closeTimeout, "closeTimeout");
         if (maxBackoff.compareTo(initialBackoff) < 0) {
-            throw new IllegalArgumentException("maxBackoff debe ser mayor o igual que initialBackoff");
+            throw new IllegalArgumentException("maxBackoff must be greater than or equal to initialBackoff");
         }
         if (maxImmediateAttempts < 1) {
-            throw new IllegalArgumentException("maxImmediateAttempts debe ser mayor que cero");
+            throw new IllegalArgumentException("maxImmediateAttempts must be greater than zero");
         }
     }
 
@@ -43,7 +43,7 @@ public record ConsumerOptions(
     private static void positive(Duration value, String name) {
         Objects.requireNonNull(value, name);
         if (value.isZero() || value.isNegative()) {
-            throw new IllegalArgumentException(name + " debe ser positivo");
+            throw new IllegalArgumentException(name + " must be positive");
         }
     }
 }

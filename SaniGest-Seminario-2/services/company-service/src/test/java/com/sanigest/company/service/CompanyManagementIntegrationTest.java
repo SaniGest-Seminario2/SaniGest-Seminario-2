@@ -202,7 +202,7 @@ class CompanyManagementIntegrationTest {
         assertEquals(List.of(TaxForm.IT1), undone.filings().stream().map(e -> e.form()).toList());
         assertEquals(3, undone.events().size());
         assertEquals(null, undone.events().getFirst().filedOn());
-        assertTrue(filings.get(f.id(), f.owner, november.minusMonths(1)).events().isEmpty(), "Cada mes, lo suyo");
+        assertTrue(filings.get(f.id(), f.owner, november.minusMonths(1)).events().isEmpty(), "Each month, its own");
         // It can be marked again, with another date.
         filings.mark(f.id(), accountant, november, TaxForm.F606, today.minusDays(3));
         assertEquals(List.of("TAX_FILED form=606,filedOn=2026-12-12", "TAX_FILED form=606,filedOn=2026-12-15",
@@ -340,7 +340,7 @@ class CompanyManagementIntegrationTest {
         member(other.company, CompanyRole.CASHIER);
 
         var page = members.list(f.id(), f.owner, new MemberQuery(PageQuery.of(0, 2), null, null));
-        assertEquals(5, page.totalElements(), "OWNER + 4 cajeros; la baja no aparece por defecto");
+        assertEquals(5, page.totalElements(), "OWNER + 4 cashiers; the removed one does not appear by default");
         assertEquals(3, page.totalPages());
         assertEquals(2, page.items().size());
         assertTrue(page.items().stream().allMatch(m -> m.companyId().equals(f.id())));
@@ -432,7 +432,7 @@ class CompanyManagementIntegrationTest {
 
         assertEquals(InvitationStatus.DECLINED, declined.status());
         assertFalse(declined.replayed());
-        assertTrue(replay.replayed(), "Repetir el rechazo no escribe ni audita");
+        assertTrue(replay.replayed(), "Repeating the rejection neither writes nor audits");
         assertEquals(declined.declinedAt(), replay.declinedAt());
         assertEquals(1, auditCount(f.id(), "INVITATION_DECLINED"));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?",
@@ -450,7 +450,7 @@ class CompanyManagementIntegrationTest {
         clock.advance(Duration.ofSeconds(61));
         assertCode(ErrorCode.INVALID_ARGUMENT, () -> invitationManagement.resend(f.id(), f.owner, invitationId));
         assertEquals(InvitationStatus.DECLINED,
-            invitationManagement.get(f.id(), f.owner, invitationId).status(), "El administrador ve el rechazo");
+            invitationManagement.get(f.id(), f.owner, invitationId).status(), "The administrator sees the rejection");
         // Inviting again creates a new invitation (the unique index only counts PENDING).
         assertNotEquals(invitationId, invite(f, "rechaza@example.com", CompanyRole.CASHIER));
     }
@@ -464,7 +464,7 @@ class CompanyManagementIntegrationTest {
             () -> invitationManagement.decline(invitationId, recipient("otro@example.com")));
         var missing = assertCode(ErrorCode.PERMISSION_DENIED,
             () -> invitationManagement.decline(UUID.randomUUID(), recipient("destinatario@example.com")));
-        assertEquals(other.getMessage(), missing.getMessage(), "Mismo mensaje: no revela si la invitación existe");
+        assertEquals(other.getMessage(), missing.getMessage(), "Same message: it does not reveal whether the invitation exists");
         assertCode(ErrorCode.PERMISSION_DENIED, () -> invitationManagement.decline(invitationId,
             new CurrentUserIdentity(UUID.randomUUID(), "destinatario@example.com", false)));
 
@@ -490,7 +490,7 @@ class CompanyManagementIntegrationTest {
             () -> invitationManagement.decline(expired, recipient("tarde@example.com")));
         assertEquals(InvitationStateException.Reason.EXPIRED, expiredError.getReason());
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?",
-            Integer.class, f.id(), acceptor.userId()), "Rechazar no toca una membresía ya creada");
+            Integer.class, f.id(), acceptor.userId()), "Declining does not touch an already created membership");
     }
 
     @Test
@@ -500,10 +500,10 @@ class CompanyManagementIntegrationTest {
 
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
             "UPDATE company_invitations SET status = 'DECLINED' WHERE id = ?", invitationId),
-            "DECLINED exige declined_by y declined_at");
+            "DECLINED requires declined_by and declined_at");
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
             "UPDATE company_invitations SET status = 'ARCHIVED' WHERE id = ?", invitationId),
-            "Solo se admiten los estados conocidos");
+            "Only the known statuses are allowed");
     }
 
     @Test
@@ -519,12 +519,12 @@ class CompanyManagementIntegrationTest {
         assertEquals(1, view.resendCount());
         assertNotEquals(oldHash, hashOf(invitationId));
         assertEquals(2, jdbc.queryForObject("SELECT count(DISTINCT id) FROM outbox_events WHERE aggregate_id = ?",
-            Integer.class, invitationId.toString()), "Un evento nuevo con otro eventId; el contrato sigue en v1");
+            Integer.class, invitationId.toString()), "A new event with another eventId; the contract stays at v1");
         String newToken = latestToken(invitationId);
         assertNotEquals(oldToken, newToken);
         assertEquals(1, auditCount(f.id(), "INVITATION_RESENT"));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM audit_events a WHERE a::text LIKE ? OR a::text LIKE ?",
-            Integer.class, "%" + newToken + "%", "%reenviar@%"), "La auditoría no guarda tokens ni correos");
+            Integer.class, "%" + newToken + "%", "%reenviar@%"), "The audit stores neither tokens nor emails");
 
         var identity = recipient("reenviar@example.com");
         assertCode(ErrorCode.PERMISSION_DENIED,
@@ -563,7 +563,7 @@ class CompanyManagementIntegrationTest {
         assertEquals(0, jdbc.queryForObject("""
             SELECT count(*) FROM outbox_events WHERE event_type = 'company.invitation.closed'
               AND (payload::text LIKE '%@%' OR payload::text LIKE '%protectedToken%')
-            """, Integer.class), "El evento de cierre no lleva correo ni token");
+            """, Integer.class), "The closure event carries neither email nor token");
     }
 
     @Test
@@ -582,7 +582,7 @@ class CompanyManagementIntegrationTest {
         assertEquals(3, expirations.size());
         for (int i = 1; i < expirations.size(); i++) {
             assertTrue(Instant.parse(expirations.get(i)).isAfter(Instant.parse(expirations.get(i - 1))),
-                "La vigencia es la versión de entrega: crece en cada reenvío " + expirations);
+                "The validity is the delivery version: it grows on each resend " + expirations);
         }
     }
 
@@ -602,7 +602,7 @@ class CompanyManagementIntegrationTest {
         assertEquals(InvitationManagementService.MAX_RESENDS, e.getMessage());
 
         assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE aggregate_id = ?", Integer.class,
-            invitationId.toString()), "Creación + 2 reenvíos; los rechazados no generan correo");
+            invitationId.toString()), "Creation + 2 resends; the rejected ones generate no email");
     }
 
     @Test
@@ -671,7 +671,7 @@ class CompanyManagementIntegrationTest {
         members.suspend(g.id(), g.owner, user);
 
         var mine = queries.listMyCompanies(user);
-        assertEquals(2, mine.size(), "Las suspendidas se muestran para explicar el acceso");
+        assertEquals(2, mine.size(), "The suspended ones are shown to explain the access");
         assertEquals(MembershipStatus.SUSPENDED, queries.getMyMembership(g.id(), user).status());
         assertCode(ErrorCode.PERMISSION_DENIED, () -> queries.getMyPermissions(g.id(), user));
 
@@ -702,7 +702,7 @@ class CompanyManagementIntegrationTest {
         var accepted = acceptance.acceptInvitation(new AcceptCompanyInvitationCommand(invitationId, latestToken(invitationId)),
             new CurrentUserIdentity(user, "vuelve@example.com", true));
 
-        assertEquals(CompanyRole.VIEWER, accepted.role(), "Vuelve con el rol de la invitación, no con el anterior");
+        assertEquals(CompanyRole.VIEWER, accepted.role(), "They come back with the invitation's role, not the previous one");
         assertEquals(MembershipStatus.ACTIVE, statusOf(f.id(), user));
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?",
             Integer.class, f.id(), user));
@@ -753,7 +753,7 @@ class CompanyManagementIntegrationTest {
                 invitationId);
             int membershipsOfUser = jdbc.queryForObject(
                 "SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?", Integer.class, f.id(), user);
-            assertEquals(1, outcomes.stream().filter(o -> o == null).count(), "Exactamente una operación gana");
+            assertEquals(1, outcomes.stream().filter(o -> o == null).count(), "Exactly one operation wins");
             assertEquals("ACCEPTED".equals(status) ? 1 : 0, membershipsOfUser, status);
             assertTrue(List.of("ACCEPTED", "REVOKED").contains(status));
         }
@@ -826,8 +826,8 @@ class CompanyManagementIntegrationTest {
                 user.userId());
             assertEquals(1, acceptOrDecline.stream().filter(o -> o == null).count(), acceptOrDecline.toString());
             assertTrue(List.of("ACCEPTED", "DECLINED").contains(status), status);
-            assertEquals("ACCEPTED".equals(status) ? 1 : 0, memberships, "Sin membresía si ganó el rechazo");
-            assertEquals(1, closedEvents(invitationId, status), "Un único evento de cierre, con el motivo ganador");
+            assertEquals("ACCEPTED".equals(status) ? 1 : 0, memberships, "No membership if the rejection won");
+            assertEquals(1, closedEvents(invitationId, status), "A single closure event, with the winning reason");
 
             UUID second = invite(f, "otra-" + email, CompanyRole.VIEWER);
             clock.advance(Duration.ofSeconds(61));
@@ -865,7 +865,7 @@ class CompanyManagementIntegrationTest {
         assertEquals(1, auditCount(f.id(), "OWNERSHIP_TRANSFERRED"));
         String owner = jdbc.queryForObject("SELECT user_id::text FROM company_memberships WHERE company_id = ? AND role = 'OWNER'",
             String.class, f.id());
-        assertEquals(owner, companies.findById(f.id()).orElseThrow().getOwnerId(), "La proyección owner_id coincide");
+        assertEquals(owner, companies.findById(f.id()).orElseThrow().getOwnerId(), "The owner_id projection matches");
     }
 
     @Test

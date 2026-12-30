@@ -91,7 +91,7 @@ class SubscriptionNoticeIntegrationTest {
         assertTrue(email.textBody().contains("Plan: Pro"));
         assertTrue(email.textBody().contains("http://localhost:3000/team/subscription"));
         assertTrue(email.htmlBody().contains("href=\"http://localhost:3000/team/subscription\""));
-        assertTrue(email.htmlBody().contains("Ferretería &lt;Central&gt;"), "HTML escapado");
+        assertTrue(email.htmlBody().contains("Ferretería &lt;Central&gt;"), "escaped HTML");
         assertFalse(email.htmlBody().contains(" th:"));
         assertNull(email.replyTo());
         assertFalse(email.textBody().contains("Abrir la ficha"));
@@ -128,7 +128,7 @@ class SubscriptionNoticeIntegrationTest {
         assertEquals("Mensaje de Ferretería <Central>", email.subject());
         assertEquals("ana@cliente.example", email.replyTo());
         assertTrue(email.textBody().contains("Hola <b>:\n¿por qué me suspendieron?"), email.textBody());
-        assertTrue(email.htmlBody().contains("Hola &lt;b&gt;:"), "HTML escapado");
+        assertTrue(email.htmlBody().contains("Hola &lt;b&gt;:"), "escaped HTML");
         assertTrue(email.htmlBody().contains("href=\"http://localhost:3000/platform/companies/42\""));
         assertFalse(email.textBody().contains("no respondas"), email.textBody());
         assertFalse(email.htmlBody().contains("no respondas"));

@@ -77,7 +77,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         assertEquals(10L, response.getCompanyId());
         assertEquals(com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_ACCOUNTANT, response.getRole());
         assertEquals(com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_PENDING, response.getStatus());
-        assertEquals(ACTOR.toString(), response.getInvitedBy(), "UUID interno de User Service, no el sub de Keycloak");
+        assertEquals(ACTOR.toString(), response.getInvitedBy(), "Internal UUID from User Service, not the Keycloak sub");
         assertEquals(CREATED.getEpochSecond(), response.getCreatedAt().getSeconds());
         assertEquals(EXPIRES.getEpochSecond(), response.getExpiresAt().getSeconds());
 
@@ -150,7 +150,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode());
         var command = ArgumentCaptor.forClass(CreateCompanyInvitationCommand.class);
         verify(invitationService).createInvitation(command.capture(), any());
-        assertEquals(CompanyRole.OWNER, command.getValue().role(), "La regla vive en CompanyInvitationService");
+        assertEquals(CompanyRole.OWNER, command.getValue().role(), "The rule lives in CompanyInvitationService");
     }
 
     @Test
@@ -215,7 +215,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         @Override public void onCompleted() { events.add("completed"); }
 
         StatusRuntimeException error() {
-            assertEquals(List.of("error"), events, "Tras onError no hay onNext ni onCompleted");
+            assertEquals(List.of("error"), events, "After onError there is no onNext or onCompleted");
             return assertInstanceOf(StatusRuntimeException.class, failure);
         }
     }

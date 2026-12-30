@@ -23,14 +23,14 @@ public record TemplateIdentifier(String key, int version, Locale locale) {
 
     public TemplateIdentifier {
         if (key == null || key.isEmpty() || key.length() > KEY_MAX || !KEY.matcher(key).matches()) {
-            throw new IllegalArgumentException("key de plantilla inválida");
+            throw new IllegalArgumentException("invalid template key");
         }
         if (version <= 0 || version > VERSION_MAX) {
-            throw new IllegalArgumentException("version de plantilla inválida");
+            throw new IllegalArgumentException("invalid template version");
         }
         Objects.requireNonNull(locale, "locale");
         if (locale.getLanguage().isEmpty()) {
-            throw new IllegalArgumentException("locale de plantilla sin idioma");
+            throw new IllegalArgumentException("template locale without a language");
         }
     }
 

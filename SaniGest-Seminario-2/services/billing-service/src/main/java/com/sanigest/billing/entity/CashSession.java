@@ -144,13 +144,13 @@ public class CashSession {
     }
 
     public void extend(Duration duration) {
-        if (!isOpen() || expiresAt == null) throw new IllegalStateException("El turno no se puede extender");
+        if (!isOpen() || expiresAt == null) throw new IllegalStateException("The shift cannot be extended");
         expiresAt = expiresAt.plus(duration);
     }
 
     /** Adds an already validated collection. Hibernate raises the version: an earlier read becomes outdated. */
     public void registerCollection(BigDecimal applied, BigDecimal cash, BigDecimal change, BigDecimal others) {
-        if (!isOpen()) throw new IllegalStateException("El turno está cerrado");
+        if (!isOpen()) throw new IllegalStateException("The shift is closed");
         collected = collected.add(applied);
         cashReceived = cashReceived.add(cash);
         cashChange = cashChange.add(change);
@@ -160,13 +160,13 @@ public class CashSession {
 
     /** Cash sale paid in cash. Also in an expired shift: that money is in the register that is going to be counted. */
     public void registerCashSale(BigDecimal amount) {
-        if (!isOpen()) throw new IllegalStateException("El turno está cerrado");
+        if (!isOpen()) throw new IllegalStateException("The shift is closed");
         cashSales = getCashSales().add(amount);
     }
 
     /** Cash refund. Like the sales, also in an expired shift. */
     public void registerCashRefund(BigDecimal amount) {
-        if (!isOpen()) throw new IllegalStateException("El turno está cerrado");
+        if (!isOpen()) throw new IllegalStateException("The shift is closed");
         cashRefunds = getCashRefunds().add(amount);
     }
 
@@ -182,7 +182,7 @@ public class CashSession {
 
     /** Count: sets counted, difference and the author of the closing. */
     public void close(BigDecimal counted, String closingNotes, UUID actorId, String actorName, UUID idempotencyKey) {
-        if (!isOpen()) throw new IllegalStateException("El turno ya está cerrado");
+        if (!isOpen()) throw new IllegalStateException("The shift is already closed");
         countedCash = InvoiceCalculator.round2(counted);
         difference = countedCash.subtract(expectedCash());
         notes = closingNotes;

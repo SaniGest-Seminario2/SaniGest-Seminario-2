@@ -24,7 +24,7 @@ import org.springframework.test.context.ContextConfiguration;
 @ContextConfiguration(classes = UserJpaTestConfig.class)
 @Import({PostgreSqlTestConfig.class, UserProfileService.class})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@DisplayName("Búsqueda de perfiles por IDs")
+@DisplayName("Profile search by IDs")
 class UserProfileSearchIntegrationTest {
 
     private static final String ISSUER = "http://localhost:8080/realms/sanigest";
@@ -44,7 +44,7 @@ class UserProfileSearchIntegrationTest {
     }
 
     @Test
-    void sinTextoDevuelveSoloLosIdsPedidosEIgnoraLosInexistentes() {
+    void withoutTextReturnsOnlyTheRequestedIdsAndIgnoresMissingOnes() {
         List<UserProfile> profiles = service.getProfiles(List.of(ana.getId(), luis.getId(), UUID.randomUUID()), null);
 
         assertThat(profiles).extracting(UserProfile::id).containsExactlyInAnyOrder(ana.getId(), luis.getId());
@@ -56,7 +56,7 @@ class UserProfileSearchIntegrationTest {
     }
 
     @Test
-    void buscaPorNombreCompletoOCorreoSinSalirDeLosIds() {
+    void searchesByFullNameOrEmailWithoutLeavingTheIds() {
         var ids = List.of(ana.getId(), luis.getId());
 
         assertThat(service.getProfiles(ids, "ANA mar")).extracting(UserProfile::id).containsExactly(ana.getId());
@@ -66,7 +66,7 @@ class UserProfileSearchIntegrationTest {
     }
 
     @Test
-    void losComodinesSeBuscanLiteralmente() {
+    void wildcardsAreSearchedLiterally() {
         var ids = List.of(ana.getId(), luis.getId(), outsider.getId());
 
         assertThat(service.getProfiles(ids, "%")).isEmpty();

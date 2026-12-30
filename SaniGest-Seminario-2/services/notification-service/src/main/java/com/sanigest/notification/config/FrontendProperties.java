@@ -57,7 +57,7 @@ public record FrontendProperties(String baseUrl, String invitationAcceptPath) {
     private static URI parseBase(String value) {
         String property = "notification.frontend.base-url";
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(property + " es obligatorio");
+            throw new IllegalArgumentException(property + " is required");
         }
         if (!value.equals(value.strip()) || value.chars().anyMatch(c -> c <= 0x20 || c >= 0x7F)) {
             throw new IllegalArgumentException(property + " contiene espacios o caracteres no permitidos");
@@ -66,40 +66,40 @@ public record FrontendProperties(String baseUrl, String invitationAcceptPath) {
         try {
             uri = new URI(value);
         } catch (URISyntaxException e) {
-            throw new IllegalArgumentException(property + " no es una URI válida");
+            throw new IllegalArgumentException(property + " is not a valid URI");
         }
         if (!uri.isAbsolute() || uri.isOpaque()) {
-            throw new IllegalArgumentException(property + " debe ser una URI absoluta");
+            throw new IllegalArgumentException(property + " must be an absolute URI");
         }
         String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
         if (!scheme.equals("https") && !scheme.equals("http")) {
-            throw new IllegalArgumentException(property + " solo admite los esquemas https y http (local)");
+            throw new IllegalArgumentException(property + " only allows the https and http (local) schemes");
         }
         if (uri.getRawUserInfo() != null) {
             throw new IllegalArgumentException(property + " no puede incluir credenciales");
         }
         if (uri.getRawQuery() != null) {
-            throw new IllegalArgumentException(property + " no puede incluir parámetros de consulta");
+            throw new IllegalArgumentException(property + " cannot include query parameters");
         }
         if (uri.getRawFragment() != null) {
-            throw new IllegalArgumentException(property + " no puede incluir un fragmento");
+            throw new IllegalArgumentException(property + " cannot include a fragment");
         }
         String host = uri.getHost();
         if (host == null || host.isEmpty()) {
-            throw new IllegalArgumentException(property + " debe incluir un host válido");
+            throw new IllegalArgumentException(property + " must include a valid host");
         }
         host = host.toLowerCase(Locale.ROOT);
         boolean loopback = LOOPBACK_HOSTS.contains(host);
         if (!loopback) {
             if (!HOST.matcher(host).matches() || !host.contains(".") || host.endsWith(".internal")) {
-                throw new IllegalArgumentException(property + " debe usar un host público accesible desde el navegador");
+                throw new IllegalArgumentException(property + " must use a public host reachable from the browser");
             }
             if (scheme.equals("http")) {
-                throw new IllegalArgumentException(property + " debe usar https fuera de localhost");
+                throw new IllegalArgumentException(property + " must use https outside localhost");
             }
         }
         if (uri.getPort() != -1 && (uri.getPort() < 1 || uri.getPort() > 65535)) {
-            throw new IllegalArgumentException(property + " tiene un puerto inválido");
+            throw new IllegalArgumentException(property + " has an invalid port");
         }
         String path = uri.getRawPath();
         if (path != null && !path.isEmpty() && !path.equals("/")) {
@@ -111,10 +111,10 @@ public record FrontendProperties(String baseUrl, String invitationAcceptPath) {
     private static void validatePath(String path, String property, boolean optional) {
         if (path == null || path.isBlank()) {
             if (optional) return;
-            throw new IllegalArgumentException(property + " es obligatorio");
+            throw new IllegalArgumentException(property + " is required");
         }
         if (!PATH.matcher(path).matches()) {
-            throw new IllegalArgumentException(property + " debe ser una ruta absoluta sin consulta ni fragmento");
+            throw new IllegalArgumentException(property + " must be an absolute path without query or fragment");
         }
         for (String segment : path.substring(1).split("/")) {
             if (segment.equals(".") || segment.equals("..")) {

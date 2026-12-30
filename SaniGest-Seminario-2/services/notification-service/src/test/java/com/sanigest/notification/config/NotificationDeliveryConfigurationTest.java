@@ -62,7 +62,7 @@ class NotificationDeliveryConfigurationTest {
             assertFalse(ctx.getBean(NotificationDeliveryProperties.class).enabled());
             assertTrue(ctx.getBeansOfType(NotificationDeliveryWorker.class).isEmpty());
             assertTrue(ctx.getBeansOfType(NotificationDeliveryScheduler.class).isEmpty());
-            assertEquals(1, ctx.getBeansOfType(NotificationPayloadCleanupScheduler.class).size(), "limpieza independiente");
+            assertEquals(1, ctx.getBeansOfType(NotificationPayloadCleanupScheduler.class).size(), "independent cleanup");
         });
     }
 
@@ -70,7 +70,7 @@ class NotificationDeliveryConfigurationTest {
     void tc07WorkerNeedsBothDeliveryAndMailEnabled() {
         runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=false").run(ctx -> {
             assertNull(ctx.getStartupFailure());
-            assertTrue(ctx.getBeansOfType(NotificationDeliveryWorker.class).isEmpty(), "sin envío no hay worker");
+            assertTrue(ctx.getBeansOfType(NotificationDeliveryWorker.class).isEmpty(), "without sending there is no worker");
             assertTrue(ctx.getBeansOfType(NotificationDeliveryScheduler.class).isEmpty());
         });
         runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=true").run(ctx -> {
@@ -85,7 +85,7 @@ class NotificationDeliveryConfigurationTest {
     void tc08ExternalSmtpIsRejectedAtStartupEvenWithTheWorkerEnabled() {
         runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=true",
                 "spring.mail.host=smtp.gmail.com", "spring.mail.port=587")
-            .run(ctx -> assertNotNull(ctx.getStartupFailure(), "ningún worker llega a hablar con un SMTP externo"));
+            .run(ctx -> assertNotNull(ctx.getStartupFailure(), "no worker gets to talk to an external SMTP"));
     }
 
     @Test

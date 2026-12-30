@@ -236,7 +236,7 @@ class ProductGatewayControllerTest {
             failWith.set(status);
             send("PUT", DETAIL, body).expectStatus().isEqualTo(http);
         });
-        assertEquals(expected.size(), received.size(), "una escritura nunca se reintenta");
+        assertEquals(expected.size(), received.size(), "a write is never retried");
     }
 
     private static Map<String, Object> product() {

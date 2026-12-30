@@ -14,7 +14,7 @@ public class InvitationDecryptionException extends RuntimeException {
     private final DecryptionFailure failure;
 
     public InvitationDecryptionException(DecryptionFailure failure) {
-        super("No se pudo recuperar el token de invitación: " + Objects.requireNonNull(failure, "failure").name(),
+        super("Could not recover the invitation token: " + Objects.requireNonNull(failure, "failure").name(),
             null, false, false);
         this.failure = failure;
     }

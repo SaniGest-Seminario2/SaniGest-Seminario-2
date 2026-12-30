@@ -28,7 +28,7 @@ public final class GrpcTransportCredentials {
     public static void requireSecureOutsideDevelopment(GrpcTlsProperties tls, Environment environment) {
         if (tls.mode() == GrpcTlsProperties.Mode.PLAINTEXT && environment.matchesProfiles("prod | production")) {
             throw new IllegalStateException(
-                "gRPC sin TLS no está permitido con el perfil de producción (sanigest.grpc.tls.mode=PLAINTEXT)");
+                "gRPC without TLS is not allowed with the production profile (sanigest.grpc.tls.mode=PLAINTEXT)");
         }
     }
 
@@ -43,7 +43,7 @@ public final class GrpcTransportCredentials {
                     .build();
             };
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudieron leer los certificados gRPC del servidor", e);
+            throw new UncheckedIOException("Could not read the server's gRPC certificates", e);
         }
     }
 
@@ -60,20 +60,20 @@ public final class GrpcTransportCredentials {
                     .build();
             };
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudieron leer los certificados gRPC del cliente", e);
+            throw new UncheckedIOException("Could not read the client's gRPC certificates", e);
         }
     }
 
     private static TlsServerCredentials.Builder serverBuilder(GrpcTlsProperties tls) {
         if (tls.certificateChain() == null || tls.privateKey() == null) {
-            throw new IllegalArgumentException("El servidor gRPC con TLS necesita certificate-chain y private-key");
+            throw new IllegalArgumentException("The gRPC server with TLS needs certificate-chain and private-key");
         }
         try {
             return TlsServerCredentials.newBuilder().keyManager(
                 readable(tls.certificateChain(), "certificate-chain").toFile(),
                 readable(tls.privateKey(), "private-key").toFile());
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudieron leer los certificados gRPC del servidor", e);
+            throw new UncheckedIOException("Could not read the server's gRPC certificates", e);
         }
     }
 
@@ -81,7 +81,7 @@ public final class GrpcTransportCredentials {
         Objects.requireNonNull(path, name);
         if (!Files.isReadable(path)) {
             // Only the property name: the path may reveal the structure of the deployment's secrets.
-            throw new IllegalStateException("No se puede leer el fichero de sanigest.grpc.tls." + name);
+            throw new IllegalStateException("Cannot read the file of sanigest.grpc.tls." + name);
         }
         return path;
     }

@@ -73,7 +73,7 @@ final class CompanyInvitationLocalization {
     static void requireComplete() {
         BY_LANGUAGE.forEach((language, texts) -> {
             if (!texts.roles().keySet().equals(CompanyInvitationCreatedEvent.INVITABLE_ROLES)) {
-                throw new IllegalStateException("Traducciones de roles incompletas para " + language);
+                throw new IllegalStateException("Incomplete role translations for " + language);
             }
         });
     }

@@ -49,7 +49,7 @@ public class CompanyInvitationFacade {
     public CreatedCompanyInvitation createInvitation(CreateCompanyInvitationCommand command) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             // The gRPC call must not happen with a PostgreSQL transaction open.
-            throw new IllegalStateException("CompanyInvitationFacade no debe invocarse dentro de una transacción");
+            throw new IllegalStateException("CompanyInvitationFacade must not be invoked inside a transaction");
         }
         var identity = currentUser.resolve();
         return invitations.createInvitation(command, identity);
@@ -61,7 +61,7 @@ public class CompanyInvitationFacade {
      */
     public AcceptedCompanyInvitation acceptInvitation(AcceptCompanyInvitationCommand command) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("CompanyInvitationFacade no debe invocarse dentro de una transacción");
+            throw new IllegalStateException("CompanyInvitationFacade must not be invoked inside a transaction");
         }
         long started = System.nanoTime();
         try {

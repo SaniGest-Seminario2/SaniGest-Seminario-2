@@ -50,23 +50,23 @@ class NotificationTemplateEngineTest {
         assertTrue(html.contains("href=\"" + DEMO_LINK.replace("&", "&amp;") + "\""));
         assertTrue(html.contains("demo@example.com"));
         assertFalse(java.util.regex.Pattern.compile("\\sth:[a-z]+=|xmlns:th").matcher(html).find(),
-            "sin atributos de Thymeleaf en la salida");
-        assertFalse(html.contains("company-invitation v1"), "los comentarios internos no llegan al correo");
-        assertFalse(html.contains("/invitations/accept\""), "el enlace de ejemplo de la plantilla se sustituye");
+            "no Thymeleaf attributes in the output");
+        assertFalse(html.contains("company-invitation v1"), "internal comments do not reach the email");
+        assertFalse(html.contains("/invitations/accept\""), "the template's sample link is replaced");
         assertFalse(html.contains("<script") || html.contains("<img") || html.contains("<form") || html.contains("<iframe"),
-            "sin scripts, imágenes, formularios ni iframes");
+            "no scripts, images, forms or iframes");
     }
 
     @Test
     void tc02RendersTheTextTemplateWithoutHtml() {
         String text = engine.renderText(COMPANY_INVITATION_V1, variables("Comercial del Caribe SRL"));
-        assertTrue(text.startsWith("SaniGest\n"), "sin comentario de cabecera");
+        assertTrue(text.startsWith("SaniGest\n"), "no header comment");
         assertTrue(text.contains("Comercial del Caribe SRL en SaniGest."));
         assertTrue(text.contains("Rol asignado: Contador"));
-        assertTrue(text.contains("\n" + DEMO_LINK + "\n"), "enlace literal, en su propia línea");
+        assertTrue(text.contains("\n" + DEMO_LINK + "\n"), "literal link, on its own line");
         assertTrue(text.contains("16 de diciembre de 2026"));
-        assertFalse(text.contains("<"), "sin etiquetas");
-        assertFalse(text.contains("&amp;"), "sin escapado HTML en texto plano");
+        assertFalse(text.contains("<"), "no tags");
+        assertFalse(text.contains("&amp;"), "no HTML escaping in plain text");
     }
 
     // ---------- 3-5: version and language ----------
@@ -82,10 +82,10 @@ class NotificationTemplateEngineTest {
     @Test
     void tc05LanguageFallbackIsDocumentedAndVersionIsNeverSubstituted() {
         var esDo = catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, ES_DO);
-        assertEquals(ES_DO, esDo.locale(), "es-DO → plantillas es, fechas es-DO");
+        assertEquals(ES_DO, esDo.locale(), "es-DO → es templates, es-DO dates");
         assertEquals("es", esDo.language());
         var french = catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.FRANCE);
-        assertEquals(Locale.forLanguageTag("es"), french.locale(), "fr-FR sin plantilla fr → idioma predeterminado es");
+        assertEquals(Locale.forLanguageTag("es"), french.locale(), "fr-FR without an fr template → default language es");
         assertEquals(1, french.version());
         assertEquals(Locale.US, catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US).locale());
         assertEquals(Locale.US, catalog.identify(NotificationType.SUBSCRIPTION_NOTICE, "subscription-notice", 1, Locale.US).locale());
@@ -166,8 +166,8 @@ class NotificationTemplateEngineTest {
         String html = engine.renderHtml(COMPANY_INVITATION_V1, variables(name));
         String text = engine.renderText(COMPANY_INVITATION_V1, variables(name));
         assertTrue(html.contains("Panadería Ñandú &amp; Cía. — 東京 😀"));
-        assertTrue(text.contains(name), "texto plano literal");
-        assertTrue(html.contains("Invitación") && html.contains("dirección"), "UTF-8 de la propia plantilla");
+        assertTrue(text.contains(name), "literal plain text");
+        assertTrue(html.contains("Invitación") && html.contains("dirección"), "UTF-8 of the template itself");
     }
 
     @Test

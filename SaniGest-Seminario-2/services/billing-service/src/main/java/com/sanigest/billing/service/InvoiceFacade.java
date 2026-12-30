@@ -204,7 +204,7 @@ public class InvoiceFacade {
                 products.release(companyId, reservationId, authorization);
             }
         } catch (RuntimeException e) {
-            log.warn("No se pudo liberar la reserva de existencias {}: {}", reservationId, e.getMessage());
+            log.warn("Could not release the stock reservation {}: {}", reservationId, e.getMessage());
         }
     }
 

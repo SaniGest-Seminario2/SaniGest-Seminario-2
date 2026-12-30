@@ -8,6 +8,6 @@ package com.sanigest.purchasing.service;
 class DuplicateIdempotencyKeyException extends RuntimeException {
 
     DuplicateIdempotencyKeyException(Throwable cause) {
-        super("Clave de idempotencia ya usada en la empresa", cause);
+        super("Idempotency key already used in the company", cause);
     }
 }

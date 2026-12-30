@@ -76,7 +76,7 @@ public final class RenderedEmail {
 
     private static String requireText(String value, String field) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " es obligatorio");
+            throw new IllegalArgumentException(field + " is required");
         }
         return value;
     }

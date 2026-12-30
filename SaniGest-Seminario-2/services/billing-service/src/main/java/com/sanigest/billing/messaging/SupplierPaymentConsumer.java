@@ -54,7 +54,7 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
         }
         try {
             boolean applied = service.apply(event);
-            log.info("Pago a proveedor {}: eventId={} en {}", applied ? "registrado como egreso" : "duplicado, ignorado",
+            log.info("Supplier payment {}: eventId={} on {}", applied ? "recorded as an expense" : "duplicate, ignored",
                 event.eventId(), coordinates(record));
         } catch (DataIntegrityViolationException e) {
             // Database constraint violated deterministically: retrying would not solve it.
@@ -62,7 +62,7 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
         } catch (DateTimeException | NumberFormatException e) {
             quarantine(record, event.id(), "INVALID_PAYLOAD");
         } catch (RuntimeException e) {
-            log.warn("Fallo transitorio aplicando eventId={} en {} ({}); offset no confirmado, se reintentará",
+            log.warn("Transient failure applying eventId={} on {} ({}); offset not committed, it will be retried",
                 event.eventId(), coordinates(record), e.getClass().getSimpleName());
             throw e;
         }
@@ -91,7 +91,7 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
 
     private void quarantine(IncomingRecord record, String eventId, String reason) {
         service.quarantine(record.topic(), record.partition(), record.offset(), eventId, reason);
-        log.warn("Mensaje rechazado en {}: {} (eventId {}). Registrado en cuarentena", coordinates(record), reason,
+        log.warn("Message rejected on {}: {} (eventId {}). Recorded in quarantine", coordinates(record), reason,
             eventId);
     }
 
@@ -109,7 +109,7 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
     public synchronized void start() {
         if (subscription == null) {
             subscription = messaging.subscribeRecords(topic, options, this::onRecord);
-            log.info("Consumidor de pagos a proveedores suscrito a {}", topic);
+            log.info("Supplier payments consumer subscribed to {}", topic);
         }
     }
 

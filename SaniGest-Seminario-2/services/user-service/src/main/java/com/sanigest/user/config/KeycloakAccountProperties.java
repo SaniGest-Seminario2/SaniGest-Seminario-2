@@ -19,7 +19,7 @@ public record KeycloakAccountProperties(URI serverUrl, String realm, String clie
                                         @DefaultValue("3s") Duration timeout) {
 
     public KeycloakAccountProperties {
-        Objects.requireNonNull(serverUrl, "sanigest.keycloak.server-url es obligatorio");
+        Objects.requireNonNull(serverUrl, "sanigest.keycloak.server-url is required");
         requireText(realm, "realm");
         requireText(clientId, "client-id");
         requireText(clientSecret, "client-secret");
@@ -27,7 +27,7 @@ public record KeycloakAccountProperties(URI serverUrl, String realm, String clie
 
     private static void requireText(String value, String name) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("sanigest.keycloak." + name + " es obligatorio");
+            throw new IllegalArgumentException("sanigest.keycloak." + name + " is required");
         }
     }
 

@@ -38,12 +38,12 @@ public class BillingOperationMetrics {
     }
 
     private void count(String operation, String outcome) {
-        Counter.builder(OPERATIONS).description("Operaciones de Billing Service por resultado")
+        Counter.builder(OPERATIONS).description("Billing Service operations by result")
             .tag("operation", operation).tag("outcome", outcome).register(registry).increment();
     }
 
     private Timer timer(String operation, String outcome) {
-        return Timer.builder(DURATION).description("Duración de las operaciones de Billing Service")
+        return Timer.builder(DURATION).description("Duration of Billing Service operations")
             .tag("operation", operation).tag("outcome", outcome).register(registry);
     }
 }

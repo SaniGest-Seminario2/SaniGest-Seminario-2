@@ -61,7 +61,7 @@ public class SupplierClient {
         } catch (StatusRuntimeException e) {
             var code = e.getStatus().getCode();
             if (code != Status.Code.PERMISSION_DENIED) {
-                log.warn("No se pudo obtener el proveedor principal: companyId={}, supplierId={}, grpc={}", companyId,
+                log.warn("Could not obtain the main supplier: companyId={}, supplierId={}, grpc={}", companyId,
                     supplierId, code);
             }
             return null;

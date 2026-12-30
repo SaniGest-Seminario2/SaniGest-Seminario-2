@@ -2,7 +2,7 @@
     <modelVersion>4.0.0</modelVersion>
     <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.1.4</version><relativePath/></parent>
     <groupId>com.sanigest</groupId><artifactId>outbox</artifactId><version>0.1.0-SNAPSHOT</version>
-    <description>Transactional Outbox reutilizable: registra eventos en la transaccion de negocio y los publica en Kafka (at-least-once).</description>
+    <description>Reusable Transactional Outbox: records events in the business transaction and publishes them to Kafka (at-least-once).</description>
     <properties><java.version>21</java.version></properties>
     <dependencies>
         <dependency><groupId>com.sanigest</groupId><artifactId>kafka-messaging</artifactId><version>0.1.0-SNAPSHOT</version></dependency>

@@ -47,21 +47,21 @@ public record OutboxPublisherProperties(
         positive(maxBackoff, "max-backoff");
         positive(shutdownTimeout, "shutdown-timeout");
         if (batchSize < 1 || batchSize > MAX_BATCH_SIZE) {
-            throw invalid("batch-size debe estar entre 1 y " + MAX_BATCH_SIZE);
+            throw invalid("batch-size must be between 1 and " + MAX_BATCH_SIZE);
         }
         if (maxConcurrency < 1 || maxConcurrency > MAX_CONCURRENCY) {
-            throw invalid("max-concurrency debe estar entre 1 y " + MAX_CONCURRENCY);
+            throw invalid("max-concurrency must be between 1 and " + MAX_CONCURRENCY);
         }
         if (maxAttempts < 1 || maxAttempts > MAX_ATTEMPTS) {
-            throw invalid("max-attempts debe estar entre 1 y " + MAX_ATTEMPTS);
+            throw invalid("max-attempts must be between 1 and " + MAX_ATTEMPTS);
         }
         if (maxBackoff.compareTo(initialBackoff) < 0) {
-            throw invalid("max-backoff debe ser mayor o igual que initial-backoff");
+            throw invalid("max-backoff must be greater than or equal to initial-backoff");
         }
         // At most the free capacity is claimed and each event starts being published immediately, so the lease
         // only has to cover one publication plus the status update: twice the timeout is required.
         if (leaseDuration.compareTo(publishTimeout.multipliedBy(2)) < 0) {
-            throw invalid("lease-duration debe ser al menos el doble de publish-timeout");
+            throw invalid("lease-duration must be at least twice publish-timeout");
         }
     }
 
@@ -73,7 +73,7 @@ public record OutboxPublisherProperties(
     private static void positive(Duration value, String name) {
         Objects.requireNonNull(value, name);
         if (value.isZero() || value.isNegative()) {
-            throw invalid(name + " debe ser positivo");
+            throw invalid(name + " must be positive");
         }
     }
 

@@ -117,7 +117,7 @@ public class CurrentUserResolver {
         } catch (IllegalArgumentException ignored) {
             // handled below
         }
-        log.warn("User Service devolvió un identificador de usuario inválido");
+        log.warn("User Service returned an invalid user identifier");
         throw CommonErrors.internal();
     }
 }

@@ -82,7 +82,7 @@ public class SubscriptionBilling {
                 service.applyRenewal(charge, gateway.charge(charge.idempotencyKey(), charge.amount(),
                     SubscriptionProperties.CURRENCY, charge.cardToken()));
             } catch (RuntimeException e) {
-                log.error("No se pudo renovar la suscripción: companyId={}", charge.companyId(), e);
+                log.error("Could not renew the subscription: companyId={}", charge.companyId(), e);
             }
         }
     }
@@ -96,7 +96,7 @@ public class SubscriptionBilling {
             try {
                 service.sendDueNotice(companyId);
             } catch (RuntimeException e) {
-                log.error("No se pudo avisar del vencimiento: companyId={}", companyId, e);
+                log.error("Could not notify the expiry: companyId={}", companyId, e);
             }
         }
     }

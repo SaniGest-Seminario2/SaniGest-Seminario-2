@@ -66,17 +66,17 @@ class NotificationServiceApplicationTest {
         assertEquals(0, repository.count());
         assertEquals(1, jdbc.queryForObject(
             "SELECT count(*) FROM pg_indexes WHERE indexname = 'uk_notifications_source_delivery'", Integer.class),
-            "db/notifications.sql se ejecutó al arrancar");
+            "db/notifications.sql ran on startup");
         assertEquals(1, jdbc.queryForObject(
             "SELECT count(*) FROM pg_indexes WHERE indexname = 'uk_inbox_events_consumer_event'", Integer.class),
-            "db/inbox.sql se ejecutó al arrancar");
+            "db/inbox.sql ran on startup");
     }
 
     @Test
     void mailConfigurationIsLoadedWithoutSendingAnything() {
         assertEquals("notifications@sanigest.local", mailProperties.fromAddress());
         assertEquals("SaniGest", mailProperties.fromName());
-        assertFalse(mailProperties.enabled(), "envío deshabilitado por defecto");
+        assertFalse(mailProperties.enabled(), "sending disabled by default");
         assertEquals(MailDeliveryMode.CAPTURE, mailProperties.mode());
         assertInstanceOf(SmtpEmailSender.class, context.getBean(EmailSender.class));
         assertEquals("localhost", springMail.getHost());
@@ -95,10 +95,10 @@ class NotificationServiceApplicationTest {
         assertEquals(0, context.getBeanNamesForType(CompanyInvitationKafkaConsumer.class).length);
         assertEquals(0, context.getBeanNamesForType(MessagingService.class).length);
         assertFalse(ClassUtils.isPresent("org.springframework.kafka.annotation.KafkaListener", null),
-            "sin spring-kafka: el consumo va por kafka-messaging");
+            "without spring-kafka: consumption goes through kafka-messaging");
         assertFalse(Arrays.stream(context.getBeanDefinitionNames()).anyMatch(n ->
             n.equals("org.springframework.context.annotation.internalScheduledAnnotationProcessor")),
-            "sin @EnableScheduling");
+            "without @EnableScheduling");
     }
 
     @Test
@@ -106,7 +106,7 @@ class NotificationServiceApplicationTest {
         var health = get("/actuator/health");
         assertEquals(200, health.statusCode());
         assertTrue(health.body().contains("\"status\":\"UP\""), health.body());
-        assertFalse(health.body().contains("components"), "sin detalles: show-details=never");
+        assertFalse(health.body().contains("components"), "no details: show-details=never");
 
         assertEquals(200, get("/actuator/health/liveness").statusCode());
         var readiness = get("/actuator/health/readiness");

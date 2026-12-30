@@ -180,7 +180,7 @@ class CompanyInvitationTest {
         var invitation = invitation();
         assertTrue(invitation.isExpired(AFTER_EXPIRY));
         assertFalse(invitation.isAcceptable(AFTER_EXPIRY));
-        assertTrue(invitation.isPending(), "La expiración efectiva no depende de un proceso que cambie el estado");
+        assertTrue(invitation.isPending(), "The effective expiry does not depend on a process that changes the status");
     }
 
     @Test

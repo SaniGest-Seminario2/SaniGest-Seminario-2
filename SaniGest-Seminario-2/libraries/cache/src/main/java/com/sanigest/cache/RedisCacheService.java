@@ -68,7 +68,7 @@ public class RedisCacheService implements CacheService {
     @Override
     public void put(String key, Object value, Duration ttl) {
         if (ttl == null || ttl.isNegative() || ttl.isZero()) {
-            throw new IllegalArgumentException("ttl debe ser positivo");
+            throw new IllegalArgumentException("ttl must be positive");
         }
         try {
             redis.opsForValue().set(prefix + key, json.writeValueAsString(value), ttl);
@@ -101,7 +101,7 @@ public class RedisCacheService implements CacheService {
     /** Only the exception type: the message may include the key or the value. */
     private void failure(String operation, RuntimeException e) {
         meters.counter("sanigest.cache.error", "operation", operation).increment();
-        log.warn("Operación de caché fallida (se continúa sin caché): operation={}, error={}",
+        log.warn("Cache operation failed (continuing without cache): operation={}, error={}",
             operation, e.getClass().getSimpleName());
     }
 }

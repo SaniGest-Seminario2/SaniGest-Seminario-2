@@ -73,7 +73,7 @@ public class CollectionReminderEmailRenderer implements NotificationRenderer {
             return email;
         } catch (NotificationRenderingException e) {
             metrics.failure(supportedType().name(), e.failure(), Duration.ofNanos(System.nanoTime() - start));
-            log.warn("Recordatorio de cobro no preparado: notificationId={}, reason={}", notification.notificationId(),
+            log.warn("Collection reminder not prepared: notificationId={}, reason={}", notification.notificationId(),
                 e.failure());
             throw e;
         }

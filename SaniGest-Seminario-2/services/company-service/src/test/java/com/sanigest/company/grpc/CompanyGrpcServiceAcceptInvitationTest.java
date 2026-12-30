@@ -85,7 +85,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         assertEquals(INVITATION.toString(), response.getInvitationId());
         assertEquals(MEMBERSHIP.toString(), response.getMembershipId());
         assertEquals(10L, response.getCompanyId());
-        assertEquals(USER.toString(), response.getUserId(), "UUID interno, no el sub de Keycloak");
+        assertEquals(USER.toString(), response.getUserId(), "Internal UUID, not the Keycloak sub");
         assertEquals(com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_ACCOUNTANT, response.getRole());
         assertEquals(com.sanigest.contract.company.v1.MembershipStatus.MEMBERSHIP_STATUS_ACTIVE, response.getMembershipStatus());
         assertEquals(com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_ACCEPTED, response.getInvitationStatus());
@@ -96,7 +96,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         order.verify(resolver).resolveWithTokenEmail();
         order.verify(acceptService).acceptInvitation(command.capture(), eq(IDENTITY));
         assertEquals(INVITATION, command.getValue().invitationId());
-        assertEquals(TOKEN, command.getValue().token(), "El token llega intacto al servicio");
+        assertEquals(TOKEN, command.getValue().token(), "The token reaches the service intact");
         verify(resolver, never()).resolve();
         verifyNoInteractions(companyService, invitationService);
         assertEquals(1.0, meters.get(InvitationAcceptanceMetrics.SUCCESS).tag("replayed", "false").counter().count());
@@ -111,7 +111,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
 
         assertEquals(List.of("next", "completed"), observer.events);
         assertEquals(com.sanigest.contract.company.v1.MembershipStatus.MEMBERSHIP_STATUS_SUSPENDED,
-            observer.value.getMembershipStatus(), "No se presenta como ACTIVE una membresía suspendida");
+            observer.value.getMembershipStatus(), "A suspended membership is not presented as ACTIVE");
         assertEquals(1.0, meters.get(InvitationAcceptanceMetrics.SUCCESS).tag("replayed", "true").counter().count());
     }
 
@@ -179,7 +179,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
 
         var error = call(validRequest()).error();
 
-        assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode(), "Catálogo sin FAILED_PRECONDITION");
+        assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode(), "Catalog without FAILED_PRECONDITION");
     }
 
     @Test
@@ -210,7 +210,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode());
         String details = error.getStatus().getDescription();
         assertTrue(details.contains("invitationId:") && details.contains("token:"), details);
-        assertFalse(details.contains("corto"), "No repite el token recibido");
+        assertFalse(details.contains("corto"), "It does not repeat the received token");
         verifyNoInteractions(resolver, acceptService);
     }
 
@@ -259,7 +259,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         @Override public void onCompleted() { events.add("completed"); }
 
         StatusRuntimeException error() {
-            assertEquals(List.of("error"), events, "Tras onError no hay onNext ni onCompleted");
+            assertEquals(List.of("error"), events, "After onError there is no onNext or onCompleted");
             return assertInstanceOf(StatusRuntimeException.class, failure);
         }
     }

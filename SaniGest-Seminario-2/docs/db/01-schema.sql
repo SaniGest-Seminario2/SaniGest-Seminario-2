@@ -1,5 +1,5 @@
--- SaniGest - Script de creación de la base de datos (PostgreSQL 17)
--- Una base de datos por microservicio; referencias entre servicios son lógicas (sin FK).
+-- SaniGest - Database creation script (PostgreSQL 17)
+-- One database per microservice; references between services are logical (no FK).
 
 CREATE DATABASE sanigest_user;
 CREATE DATABASE sanigest_company;
@@ -126,7 +126,7 @@ CREATE INDEX idx_audit_events_target_user ON audit_events (target_user_id, occur
 
 CREATE OR REPLACE FUNCTION audit_events_reject_change() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    RAISE EXCEPTION 'audit_events es de solo insercion' USING ERRCODE = 'insufficient_privilege';
+    RAISE EXCEPTION 'audit_events is insert-only' USING ERRCODE = 'insufficient_privilege';
 END;
 $$;
 CREATE TRIGGER trg_audit_events_immutable BEFORE UPDATE OR DELETE ON audit_events

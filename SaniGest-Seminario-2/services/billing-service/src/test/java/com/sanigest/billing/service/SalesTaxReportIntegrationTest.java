@@ -175,7 +175,7 @@ class SalesTaxReportIntegrationTest {
         assertEquals(1, report.rows().size());
         assertEquals("B0200000003", report.rows().getFirst().ncf());
         assertEquals(List.of(Problem.TAX_ID), report.rows().getFirst().problems());
-        assertEquals(List.of("607|401007551|202612|0"), lines(report), "la fila con problema no va en el archivo");
+        assertEquals(List.of("607|401007551|202612|0"), lines(report), "the row with a problem does not go in the file");
         assertEquals(2, report.consumer().count());
         assertMoney("1500", report.consumer().amount());
         assertMoney("270", report.consumer().itbis());
@@ -245,7 +245,7 @@ class SalesTaxReportIntegrationTest {
         assertMoney("30", report.withheld().isr());
         assertNull(report.rows().getLast().withheldOn());
         assertEquals(0, report.consumer().count());
-        assertEquals("", lines(reports.sales(10, NOVEMBER, RNC)).get(1).split("\\|")[6], "en noviembre aún no se retuvo");
+        assertEquals("", lines(reports.sales(10, NOVEMBER, RNC)).get(1).split("\\|")[6], "in November nothing was withheld yet");
     }
 
     @Test

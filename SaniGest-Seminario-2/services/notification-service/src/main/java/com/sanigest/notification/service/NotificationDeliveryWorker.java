@@ -128,9 +128,9 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         this.throttle = new DeliveryLogThrottle(Duration.ofMinutes(1), clock);
         this.running = true;
         Gauge.builder(NotificationDeliveryMetrics.PREFIX + "in_flight", this, NotificationDeliveryWorker::inFlight)
-            .description("Entregas en curso en esta instancia").register(metrics.registry());
+            .description("Deliveries in progress on this instance").register(metrics.registry());
         Gauge.builder(NotificationDeliveryMetrics.PREFIX + "capacity", this, w -> w.slots.availablePermits())
-            .description("Huecos libres para nuevas entregas en esta instancia").register(metrics.registry());
+            .description("Free slots for new deliveries on this instance").register(metrics.registry());
     }
 
     /**
@@ -146,7 +146,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         try {
             claimService.recoverAbandoned();
         } catch (RuntimeException error) {
-            throttle.warn(log, "recover", "Delivery: no se pudieron recuperar reclamaciones abandonadas ({})",
+            throttle.warn(log, "recover", "Delivery: could not recover abandoned claims ({})",
                 error.getClass().getSimpleName());
         }
         int limit = properties.claimLimit(slots.availablePermits());
@@ -159,7 +159,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
             try {
                 claimed = claimService.claimAvailableNotifications(limit);
             } catch (RuntimeException error) {
-                throttle.warn(log, "claim", "Delivery: no se pudieron reclamar notificaciones ({})",
+                throttle.warn(log, "claim", "Delivery: could not claim notifications ({})",
                     error.getClass().getSimpleName());
                 return 0;
             }
@@ -176,7 +176,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                 } catch (RejectedExecutionException rejected) {
                     // Shutdown in progress: it stays PROCESSING without an SMTP start and will be recovered when its lease
                     // expires.
-                    log.info("Delivery: entrega no iniciada por apagado; notificationId={} se recuperará por lease",
+                    log.info("Delivery: delivery not started due to shutdown; notificationId={} will be recovered by lease",
                         notification.notificationId());
                 }
             }
@@ -201,7 +201,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
             outcome = deliver(claimed);
         } catch (RuntimeException unexpected) {
             // Defense: no error must kill the thread or leave the slot taken. The lease will resolve the status.
-            log.error("Delivery: error inesperado procesando notificationId={} ({}); se recuperará por lease",
+            log.error("Delivery: unexpected error processing notificationId={} ({}); it will be recovered by lease",
                 claimed.notificationId(), unexpected.getClass().getSimpleName());
             outcome = "ERROR";
         }
@@ -266,7 +266,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         try {
             if (stateService.markSent(claimed.notificationId(), claimed.claimId(), result)) {
                 metrics.sent();
-                log.info("Delivery: notificación SENT (aceptada por el servidor SMTP, modo {}); notificationId={}, "
+                log.info("Delivery: notification SENT (accepted by the SMTP server, mode {}); notificationId={}, "
                     + "attempts={}, messageId={}", result.mode(), claimed.notificationId(), claimed.attempts(),
                     result.messageId());
                 return "SENT";
@@ -274,15 +274,15 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
             // The acceptance arrived when the claim was no longer the current one: the current status is not overwritten.
             metrics.stale();
             boolean evidence = stateService.recordLateAcceptance(claimed.notificationId(), result);
-            log.warn("Delivery: aceptación SMTP de una reclamación obsoleta; estado actual conservado. notificationId={}, "
-                + "claimId={}, messageId={}, evidenciaRegistrada={}", claimed.notificationId(), claimed.claimId(),
+            log.warn("Delivery: SMTP acceptance of a stale claim; current status kept. notificationId={}, "
+                + "claimId={}, messageId={}, evidenceRecorded={}", claimed.notificationId(), claimed.claimId(),
                 result.messageId(), evidence);
             return "STALE";
         } catch (RuntimeException error) {
             // Mailpit accepted but PostgreSQL did not record SENT. It is not resent: when the lease expires, the
             // recorded delivery start takes the notification to DELIVERY_UNKNOWN.
-            log.error("Delivery: correo aceptado por SMTP pero SENT no registrado ({}); notificationId={}, messageId={}. "
-                + "Quedará DELIVERY_UNKNOWN al vencer el lease", error.getClass().getSimpleName(),
+            log.error("Delivery: email accepted by SMTP but SENT not recorded ({}); notificationId={}, messageId={}. "
+                + "It will become DELIVERY_UNKNOWN when the lease expires", error.getClass().getSimpleName(),
                 claimed.notificationId(), result.messageId());
             return "SENT_UNRECORDED";
         }
@@ -322,8 +322,8 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                     }
                     metrics.retried(retry.code());
                     throttle.warn(log, "retry:" + NotificationDeliveryMetrics.tag(retry.code()),
-                        "Delivery: entrega fallida ({}); reintento programado", retry.code());
-                    log.debug("Delivery: reintento notificationId={} attempts={} delay={}", claimed.notificationId(),
+                        "Delivery: delivery failed ({}); retry scheduled", retry.code());
+                    log.debug("Delivery: retry notificationId={} attempts={} delay={}", claimed.notificationId(),
                         claimed.attempts(), retry.delay());
                     yield "RETRY";
                 }
@@ -332,7 +332,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                         yield stale(claimed, fail.code());
                     }
                     metrics.failed(fail.code());
-                    log.error("Delivery: notificación FAILED; notificationId={}, type={}, attempts={}, error={}",
+                    log.error("Delivery: notification FAILED; notificationId={}, type={}, attempts={}, error={}",
                         claimed.notificationId(), claimed.type(), claimed.attempts(), fail.code());
                     yield "FAILED";
                 }
@@ -341,7 +341,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                         yield stale(claimed, expire.code());
                     }
                     metrics.expired("WORKER", 1);
-                    log.info("Delivery: notificación EXPIRED sin enviarse; notificationId={}, reason={}",
+                    log.info("Delivery: notification EXPIRED without being sent; notificationId={}, reason={}",
                         claimed.notificationId(), expire.code());
                     yield "EXPIRED";
                 }
@@ -350,23 +350,23 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                         yield stale(claimed, unknown.code());
                     }
                     metrics.unknown(unknown.code());
-                    log.error("Delivery: resultado SMTP desconocido; notificación DELIVERY_UNKNOWN sin reenvío automático "
-                        + "(el correo pudo enviarse). notificationId={}, attempts={}, reason={}",
+                    log.error("Delivery: unknown SMTP result; notification DELIVERY_UNKNOWN without automatic resend "
+                        + "(the email may have been sent). notificationId={}, attempts={}, reason={}",
                         claimed.notificationId(), claimed.attempts(), unknown.code());
                     yield "UNKNOWN";
                 }
                 case Discard discard -> stale(claimed, discard.code());
             };
         } catch (RuntimeException stateError) {
-            throttle.warn(log, "state", "Delivery: no se pudo registrar el resultado ({}); notificationId={} se "
-                + "recuperará por lease", stateError.getClass().getSimpleName(), claimed.notificationId());
+            throttle.warn(log, "state", "Delivery: could not record the result ({}); notificationId={} will "
+                + "be recovered by lease", stateError.getClass().getSimpleName(), claimed.notificationId());
             return "STATE_ERROR";
         }
     }
 
     private String stale(ClaimedNotification claimed, String code) {
         metrics.stale();
-        log.warn("Delivery: resultado de una reclamación obsoleta descartado; notificationId={}, claimId={}, reason={}",
+        log.warn("Delivery: result of a stale claim discarded; notificationId={}, claimId={}, reason={}",
             claimed.notificationId(), claimed.claimId(), code);
         return "STALE";
     }
@@ -399,7 +399,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         executor.shutdown();
         try {
             if (!executor.awaitTermination(properties.shutdownTimeout().toMillis(), TimeUnit.MILLISECONDS)) {
-                log.warn("Delivery: entregas en curso sin terminar al apagar ({}); se resolverán por lease", inFlight());
+                log.warn("Delivery: deliveries in progress not finished at shutdown ({}); they will be resolved by lease", inFlight());
                 executor.shutdownNow();
                 executor.awaitTermination(1, TimeUnit.SECONDS);
             }

@@ -43,21 +43,21 @@ public final class GrpcUnaryHandler {
         } catch (ServiceException e) {
             Duration elapsed = elapsed(started);
             listener.failed(e.getCode(), elapsed);
-            log.info("{} rechazada: code={}, durationMs={}", operation, e.getCode(), elapsed.toMillis());
+            log.info("{} rejected: code={}, durationMs={}", operation, e.getCode(), elapsed.toMillis());
             observer.onError(ErrorMapper.toGrpc(e));
             return;
         } catch (Exception e) {
             Duration elapsed = elapsed(started);
             listener.failed(ErrorCode.INTERNAL, elapsed);
-            log.error("Error inesperado en {}: type={}, durationMs={}", operation, e.getClass().getName(),
+            log.error("Unexpected error in {}: type={}, durationMs={}", operation, e.getClass().getName(),
                 elapsed.toMillis());
-            log.debug("Detalle del error inesperado en {}", operation, e);
+            log.debug("Details of the unexpected error in {}", operation, e);
             observer.onError(ErrorMapper.toGrpc(e));
             return;
         }
         Duration elapsed = elapsed(started);
         listener.succeeded(response, elapsed);
-        log.info("{} completada: durationMs={}", operation, elapsed.toMillis());
+        log.info("{} completed: durationMs={}", operation, elapsed.toMillis());
         observer.onNext(response);
         observer.onCompleted();
     }

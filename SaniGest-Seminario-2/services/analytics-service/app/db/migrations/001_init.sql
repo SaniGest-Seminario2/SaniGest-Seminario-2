@@ -1,8 +1,8 @@
--- Hechos de ventas y compras (una fila por documento y por línea) y vistas de resumen por día.
--- Se guardan los hechos y no solo los totales: los resúmenes se recalculan con SQL y una proyección nueva se construye
--- sin volver a leer Kafka.
+-- Sales and purchase facts (one row per document and per line) and daily summary views.
+-- The facts are stored, not just the totals: the summaries are recalculated with SQL and a new projection is built
+-- without reading Kafka again.
 
--- Deduplicación: un evento se aplica una sola vez (los productores son at-least-once).
+-- Deduplication: an event is applied only once (the producers are at-least-once).
 CREATE TABLE processed_events (
     event_id     UUID PRIMARY KEY,
     event_type   TEXT        NOT NULL,
@@ -84,7 +84,7 @@ CREATE TABLE purchase_lines (
 );
 CREATE INDEX ix_purchase_lines_company_product ON purchase_lines (company_id, product_id, document_date);
 
--- Resúmenes para el dashboard.
+-- Summaries for the dashboard.
 CREATE VIEW daily_sales AS
 SELECT company_id,
        issue_date                                              AS day,

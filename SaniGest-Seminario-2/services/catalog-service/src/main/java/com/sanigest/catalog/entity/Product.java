@@ -138,7 +138,7 @@ public class Product {
      */
     public void update(CreateProductCommand values, String newSku) {
         if (values.companyId() != companyId || values.type() != type) {
-            throw new IllegalArgumentException("Un artículo no puede cambiar de empresa ni de tipo");
+            throw new IllegalArgumentException("An item cannot change company or type");
         }
         assign(values, newSku);
     }

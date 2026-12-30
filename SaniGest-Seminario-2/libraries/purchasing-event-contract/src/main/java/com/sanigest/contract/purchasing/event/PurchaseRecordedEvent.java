@@ -87,7 +87,7 @@ public record PurchaseRecordedEvent(
             Objects.requireNonNull(total, "total");
             lines = List.copyOf(Objects.requireNonNull(lines, "lines"));
             if (companyId <= 0) {
-                throw new IllegalArgumentException("companyId debe ser positivo");
+                throw new IllegalArgumentException("companyId must be positive");
             }
         }
 

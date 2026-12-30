@@ -58,10 +58,10 @@ public final class InvitationTokenCipher {
                                             InvitationEncryptionContext context, byte[] nonce) {
         requireKey(key);
         if (keyId == null || keyId.isBlank()) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_KEY_ID, "Identificador de clave inválido");
+            throw new InvitationTokenCryptoException(Reason.INVALID_KEY_ID, "Invalid key identifier");
         }
         if (rawToken == null || rawToken.isEmpty()) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_PLAINTEXT, "No hay token que cifrar");
+            throw new InvitationTokenCryptoException(Reason.INVALID_PLAINTEXT, "There is no token to encrypt");
         }
         Objects.requireNonNull(context, "context");
         try {
@@ -72,7 +72,7 @@ public final class InvitationTokenCipher {
             Base64.Encoder base64 = Base64.getEncoder();
             return new EncryptedInvitationToken(ALGORITHM, keyId, base64.encodeToString(nonce), base64.encodeToString(ciphertext));
         } catch (GeneralSecurityException e) {
-            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "No se pudo cifrar el token de invitación", e);
+            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "Could not encrypt the invitation token", e);
         }
     }
 
@@ -111,9 +111,9 @@ public final class InvitationTokenCipher {
             return cipher.doFinal(decoded.ciphertext());
         } catch (AEADBadTagException e) {
             // Tampered data, or a different key or AAD. No cause: it adds nothing and must not be logged.
-            throw new InvitationTokenCryptoException(Reason.AUTHENTICATION_FAILED, "No se pudo verificar el token de invitación");
+            throw new InvitationTokenCryptoException(Reason.AUTHENTICATION_FAILED, "Could not verify the invitation token");
         } catch (GeneralSecurityException e) {
-            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "No se pudo descifrar el token de invitación");
+            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "Could not decrypt the invitation token");
         } finally {
             Arrays.fill(aad, (byte) 0);
         }
@@ -136,15 +136,15 @@ public final class InvitationTokenCipher {
     private static Decoded decode(EncryptedInvitationToken token) {
         Objects.requireNonNull(token, "token");
         if (!ALGORITHM.equals(token.algorithm())) {
-            throw new InvitationTokenCryptoException(Reason.UNSUPPORTED_ALGORITHM, "Algoritmo de cifrado no soportado");
+            throw new InvitationTokenCryptoException(Reason.UNSUPPORTED_ALGORITHM, "Unsupported encryption algorithm");
         }
         byte[] nonce = canonicalBase64(token.nonce());
         if (nonce == null || nonce.length != NONCE_BYTES) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_NONCE, "Token cifrado con formato inválido");
+            throw new InvitationTokenCryptoException(Reason.INVALID_NONCE, "Encrypted token with an invalid format");
         }
         byte[] ciphertext = canonicalBase64(token.ciphertext());
         if (ciphertext == null || ciphertext.length <= TAG_BYTES || ciphertext.length > TAG_BYTES + MAX_PLAINTEXT_BYTES) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_CIPHERTEXT, "Token cifrado con formato inválido");
+            throw new InvitationTokenCryptoException(Reason.INVALID_CIPHERTEXT, "Encrypted token with an invalid format");
         }
         return new Decoded(nonce, ciphertext);
     }
@@ -164,7 +164,7 @@ public final class InvitationTokenCipher {
 
     private static void requireKey(SecretKey key) {
         if (key == null || !"AES".equalsIgnoreCase(key.getAlgorithm())) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_KEY, "Clave de cifrado inválida");
+            throw new InvitationTokenCryptoException(Reason.INVALID_KEY, "Invalid encryption key");
         }
         byte[] encoded = key.getEncoded();
         boolean valid = encoded != null && encoded.length == KEY_BYTES;
@@ -172,7 +172,7 @@ public final class InvitationTokenCipher {
             Arrays.fill(encoded, (byte) 0);
         }
         if (!valid) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_KEY, "La clave de cifrado debe tener 256 bits");
+            throw new InvitationTokenCryptoException(Reason.INVALID_KEY, "The encryption key must be 256 bits");
         }
     }
 }

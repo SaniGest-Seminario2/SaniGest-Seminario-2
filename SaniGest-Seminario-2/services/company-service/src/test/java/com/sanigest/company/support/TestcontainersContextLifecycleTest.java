@@ -30,7 +30,7 @@ class TestcontainersContextLifecycleTest {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(Testcontainers.class));
         var candidates = scanner.findCandidateComponents("com.sanigest.company");
-        assertFalse(candidates.isEmpty(), "El escaneo debe encontrar las clases de prueba con Testcontainers");
+        assertFalse(candidates.isEmpty(), "The scan must find the test classes with Testcontainers");
 
         List<String> offenders = candidates.stream()
             .map(bd -> load(bd.getBeanClassName()))

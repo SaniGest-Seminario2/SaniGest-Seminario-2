@@ -94,7 +94,7 @@ public class NotificationTemplateCatalog {
             variables = Set.copyOf(variables);
             optional = Set.copyOf(optional);
             if (versions.isEmpty() || languages.isEmpty() || !languages.contains(defaultLanguage) || variables.isEmpty()) {
-                throw new IllegalArgumentException("definición de plantilla incompleta: " + key);
+                throw new IllegalArgumentException("incomplete template definition: " + key);
             }
         }
     }
@@ -125,7 +125,7 @@ public class NotificationTemplateCatalog {
         var copy = new EnumMap<NotificationType, Definition>(NotificationType.class);
         definitions.forEach((type, definition) -> {
             if (definition.type() != type) {
-                throw new IllegalArgumentException("definición registrada con otro tipo: " + type);
+                throw new IllegalArgumentException("definition registered with another type: " + type);
             }
             copy.put(type, definition);
         });
@@ -202,7 +202,7 @@ public class NotificationTemplateCatalog {
                     ResolvedTemplate t = resolve(new TemplateIdentifier(d.key(), version, Locale.forLanguageTag(language)));
                     for (String resource : new String[] {t.htmlResource(), t.textResource()}) {
                         if (classLoader.getResource(ROOT + resource) == null) {
-                            throw new IllegalStateException("Falta la plantilla " + ROOT + resource);
+                            throw new IllegalStateException("Missing template " + ROOT + resource);
                         }
                     }
                 }

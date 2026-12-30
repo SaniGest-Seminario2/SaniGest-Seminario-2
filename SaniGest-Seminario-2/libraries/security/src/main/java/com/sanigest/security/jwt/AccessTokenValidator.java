@@ -37,7 +37,7 @@ public final class AccessTokenValidator implements OAuth2TokenValidator<Jwt> {
     public AccessTokenValidator(String audience) {
         Objects.requireNonNull(audience, "audience");
         if (audience.isBlank()) {
-            throw new IllegalArgumentException("audience no puede estar vacía");
+            throw new IllegalArgumentException("audience cannot be empty");
         }
         this.audience = audience;
     }
@@ -45,14 +45,14 @@ public final class AccessTokenValidator implements OAuth2TokenValidator<Jwt> {
     @Override
     public OAuth2TokenValidatorResult validate(Jwt jwt) {
         if (jwt.getSubject() == null || jwt.getSubject().isBlank()) {
-            return failure("El token no contiene el sujeto (sub)");
+            return failure("The token does not contain the subject (sub)");
         }
         if (!ACCESS_TOKEN_TYPE.equals(jwt.getClaimAsString("typ"))) {
-            return failure("El token no es un access token");
+            return failure("The token is not an access token");
         }
         List<String> audiences = jwt.getAudience();
         if (audiences == null || !audiences.contains(audience)) {
-            return failure("El token no está destinado a esta API");
+            return failure("The token is not intended for this API");
         }
         return OAuth2TokenValidatorResult.success();
     }

@@ -74,17 +74,17 @@ def handlers(settings: Settings) -> dict[str, Handler]:
 async def process(pool: AsyncConnectionPool, handler: Handler, topic: str, payload: bytes | None) -> None:
     """Applies a message. It only propagates retryable errors (database)."""
     if payload is None:
-        log.warning("Mensaje vacío en %s: se ignora", topic)
+        log.warning("Empty message on %s: ignored", topic)
         return
     try:
         async with pool.connection() as conn:
             applied = await handler(conn, payload)
     except ValidationError as e:
         # Without the payload in the log: it may be large. The validation error says which field failed.
-        log.error("Evento inválido en %s: se salta (%d errores: %s)", topic, e.error_count(), e.errors()[:3])
+        log.error("Invalid event on %s: skipped (%d errors: %s)", topic, e.error_count(), e.errors()[:3])
         return
     if not applied:
-        log.debug("Evento duplicado en %s: ya aplicado", topic)
+        log.debug("Duplicate event on %s: already applied", topic)
 
 
 class EventConsumer:
@@ -126,7 +126,7 @@ class EventConsumer:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("Consumidor detenido; reintento en %.0fs", delay)
+                log.exception("Consumer stopped; retrying in %.0fs", delay)
             finally:
                 self.running = False
                 await consumer.stop()
@@ -152,6 +152,6 @@ class EventConsumer:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("No se pudo aplicar un evento de %s; reintento en %.1fs", topic, delay)
+                log.exception("Could not apply an event from %s; retrying in %.1fs", topic, delay)
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, self._settings.retry_max_backoff)

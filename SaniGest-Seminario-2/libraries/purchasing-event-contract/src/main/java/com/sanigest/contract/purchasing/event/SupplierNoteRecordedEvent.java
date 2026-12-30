@@ -62,7 +62,7 @@ public record SupplierNoteRecordedEvent(
             Objects.requireNonNull(itbis, "itbis");
             Objects.requireNonNull(total, "total");
             if (companyId <= 0) {
-                throw new IllegalArgumentException("companyId debe ser positivo");
+                throw new IllegalArgumentException("companyId must be positive");
             }
         }
     }

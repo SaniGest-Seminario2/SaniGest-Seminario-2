@@ -36,13 +36,13 @@ public record BillingKafkaProperties(
 
     public BillingKafkaProperties {
         if (bootstrapServers == null || bootstrapServers.isBlank()) {
-            throw new IllegalArgumentException("billing.kafka.bootstrap-servers es obligatorio");
+            throw new IllegalArgumentException("billing.kafka.bootstrap-servers is required");
         }
         if (groupId == null || !groupId.matches("[A-Za-z0-9._-]{1,100}")) {
-            throw new IllegalArgumentException("billing.kafka.group-id no es válido");
+            throw new IllegalArgumentException("billing.kafka.group-id is not valid");
         }
         if (supplierPaymentsTopic == null || !supplierPaymentsTopic.matches("[A-Za-z0-9._-]{1,249}")) {
-            throw new IllegalArgumentException("billing.kafka.supplier-payments-topic no es válido");
+            throw new IllegalArgumentException("billing.kafka.supplier-payments-topic is not valid");
         }
         properties = properties == null ? Map.of() : Map.copyOf(properties);
         for (String key : properties.keySet()) {

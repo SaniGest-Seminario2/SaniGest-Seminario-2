@@ -98,7 +98,7 @@ public record SupplierPaymentRegisteredEvent(
             Objects.requireNonNull(amount, "amount");
             Objects.requireNonNull(createdAt, "createdAt");
             if (companyId <= 0) {
-                throw new IllegalArgumentException("companyId debe ser positivo");
+                throw new IllegalArgumentException("companyId must be positive");
             }
             if (!paymentId.equals(purchaseId)) {
                 Objects.requireNonNull(method, "method");

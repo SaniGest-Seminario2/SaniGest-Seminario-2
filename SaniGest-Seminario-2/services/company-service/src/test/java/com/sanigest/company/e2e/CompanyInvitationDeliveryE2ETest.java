@@ -264,7 +264,7 @@ class CompanyInvitationDeliveryE2ETest {
         String smtpMessageId = notificationQuery("SELECT smtp_message_id" + where);
         assertNotNull(smtpMessageId);
         assertEquals("0", notificationQuery("SELECT count(*) FROM notification_payloads WHERE protected_data IS NOT NULL"),
-            "material cifrado eliminado tras la aceptación SMTP");
+            "encrypted material removed after SMTP acceptance");
 
         // 5. Mailpit captured exactly one email for the recipient, with the recorded Message-ID.
         List<JsonNode> captured = awaitMessages(1);
@@ -277,29 +277,29 @@ class CompanyInvitationDeliveryE2ETest {
         String html = message.get("HTML").asText();
         assertTrue(text.contains("Empresa Entrega") && html.contains("Empresa Entrega"));
         assertTrue(text.contains("Cajero") && html.contains("Cajero"));
-        assertTrue(text.contains("invitationId=" + invitation.invitationId()), "enlace con la invitación");
+        assertTrue(text.contains("invitationId=" + invitation.invitationId()), "link with the invitation");
 
         // 6. The link's token corresponds to the hash stored by Company Service.
         var matcher = TOKEN_IN_LINK.matcher(text);
-        assertTrue(matcher.find(), "enlace con token");
+        assertTrue(matcher.find(), "link with a token");
         String linkToken = URLDecoder.decode(matcher.group(1), StandardCharsets.US_ASCII);
         String storedHash = jdbc.queryForObject("SELECT token_hash FROM company_invitations WHERE id = ?", String.class,
             invitation.invitationId());
-        assertTrue(tokens.matches(linkToken, storedHash), "el enlace enviado valida contra el tokenHash");
+        assertTrue(tokens.matches(linkToken, storedHash), "the link sent validates against the tokenHash");
 
         // 7. Company Service intact: the invitation is still PENDING (SENT ≠ accepted) and there are no new memberships.
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM company_invitations WHERE id = ?", String.class,
             invitation.invitationId()));
-        assertEquals(1, memberships.count(), "solo la membresía OWNER previa");
+        assertEquals(1, memberships.count(), "only the previous OWNER membership");
 
         // 8. Redelivery of the same Kafka record (identical key, value and headers): DUPLICATE, without another email.
         replayPublishedRecord(eventId);
-        await("reentrega consumida por Notification Service", () -> committedOffsets() >= 2);
+        await("redelivery consumed by Notification Service", () -> committedOffsets() >= 2);
         TimeUnit.SECONDS.sleep(3); // several worker rounds
         assertEquals("1", notificationQuery("SELECT count(*) FROM notifications"));
         assertEquals("1", notificationQuery("SELECT count(*) FROM inbox_events"));
         assertEquals("SENT", notificationQuery("SELECT status" + where));
-        assertEquals(1, messagesTo(RECIPIENT).size(), "un único correo capturado");
+        assertEquals(1, messagesTo(RECIPIENT).size(), "a single email captured");
 
         // 9. Secrets absent from Notification's database and logs.
         assertEquals("0", notificationQuery("""
@@ -309,9 +309,9 @@ class CompanyInvitationDeliveryE2ETest {
             """.formatted(linkToken)));
         String logs = notification.getLogs();
         for (String sensitive : List.of(RECIPIENT, linkToken, storedHash, TEST_KEY, "&token=", "<html")) {
-            assertFalse(logs.contains(sensitive), "dato sensible en logs de Notification Service");
+            assertFalse(logs.contains(sensitive), "sensitive data in Notification Service logs");
         }
-        assertFalse(logs.contains("DEBUG SMTP"), "sin depuración de Jakarta Mail");
+        assertFalse(logs.contains("DEBUG SMTP"), "no Jakarta Mail debugging");
     }
 
     /** Reads the record published by the Outbox and produces it again identically (it simulates a Kafka redelivery). */
@@ -332,7 +332,7 @@ class CompanyInvitationDeliveryE2ETest {
                 }
             }
         }
-        assertNotNull(original, "registro original en Kafka");
+        assertNotNull(original, "original record in Kafka");
         Map<String, Object> producerProps = Map.of(
             ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers(),
             ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class,
@@ -374,20 +374,20 @@ class CompanyInvitationDeliveryE2ETest {
         jdbc.update("UPDATE outbox_events SET next_attempt_at = now() + interval '1 hour' " + delivery,
             invitationId.toString());
         publisher.publishAvailableEvents();
-        await("cierre registrado en Notification Service", () -> "1".equals(notificationQuery(
+        await("closure recorded in Notification Service", () -> "1".equals(notificationQuery(
             "SELECT count(*) FROM invitation_closures WHERE invitation_id = '" + invitationId + "'")));
 
         jdbc.update("UPDATE outbox_events SET next_attempt_at = now() " + delivery, invitationId.toString());
         publisher.publishAvailableEvents();
         String byInvitation = " FROM notifications WHERE reference_id = '" + invitationId + "'";
-        await("entrega registrada", () -> notificationQuery("SELECT status" + byInvitation) != null);
+        await("delivery recorded", () -> notificationQuery("SELECT status" + byInvitation) != null);
 
         assertEquals("CANCELLED", notificationQuery("SELECT status" + byInvitation));
         assertEquals("INVITATION_CLOSED", notificationQuery("SELECT last_error_code" + byInvitation));
         assertEquals("0", notificationQuery("SELECT count(*) FROM notification_payloads p JOIN notifications n "
-            + "ON n.id = p.notification_id WHERE n.reference_id = '" + invitationId + "'"), "sin token guardado");
+            + "ON n.id = p.notification_id WHERE n.reference_id = '" + invitationId + "'"), "no stored token");
         Thread.sleep(3_000); // several worker cycles (poll 500 ms)
-        assertTrue(messagesTo(recipient).isEmpty(), "ningún correo para una invitación cerrada");
+        assertTrue(messagesTo(recipient).isEmpty(), "no email for a closed invitation");
     }
 
     /** Sum of offsets committed by Notification Service's group (the topic only receives the 2 records). */
@@ -399,7 +399,7 @@ class CompanyInvitationDeliveryE2ETest {
     }
 
     private List<JsonNode> awaitMessages(int expected) throws Exception {
-        await(expected + " correo(s) en Mailpit", () -> messagesTo(RECIPIENT).size() >= expected);
+        await(expected + " email(s) in Mailpit", () -> messagesTo(RECIPIENT).size() >= expected);
         return messagesTo(RECIPIENT);
     }
 
@@ -435,7 +435,7 @@ class CompanyInvitationDeliveryE2ETest {
     private static void await(String what, Check check) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
         while (!check.ok()) {
-            if (System.nanoTime() > deadline) fail("no se alcanzó: " + what);
+            if (System.nanoTime() > deadline) fail("not reached: " + what);
             Thread.sleep(200);
         }
     }

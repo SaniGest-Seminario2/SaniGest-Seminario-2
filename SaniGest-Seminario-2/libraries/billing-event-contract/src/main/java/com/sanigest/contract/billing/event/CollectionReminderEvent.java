@@ -72,10 +72,10 @@ public record CollectionReminderEvent(
             Objects.requireNonNull(total, "total");
             documents = List.copyOf(documents);
             if (companyId <= 0) {
-                throw new IllegalArgumentException("companyId debe ser positivo");
+                throw new IllegalArgumentException("companyId must be positive");
             }
             if (documents.isEmpty() || documents.size() > MAX_DOCUMENTS) {
-                throw new IllegalArgumentException("documents debe tener entre 1 y " + MAX_DOCUMENTS);
+                throw new IllegalArgumentException("documents must have between 1 and " + MAX_DOCUMENTS);
             }
         }
 

@@ -37,15 +37,15 @@ public class NotificationDeliveryMetrics {
 
     public NotificationDeliveryMetrics(MeterRegistry registry) {
         this.registry = registry;
-        this.claimed = Counter.builder(PREFIX + "claimed").description("Notificaciones reclamadas para entrega")
+        this.claimed = Counter.builder(PREFIX + "claimed").description("Notifications claimed for delivery")
             .register(registry);
         this.sent = Counter.builder(PREFIX + "sent")
-            .description("Notificaciones aceptadas por el servidor SMTP (en CAPTURE: capturadas por Mailpit)")
+            .description("Notifications accepted by the SMTP server (in CAPTURE: captured by Mailpit)")
             .register(registry);
         this.stale = Counter.builder(PREFIX + "stale")
-            .description("Resultados descartados porque la reclamación ya no era la vigente").register(registry);
+            .description("Results discarded because the claim was no longer the current one").register(registry);
         this.cleanup = Counter.builder("sanigest.notification.payload.cleanup")
-            .description("Payloads cuyo material cifrado se eliminó").register(registry);
+            .description("Payloads whose encrypted material was removed").register(registry);
     }
 
     public MeterRegistry registry() {
@@ -95,7 +95,7 @@ public class NotificationDeliveryMetrics {
     }
 
     public void duration(String outcome, Duration duration) {
-        Timer.builder(PREFIX + "duration").description("Duración del procesamiento de una notificación reclamada")
+        Timer.builder(PREFIX + "duration").description("Duration of processing a claimed notification")
             .tag("outcome", outcome).register(registry).record(duration);
     }
 

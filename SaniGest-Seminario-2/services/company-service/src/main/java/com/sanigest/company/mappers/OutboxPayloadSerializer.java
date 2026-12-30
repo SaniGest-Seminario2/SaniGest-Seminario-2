@@ -19,12 +19,12 @@ public class OutboxPayloadSerializer {
         try {
             String json = mapper.writeValueAsString(payload);
             if (!mapper.readTree(json).isObject()) {
-                throw new OutboxSerializationException("El payload del evento debe ser un objeto JSON");
+                throw new OutboxSerializationException("The event payload must be a JSON object");
             }
             return json;
         } catch (JacksonException e) {
             // Without Jackson's message: it could include fragments of the payload.
-            throw new OutboxSerializationException("No se pudo serializar el payload del evento");
+            throw new OutboxSerializationException("Could not serialize the event payload");
         }
     }
 

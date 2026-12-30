@@ -55,7 +55,7 @@ class OutboxRetryPolicyTest {
     void backoffGrowsExponentially() {
         long[] expected = {5, 10, 20, 40, 80, 160};
         for (int attempt = 1; attempt <= expected.length; attempt++) {
-            assertEquals(Duration.ofSeconds(expected[attempt - 1]), noJitter.backoff(attempt), "intento " + attempt);
+            assertEquals(Duration.ofSeconds(expected[attempt - 1]), noJitter.backoff(attempt), "attempt " + attempt);
         }
     }
 
@@ -86,7 +86,7 @@ class OutboxRetryPolicyTest {
         var policy = new OutboxRetryPolicy(props(100, Duration.ofDays(1), Duration.ofDays(3650)), () -> 1.0);
         for (int attempt : new int[] {30, 61, 62, 63, 64, 99, Integer.MAX_VALUE}) {
             Duration delay = policy.backoff(attempt);
-            assertTrue(delay.isPositive(), "intento " + attempt);
+            assertTrue(delay.isPositive(), "attempt " + attempt);
             assertEquals(Duration.ofDays(3650), delay);
         }
         assertThrows(IllegalArgumentException.class, () -> policy.backoff(0));
@@ -104,12 +104,12 @@ class OutboxRetryPolicyTest {
     void permanentErrorsFailImmediately() {
         for (Throwable error : new Throwable[] {
             new InvalidTopicException("topic inválido"), new RecordTooLargeException("grande"),
-            new IllegalArgumentException("payload con persona@example.com"),
+            new IllegalArgumentException("payload with persona@example.com"),
             new org.apache.kafka.common.errors.SerializationException("x")}) {
             Classification c = noJitter.classify(new ExecutionException(error));
             assertEquals(Kind.PERMANENT, c.kind(), error.getClass().getSimpleName());
             assertInstanceOf(Fail.class, noJitter.decide(1, c, CLOCK.instant()));
-            assertFalse(c.code().contains("example.com"), "nunca el mensaje de la excepción");
+            assertFalse(c.code().contains("example.com"), "never the exception's message");
         }
     }
 
@@ -119,10 +119,10 @@ class OutboxRetryPolicyTest {
         assertEquals(new Classification(Kind.RETRYABLE, "KAFKA_RETRIABLE:NetworkException"),
             noJitter.classify(new CompletionException(new NetworkException("red"))));
         assertEquals(new Classification(Kind.RETRYABLE, "KAFKA_RETRIABLE:TimeoutException"),
-            noJitter.classify(new ExecutionException(new org.apache.kafka.common.errors.TimeoutException("sin metadatos"))));
+            noJitter.classify(new ExecutionException(new org.apache.kafka.common.errors.TimeoutException("no metadata"))));
         assertEquals(Kind.OPERATIONAL, noJitter.classify(new TopicAuthorizationException("acl")).kind());
         assertEquals(Kind.OPERATIONAL, noJitter.classify(new SaslAuthenticationException("sasl")).kind());
-        assertEquals(Kind.OPERATIONAL, noJitter.classify(new KafkaException("otro")).kind());
+        assertEquals(Kind.OPERATIONAL, noJitter.classify(new KafkaException("other")).kind());
         assertEquals(new Classification(Kind.RETRYABLE, "UNEXPECTED:IllegalStateException"),
             noJitter.classify(new IllegalStateException("x")));
     }

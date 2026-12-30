@@ -65,11 +65,11 @@ public record NotificationDeliveryProperties(
         range(maxAttempts, 1, MAX_ATTEMPTS, "max-attempts");
         range(cleanupBatchSize, 1, MAX_CLEANUP_BATCH_SIZE, "cleanup-batch-size");
         if (maxBackoff.compareTo(initialBackoff) < 0) {
-            throw invalid("max-backoff debe ser mayor o igual que initial-backoff");
+            throw invalid("max-backoff must be greater than or equal to initial-backoff");
         }
         // On shutdown, the deliveries in progress must be able to finish before their lease expires.
         if (shutdownTimeout.compareTo(leaseDuration) >= 0) {
-            throw invalid("shutdown-timeout debe ser menor que lease-duration");
+            throw invalid("shutdown-timeout must be less than lease-duration");
         }
     }
 
@@ -88,20 +88,20 @@ public record NotificationDeliveryProperties(
     public void requireLeaseCovers(Duration smtpWorstCase) {
         Objects.requireNonNull(smtpWorstCase, "smtpWorstCase");
         if (leaseDuration.compareTo(smtpWorstCase.multipliedBy(LEASE_SAFETY_FACTOR)) < 0) {
-            throw invalid("lease-duration debe ser al menos " + LEASE_SAFETY_FACTOR
-                + " veces la suma de los timeouts SMTP (" + smtpWorstCase + ")");
+            throw invalid("lease-duration must be at least " + LEASE_SAFETY_FACTOR
+                + " times the sum of the SMTP timeouts (" + smtpWorstCase + ")");
         }
     }
 
     private static void positive(Duration value, String name) {
         if (value == null || value.isZero() || value.isNegative()) {
-            throw invalid(name + " debe ser positivo");
+            throw invalid(name + " must be positive");
         }
     }
 
     private static void range(int value, int min, int max, String name) {
         if (value < min || value > max) {
-            throw invalid(name + " debe estar entre " + min + " y " + max);
+            throw invalid(name + " must be between " + min + " y " + max);
         }
     }
 

@@ -127,7 +127,7 @@ public class ManualMovement {
     }
 
     public void voidIt(String reason, UUID actorId, String actorName, Instant now) {
-        if (isVoided()) throw new IllegalStateException("El movimiento ya está anulado");
+        if (isVoided()) throw new IllegalStateException("The movement is already voided");
         voidReason = Objects.requireNonNull(reason, "reason");
         voidedBy = Objects.requireNonNull(actorId, "actorId");
         voidedByName = Objects.requireNonNull(actorName, "actorName");

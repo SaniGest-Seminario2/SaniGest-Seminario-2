@@ -193,7 +193,7 @@ class OutboxPublisherTest {
     @Test
     void permanentErrorMarksFailedOnFirstAttempt() {
         var event = event(1);
-        stubPublish(event).completeExceptionally(new IllegalArgumentException("El payload debe ser un objeto JSON"));
+        stubPublish(event).completeExceptionally(new IllegalArgumentException("The payload must be a JSON object"));
         claimReturns(event);
         when(state.markFailed(any(), any(), anyString())).thenReturn(true);
 
@@ -246,7 +246,7 @@ class OutboxPublisherTest {
         var ok = event(1);
         stubPublish(ok).complete(null);
         when(messaging.publishSerialized(eq(failing.topic()), eq(failing.partitionKey()), eq(failing.eventId().toString()), anyString()))
-            .thenThrow(new IllegalStateException("fallo síncrono"));
+            .thenThrow(new IllegalStateException("synchronous failure"));
         claimReturns(failing, ok);
         when(state.scheduleRetry(any(), any(), any(), anyString())).thenReturn(true);
         when(state.markPublished(any(), any())).thenReturn(true);
@@ -312,7 +312,7 @@ class OutboxPublisherTest {
     void unavailableProducerDoesNotClaimEvents() {
         var props = props(5, Duration.ofSeconds(5), 10, Duration.ofSeconds(5));
         executor = Executors.newFixedThreadPool(1);
-        var publisher = new OutboxPublisher(() -> { throw new IllegalStateException("sin DNS"); }, claims, state,
+        var publisher = new OutboxPublisher(() -> { throw new IllegalStateException("no DNS"); }, claims, state,
             new OutboxRetryPolicy(props, () -> 1.0), props, metrics, CLOCK, executor,
             new OutboxLogThrottle(Duration.ofMinutes(1), CLOCK));
 

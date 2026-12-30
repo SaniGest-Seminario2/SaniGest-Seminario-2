@@ -36,7 +36,7 @@ class InvitationTokenGeneratorTest {
         var token = generator.generate();
 
         assertEquals(43, token.rawToken().length());
-        assertTrue(token.rawToken().matches("[A-Za-z0-9_-]{43}"), "Solo alfabeto Base64 URL-safe");
+        assertTrue(token.rawToken().matches("[A-Za-z0-9_-]{43}"), "Only the URL-safe Base64 alphabet");
         assertFalse(token.rawToken().contains("="));
         assertEquals(32, Base64.getUrlDecoder().decode(token.rawToken()).length);
     }
@@ -93,7 +93,7 @@ class InvitationTokenGeneratorTest {
 
         assertTrue(generator.matches(a.rawToken(), a.tokenHash()));
         assertFalse(generator.matches(b.rawToken(), a.tokenHash()));
-        assertFalse(generator.matches(a.tokenHash(), a.tokenHash()), "El hash no sirve como token");
+        assertFalse(generator.matches(a.tokenHash(), a.tokenHash()), "The hash is not usable as a token");
         // One different character.
         char last = a.rawToken().charAt(42);
         String altered = a.rawToken().substring(0, 42) + (last == 'A' ? 'B' : 'A');

@@ -32,7 +32,7 @@ public class NotificationRendererRegistry {
             var key = new Key(Objects.requireNonNull(r.supportedType(), "supportedType"),
                 Objects.requireNonNull(r.supportedChannel(), "supportedChannel"));
             if (map.putIfAbsent(key, r) != null) {
-                throw new IllegalStateException("Hay más de un NotificationRenderer para " + key.type() + "/" + key.channel());
+                throw new IllegalStateException("There is more than one NotificationRenderer for " + key.type() + "/" + key.channel());
             }
         }
         this.renderers = Map.copyOf(map);

@@ -38,7 +38,7 @@ public interface MessagingService extends AutoCloseable {
      * implements it.
      */
     default Subscription subscribeRecords(String topic, ConsumerOptions options, RecordHandler handler) {
-        throw new UnsupportedOperationException("subscribeRecords no está soportado por esta implementación");
+        throw new UnsupportedOperationException("subscribeRecords is not supported by this implementation");
     }
 
     @Override void close();

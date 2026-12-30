@@ -74,13 +74,13 @@ public record NotificationKafkaProperties(
             requireText(autoOffsetReset, "notification.kafka.consumer.auto-offset-reset");
             autoOffsetReset = autoOffsetReset.strip().toLowerCase(Locale.ROOT);
             if (!Set.of("earliest", "latest").contains(autoOffsetReset)) {
-                throw new IllegalArgumentException("notification.kafka.consumer.auto-offset-reset debe ser earliest o latest");
+                throw new IllegalArgumentException("notification.kafka.consumer.auto-offset-reset must be earliest or latest");
             }
             if (maxPollRecords < 1 || maxPollRecords > 500) {
-                throw new IllegalArgumentException("notification.kafka.consumer.max-poll-records debe estar entre 1 y 500");
+                throw new IllegalArgumentException("notification.kafka.consumer.max-poll-records must be between 1 and 500");
             }
             if (maxMessageBytes < 1024 || maxMessageBytes > 1024 * 1024) {
-                throw new IllegalArgumentException("notification.kafka.consumer.max-message-bytes debe estar entre 1024 y 1048576");
+                throw new IllegalArgumentException("notification.kafka.consumer.max-message-bytes must be between 1024 and 1048576");
             }
             positive(pollTimeout, "notification.kafka.consumer.poll-timeout");
             positive(maxPollInterval, "notification.kafka.consumer.max-poll-interval");
@@ -101,12 +101,12 @@ public record NotificationKafkaProperties(
     ) {
         public Retry {
             if (maxImmediateAttempts < 1 || maxImmediateAttempts > 100) {
-                throw new IllegalArgumentException("notification.kafka.retry.max-immediate-attempts debe estar entre 1 y 100");
+                throw new IllegalArgumentException("notification.kafka.retry.max-immediate-attempts must be between 1 and 100");
             }
             positive(initialBackoff, "notification.kafka.retry.initial-backoff");
             positive(maxBackoff, "notification.kafka.retry.max-backoff");
             if (maxBackoff.compareTo(initialBackoff) < 0) {
-                throw new IllegalArgumentException("notification.kafka.retry.max-backoff debe ser >= initial-backoff");
+                throw new IllegalArgumentException("notification.kafka.retry.max-backoff must be >= initial-backoff");
             }
         }
     }
@@ -123,7 +123,7 @@ public record NotificationKafkaProperties(
         // A retry wait (without a poll while the consumer is being created or after a poll failure) must not
         // come close to max.poll.interval, or the broker would expel the consumer from the group.
         if (retry.maxBackoff().multipliedBy(2).compareTo(consumer.maxPollInterval()) >= 0) {
-            throw new IllegalArgumentException("notification.kafka.retry.max-backoff debe ser menor que la mitad de max-poll-interval");
+            throw new IllegalArgumentException("notification.kafka.retry.max-backoff must be less than half of max-poll-interval");
         }
     }
 
@@ -157,13 +157,13 @@ public record NotificationKafkaProperties(
 
     private static void requireText(String value, String name) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " es obligatorio");
+            throw new IllegalArgumentException(name + " is required");
         }
     }
 
     private static void positive(Duration value, String name) {
         if (value == null || value.isZero() || value.isNegative()) {
-            throw new IllegalArgumentException(name + " debe ser positivo");
+            throw new IllegalArgumentException(name + " must be positive");
         }
     }
 }

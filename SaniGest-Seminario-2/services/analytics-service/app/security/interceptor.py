@@ -56,7 +56,7 @@ class AuthenticationInterceptor(grpc.aio.ServerInterceptor):
 
     @staticmethod
     def _reject(code: grpc.StatusCode, reason: str, method: str) -> grpc.RpcMethodHandler:
-        log.warning("Llamada rechazada: reason=%s, method=%s", reason, method)
+        log.warning("Call rejected: reason=%s, method=%s", reason, method)
         message = ("Se requiere autenticación" if code == grpc.StatusCode.UNAUTHENTICATED
                    else "Servicio no autorizado para esta operación")
         return _rejecting(code, message)

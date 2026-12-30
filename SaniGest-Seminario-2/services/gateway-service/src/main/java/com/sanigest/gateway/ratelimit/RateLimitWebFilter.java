@@ -105,7 +105,7 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
             .timeout(properties.timeout())
             .onErrorResume(e -> {
                 errors.increment();
-                log.debug("Rate limit sin Redis, la solicitud sigue: {}", e.toString());
+                log.debug("Rate limit without Redis, the request goes on: {}", e.toString());
                 return Mono.just(false);
             })
             .filter(Boolean::booleanValue)

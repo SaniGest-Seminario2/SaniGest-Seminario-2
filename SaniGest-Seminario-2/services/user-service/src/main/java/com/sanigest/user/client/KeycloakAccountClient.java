@@ -100,7 +100,7 @@ public class KeycloakAccountClient {
         }
         int status = admin("DELETE", "/sessions/" + encode(id), null).statusCode();
         if (status / 100 != 2 && status != 404) {
-            log.warn("No se pudo cerrar la sesión de comprobación: status={}", status);
+            log.warn("Could not close the verification session: status={}", status);
         }
     }
 
@@ -123,7 +123,7 @@ public class KeycloakAccountClient {
             return http.send(request.timeout(properties.timeout()).build(),
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            log.warn("Keycloak no respondió: type={}", e.getClass().getSimpleName());
+            log.warn("Keycloak did not respond: type={}", e.getClass().getSimpleName());
             throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -138,7 +138,7 @@ public class KeycloakAccountClient {
     }
 
     private static ServiceException unavailable(String operation, int status) {
-        log.warn("Keycloak rechazó la operación: operation={}, status={}", operation, status);
+        log.warn("Keycloak rejected the operation: operation={}, status={}", operation, status);
         return new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
     }
 

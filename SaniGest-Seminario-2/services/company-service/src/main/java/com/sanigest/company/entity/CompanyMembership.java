@@ -90,7 +90,7 @@ public class CompanyMembership {
         Objects.requireNonNull(newRole, "newRole");
         requireNot(MembershipStatus.INACTIVE, "La membresía no está activa en la empresa");
         if (newRole == CompanyRole.OWNER || role == CompanyRole.OWNER) {
-            throw new IllegalStateException("El rol OWNER solo cambia mediante transferencia de propiedad");
+            throw new IllegalStateException("The OWNER role only changes through an ownership transfer");
         }
         this.role = newRole;
     }
@@ -126,7 +126,7 @@ public class CompanyMembership {
             throw invalidTransition("Solo se reincorpora una membresía dada de baja");
         }
         if (invitationRole == CompanyRole.OWNER) {
-            throw new IllegalStateException("El rol OWNER no se asigna mediante invitaciones");
+            throw new IllegalStateException("The OWNER role is not assigned through invitations");
         }
         this.role = invitationRole;
         this.status = MembershipStatus.ACTIVE;
@@ -135,7 +135,7 @@ public class CompanyMembership {
     /** Ownership transfer: the outgoing OWNER becomes ADMIN. */
     public void demoteFromOwner() {
         if (role != CompanyRole.OWNER || status != MembershipStatus.ACTIVE) {
-            throw new IllegalStateException("Solo el OWNER activo puede ceder la propiedad");
+            throw new IllegalStateException("Only the active OWNER can hand over the ownership");
         }
         this.role = CompanyRole.ADMIN;
     }
@@ -146,14 +146,14 @@ public class CompanyMembership {
             throw invalidTransition("El nuevo propietario debe tener una membresía activa");
         }
         if (role == CompanyRole.OWNER) {
-            throw new IllegalStateException("El miembro ya es OWNER");
+            throw new IllegalStateException("The member is already OWNER");
         }
         this.role = CompanyRole.OWNER;
     }
 
     private void requireNotOwner() {
         if (role == CompanyRole.OWNER) {
-            throw new IllegalStateException("La membresía OWNER no se suspende ni se da de baja");
+            throw new IllegalStateException("The OWNER membership is neither suspended nor removed");
         }
     }
 

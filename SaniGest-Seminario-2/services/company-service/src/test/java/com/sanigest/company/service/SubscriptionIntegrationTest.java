@@ -112,7 +112,7 @@ class SubscriptionIntegrationTest {
         assertEquals(SubscriptionStatus.TRIAL, status(id));
         clock.advance(Duration.ofDays(30));
         assertEquals(SubscriptionStatus.PAST_DUE, status(id));
-        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "La gracia no bloquea");
+        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "The grace period does not block");
         clock.advance(Duration.ofDays(5));
         assertEquals(SubscriptionStatus.READ_ONLY, status(id));
 
@@ -216,7 +216,7 @@ class SubscriptionIntegrationTest {
         pay(id, "APPROVED");
         var firstEnd = billing.get(id, OWNER).periodEnd();
         billing.updateRenewal(id, OWNER, true, SubscriptionPlan.BASIC);
-        assertEquals(SubscriptionPlan.PRO, billing.get(id, OWNER).plan(), "El cambio espera a la renovación");
+        assertEquals(SubscriptionPlan.PRO, billing.get(id, OWNER).plan(), "The change waits for the renewal");
 
         clock.set(firstEnd.plus(Duration.ofMinutes(3)));
         assertEquals(SubscriptionStatus.ACTIVE, status(id));
@@ -238,7 +238,7 @@ class SubscriptionIntegrationTest {
         billing.renewDue();
         assertEquals(SubscriptionStatus.PAST_DUE, status(id));
         billing.renewDue();
-        assertEquals(1, declined(id), "No reintenta antes del intervalo");
+        assertEquals(1, declined(id), "It does not retry before the interval");
         for (int day = 0; day < 8; day++) {
             clock.advance(Duration.ofDays(1));
             billing.renewDue();
@@ -303,7 +303,7 @@ class SubscriptionIntegrationTest {
         for (int i = 0; i < 4; i++) {
             memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
         }
-        assertTrue(can(id, CompanyPermission.INSIGHTS_READ), "La prueba es del plan Pro");
+        assertTrue(can(id, CompanyPermission.INSIGHTS_READ), "The trial is of the Pro plan");
         seat(id);
 
         pay(id, SubscriptionPlan.BASIC);
@@ -312,7 +312,7 @@ class SubscriptionIntegrationTest {
         assertTrue(can(id, CompanyPermission.REPORTS_READ));
         assertTrue(can(id, CompanyPermission.REPORTS_EXPORT));
         assertEquals(300, queries.checkPermissions(id, OWNER, List.of(CompanyPermission.COMPANY_READ)).invoicesPerMonth());
-        assertEquals(5, billing.get(id, OWNER).activeUsers(), "Bajar de plan no expulsa a nadie");
+        assertEquals(5, billing.get(id, OWNER).activeUsers(), "Downgrading the plan expels nobody");
         assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> seat(id));
     }
 
@@ -420,7 +420,7 @@ class SubscriptionIntegrationTest {
     void companiesFromBeforeSubscriptionsGetATrialOnce() {
         long id = company("131000001");
         jdbc.update("DELETE FROM company_subscriptions WHERE company_id = ?", id);
-        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "Sin fila todavía no se bloquea");
+        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "Without a row yet it is not blocked");
 
         assertTrue(service.companiesWithoutSubscription().contains(id));
         service.backfillTrial(id);
@@ -500,7 +500,7 @@ class SubscriptionIntegrationTest {
         long id = company();
         var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
         billing.confirmCheckout(id, OWNER, checkout.getId(), "DECLINED");
-        assertEquals(List.of(), notices(id), "El rechazo ya se ve en pantalla");
+        assertEquals(List.of(), notices(id), "The rejection is already shown on screen");
         billing.confirmCheckout(id, OWNER, checkout.getId(), "RENEWAL_FAILS");
         billing.confirmCheckout(id, OWNER, checkout.getId(), "RENEWAL_FAILS");
         assertEquals(List.of("PAYMENT_APPROVED"), notices(id));
@@ -516,7 +516,7 @@ class SubscriptionIntegrationTest {
             + "payload #>> '{data,language}' AS language, "
             + "payload #>> '{data,declineReason}' AS reason FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
             + "AND aggregate_id = ? AND payload #>> '{data,kind}' = 'RENEWAL_DECLINED'", String.valueOf(id));
-        assertEquals("es-DO", declined.get("language"), "sin configuración guardada");
+        assertEquals("es-DO", declined.get("language"), "no saved settings");
         assertEquals("3500.00", declined.get("amount"));
         assertEquals("Mastercard terminada en 0341", declined.get("card"));
         assertEquals("Fondos insuficientes", declined.get("reason"));

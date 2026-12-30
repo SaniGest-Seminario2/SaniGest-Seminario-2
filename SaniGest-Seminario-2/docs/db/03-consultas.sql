@@ -1,4 +1,4 @@
--- SaniGest - Consultas para verificar los datos de prueba
+-- SaniGest - Queries to verify the test data
 \c sanigest_user
 SELECT id, first_name, last_name, email, status FROM users;
 

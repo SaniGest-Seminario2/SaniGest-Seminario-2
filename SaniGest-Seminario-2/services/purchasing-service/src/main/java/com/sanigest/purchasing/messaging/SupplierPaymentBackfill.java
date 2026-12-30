@@ -45,9 +45,9 @@ public class SupplierPaymentBackfill {
     public void onReady() {
         try {
             int total = run();
-            if (total > 0) log.info("Pagos a proveedores y compras de contado anteriores registrados en el outbox: {}", total);
+            if (total > 0) log.info("Earlier supplier payments and cash purchases recorded in the outbox: {}", total);
         } catch (RuntimeException e) {
-            log.warn("No se completó la carga inicial de pagos a proveedores ({}); se reintentará al arrancar",
+            log.warn("The initial load of supplier payments was not completed ({}); it will be retried on startup",
                 e.getClass().getSimpleName());
         }
     }

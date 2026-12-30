@@ -173,7 +173,7 @@ class ElectronicInvoiceIntegrationTest {
         assertEquals(ElectronicInvoiceService.WAITING, state(invoice).getMessage());
         var first = state(invoice).getNextAttemptAt();
         sender.sendDue();
-        assertEquals(first, state(invoice).getNextAttemptAt(), "aún no toca reintentar");
+        assertEquals(first, state(invoice).getNextAttemptAt(), "not time to retry yet");
 
         simulation.set(10, SimulatedResult.IN_PROCESS);
         dueNow();

@@ -76,7 +76,7 @@ public final class ServiceTokenProvider {
                 return current.value();
             } catch (ServiceTokenException e) {
                 if (cached != null && cached.freshAt(now, MIN_REMAINING)) {
-                    log.warn("No se pudo renovar el token de servicio; se usa el vigente hasta su expiración: clientId={}",
+                    log.warn("Could not renew the service token; the current one is used until it expires: clientId={}",
                         properties.clientId());
                     return cached.value();
                 }
@@ -102,14 +102,14 @@ public final class ServiceTokenProvider {
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw failure("El endpoint de tokens no respondió", e);
+            throw failure("The token endpoint did not respond", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw failure("Solicitud de token interrumpida", e);
+            throw failure("Token request interrupted", e);
         }
         if (response.statusCode() != 200) {
             // Only the HTTP code: Keycloak's error body is not logged.
-            throw failure("El endpoint de tokens respondió " + response.statusCode(), null);
+            throw failure("The token endpoint answered " + response.statusCode(), null);
         }
         try {
             Map<String, Object> body = JSONObjectUtils.parse(response.body());
@@ -118,17 +118,17 @@ public final class ServiceTokenProvider {
             Object expiresIn = body.get("expires_in");
             if (!(token instanceof String value) || value.isBlank() || !"bearer".equalsIgnoreCase(String.valueOf(type))
                     || !(expiresIn instanceof Number seconds) || seconds.longValue() <= 0) {
-                throw failure("Respuesta de token inválida", null);
+                throw failure("Invalid token response", null);
             }
-            log.info("Token de servicio obtenido: clientId={}, expiresIn={}s", properties.clientId(), seconds.longValue());
+            log.info("Service token obtained: clientId={}, expiresIn={}s", properties.clientId(), seconds.longValue());
             return new CachedToken(value, requestedAt.plusSeconds(seconds.longValue()));
         } catch (ParseException e) {
-            throw failure("Respuesta de token inválida", e);
+            throw failure("Invalid token response", e);
         }
     }
 
     private ServiceTokenException failure(String message, Throwable cause) {
-        log.warn("No se pudo obtener el token de servicio: clientId={}, reason={}", properties.clientId(), message);
+        log.warn("Could not obtain the service token: clientId={}, reason={}", properties.clientId(), message);
         return cause == null ? new ServiceTokenException(message) : new ServiceTokenException(message, cause);
     }
 

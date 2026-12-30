@@ -50,7 +50,7 @@ class NotificationKafkaPropertiesTest {
         assertThrows(Exception.class, () -> bind(Map.of("notification.kafka.retry.max-backoff", "200ms")),
             "max-backoff < initial-backoff");
         assertThrows(Exception.class, () -> bind(Map.of("notification.kafka.retry.max-backoff", "3m")),
-            "max-backoff demasiado cercano a max-poll-interval");
+            "max-backoff too close to max-poll-interval");
     }
 
     @Test

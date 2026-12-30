@@ -61,10 +61,10 @@ public record StockMovementEvent(
             Objects.requireNonNull(productId, "productId");
             Objects.requireNonNull(quantity, "quantity");
             if (quantity.signum() <= 0) {
-                throw new IllegalArgumentException("quantity debe ser positiva");
+                throw new IllegalArgumentException("quantity must be positive");
             }
             if (quantity.stripTrailingZeros().scale() > MAX_SCALE) {
-                throw new IllegalArgumentException("quantity admite como máximo " + MAX_SCALE + " decimales");
+                throw new IllegalArgumentException("quantity allows at most " + MAX_SCALE + " decimals");
             }
         }
     }
@@ -76,14 +76,14 @@ public record StockMovementEvent(
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(direction, "direction");
         if (companyId <= 0) {
-            throw new IllegalArgumentException("companyId debe ser positivo");
+            throw new IllegalArgumentException("companyId must be positive");
         }
         lines = List.copyOf(Objects.requireNonNull(lines, "lines"));
         if (lines.isEmpty()) {
-            throw new IllegalArgumentException("lines no puede estar vacío");
+            throw new IllegalArgumentException("lines cannot be empty");
         }
         if (lines.stream().map(Line::productId).distinct().count() != lines.size()) {
-            throw new IllegalArgumentException("lines no puede repetir un producto");
+            throw new IllegalArgumentException("lines cannot repeat a product");
         }
     }
 

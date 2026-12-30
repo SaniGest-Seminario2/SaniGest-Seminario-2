@@ -16,7 +16,7 @@ public record CurrentUserCacheProperties(@DefaultValue("60s") Duration ttl) {
 
     public CurrentUserCacheProperties {
         if (ttl == null || ttl.isNegative() || ttl.isZero() || ttl.compareTo(Duration.ofMinutes(10)) > 0) {
-            throw new IllegalArgumentException("billing.current-user-cache.ttl debe estar entre 1ms y 10m");
+            throw new IllegalArgumentException("billing.current-user-cache.ttl must be between 1ms and 10m");
         }
     }
 }

@@ -43,12 +43,12 @@ public class CompanyOperationMetrics {
     }
 
     private void count(String operation, String outcome) {
-        Counter.builder(OPERATIONS).description("Operaciones de Company Service por resultado")
+        Counter.builder(OPERATIONS).description("Company Service operations by result")
             .tag("operation", operation).tag("outcome", outcome).register(registry).increment();
     }
 
     private Timer timer(String operation, String outcome) {
-        return Timer.builder(DURATION).description("Duración de las operaciones de Company Service")
+        return Timer.builder(DURATION).description("Duration of Company Service operations")
             .tag("operation", operation).tag("outcome", outcome).register(registry);
     }
 }

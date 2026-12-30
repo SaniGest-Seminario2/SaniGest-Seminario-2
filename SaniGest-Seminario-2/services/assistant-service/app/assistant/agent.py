@@ -146,7 +146,7 @@ class Agent:
     async def ask(self, caller: Caller, access: Access, question: str, history: Sequence[Turn], today: date,
                   english: bool = False) -> Answer:
         if self._client is None:
-            raise ModelUnavailable("sin ANTHROPIC_API_KEY ni ASSISTANT_BASE_URL")
+            raise ModelUnavailable("no ANTHROPIC_API_KEY or ASSISTANT_BASE_URL")
         tools = allowed_tools(access)
         state = _State(Context(self._backends, caller, access, today, english), {t.name: t for t in tools})
         try:
@@ -156,11 +156,11 @@ class Agent:
         except TimeoutError:
             raise ModelUnavailable("tiempo agotado") from None
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError, anthropic.NotFoundError) as e:
-            log.error("Configuración del proveedor de IA inválida: %s (revisar ANTHROPIC_API_KEY y ASSISTANT_MODEL)",
+            log.error("Invalid AI provider configuration: %s (check ANTHROPIC_API_KEY and ASSISTANT_MODEL)",
                       type(e).__name__)
             raise ModelUnavailable(type(e).__name__) from None
         except anthropic.APIStatusError as e:
-            log.warning("El proveedor de IA respondió %s (request_id=%s)", e.status_code, e.request_id)
+            log.warning("The AI provider answered %s (request_id=%s)", e.status_code, e.request_id)
             raise ModelUnavailable(type(e).__name__) from None
         except anthropic.APIConnectionError as e:
             raise ModelUnavailable(type(e).__name__) from None
@@ -193,7 +193,7 @@ class Agent:
             if response.stop_reason != "tool_use" or not calls:
                 raw = _plain("\n".join(b.text for b in content if b.type == "text"))
                 if not raw:
-                    raise ModelUnavailable(f"respuesta vacía ({response.stop_reason})")
+                    raise ModelUnavailable(f"empty response ({response.stop_reason})")
                 # «Puedes usar detalle_de_cuenta_por_cobrar»: that sentence is no use to the user.
                 text = raw if _is_call(raw) else _TOOL_SENTENCE.sub("", raw).strip()
                 problem = self._problem(state, text)

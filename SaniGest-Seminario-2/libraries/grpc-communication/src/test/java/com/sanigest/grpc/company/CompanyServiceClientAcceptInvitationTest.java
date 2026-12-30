@@ -78,10 +78,10 @@ class CompanyServiceClientAcceptInvitationTest {
         var response = accept(client(Duration.ofSeconds(5)), request(), "Bearer recipient").get(5, TimeUnit.SECONDS);
 
         assertEquals(INVITATION_ID, backend.last.getInvitationId());
-        assertEquals(TOKEN, backend.last.getToken(), "El token no se transforma");
+        assertEquals(TOKEN, backend.last.getToken(), "The token is not transformed");
         assertEquals(List.of("Bearer recipient"), receivedAuthorization);
         long remaining = receivedDeadlineMillis.get(0);
-        assertTrue(remaining > 0 && remaining <= 5_000, "Debe aplicar el deadline configurado: " + remaining);
+        assertTrue(remaining > 0 && remaining <= 5_000, "It must apply the configured deadline: " + remaining);
 
         assertEquals(INVITATION_ID, response.getInvitationId());
         assertEquals(MembershipStatus.MEMBERSHIP_STATUS_ACTIVE, response.getMembershipStatus());
@@ -112,7 +112,7 @@ class CompanyServiceClientAcceptInvitationTest {
                 () -> accept(client(Duration.ofSeconds(5)), request(), "Bearer t").get(5, TimeUnit.SECONDS));
 
             assertEquals(status.getCode(), Status.fromThrowable(error.getCause()).getCode());
-            assertEquals(before + 1, acceptCalls.get(), "Una escritura no se reintenta: " + status.getCode());
+            assertEquals(before + 1, acceptCalls.get(), "A write is not retried: " + status.getCode());
         }
     }
 
@@ -137,7 +137,7 @@ class CompanyServiceClientAcceptInvitationTest {
         awaitTrue(() -> acceptCalls.get() == 1);
         context.cancel(null);
 
-        assertTrue(cancelled.await(5, TimeUnit.SECONDS), "El servidor observa la cancelación");
+        assertTrue(cancelled.await(5, TimeUnit.SECONDS), "The server observes the cancellation");
         var error = assertThrows(Exception.class, () -> result.get(5, TimeUnit.SECONDS));
         assertEquals(Status.Code.CANCELLED, Status.fromThrowable(error.getCause()).getCode());
     }
@@ -188,7 +188,7 @@ class CompanyServiceClientAcceptInvitationTest {
     private static void awaitTrue(java.util.function.BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) fail("Condición no alcanzada");
+            if (System.nanoTime() > deadline) fail("Condition not reached");
             Thread.sleep(10);
         }
     }

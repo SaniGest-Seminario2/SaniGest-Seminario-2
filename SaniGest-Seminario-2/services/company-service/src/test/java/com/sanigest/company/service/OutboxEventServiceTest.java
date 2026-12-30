@@ -83,7 +83,7 @@ class OutboxEventServiceTest {
         var stored = service.append(message(event(EVENT_ID)));
 
         JsonNode json = JsonMapper.builder().build().readTree(stored.getPayload());
-        assertTrue(json.isObject(), "No debe ser un JSON codificado dos veces como cadena");
+        assertTrue(json.isObject(), "It must not be JSON encoded twice as a string");
         assertEquals(List.of("eventId", "eventType", "eventVersion", "occurredAt", "aggregateType", "aggregateId", "data",
             "protectedToken"), iterableNames(json));
         assertEquals(EVENT_ID.toString(), json.get("eventId").asString());
@@ -94,7 +94,7 @@ class OutboxEventServiceTest {
         assertEquals(10, json.get("data").get("companyId").asLong());
         assertEquals("2026-12-15T20:00:00Z", json.get("data").get("expiresAt").asString());
         assertEquals(List.of("algorithm", "keyId", "nonce", "ciphertext"), iterableNames(json.get("protectedToken")));
-        assertFalse(json.has("id"), "DomainEvent.id() no se serializa como propiedad adicional");
+        assertFalse(json.has("id"), "DomainEvent.id() is not serialized as an additional property");
     }
 
     @Test

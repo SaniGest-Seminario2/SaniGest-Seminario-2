@@ -28,10 +28,10 @@ public record RateLimitProperties(
 
     public RateLimitProperties {
         if (window.compareTo(Duration.ofSeconds(1)) < 0) {
-            throw new IllegalArgumentException("gateway.rate-limit.window debe ser de al menos 1s");
+            throw new IllegalArgumentException("gateway.rate-limit.window must be at least 1s");
         }
         if (timeout.isNegative() || timeout.isZero()) {
-            throw new IllegalArgumentException("gateway.rate-limit.timeout debe ser positivo");
+            throw new IllegalArgumentException("gateway.rate-limit.timeout must be positive");
         }
     }
 }

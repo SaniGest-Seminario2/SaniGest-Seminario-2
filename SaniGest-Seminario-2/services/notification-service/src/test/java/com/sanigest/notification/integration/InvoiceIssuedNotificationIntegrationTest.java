@@ -109,7 +109,7 @@ class InvoiceIssuedNotificationIntegrationTest {
         assertTrue(email.textBody().contains("Crédito, vence el 22 de enero de 2027"));
         assertTrue(email.textBody().contains("escriba a ventas@central.example"));
         assertTrue(email.textBody().contains("Gracias por su compra"));
-        assertTrue(email.htmlBody().contains("Ferretería &lt;Central&gt;"), "HTML escapado");
+        assertTrue(email.htmlBody().contains("Ferretería &lt;Central&gt;"), "escaped HTML");
         assertFalse(email.htmlBody().contains("<Central>"));
     }
 

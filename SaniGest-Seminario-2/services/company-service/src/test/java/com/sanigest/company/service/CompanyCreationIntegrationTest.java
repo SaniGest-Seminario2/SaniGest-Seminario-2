@@ -117,14 +117,14 @@ class CompanyCreationIntegrationTest {
         try {
             var error = assertThrows(RuntimeException.class,
                 () -> companyService.create(CompanyServiceTest.request(), USER));
-            assertTrue(causeChainContains(error, "membership insert rejected by test"), "Debe fallar la membresía");
+            assertTrue(causeChainContains(error, "membership insert rejected by test"), "The membership must fail");
         } finally {
             jdbc.execute("DROP TRIGGER reject_membership ON company_memberships");
             jdbc.execute("DROP FUNCTION reject_membership()");
         }
 
         // The companies INSERT ran (the sequence moved forward; it is not rolled back) and PostgreSQL undid the row.
-        assertTrue(companySequence() > sequenceBefore, "El INSERT de companies debió ejecutarse");
+        assertTrue(companySequence() > sequenceBefore, "The companies INSERT should have run");
         assertEquals(0, count("companies"));
         assertEquals(0, count("company_memberships"));
     }

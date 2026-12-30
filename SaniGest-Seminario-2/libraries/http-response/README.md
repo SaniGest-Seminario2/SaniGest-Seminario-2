@@ -25,4 +25,4 @@ Solo hace falta para los errores 400, 415 y 429: los demás no llevan detalle y 
 2. Añadirlo a `error-messages.properties` con un código nuevo, sin el nombre del campo. `{max}` es un dato sin espacios; `{values*}`, uno que puede tenerlos. Si solo cambia la redacción, se cambia el texto y **no** el código.
 3. Añadir el mismo código a `src/shared/i18n/es/server.ts` y `en/server.ts` del frontend.
 
-Si falta el paso 2 falla `ErrorSourcesTest`, que lee el código de los servicios; si falta el 3, `serverErrors.test.ts` del frontend. Un mensaje sin código no rompe nada: se ve en español.
+Si falta el paso 2 falla `ErrorSourcesTest`, que lee el código de los servicios; si falta el 3, `serverErrors.test.ts` del frontend. De un mensaje sin código la aplicación no muestra el texto: pone uno general en el idioma del usuario.

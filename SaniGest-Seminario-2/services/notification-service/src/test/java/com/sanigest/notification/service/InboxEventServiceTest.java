@@ -127,8 +127,8 @@ class InboxEventServiceTest {
         verify(notifications).saveAndFlush(notification.capture());
         var n = notification.getValue();
         assertEquals(fixture.eventId(), n.getSourceEventId());
-        assertNotEquals(fixture.eventId(), n.getId(), "notificationId no es el eventId");
-        assertNotEquals(fixture.invitationId(), n.getId(), "ni el invitationId");
+        assertNotEquals(fixture.eventId(), n.getId(), "notificationId is not the eventId");
+        assertNotEquals(fixture.invitationId(), n.getId(), "nor the invitationId");
         assertEquals("company-service", n.getSourceService());
         assertEquals(42L, n.getCompanyId());
         assertEquals(fixture.invitationId().toString(), n.getReferenceId());
@@ -161,9 +161,9 @@ class InboxEventServiceTest {
         assertTrue(data.contains("\"nonce\":\"" + token.nonce() + "\""));
         assertTrue(data.contains("\"keyId\":\"test-key-v1\""));
         assertTrue(data.contains("\"algorithm\":\"AES-256-GCM\""));
-        assertFalse(data.contains(fixture.rawToken()), "sin token en claro: no se descifra");
+        assertFalse(data.contains(fixture.rawToken()), "no token in the clear: it is not decrypted");
         assertFalse(payload.getValue().getTemplateData().contains(fixture.rawToken()));
-        assertFalse(payload.getValue().getTemplateData().contains("invitedBy"), "minimización de datos");
+        assertFalse(payload.getValue().getTemplateData().contains("invitedBy"), "data minimization");
     }
 
     // 6, 7, 20
@@ -263,7 +263,7 @@ class InboxEventServiceTest {
         verify(notifications).saveAndFlush(notification.capture());
         assertEquals(NotificationStatus.EXPIRED, notification.getValue().getStatus());
         assertTrue(notification.getValue().isTerminal());
-        assertFalse(notification.getValue().isPending(), "no queda disponible para envío");
+        assertFalse(notification.getValue().isPending(), "it does not become available for sending");
         assertEquals(expiredFixture.event().data().expiresAt(), notification.getValue().getExpiresAt());
         verifyNoInteractions(payloads);
         verify(inbox).markProcessed(any(), eq(NOW));
@@ -323,7 +323,7 @@ class InboxEventServiceTest {
                 com.sanigest.notification.handlers.CompanyInvitationClosedEventHandler.class)) {
             for (Constructor<?> constructor : type.getConstructors()) {
                 for (Class<?> parameter : constructor.getParameterTypes()) {
-                    assertTrue(allowed.contains(parameter), type.getSimpleName() + " depende de " + parameter.getName());
+                    assertTrue(allowed.contains(parameter), type.getSimpleName() + " depends on " + parameter.getName());
                 }
             }
         }

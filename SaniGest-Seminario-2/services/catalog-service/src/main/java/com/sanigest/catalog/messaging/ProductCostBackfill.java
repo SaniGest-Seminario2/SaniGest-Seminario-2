@@ -37,9 +37,9 @@ public class ProductCostBackfill {
     public void onReady() {
         try {
             int total = run();
-            if (total > 0) log.info("Costos de productos anteriores registrados en el outbox: {}", total);
+            if (total > 0) log.info("Earlier product costs recorded in the outbox: {}", total);
         } catch (RuntimeException e) {
-            log.warn("No se completó la carga inicial de costos de productos ({}); se reintentará al arrancar",
+            log.warn("The initial load of product costs was not completed ({}); it will be retried on startup",
                 e.getClass().getSimpleName());
         }
     }

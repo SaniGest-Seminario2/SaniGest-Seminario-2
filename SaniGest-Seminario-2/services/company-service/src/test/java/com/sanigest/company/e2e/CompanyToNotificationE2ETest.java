@@ -233,12 +233,12 @@ class CompanyToNotificationE2ETest {
             "SELECT status FROM inbox_events WHERE event_id = '" + eventId + "'")));
 
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM company_invitations WHERE id = ?", String.class,
-            invitation.invitationId()), "CompanyInvitation existe");
+            invitation.invitationId()), "CompanyInvitation exists");
         assertEquals("PENDING", notificationQuery("SELECT status FROM notifications WHERE source_event_id = '" + eventId + "'"));
         assertEquals(RECIPIENT, notificationQuery("SELECT recipient FROM notifications WHERE source_event_id = '" + eventId + "'"));
         assertEquals("1", notificationQuery("SELECT count(*) FROM notifications"));
         assertNull(notificationQuery("SELECT sent_at FROM notifications WHERE source_event_id = '" + eventId + "'"),
-            "no se envió ningún correo");
+            "no email was sent");
         assertEquals("0", notificationQuery("SELECT attempts FROM notifications"));
 
         // 4. The payload keeps the protected material as is: with the TEST ONLY key and the same contract that
@@ -250,7 +250,7 @@ class CompanyToNotificationE2ETest {
         JsonNode aad = protectedData.get("aad");
         String outboxCiphertext = jdbc.queryForObject(
             "SELECT payload::jsonb->'protectedToken'->>'ciphertext' FROM outbox_events WHERE id = ?", String.class, eventId);
-        assertEquals(outboxCiphertext, t.get("ciphertext").asText(), "ciphertext sin modificar");
+        assertEquals(outboxCiphertext, t.get("ciphertext").asText(), "ciphertext unmodified");
         var token = new EncryptedInvitationToken(t.get("algorithm").asText(), t.get("keyId").asText(),
             t.get("nonce").asText(), t.get("ciphertext").asText());
         var context = new InvitationEncryptionContext(UUID.fromString(aad.get("eventId").asText()),
@@ -258,14 +258,14 @@ class CompanyToNotificationE2ETest {
             aad.get("recipientEmail").asText(), aad.get("eventType").asText(), aad.get("eventVersion").asInt(),
             aad.get("role").asText(), Instant.parse(aad.get("expiresAt").asText()));
         byte[] recovered = InvitationTokenCipher.decryptToBytes(keys.findKey(token.keyId()).orElseThrow().key(), token, context);
-        assertTrue(InvitationTokenFormat.isWellFormed(recovered), "formato aceptado por Notification Service");
+        assertTrue(InvitationTokenFormat.isWellFormed(recovered), "format accepted by Notification Service");
         String rawToken = new String(recovered, java.nio.charset.StandardCharsets.US_ASCII);
         String storedHash = jdbc.queryForObject("SELECT token_hash FROM company_invitations WHERE id = ?", String.class,
             invitation.invitationId());
-        assertTrue(tokens.matches(rawToken, storedHash), "el token protegido corresponde a la invitación");
+        assertTrue(tokens.matches(rawToken, storedHash), "the protected token belongs to the invitation");
 
         // 5. No side effects: no new membership; the token does not appear in clear text in the Notification DB.
-        assertEquals(1, memberships.count(), "solo la membresía OWNER previa");
+        assertEquals(1, memberships.count(), "only the previous OWNER membership");
         assertEquals("0", notificationQuery("""
             SELECT (SELECT count(*) FROM inbox_events t WHERE t::text LIKE '%%%1$s%%')
                  + (SELECT count(*) FROM notifications t WHERE t::text LIKE '%%%1$s%%')
@@ -275,10 +275,10 @@ class CompanyToNotificationE2ETest {
 
         // 6. Notification Service logs without email, token, hash, key or encrypted material.
         String logs = notification.getLogs();
-        assertTrue(logs.contains(eventId.toString()), "el procesamiento quedó registrado por eventId");
-        assertTrue(logs.contains("Descifrado de invitaciones disponible"), "clave de descifrado cargada");
+        assertTrue(logs.contains(eventId.toString()), "the processing was recorded by eventId");
+        assertTrue(logs.contains("Invitation decryption available"), "decryption key loaded");
         for (String sensitive : List.of(RECIPIENT, rawToken, storedHash, outboxCiphertext, t.get("nonce").asText(), TEST_KEY)) {
-            assertFalse(logs.contains(sensitive), "dato sensible en logs de Notification Service");
+            assertFalse(logs.contains(sensitive), "sensitive data in Notification Service logs");
         }
     }
 
@@ -296,7 +296,7 @@ class CompanyToNotificationE2ETest {
     private static void await(String what, Check check) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
         while (!check.ok()) {
-            if (System.nanoTime() > deadline) fail("no se alcanzó: " + what);
+            if (System.nanoTime() > deadline) fail("not reached: " + what);
             Thread.sleep(200);
         }
     }

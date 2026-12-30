@@ -114,7 +114,7 @@ public class CurrentUserResolver {
         if (tokenEmail == null || tokenEmail.isBlank() || !tokenEmailVerified
             || !EmailNormalizer.canonical(tokenEmail).equals(EmailNormalizer.canonical(identity.email()))) {
             // Without the emails in the log: only the fact.
-            log.warn("El correo del JWT no coincide con el perfil de User Service: userId={}", identity.userId());
+            log.warn("The JWT email does not match the User Service profile: userId={}", identity.userId());
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, EMAIL_MISMATCH);
         }
         return identity;
@@ -149,7 +149,7 @@ public class CurrentUserResolver {
         if (user.getEmail().isBlank()
             || user.getStatus() == UserStatus.USER_STATUS_UNSPECIFIED
             || user.getStatus() == UserStatus.UNRECOGNIZED) {
-            log.warn("User Service devolvió un perfil incompleto");
+            log.warn("User Service returned an incomplete profile");
             throw internal();
         }
         if (user.getStatus() != UserStatus.ACTIVE) {
@@ -169,7 +169,7 @@ public class CurrentUserResolver {
         } catch (IllegalArgumentException ignored) {
             // Handled below.
         }
-        log.warn("User Service devolvió un identificador de usuario inválido");
+        log.warn("User Service returned an invalid user identifier");
         throw internal();
     }
 
@@ -186,7 +186,7 @@ public class CurrentUserResolver {
             case DEADLINE_EXCEEDED -> new ServiceException(ErrorCode.DEADLINE_EXCEEDED,
                 "El servicio de usuarios no respondió a tiempo");
             default -> {
-                log.warn("Error inesperado de User Service: {}", status.getCode());
+                log.warn("Unexpected error from User Service: {}", status.getCode());
                 yield internal();
             }
         };

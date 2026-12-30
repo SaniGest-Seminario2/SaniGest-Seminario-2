@@ -64,7 +64,7 @@ class DecryptionKeyProviderTest {
         var p = provider("invitation-key-v2", base64(V2), "");
         var e = assertThrows(InvitationDecryptionException.class, () -> p.resolveDecryptionKey("invitation-key-v1"));
         assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, e.failure());
-        assertTrue(e.retryable(), "una clave aún no provisionada puede corregirse operativamente");
+        assertTrue(e.retryable(), "a key not provisioned yet can be fixed operationally");
         // Without effects: no new key was added nor was the existing one changed.
         assertEquals(List.of("invitation-key-v2"), List.copyOf(p.authorizedKeyIds()));
         assertArrayEquals(V2.getEncoded(), p.resolveDecryptionKey("invitation-key-v2").getEncoded());
@@ -149,7 +149,7 @@ class DecryptionKeyProviderTest {
         assertFalse(p.toString().contains(secret));
         var e = assertThrows(InvitationDecryptionException.class, () -> p.resolveDecryptionKey("otra"));
         assertFalse(e.getMessage().contains(secret));
-        assertEquals(0, e.getStackTrace().length, "sin stack trace: no se registra ni se encadena material");
+        assertEquals(0, e.getStackTrace().length, "no stack trace: material is neither logged nor chained");
 
         var bad = provider("invitation-key-v1", secret.substring(0, 20) + "!!", "");
         assertFalse(bad.configurationError().contains(secret.substring(0, 20)));

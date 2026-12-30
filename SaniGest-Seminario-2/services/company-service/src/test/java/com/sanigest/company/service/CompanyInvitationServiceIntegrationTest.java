@@ -235,7 +235,7 @@ class CompanyInvitationServiceIntegrationTest {
         assertEquals(ErrorCode.ALREADY_EXISTS, conflict.getCode());
         assertEquals(CompanyInvitationService.PENDING_EXISTS, conflict.getMessage());
         assertEquals(1, pendingCount(company, "carrera@example.com"));
-        assertEquals(2, invitationCount(company), "Se conserva el historial (REVOKED) y una sola PENDING");
+        assertEquals(2, invitationCount(company), "The history is kept (REVOKED) and a single PENDING");
     }
 
     @Test
@@ -330,7 +330,7 @@ class CompanyInvitationServiceIntegrationTest {
             }
             Thread.onSpinWait();
         }
-        fail("La transacción concurrente no llegó a bloquearse");
+        fail("The concurrent transaction did not get to block");
     }
 
     private static CurrentUserIdentity actor() {

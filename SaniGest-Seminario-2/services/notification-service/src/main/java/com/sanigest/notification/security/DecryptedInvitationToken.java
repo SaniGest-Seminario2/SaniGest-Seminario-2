@@ -81,7 +81,7 @@ public final class DecryptedInvitationToken implements AutoCloseable {
 
     private void requireOpen() {
         if (closed) {
-            throw new IllegalStateException("El token de invitación ya fue cerrado");
+            throw new IllegalStateException("The invitation token was already closed");
         }
     }
 
@@ -104,7 +104,7 @@ public final class DecryptedInvitationToken implements AutoCloseable {
         /** It does not create substrings: they would be copies out of control. */
         @Override
         public CharSequence subSequence(int start, int end) {
-            throw new UnsupportedOperationException("subSequence no está soportado para el token de invitación");
+            throw new UnsupportedOperationException("subSequence is not supported for the invitation token");
         }
 
         /** It does not return the token (it deliberately breaks CharSequence's contract to avoid leaks to logs). */
@@ -115,7 +115,7 @@ public final class DecryptedInvitationToken implements AutoCloseable {
 
         private void check() {
             if (!valid || closed) {
-                throw new IllegalStateException("La vista del token ya no es válida");
+                throw new IllegalStateException("The token view is no longer valid");
             }
         }
     }

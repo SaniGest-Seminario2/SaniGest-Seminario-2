@@ -48,7 +48,7 @@ public class NotificationPayloadCleanupService {
         int cleared = payloads.clearRetiredProtectedData(now, properties.cleanupBatchSize());
         if (cleared > 0) {
             metrics.payloadCleanup(cleared);
-            log.info("Delivery: material cifrado eliminado de {} payloads retirados", cleared);
+            log.info("Delivery: encrypted material removed from {} retired payloads", cleared);
         }
         return cleared;
     }

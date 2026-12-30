@@ -32,14 +32,14 @@ public class OutboxMetrics {
 
     public OutboxMetrics(MeterRegistry registry) {
         this.registry = registry;
-        this.claimed = Counter.builder(CLAIMED).description("Eventos reclamados para publicar").register(registry);
+        this.claimed = Counter.builder(CLAIMED).description("Events claimed for publication").register(registry);
         this.leaseExpired = Counter.builder(LEASE_EXPIRED)
-            .description("Eventos PROCESSING con lease vencido reclamados de nuevo").register(registry);
+            .description("PROCESSING events with an expired lease claimed again").register(registry);
         this.processingStale = Counter.builder(PROCESSING_STALE)
-            .description("Eventos PROCESSING con lease vencido y sin intentos restantes, pasados a FAILED").register(registry);
-        this.success = Counter.builder(PUBLISH_SUCCESS).description("Publicaciones confirmadas por Kafka").register(registry);
+            .description("PROCESSING events with an expired lease and no attempts left, moved to FAILED").register(registry);
+        this.success = Counter.builder(PUBLISH_SUCCESS).description("Publications confirmed by Kafka").register(registry);
         this.claimStale = Counter.builder(CLAIM_STALE)
-            .description("Resultados descartados porque la reclamación ya no era la vigente").register(registry);
+            .description("Results discarded because the claim was no longer the current one").register(registry);
     }
 
     public void claimed(int count, int reclaimedAfterExpiry) {

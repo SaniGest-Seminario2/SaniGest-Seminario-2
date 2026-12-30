@@ -166,7 +166,7 @@ class CompanyInvitationRenderingIntegrationTest {
     void tc01Tc02RendersFromNotificationDbWithTheOriginalTokenAndChangesNothing() throws Exception {
         Fixture f = fresh("ACCOUNTANT");
         send(f.json(), f.eventId());
-        await("offset confirmado", () -> committed() == 1);
+        await("offset committed", () -> committed() == 1);
         UUID notificationId = notificationId(f.eventId());
         var before = jdbc.queryForMap("SELECT status, attempts, version, updated_at, sent_at FROM notifications WHERE id = ?",
             notificationId);
@@ -177,11 +177,11 @@ class CompanyInvitationRenderingIntegrationTest {
         String link = "https://app.sanigest.example/invitations/accept#invitationId=" + f.invitationId() + "&token=" + f.rawToken();
         assertEquals("Has sido invitado a Comercial del Caribe en SaniGest", email.subject());
         assertEquals("ana@example.com", email.recipient());
-        assertTrue(email.textBody().contains("\n" + link + "\n"), "token original, URL configurada");
+        assertTrue(email.textBody().contains("\n" + link + "\n"), "original token, configured URL");
         assertTrue(email.htmlBody().contains("href=\"" + link.replace("&", "&amp;") + "\""));
         assertTrue(email.htmlBody().contains("Comercial del Caribe") && email.htmlBody().contains(">Contador</span>"));
         assertEquals(InvitationEventFixtures.sha256Hex(f.rawToken()),
-            InvitationEventFixtures.sha256Hex(link.substring(link.indexOf("&token=") + 7)), "coincide con el tokenHash");
+            InvitationEventFixtures.sha256Hex(link.substring(link.indexOf("&token=") + 7)), "matches the tokenHash");
 
         // Without effects: same status, attempts, version; the encrypted material stays the same; nothing in clear text in the
         // database.
@@ -200,10 +200,10 @@ class CompanyInvitationRenderingIntegrationTest {
     void tc03DuplicateEventKeepsOneNotificationThatStillRenders() throws Exception {
         Fixture f = fresh("CASHIER");
         send(f.json(), f.eventId());
-        await("primer offset", () -> committed() == 1);
+        await("first offset", () -> committed() == 1);
         var payloadBefore = jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads");
         send(f.json(), f.eventId());
-        await("segundo offset", () -> committed() == 2);
+        await("second offset", () -> committed() == 2);
 
         assertEquals(1, count("notifications"));
         assertEquals(1, count("notification_payloads"));
@@ -224,7 +224,7 @@ class CompanyInvitationRenderingIntegrationTest {
             now.minus(Duration.ofHours(3)), now.minus(Duration.ofHours(1)), InvitationEventFixtures.TEST_KEY_ID,
             InvitationEventFixtures.TEST_KEY);
         send(late.json(), late.eventId());
-        await("offset confirmado", () -> committed() == 1);
+        await("offset committed", () -> committed() == 1);
         var expired = assertThrows(NotificationRenderingException.class,
             () -> renderers.render(loader.load(notificationId(late.eventId())), null));
         assertEquals(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE, expired.failure());
@@ -232,7 +232,7 @@ class CompanyInvitationRenderingIntegrationTest {
         // b) Valid on arrival, expired when rendering (the renderer's clock at expiresAt).
         Fixture f = fresh("VIEWER");
         send(f.json(), f.eventId());
-        await("segundo offset", () -> committed() == 2);
+        await("second offset", () -> committed() == 2);
         var trackingLinks = org.mockito.Mockito.spy(links);
         var trackingTemplates = org.mockito.Mockito.spy(templates);
         var atExpiry = new CompanyInvitationEmailRenderer(resolver, trackingLinks, trackingTemplates, catalog, templateProperties,
@@ -243,7 +243,7 @@ class CompanyInvitationRenderingIntegrationTest {
 
         verifyNoInteractions(resolver, trackingLinks, trackingTemplates, mailSender);
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM notifications WHERE source_event_id = ?",
-            String.class, f.eventId()), "el renderer no cambia el estado");
+            String.class, f.eventId()), "the renderer does not change the status");
     }
 
     // ---------- TC-05 ----------
@@ -254,7 +254,7 @@ class CompanyInvitationRenderingIntegrationTest {
         Fixture f = fresh("PURCHASING_MANAGER");
         String json = InvitationEventFixtures.mutate(f.json(), root -> InvitationEventFixtures.data(root).put("companyName", name));
         send(json, f.eventId());
-        await("offset confirmado", () -> committed() == 1);
+        await("offset committed", () -> committed() == 1);
 
         RenderedEmail email = renderers.render(loader.load(notificationId(f.eventId())), null);
         assertEquals("Has sido invitado a " + name + " en SaniGest", email.subject());
@@ -318,7 +318,7 @@ class CompanyInvitationRenderingIntegrationTest {
             if (condition.getAsBoolean()) return;
             TimeUnit.MILLISECONDS.sleep(100);
         }
-        fail("Tiempo agotado esperando: " + what);
+        fail("Timed out waiting for: " + what);
     }
 
     @FunctionalInterface
